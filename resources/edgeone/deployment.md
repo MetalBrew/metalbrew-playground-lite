@@ -1,0 +1,123 @@
+# Playground Lite · EdgeOne Makers 部署
+
+目标地址：`https://mbpg-preview.owlcarp.com`。部署仓库：[MetalBrew/metalbrew-playground-lite](https://github.com/MetalBrew/metalbrew-playground-lite)，私有，生产分支为 `main`。
+
+## 1. 部署结构
+
+Makers 是原 EdgeOne Pages 的新名称。项目沿用 Vite 静态构建，模型、物理运行时、Python 运行时、计算库和 XR APK 都从本站提供。浏览器执行仿真与 Python；服务端只负责访问许可和手机配对。
+
+| 文件 | 职责 |
+| --- | --- |
+| `edgeone.json` | 安装、构建、Node 版本、输出目录和 HTTPS 等响应头 |
+| `middleware.js` | 全路由访问许可、HTTP 转 HTTPS、浏览器资源缓存策略 |
+| `resources/edgeone/access.mjs` | 密码验证、签名 Cookie、独立且无需外部资源的登录页 |
+| `cloud-functions/api/phone/[[path]].js` | Makers Node.js Cloud Function 的手机配对路由 |
+| `resources/edgeone/phone.mjs` | 有效期、双方角色凭证、Blob 信令交换及清理 |
+| `src/phone-signal.js` | 线上 HTTP 信令与本地 WebSocket 信令适配；共用 WebRTC 处理 |
+| `server.js` | 现有本地调试服务器，不在 Makers 上运行 |
+
+不需要常驻 Node 进程、独立端口、容器或公网 WebSocket 服务。不要将 `server.js` 设为启动命令，也不要只上传 `dist/`：静态输出不包含中间件与 Cloud Functions 源文件，需要从完整 Git 仓库导入。
+
+## 2. GitHub 导入
+
+1. 打开腾讯云 EdgeOne Makers 控制台，创建项目，选择“导入 Git 仓库”。
+2. 连接 GitHub，在 GitHub App 的授权范围内选中 `MetalBrew/metalbrew-playground-lite`。如果下拉列表没有此仓库，需要在 **MetalBrew 组织**的 GitHub App 安装设置中将这个私有仓库加入许可；如需组织管理员批准，先完成批准。
+3. 选择生产分支 `main`，根目录 `./`，框架选择 **Vite**。
+4. 核对构建设置，仓库的 `edgeone.json` 已写好相同值：
+
+   | 设置 | 值 |
+   | --- | --- |
+   | Node.js | `24.18.0` |
+   | 安装命令 | `npm ci` |
+   | 构建命令 | `npm run build:edgeone` |
+   | 输出目录 | `dist` |
+
+   不要采用较旧的 Node 22.11；当前 Vite 需要更新的 Node。无需 Python 系统环境，无需调用原仓库的模型导出器。
+5. 在首次部署前设置下一节的环境变量。若已经触发首次构建，设置后重新部署即可；未配置密码的版本会返回 503，不会开放资源。
+6. 加速区域根据域名备案情况选择。未备案域名选择 **全球可用区（不含中国大陆）**；中国大陆或含大陆的全球可用区要求备案。配对函数采用平台默认区域，不依赖两端命中相同节点。
+
+## 3. 访问密码与部署环境变量
+
+| 变量 | 必需 | 用途 |
+| --- | --- | --- |
+| `PLAYGROUND_PASSWORD` | 是 | 分发给测试人员的共享访问密码，建议使用较长随机密码 |
+| `PLAYGROUND_SESSION_SECRET` | 否，建议设置 | 附加签名密钥，建议独立生成至少 32 字节随机值；不设置时由访问密码派生签名密钥 |
+
+生成签名密钥的本地命令：
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+在 Makers 的“项目设置 → 环境变量”中配置，作用范围同时包含 **Production 和 Preview**，并确保提供给函数运行时。变量改变后必须重新部署，不会追溯修改旧部署。
+
+这些变量不使用 `VITE_` 前缀，不写入前端 bundle，不提交 `.env` 或真实密码。不需要配置 `PHONE_ORIGIN`：线上二维码使用当前请求的 HTTPS 同源地址。也不需要配置 Blob API Token，Makers 部署会为官方 SDK 提供项目凭证。
+
+登录成功后设置 24 小时有效的 `Secure + HttpOnly + SameSite=Lax`、仅当前域名可用的签名 Cookie。密码或签名密钥改变后，新部署不再接受旧签名。登录页直接呈现在原地址，刷新后进入该地址，因此二维码的 `room` 参数和 `#token` 不会因登录丢失。
+
+保护范围包括主页、手机页、JS/CSS、模型、WASM、Python 资源、APK、配对 API，以及该部署的 Makers 默认域名。没有对静态目录设置免认证白名单。手机首次访问也需要输入共享密码。
+
+认证和配对响应使用 `no-store`。已经授权下载的带内容版本资源使用 **private 浏览器长缓存**；其余文件使用 `private,no-cache`。因此跨场景仍可复用浏览器缓存，同时不把授权响应当作公共缓存共享。这是临时访问许可，不会收回访问者已经下载到本机的文件。
+
+## 4. 手机配对的 Serverless 服务
+
+在 Makers 中启用/确认项目可使用 **Blob 存储**。官方 `@edgeone/pages-blob` SDK 第一次使用时会自动创建 `playground-phone` 命名空间；无需创建、绑定 KV，也无需配置单独的后端地址。
+
+如果账号控制台尚未提供 Blob，需要先为账号开通该能力。代码不会静默退回内存房间或最终一致 KV；存储不可用时，页面会明确提示配对服务不可用。不要用普通 KV 替代：其跨节点缓存可达 60 秒，不适合短时配对协商。
+
+配对过程：
+
+1. 电脑创建一个 5 分钟有效的房间，得到不同的电脑/手机签名角色凭证；二维码里的手机凭证位于 URL fragment。
+2. 手机扫码并通过站点密码认证，加入配对。
+3. 两端通过同源 HTTPS API 轮询，只在配对阶段交换收集完整 ICE 候选的 SDP。Blob 使用 **strong** 读取，不依赖函数进程内存或实例粘性。
+4. WebRTC 的控制与 IMU 数据通道建立后停止轮询；IMU 数据不经过 Makers/Blob。电脑约 5 秒后删除房间，离开配对也会清理；遗留房间立即按有效期拒绝访问，并在后续创建房间时分批清理过期记录。
+
+两端继续要求同一个可互通的局域网；AP 隔离、访客 Wi-Fi、VPN 或浏览器拒绝局域网访问权限会阻止直连。当前没有配置 STUN/TURN，不承诺跨互联网或隔离网段连接。手机需要允许运动传感器权限；若浏览器请求局域网访问权限，也需允许。
+
+本地的 `npm run dev:phone`、本地证书及 WebSocket 服务继续可用。线上、线下共用同一份前端和 WebRTC 数据协议，只由 `/api/phone/config` 返回的信令方式切换适配。
+
+## 5. 域名与 HTTPS
+
+1. 部署成功后，在项目“域名管理”中添加 `mbpg-preview.owlcarp.com`，绑定 **Production** 环境。域名带 preview 只是命名，仓库的部署分支仍为 `main`。
+2. 在 `owlcarp.com` 的 DNS 服务商添加 CNAME：记录名 `mbpg-preview`，目标值填写 **Makers 控制台为该项目实际给出的 CNAME**，不要猜地址。按控制台提示完成域名所有权验证。
+3. 进入 HTTPS 配置，为该域名申请免费证书或绑定已有受信任证书，按提示添加验证记录，等待证书部署成功。线上不使用开发用自签名证书，不需要向手机安装 CA。
+4. 如果控制台提供“强制 HTTPS”，同时启用。中间件也会将 HTTP 请求 308 跳转至同路径的 HTTPS；`edgeone.json` 配置 HSTS。
+5. 等待域名和证书均显示可用后，通过 `https://mbpg-preview.owlcarp.com` 访问。
+
+## 6. 首次部署验收
+
+只需要做一次有针对性的线上检查：
+
+- 无痕窗口打开主页看到访问许可页；直接打开已知的 `/models/...` 或 `/encoded/...` 文件应返回 401，不能绕过登录获取文件。也检查 Makers 默认域名。
+- 输入密码后，页面、Notebook 与模型能加载；切换相同资源的项目时，浏览器 Network 可看到缓存命中。
+- 电脑与手机连接同一局域网，电脑生成二维码。手机首次扫码应先显示密码页，登录后继续配对；看到传感器和遥操状态正常。
+- 刷新/退出会话后重新扫码；检查 Cloud Functions 日志没有 Blob 权限错误。Blob 数据浏览器中可看到 `playground-phone` 命名空间。
+- HTTP 自动跳转 HTTPS，HTTPS 无证书警告。
+
+## 7. 更新、资源与构建检查
+
+初次部署仓库是当前 Lite 的完整快照，包含原仓库未跟踪的导出模型、场景预览和 Python wheels。之后更新必须提交代码与配套资源；`public/encoded/` 在构建中生成，无需提交。Python runtime 的安装准备会校验本地 wheels，仅缺失或校验不匹配时才在构建阶段下载；访客运行时不依赖外部 CDN。
+
+```bash
+npm ci
+npm run build:edgeone
+git add .
+git commit -m "更新 Playground Lite"
+git push origin main
+```
+
+`build:edgeone` 在 Vite 构建后检查依赖锁文件、主要入口及单文件大小。当前最大文件约 14.2 MiB，低于 Makers 的 25 MiB 上限。推送后 Makers 按项目设置自动部署；也可从控制台手动重新部署。构建日志中的 WASM 环境模块外置与较大 JS 分块提示为现有构建提示，不影响本次构建完成。
+
+原开发仓库的 `npm run export:edgeone` 可将当前 Lite 的完整部署输入导出到 `tmp/edgeone-repository`，不含证书、密钥、临时目录、node_modules 和旧构建输出。目录已存在时会停止，避免覆盖另一个 checkout；后续同步到部署仓库应保留其 Git 历史，只更新部署输入。
+
+## 8. 官方依据
+
+- [Makers 中间件](https://pages.edgeone.ai/document/middleware)：根目录中间件、全路由 matcher、页面与资源访问拦截。
+- [官方认证示例](https://github.com/TencentEdgeOne/makers-agents-auth/blob/main/middleware.js)：`context.env` 与 Web Crypto 服务端签名验证。
+- [Cloud Functions / Node.js](https://pages.edgeone.ai/document/node-functions)：文件路由、Web Request/Response Handler。
+- [Blob 存储](https://pages.edgeone.ai/document/blob-storage)：`@edgeone/pages-blob`、自动命名空间及 strong 读取。
+- [KV](https://pages.edgeone.ai/document/kv-storage)：跨节点最终一致与缓存时间。
+- [edgeone.json](https://pages.edgeone.ai/document/edgeone-json)、[构建指南](https://pages.edgeone.ai/document/build-guide)、[部署限制](https://pages.edgeone.ai/document/limits-and-quotas)。
+- [域名管理](https://pages.edgeone.ai/document/domain-overview)、[自定义域名](https://pages.edgeone.ai/document/custom-domain)、[HTTPS](https://pages.edgeone.ai/document/https-configuration-overview)。
+
+上述接口按 2026-11-16 的官方资料配置；腾讯云控制台文字可能随产品更新调整。

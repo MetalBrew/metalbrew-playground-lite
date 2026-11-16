@@ -1,0 +1,651 @@
+import './style.css';
+import { createUI } from './ui.js';
+import { loadScene, sceneEntry, sceneCategory, scenarios } from './scenes/index.js';
+import { loadDemo, demoFor, controllerResources } from './demos.js';
+import observer from 'virtual:playground-observer';
+import { Downloads, manifest, runtimeResources, scenes, modelResources, resourceIdentity, loadingDelay, transitionDuration, sceneTransitionDuration } from './runtime.js';
+import { environmentIdentity, notebookResources, resourceLabels } from './notebook/environment.js';
+
+const canvas = document.querySelector('#scene');
+const sceneView = document.querySelector('#scene-view');
+sceneView.style.setProperty('--scene-transition-duration', `${sceneTransitionDuration}ms`);
+let stage, THREE, loadModel;
+const idle = new Proxy({}, { get: (_, key) => key === 'scale' ? 1 : () => {} });
+let xr = idle, phone = idle;
+let wristTarget, wristCamera, wristPixels, wristImage, basis, cameraMatrix;
+async function ensureStage() {
+  if (stage) return;
+  const [three, scene, xrModule, phoneModule] = await Promise.all([import('three'), import('./scene.js'), import('./xr.js'), import('./phone.js')]);
+  if (stage) return;
+  THREE = three; loadModel = scene.loadModel; stage = scene.createStage(canvas);
+  xr = xrModule.createXR(xrOptions); phone = phoneModule.createPhone(phoneOptions);
+  wristTarget = new THREE.WebGLRenderTarget(320, 240); wristCamera = new THREE.PerspectiveCamera(120, 4 / 3, .005, 5);
+  wristPixels = new Uint8Array(320 * 240 * 4); wristImage = new ImageData(320, 240);
+  basis = new THREE.Matrix4().makeRotationX(-Math.PI / 2); cameraMatrix = new THREE.Matrix4();
+  const { createCameraCapture } = await import('./notebook/camera.js');
+  stage.captureCamera = createCameraCapture(stage);
+}
+const preview = document.querySelector('#scene-preview');
+const fadeCanvas = document.querySelector('#scene-fade');
+const fadeContext = fadeCanvas.getContext('2d');
+let revealAnimation;
+let previewUrl, cameraReady = Promise.resolve();
+function clearPreview() {
+  preview.classList.remove('visible');
+  preview.style.visibility = '';
+  preview.removeAttribute('src');
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = null;
+}
+async function preparePreview(name, generation) {
+  const key = scenes[name].preview;
+  if (!manifest[key]) return;
+  let url;
+  try {
+    const [bytes] = await downloads.load([key]);
+    url = URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }));
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    await cameraReady;
+    if (generation !== id) { URL.revokeObjectURL(url); return; }
+    previewUrl = url;
+    preview.src = url;
+    await preview.decode();
+    return generation === id;
+  } catch { if (url && previewUrl !== url) URL.revokeObjectURL(url); }
+  finally { downloads.release([key]); }
+}
+function captureScene() {
+  if (!stage) return;
+  fadeCanvas.width = canvas.width;
+  fadeCanvas.height = canvas.height;
+  stage.renderer.render(stage.scene, stage.camera);
+  fadeContext.drawImage(canvas, 0, 0);
+  if (preview.classList.contains('visible') && preview.naturalWidth) {
+    const width = fadeCanvas.height * preview.naturalWidth / preview.naturalHeight;
+    fadeContext.globalAlpha = Number(getComputedStyle(preview).opacity);
+    const offset = (preview.getBoundingClientRect().left - canvas.getBoundingClientRect().left) * fadeCanvas.width / canvas.clientWidth;
+    fadeContext.drawImage(preview, offset, 0, width, fadeCanvas.height);
+    fadeContext.globalAlpha = 1;
+  }
+}
+async function revealModel(nextVisual, generation, apply) {
+  const loading = document.body.classList.contains('is-loading');
+  if (loading) {
+    if (preview.classList.contains('visible')) {
+      await Promise.all(preview.getAnimations().map((animation) => animation.finished.catch(() => {})));
+      if (generation !== id) return;
+    }
+    captureScene();
+  }
+  apply();
+  stage?.setModel(nextVisual?.scene ?? null, { frameCamera: false });
+  fadeCanvas.style.opacity = '';
+  preview.style.visibility = 'hidden';
+  if (loading) {
+    const animation = fadeCanvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: transitionDuration, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    revealAnimation = animation;
+    await animation.finished.catch(() => {});
+    if (revealAnimation === animation) revealAnimation = null;
+  } else {
+    document.body.classList.remove('is-switching');
+    await new Promise(requestAnimationFrame);
+    await Promise.all(sceneView.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {})));
+  }
+  if (generation === id) {
+    clearPreview();
+    fadeContext.clearRect(0, 0, fadeCanvas.width, fadeCanvas.height);
+  }
+}
+let releaseLoading = () => {};
+let worker, notebookSession, notebookRuntime;
+function ensureWorker() {
+  if (worker) return;
+  worker = new Worker(new URL('./physics-worker.js', import.meta.url), { type: 'module' });
+  worker.onmessage = onWorkerMessage;
+  worker.onerror = onWorkerError;
+}
+function downloadProgress(file) {
+  ui.resource(file);
+  demoLoading?.resource(file);
+}
+const downloads = new Downloads(downloadProgress);
+let id = 0, current = 'A01_basic', modelName, visual, metadata, targets, snapshot, ready = false;
+let demoPlayer = null, demoRequest = null;
+let demoSession = null, demoLoading = null;
+let grippers = localStorage.getItem('metalbrew.eef') !== 'hand';
+let workerWait;
+let framePending = false, pendingInputs = {};
+let inputQueued = false, unsentInputs = {};
+let cameraTask;
+
+function command(type, data = {}) {
+  if (type === 'retry') { select(current); return; }
+  if (type === 'reset' && notebookSession) { notebookSession.resetScene(); return; }
+  if (!ready) return;
+  if (sceneEntry(current)?.teleop === false && (type === 'hands' || type === 'target')) return;
+  if (['reset', 'reset-motion', 'pause'].includes(type)) { phone.hold(); xr.hold(); pendingInputs = {}; unsentInputs = {}; }
+  if (type === 'hands' || type === 'target') {
+    const key = `${type}-${data.side}`;
+    pendingInputs[key] = unsentInputs[key] = { type, ...data };
+    if (!inputQueued) {
+      inputQueued = true;
+      const generation = id;
+      queueMicrotask(() => {
+        inputQueued = false;
+        if (ready && generation === id) worker.postMessage({ type: 'inputs', id, inputs: Object.values(unsentInputs) });
+        unsentInputs = {};
+      });
+    }
+    return;
+  }
+  if (type === 'pause') stage?.setTick(draw);
+  worker.postMessage({ type, id, ...data });
+}
+function moveTarget(side, pose) {
+  if (!ready || sceneEntry(current)?.teleop === false) return;
+  targets[side] = pose;
+  command('target', { side, pose });
+}
+function handValues(side, state) {
+  if (grippers) return [state.grips[side] ? 0.9 : 0];
+  const limits = metadata.hand_limits[side];
+  const values = Array(20).fill(0);
+  const [x, y] = state.thumbs[side];
+  values[0] = (state.pinch[side] ? 0.7 : 0) + x * (side ? -1 : 1) * Math.max(Math.abs(limits[0][0]), Math.abs(limits[0][1]));
+  values[1] = y * Math.max(Math.abs(limits[1][0]), Math.abs(limits[1][1]));
+  const closed = [[1.55, -0.22, 0.97, 1.2], [1.55, -0.07, 0.97, 1.2], [1.55, 0, 0.97, 1.2], [1.55, 0.05, 0.97, 1.2]];
+  const count = state.wrap[side] ? 4 : state.pinch[side] ? 1 : 0;
+  for (let finger = 0; finger < count; finger++) closed[finger].forEach((v, i) => { values[4 + finger * 4 + i] = v; });
+  if (state.pinch[side]) { values[2] = 0.6; values[3] = 0.5; }
+  return values.map((v, i) => Math.max(limits[i][0], Math.min(limits[i][1], v)));
+}
+const xrOptions = {
+  isGrippers: () => grippers,
+  isReady: () => ready,
+  target: moveTarget,
+  pose: observer?.pose,
+  scale: (value, active) => stage.setTeleopScale(value, active),
+  hand: (side, values) => command('hands', { side, values }),
+  enter(device) { ui.enterXR(device); updateHandles(); localStorage.setItem('metalbrew.input', 'vr-setup'); },
+  status(state) { ui.xrStatus(state); },
+};
+const phoneOptions = {
+  isActive: () => ui.method === 'phone',
+  target: moveTarget,
+  grip(side, closed) {
+    if (grippers) ui.state.grips[side] = closed;
+    else { ui.state.wrap[side] = closed; ui.state.pinch[side] = false; }
+    command('hands', { side, values: handValues(side, ui.state) });
+  },
+  enter() { ui.focusInteraction(); },
+  exit() { ui.setMethod(null); localStorage.setItem('metalbrew.input', ''); updateHandles(); },
+};
+const ui = createUI({
+  select,
+  method(method) { localStorage.setItem('metalbrew.input', method || ''); updateHandles(); },
+  command,
+  variant(value) { if (grippers === value) return; grippers = value; localStorage.setItem('metalbrew.eef', value ? 'gripper' : 'hand'); select('A01_basic'); },
+  hand(side, state) { if (ready) command('hands', { side, values: handValues(side, state) }); },
+  handleMode(mode) { stage?.setHandleMode(mode); },
+  loading(value) { stage?.setLoading(value); },
+  renderXR: (...args) => xr.render(...args),
+  stopXR: () => xr.stop(),
+  reference: () => xr.reference(),
+  xrScale: (value) => value === undefined ? xr.scale : xr.setScale(value),
+  xrMapping: (value) => value === undefined ? xr.mapping : xr.setMapping(value),
+  renderXRPreview: (container) => xr.mountPreview(container),
+  renderPhone: (...args) => phone.render(...args),
+  stopPhone: () => phone.stop(),
+  startDemo,
+});
+const panels = document.querySelector('.right-panels');
+const navigation = document.querySelector('.left-panels');
+function syncViewInsets() {
+  const panelStyle = getComputedStyle(panels), navigationStyle = getComputedStyle(navigation);
+  const insets = document.body.classList.contains('is-notebook') ? { left: parseFloat(navigationStyle.left) + parseFloat(navigationStyle.width), right: parseFloat(panelStyle.right) + parseFloat(panelStyle.width) } : null;
+  stage?.setViewInsets(insets);
+  sceneView.style.setProperty('--scene-offset-x', `${insets ? (insets.left - insets.right) / 2 : 0}px`);
+}
+const layoutObserver = new ResizeObserver(syncViewInsets);
+layoutObserver.observe(panels);
+layoutObserver.observe(navigation);
+function updateHandles() { stage?.setHandles(ready && sceneEntry(current)?.teleop !== false && ui.method === 'mouse', targets, moveTarget); }
+
+let selectionRequest = 0;
+async function select(name, { demo = null, demoAssets = null, playerModule = null } = {}) {
+  const request = ++selectionRequest;
+  const crossCategory = id > 0 && sceneCategory(current) !== sceneCategory(name);
+  const releaseNotebookUI = notebookSession?.dispose({ preserveUI: true }); notebookSession = null;
+  const entry = sceneEntry(name);
+  if (!entry) return;
+  if (entry.notebook?.mode !== 'python') await ensureStage();
+  if (request !== selectionRequest) { releaseNotebookUI?.(); return; }
+  const notebookEntry = entry?.notebook;
+  if (!notebookEntry || notebookRuntime?.identity !== environmentIdentity(notebookEntry)) { notebookRuntime?.dispose(); notebookRuntime = null; }
+  const key = demo?.model || entry?.preview || (name === 'A01_basic' && !grippers ? 'A01_basic_hand' : name);
+  const retainedVisual = visual && modelName && scenes[key] && resourceIdentity(modelResources(modelName)) === resourceIdentity(modelResources(key)) ? visual : null;
+  downloads.cancel();
+  demoRequest?.abort(); demoRequest = null;
+  demoSession?.reject?.(new DOMException('场景已切换', 'AbortError')); demoSession = null;
+  demoPlayer?.dispose(); demoPlayer = null;
+  if (!demo) { demoLoading = null; ui.endDemo(); }
+  current = name;
+  if (entry?.teleop === false) { xr.stop(); phone.stop(); pendingInputs = {}; }
+  const loadingStarted = performance.now();
+  const generation = ++id;
+  const modelProgress = (status) => { if (generation === id) ui.progress('model', status); };
+  let preparing = true, loadingGate;
+  document.body.classList.remove('is-loading');
+  document.body.classList.toggle('is-switching', !demo);
+  revealAnimation?.cancel();
+  if (!demo) {
+    captureScene();
+    fadeCanvas.style.opacity = '1';
+  } else fadeCanvas.style.opacity = '';
+  const transitionEntered = demo || matchMedia('(prefers-reduced-motion: reduce)').matches ? Promise.resolve() : new Promise(requestAnimationFrame).then(() => Promise.all([
+    new Promise((resolve) => setTimeout(resolve, sceneTransitionDuration)),
+    ...sceneView.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {})),
+  ]));
+  function prepareView(key) {
+    if (key) stage.setCamera(scenes[key].camera);
+    cameraReady = Promise.resolve();
+    const placeholder = retainedVisual || !key ? Promise.resolve(false) : preparePreview(key, generation);
+    const showLoading = async () => {
+      if (generation !== id || !preparing) return;
+      fadeCanvas.style.opacity = '';
+      ui.showLoading();
+      document.body.classList.remove('is-switching');
+      await new Promise(requestAnimationFrame);
+      await Promise.all(panels.getAnimations().map((animation) => animation.finished.catch(() => {})));
+      if (generation !== id || !preparing) return;
+      ui.prepareSceneLayout(name);
+      syncViewInsets();
+    };
+    if (crossCategory) {
+      loadingGate = showLoading();
+      Promise.all([placeholder, loadingGate]).then(([available]) => { if (available && generation === id && preparing) preview.classList.add('visible'); });
+    } else {
+      const delay = new Promise((resolve) => setTimeout(resolve, Math.max(0, loadingDelay - (performance.now() - loadingStarted))));
+      loadingGate = Promise.all([placeholder, delay, cameraReady]).then(async ([available]) => {
+        if (generation !== id || !preparing) return;
+        await showLoading();
+        if (available && generation === id && preparing) preview.classList.add('visible');
+      });
+    }
+  }
+  function beginLoading(key, components = []) {
+    ui.loading([
+      ...(key ? [{ id: 'model', label: '3D模型', resources: retainedVisual ? [] : [...modelResources(key), ...(manifest[scenes[key].preview] ? [scenes[key].preview] : [])] }] : []),
+      ...components,
+      { id: 'ready', label: '准备就绪', resources: [] },
+    ]);
+    prepareView(key);
+  }
+  async function enterScene(nextVisual, key, commitPanel, apply = () => {}, interactive = false) {
+    if (crossCategory || performance.now() - loadingStarted >= loadingDelay) await loadingGate;
+    if (generation !== id) return false;
+    preparing = false;
+    await transitionEntered;
+    if (generation !== id) return false;
+    commitPanel();
+    syncViewInsets();
+    await revealModel(nextVisual, generation, apply);
+    if (generation !== id) return false;
+    await ui.finishLoading();
+    if (generation !== id) return false;
+    visual = nextVisual; modelName = key;
+    ui.loaded(interactive);
+    document.body.classList.remove('is-switching');
+    return true;
+  }
+  ready = false;
+  phone.setScene(null, null);
+  xr.setScene(null, null);
+  stage?.setTick(null);
+  stage?.setHandles(false);
+  stage?.setModel(null);
+  releaseLoading();
+  clearPreview();
+  if (!retainedVisual) {
+    visual?.dispose();
+    visual = null;
+    modelName = null;
+  }
+  metadata = null;
+  targets = null;
+  snapshot = null;
+  framePending = false;
+  pendingInputs = {};
+  let pendingVisual, failed = false;
+  const discardVisual = () => { if (pendingVisual !== visual) pendingVisual?.dispose(); pendingVisual = null; };
+  releaseLoading = discardVisual;
+  async function prepareVisual(key) {
+    const model = retainedVisual || await loadModel(key, downloads, modelProgress);
+    if (failed || generation !== id) {
+      if (!retainedVisual) model.dispose();
+      throw new DOMException('场景已切换', 'AbortError');
+    }
+    pendingVisual = model;
+    modelProgress('done');
+    return model;
+  }
+  const panel = ui.select(name, releaseNotebookUI);
+  const url = new URL(window.location.href);
+  url.searchParams.set('scene', name);
+  if (demo) url.searchParams.set('demo', '1'); else url.searchParams.delete('demo');
+  history.replaceState(null, '', url);
+  workerWait?.reject(new DOMException('场景已切换', 'AbortError'));
+  workerWait = null;
+  if (entry.notebook) {
+      worker?.postMessage({ type: 'stop', id });
+      xr.stop(); phone.stop();
+      const item = entry;
+      const key = item.preview;
+      const resources = notebookResources(item.notebook);
+      beginLoading(key, [
+        ...Object.entries(resources).map(([id, keys]) => ({ id, label: resourceLabels[id] || id, resources: keys })),
+      ]);
+      try {
+        const [module, page] = await Promise.all([import('./notebook/index.js'), loadScene(name)]);
+        if (generation !== id) return;
+        notebookRuntime ??= module.createNotebookRuntime(item.notebook);
+        const client = module.createNotebook({ page, stage: key ? stage : null, generation, resource: downloadProgress, progress: ui.progress, onError: ui.toast, runtime: notebookRuntime });
+        notebookSession = client;
+        const modelTask = key ? prepareVisual(key) : Promise.resolve(null);
+        const [nextVisual, , commitPanel] = await Promise.all([modelTask, client.ready, panel, cameraReady]);
+        if (generation !== id) { client.dispose(); return; }
+        const mountPanel = () => commitPanel(() => client.mount(ui.notebookPanels()));
+        if (!await enterScene(nextVisual, key, mountPanel, () => { if (nextVisual) client.attach(nextVisual); })) return;
+        pendingVisual = null;
+        client.enableInputs();
+      } catch (error) {
+        preparing = false; failed = true; discardVisual();
+        if (generation === id) { notebookSession?.dispose(); notebookSession = null; failScene(error); }
+      }
+      return;
+    }
+  if (!scenarios.some((s) => s.id === name)) {
+    worker?.postMessage({ type: 'stop', id });
+    const item = entry;
+    if (!item?.preview) { (await panel)(); ui.loaded(false); document.body.classList.remove('is-switching'); return; }
+    const key = item.preview;
+    beginLoading(key);
+    try {
+      const [nextVisual, commitPanel] = await Promise.all([prepareVisual(key), panel, cameraReady]);
+      if (generation !== id) return;
+      if (!await enterScene(nextVisual, key, commitPanel, () => nextVisual.reset())) return;
+      pendingVisual = null;
+    } catch (error) {
+      preparing = false; failed = true; discardVisual();
+      if (generation === id) failScene(error);
+    }
+    return;
+  }
+  if (demo) {
+    xr.stop(); phone.stop();
+    if (ui.method === 'vr') ui.setMethod('vr-setup');
+    worker?.terminate(); worker = null;
+    const key = demo.model;
+    let nextVisual, playerAssets, failed = false;
+    playerAssets = demoAssets;
+    releaseLoading = () => { nextVisual?.dispose(); nextVisual = null; playerAssets?.dispose(); playerAssets = null; };
+    try {
+      const modelTask = retainedVisual ? Promise.resolve(retainedVisual) : loadModel(key, downloads).then((model) => {
+        if (failed || generation !== id) model.dispose(); else nextVisual = model;
+        return model;
+      });
+      const [model, commitPanel] = await Promise.all([modelTask, panel]);
+      if (generation !== id) return;
+      const version = new URL(manifest[modelResources(key)[0]].url).searchParams.get('asset');
+      if (demo.modelVersion !== version || demo.frames[0].poses.length !== model.bodies.length * 7) throw new Error('演示使用的模型版本已改变，请重新录制。');
+      preparing = false;
+      model.update(demo.frames[0]);
+      stage?.setModel(model.scene, { frameCamera: false });
+      visual = model; modelName = key; nextVisual = null;
+      commitPanel();
+      playerAssets = null;
+      await presentDemo(demo, playerModule, demoAssets, generation);
+    } catch (error) { preparing = false; failed = true; if (generation === id) failScene(error); }
+    return;
+  }
+  ensureWorker();
+  if (name !== 'A01_basic') grippers = true;
+  else grippers = localStorage.getItem('metalbrew.eef') !== 'hand';
+  ui.setGrippers(grippers);
+  const nextModelName = name === 'A01_basic' && !grippers ? 'A01_basic_hand' : name;
+  beginLoading(nextModelName, [
+    { id: 'simulation', label: 'Mujoco 仿真环境', resources: ['mujoco', `scenes/${nextModelName}/physics.mjb`, `scenes/${nextModelName}/physics.json`] },
+    { id: 'ik', label: 'Locus ONNX 模型', resources: runtimeResources.filter((key) => key !== 'mujoco') },
+    ...(name === 'A04_popcorn' ? [{ id: 'grains', label: '粒子仿真环境', resources: ['jolt', 'physics/grains.json'] }] : []),
+  ]);
+  try {
+    const physical = new Promise((resolve, reject) => { workerWait = { id: generation, resolve, reject }; });
+    worker.postMessage({ type: 'load', id: generation, name: nextModelName });
+    const model = prepareVisual(nextModelName);
+    const [nextVisual, first, commitPanel] = await Promise.all([model, physical, panel, cameraReady]);
+    if (generation !== id) return;
+    if (!await enterScene(nextVisual, nextModelName, commitPanel, () => nextVisual.update(first), true)) return;
+    pendingVisual = null;
+    metadata = first.metadata; targets = first.targets; snapshot = first;
+    ready = true;
+    ui.observe(first.status);
+    xr.setScene(metadata, targets);
+    phone.setScene(metadata, targets);
+    phone.setPaused(first.status.paused);
+    updateHandles();
+    stage?.setTick(draw);
+    worker.postMessage({ type: 'activate', id });
+    worker.postMessage({ type: 'backend', id, value: ui.state.backend });
+  } catch (error) {
+    preparing = false;
+    failed = true;
+    if (generation === id) stage?.setModel(null);
+    discardVisual();
+    if (generation !== id || error.name === 'AbortError') return;
+    failScene(error);
+  }
+}
+function onWorkerMessage({ data }) {
+  if (data.id !== id) return;
+  if (data.type === 'download') downloadProgress(data);
+  else if (data.type === 'progress') ui.progress(data.step, data.status);
+  else if (data.type === 'loaded') { workerWait?.resolve(data); workerWait = null; }
+  else if (data.type === 'error') {
+    if (workerWait) { workerWait.reject(new Error(data.message)); workerWait = null; }
+    else failScene(new Error(data.message));
+  } else if (data.type === 'suspended') {
+    if (demoSession) { demoSession.frame = data; demoSession.resolve?.(); demoSession.resolve = null; demoSession.reject = null; }
+    framePending = false;
+  } else if (data.type === 'snapshot') {
+    if (demoSession) demoSession.frame = data; else snapshot = data;
+    if (data.ticked) framePending = false; stage.invalidate();
+  }
+};
+function onWorkerError(event) {
+  const error = new Error(event.message || '解算器未能启动，请重新准备场景。');
+  if (workerWait) { workerWait.reject(error); workerWait = null; }
+  else failScene(error);
+};
+function failScene(error) {
+  downloads.cancel();
+  demoRequest?.abort();
+  demoSession?.reject?.(error); demoSession = null; demoLoading = null;
+  demoPlayer?.dispose(); demoPlayer = null; ui.endDemo();
+  ready = false;
+  framePending = false;
+  pendingInputs = {};
+  worker?.postMessage({ type: 'stop', id });
+  phone.setScene(null, null);
+  xr.stop();
+  stage?.setTick(null);
+  stage?.setHandles(false);
+  stage?.setModel(null);
+  releaseLoading();
+  clearPreview();
+  fadeCanvas.style.opacity = '';
+  visual?.dispose();
+  visual = null;
+  ui.error(error.message);
+}
+function requestFrame(frame) {
+  if (framePending) return;
+  framePending = true;
+  const buffers = frame ? { poses: frame.poses, qpos: frame.qpos, skins: frame.skins, field: frame.field } : {};
+  const transfer = frame ? [frame.poses.buffer, ...(frame.qpos ? [frame.qpos.buffer] : []), ...frame.skins.map((skin) => skin.buffer), ...(frame.field ? [frame.field.values.buffer] : [])] : [];
+  worker.postMessage({ type: 'tick', id, ...buffers }, transfer);
+  pendingInputs = {};
+}
+function draw() {
+  if (!ready) return;
+  if (!snapshot) { requestFrame(); return; }
+  const frame = snapshot;
+  snapshot = null;
+  visual.update(frame);
+  targets = frame.targets;
+  for (const input of Object.values(pendingInputs)) if (input.type === 'target') targets[input.side] = input.pose;
+  xr.updateTargets(targets);
+  xr.updateFrame(frame);
+  observer?.snapshot(frame);
+  phone.updateTargets(targets);
+  phone.setPaused(frame.status.paused);
+  updateHandles();
+  stage.renderer.shadowMap.needsUpdate = true;
+  ui.observe(frame.status);
+  if (current === 'A06_tangram' && !cameraTask) {
+    const generation = id;
+    cameraTask = drawCameras(frame, generation).catch((error) => { if (generation === id) failScene(error); }).finally(() => { cameraTask = null; });
+  }
+  if (frame.status.paused) stage?.setTick(null);
+  requestFrame(frame);
+}
+
+async function presentDemo(data, module, assets, generation) {
+  if (generation !== id) { assets.dispose(); return; }
+  visual.update(data.frames[0]);
+  demoLoading?.complete();
+  const container = ui.beginDemo();
+  demoPlayer = module.createDemoPlayer({ data, stage, visual, container, exit: exitDemo, assets, intro: ui.demoIntro });
+  demoPlayer.tick(); stage.update();
+  await ui.expandDemo();
+  if (generation === id && demoPlayer) demoPlayer.play();
+}
+async function exitDemo() {
+  if (!demoPlayer) return;
+  const generation = id, session = demoSession;
+  const finish = demoPlayer.dispose({ remove: false }); demoPlayer = null;
+  await ui.endDemo(true);
+  finish();
+  if (generation !== id) return;
+  demoSession = null;
+  if (!session) { await select(current); return; }
+  snapshot = session.frame; targets = snapshot.targets; framePending = false; pendingInputs = {};
+  visual.update(snapshot); stage.update();
+  ready = true; ui.setReady(true); ui.observe(snapshot.status);
+  phone.setScene(metadata, targets); xr.setScene(metadata, targets);
+  updateHandles(); stage?.setTick(draw);
+  worker.postMessage({ type: 'activate', id });
+  const url = new URL(location.href); url.searchParams.delete('demo'); history.replaceState(null, '', url);
+}
+async function startDemo(name) {
+  const entry = demoFor(name);
+  if (!entry || demoPlayer || demoSession) return;
+  demoRequest?.abort();
+  const request = new AbortController();
+  demoRequest = request;
+  const generation = id;
+  const retained = ready && current === name && modelName === entry.model;
+  const files = new Map([...controllerResources, ...(!retained ? modelResources(entry.model) : [])].map((key) => [key, { loaded: 0, size: manifest[key].size, done: false, cached: null }]));
+  let record = { loaded: 0, total: 0, done: false }, prepared = false, timer, assets;
+  function progress() {
+    const values = [...files.values()], network = values.filter((file) => file.cached !== true);
+    const total = record.total + network.reduce((sum, file) => sum + file.size, 0), loaded = record.loaded + network.reduce((sum, file) => sum + file.loaded, 0);
+    ui.demoProgress(prepared ? 100 : record.total && values.every((file) => file.cached !== null) ? Math.min(99, loaded / total * 100) : 0, [record.done, values.every((file) => file.done), prepared]);
+  }
+  const loading = { resource(file) { if (files.has(file.key)) { files.set(file.key, file); progress(); } }, complete() { prepared = true; progress(); } };
+  demoLoading = loading;
+  try {
+    ui.demoPending(true);
+    const camera = stage.transitionCamera(scenes[entry.model].camera);
+    timer = setTimeout(() => { if (!request.signal.aborted) { ui.prepareDemo(); progress(); } }, 180);
+    let suspended = Promise.resolve();
+    if (retained) {
+      ready = false; stage?.setTick(null); stage?.setHandles(false);
+      xr.stop(); phone.stop(); pendingInputs = {};
+      suspended = new Promise((resolve, reject) => { demoSession = { frame: snapshot, resolve, reject }; });
+      worker.postMessage({ type: 'suspend', id });
+    }
+    const moduleTask = import('./demo-player.js');
+    const assetsTask = moduleTask.then((module) => module.loadControllers(downloads)).then((value) => { if (request.signal.aborted) value.dispose(); else assets = value; return value; });
+    const [data, module] = await Promise.all([loadDemo(name, request.signal, (value) => { record = value; progress(); }), moduleTask, assetsTask, suspended, camera]);
+    if (request.signal.aborted || generation !== id) return;
+    if (retained) {
+      const version = new URL(manifest[modelResources(modelName)[0]].url).searchParams.get('asset');
+      if (data.modelVersion !== version || data.frames[0].poses.length !== visual.bodies.length * 7) throw new Error('演示使用的模型版本已改变，请重新录制。');
+      clearTimeout(timer);
+      if (ui.method === 'vr') ui.setMethod('vr-setup');
+      const owned = assets; assets = null;
+      await presentDemo(data, module, owned, generation);
+      if (request.signal.aborted || generation !== id) return;
+      const url = new URL(location.href); url.searchParams.set('demo', '1'); history.replaceState(null, '', url);
+    } else {
+      clearTimeout(timer);
+      if (!document.querySelector('#demo-panel')) { ui.prepareDemo(); progress(); }
+      const owned = assets; assets = null;
+      await select(name, { demo: data, demoAssets: owned, playerModule: module });
+    }
+  } catch (error) {
+    request.abort();
+    if (generation === id) {
+      await ui.endDemo(true);
+      if (demoSession?.frame) {
+        snapshot = demoSession.frame; demoSession = null; ready = true;
+        stage?.setTick(draw); updateHandles(); worker.postMessage({ type: 'activate', id });
+      }
+      if (error.name !== 'AbortError') { ui.toast(error.message); if (!visual) void select(name); }
+    }
+  }
+  finally {
+    clearTimeout(timer); assets?.dispose();
+    if (demoRequest === request) demoRequest = null;
+    if (demoLoading === loading) demoLoading = null;
+    ui.demoPending(false);
+  }
+}
+
+async function drawCameras(frame, generation) {
+  if (!frame.cameras) return;
+  const reflection = stage.scene.children.find((object) => object.isReflector);
+  const visible = reflection?.visible;
+  for (let side = 0; side < 2; side++) {
+    const output = document.querySelector(side ? '#camera-right' : '#camera-left');
+    if (!output || generation !== id) return;
+    const { position, rotation, fov } = frame.cameras[side];
+    cameraMatrix.set(rotation[0], rotation[1], rotation[2], position[0], rotation[3], rotation[4], rotation[5], position[1], rotation[6], rotation[7], rotation[8], position[2], 0, 0, 0, 1).premultiply(basis);
+    cameraMatrix.decompose(wristCamera.position, wristCamera.quaternion, wristCamera.scale);
+    wristCamera.fov = fov;
+    wristCamera.updateProjectionMatrix();
+    let reading;
+    try {
+      if (reflection) reflection.visible = false;
+      stage.renderer.setRenderTarget(wristTarget);
+      stage.renderer.render(stage.scene, wristCamera);
+      reading = stage.renderer.readRenderTargetPixelsAsync(wristTarget, 0, 0, 320, 240, wristPixels);
+    } finally {
+      stage.renderer.setRenderTarget(null);
+      if (reflection) reflection.visible = visible;
+    }
+    await reading;
+    if (generation !== id) return;
+    for (let row = 0; row < 240; row++) wristImage.data.set(wristPixels.subarray((239 - row) * 1280, (240 - row) * 1280), row * 1280);
+    output.getContext('2d').putImageData(wristImage, 0, 0);
+  }
+}
+const saved = localStorage.getItem('metalbrew.input');
+if (saved) ui.setMethod(saved);
+const requested = new URLSearchParams(window.location.search).get('scene') || 'A01_basic';
+if (new URLSearchParams(location.search).has('demo') && demoFor(requested)) startDemo(requested);
+else select(requested);
+window.addEventListener('pagehide', (event) => { if (!event.persisted) { layoutObserver.disconnect(); downloads.cancel(); ready = false; demoPlayer?.dispose(); demoRequest?.abort(); worker?.terminate(); notebookSession?.dispose(); notebookRuntime?.dispose(); xr.dispose(); phone.dispose(); visual?.dispose(); wristTarget?.dispose(); stage?.captureCamera?.dispose(); stage?.dispose(); } });
+export const app = { get stage() { return stage; }, select, command, ui, get xr() { return xr; }, startDemo, get ready() { return ready; }, get scene() { return current; }, get modelName() { return modelName; }, get targets() { return targets; }, get metadata() { return metadata; }, get visual() { return visual; }, moveTarget };

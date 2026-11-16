@@ -1,0 +1,40 @@
+export class PhysicsClock {
+  constructor({ timestep, step, afterSteps, error, budget = 6, interval = () => .008 }) {
+    Object.assign(this, { timestep, step, afterSteps, error, budget, interval });
+    this.active = false;
+  }
+  start() {
+    if (this.active) return;
+    this.active = true;
+    this.previous = performance.now();
+    this.remaining = 0;
+    this.timer = setTimeout(() => this.tick(), 0);
+  }
+  stop() {
+    this.active = false;
+    clearTimeout(this.timer);
+    this.remaining = 0;
+  }
+  tick() {
+    if (!this.active) return;
+    const now = performance.now(), dt = this.timestep();
+    this.remaining += (now - this.previous) / 1000;
+    this.previous = now;
+    let steps = 0;
+    try {
+      const count = Math.max(1, Math.floor(this.interval() / dt));
+      while (this.remaining + 1e-10 >= dt && steps < count) {
+        this.step();
+        this.remaining = Math.max(0, this.remaining - dt);
+        steps++;
+        if (performance.now() - now >= this.budget) break;
+      }
+      if (steps) this.afterSteps?.(steps * dt);
+    } catch (error) {
+      this.stop();
+      this.error(error);
+      return;
+    }
+    if (this.active) this.timer = setTimeout(() => this.tick(), Math.max(0, (this.interval() - this.remaining) * 1000 - (performance.now() - now)));
+  }
+}

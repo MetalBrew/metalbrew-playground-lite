@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#141414" />
+    <title>MetalBrew Playground Lite</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <script type="module">
+      if (/\/phone\/?$/.test(location.pathname)) {
+        document.title = '手机遥操作 · MetalBrew Playground Lite';
+        document.body.insertAdjacentHTML('afterbegin', '<main id="phone-app"></main>');
+        import('./src/mobile.js');
+      } else {
+        document.body.insertAdjacentHTML('afterbegin', '<div id="scene-view"><canvas id="scene" aria-label="MetalBrew 三维场景，左键旋转，中键或右键平移，滚轮缩放"></canvas><canvas id="scene-fade" aria-hidden="true"></canvas><img id="scene-preview" alt="" aria-hidden="true"></div>');
+        import('./src/main.js');
+      }
+    </script>
+  </body>
+</html>

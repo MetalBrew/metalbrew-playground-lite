@@ -1,0 +1,886 @@
+import argparse
+import json
+import subprocess
+import sys
+from hashlib import sha256
+from pathlib import Path
+from shutil import copyfile
+from types import SimpleNamespace
+
+import mujoco
+import numpy as np
+import trimesh
+from PIL import Image
+from scipy.optimize import least_squares
+from scipy.spatial.transform import Rotation
+from trimesh.visual import TextureVisuals
+from trimesh.visual.material import PBRMaterial
+
+from core.robots import dual_arm_lv1, semi_lv1
+from playground_lite.scenarios.application_scenarios.basic_operation.scene import (
+    BasicOperationScene,
+)
+from playground_lite.scenarios.application_scenarios.parcel_sorting import (
+    parcel_sorting as parcel,
+)
+from playground_lite.scenarios.application_scenarios.popcorn_scooping.scene import (
+    PopcornScene,
+)
+from playground_lite.scenarios.application_scenarios.surface_engraving.scene import (
+    COLS,
+    ROWS,
+    EngravingScene,
+)
+from playground_lite.scenarios.application_scenarios.tangram.scene import TangramScene
+from wbc.robots.semi_lv1 import WEIGHTS
+
+from .notebook_scenes import position_scene, visual_servo_scene
+from .pack import pack_scenes
+
+OUTPUT = Path(__file__).resolve().parents[1] / "public" / "scenes"
+AXES = np.array(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
+DECIMATE_VISUALS = False
+
+
+def transform(position, rotation):
+    matrix = np.eye(4)
+    matrix[:3, :3] = np.asarray(rotation).reshape(3, 3)
+    matrix[:3, 3] = position
+    return matrix
+
+
+def material(model, material_id, rgba):
+    texture = None
+    name = "surface"
+    metallic, roughness = 0.6, 0.4
+    emission = 0.0
+    if material_id >= 0:
+        name = model.material(material_id).name
+        metallic = max(float(model.mat_metallic[material_id]), 0.05)
+        roughness = float(model.mat_roughness[material_id])
+        if roughness < 0:
+            roughness = 0.6 - float(model.mat_shininess[material_id]) * 0.3
+        emission = float(model.mat_emission[material_id])
+        texture_id = int(model.mat_texid[material_id, 1])
+        if texture_id >= 0 and model.tex_type[texture_id] == 0:
+            width, height, channels = (
+                int(model.tex_width[texture_id]),
+                int(model.tex_height[texture_id]),
+                int(model.tex_nchannel[texture_id]),
+            )
+            address = int(model.tex_adr[texture_id])
+            pixels = model.tex_data[
+                address : address + width * height * channels
+            ].reshape(height, width, channels)
+            texture = Image.fromarray(pixels[:, :, :3])
+    return PBRMaterial(
+        name=name,
+        baseColorFactor=np.clip(np.asarray(rgba) * 255, 0, 255).astype(np.uint8),
+        baseColorTexture=texture,
+        metallicFactor=metallic,
+        roughnessFactor=roughness,
+        emissiveFactor=(np.asarray(rgba[:3]) * emission).tolist(),
+        alphaMode="BLEND" if rgba[3] < 1 else "OPAQUE",
+        doubleSided=rgba[3] < 1,
+    )
+
+
+def mesh_geometry(model, mesh_id):
+    start = int(model.mesh_vertadr[mesh_id])
+    vertices = model.mesh_vert[start : start + model.mesh_vertnum[mesh_id]]
+    start = int(model.mesh_faceadr[mesh_id])
+    faces = model.mesh_face[start : start + model.mesh_facenum[mesh_id]]
+    if DECIMATE_VISUALS and len(faces) > 12000 and not model.mesh_texcoordnum[mesh_id]:
+        mesh = trimesh.Trimesh(vertices=vertices, faces=faces, process=False)
+        mesh.merge_vertices(digits_vertex=4)
+        mesh.update_faces(mesh.nondegenerate_faces())
+        mesh.remove_unreferenced_vertices()
+        mesh = mesh.simplify_quadric_decimation(face_count=6000)
+        mesh.vertex_normals = mesh.vertex_normals
+        return mesh
+    texture_faces = model.mesh_facetexcoord[start : start + len(faces)]
+    normal_faces = model.mesh_facenormal[start : start + len(faces)]
+    has_uv = model.mesh_texcoordnum[mesh_id] > 0
+    attributes = [vertices[faces].reshape(-1, 3)]
+    normal_start = int(model.mesh_normaladr[mesh_id])
+    attributes.append(model.mesh_normal[normal_start + normal_faces].reshape(-1, 3))
+    if has_uv:
+        uv_start = int(model.mesh_texcoordadr[mesh_id])
+        attributes.append(model.mesh_texcoord[uv_start + texture_faces].reshape(-1, 2))
+    unique, indices = np.unique(
+        np.column_stack(attributes), axis=0, return_inverse=True
+    )
+    mesh = trimesh.Trimesh(
+        vertices=unique[:, :3],
+        faces=indices.reshape(-1, 3),
+        vertex_normals=unique[:, 3:6],
+        process=False,
+    )
+    if has_uv:
+        mesh.visual = TextureVisuals(uv=unique[:, 6:8])
+    return mesh
+
+
+def texture_uv(model, material_id, uv, size=None):
+    coordinates = np.array(uv, copy=True)
+    repeat = model.mat_texrepeat[material_id]
+    repeat = np.where(repeat > 0, repeat, 1.0)
+    if size is not None and model.mat_texuniform[material_id]:
+        repeat = repeat * np.where(size[:2] > 0, size[:2], 1.0)
+    coordinates *= repeat
+    coordinates[:, 1] = 1.0 - coordinates[:, 1]
+    return coordinates
+
+
+def primitive(model, geom):
+    kind = model.geom_type[geom]
+    size = model.geom_size[geom]
+    if kind == mujoco.mjtGeom.mjGEOM_BOX:
+        mesh = trimesh.creation.box(extents=size * 2)
+        normals = np.repeat(mesh.face_normals, 3, axis=0)
+        mesh.unmerge_vertices()
+        mesh.vertex_normals = normals
+        local = mesh.vertices / size
+        uv = np.column_stack(((local[:, 0] + 1) / 2, (1 - local[:, 2]) / 2))
+        side = np.abs(normals[:, 0]) > 0.5
+        uv[side, 0] = (local[side, 1] + 1) / 2
+        top = np.abs(normals[:, 2]) > 0.5
+        uv[top, 1] = (1 - local[top, 1]) / 2
+        mesh.visual = TextureVisuals(uv=uv)
+        return mesh
+    if kind == mujoco.mjtGeom.mjGEOM_SPHERE:
+        return trimesh.creation.icosphere(subdivisions=2, radius=size[0])
+    if kind == mujoco.mjtGeom.mjGEOM_ELLIPSOID:
+        mesh = trimesh.creation.icosphere(subdivisions=2)
+        mesh.apply_scale(size)
+        return mesh
+    if kind == mujoco.mjtGeom.mjGEOM_CYLINDER:
+        return trimesh.creation.cylinder(
+            radius=size[0], height=2 * size[1], sections=24
+        )
+    if kind == mujoco.mjtGeom.mjGEOM_CAPSULE:
+        return trimesh.creation.capsule(
+            radius=size[0], height=2 * size[1], count=(8, 12)
+        )
+    if kind == mujoco.mjtGeom.mjGEOM_HFIELD:
+        field = model.geom_dataid[geom]
+        rows, cols = int(model.hfield_nrow[field]), int(model.hfield_ncol[field])
+        x, y, z, base = model.hfield_size[field]
+        address = int(model.hfield_adr[field])
+        xx, yy = np.meshgrid(np.linspace(-x, x, cols), np.linspace(-y, y, rows))
+        vertices = np.column_stack(
+            (
+                xx.ravel(),
+                yy.ravel(),
+                model.hfield_data[address : address + rows * cols] * z,
+            )
+        )
+        a = (np.arange(rows - 1)[:, None] * cols + np.arange(cols - 1)).ravel()
+        faces = np.vstack(
+            (
+                np.column_stack((a, a + 1, a + cols + 1)),
+                np.column_stack((a, a + cols + 1, a + cols)),
+            )
+        )
+        boundary = np.concatenate(
+            (
+                np.arange(cols),
+                np.arange(2 * cols - 1, rows * cols, cols),
+                np.arange(rows * cols - 2, (rows - 1) * cols - 1, -1),
+                np.arange((rows - 2) * cols, 0, -cols),
+            )
+        )
+        bottom = vertices[boundary].copy()
+        bottom[:, 2] = -base
+        center = len(vertices) + len(bottom)
+        lower = len(vertices) + np.arange(len(boundary))
+        following = np.roll(np.arange(len(boundary)), -1)
+        vertices = np.vstack((vertices, bottom, (0, 0, -base)))
+        faces = np.vstack(
+            (
+                faces,
+                np.column_stack((boundary, lower, lower[following])),
+                np.column_stack((boundary, lower[following], boundary[following])),
+                np.column_stack((lower, np.full(len(lower), center), lower[following])),
+            )
+        )
+        return trimesh.Trimesh(vertices=vertices, faces=faces, process=False)
+    raise ValueError(f"Unsupported visible geometry: {kind}")
+
+
+def export_scene(scene, name):
+    model, data = scene.model, scene.data
+    mujoco.mj_forward(model, data)
+    output = trimesh.Scene(base_frame="world")
+    output.graph.update(frame_to="mujoco", matrix=AXES)
+    geometry_cache, materials = {}, {}
+    hidden_bodies = set()
+    if isinstance(scene, parcel.ParcelScene):
+        for index in np.flatnonzero(~scene.active):
+            hidden_bodies.add(int(scene.objects[index]))
+            hidden_bodies.update(scene.parcel_bodies[index].tolist())
+    for body in range(1, model.nbody):
+        if model.body_parentid[body] in hidden_bodies:
+            hidden_bodies.add(body)
+    for body in range(model.nbody):
+        output.graph.update(
+            frame_to=f"body_{body}",
+            frame_from="mujoco",
+            matrix=transform(data.xpos[body], data.xmat[body]),
+            metadata={"mujoco_body": body, "name": model.body(body).name},
+        )
+    for geom in range(model.ngeom):
+        kind = model.geom_type[geom]
+        if (
+            model.geom_group[geom] >= 3
+            or kind == mujoco.mjtGeom.mjGEOM_PLANE
+            or model.geom_rgba[geom, 3] == 0
+        ):
+            continue
+        body = int(model.geom_bodyid[geom])
+        if (
+            body in hidden_bodies
+            or data.xpos[body, 2] < -0.2
+            or model.geom(geom).name == "objects/parking"
+        ):
+            continue
+        material_id = int(model.geom_matid[geom])
+        rgba = (
+            model.mat_rgba[material_id] if material_id >= 0 else model.geom_rgba[geom]
+        )
+        material_key = (material_id, tuple(rgba))
+        if material_key not in materials:
+            materials[material_key] = material(model, material_id, rgba)
+        key = (
+            int(kind),
+            int(model.geom_dataid[geom]),
+            tuple(model.geom_size[geom]) if kind != mujoco.mjtGeom.mjGEOM_MESH else (),
+            material_key,
+        )
+        if key not in geometry_cache:
+            mesh = (
+                mesh_geometry(model, int(model.geom_dataid[geom]))
+                if kind == mujoco.mjtGeom.mjGEOM_MESH
+                else primitive(model, geom)
+            )
+            uv = mesh.visual.uv if isinstance(mesh.visual, TextureVisuals) else None
+            if uv is not None and material_id >= 0:
+                uv = texture_uv(model, material_id, uv, model.geom_size[geom])
+            mesh.visual = TextureVisuals(uv=uv, material=materials[material_key])
+            geometry_cache[key] = f"geometry_{len(geometry_cache)}"
+            output.geometry[geometry_cache[key]] = mesh
+        rotation = np.zeros(9)
+        mujoco.mju_quat2Mat(rotation, model.geom_quat[geom])
+        output.graph.update(
+            frame_to=f"geom_{geom}",
+            frame_from=f"body_{body}",
+            matrix=transform(model.geom_pos[geom], rotation),
+            geometry=geometry_cache[key],
+            metadata={"mujoco_geom": geom},
+        )
+    if model.nskin:
+        native_scene = mujoco.MjvScene(model, maxgeom=1)
+        mujoco.mjv_updateSkin(model, data, native_scene)
+        for skin in range(model.nskin):
+            body = int(model.skin_bonebodyid[model.skin_boneadr[skin]])
+            if body in hidden_bodies or data.xpos[body, 2] < -0.2:
+                continue
+            start, count = int(model.skin_vertadr[skin]), int(model.skin_vertnum[skin])
+            face_start, face_count = (
+                int(model.skin_faceadr[skin]),
+                int(model.skin_facenum[skin]),
+            )
+            mesh = trimesh.Trimesh(
+                vertices=native_scene.skinvert.reshape(-1, 3)[start : start + count],
+                faces=model.skin_face[face_start : face_start + face_count],
+                process=False,
+            )
+            texture_start = int(model.skin_texcoordadr[skin])
+            mesh.visual = TextureVisuals(
+                uv=texture_uv(
+                    model,
+                    int(model.skin_matid[skin]),
+                    model.skin_texcoord[texture_start : texture_start + count],
+                ),
+                material=material(
+                    model, int(model.skin_matid[skin]), model.skin_rgba[skin]
+                ),
+            )
+            output.add_geometry(
+                mesh, node_name=f"skin_{skin}", parent_node_name="mujoco"
+            )
+    path = RESULTS / f"{name}.glb"
+    output.export(path, file_type="glb")
+    return {
+        "file": path.name,
+        "bytes": path.stat().st_size,
+        "geometries": len(output.geometry),
+        "bounds": output.bounds.tolist(),
+    }
+
+
+PHYSICS = OUTPUT.parent / "physics"
+RESULTS = OUTPUT.parents[1] / "tmp" / "export"
+COMPILE = mujoco.MjSpec.compile
+SPECS = {}
+
+
+def capture_spec(spec, *args, **kwargs):
+    model = COMPILE(spec, *args, **kwargs)
+    SPECS[id(model)] = spec.copy()
+    return model
+
+
+def compact(model, path):
+    spec = SPECS[id(model)].copy()
+    for key in dir(model.opt):
+        if not key.startswith("_"):
+            setattr(spec.option, key, getattr(model.opt, key))
+    for geom in spec.geoms:
+        if geom.type == mujoco.mjtGeom.mjGEOM_MESH and not (
+            geom.contype or geom.conaffinity
+        ):
+            geom.type = mujoco.mjtGeom.mjGEOM_SPHERE
+            geom.meshname = ""
+            geom.size = (0.001, 0, 0)
+        geom.material = ""
+    for skin in spec.skins:
+        skin.material = ""
+    for material in tuple(spec.materials):
+        spec.delete(material)
+    for texture in tuple(spec.textures):
+        spec.delete(texture)
+    used = {
+        geom.meshname for geom in spec.geoms if geom.type == mujoco.mjtGeom.mjGEOM_MESH
+    }
+    for mesh in tuple(spec.meshes):
+        if mesh.name not in used:
+            spec.delete(mesh)
+            continue
+        index = model.mesh(mesh.name).id
+        graph = model.mesh_graph[int(model.mesh_graphadr[index]) :]
+        count = int(graph[0])
+        vertices = model.mesh_vert[
+            int(model.mesh_vertadr[index]) + graph[2 + count : 2 + 2 * count]
+        ]
+        rotation = np.zeros(9)
+        mujoco.mju_quat2Mat(rotation, model.mesh_quat[index])
+        name = mesh.name
+        spec.delete(mesh)
+        spec.add_mesh(
+            name=name,
+            uservert=(
+                vertices @ rotation.reshape(3, 3).T + model.mesh_pos[index]
+            ).ravel(),
+            maxhullvert=count,
+        )
+    for body in spec.bodies:
+        if body.name:
+            index = model.body(body.name).id
+            if body.frame is not None:
+                body.set_frame(body.parent.add_frame())
+            body.pos = model.body_pos[index]
+            body.quat = model.body_quat[index]
+            if model.body_mass[index] > 0:
+                body.fullinertia = (np.nan, 0, 0, 0, 0, 0)
+                body.mass = model.body_mass[index]
+                body.inertia = model.body_inertia[index]
+                body.ipos = model.body_ipos[index]
+                body.iquat = model.body_iquat[index]
+    for joint in spec.joints:
+        if joint.name and joint.type in (
+            mujoco.mjtJoint.mjJNT_HINGE,
+            mujoco.mjtJoint.mjJNT_SLIDE,
+        ):
+            joint.armature = model.dof_armature[model.joint(joint.name).dofadr[0]]
+    for site in spec.sites:
+        if site.name:
+            index = model.site(site.name).id
+            site.pos = model.site_pos[index]
+            site.quat = model.site_quat[index]
+    compiled = COMPILE(spec)
+    for key in (
+        "geom_contype",
+        "geom_conaffinity",
+        "geom_priority",
+        "body_gravcomp",
+        "hfield_data",
+    ):
+        getattr(compiled, key)[:] = getattr(model, key)
+    if compiled.nbody != model.nbody or compiled.ngeom != model.ngeom:
+        raise ValueError("Compact physics model changed body or geometry indices")
+    mujoco.mj_saveModel(compiled, str(path))
+    return compiled, spec
+
+
+def remove_particles(model, data, particles, meta, path):
+    compiled, spec = compact(model, path)
+    for body in particles:
+        spec.delete(spec.body(model.body(int(body)).name))
+    reduced = COMPILE(spec)
+    for kind, before, after in (
+        ("body", model.nbody, reduced.nbody),
+        ("geom", model.ngeom, reduced.ngeom),
+        ("joint", model.njnt, reduced.njnt),
+        ("actuator", model.nu, reduced.nu),
+        ("equality", model.neq, reduced.neq),
+    ):
+        if before < after or any(
+            getattr(model, kind)(i).name != getattr(reduced, kind)(i).name
+            for i in range(after)
+        ):
+            raise ValueError(f"Removing particles changed retained {kind} indices")
+    if not np.array_equal(
+        model.jnt_qposadr[: reduced.njnt], reduced.jnt_qposadr
+    ) or not np.array_equal(model.jnt_dofadr[: reduced.njnt], reduced.jnt_dofadr):
+        raise ValueError("Removing particles changed retained joint addresses")
+    for key in ("geom_contype", "geom_conaffinity", "geom_priority", "body_gravcomp"):
+        getattr(reduced, key)[:] = getattr(compiled, key)[: len(getattr(reduced, key))]
+    meta["render_initial"] = np.column_stack((data.xpos, data.xquat)).ravel()
+    meta["render_bodies"] = np.arange(reduced.nbody)
+    meta["recording_nq"] = model.nq
+    meta["recording_qpos"] = np.arange(reduced.nq)
+    meta["initial"]["qpos"] = meta["initial"]["qpos"][: reduced.nq]
+    meta["initial"]["qvel"] = meta["initial"]["qvel"][: reduced.nv]
+    meta["collision_meta"]["robot"] = meta["collision_meta"]["robot"][: reduced.ngeom]
+    for key, value in meta["collision_masks"].items():
+        count = len(getattr(reduced, key))
+        meta["collision_masks"][key] = value[:count]
+    mujoco.mj_saveModel(reduced, str(path))
+
+
+def clean(value):
+    if isinstance(value, np.ndarray):
+        return clean(value.tolist())
+    if isinstance(value, np.generic):
+        return clean(value.item())
+    if isinstance(value, (list, tuple)):
+        return [clean(item) for item in value]
+    if isinstance(value, dict):
+        return {str(key): clean(item) for key, item in value.items()}
+    if isinstance(value, float) and not np.isfinite(value):
+        return "Infinity" if value > 0 else "-Infinity"
+    return value
+
+
+def save(name, value):
+    target = PHYSICS if name == "locus" else RESULTS
+    (target / f"{name}.json").write_text(
+        json.dumps(clean(value), ensure_ascii=False, separators=(",", ":")) + "\n"
+    )
+
+
+def skin_metadata(model):
+    result = []
+    for skin in range(model.nskin):
+        start, count = int(model.skin_vertadr[skin]), int(model.skin_vertnum[skin])
+        bones = []
+        first, total = int(model.skin_boneadr[skin]), int(model.skin_bonenum[skin])
+        for bone in range(first, first + total):
+            address, length = (
+                int(model.skin_bonevertadr[bone]),
+                int(model.skin_bonevertnum[bone]),
+            )
+            bones.append(
+                {
+                    "body": int(model.skin_bonebodyid[bone]),
+                    "position": model.skin_bonebindpos[bone],
+                    "quaternion": model.skin_bonebindquat[bone],
+                    "vertices": model.skin_bonevertid[address : address + length],
+                    "weights": model.skin_bonevertweight[address : address + length],
+                }
+            )
+        result.append(
+            {"vertices": model.skin_vert[start : start + count], "bones": bones}
+        )
+    return result
+
+
+def collision_parts(model, body):
+    result = []
+    for geom in np.flatnonzero(
+        (model.geom_bodyid == body)
+        & ((model.geom_contype | model.geom_conaffinity) != 0)
+    ):
+        item = {
+            "type": int(model.geom_type[geom]),
+            "pos": model.geom_pos[geom],
+            "quat": model.geom_quat[geom],
+            "size": model.geom_size[geom],
+        }
+        if item["type"] == 7:
+            mesh = model.geom_dataid[geom]
+            start = model.mesh_vertadr[mesh]
+            item["vertices"] = model.mesh_vert[start : start + model.mesh_vertnum[mesh]]
+        result.append(item)
+    return result
+
+
+def align_gripper_home(scene):
+    model, data = scene.model, scene.data
+    for side in ("left", "right"):
+        joints = np.array(
+            [
+                index
+                for index in range(model.njnt)
+                if model.joint(index).name.startswith(f"{side}_")
+                and model.jnt_type[index] == mujoco.mjtJoint.mjJNT_HINGE
+            ]
+        )
+        q = model.jnt_qposadr[joints]
+        body = model.body(f"{side}_wrist_pitch_link").id
+        gripper = model.body(f"{side}/dm_{side}_gripper_base").id
+        mount = np.zeros(9)
+        mujoco.mju_quat2Mat(mount, model.body_quat[gripper])
+        position = data.xpos[body].copy()
+        rotation = data.xmat[body].reshape(3, 3) @ mount.reshape(3, 3).T
+        initial = data.qpos[q].copy()
+
+        def residual(angles, q, body, position, rotation, initial):
+            data.qpos[q] = angles
+            mujoco.mj_kinematics(model, data)
+            return np.concatenate(
+                (
+                    10 * (data.xpos[body] - position),
+                    Rotation.from_matrix(
+                        data.xmat[body].reshape(3, 3) @ rotation.T
+                    ).as_rotvec(),
+                    0.001 * (angles - initial),
+                )
+            )
+
+        arguments = (q, body, position, rotation, initial)
+        candidates = []
+        for roll in (-2.5, 2.5):
+            seed = initial.copy()
+            seed[4] = roll
+            result = least_squares(
+                residual,
+                seed,
+                args=arguments,
+                bounds=tuple(model.jnt_range[joints].T),
+                max_nfev=1000,
+                ftol=1e-12,
+                xtol=1e-12,
+                gtol=1e-12,
+            )
+            candidates.append((np.linalg.norm(result.fun[:6]), result.x))
+        angles = min(candidates, key=lambda item: item[0])[1]
+        error = residual(angles, *arguments)
+        if np.linalg.norm(error[:3]) > 0.02 or np.linalg.norm(error[3:6]) > 0.005:
+            raise RuntimeError(f"{side} 夹爪初始姿态无法在关节限位内对齐")
+        scene.home[q] = angles
+    attachment = None
+    if isinstance(scene, PopcornScene) and scene.fixed_scoop:
+        attachment = "held/scoop"
+    elif isinstance(scene, EngravingScene):
+        attachment = "held/engraver"
+    if attachment:
+        for target in (model, scene.collision.model):
+            held = target.body(attachment).id
+            gripper = target.body("right/dm_right_gripper_base").id
+            rotation = np.zeros(9)
+            mujoco.mju_quat2Mat(rotation, target.body_quat[gripper])
+            target.body_pos[held] = (
+                rotation.reshape(3, 3) @ target.body_pos[held]
+                + target.body_pos[gripper]
+            )
+            quaternion = np.zeros(4)
+            mujoco.mju_mulQuat(
+                quaternion, target.body_quat[gripper], target.body_quat[held]
+            )
+            target.body_quat[held] = quaternion
+    BasicOperationScene.reset(scene)
+
+
+def export_runtime(scene, name):
+    model, data, collision = scene.model, scene.data, scene.collision
+    mujoco.mj_forward(model, data)
+    if scene.grippers:
+        for side, label in enumerate(("left", "right")):
+            gripper = model.body(f"{label}/dm_{label}_gripper_base").id
+            for offsets in scene.wrist_offsets.values():
+                offsets[side, :3, 3] = -offsets[side, :3, :3] @ model.body_pos[gripper]
+    meta = {
+        "name": name,
+        "grippers": scene.grippers,
+        "dt": model.opt.timestep,
+        "initial": {
+            key: getattr(data, key).copy()
+            for key in ("qpos", "qvel", "mocap_pos", "mocap_quat")
+        },
+        "controlled_q": scene.controlled_q,
+        "driven_q": scene.driven_q,
+        "driven_v": scene.driven_v,
+        "arm_speed": scene.arm_speed,
+        "motion_eq": scene.motion_eq,
+        "hand_a": scene.hand_a,
+        "hand_q": scene.hand_q,
+        "hand_limits": [
+            hand.limits if hasattr(hand, "limits") else [[0, 0.9]]
+            for hand in scene.hands
+        ],
+        "hand_commands": [hand.command.copy() for hand in scene.hands],
+        "hand_speeds": [hand.speed if scene.grippers else 2 for hand in scene.hands],
+        "ik_home": scene.ik.home,
+        "ik_body_pos": scene.ik.model.body_pos,
+        "targets": scene.ik_targets,
+        "wrists": scene.wrists,
+        "objects": scene.objects,
+        "object_q": scene.object_q,
+        "object_v": scene.object_v,
+        "head_position": scene.head_position,
+        "wrist_offsets": scene.wrist_offsets,
+        "skin": skin_metadata(model),
+        "collision_meta": {
+            key: getattr(collision, key)
+            for key in (
+                "driven_q",
+                "driven_v",
+                "lower",
+                "upper",
+                "passive_v",
+                "linkages",
+                "robot",
+            )
+        },
+        "collision_masks": {
+            key: getattr(collision.model, key)
+            for key in (
+                "geom_contype",
+                "geom_conaffinity",
+                "geom_margin",
+                "geom_gap",
+                "flex_contype",
+                "flex_conaffinity",
+                "pair_margin",
+            )
+        },
+    }
+    meta["collision_meta"]["speed"] = scene.joint_speed
+    if name == "A03_parcel":
+        meta.update(
+            belt=scene.belt,
+            belt_speed=scene.belt_speed,
+            soft=scene.soft,
+            dimensions=scene.dimensions,
+            parcel_bodies=scene.parcel_bodies,
+            parcel_q=scene.parcel_q,
+            parcel_v=scene.parcel_v,
+            parcel_vertices=[
+                (vertices.start, vertices.stop - vertices.start)
+                for vertices in scene.vertex_slices
+            ],
+            parcel_local=scene.local_points,
+            parcel_rest=scene.rest_points,
+        )
+    if name == "A04_popcorn":
+        meta.update(
+            particle_bodies=scene.popcorn,
+            external_bodies={
+                key: int(model.body(key).id) for key in ("held/scoop", "objects/carton")
+            },
+        )
+        bodies = {}
+        for label in ("objects/machine", "held/scoop", "objects/carton"):
+            body = model.body(label).id
+            bodies[label] = {
+                "pos": data.xpos[body],
+                "quat": data.xquat[body],
+                "parts": collision_parts(model, body),
+                "mass": float(model.body_mass[body]),
+            }
+        grains = []
+        for body in scene.popcorn:
+            geom = np.flatnonzero(
+                (model.geom_bodyid == body) & (model.geom_contype == 512)
+            )[0]
+            grains.append(
+                {
+                    "pos": data.xpos[body],
+                    "radius": float(model.geom_size[geom, 0]),
+                    "mass": float(model.body_mass[body]),
+                }
+            )
+        save("grains", {"bodies": bodies, "grains": grains})
+    if name == "A06_tangram":
+        layouts = []
+        for _ in range(20):
+            layout = scene.sampler.sample()
+            layouts.append(
+                {"board": layout.board, "pieces": layout.pieces, "index": layout.index}
+            )
+        meta.update(
+            cameras=[
+                {
+                    "id": int(model.camera(f"{side}/{side}_wrist_camera").id),
+                    "fov": float(
+                        model.cam_fovy[model.camera(f"{side}/{side}_wrist_camera").id]
+                    ),
+                }
+                for side in ("left", "right")
+            ],
+            board=scene.board,
+            board_mocap=scene.board_mocap,
+            targets_pieces=scene.targets,
+            footprints=scene.footprints,
+            sockets=scene.sockets,
+            piece_v=scene.piece_v,
+            finger_masks=scene.finger_contact_masks,
+            floor_geom=scene.floor_geom,
+            plate_geoms=sorted(scene.plate_geoms),
+            body_geoms=model.geom_bodyid,
+            layouts=layouts,
+        )
+    if name == "A05_engraving":
+        meta.update(
+            field={
+                "rows": ROWS,
+                "cols": COLS,
+                "geom": int(model.geom("objects/surface").id),
+                "id": int(model.hfield("objects/stock").id),
+            },
+            tip=scene.tip,
+            tool={
+                "position": model.body("held/engraver").pos,
+                "quaternion": model.body("held/engraver").quat,
+                "tip": model.site("held/tip").pos,
+            },
+        )
+    path = PHYSICS / f"{name}.mjb"
+    if name == "A04_popcorn":
+        remove_particles(model, data, scene.popcorn, meta, path)
+    else:
+        compact(model, path)
+    save(name, meta)
+    return export_scene(scene, name)
+
+
+def export_locus(ik):
+    compact(ik.model, PHYSICS / "locus.mjb")
+    copyfile(WEIGHTS, PHYSICS / "locus.onnx")
+    save(
+        "locus",
+        {
+            "xml": ik.network.xml,
+            "weights": str(WEIGHTS.relative_to(OUTPUT.parents[2])),
+            "weights_sha256": sha256(WEIGHTS.read_bytes()).hexdigest(),
+            "mujoco": mujoco.__version__,
+            **{
+                key: getattr(ik, key)
+                for key in (
+                    "home",
+                    "lower",
+                    "upper",
+                    "joints",
+                    "dofs",
+                    "wrists",
+                    "waist",
+                    "network_joints",
+                    "task_weights",
+                    "posture_weights",
+                )
+            },
+        },
+    )
+
+
+def main():
+    PHYSICS.mkdir(parents=True, exist_ok=True)
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    factories = {
+        "shared_position": position_scene,
+        "A02_visual_servo": visual_servo_scene,
+        "C05_ruler": lambda: visual_servo_scene(ruler=True),
+        "A01_basic": lambda: BasicOperationScene(grippers=True),
+        "A01_basic_hand": lambda: BasicOperationScene(grippers=False),
+        "A03_parcel": lambda: parcel.ParcelScene(seed=7),
+        "A04_popcorn": lambda: PopcornScene(seed=7),
+        "A05_engraving": EngravingScene,
+        "A06_tangram": lambda: TangramScene(seed=7),
+    }
+    previews = {
+        "shared_dual_arm": dual_arm_lv1.MODEL_XML,
+        "shared_semi_lv1": semi_lv1.MODEL_XML,
+        "shared_lift": semi_lv1.CHASSIS_XML,
+    }
+    parser = argparse.ArgumentParser()
+    parser.add_argument("scene", nargs="?", choices=(*factories, *previews))
+    parser.add_argument(
+        "--weights", action="store_true", help="同步已完成训练的 ONNX 及配套 IK 资源"
+    )
+    args = parser.parse_args()
+    if args.scene is None:
+        manifest = {}
+        for name in (*factories, *previews):
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "playground_lite.resources.export",
+                    name,
+                    *(["--weights"] if args.weights and name == "A01_basic" else []),
+                ],
+                check=True,
+            )
+            manifest[name] = json.loads((RESULTS / f"scene-{name}.json").read_text())
+        metadata = {
+            name: json.loads((RESULTS / f"{name}.json").read_text())
+            for name in (*factories, "grains")
+        }
+        pack_scenes(RESULTS, OUTPUT, manifest)
+        for key, value in metadata.items():
+            if key in factories:
+                target = OUTPUT / key / "physics.json"
+                (PHYSICS / f"{key}.mjb").replace(OUTPUT / key / "physics.mjb")
+            else:
+                target = PHYSICS / f"{key}.json"
+            target.write_text(json.dumps(value, separators=(",", ":")) + "\n")
+        return
+    name = args.scene
+    if name in previews:
+        model = mujoco.MjModel.from_xml_path(str(previews[name]))
+        data = mujoco.MjData(model)
+        if name == "shared_dual_arm":
+            data.joint("right_shoulder_pitch_joint").qpos[0] = -0.4
+            data.joint("right_elbow_joint").qpos[0] = 0.8
+        result = export_scene(SimpleNamespace(model=model, data=data), name)
+    else:
+        mujoco.MjSpec.compile = capture_spec
+        parcel.POOL_SIZE = 2
+        scene = factories[name]()
+        try:
+            if name == "A04_popcorn":
+                x = scene.model.body_pos[scene.model.body("base_link").id, 0] - 0.06
+                for model in (scene.model, scene.ik.model, scene.collision.model):
+                    model.body_pos[model.body("base_link").id, 0] = x
+                scene.head_position[0] -= 0.06
+                scene.reset()
+            if scene.grippers:
+                align_gripper_home(scene)
+            if isinstance(scene, parcel.ParcelScene):
+                for index, y in enumerate((-0.35, 0.05)):
+                    scene._pose[:] = (
+                        parcel.BELT_X,
+                        y,
+                        parcel.BELT_TOP + scene.dimensions[index, 2] / 2 + 0.01,
+                        1,
+                        0,
+                        0,
+                        0,
+                    )
+                    scene._place(index, scene._pose)
+                    scene.active[index] = True
+            if name == "A01_basic" and args.weights:
+                export_locus(scene.ik)
+            result = export_runtime(scene, name)
+        finally:
+            scene.close()
+            mujoco.MjSpec.compile = COMPILE
+    (RESULTS / f"scene-{name}.json").write_text(json.dumps(result))
+    print(name, result, flush=True)
+
+
+if __name__ == "__main__":
+    main()

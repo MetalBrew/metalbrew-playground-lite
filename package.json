@@ -1,0 +1,59 @@
+{
+  "name": "metalbrew-playground-lite",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "dev:record": "node resources/recorder/server.mjs",
+    "build:record": "vite build --mode recorder",
+    "integrate:demo": "node resources/integrate-demo.mjs",
+    "dev:phone": "node server.js --phone",
+    "signal": "node server.js",
+    "build": "vite build",
+    "build:edgeone": "npm run build && node resources/edgeone/check.mjs",
+    "export:edgeone": "node resources/edgeone/export.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "prepare:python": "node resources/python-runtime.mjs",
+    "predev": "npm run prepare:python",
+    "prebuild": "npm run prepare:python",
+    "postinstall": "npm run prepare:python"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "6.20.4",
+    "@codemirror/commands": "6.11.1",
+    "@codemirror/lang-python": "6.2.1",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.43.15",
+    "@edgeone/pages-blob": "0.0.19",
+    "@fontsource-variable/jetbrains-mono": "5.3.0",
+    "@icon-park/svg": "1.4.2",
+    "@lezer/highlight": "1.2.5",
+    "@mujoco/mujoco": "4.0.0",
+    "@yume-chan/adb": "2.6.4",
+    "@yume-chan/adb-credential-web": "2.1.0",
+    "@yume-chan/adb-daemon-webusb": "2.3.2",
+    "@yume-chan/android-bin": "2.1.0",
+    "@yume-chan/stream-extra": "2.6.1",
+    "jolt-physics": "1.1.1",
+    "katex": "0.18.11",
+    "marked": "18.2.0",
+    "marked-katex-extension": "5.1.13",
+    "meshoptimizer": "1.3.0",
+    "ml-matrix": "6.15.1",
+    "onnxruntime-web": "1.31.1",
+    "pyodide": "314.0.8",
+    "qrcode-generator": "2.0.4",
+    "three": "0.187.0",
+    "ws": "8.23.0"
+  },
+  "devDependencies": {
+    "vite": "8.3.8"
+  },
+  "xr": {
+    "code": 1,
+    "name": "0.0.1",
+    "protocol": 1
+  }
+}

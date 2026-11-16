@@ -1,0 +1,46 @@
+import { manifest, resourceIdentity, runtimeResources } from '../runtime.js';
+import lock from 'pyodide/pyodide-lock.json';
+import project from '../../package.json';
+
+export const notebookEnvironment = { mode: 'dynamics', robot: 'dual-arm-lv1', model: 'notebook/physics.mjb', metadata: 'notebook/physics.json', packages: ['numpy'] };
+export const dualArmEnvironment = { ...notebookEnvironment, model: 'notebook/dual-arm-lv1.mjb', metadata: 'notebook/dual-arm-lv1.json' };
+export const semiEnvironment = { ...notebookEnvironment, robot: 'semi-lv1', model: 'notebook/semi-lv1.mjb', metadata: 'notebook/semi-lv1.json' };
+export const applicationEnvironment = (scene, packages = ['numpy']) => ({ mode: 'kinematic', robot: 'semi-lv1', scene, model: `scenes/${scene}/physics.mjb`, metadata: `scenes/${scene}/physics.json`, packages });
+export const pythonEnvironment = { mode: 'python', packages: ['numpy', 'scipy', 'matplotlib'] };
+export function packageClosure(names) {
+  const result = new Set();
+  function add(name) {
+    if (result.has(name)) return;
+    const item = lock.packages[name];
+    if (!item) throw new Error(`未锁定 Python 包：${name}`);
+    item.depends.forEach(add); result.add(name);
+  }
+  names.forEach(add); return [...result];
+}
+export function notebookResources(environment) {
+  const python = Object.keys(manifest).filter((key) => key.startsWith(`python/${project.dependencies.pyodide}/`));
+  const assigned = new Set();
+  const groups = Object.fromEntries(environment.packages.map((name) => [name, packageClosure([name]).filter((dependency) => { if (assigned.has(dependency)) return false; assigned.add(dependency); return true; }).map((dependency) => {
+    const key = python.find((key) => key.endsWith(`/${lock.packages[dependency].file_name}`));
+    if (!key) throw new Error('Python 依赖尚未准备，请运行 npm run prepare:python');
+    return key;
+  })]));
+  return {
+    ...(environment.mode === 'python' ? {} : { simulation: ['mujoco', environment.model, environment.metadata, 'physics/daqp.mjs', 'physics/daqp.wasm'] }),
+    ...(environment.mode === 'kinematic' ? { ik: runtimeResources.filter((key) => key !== 'mujoco') } : {}),
+    python: python.filter((key) => !key.endsWith('.whl')),
+    ...groups,
+  };
+}
+export const environmentIdentity = (environment) => JSON.stringify([environment, resourceIdentity(Object.values(notebookResources(environment)).flat())]);
+
+export const resourceLabels = { simulation: 'Mujoco 仿真环境', ik: 'Locus / DAQP 求解器', python: 'Pyodide 运行时', numpy: 'Numpy 计算库', scipy: 'Scipy 科学计算库', matplotlib: 'Matplotlib 图表库', pillow: 'Pillow 图像库' };
+
+export function environmentVersions(environment) {
+  const result = environment?.mode === 'python' ? [] : [['MuJoCo', project.dependencies['@mujoco/mujoco'], 'https://mujoco.org/']];
+  if (!environment) return result;
+  result.push(['Python · Pyodide', `${lock.info.python} · ${project.dependencies.pyodide}`, 'https://pyodide.org/']);
+  const sites = { numpy: ['NumPy', 'https://numpy.org/'], scipy: ['SciPy', 'https://scipy.org/'], matplotlib: ['Matplotlib', 'https://matplotlib.org/'], pillow: ['Pillow', 'https://python-pillow.org/'] };
+  for (const name of packageClosure(environment.packages)) if (sites[name]) result.push([sites[name][0], lock.packages[name].version, sites[name][1]]);
+  return result;
+}
