@@ -8,6 +8,14 @@ const files = readdirSync(dist, { recursive: true }).filter((name) => statSync(j
 const oversized = files.filter((name) => statSync(join(dist, name)).size > 25 * 1024 * 1024);
 if (oversized.length) throw new Error(`超出 Makers 单文件 25 MiB 限制：${oversized.join(', ')}`);
 for (const name of ['index.html', 'phone/index.html', 'xr/metalbrew-xr.apk']) readFileSync(join(dist, name));
+for (const name of files.filter((name) => name.endsWith('.css'))) {
+  const css = readFileSync(join(dist, name), 'utf8');
+  for (const [, selector, declarations] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (/(?:^|;)\s*-webkit-backdrop-filter\s*:/.test(declarations) && !/(?:^|;)\s*backdrop-filter\s*:/.test(declarations)) {
+      throw new Error(`毛玻璃标准属性在构建中丢失：${name} ${selector}`);
+    }
+  }
+}
 const pkg = JSON.parse(readFileSync(join(root, 'package.json')));
 const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'))).packages[''];
 for (const group of ['dependencies', 'devDependencies']) {

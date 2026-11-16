@@ -96,6 +96,21 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 ## 7. 更新、资源与构建检查
 
+### 直接上传 ZIP
+
+在完整 Lite 源码目录执行：
+
+```bash
+npm run build:edgeone
+node resources/edgeone/package.mjs edgeone-upload
+```
+
+输出为 `tmp/edgeone-upload.zip`；同名产物已存在时停止，可使用新的打包名称。包内入口 `index.html`、中间件和函数目录位于根目录，函数依赖已经打包，无需在线安装。上传到 Makers「构建部署 → 新建部署」，选择 Production，保留原来的密码环境变量。
+
+手机配对入口必须保留命名导出 `onRequest`。打包工具会检查产物中的导出名称；不要把它改为 `export { onRequest as default }`，平台的函数入口扫描会忽略这种默认导出别名，导致认证成功后 `/api/phone/config` 和 `/api/phone/rooms` 返回平台 404。上传后登录站点，先检查 config 返回 HTTP 200 且 `transport` 为 `http`，再检查创建房间返回 HTTP 201；前者只验证路由和函数，后者同时验证 Blob 存储。
+
+HTTPS 证书在 Makers 域名管理中配置，不能通过修改 ZIP 修复。若浏览器提示证书名称不匹配，检查当前实际返回证书的域名、DNS CNAME 和证书部署状态；不要跳过证书警告来测试手机传感器。
+
 初次部署仓库是当前 Lite 的完整快照，包含原仓库未跟踪的导出模型、场景预览和 Python wheels。之后更新必须提交代码与配套资源；`public/encoded/` 在构建中生成，无需提交。Python runtime 的安装准备会校验本地 wheels，仅缺失或校验不匹配时才在构建阶段下载；访客运行时不依赖外部 CDN。
 
 ```bash
