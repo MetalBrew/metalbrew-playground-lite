@@ -55,6 +55,8 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 登录成功后设置 24 小时有效的 `Secure + HttpOnly + SameSite=Lax`、仅当前域名可用的签名 Cookie。密码或签名密钥改变后，新部署不再接受旧签名。登录页直接呈现在原地址，刷新后进入该地址，因此二维码的 `room` 参数和 `#token` 不会因登录丢失。
 
+Cloud Function 的 `request.url` 可能使用回源内部 Host，与中间件看到的浏览器域名不同。手机配对函数优先使用平台提供的 `eo-pages-host` 恢复 HTTPS 外部地址，统一用于 Cookie 域名校验、Origin 校验、配对凭证和房间校验。不要直接将内部 Host 与登录凭证比较，也不要取消 API 的认证。Node 入口显式提供缺失的 Web Crypto API；加密环境初始化失败会抛出服务错误，不再被误报为登录过期。
+
 保护范围包括主页、手机页、JS/CSS、模型、WASM、Python 资源、APK、配对 API，以及该部署的 Makers 默认域名。没有对静态目录设置免认证白名单。手机首次访问也需要输入共享密码。
 
 认证和配对响应使用 `no-store`。已经授权下载的带内容版本资源使用 **private 浏览器长缓存**；其余文件使用 `private,no-cache`。因此跨场景仍可复用浏览器缓存，同时不把授权响应当作公共缓存共享。这是临时访问许可，不会收回访问者已经下载到本机的文件。

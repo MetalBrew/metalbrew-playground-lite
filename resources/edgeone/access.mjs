@@ -23,10 +23,11 @@ export async function sign(value, env) {
 }
 
 export async function verify(token, env, purpose, host) {
+  if (!token || token.length > 2048) return null;
+  const signingKey = await key(env);
   try {
-    if (!token || token.length > 2048) return null;
     const parts = token.split('.');
-    if (parts.length !== 2 || !await crypto.subtle.verify('HMAC', await key(env), decode(parts[1]), encoder.encode(parts[0]))) return null;
+    if (parts.length !== 2 || !await crypto.subtle.verify('HMAC', signingKey, decode(parts[1]), encoder.encode(parts[0]))) return null;
     const value = JSON.parse(new TextDecoder().decode(decode(parts[0])));
     return value.purpose === purpose && value.host === host && Number.isFinite(value.exp) && value.exp > Date.now() ? value : null;
   } catch { return null; }
@@ -36,14 +37,14 @@ export function json(value, status = 200, headers = {}) {
   return new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers } });
 }
 
-export async function authorized(request, env) {
+export async function authorized(request, env, host = new URL(request.url).host) {
   const token = request.headers.get('cookie')?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1);
-  return Boolean(await verify(token, env, 'access', new URL(request.url).host));
+  return Boolean(await verify(token, env, 'access', host));
 }
 
-export function sameOrigin(request) {
+export function sameOrigin(request, expectedOrigin = new URL(request.url).origin) {
   const origin = request.headers.get('origin');
-  return (!origin || origin === new URL(request.url).origin) && request.headers.get('sec-fetch-site') !== 'cross-site';
+  return (!origin || origin === expectedOrigin) && request.headers.get('sec-fetch-site') !== 'cross-site';
 }
 
 export async function login(request, env) {

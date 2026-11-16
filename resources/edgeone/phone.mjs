@@ -14,10 +14,13 @@ async function clean(store) {
 }
 
 export async function phoneRequest({ request, env }, storeFactory = defaultStore) {
+  const url = new URL(request.url);
+  const publicHost = request.headers.get('eo-pages-host');
+  if (publicHost) url.href = `https://${publicHost}${url.pathname}${url.search}`;
   if (!env?.PLAYGROUND_PASSWORD) return json({ error: '未配置访问密码' }, 503);
-  if (!await authorized(request, env)) return json({ error: '请先输入访问密码' }, 401);
-  if (!sameOrigin(request)) return json({ error: '禁止跨站请求' }, 403);
-  const url = new URL(request.url), path = url.pathname.replace(/\/+$/, '');
+  if (!await authorized(request, env, url.host)) return json({ error: '请先输入访问密码' }, 401);
+  if (!sameOrigin(request, url.origin)) return json({ error: '禁止跨站请求' }, 403);
+  const path = url.pathname.replace(/\/+$/, '');
   if (path === '/api/phone/config' && request.method === 'GET') return json({ origin: url.origin, version: 1, transport: 'http' });
   try {
     const store = storeFactory({ name: 'playground-phone', consistency: 'strong' });
