@@ -186,7 +186,7 @@ const ui = createUI({
   select,
   method(method) { localStorage.setItem('metalbrew.input', method || ''); updateHandles(); },
   command,
-  variant(value) { if (grippers === value) return; grippers = value; localStorage.setItem('metalbrew.eef', value ? 'gripper' : 'hand'); select('A01_basic'); },
+  variant(value) { if (!ready || !sceneEntry(current)?.endEffectors || grippers === value) return; grippers = value; localStorage.setItem('metalbrew.eef', value ? 'gripper' : 'hand'); select(current); },
   hand(side, state) { if (ready) command('hands', { side, values: handValues(side, state) }); },
   handleMode(mode) { stage?.setHandleMode(mode); },
   loading(value) { stage?.setLoading(value); },
@@ -220,11 +220,12 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   const releaseNotebookUI = notebookSession?.dispose({ preserveUI: true }); notebookSession = null;
   const entry = sceneEntry(name);
   if (!entry) return;
+  if (!demo) grippers = !entry.endEffectors || localStorage.getItem('metalbrew.eef') !== 'hand';
   if (entry.notebook?.mode !== 'python') await ensureStage();
   if (request !== selectionRequest) { releaseNotebookUI?.(); return; }
   const notebookEntry = entry?.notebook;
   if (!notebookEntry || notebookRuntime?.identity !== environmentIdentity(notebookEntry)) { notebookRuntime?.dispose(); notebookRuntime = null; }
-  const key = demo?.model || entry?.preview || (name === 'A01_basic' && !grippers ? 'A01_basic_hand' : name);
+  const key = demo?.model || entry.preview || entry.endEffectors?.[grippers ? 'gripper' : 'hand'] || name;
   const retainedVisual = visual && modelName && scenes[key] && resourceIdentity(modelResources(modelName)) === resourceIdentity(modelResources(key)) ? visual : null;
   downloads.cancel();
   demoRequest?.abort(); demoRequest = null;
@@ -411,10 +412,8 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     return;
   }
   ensureWorker();
-  if (name !== 'A01_basic') grippers = true;
-  else grippers = localStorage.getItem('metalbrew.eef') !== 'hand';
   ui.setGrippers(grippers);
-  const nextModelName = name === 'A01_basic' && !grippers ? 'A01_basic_hand' : name;
+  const nextModelName = key;
   beginLoading(nextModelName, [
     { id: 'simulation', label: 'Mujoco 仿真环境', resources: ['mujoco', `scenes/${nextModelName}/physics.mjb`, `scenes/${nextModelName}/physics.json`] },
     { id: 'ik', label: 'Locus ONNX 模型', resources: runtimeResources.filter((key) => key !== 'mujoco') },

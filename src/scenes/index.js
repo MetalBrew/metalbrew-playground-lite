@@ -4,7 +4,7 @@ const scientific = ['numpy', 'scipy', 'matplotlib'];
 const plotting = ['numpy', 'matplotlib'];
 const position = applicationEnvironment('shared_position', plotting);
 export const scenarios = [
-  { id: 'A01_basic', title: '基本双手桌面操作' },
+  { id: 'A01_basic', title: '基本双手桌面操作', endEffectors: { gripper: 'A01_basic', hand: 'A01_basic_hand' } },
   { id: 'A02_visual_servo', title: '自动视觉伺服', teleop: false, preview: 'A02_visual_servo', notebook: applicationEnvironment('A02_visual_servo', ['numpy', 'pillow']) },
   { id: 'A03_parcel', title: '快递分拣' },
   { id: 'A04_popcorn', title: '爆米花铲取', engines: ['MuJoCo', 'Jolt'] },

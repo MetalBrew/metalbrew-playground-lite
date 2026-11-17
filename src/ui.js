@@ -13,6 +13,12 @@ const button = (action, text, cls = '', extra = '') => `<button type="button" da
 export const resetSceneButton = () => button('reset', `${icon('refresh', 23)}重置场景`, 'primary reset-scene');
 export const sceneIntroduction = (content, id = 'scene-introduction') => `<div class="description"><article id="${id}" class="description-text">${content}</article>${button('expand-intro', `展开 ${icon('down', 14)}`, 'expand-intro', `hidden aria-expanded="false" aria-controls="${id}"`)}</div>`;
 const simulationMetrics = (compact = false) => `<span class="simulation-metrics${compact ? ' is-compact' : ''}"><span class="simulation-elapsed"><span class="metric-caption">已运行</span><strong data-config-time>—</strong></span><span class="simulation-rate" data-config-rate-box>${featureIcon('caution', 22)}<span class="simulation-rate-value"><span class="metric-caption">速度</span><strong data-config-rate>—</strong></span></span></span>`;
+function simulationDuration(time) {
+  if (!Number.isFinite(time)) return '—';
+  if (time < 60) return `${time.toFixed(1)}s`;
+  if (time < 3600) return `${Math.floor(time / 60)}m${String(Math.floor(time % 60)).padStart(2, '0')}s`;
+  return `${Math.floor(time / 3600)}h${String(Math.floor(time % 3600 / 60)).padStart(2, '0')}m`;
+}
 const configurationPanel = (kind, title) => `<section class="environment-panel glass panel" data-configuration="${kind}" aria-labelledby="${kind}-heading"><h2 id="${kind}-heading"><button type="button" class="configuration-toggle" data-action="toggle-configuration" aria-expanded="true" aria-controls="${kind}-configuration"><span class="configuration-title">${featureIcon(kind)}<span>${title}</span></span>${kind === 'simulation' ? `<span class="configuration-summary">${simulationMetrics(true)}</span>` : '<span class="configuration-packages" title="当前环境的计算库数量"><b data-package-count>0</b><span>包</span></span>'}${icon('up', 16)}</button></h2><div class="configuration-body" id="${kind}-configuration">${kind === 'simulation' ? simulationMetrics() : ''}<div class="configuration-items"></div></div></section>`;
 const key = (text) => `<kbd data-key="${text === '␣' ? 'Space' : `Key${text}`}"${text === '␣' ? ' class="space-key" aria-label="空格键"' : ''}><span>${text}</span></kbd>`;
 const thumbGrid = Array.from({ length: 81 }, (_, index) => {
@@ -365,7 +371,7 @@ export function createUI(actions) {
       }
     }
     const rate = status.paused ? null : Number.isFinite(status.rate) ? status.rate : simulationRate;
-    simulationPanel.querySelectorAll('[data-config-time]').forEach((element) => { element.textContent = Number.isFinite(time) ? `${time.toFixed(1)}s` : '—'; });
+    simulationPanel.querySelectorAll('[data-config-time]').forEach((element) => { element.textContent = simulationDuration(time); });
     simulationPanel.querySelectorAll('[data-config-rate]').forEach((element) => { element.textContent = Number.isFinite(rate) ? `${rate.toFixed(1)}x` : '—'; });
     const warning = Number.isFinite(rate) && Number(rate.toFixed(1)) < 1;
     if (warning !== simulationWarningTarget) {
@@ -397,7 +403,7 @@ export function createUI(actions) {
     root.querySelector('#xr-session-serial').textContent = xrSession.serial || '';
     status.innerHTML = `<span>${xrSession.connected ? 'USB 已连接' : 'USB 已断开'}${statusDot(xrSession.connected ? 'green' : 'red')}</span><span>${tracking}${statusDot(color)}</span>`;
     interaction.querySelector('[data-action=xr-reference]').disabled = !xrSession.connected;
-    interaction.querySelectorAll('#xr-scale,[data-action^="xr-mapping-"]').forEach((element) => { element.disabled = !xrSession.connected; });
+    interaction.querySelectorAll('#xr-scale,[data-action^="xr-mapping-"],.eef-switch button').forEach((element) => { element.disabled = !xrSession.connected; });
     status.title = xrSession.detail || '';
     status.setAttribute('aria-label', `${xrSession.connected ? 'USB 已连接' : 'USB 已断开'}，${tracking}。${xrSession.detail || ''}`);
   }
@@ -473,6 +479,9 @@ export function createUI(actions) {
     rightPanels.inert = value || document.body.matches('.is-demo, .is-loading, .is-switching');
     root.querySelectorAll('[data-action="demo"]').forEach((button) => { button.disabled = value; button.setAttribute('aria-busy', String(value)); });
   }
+  function endEffectorSwitch() {
+    return current.endEffectors ? `<div class="segmented eef-switch" role="group" aria-label="末端执行器">${button('hand-variant', `${icon('palm', 28)}<span>灵巧手</span>`, !grippers ? 'selected' : '', `aria-pressed="${!grippers}"`)}${button('gripper-variant', `${icon('robot', 28)}<span>夹爪</span>`, grippers ? 'selected' : '', `aria-pressed="${grippers}"`)}</div>` : '';
+  }
   function renderInteraction() {
     interaction.hidden = current.teleop === false;
     if (interaction.hidden) { interaction.replaceChildren(); return; }
@@ -481,8 +490,8 @@ export function createUI(actions) {
     if (method === 'vr') {
       const mapping = actions.xrMapping(), relative = mapping === 'relative';
       const modes = `<h3 class="xr-mapping-title">遥操映射</h3><div class="segmented xr-mapping" role="group" aria-label="遥操映射模式">${[['relative', 'cones', '相对'], ['absolute', 'coordinate-system', '绝对']].map(([value, symbol, label]) => button(`xr-mapping-${value}`, `${icon(symbol, 30)}<span>${label}</span>`, mapping === value ? 'selected' : '', `aria-pressed="${mapping === value}"`)).join('')}</div>`;
-      const controls = relative ? `<div class="xr-pose-previews" id="xr-pose-previews">${['L', 'R'].map((label, side) => `<div class="xr-pose-preview" data-xr-side="${side}" data-tracked="false" data-enabled="false"><strong>${label}</strong><span class="xr-pose-state"></span></div>`).join('')}</div><div class="hint xr-relative-hint">${icon('command', 25)}<span>使用侧扳机使能相对移动。<br>松开保持，始终 1x 操控。</span></div>` : `<label class="xr-scale" for="xr-scale"><span>映射比例 <output id="xr-scale-value" for="xr-scale">${scaleText(actions.xrScale())}</output></span><input id="xr-scale" class="range-detents" type="range" min="0.5" max="1.5" step="0.01" value="${actions.xrScale()}" aria-valuetext="${scaleText(actions.xrScale())}" title="调整手部位移比例，默认 1x"></label>`;
-      animateInteraction(interaction, `<div class="xr-session-icon">${icon('headset', 64)}</div><h1>头显遥操作</h1><p>在头显中启用追踪后，用双手或手柄控制机器人。遥操期间保持 USB 连接。</p><div class="xr-session-device"><div class="xr-session-name"><strong id="xr-session-name"></strong><small id="xr-session-serial"></small></div><div id="xr-status" role="status" aria-live="polite"></div></div>${modes}${controls}<div class="xr-session-actions">${button('xr-reference', `${icon('refresh', 19)}重置零点`, 'xr-reference', `title="${relative ? '重新建立相对参考，松开侧扳机后再按住' : '以胸部为参考重新对齐追踪，从当前目标平滑接入'}"`)}${button('xr-stop', `${icon('stop', 17)}结束遥操`, 'xr-stop')}</div>`, () => {
+      const controls = relative ? `<div class="xr-pose-previews" id="xr-pose-previews">${['L', 'R'].map((label, side) => `<div class="xr-pose-preview" data-xr-side="${side}" data-tracked="false" data-enabled="false"><strong>${label}</strong><span class="xr-pose-state"></span></div>`).join('')}</div><div class="hint xr-relative-hint">${icon('command', 25)}<span>${grippers ? '使用侧扳机使能相对移动。<br>松开保持，始终 1x 操控。' : '手柄按住侧扳机移动，松开保持；<br>手势跟随手腕。始终 1x 操控。'}</span></div>` : `<label class="xr-scale" for="xr-scale"><span>映射比例 <output id="xr-scale-value" for="xr-scale">${scaleText(actions.xrScale())}</output></span><input id="xr-scale" class="range-detents" type="range" min="0.5" max="1.5" step="0.01" value="${actions.xrScale()}" aria-valuetext="${scaleText(actions.xrScale())}" title="调整手部位移比例，默认 1x"></label>`;
+      animateInteraction(interaction, `<div class="xr-session-icon">${icon('headset', 64)}</div><h1>头显遥操作</h1><p>在头显中启用追踪后，用双手或手柄控制机器人。遥操期间保持 USB 连接。</p>${endEffectorSwitch()}<div class="xr-session-device"><div class="xr-session-name"><strong id="xr-session-name"></strong><small id="xr-session-serial"></small></div><div id="xr-status" role="status" aria-live="polite"></div></div>${modes}${controls}<div class="xr-session-actions">${button('xr-reference', `${icon('refresh', 19)}重置零点`, 'xr-reference', `title="${relative ? '重新建立相对参考，松开侧扳机后再按住' : '以胸部为参考重新对齐追踪，从当前目标平滑接入'}"`)}${button('xr-stop', `${icon('stop', 17)}结束遥操`, 'xr-stop')}</div>`, () => {
         renderXRStatus();
         actions.renderXRPreview(interaction.querySelector('#xr-pose-previews'));
       });
@@ -495,7 +504,7 @@ export function createUI(actions) {
       }).join('')}</div>`);
       return;
     }
-    const variant = current.id === 'A01_basic' ? `<div class="segmented eef-switch">${button('hand-variant', `${icon('palm', 28)}<span>灵巧手</span>`, !grippers ? 'selected' : '')}${button('gripper-variant', `${icon('robot', 28)}<span>夹爪</span>`, grippers ? 'selected' : '')}</div>` : '';
+    const variant = endEffectorSwitch();
     const handles = `<div class="hint">${icon('mouse', 25)}<span id="handle-hint"></span></div><div class="segmented handle-mode" aria-label="三维手柄模式">${[['mixed', '混合', 'R + T'], ['translate', '移动', 'T'], ['rotate', '旋转', 'R']].map(([mode, label, shortcut]) => button(mode, `<strong>${label}</strong><small>${shortcut}</small>`, state.handle === mode ? 'selected' : '', `aria-pressed="${state.handle === mode}"`)).join('')}</div><div class="hint">${icon('command', 25)}<span>使用下面的快捷键或点击<br>来执行操作。</span></div>`;
     const grips = `<div class="grip-controls">${[0, 1].map((side) => button(`grip-${side}`, `${key(side ? 'E' : 'Q')}<strong>${side ? '右手' : '左手'}<br><small>夹爪开合</small></strong>`, `grip-card ${state.grips[side] ? 'selected' : ''}`)).join('')}</div>`;
     const fingers = `<div class="segmented side-switch">${[0, 1].map((side) => button(`side-${side}`, `${key(side ? 'E' : 'Q')}<span class="side-label">${icon('palm', 24)}<strong>${side ? '右手' : '左手'}</strong></span>`, activeSide === side ? 'selected' : '')).join('')}</div><div class="grip-controls finger-controls">${button('pinch', `${key('␣')}<strong>双指捏合</strong>`, state.pinch[activeSide] ? 'selected' : '')}${button('wrap', `${key('F')}<strong>四指包络</strong>`, state.wrap[activeSide] ? 'selected' : '')}</div><div class="thumb-control"><div><div class="wasd">${key('W')}<div>${key('A')}${key('S')}${key('D')}</div></div><strong>拇指位置</strong></div><div class="joystick" role="slider" tabindex="0" aria-label="拇指位置，使用 W A S D 调整" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div class="thumb-field" aria-hidden="true">${thumbGrid}</div><span class="thumb-dot" aria-hidden="true"></span></div></div>`;
