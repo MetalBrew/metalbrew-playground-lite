@@ -37,9 +37,8 @@ export const environmentIdentity = (environment) => JSON.stringify([environment,
 export const resourceLabels = { simulation: 'Mujoco 仿真环境', ik: 'Locus / DAQP 求解器', python: 'Pyodide 运行时', numpy: 'Numpy 计算库', scipy: 'Scipy 科学计算库', matplotlib: 'Matplotlib 图表库', pillow: 'Pillow 图像库' };
 
 export function environmentVersions(environment) {
-  const result = environment?.mode === 'python' ? [] : [['MuJoCo', project.dependencies['@mujoco/mujoco'], 'https://mujoco.org/']];
-  if (!environment) return result;
-  result.push(['Python · Pyodide', `${lock.info.python} · ${project.dependencies.pyodide}`, 'https://pyodide.org/']);
+  if (!environment) return [];
+  const result = [['Python', lock.info.python, 'https://www.python.org/'], ['Pyodide', project.dependencies.pyodide, 'https://pyodide.org/']];
   const sites = { numpy: ['NumPy', 'https://numpy.org/'], scipy: ['SciPy', 'https://scipy.org/'], matplotlib: ['Matplotlib', 'https://matplotlib.org/'], pillow: ['Pillow', 'https://python-pillow.org/'] };
   for (const name of packageClosure(environment.packages)) if (sites[name]) result.push([sites[name][0], lock.packages[name].version, sites[name][1]]);
   return result;

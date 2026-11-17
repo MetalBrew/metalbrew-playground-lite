@@ -8,3 +8,12 @@ tmp/
 public/encoded/
 __pycache__/
 .ruff_cache/
+
+resources/recorder/*.stl
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+*.jks
+*.keystore

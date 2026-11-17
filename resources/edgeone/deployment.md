@@ -113,7 +113,7 @@ node resources/edgeone/package.mjs edgeone-upload
 
 HTTPS 证书在 Makers 域名管理中配置，不能通过修改 ZIP 修复。若浏览器提示证书名称不匹配，检查当前实际返回证书的域名、DNS CNAME 和证书部署状态；不要跳过证书警告来测试手机传感器。
 
-初次部署仓库是当前 Lite 的完整快照，包含原仓库未跟踪的导出模型、场景预览和 Python wheels。之后更新必须提交代码与配套资源；`public/encoded/` 在构建中生成，无需提交。Python runtime 的安装准备会校验本地 wheels，仅缺失或校验不匹配时才在构建阶段下载；访客运行时不依赖外部 CDN。
+独立开发仓库包含 Lite 的完整部署输入，包含原仓库未跟踪的导出模型、场景预览和 Python wheels。之后更新必须提交代码与配套资源；`public/encoded/` 在构建中生成，无需提交。Python runtime 的安装准备会校验本地 wheels，仅缺失或校验不匹配时才在构建阶段下载；访客运行时不依赖外部 CDN。
 
 ```bash
 npm ci
@@ -125,7 +125,9 @@ git push origin main
 
 `build:edgeone` 在 Vite 构建后检查依赖锁文件、主要入口及单文件大小。当前最大文件约 14.2 MiB，低于 Makers 的 25 MiB 上限。推送后 Makers 按项目设置自动部署；也可从控制台手动重新部署。构建日志中的 WASM 环境模块外置与较大 JS 分块提示为现有构建提示，不影响本次构建完成。
 
-原开发仓库的 `npm run export:edgeone` 可将当前 Lite 的完整部署输入导出到 `tmp/edgeone-repository`，不含证书、密钥、临时目录、node_modules 和旧构建输出。目录已存在时会停止，避免覆盖另一个 checkout；后续同步到部署仓库应保留其 Git 历史，只更新部署输入。
+本仓库的 `npm run export:edgeone` 可将当前 Lite 的完整部署输入导出到 `tmp/edgeone-repository`，不含证书、密钥、临时目录、node_modules 和旧构建输出。目录已存在时会停止，避免覆盖另一个 checkout；该命令仅用于生成便携副本；日常开发和部署直接在当前独立仓库进行，不再从 OS 主仓库同步。
+
+本地统一入口为 `/home/me/dev/metalbrew-playground-lite`。开发流程和离线模型导出见 [开发与仓库边界](../development.md)。
 
 ## 8. 官方依据
 

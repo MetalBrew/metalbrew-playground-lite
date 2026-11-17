@@ -1,5 +1,5 @@
 import { initQP } from './qp.js';
-import { initMujoco } from './engine.js';
+import { initMujoco, simulationConfiguration } from './engine.js';
 import { PhysicsClock } from './physics-clock.js';
 import * as ort from 'onnxruntime-web/wasm';
 import { Matrix as M, pseudoInverse } from 'ml-matrix';
@@ -245,6 +245,7 @@ class Collision {
     const {model,meta}=this,query=this.data,n=meta.driven_v.length,dt=this.dt;
     const qpos=data.qpos,qvel=data.qvel;
     if(!qpos.every(Number.isFinite)||!qvel.every(Number.isFinite)||!position.every(Number.isFinite)||!velocity.every(Number.isFinite))throw new Error('碰撞约束收到非有限位置或速度');
+    if(velocity.every(value=>value===0))return velocity;
     query.qpos.set(qpos);query.eq_active.set(data.eq_active);
     query.mocap_pos.set(data.mocap_pos);query.mocap_quat.set(data.mocap_quat);
     for(let i=0;i<n;i++){
@@ -365,6 +366,11 @@ function configureDynamics(model,meta){
       parameters[i*5]=.99;parameters[i*5+1]=.9999;parameters[i*5+2]=.0001;
     }
   }
+  if(meta.grippers)for(const actuators of meta.hand_a)for(const a of actuators){
+    model.actuator_gainprm[a*10]=8;
+    model.actuator_biasprm[a*10+1]=-8;model.actuator_biasprm[a*10+2]=-.5;
+    model.actuator_forcerange[a*2]=-5;model.actuator_forcerange[a*2+1]=5;
+  }
   const impedance=model.eq_solimp;
   for(const eq of meta.motion_eq){impedance[eq*5]=.9;impedance[eq*5+1]=.95;}
 }
@@ -388,8 +394,10 @@ async function prepare(name, id) {
   if (!model || !collisionModel) throw new Error(`MuJoCo 模型无法载入：${name}`);
   configureDynamics(model,meta);
   configurePositionControl(model,meta);
+  meta.simulation = simulationConfiguration(model, meta);
   Object.entries(meta.collision_masks).forEach(([key, value]) => collisionModel[key].set(value.flat()));
   const runtime = { name, model, meta, data: new mj.MjData(model), collision: new Collision(collisionModel, meta.collision_meta, qp), position: new Float64Array(meta.driven_q.length), velocity: new Float64Array(meta.driven_q.length), paused: false, targets: structuredClone(meta.targets), hands: structuredClone(meta.hand_commands), target: new Float64Array(meta.controlled_q.length), joints: new Float64Array(meta.controlled_q.length), dirty: true, revision: 0, layout: 0, stable: Array(5).fill(NaN), recycleCount: 0, nextRecycle: 0 };
+  runtime.servo = meta.servo_a?.length ? { position: new Float64Array(meta.controlled_q.length), velocity: new Float64Array(meta.controlled_q.length) } : null;
   selected = runtime;
   runtime.skin = meta.skin.map((skin) => ({
     size: skin.vertices.length * 3,
@@ -448,7 +456,20 @@ function resetActuation(runtime) {
   meta.driven_q.forEach((index, i) => { position[i] = data.qpos[index]; });
   const stride = model.eq_data.length / model.neq;
   meta.motion_eq.forEach((eq, i) => { model.eq_data[eq * stride] = position[i] - model.qpos0[meta.controlled_q[i]]; });
+  applyServos(runtime, true);
   meta.hand_a.forEach((actuators, side) => actuators.forEach((a, i) => { data.ctrl[a] = data.qpos[meta.hand_q[side][i]]; }));
+}
+
+function applyServos(runtime, reset = false) {
+  const { servo, model, data, meta, position } = runtime;
+  if (!servo) return;
+  const alpha = meta.dt / (.025 + meta.dt);
+  meta.servo_a.forEach((a, i) => {
+    if (reset) servo.velocity[i] = 0;
+    else servo.velocity[i] += alpha * ((position[i] - servo.position[i]) / meta.dt - servo.velocity[i]);
+    servo.position[i] = position[i];
+    data.ctrl[a] = position[i] + (data.qfrc_bias[meta.driven_v[i]] - model.actuator_biasprm[a * 10 + 2] * servo.velocity[i]) / model.actuator_gainprm[a * 10];
+  });
 }
 
 function step(runtime) {
@@ -473,6 +494,7 @@ function step(runtime) {
   for (let i = 0; i < positions.length; i++) positions[i] += velocity[i] * dt;
   const stride = model.eq_data.length / model.neq;
   meta.motion_eq.forEach((eq, i) => { model.eq_data[eq * stride] = positions[i] - model.qpos0[meta.controlled_q[i]]; });
+  applyServos(runtime);
   offset = meta.controlled_q.length;
   meta.hand_a.forEach((actuators) => {
     actuators.forEach((a, i) => { data.ctrl[a] = positions[offset + i]; });

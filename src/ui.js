@@ -3,14 +3,17 @@ import { demoFor } from './demos.js';
 import { scaleText } from './runtime.js';
 import { environmentVersions } from './notebook/environment.js';
 import { createSidebarResize } from './sidebar.js';
+import { featureTags, featureIcon } from './scene-features.js';
+import project from '../package.json';
 export { catalog, scenarios };
 
 import { icon, statusDot, manifest, loadingMinimum } from './runtime.js';
 
 const button = (action, text, cls = '', extra = '') => `<button type="button" data-action="${action}" class="${cls}" ${extra}>${text}</button>`;
 export const resetSceneButton = () => button('reset', `${icon('refresh', 23)}重置场景`, 'primary reset-scene');
-export const simulationTime = () => '<div class="simulation-controls"><span data-simulation-time>0.0 s</span></div>';
 export const sceneIntroduction = (content, id = 'scene-introduction') => `<div class="description"><article id="${id}" class="description-text">${content}</article>${button('expand-intro', `展开 ${icon('down', 14)}`, 'expand-intro', `hidden aria-expanded="false" aria-controls="${id}"`)}</div>`;
+const simulationMetrics = (compact = false) => `<span class="simulation-metrics${compact ? ' is-compact' : ''}"><span class="simulation-elapsed"><span class="metric-caption">已运行</span><strong data-config-time>—</strong></span><span class="simulation-rate" data-config-rate-box>${featureIcon('caution', 22)}<span class="simulation-rate-value"><span class="metric-caption">速度</span><strong data-config-rate>—</strong></span></span></span>`;
+const configurationPanel = (kind, title) => `<section class="environment-panel glass panel" data-configuration="${kind}" aria-labelledby="${kind}-heading"><h2 id="${kind}-heading"><button type="button" class="configuration-toggle" data-action="toggle-configuration" aria-expanded="true" aria-controls="${kind}-configuration"><span class="configuration-title">${featureIcon(kind)}<span>${title}</span></span>${kind === 'simulation' ? `<span class="configuration-summary">${simulationMetrics(true)}</span>` : '<span class="configuration-packages" title="当前环境的计算库数量"><b data-package-count>0</b><span>包</span></span>'}${icon('up', 16)}</button></h2><div class="configuration-body" id="${kind}-configuration">${kind === 'simulation' ? simulationMetrics() : ''}<div class="configuration-items"></div></div></section>`;
 const key = (text) => `<kbd data-key="${text === '␣' ? 'Space' : `Key${text}`}"${text === '␣' ? ' class="space-key" aria-label="空格键"' : ''}><span>${text}</span></kbd>`;
 const thumbGrid = Array.from({ length: 81 }, (_, index) => {
   const x = index % 9 - 4, y = Math.floor(index / 9) - 4;
@@ -43,7 +46,7 @@ export function createUI(actions) {
   const root = document.createElement('div');
   root.id = 'playground';
   root.innerHTML = `<header class="brand"><strong>MetalBrew</strong><span>Playground</span><span class="lite">Lite</span></header>
-    <aside class="left-panels" aria-label="例程与运行环境"><nav class="catalog glass panel" aria-label="例程目录"><h2>例程</h2><div class="catalog-scroll">${catalog.map((group) => `<details class="catalog-group" open><summary>${group.title}${icon('up', 16)}</summary><div class="catalog-items">${group.items.map((item, i) => `<button class="catalog-item" data-scene="${item.id}" type="button"><span>${String(i + 1).padStart(2, '0')}</span>${item.title}</button>`).join('')}</div></details>`).join('')}</div></nav><section class="catalog-environment glass panel" aria-labelledby="environment-heading"><h2 id="environment-heading">运行环境</h2><div class="catalog-environment-items"></div></section></aside>
+    <aside class="left-panels" aria-label="例程与运行环境"><nav class="catalog glass panel" aria-label="例程目录"><h2>例程</h2><div class="catalog-scroll">${catalog.map((group) => `<details class="catalog-group" open><summary>${group.title}${icon('up', 16)}</summary><div class="catalog-items">${group.items.map((item, i) => `<button class="catalog-item" data-scene="${item.id}" type="button"><span class="catalog-number">${String(i + 1).padStart(2, '0')}</span><span class="catalog-label">${item.title}</span>${featureTags(item, true)}</button>`).join('')}</div></details>`).join('')}</div></nav><div class="environment-configurations">${configurationPanel('simulation', '仿真配置')}${configurationPanel('notebook', 'Notebook')}</div></aside>
     <aside class="right-panels" aria-label="操作与场景详情"><section id="interaction" class="glass panel"></section><section id="detail" class="glass panel"></section></aside>
     <div id="loading-screen" class="loading-screen" aria-hidden="true"><div class="loading-progress" role="progressbar" aria-label="场景准备进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="loading-percent">0%</span></div><h1>正在准备场景…</h1><div class="loading-steps"><ol></ol></div><span class="loading-status" role="status" aria-live="polite"></span></div>
     <div id="scene-state" class="scene-state" role="status" aria-live="polite"></div><div id="toast" role="status" aria-live="polite"></div>`;
@@ -54,9 +57,12 @@ export function createUI(actions) {
   let xrSession = {};
   const interaction = root.querySelector('#interaction'), detail = root.querySelector('#detail'), sceneState = root.querySelector('#scene-state');
   const rightPanels = root.querySelector('.right-panels');
-  const environmentPanel = root.querySelector('.catalog-environment');
-  const environmentItems = environmentPanel.querySelector('.catalog-environment-items');
-  let environmentRows = new Map(), environmentSignature = '';
+  const environmentPanels = root.querySelector('.environment-configurations');
+  const simulationPanel = environmentPanels.querySelector('[data-configuration="simulation"]');
+  const notebookPanel = environmentPanels.querySelector('[data-configuration="notebook"]');
+  const configurationRows = new Map();
+  let environmentSignature = '', environmentEntry, simulationSample, simulationRate;
+  let simulationWarningTarget = false, simulationWarningTimer;
   const sidebar = createSidebarResize(root, rightPanels);
   let sidebarNotebook = false;
   const loadingScreen = root.querySelector('#loading-screen');
@@ -299,42 +305,76 @@ export function createUI(actions) {
   function animatePanel(element, content, update = () => {}) {
     animateLayout([element], () => { element.innerHTML = content; update(); });
   }
-  function renderEnvironment(environment) {
-    const versions = environmentVersions(environment), signature = JSON.stringify(versions);
-    if (signature === environmentSignature) return;
-    environmentSignature = signature;
-    environmentItems.querySelectorAll('.is-leaving').forEach((element) => element.remove());
-    const before = new Map([...environmentRows.values()].map((element) => [element, element.offsetTop]));
-    const next = new Map(versions.map(([name, version, url]) => {
-      const row = environmentRows.get(name) || document.createElement('a');
-      row.href = url; row.target = '_blank'; row.rel = 'noreferrer';
+  function configurationItems(panel, items) {
+    const list = panel.querySelector('.configuration-items');
+    const previous = configurationRows.get(panel) || new Map();
+    const offsets = new Map([...previous.values()].map((row) => [row, row.offsetTop]));
+    const next = new Map(items.map(([name, value, url]) => {
+      const row = previous.get(name) || document.createElement(url ? 'a' : 'div');
+      if (url) { row.href = url; row.target = '_blank'; row.rel = 'noreferrer'; }
       if (!row.children.length) row.innerHTML = '<span></span><strong></strong>';
-      row.firstElementChild.textContent = name;
-      row.lastElementChild.textContent = version;
+      row.firstElementChild.textContent = name; row.lastElementChild.textContent = value;
       return [name, row];
     }));
-    const leaving = [...environmentRows].filter(([name]) => !next.has(name)).map(([, row]) => row);
-    animateLayout([environmentPanel], () => {
-      environmentItems.replaceChildren(...next.values());
-      for (const row of leaving) {
-        row.classList.add('is-leaving'); row.inert = true; row.setAttribute('aria-hidden', 'true');
-        Object.assign(row.style, { position: 'absolute', top: `${before.get(row)}px`, left: '0', right: '0', pointerEvents: 'none' });
-        environmentItems.append(row);
-      }
-    });
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    for (const row of leaving) {
-      row.getAnimations().forEach((animation) => animation.cancel());
-      if (reduced) row.remove();
-      else row.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 -5px' }], { duration: 180, fill: 'forwards', easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => row.remove();
-    }
+    list.replaceChildren(...next.values());
+    configurationRows.set(panel, next);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     for (const row of next.values()) {
       row.getAnimations().forEach((animation) => animation.cancel());
-      if (reduced) continue;
-      const previous = before.get(row);
-      row.animate([{ opacity: previous === undefined ? 0 : 1, translate: `0 ${previous === undefined ? 6 : previous - row.offsetTop}px` }, { opacity: 1, translate: '0 0' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      const top = offsets.get(row);
+      row.animate([{ opacity: top === undefined ? 0 : 1, translate: `0 ${top === undefined ? 6 : top - row.offsetTop}px` }, { opacity: 1, translate: '0 0' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
     }
-    environmentRows = next;
+  }
+  function renderEnvironment(entry) {
+    const signature = JSON.stringify([entry.notebook, entry.engines]);
+    if (signature === environmentSignature) return;
+    environmentSignature = signature;
+    environmentEntry = entry;
+    simulationSample = null; simulationRate = null;
+    animateLayout([environmentPanels], () => {
+      simulationPanel.hidden = entry.notebook?.mode === 'python';
+      notebookPanel.hidden = !entry.notebook;
+      configurationItems(simulationPanel, [
+        ['MuJoCo', project.dependencies['@mujoco/mujoco'], 'https://mujoco.org/'],
+        ...(entry.engines?.includes('Jolt') ? [['Jolt', project.dependencies['jolt-physics'], 'https://jrouwe.github.io/JoltPhysics/']] : []),
+      ]);
+      const versions = environmentVersions(entry.notebook);
+      notebookPanel.querySelector('[data-package-count]').textContent = Math.max(0, versions.length - 2);
+      configurationItems(notebookPanel, versions);
+    });
+    observeSimulation({});
+  }
+  function configureSimulation(configuration) {
+    if (!configuration || simulationPanel.hidden) return;
+    simulationSample = null; simulationRate = null;
+    animateLayout([environmentPanels, simulationPanel], () => configurationItems(simulationPanel, [
+      ['MuJoCo', project.dependencies['@mujoco/mujoco'], 'https://mujoco.org/'],
+      ...(environmentEntry.engines?.includes('Jolt') ? [['Jolt', project.dependencies['jolt-physics'], 'https://jrouwe.github.io/JoltPhysics/']] : []),
+      ['步长', `${Number((configuration.timestep * 1000).toFixed(3))} ms`],
+      ['求解器', configuration.solver], ['积分器', configuration.integrator],
+      ['驱动', configuration.drive],
+    ]));
+  }
+  function observeSimulation(status) {
+    const now = performance.now(), time = status.time;
+    if (Number.isFinite(time)) {
+      if (!simulationSample || time < simulationSample.time || status.paused) simulationSample = { time, now };
+      else if (now - simulationSample.now >= 400) {
+        simulationRate = (time - simulationSample.time) * 1000 / (now - simulationSample.now);
+        simulationSample = { time, now };
+      }
+    }
+    const rate = status.paused ? null : Number.isFinite(status.rate) ? status.rate : simulationRate;
+    simulationPanel.querySelectorAll('[data-config-time]').forEach((element) => { element.textContent = Number.isFinite(time) ? `${time.toFixed(1)}s` : '—'; });
+    simulationPanel.querySelectorAll('[data-config-rate]').forEach((element) => { element.textContent = Number.isFinite(rate) ? `${rate.toFixed(1)}x` : '—'; });
+    const warning = Number.isFinite(rate) && Number(rate.toFixed(1)) < 1;
+    if (warning !== simulationWarningTarget) {
+      simulationWarningTarget = warning;
+      clearTimeout(simulationWarningTimer);
+      simulationWarningTimer = setTimeout(() => {
+        simulationPanel.querySelectorAll('[data-config-rate-box]').forEach((element) => element.classList.toggle('is-slow', warning));
+      }, 500);
+    }
   }
   function animateInteraction(element, content, update = () => {}) {
     animatePanel(element, content, () => {
@@ -526,7 +566,7 @@ export function createUI(actions) {
   }
   function renderDetail() {
     const extras = definition.panel({ button, icon });
-    animatePanel(detail, `<div class="breadcrumb">应用场景 ${icon('right', 14)} ${String(index + 1).padStart(2, '0')} ${current.title}</div>${sceneIntroduction(definition.intro)}<label class="solver field"><span>${icon('sum', 20)} 求解器</span><div class="solver-choice"><span class="solver-copy"><strong id="solver-name">${state.backend}</strong><small id="solver-description">${solverDescriptions[state.backend]}</small></span>${icon('down', 18)}<select id="solver" aria-label="求解器" aria-describedby="solver-description"><option value="Locus">Locus</option><option value="DAQP">DAQP</option></select></div></label>${resetSceneButton()}${extras}${simulationTime()}`);
+    animatePanel(detail, `<div class="breadcrumb">应用场景 ${icon('right', 14)} ${String(index + 1).padStart(2, '0')} ${current.title}</div>${sceneIntroduction(definition.intro)}${featureTags(current)}<label class="solver field"><span>${icon('sum', 20)} 求解器</span><div class="solver-choice"><span class="solver-copy"><strong id="solver-name">${state.backend}</strong><small id="solver-description">${solverDescriptions[state.backend]}</small></span>${icon('down', 18)}<select id="solver" aria-label="求解器" aria-describedby="solver-description"><option value="Locus">Locus</option><option value="DAQP">DAQP</option></select></div></label>${resetSceneButton()}${extras}`);
     detail.querySelector('#solver').value = state.backend;
     setReady(ready);
   }
@@ -542,7 +582,7 @@ export function createUI(actions) {
     const notebook = !!sceneEntry(id)?.notebook;
     if (notebook !== sidebarNotebook) sidebar.reset();
     sidebarNotebook = notebook;
-    renderEnvironment(sceneEntry(id)?.notebook);
+    renderEnvironment(sceneEntry(id));
   }
   async function select(id, cleanup) {
     if (cleanup) sceneCleanups.push(cleanup);
@@ -590,6 +630,17 @@ export function createUI(actions) {
       const after = group.getBoundingClientRect().height;
       group.open = true;
       animateHeight(group, before, after, () => { group.open = expanded; });
+      return;
+    }
+    const configuration = event.target.closest('[data-action="toggle-configuration"]');
+    if (configuration) {
+      const panel = configuration.closest('.environment-panel'), body = panel.querySelector('.configuration-body');
+      const expanded = configuration.getAttribute('aria-expanded') !== 'true';
+      animateLayout([environmentPanels, panel, body], () => {
+        panel.classList.toggle('is-collapsed', !expanded);
+        configuration.setAttribute('aria-expanded', String(expanded));
+        body.inert = !expanded;
+      });
       return;
     }
     const item = event.target.closest('[data-scene]');
@@ -666,8 +717,7 @@ export function createUI(actions) {
   root.addEventListener('focusin', ({ target }) => { if (target.matches('input,select,textarea,[contenteditable="true"]')) clearPressed(); });
   function observe(status) {
     definition?.observe?.(status, { root, detail, state });
-    const sim = root.querySelector('[data-simulation-time]');
-    if (sim) sim.textContent = `${status.time.toFixed(1)} s`;
+    observeSimulation(status);
   }
-  return { notebookPanels() { return { interaction, detail, ui: { toast, progress } }; }, select, prepareSceneLayout, observe, setReady, toast, state, loading, progress, resource, showLoading, finishLoading, loaded, error, beginDemo, prepareDemo, demoProgress, expandDemo, endDemo, demoPending, get demoIntro() { return definition.demoIntro; }, get method() { return current.teleop === false ? null : method; }, setMethod(value) { method = value; renderInteraction(); }, setGrippers(value) { grippers = value; }, focusInteraction() { rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, enterXR(device) { xrSession = device; method = 'vr'; renderInteraction(); rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, xrStatus(update) { if (Object.entries(update).every(([key, value]) => xrSession[key] === value)) return; Object.assign(xrSession, update); renderXRStatus(); } };
+  return { notebookPanels() { return { interaction, detail, ui: { toast, progress, configureSimulation, observeSimulation } }; }, select, prepareSceneLayout, configureSimulation, observeSimulation, observe, setReady, toast, state, loading, progress, resource, showLoading, finishLoading, loaded, error, beginDemo, prepareDemo, demoProgress, expandDemo, endDemo, demoPending, get demoIntro() { return definition.demoIntro; }, get method() { return current.teleop === false ? null : method; }, setMethod(value) { method = value; renderInteraction(); }, setGrippers(value) { grippers = value; }, focusInteraction() { rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, enterXR(device) { xrSession = device; method = 'vr'; renderInteraction(); rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, xrStatus(update) { if (Object.entries(update).every(([key, value]) => xrSession[key] === value)) return; Object.assign(xrSession, update); renderXRStatus(); } };
 }

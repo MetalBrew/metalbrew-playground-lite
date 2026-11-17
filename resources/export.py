@@ -16,12 +16,18 @@ from scipy.spatial.transform import Rotation
 from trimesh.visual import TextureVisuals
 from trimesh.visual.material import PBRMaterial
 
+from core.process import ROBOT_ROOT
 from core.robots import dual_arm_lv1, semi_lv1
 from playground_lite.scenarios.application_scenarios.basic_operation.scene import (
     BasicOperationScene,
 )
 from playground_lite.scenarios.application_scenarios.parcel_sorting import (
     parcel_sorting as parcel,
+)
+from playground_lite.scenarios.application_scenarios.parcel_sorting.conveyor import (
+    LENGTH,
+    SPAWN_RANGE,
+    path_pose,
 )
 from playground_lite.scenarios.application_scenarios.popcorn_scooping.scene import (
     PopcornScene,
@@ -614,6 +620,7 @@ def export_runtime(scene, name):
         "driven_v": scene.driven_v,
         "arm_speed": scene.arm_speed,
         "motion_eq": scene.motion_eq,
+        "servo_a": scene.servo_a,
         "hand_a": scene.hand_a,
         "hand_q": scene.hand_q,
         "hand_limits": [
@@ -661,6 +668,16 @@ def export_runtime(scene, name):
     if name == "A03_parcel":
         meta.update(
             belt=scene.belt,
+            belts=scene.belts,
+            belt_fields=scene.belt_fields,
+            belt_path={
+                "length": LENGTH,
+                "spawn": SPAWN_RANGE,
+                "frames": [
+                    [distance, *path_pose(distance)[0], *path_pose(distance)[1].ravel()]
+                    for distance in np.linspace(0, LENGTH, 97)
+                ],
+            },
             belt_speed=scene.belt_speed,
             soft=scene.soft,
             dimensions=scene.dimensions,
@@ -753,7 +770,13 @@ def export_runtime(scene, name):
     else:
         compact(model, path)
     save(name, meta)
-    return export_scene(scene, name)
+    result = export_scene(scene, name)
+    if name == "A03_parcel":
+        result["camera"] = {
+            "position": [-3.2, 3.7, 3.7],
+            "target": [1.1, 0.73, -0.1],
+        }
+    return result
 
 
 def export_locus(ik):
@@ -763,7 +786,7 @@ def export_locus(ik):
         "locus",
         {
             "xml": ik.network.xml,
-            "weights": str(WEIGHTS.relative_to(OUTPUT.parents[2])),
+            "weights": str(WEIGHTS.relative_to(ROBOT_ROOT)),
             "weights_sha256": sha256(WEIGHTS.read_bytes()).hexdigest(),
             "mujoco": mujoco.__version__,
             **{
@@ -848,7 +871,6 @@ def main():
         result = export_scene(SimpleNamespace(model=model, data=data), name)
     else:
         mujoco.MjSpec.compile = capture_spec
-        parcel.POOL_SIZE = 2
         scene = factories[name]()
         try:
             if name == "A04_popcorn":
@@ -860,18 +882,7 @@ def main():
             if scene.grippers:
                 align_gripper_home(scene)
             if isinstance(scene, parcel.ParcelScene):
-                for index, y in enumerate((-0.35, 0.05)):
-                    scene._pose[:] = (
-                        parcel.BELT_X,
-                        y,
-                        parcel.BELT_TOP + scene.dimensions[index, 2] / 2 + 0.01,
-                        1,
-                        0,
-                        0,
-                        0,
-                    )
-                    scene._place(index, scene._pose)
-                    scene.active[index] = True
+                scene.reset_parcels()
             if name == "A01_basic" and args.weights:
                 export_locus(scene.ik)
             result = export_runtime(scene, name)

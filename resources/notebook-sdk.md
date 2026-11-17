@@ -4,7 +4,7 @@
 
 ## 1. 范围与设计目标
 
-当前 Python SDK 只在 `playground_lite` 内维护，由网页 Lite 先行实现。它沿用仓库“创建后端 → 读取状态 → 下发控制 → 等待周期”的组织方式，面向未来与实机共享上层代码；正式实机 SDK 尚未完整实现这里的扩展能力，后续再结合硬件联调同步。当前修改不得反向改变正式 `core.motion`、真机通信或原生 Playground 行为。
+当前 Python SDK 只在独立 `metalbrew-playground-lite` 仓库内维护，由网页 Lite 先行实现。它沿用仓库“创建后端 → 读取状态 → 下发控制 → 等待周期”的组织方式，面向未来与实机共享上层代码；正式实机 SDK 尚未完整实现这里的扩展能力，后续再结合硬件联调同步。当前修改不得反向改变正式 `core.motion`、真机通信或原生 Playground 行为。
 
 Notebook 在 Pyodide 的 CPython 中真正执行，数学、NumPy/SciPy 运算、图像处理、轨迹规划与控制循环均来自可编辑的 Python，不允许按单元格 ID 触发 JavaScript 预设动作。MuJoCo WASM 执行真实物理；Three.js 负责呈现。
 
@@ -132,6 +132,8 @@ DAQP 位置 IK 使用 SE(3) 位姿误差及其雅可比、阻尼最小二乘和�
 
 位置执行统一提高参考限速至转动关节至少 30rad/s、移动关节至少 5m/s、夹爪/灵巧手至少 60rad/s，碰撞约束中的速度上限同步提高；这些是网页位置场景的宽松保护值，不代表实机性能。关节位置限位与碰撞约束继续生效，动力学项目的 MIT、力矩与速度 QP 参数不受影响。
 
+接触密集的快递场景通过 `BasicOperationScene(position_servos=True)` 使用有限力矩的位置伺服，上层仍提交位置目标。复用机器人模型中的位置执行器和力矩上限，关闭对应运动等式约束，以 PD、重力/偏置力补偿和 25ms 低通的参考速度前馈驱动 MuJoCo。位置增益为模型默认值的 16 倍，阻尼为 6 倍；不使用积分，也不在接触瞬间切换增益、钳制物体速度或改变碰撞响应。`servo_a` 将受控关节映射到执行器；公共执行链路 `applyServos` 更新控制量，重置时清除速度前馈状态。其他场景保持现有的约束位置执行，只有显式声明才启用伺服；不得根据场景 ID 在公共物理循环中硬编码分支。这里的有限力矩是位置控制后端的物理执行方式，Notebook 不因此引入不相关的 PID 参数或开放 MIT 控制。
+
 运行时的 `capabilities` 明确区分 `mit/velocity_ik/model` 与 `joint_position/pose_ik/camera/gripper`。Python 纯计算项目不创建 Robot。能力扩展必须同步后端、类型、文档和实际调用者，不能仅修改能力标签。
 
 ## 6. Playground 公共与专属能力
@@ -221,9 +223,9 @@ A04 爆米花颗粒只由 Jolt 模拟，导出时删除 MuJoCo 中对应的刚�
 按仓库流程执行受影响范围的 Ruff、格式和 ty。Python 桥接类型在 `src/python`，检查示例：
 
 ```bash
-uv run --no-sync ruff check playground_lite
-uv run --no-sync ruff format --check playground_lite
-uv run --no-sync ty check --extra-search-path playground_lite/src/python playground_lite/src/python playground_lite/src/scenes/A05_engraving/io.py playground_lite/src/scenes/A05_engraving/geometry.py
+uv run --project ../metalbrew_os_beta --no-sync ruff check .
+uv run --project ../metalbrew_os_beta --no-sync ruff format --check .
+uv run --project ../metalbrew_os_beta --no-sync ty check --extra-search-path src/python src/python src/scenes/A05_engraving/io.py src/scenes/A05_engraving/geometry.py
 ```
 
 调整模块、ID 或公共接口时同步 Notebook 调用、源码加载器、资源清单、导出工具、文档、类型与录制兼容校验。检查真实 Python 语法、模块可加载和代表性调用，不通过放宽类型规则、伪造反馈、吞掉异常或保留两套旧接口掩盖迁移遗漏。构建和按需验证遵循仓库约定，临时产物放 `tmp/`。

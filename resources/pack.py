@@ -139,14 +139,23 @@ def pack_scenes(source, destination, manifest):
         )
         config = {
             "resources": list(dict.fromkeys(resources)),
-            "camera": {"position": position.tolist(), "target": center.tolist()},
+            "camera": manifest[name].get(
+                "camera", {"position": position.tolist(), "target": center.tolist()}
+            ),
             "preview": f"scenes/{name}/preview.webp",
         }
         (folder / "scene.json").write_text(
             json.dumps(config, separators=(",", ":")) + "\n"
         )
+    for path in destination.glob("*/scene.gltf"):
+        document = json.loads(path.read_text())
+        used.update(
+            (path.parent / item["uri"]).resolve()
+            for item in [*document["buffers"], *document.get("images", [])]
+            if "uri" in item
+        )
     for path in models.iterdir():
-        if path not in used:
+        if path.resolve() not in used:
             path.unlink()
     subprocess.run(
         ["node", str(Path(__file__).with_name("compress-models.mjs"))], check=True

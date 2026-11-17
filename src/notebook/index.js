@@ -18,10 +18,11 @@ import Square from '@icon-park/svg/es/icons/Square';
 import Up from '@icon-park/svg/es/icons/Up';
 import Down from '@icon-park/svg/es/icons/Down';
 import { manifest } from '../runtime.js';
-import { sceneIntroduction, resetSceneButton, simulationTime, copyText } from '../ui.js';
+import { sceneIntroduction, resetSceneButton, copyText } from '../ui.js';
+import { featureTags } from '../scene-features.js';
 import { createNotebookFollow } from './follow.js';
 import { createWidgets, renderBundle } from './widgets.js';
-import { sceneCategory, catalog } from '../scenes/index.js';
+import { sceneCategory, sceneEntry, catalog } from '../scenes/index.js';
 export { createNotebookRuntime } from './runtime.js';
 
 const escape = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -151,8 +152,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
         latestFrame = data;
         resolveReady();
         if (visual) { visual.update(data); forceInput?.update(); stage?.update(); }
-        const time = elements?.interaction.querySelector('[data-simulation-time]');
-        if (time) time.textContent = `${data.status.time.toFixed(1)} s`;
+        elements?.ui.observeSimulation(data.status);
       } else if (data.type === 'loaded') {
         loaded = true; latestMeta = data.meta;
         if (elements) { send('activate'); setBusy(false); if (resetPending) { resetPending = false; send('reset'); } else runAutorun(); }
@@ -257,14 +257,16 @@ export function createNotebook({ page, stage, generation, resource, progress, on
   }
   function mount({ interaction, detail, ui }) {
     elements = { interaction, detail, ui };
+    ui.configureSimulation(latestMeta.simulation);
+    if (latestFrame) ui.observeSimulation(latestFrame.status);
     interaction.classList.add('notebook-intro'); detail.classList.add('notebook-window');
     const info = notebook.metadata.metalbrew;
     const category = catalog[sceneCategory(info.id)];
     const ordinal = String(category.items.findIndex((item) => item.id === info.id) + 1).padStart(2, '0');
-    interaction.innerHTML = `<div class="breadcrumb">${escape(category.title)} <span>›</span> ${ordinal} ${escape(info.title)}</div>${sceneIntroduction(marked.parse(page.intro), 'notebook-introduction')}<div class="notebook-inputs">${(stage ? [
+    interaction.innerHTML = `<div class="breadcrumb">${escape(category.title)} <span>›</span> ${ordinal} ${escape(info.title)}</div>${sceneIntroduction(marked.parse(page.intro), 'notebook-introduction')}${featureTags(sceneEntry(info.id))}<div class="notebook-inputs">${(stage ? [
       ...(latestMeta.mode === 'dynamics' ? [['external_force', '外力拖拽', '直接拖动右臂施加外力，松开即撤去。']] : []),
       ['tcp_target', '3D 手柄', '设置目标位姿，由 Python 读取并执行。'],
-    ] : []).map(([key, title, description]) => `<div class="notebook-input-group"><label class="notebook-input"><span><strong>${title}</strong><small>${description}</small></span><input type="checkbox" role="switch" data-input="${key}" ${inputEnabled[key] ? 'checked' : ''} aria-label="${title}"></label>${key === 'external_force' ? `<label class="notebook-force" ${inputEnabled.external_force ? '' : 'hidden'}><span>拖拽力度 <output>${forceStrength.toFixed(2)}×</output></span><input type="range" class="range-detents" data-force min="${forceConfig.min}" max="${forceConfig.max}" step="0.01" value="${forceStrength}" aria-label="拖拽力度" title="默认 ${forceConfig.default.toFixed(2)}×" style="--range-track:radial-gradient(circle at 9px 50%,#ffffff24 0 4px,transparent 4.5px),radial-gradient(circle at calc(9px + (100% - 18px) * ${(forceConfig.default - forceConfig.min) / (forceConfig.max - forceConfig.min)}) 50%,#ffffff24 0 4px,transparent 4.5px),radial-gradient(circle at calc(100% - 9px) 50%,#ffffff24 0 4px,transparent 4.5px),#ffffff0d"></label>` : ''}</div>`).join('')}</div>${stage ? `${resetSceneButton()}${simulationTime()}` : ''}`;
+    ] : []).map(([key, title, description]) => `<div class="notebook-input-group"><label class="notebook-input"><span><strong>${title}</strong><small>${description}</small></span><input type="checkbox" role="switch" data-input="${key}" ${inputEnabled[key] ? 'checked' : ''} aria-label="${title}"></label>${key === 'external_force' ? `<label class="notebook-force" ${inputEnabled.external_force ? '' : 'hidden'}><span>拖拽力度 <output>${forceStrength.toFixed(2)}×</output></span><input type="range" class="range-detents" data-force min="${forceConfig.min}" max="${forceConfig.max}" step="0.01" value="${forceStrength}" aria-label="拖拽力度" title="默认 ${forceConfig.default.toFixed(2)}×" style="--range-track:radial-gradient(circle at 9px 50%,#ffffff24 0 4px,transparent 4.5px),radial-gradient(circle at calc(9px + (100% - 18px) * ${(forceConfig.default - forceConfig.min) / (forceConfig.max - forceConfig.min)}) 50%,#ffffff24 0 4px,transparent 4.5px),radial-gradient(circle at calc(100% - 9px) 50%,#ffffff24 0 4px,transparent 4.5px),#ffffff0d"></label>` : ''}</div>`).join('')}</div>${stage ? `${resetSceneButton()}` : ''}`;
     detail.innerHTML = `<header class="notebook-toolbar"><div class="notebook-window-actions"><div class="notebook-execution">${button('run-all', '从头运行', Play, 'notebook-traffic green')}<div class="notebook-running" aria-hidden="true" inert><span class="notebook-running-label">正在运行 Python</span><button type="button" data-nb="stop" aria-label="停止运行">${Square({ theme: 'filled', size: 14, fill: 'currentColor' })}<span>停止</span></button></div></div>${button('download', '下载笔记本', Download, 'notebook-traffic yellow')}${button('reset', '重置笔记本', Refresh, 'notebook-traffic red')}</div><strong>Notebook</strong></header><div class="notebook-status" role="status"></div><div class="notebook-document">${notebook.cells.map((c) => c.cell_type === 'markdown' ? `<article class="notebook-markdown">${marked.parse(sourceText(c.source))}</article>` : `<section class="notebook-cell" data-cell="${c.id}"><header><span class="cell-heading"><button type="button" class="cell-collapse" data-nb="toggle-cell" aria-controls="source-${c.id}" aria-label="收起单元格" title="收起单元格" aria-hidden="true" inert>${glyph(Up, 14)}</button>Python <small class="cell-state"></small></span><div>${button('run-cell', '运行单元格', Play, 'cell-action')}${button('copy-cell', '复制代码', Copy, 'cell-action')}</div></header><div class="cell-source" id="source-${c.id}"><div class="cell-editor"></div><button type="button" class="cell-expand" data-nb="toggle-cell" aria-controls="source-${c.id}" aria-expanded="false" aria-hidden="true" inert>展开单元格 ${glyph(Down, 14)}</button></div><div class="cell-output" aria-label="单元格输出" hidden></div></section>`).join('')}</div>`;
     for (const c of notebook.cells) {
       if (c.cell_type !== 'code') continue;

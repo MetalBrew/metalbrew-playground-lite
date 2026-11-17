@@ -4,7 +4,7 @@
 
 ## 录制
 
-在 `playground_lite/` 中运行：
+在独立 `metalbrew-playground-lite/` 仓库根目录中运行：
 
 ```bash
 npm run dev:record -- --https
@@ -60,7 +60,7 @@ PICO 4 Ultra 扫描模型转换为白色哑光外壳、黑色摇杆/按键的 GL
 需要重新生成时，将用户提供的 `Pico4uController.stl` 放入 `resources/recorder/`，执行：
 
 ```bash
-uv run --no-sync python resources/prepare_controller.py
+uv run --project ../metalbrew_os_beta --no-sync python resources/prepare_controller.py
 ```
 
 源 STL 被 Git 忽略，生成的 GLB 位于 `public/xr/pico4u-controller.glb`。扫描模型与真实 OpenXR grip 的装配方向尚需通过首次 PICO 录制确认；调整该脚本中的模型变换后重新生成，不修改录制坐标。
@@ -83,7 +83,7 @@ python3 resources/prepare_emoji.py /原始模型的绝对路径/emojis_pack.glb
 
 录制工具保留每帧的 Float32 快照，停止后将缓冲所有权转移给同一轨迹 Worker，在后台完成校验、六位小数序列化和压缩。
 
-场景资源同步使用 `uv run --no-sync --with fast-simplification python -m playground_lite.resources.export`，默认保留已部署的 ONNX 与配套 IK 模型、元数据。训练结束并准备更新权重时，显式添加 `--weights`，从仓库 `wbc` 同步完整 IK 资源；当前已同步训练完成的权重、IK 模型与元数据。可视网格仅简化无纹理的大网格，不修改碰撞几何。
+场景资源同步使用 `uv run --project ../metalbrew_os_beta --no-sync python resources/native.py resources.export`，默认保留已部署的 ONNX 与配套 IK 模型、元数据。训练结束并准备更新权重时，显式添加 `--weights`，从仓库 `wbc` 同步完整 IK 资源；当前已同步训练完成的权重、IK 模型与元数据。可视网格仅简化无纹理的大网格，不修改碰撞几何。
 
 本轮对已有演示迁移资源版本前，逐项比对了物体/几何节点映射、局部装配变换、关节索引和形变布局；仅更新可视资源绑定，保留全部帧及原时间轴。物理结构或索引布局变化时仍须重新录制。
 

@@ -66,12 +66,19 @@ class BasicOperationScene:
         contact_pairs=(),
         body_attachments=(),
         keep_cameras=False,
+        position_servos=False,
     ):
         self.grippers = grippers
         spec = mujoco.MjSpec.from_file(str(SCENE_XML))
         spec.meshdir = str((SCENE_XML.parent / spec.meshdir).resolve())
         for actuator in tuple(spec.actuators):
-            spec.delete(actuator)
+            if not position_servos or actuator.target.startswith("head_"):
+                spec.delete(actuator)
+            else:
+                actuator.gainprm[0] *= 16
+                actuator.biasprm[1] *= 16
+                actuator.biasprm[2] *= 6
+                actuator.ctrllimited = False
         for joint in tuple(spec.joints):
             if joint.name.startswith("head_"):
                 spec.delete(joint)
@@ -207,6 +214,7 @@ class BasicOperationScene:
                 name1=name,
                 solref=(0.004, 1),
                 solimp=(0.999, 0.999, 0.001, 0.5, 2),
+                active=not position_servos,
             )
         self.model = model = spec.compile()
         self.data = data = mujoco.MjData(model)
@@ -215,6 +223,11 @@ class BasicOperationScene:
         controlled_joints = np.array([model.joint(name).id for name in names])
         self.controlled_q = model.jnt_qposadr[controlled_joints]
         self.controlled_v = model.jnt_dofadr[controlled_joints]
+        self.servo_a = np.array(
+            [model.actuator(name).id for name in names] if position_servos else [],
+            dtype=int,
+        )
+        self.servo_velocity = np.zeros(len(self.servo_a))
         self.arm_speed = np.array(
             [
                 (1.0 if grippers else 0.35)
@@ -337,6 +350,13 @@ class BasicOperationScene:
         for actuators, q in zip(self.hand_a, self.hand_q):
             self.data.ctrl[actuators] = self.data.qpos[q]
         mujoco.mj_forward(self.model, self.data)
+        if self.servo_a.size:
+            self.servo_velocity.fill(0)
+            self.data.ctrl[self.servo_a] = (
+                self.data.qpos[self.controlled_q]
+                + self.data.qfrc_bias[self.controlled_v]
+                / self.model.actuator_gainprm[self.servo_a, 0]
+            )
 
     def control_arms(self, targets, valid):
         if not any(valid):
@@ -406,6 +426,18 @@ class BasicOperationScene:
             end = offset + len(actuators)
             data.ctrl[actuators] = self.joint_position[offset:end]
             offset = end
+        if self.servo_a.size:
+            self.servo_velocity += (
+                self.joint_velocity[:arm_count] - self.servo_velocity
+            ) * (dt / (0.025 + dt))
+            data.ctrl[self.servo_a] = (
+                self.joint_position[:arm_count]
+                + (
+                    data.qfrc_bias[self.controlled_v]
+                    - model.actuator_biasprm[self.servo_a, 2] * self.servo_velocity
+                )
+                / model.actuator_gainprm[self.servo_a, 0]
+            )
         mujoco.mj_step(model, data)
         mujoco.mj_kinematics(model, data)
         mujoco.mj_camlight(model, data)

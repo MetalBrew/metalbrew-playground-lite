@@ -7,6 +7,7 @@ from typing import ClassVar
 import mujoco
 import numpy as np
 from PIL import Image, ImageDraw
+from scipy.spatial.transform import Rotation
 
 from playground_lite.scenarios.application_scenarios.basic_operation.runtime import (
     add_viewer_arguments,
@@ -18,15 +19,23 @@ from playground_lite.scenarios.application_scenarios.basic_operation.scene impor
 from playground_lite.scenarios.application_scenarios.parcel_sorting.auto_simulation import (
     AutomaticSimulation,
 )
+from playground_lite.scenarios.application_scenarios.parcel_sorting.conveyor import (
+    LENGTH,
+    ROTATION,
+    SPAWN_RANGE,
+    add_conveyor,
+    path_pose,
+    surface_fields,
+)
 
-POOL_SIZE = 8
+POOL_SIZE = 6
 BELT_TOP = 0.80
 BELT_X = 0.36
 BELT_HALF_WIDTH = 0.16
 ENTRY_Y = -0.79
 LABEL_SIZE = (0.036 * 0.64 * 3, 0.036 * 0.6 * 2)
-GRID = (7, 5, 5)
-CELLS = (3, 2, 1)
+GRID = (5, 5, 3)
+CELLS = (2, 2, 1)
 TEXTURE_SPAN = 0.24
 
 
@@ -55,10 +64,10 @@ def add_bag(body, name, size, mass):
         count=" ".join(map(str, GRID)),
         spacing=" ".join(map(str, size / (np.array(GRID) - 1))),
         mass=str(mass),
-        radius="0.001",
+        radius="0.004",
         rgba="0.49 0.5 0.52 0",
     )
-    ET.SubElement(flex, "elasticity", young="5000", poisson="0.3", damping="0.025")
+    ET.SubElement(flex, "elasticity", young="9000", poisson="0.2", damping="0.06")
     ET.SubElement(
         flex,
         "contact",
@@ -67,56 +76,60 @@ def add_bag(body, name, size, mass):
         condim="4",
         friction="1.2 0.01 0.0001",
         solref="0.006 1",
-        selfcollide="auto",
+        solimp="0.99 0.999 0.001",
+        selfcollide="none",
     )
-
-
-def pillow_height(x, y):
-    return np.maximum((1 - x**2) * (1 - y**2), 0)
 
 
 def pillow_points(points, size):
-    radius = np.abs(points).max(axis=1)
-    direction = np.divide(
-        points, radius[:, None], out=np.zeros_like(points), where=radius[:, None] > 0
-    )
-    lower = np.zeros_like(radius)
-    upper = np.full_like(radius, 2.0)
-    for _ in range(40):
-        scale = (lower + upper) / 2
-        projected = direction * scale[:, None]
-        inside = (np.abs(projected[:, :2]) <= 1).all(axis=1) & (
-            np.abs(projected[:, 2]) <= pillow_height(projected[:, 0], projected[:, 1])
-        )
-        lower = np.where(inside, scale, lower)
-        upper = np.where(inside, upper, scale)
-    return points * ((lower + upper) / 2)[:, None] * size / 2
+    shaped = np.array(points, dtype=float, copy=True)
+    x, y = points[:, 0], points[:, 1]
+    bulge = np.maximum((1 - x * x) * (1 - y * y), 0) ** 0.45
+    shaped[:, 2] *= 0.24 + 0.76 * bulge
+    shaped[:, :2] *= (0.97 + 0.03 * np.sqrt(1 - points[:, 2] ** 2))[:, None]
+    return shaped * size / 2
 
 
 def pillow_surface(size):
-    x, y = np.meshgrid(np.linspace(-1, 1, 33), np.linspace(-1, 1, 25))
-    vertices = np.column_stack((x.ravel(), y.ravel(), pillow_height(x, y).ravel()))
-    grid = np.arange(len(vertices)).reshape(x.shape)
-    a, b = grid[:-1, :-1].ravel(), grid[:-1, 1:].ravel()
-    c, d = grid[1:, 1:].ravel(), grid[1:, :-1].ravel()
-    top_faces = np.column_stack((a, b, c, a, c, d)).reshape(-1, 3)
-    bottom = vertices * (1, 1, -1)
-    return (
-        np.vstack((vertices, bottom)) * size / 2,
-        np.vstack((top_faces, top_faces[:, ::-1] + len(vertices))),
-        len(vertices),
+    vertices, faces = [], []
+    resolution = (17, 13, 7)
+    for axis in range(3):
+        u, v = (axis + 1) % 3, (axis + 2) % 3
+        for sign in (-1, 1):
+            a, b = np.meshgrid(
+                np.linspace(-1, 1, resolution[u]),
+                np.linspace(-1, 1, resolution[v]),
+            )
+            points = np.zeros((a.size, 3))
+            points[:, axis], points[:, u], points[:, v] = sign, a.ravel(), b.ravel()
+            offset = sum(len(part) for part in vertices)
+            vertices.append(pillow_points(points, size))
+            grid = np.arange(a.size).reshape(a.shape) + offset
+            first, second = grid[:-1, :-1].ravel(), grid[:-1, 1:].ravel()
+            third, fourth = grid[1:, 1:].ravel(), grid[1:, :-1].ravel()
+            triangles = np.column_stack(
+                (first, second, third, first, third, fourth)
+            ).reshape(-1, 3)
+            faces.append(triangles if sign > 0 else triangles[:, ::-1])
+    vertices, indices = np.unique(
+        np.vstack(vertices).round(12), axis=0, return_inverse=True
     )
+    return vertices, indices[np.vstack(faces)]
 
 
 def shape_bag(spec, name, size):
     flex = spec.flex(name)
     points = np.array(flex.vert).reshape(-1, 3)
     flex.vert = pillow_points(points / (size / 2), size).ravel()
-    vertices, faces, top_count = pillow_surface(size)
+    vertices, faces = pillow_surface(size)
     texcoords = np.full((len(vertices), 2), 0.01)
-    texcoords[:top_count] = vertices[:top_count, :2] / TEXTURE_SPAN + 0.5
+    top = vertices[:, 2] > size[2] * 0.3
+    texcoords[top] = vertices[top, :2] / TEXTURE_SPAN + 0.5
     origin = spec.body(flex.vertbody[0]).pos
-    skin = spec.add_skin(name=f"{name}_skin", material="bag_material")
+    skin = spec.add_skin(
+        name=f"{name}_skin",
+        material="bag_material" if name.endswith("04") else "bag_light_material",
+    )
     skin.vert = (vertices + origin).ravel()
     skin.face = faces.ravel()
     skin.texcoord = texcoords.ravel()
@@ -141,18 +154,13 @@ def _camera_axes(position, target):
     return " ".join(map(str, (*right, *camera_up)))
 
 
-def conveyor_spec(dimensions, masses, soft, speed):
+def conveyor_spec(dimensions, masses, soft):
     root = ET.fromstring(f"""<mujoco><worldbody>
       <light pos="0 0 3" dir="0 0 -1" diffuse=".7 .7 .7"/>
-      <geom name="belt" type="box" pos="{BELT_X} 0 {BELT_TOP - 0.015}" size="{BELT_HALF_WIDTH} .9 .015" rgba=".055 .16 .42 1"/>
-      <geom name="frame" type="box" pos="{BELT_X + 0.02} 0 {BELT_TOP - 0.065}" size=".18 .94 .035" rgba=".55 .6 .65 1"/>
-      <geom name="right_rail" type="box" pos="{BELT_X + BELT_HALF_WIDTH + 0.015} 0 {BELT_TOP + 0.02}" size=".01 .9 .025" rgba=".6 .65 .7 1"/>
-      <geom name="outfeed" type="box" pos="{BELT_X + 0.02} 1.07 .23" size=".2 .16 .025" rgba=".45 .5 .55 1"/>
       <geom name="parking" type="box" pos="3.4 2 -.025" size="1.4 .12 .025" rgba=".4 .4 .4 1"/>
-      <camera name="auto_sort_camera" pos="0.75 -0.15 1.8" xyaxes="{_camera_axes((0.75, -0.15, 1.8), (0.36, 0, 0.80))}" fovy="50" resolution="640 480"/>
+      <camera name="auto_sort_camera" pos="0.75 0 2.0" xyaxes="{_camera_axes((0.75, 0, 2.0), (0.5, 0, 0.80))}" fovy="50" resolution="640 480"/>
     </worldbody></mujoco>""")
     world = root[0]
-    world[1].set("surfacevel", f"0 {speed} 0 0 0 0")
     radius = 0.002
     half_x, half_y = np.array(LABEL_SIZE) / 2
     vertices = []
@@ -182,20 +190,18 @@ def conveyor_spec(dimensions, masses, soft, speed):
         "material",
         name="bag_material",
         texture="bag_texture",
-        rgba="0.5 0.5 0.5 1",
+        rgba="1 1 1 1",
         specular="0.15",
         shininess="0.1",
     )
-    for x in (BELT_X - 0.13, BELT_X + 0.17):
-        for y in (-0.77, 0.77):
-            ET.SubElement(
-                world,
-                "geom",
-                type="box",
-                pos=f"{x} {y} {(BELT_TOP - 0.10) / 2}",
-                size=f".025 .035 {(BELT_TOP - 0.10) / 2}",
-                rgba=".55 .6 .65 1",
-            )
+    ET.SubElement(
+        assets,
+        "material",
+        name="bag_light_material",
+        texture="bag_texture",
+        rgba="0.78 0.88 1 1",
+        roughness="0.8",
+    )
     for geom in world.findall("geom"):
         geom.attrib.update(
             contype="256", conaffinity="511", condim="4", friction=".7 .005 .0001"
@@ -218,7 +224,9 @@ def conveyor_spec(dimensions, masses, soft, speed):
             type="box",
             size=" ".join(map(str, size / 2)),
             mass=str(mass),
-            rgba=".66 .46 .27 1",
+            rgba=(".66 .46 .27 1", ".73 .53 .32 1", ".53 .36 .23 1", ".77 .65 .47 1")[
+                i
+            ],
             contype="128",
             conaffinity="511",
             condim="4",
@@ -243,6 +251,7 @@ def conveyor_spec(dimensions, masses, soft, speed):
     )
     for i in np.flatnonzero(soft):
         shape_bag(spec, f"bag_{i:02}", dimensions[i])
+    add_conveyor(spec)
     return spec
 
 
@@ -282,36 +291,27 @@ class ParcelScene(BasicOperationScene):
         )
         for size in self.dimensions:
             rng.shuffle(size)
-        self.soft = np.arange(POOL_SIZE) >= POOL_SIZE // 2
+        self.soft = np.arange(POOL_SIZE) >= 4
         self.dimensions[self.soft] = rng.uniform(
-            (0.13, 0.095, 0.034), (0.18, 0.13, 0.044), (self.soft.sum(), 3)
+            (0.15, 0.11, 0.035), (0.19, 0.14, 0.044), (self.soft.sum(), 3)
         )
         self.radii = np.linalg.norm(self.dimensions, axis=1) / 2
-        self.masses = self.dimensions.prod(axis=1) * rng.uniform(100, 160, POOL_SIZE)
-        self.masses[self.soft] = rng.uniform(0.08, 0.14, self.soft.sum())
+        self.masses = self.dimensions.prod(axis=1) * rng.uniform(600, 800, POOL_SIZE)
+        self.masses[self.soft] = rng.uniform(0.45, 0.6, self.soft.sum())
         super().__init__(
             grippers=True,
-            environment=conveyor_spec(
-                self.dimensions, self.masses, self.soft, belt_speed
-            ),
+            position_servos=True,
+            environment=conveyor_spec(self.dimensions, self.masses, self.soft),
             object_names=[f"parcel_{i:02}" for i in np.flatnonzero(~self.soft)],
-            contact_pairs=[
-                (
-                    f"{side}/dm_{side}_gripper_{part}_collision",
-                    f"objects/{surface}",
-                    (0.22, 0.22, 0.001, 0.0001, 0.0001),
-                )
-                for side in ("left", "right")
-                for part in (
-                    "base",
-                    "drive",
-                    "left_rod",
-                    "right_rod",
-                    "left_finger",
-                    "right_finger",
-                )
-                for surface in ("belt", "frame", "right_rail", "outfeed")
-            ],
+        )
+        self.model.opt.solver = mujoco.mjtSolver.mjSOL_NEWTON
+        self.model.geom_solref[self.model.geom_contype >= 128] = (0.006, 1)
+        self.model.geom_solimp[self.model.geom_contype >= 128] = (
+            0.99,
+            0.9999,
+            0.0001,
+            0.5,
+            2,
         )
         self.logistics_steps = 5
         self.soft_indices = np.flatnonzero(self.soft)
@@ -360,12 +360,31 @@ class ParcelScene(BasicOperationScene):
         self._rotation = np.zeros((3, 3))
         self._euler = np.zeros(3)
         self.belt = self.model.geom("objects/belt").id
+        names = [
+            self.model.geom(i).name
+            for i in range(self.model.ngeom)
+            if self.model.geom(i).name.startswith(
+                ("objects/belt_curve_", "objects/belt_ramp")
+            )
+        ]
+        self.belts = np.array(
+            [self.belt, *[self.model.geom(name).id for name in names]]
+        )
+        directions = [
+            ROTATION[:, 0],
+            *[
+                None if "curve" in name else path_pose(LENGTH)[1][:, 0]
+                for name in names
+            ],
+        ]
+        self.belt_fields = surface_fields(self.model, self.data, self.belts, directions)
         self.active = np.zeros(POOL_SIZE, dtype=bool)
         self.generated = self.recycled = 0
         self.next_spawn = 0.0
         self.transporting = True
         self.parcel_generation = 0
         self.reset_parcels()
+        self.set_belt(True)
 
     def reset(self):
         super().reset()
@@ -379,14 +398,40 @@ class ParcelScene(BasicOperationScene):
         self.place(
             self.moving_bodies, self.object_q, self.object_v, self.home[self.object_q]
         )
-        self.active[:] = False
-        self.generated = self.recycled = 0
+        self.active[:] = True
+        self.generated, self.recycled = POOL_SIZE, 0
         self.next_spawn = self.data.time
+        distances = np.linspace(*SPAWN_RANGE, POOL_SIZE)
+        self.rng.shuffle(distances)
+        for index, distance in enumerate(distances):
+            self._on_belt(index, distance + self.rng.uniform(-0.06, 0.06))
         mujoco.mj_forward(self.model, self.data)
 
     def set_belt(self, running):
         self.transporting = running
-        self.model.geom_surfacevel[self.belt, 1] = self.belt_speed if running else 0
+        self.model.geom_surfacevel[self.belts] = self.belt_fields * (
+            self.belt_speed if running else 0
+        )
+
+    def _on_belt(self, index, distance):
+        origin, rotation = path_pose(distance, self.rng.uniform(-0.09, 0.09))
+        faces = (
+            (0, 0, 0),
+            (np.pi, 0, 0),
+            (np.pi / 2, 0, 0),
+            (-np.pi / 2, 0, 0),
+            (0, np.pi / 2, 0),
+            (0, -np.pi / 2, 0),
+        )
+        face = faces[self.rng.integers(2 if self.soft[index] else 6)]
+        local = (
+            Rotation.from_euler("z", self.rng.uniform(-np.pi, np.pi)).as_matrix()
+            @ Rotation.from_euler("XYZ", face).as_matrix()
+        )
+        height = np.abs(local[2]) @ self.dimensions[index] / 2
+        self._pose[:3] = origin + rotation[:, 2] * (height + 0.008)
+        mujoco.mju_mat2Quat(self._pose[3:], (rotation @ local).ravel())
+        self._place(index, self._pose)
 
     def _place(self, index, pose):
         if self.soft[index]:
@@ -409,7 +454,7 @@ class ParcelScene(BasicOperationScene):
             )
         for index in np.flatnonzero(self.active):
             x, y, z = positions[index]
-            if z < 0.28 or (y > 1.0 and z < BELT_TOP) or abs(x) > 1.5 or abs(y) > 1.8:
+            if z < 0.2 or abs(x) > 3.3 or abs(y) > 2.5:
                 self._pose[:3] = self.parking[index]
                 self._pose[3:] = (1, 0, 0, 0)
                 self._place(index, self._pose)
@@ -421,39 +466,20 @@ class ParcelScene(BasicOperationScene):
             and not self.active.all()
         ):
             index = self.rng.choice(np.flatnonzero(~self.active))
-            occupied = self.active & (
-                np.abs(positions[:, 1] - ENTRY_Y)
-                < self.radii + self.radii[index] + 0.015
-            )
-            if not occupied.any():
-                face = self.rng.integers(2 if self.soft[index] else 6)
-                rotations = (
-                    (0, 0, 0),
-                    (math.pi, 0, 0),
-                    (math.pi / 2, 0, 0),
-                    (-math.pi / 2, 0, 0),
-                    (0, math.pi / 2, 0),
-                    (0, -math.pi / 2, 0),
+            for _ in range(32):
+                distance = self.spawn_rng.uniform(*SPAWN_RANGE)
+                entry = path_pose(distance)[0]
+                occupied = self.active & (
+                    np.linalg.norm(positions - entry, axis=1)
+                    < self.radii + self.radii[index] + 0.12
                 )
-                pose = self._pose
-                self._euler[:2] = rotations[face][:2]
-                self._euler[2] = self.rng.uniform(-math.pi, math.pi)
-                mujoco.mju_euler2Quat(pose[3:], self._euler, "XYZ")
-                mujoco.mju_quat2Mat(self._rotation.ravel(), pose[3:])
-                np.abs(self._rotation, out=self._rotation)
-                half_width, _, half_height = self._rotation @ self.dimensions[index] / 2
-                pose[:3] = (
-                    self.rng.uniform(
-                        BELT_X - BELT_HALF_WIDTH + half_width + 0.006,
-                        BELT_X + BELT_HALF_WIDTH - half_width - 0.006,
-                    ),
-                    ENTRY_Y,
-                    BELT_TOP + half_height + 0.003,
-                )
-                self._place(index, pose)
+                if occupied.any():
+                    continue
+                self._on_belt(index, distance)
                 self.active[index] = True
                 self.generated += 1
-                self.next_spawn = self.data.time + self.spawn_rng.uniform(4.0, 8.0)
+                break
+            self.next_spawn = self.data.time + 0.25
 
 
 def main(argv=None):

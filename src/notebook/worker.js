@@ -1,4 +1,4 @@
-import { initMujoco } from '../engine.js';
+import { initMujoco, simulationConfiguration } from '../engine.js';
 import { Downloads, manifest } from '../runtime.js';
 import { initQP } from '../qp.js';
 import { PhysicsClock } from '../physics-clock.js';
@@ -269,6 +269,7 @@ async function initialize(message) {
     query = new mj.MjData(queryModel); baseCOM = queryModel.body_ipos.slice();
     const n = meta.home.length;
     meta.mode = environment.mode; meta.robot = environment.robot;
+    meta.simulation = simulationConfiguration(model, meta);
     if (application) { meta.sites.left_wrist = -1; meta.sites.right_wrist = -2; }
     meta.qadr ??= Array.from({ length: n }, (_, i) => i); meta.dofs ??= meta.qadr;
     meta.actuators ??= Array.from({ length: n }, (_, i) => i);

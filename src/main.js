@@ -429,6 +429,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     if (!await enterScene(nextVisual, nextModelName, commitPanel, () => nextVisual.update(first), true)) return;
     pendingVisual = null;
     metadata = first.metadata; targets = first.targets; snapshot = first;
+    ui.configureSimulation(metadata.simulation);
     ready = true;
     ui.observe(first.status);
     xr.setScene(metadata, targets);
@@ -456,6 +457,7 @@ function onWorkerMessage({ data }) {
     if (workerWait) { workerWait.reject(new Error(data.message)); workerWait = null; }
     else failScene(new Error(data.message));
   } else if (data.type === 'suspended') {
+    ui.observeSimulation({ ...data.status, paused: true });
     if (demoSession) { demoSession.frame = data; demoSession.resolve?.(); demoSession.resolve = null; demoSession.reject = null; }
     framePending = false;
   } else if (data.type === 'snapshot') {

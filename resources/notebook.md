@@ -16,7 +16,7 @@ SDK 分层、接口、状态语义和未来实机衔接见 [Lite Notebook SDK �
 - `src/python/metalbrew/`：机器人基础 SDK 与独立高级工具；`src/python/metalbrew_playground/`：环境、Notebook 与场景模块命名空间。两个 `.pyi` 文件分别描述机器人和 Playground 桥接。
 - `src/notebook/worker.js`：Python 命名空间、MuJoCo 物理时钟、执行器与扰动通道；不内置各实验的控制器。
 - `public/notebook/`：七自由度右臂、完整双臂与 Semi-LV1 动力学模型及索引。位置项目使用 `public/scenes/` 中的现有应用场景物理资源，不复制另一套模型；视觉网格按公共模型身份复用。
-- `public/python/`：按锁定版本准备的解释器、标准库、NumPy、SciPy、Matplotlib、Pillow 及其依赖，仅用于生成与发布，已忽略 Git 跟踪。
+- `public/python/`：按锁定版本准备的解释器、标准库、NumPy、SciPy、Matplotlib、Pillow 及其依赖，作为生成与发布输入，随独立仓库提交。
 
 ## 资源准备
 
@@ -25,7 +25,7 @@ SDK 分层、接口、状态语义和未来实机衔接见 [Lite Notebook SDK �
 从仓库根目录重新导出物理模型：
 
 ```bash
-uv run --no-sync python -m playground_lite.resources.notebook_model
+uv run --project ../metalbrew_os_beta --no-sync python resources/native.py resources.notebook_model
 ```
 
 物理导出保留惯量、关节参数和碰撞凸包，去掉无关视觉网格；不会修改正式 SDK 或本地 Playground。视觉导出中的 `DECIMATE_VISUALS` 默认关闭。
@@ -77,7 +77,7 @@ Python 使用 `await robot.start()` 使能控制、`await robot.next_cycle()` �
 Python 桥接模块的静态检查需指定所在目录：
 
 ```bash
-uv run --no-sync ty check --extra-search-path playground_lite/src/python playground_lite/src/python
+uv run --project ../metalbrew_os_beta --no-sync ty check --extra-search-path src/python src/python
 ```
 
 单元格通过 `metadata.metalbrew.collapsed` 配置默认折叠，折叠时显示五行高度，展开开关叠加在完全遮住底部的渐隐遮罩上，展开后在 Python 左侧使用收起图标；代码自动换行并保持续行缩进；输出独立保留。次要配置与辅助函数可拆入折叠单元格，核心算法保持展开，重置恢复默认状态。详细编写规则及编号约定以 [SDK 与 Notebook 开发规范](notebook-sdk.md) 为准。
