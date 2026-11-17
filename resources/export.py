@@ -27,6 +27,8 @@ from playground_lite.scenarios.application_scenarios.parcel_sorting import (
 from playground_lite.scenarios.application_scenarios.parcel_sorting.conveyor import (
     LENGTH,
     SPAWN_RANGE,
+    STRIPE_REPEAT,
+    TURNTABLE_RADIUS,
     path_pose,
 )
 from playground_lite.scenarios.application_scenarios.popcorn_scooping.scene import (
@@ -679,6 +681,8 @@ def export_runtime(scene, name):
                 ],
             },
             belt_speed=scene.belt_speed,
+            belt_repeat=STRIPE_REPEAT,
+            belt_radius=TURNTABLE_RADIUS,
             soft=scene.soft,
             dimensions=scene.dimensions,
             parcel_bodies=scene.parcel_bodies,

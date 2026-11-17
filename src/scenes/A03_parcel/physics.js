@@ -54,12 +54,21 @@ function parcelCenter(runtime, index, position) {
 }
 
 function setBelt(runtime, running) {
+  advanceBelt(runtime);
   const { meta, model } = runtime, speed = running ? runtime.beltSpeed : 0;
   meta.belts.forEach((geom, i) => meta.belt_fields[i].forEach((value, axis) => { model.geom_surfacevel[geom * 6 + axis] = value * speed; }));
   runtime.beltRunning = running;
 }
 
+function advanceBelt(runtime) {
+  const time = runtime.data.time;
+  if (runtime.beltRunning) runtime.beltDistance += Math.max(0, time - runtime.beltTime) * runtime.beltSpeed;
+  runtime.beltTime = time;
+}
+
 export function initialize(runtime) {
+  runtime.beltDistance = 0;
+  runtime.beltTime = runtime.data.time;
   runtime.parcelCenters = runtime.meta.objects.map(() => [0, 0, 0]);
   runtime.parcelRadii = runtime.meta.dimensions.map((size) => Math.hypot(...size) / 2);
   runtime.nextRecycleAttempt = 0;
@@ -77,6 +86,8 @@ export function reset(runtime, objectsOnly, initial) {
     distances.forEach((distance, i) => placeParcel(runtime, i, distance + (Math.random() - .5) * .12));
   }
   if (!objectsOnly) {
+    runtime.beltDistance = 0;
+    runtime.beltTime = runtime.data.time;
     runtime.beltSpeed = runtime.meta.belt_speed;
     setBelt(runtime, true);
   }
@@ -106,12 +117,16 @@ export function afterSteps(runtime) {
 }
 
 export function status(runtime, status) {
+  advanceBelt(runtime);
   status.belt = runtime.beltRunning;
   status.beltSpeed = runtime.beltSpeed;
+  status.beltOffset = runtime.beltDistance / runtime.meta.belt_repeat % 1;
+  status.beltAngle = runtime.beltDistance / runtime.meta.belt_radius % (Math.PI * 2);
 }
 
 export function message(runtime, message) {
   if (message.type !== 'belt') return;
+  advanceBelt(runtime);
   if (message.speed !== undefined) runtime.beltSpeed = message.speed;
   setBelt(runtime, message.value);
 }

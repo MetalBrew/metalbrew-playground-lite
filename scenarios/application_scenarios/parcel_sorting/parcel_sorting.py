@@ -67,7 +67,7 @@ def add_bag(body, name, size, mass):
         radius="0.004",
         rgba="0.49 0.5 0.52 0",
     )
-    ET.SubElement(flex, "elasticity", young="9000", poisson="0.2", damping="0.06")
+    ET.SubElement(flex, "elasticity", young="14000", poisson="0.2", damping="0.08")
     ET.SubElement(
         flex,
         "contact",
@@ -85,7 +85,7 @@ def pillow_points(points, size):
     shaped = np.array(points, dtype=float, copy=True)
     x, y = points[:, 0], points[:, 1]
     bulge = np.maximum((1 - x * x) * (1 - y * y), 0) ** 0.45
-    shaped[:, 2] *= 0.24 + 0.76 * bulge
+    shaped[:, 2] *= 0.22 + 0.78 * bulge
     shaped[:, :2] *= (0.97 + 0.03 * np.sqrt(1 - points[:, 2] ** 2))[:, None]
     return shaped * size / 2
 
@@ -122,9 +122,7 @@ def shape_bag(spec, name, size):
     points = np.array(flex.vert).reshape(-1, 3)
     flex.vert = pillow_points(points / (size / 2), size).ravel()
     vertices, faces = pillow_surface(size)
-    texcoords = np.full((len(vertices), 2), 0.01)
-    top = vertices[:, 2] > size[2] * 0.3
-    texcoords[top] = vertices[top, :2] / TEXTURE_SPAN + 0.5
+    texcoords = vertices[:, :2] / TEXTURE_SPAN + 0.5
     origin = spec.body(flex.vertbody[0]).pos
     skin = spec.add_skin(
         name=f"{name}_skin",
@@ -293,7 +291,7 @@ class ParcelScene(BasicOperationScene):
             rng.shuffle(size)
         self.soft = np.arange(POOL_SIZE) >= 4
         self.dimensions[self.soft] = rng.uniform(
-            (0.15, 0.11, 0.035), (0.19, 0.14, 0.044), (self.soft.sum(), 3)
+            (0.15, 0.11, 0.050), (0.19, 0.14, 0.060), (self.soft.sum(), 3)
         )
         self.radii = np.linalg.norm(self.dimensions, axis=1) / 2
         self.masses = self.dimensions.prod(axis=1) * rng.uniform(600, 800, POOL_SIZE)

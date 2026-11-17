@@ -438,6 +438,7 @@ const matrix = new Matrix4();
 const inverse = new Matrix4();
 const position = new Vector3();
 const quaternion = new Quaternion();
+const visualExtensions = import.meta.glob('./scenes/*/visual.js');
 
 export async function loadModel(key, downloads, progress = () => {}) {
   const keys = modelResources(key);
@@ -455,6 +456,8 @@ export async function loadModel(key, downloads, progress = () => {}) {
     downloads.release(keys);
   }
   scene.updateMatrixWorld(true);
+  const extension = visualExtensions[`./scenes/${key}/visual.js`];
+  const updateVisual = extension ? (await extension()).initialize(scene) : null;
   const bodies = [];
   const skins = [];
   const groups = new Map();
@@ -486,6 +489,7 @@ export async function loadModel(key, downloads, progress = () => {}) {
   }
   let fieldMesh;
   function update(snapshot) {
+    updateVisual?.(snapshot);
     const poses = snapshot.poses;
     for (let i = 0; i < bodies.length; i++) {
       const body = bodies[i];

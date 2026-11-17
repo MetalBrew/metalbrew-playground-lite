@@ -20,6 +20,8 @@ RAMP_DELTA = RAMP_END - RAMP_START
 RAMP = np.linalg.norm(RAMP_DELTA) * SCALE
 LENGTH = STRAIGHT + ARC + RAMP
 SPAWN_RANGE = (0.65, LENGTH - 0.65)
+TURNTABLE_RADIUS = 35 * SCALE
+STRIPE_REPEAT = np.pi * TURNTABLE_RADIUS / 8
 
 
 def world(points):
@@ -50,6 +52,54 @@ def path_pose(distance, lateral=0):
     )
 
 
+def belt_texcoords(vertices):
+    points = vertices @ ROTATION / SCALE - ORIGIN
+    x, y = points[:, 0], points[:, 1]
+    distance = x * SCALE
+    ramp = y > -5
+    distance[ramp] = (
+        STRAIGHT
+        + np.pi * TURNTABLE_RADIUS
+        + (points[ramp] - (80, 15, -0.5))
+        @ RAMP_DELTA
+        / np.linalg.norm(RAMP_DELTA)
+        * SCALE
+    )
+    return np.column_stack((distance / STRIPE_REPEAT, np.zeros(len(points))))
+
+
+def turntable_mesh():
+    angles = np.linspace(-np.pi / 2, np.pi / 2, 97)
+    vertices = np.array(
+        [
+            (80 + radius * np.cos(angle), -5 + radius * np.sin(angle), z)
+            for z in (-2, -0.5)
+            for radius in (5, 35)
+            for angle in angles
+        ]
+    )
+    count = len(angles)
+    faces = []
+
+    def quad(a, b, c, d):
+        faces.extend(((a, b, c), (a, c, d)))
+
+    for i in range(count - 1):
+        quad(2 * count + i, 3 * count + i, 3 * count + i + 1, 2 * count + i + 1)
+        quad(i, i + 1, count + i + 1, count + i)
+        quad(count + i, count + i + 1, 3 * count + i + 1, 3 * count + i)
+        quad(i, 2 * count + i, 2 * count + i + 1, i + 1)
+    quad(0, count, 3 * count, 2 * count)
+    quad(count - 1, 3 * count - 1, 4 * count - 1, 2 * count - 1)
+    mesh = trimesh.Trimesh(vertices=world(vertices), faces=faces, process=False)
+    texcoords = (vertices[:, :2] - (80, -5)) / 70 + 0.5
+    texcoords = texcoords[mesh.faces.ravel()]
+    normals = np.repeat(mesh.face_normals, 3, axis=0)
+    mesh.unmerge_vertices()
+    mesh.vertex_normals = normals
+    return mesh, texcoords
+
+
 def convex_patches(triangles):
     groups = [np.unique(triangle[:, :2].round(7), axis=0) for triangle in triangles]
     areas = [ConvexHull(points).volume for points in groups]
@@ -75,22 +125,70 @@ def convex_patches(triangles):
 
 
 def add_conveyor(spec):
+    colors = np.array(((50, 54, 57), (31, 34, 37)), dtype=np.uint8)
+    pixels = colors[np.arange(128) // 64][None].repeat(8, axis=0)
+    spec.add_texture(
+        name="conveyor_stripes",
+        type=mujoco.mjtTexture.mjTEXTURE_2D,
+        width=128,
+        height=8,
+        nchannel=3,
+        data=pixels.ravel(),
+    )
+    y, x = np.mgrid[-1:1:1024j, -1:1:1024j]
+    phase = (
+        np.arctan2(y, x) + np.pi / 2
+    ) * TURNTABLE_RADIUS / STRIPE_REPEAT + STRAIGHT / STRIPE_REPEAT
+    pixels = colors[(phase % 1 >= 0.5).astype(int)]
+    spec.add_texture(
+        name="conveyor_turntable",
+        type=mujoco.mjtTexture.mjTEXTURE_2D,
+        width=1024,
+        height=1024,
+        nchannel=3,
+        data=pixels.ravel(),
+    )
     for name, rgba, metallic, roughness in (
-        ("belt", (0.045, 0.05, 0.055, 1), 0.0, 0.9),
+        ("belt", (1, 1, 1, 1), 0.0, 0.9),
+        ("turntable", (1, 1, 1, 1), 0.0, 0.9),
         ("metal", (0.55, 0.58, 0.61, 1), 0.8, 0.38),
         ("paint", (0.08, 0.26, 0.58, 1), 0.2, 0.22),
     ):
-        spec.add_material(
+        material = spec.add_material(
             name=f"conveyor_{name}", rgba=rgba, metallic=metallic, roughness=roughness
         )
-        visual = trimesh.load_mesh(
-            ASSETS / f"{name}.obj", process=False, maintain_order=True
-        )
+        texcoords = None
+        if name == "turntable":
+            visual, texcoords = turntable_mesh()
+        else:
+            visual = trimesh.load_mesh(
+                ASSETS / f"{name}.obj", process=False, maintain_order=True
+            )
+        if name == "belt":
+            vertices, faces, _ = trimesh.intersections.slice_faces_plane(
+                visual.vertices,
+                visual.faces,
+                -ROTATION[:, 0],
+                world((80, -5, -0.5)),
+            )
+            visual = trimesh.Trimesh(vertices=vertices, faces=faces, process=False)
+            texcoords = belt_texcoords(visual.vertices)
+        if texcoords is not None:
+            texture = "stripes" if name == "belt" else "turntable"
+            material.textures = ["", f"conveyor_{texture}", *([""] * 8)]
         spec.add_mesh(
             name=f"conveyor_{name}",
             uservert=visual.vertices.ravel(),
             userface=visual.faces.ravel(),
             usernormal=visual.vertex_normals.ravel(),
+            **(
+                {
+                    "usertexcoord": texcoords.ravel(),
+                    "userfacetexcoord": visual.faces.ravel(),
+                }
+                if texcoords is not None
+                else {}
+            ),
             maxhullvert=32,
         )
         spec.worldbody.add_geom(
@@ -224,7 +322,7 @@ def surface_fields(model, data, belts, directions):
     for i, (geom, direction) in enumerate(zip(belts, directions, strict=True)):
         rotation = data.geom_xmat[geom].reshape(3, 3)
         if direction is None:
-            omega = np.array((0, 0, 1 / RADIUS))
+            omega = np.array((0, 0, 1 / TURNTABLE_RADIUS))
             fields[i, :3] = rotation.T @ np.cross(omega, data.geom_xpos[geom] - center)
             fields[i, 3:] = rotation.T @ omega
         else:

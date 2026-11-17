@@ -71,7 +71,7 @@ try {
     console.log(`已渲染 ${name}`);
   }
   await new Promise((resolve, reject) => {
-    const conversion = spawn('uv', ['run', '--no-sync', 'python', '-m', 'playground_lite.resources.previews', ...names], { cwd: dirname(root), stdio: 'inherit' });
+    const conversion = spawn('uv', ['run', '--project', '../metalbrew_os_beta', '--no-sync', 'python', 'resources/native.py', 'resources.previews', ...names], { cwd: root, stdio: 'inherit' });
     conversion.on('error', reject);
     conversion.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`WebP 生成失败：${code}`)));
   });
