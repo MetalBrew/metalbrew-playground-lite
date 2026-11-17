@@ -43,8 +43,19 @@ try {
   });
   const { targetId } = await call('Target.createTarget', { url: 'about:blank' });
   ({ sessionId } = await call('Target.attachToTarget', { targetId, flatten: true }));
+  await call('Page.enable');
   await call('Emulation.setDeviceMetricsOverride', { width: 1536, height: 512, deviceScaleFactor: 1, mobile: false });
+  const loaded = new Promise((resolve) => {
+    const listener = (data) => {
+      const event = JSON.parse(data);
+      if (event.method !== 'Page.loadEventFired' || event.sessionId !== sessionId) return;
+      socket.off('message', listener);
+      resolve();
+    };
+    socket.on('message', listener);
+  });
   await call('Page.navigate', { url: 'http://127.0.0.1:5186/resources/preview.html' });
+  await loaded;
   for (let attempt = 0; ; attempt++) {
     const { result } = await call('Runtime.evaluate', { expression: 'typeof window.captureScene' });
     if (result.value === 'function') break;
