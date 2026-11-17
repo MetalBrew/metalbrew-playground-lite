@@ -840,8 +840,8 @@ def main():
             subprocess.run(
                 [
                     sys.executable,
-                    "-m",
-                    "playground_lite.resources.export",
+                    str(Path(__file__).with_name("native.py")),
+                    "resources.export",
                     name,
                     *(["--weights"] if args.weights and name == "A01_basic" else []),
                 ],
