@@ -31,13 +31,16 @@ export async function createXRPreview(container, downloads) {
     root.visible = false; controller.visible = false;
     return { root, controller, axes, viewport: container.querySelector(`[data-xr-side="${side}"]`) };
   });
-  let frame = 0, disposed = false;
+  let frame = 0, disposed = false, width = 0, height = 0;
   function render() {
     frame = 0;
     if (disposed || document.hidden) return;
     const box = container.getBoundingClientRect();
     if (!box.width || !box.height) return;
-    renderer.setSize(box.width, box.height, false);
+    if (width !== box.width || height !== box.height) {
+      width = box.width; height = box.height;
+      renderer.setSize(width, height, false);
+    }
     renderer.setScissorTest(false); renderer.clear(); renderer.setScissorTest(true);
     for (const view of views) {
       const rect = view.viewport.getBoundingClientRect();

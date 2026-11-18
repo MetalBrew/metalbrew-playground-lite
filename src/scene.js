@@ -6,12 +6,14 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
-import { Reflector } from 'three/addons/objects/Reflector.js';
 import { createTeleopRuler } from './teleop-ruler.js';
+import { observeTheme } from './theme.js';
+import { createAmbientOcclusion } from './ambient-occlusion.js';
+import { createRenderState } from './render-state.js';
 
 export function createStage(canvas, { immersive = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !immersive, stencil: true });
-  renderer.setPixelRatio(immersive ? 1 : Math.min(window.devicePixelRatio, 1.5));
+  renderer.setPixelRatio(immersive ? 1 : window.devicePixelRatio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = true;
@@ -39,10 +41,12 @@ export function createStage(canvas, { immersive = false } = {}) {
   Object.assign(key.shadow.camera, {
     left: -2.8, right: 2.8, top: 2.8, bottom: -2.8, near: 0.5, far: 12,
   });
-  key.shadow.normalBias = 0.012;
+  key.shadow.normalBias = 0.006;
   key.shadow.bias = -0.0001;
+  key.shadow.radius = 2;
   scene.add(key, key.target);
-  scene.add(new THREE.HemisphereLight('#eeeeee', '#5b5b5b', 0.5));
+  const ambient = new THREE.HemisphereLight('#eeeeee', '#5b5b5b', 0.5);
+  scene.add(ambient);
   const accentColor = new THREE.Color('#00b992');
   const { h, s, l } = accentColor.getHSL({}, THREE.SRGBColorSpace);
   const leftAccent = new THREE.DirectionalLight(accentColor, 2.6);
@@ -63,69 +67,21 @@ export function createStage(canvas, { immersive = false } = {}) {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  const reflection = new Reflector(new THREE.PlaneGeometry(32, 32), {
-    textureWidth: 128,
-    textureHeight: 128,
-    multisample: 0,
-    clipBias: 0.003,
-    shader: {
-      name: 'MatteFloorReflection',
-      uniforms: Reflector.ReflectorShader.uniforms,
-      vertexShader: `
-        uniform mat4 textureMatrix;
-        varying vec4 vUv;
-        varying vec3 vWorldPosition;
-        void main() {
-          vUv = textureMatrix * vec4(position, 1.0);
-          vWorldPosition = (modelMatrix * vec4(position, 1.0)).xyz;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform sampler2D tDiffuse;
-        varying vec4 vUv;
-        varying vec3 vWorldPosition;
-        void main() {
-          if (vUv.w <= 0.0) discard;
-          vec2 uv = vUv.xy / vUv.w;
-          if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) discard;
-          vec3 reflected = vec3(0.0);
-          for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
-            float weight = (x == 0 ? 2.0 : 1.0) * (y == 0 ? 2.0 : 1.0);
-            reflected += texture2D(tDiffuse, uv + vec2(float(x), float(y)) / 128.0).rgb * weight / 16.0;
-          }
-          float fade = 1.0 - smoothstep(1.5, 7.0, length(vWorldPosition.xz));
-          gl_FragColor = vec4(reflected, 0.16 * fade);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }
-      `,
-    },
-  });
-  const reflectionTexture = reflection.getRenderTarget().texture;
-  reflectionTexture.generateMipmaps = false;
-  reflectionTexture.minFilter = THREE.LinearFilter;
-  reflection.material.transparent = true;
-  reflection.material.depthWrite = false;
-  reflection.rotation.x = -Math.PI / 2;
-  reflection.position.y = -0.008;
-  reflection.renderOrder = 1;
-  const renderReflection = reflection.onBeforeRender;
-  reflection.onBeforeRender = function (renderer, scene, camera, ...args) {
-    this.getReflectionCamera(camera).layers.set(0);
-    renderReflection.call(this, renderer, scene, camera, ...args);
-  };
-  scene.add(reflection);
-  reflection.visible = !immersive;
-
+  const grids = [];
   for (const [divisions, opacity] of [[120, 0.08], [30, 0.16]]) {
     const grid = new THREE.GridHelper(30, divisions, '#8c8c8c', '#8c8c8c');
     grid.position.y = -0.004;
     grid.material.transparent = true;
+    grid.material.vertexColors = false;
+    grid.material.toneMapped = true;
+    grid.material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', '#include <fog_fragment>\n#ifdef USE_FOG\ngl_FragColor.a *= 1.0 - fogFactor;\n#endif');
+    };
     grid.material.opacity = opacity;
     grid.material.depthWrite = false;
     grid.renderOrder = 2;
     scene.add(grid);
+    grids.push(grid);
   }
 
   const camera = new THREE.PerspectiveCamera(38, 1, 0.03, 100);
@@ -154,6 +110,34 @@ export function createStage(canvas, { immersive = false } = {}) {
   let handleMode = 'mixed', hovered = null, dragged = null;
   let frame = 0;
   let viewInsets = null;
+  let zoomTarget = null, zoomVelocity = 0, zoomTime = 0;
+  const zoomOffset = new THREE.Vector3();
+  function cancelZoom() { zoomTarget = null; zoomVelocity = 0; }
+  function zoomWheel(event) {
+    if (!controls.enabled || !controls.enableZoom || immersive) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 100 : 1;
+    const delta = -Math.log(0.95) * event.deltaY * unit * (event.ctrlKey ? 10 : 1) * 0.01 * controls.zoomSpeed;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { controls.dollyIn(Math.exp(delta)); return; }
+    if (zoomTarget === null) { zoomTarget = Math.log(controls.getDistance()); zoomTime = performance.now(); }
+    zoomTarget = THREE.MathUtils.clamp(zoomTarget + delta, Math.log(controls.minDistance), Math.log(controls.maxDistance));
+    invalidate();
+  }
+  function updateZoom(now) {
+    if (zoomTarget === null) return;
+    const dt = Math.min(0.05, Math.max(0, (now - zoomTime) / 1000));
+    zoomTime = now;
+    const current = Math.log(controls.getDistance()), difference = current - zoomTarget;
+    const decay = Math.exp(-24 * dt), step = (zoomVelocity + 24 * difference) * dt;
+    const next = zoomTarget + (difference + step) * decay;
+    zoomVelocity = (zoomVelocity - 24 * step) * decay;
+    zoomOffset.subVectors(camera.position, controls.target).multiplyScalar(Math.exp(next - current));
+    camera.position.copy(controls.target).add(zoomOffset);
+    if (Math.abs(next - zoomTarget) < 0.00001 && Math.abs(zoomVelocity) < 0.0001) cancelZoom();
+    else invalidate();
+  }
+  canvas.addEventListener('wheel', zoomWheel, { capture: true, passive: false });
   const basis = new THREE.Matrix4().makeRotationX(-Math.PI / 2), inverseBasis = basis.clone().invert(), handleMatrix = new THREE.Matrix4();
   const handles = [0, 1].map((side) => {
     const target = new THREE.Object3D();
@@ -187,16 +171,20 @@ export function createStage(canvas, { immersive = false } = {}) {
     return { target, transforms };
   });
   const projected = new THREE.Vector3();
+  let handlesVisible = false;
   function refreshHandles() {
+    handlesVisible = false;
     handles.forEach(({ transforms }, side) => transforms.forEach(({ handle, helper, mode }) => {
       helper.visible = handleMask[side] && !loading && handlesEnabled && !!active && (handleMode === 'mixed' || handleMode === mode) && (!dragged || dragged === handle);
       handle.enabled = helper.visible && (dragged === handle || hovered === handle);
+      handlesVisible ||= helper.visible;
     }));
   }
   function hoverHandle(event) {
-    if (dragged || (event.type === 'pointermove' && event.buttons)) return;
+    if (!handlesVisible || dragged || (event.type === 'pointermove' && event.buttons)) return;
     const box = canvas.getBoundingClientRect();
     const pointer = { x: (event.clientX - box.left) / box.width * 2 - 1, y: 1 - (event.clientY - box.top) / box.height * 2, button: event.button };
+    const hoveredAxis = hovered?.axis;
     let next = null, distance = Infinity;
     handles.forEach(({ target, transforms }) => {
       target.getWorldPosition(projected).project(camera);
@@ -210,9 +198,9 @@ export function createStage(canvas, { immersive = false } = {}) {
       });
     });
     handles.forEach(({ transforms }) => transforms.forEach(({ handle }) => { if (handle !== next) handle.axis = null; }));
+    const changed = hovered !== next || hoveredAxis !== next?.axis;
     hovered = next;
-    refreshHandles();
-    invalidate();
+    if (changed) { refreshHandles(); invalidate(); }
   }
   function startHandle(event) {
     if (event.button !== 0 || !event.isPrimary) {
@@ -239,25 +227,45 @@ export function createStage(canvas, { immersive = false } = {}) {
   window.addEventListener('blur', cancelHandle);
   setHandleMode('mixed');
   camera.layers.enable(1);
+  const renderState = createRenderState(scene, camera);
+  const occlusion = immersive ? null : createAmbientOcclusion(renderer, scene, camera);
+  let shadowRevision = -1;
+  function renderFrame() {
+    const revision = renderState.update();
+    renderer.shadowMap.needsUpdate = revision.scene !== shadowRevision;
+    const autoUpdate = scene.matrixWorldAutoUpdate;
+    scene.matrixWorldAutoUpdate = false;
+    try {
+      renderer.render(scene, camera);
+      shadowRevision = revision.scene;
+      if (active) occlusion?.render(revision, active);
+    } finally { scene.matrixWorldAutoUpdate = autoUpdate; }
+  }
   function invalidate() {
     if (immersive) return;
     if (!frame) frame = requestAnimationFrame(render);
   }
   function render(now) {
     frame = 0;
-    if (!loading) controls.update();
+    if (!loading) { updateZoom(now); controls.update(); }
     tick?.();
-    renderer.render(scene, camera);
+    renderFrame();
     if (tick) invalidate();
   }
   controls.addEventListener('change', invalidate);
 
+  let viewportWidth = 0, viewportHeight = 0, pixelRatio = renderer.getPixelRatio();
   function resize() {
     if (renderer.xr.isPresenting) return;
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
-    renderer.setPixelRatio(immersive ? 1 : Math.min(window.devicePixelRatio, 1.5));
-    renderer.setSize(width, height, false);
+    const ratio = immersive ? 1 : window.devicePixelRatio;
+    if (ratio !== pixelRatio) { renderer.setPixelRatio(ratio); pixelRatio = ratio; }
+    if (width !== viewportWidth || height !== viewportHeight) {
+      renderer.setSize(width, height, false);
+      viewportWidth = width; viewportHeight = height;
+    }
+    occlusion?.resize();
     camera.aspect = width / height;
     if (viewInsets) camera.setViewOffset(width, height, (viewInsets.right - viewInsets.left) / 2, 0, width, height);
     else camera.clearViewOffset();
@@ -275,6 +283,7 @@ export function createStage(canvas, { immersive = false } = {}) {
   }
   function setCamera(config) {
     cancelCameraTransition();
+    cancelZoom();
     const damping = controls.enableDamping;
     controls.enableDamping = false;
     controls.update();
@@ -286,6 +295,7 @@ export function createStage(canvas, { immersive = false } = {}) {
   }
   function transitionCamera(config) {
     cancelCameraTransition();
+    cancelZoom();
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setCamera(config); return Promise.resolve(); }
     const position = camera.position.clone(), target = controls.target.clone(), endPosition = new THREE.Vector3().fromArray(config.position), endTarget = new THREE.Vector3().fromArray(config.target);
     const started = performance.now(), damping = controls.enableDamping;
@@ -360,7 +370,7 @@ export function createStage(canvas, { immersive = false } = {}) {
   }
 
   function update() {
-    renderer.shadowMap.needsUpdate = true;
+    if (immersive) renderer.shadowMap.needsUpdate = true;
     invalidate();
   }
 
@@ -369,15 +379,19 @@ export function createStage(canvas, { immersive = false } = {}) {
   function setLoading(value) {
     canvas.setAttribute('aria-busy', String(value));
     loading = value;
-    if (value) cancelHandle();
+    if (value) { cancelZoom(); cancelHandle(); }
     controls.enabled = !immersive && !value;
     refreshHandles();
     invalidate();
   }
 
   function dispose() {
+    unobserveTheme();
+    occlusion?.dispose();
+    renderState.dispose();
     cancelCameraTransition();
     cancelAnimationFrame(frame);
+    canvas.removeEventListener('wheel', zoomWheel, true);
     canvas.removeEventListener('pointermove', hoverHandle, true);
     canvas.removeEventListener('pointerdown', startHandle, true);
     canvas.removeEventListener('pointerleave', leaveHandle);
@@ -387,14 +401,38 @@ export function createStage(canvas, { immersive = false } = {}) {
     controls.dispose();
     handles.forEach(({ transforms }) => transforms.forEach(({ handle }) => handle.dispose()));
     environment.dispose();
-    reflection.dispose();
     teleopRuler.dispose();
     disposeScene(scene);
     key.shadow.dispose();
     renderer.dispose();
   }
 
-  return { setModel, setCamera, transitionCamera, setHandles, setHandleMode, setLoading, setTick, update, invalidate, scene, camera, renderer, controls, dispose, setTeleopScale(value, active) { teleopRuler.setScale(value); teleopRuler.setActive(active); invalidate(); }, setViewInsets(value) { viewInsets = value; resize(); } };
+  const unobserveTheme = observeTheme((theme) => {
+    const light = theme === 'light';
+    scene.background.set(light ? '#ced7d8' : '#141414');
+    scene.fog.color.copy(scene.background);
+    floor.material.color.set(light ? '#4d5b5b' : '#151515');
+    scene.environmentIntensity = light ? 0.45 : 0.3;
+    key.color.set(light ? '#ffffff' : '#f4f6f5');
+    key.intensity = light ? 1.55 : 1.4;
+    ambient.color.set(light ? '#ffffff' : '#eeeeee');
+    ambient.groundColor.set(light ? '#929a99' : '#5b5b5b');
+    ambient.intensity = light ? 0.75 : 0.65;
+    leftAccent.color.set(light ? '#ffffff' : '#00b992');
+    rightAccent.color.copy(light ? leftAccent.color : new THREE.Color().setHSL(h, s / 2, l, THREE.SRGBColorSpace));
+    leftAccent.intensity = light ? 0.4 : 1.5;
+    rightAccent.intensity = light ? 0.3 : 1.2;
+    grids.forEach((grid, index) => {
+      grid.material.color.set(light ? '#183c40' : '#8c8c8c');
+      grid.material.opacity = index ? 0.16 : 0.08;
+    });
+    teleopRuler.setTheme(theme);
+    occlusion?.setTheme(theme);
+    renderState.invalidate();
+    renderer.shadowMap.needsUpdate = true;
+    invalidate();
+  });
+  return { setModel, setCamera, transitionCamera, setHandles, setHandleMode, setLoading, setTick, update, invalidate, renderFrame, scene, camera, renderer, controls, dispose, setTeleopScale(value, active) { teleopRuler.setScale(value); teleopRuler.setActive(active); invalidate(); }, setViewInsets(value) { viewInsets = value; resize(); } };
 }
 
 function createHandleStyle(handle) {

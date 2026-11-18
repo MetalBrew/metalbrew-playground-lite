@@ -3,6 +3,7 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { disposeScene } from './scene.js';
+import { observeTheme } from './theme.js';
 export { loadControllers } from './xr-models.js';
 
 export function createDemoView(canvas, { body, emoji }, data, stage, visual, panel, collapse, playback) {
@@ -243,6 +244,13 @@ export function createDemoView(canvas, { body, emoji }, data, stage, visual, pan
   }
   const observer = new ResizeObserver(invalidate); observer.observe(stage.renderer.domElement); observer.observe(panel); observer.observe(canvas);
   stage.controls.addEventListener('change', invalidate);
+  const unobserveTheme = observeTheme((theme) => {
+    const light = theme === 'light';
+    renderer.setClearColor(light ? '#e1e8e4' : '#252525');
+    room.material.uniforms.dark.value.set(light ? '#dce4df' : '#282828');
+    room.material.uniforms.light.value.set(light ? '#e5ece8' : '#303030');
+    invalidate();
+  });
   invalidate();
-  return { update, reset, scrub, setWindow(value) { windowMode = value; playback.classList.toggle('expanded', value); floating.classList.toggle('visible', value); floating.inert = !value; if (!value) fitWorld(); invalidate(); }, dispose() { cancelAnimationFrame(renderFrame); observer.disconnect(); stage.controls.removeEventListener('change', invalidate); actors.removeFromParent(); disposeScene(actors); disposeScene(scene); renderer.dispose(); stage.invalidate(); } };
+  return { update, reset, scrub, setWindow(value) { windowMode = value; playback.classList.toggle('expanded', value); floating.classList.toggle('visible', value); floating.inert = !value; if (!value) fitWorld(); invalidate(); }, dispose() { unobserveTheme(); cancelAnimationFrame(renderFrame); observer.disconnect(); stage.controls.removeEventListener('change', invalidate); actors.removeFromParent(); disposeScene(actors); disposeScene(scene); renderer.dispose(); stage.invalidate(); } };
 }

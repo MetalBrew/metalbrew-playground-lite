@@ -48,6 +48,11 @@ export const loadingDelay = 500;
 export const loadingMinimum = 600;
 export const transitionDuration = 280;
 export const sceneTransitionDuration = 200;
+export const previewResource = (name, theme) => {
+  const key = scenes[name].preview;
+  const themed = theme === 'light' ? key?.replace(/\.webp$/, '-light.webp') : key;
+  return manifest[themed] ? themed : key;
+};
 export const modelResources = (name) => scenes[name].resources;
 export const resourceIdentity = (keys) => JSON.stringify(keys.map((key) => manifest[key].url).sort());
 export const runtimeResources = ['mujoco', 'ort', 'ort-module', 'physics/daqp.mjs', 'physics/daqp.wasm', 'physics/locus.mjb', 'physics/locus.json', 'physics/locus.onnx'];

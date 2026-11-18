@@ -2,8 +2,9 @@ import './style.css';
 import { createUI } from './ui.js';
 import { loadScene, sceneEntry, sceneCategory, scenarios } from './scenes/index.js';
 import { loadDemo, demoFor, controllerResources } from './demos.js';
+import { currentTheme, observeTheme } from './theme.js';
 import observer from 'virtual:playground-observer';
-import { Downloads, manifest, runtimeResources, scenes, modelResources, resourceIdentity, loadingDelay, transitionDuration, sceneTransitionDuration } from './runtime.js';
+import { Downloads, manifest, runtimeResources, scenes, modelResources, resourceIdentity, previewResource, loadingDelay, transitionDuration, sceneTransitionDuration } from './runtime.js';
 import { environmentIdentity, notebookResources, resourceLabels } from './notebook/environment.js';
 
 const canvas = document.querySelector('#scene');
@@ -29,8 +30,9 @@ const preview = document.querySelector('#scene-preview');
 const fadeCanvas = document.querySelector('#scene-fade');
 const fadeContext = fadeCanvas.getContext('2d');
 let revealAnimation;
-let previewUrl, cameraReady = Promise.resolve();
+let previewUrl, previewName, previewRequest = 0, cameraReady = Promise.resolve();
 function clearPreview() {
+  previewName = null; previewRequest++;
   preview.classList.remove('visible');
   preview.style.visibility = '';
   preview.removeAttribute('src');
@@ -38,7 +40,8 @@ function clearPreview() {
   previewUrl = null;
 }
 async function preparePreview(name, generation) {
-  const key = scenes[name].preview;
+  previewName = name;
+  const request = ++previewRequest, key = previewResource(name, currentTheme());
   if (!manifest[key]) return;
   let url;
   try {
@@ -48,25 +51,29 @@ async function preparePreview(name, generation) {
     image.src = url;
     await image.decode();
     await cameraReady;
-    if (generation !== id) { URL.revokeObjectURL(url); return; }
+    if (generation !== id || request !== previewRequest) { URL.revokeObjectURL(url); return; }
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = url;
     preview.src = url;
     await preview.decode();
-    return generation === id;
+    return generation === id && request === previewRequest;
   } catch { if (url && previewUrl !== url) URL.revokeObjectURL(url); }
   finally { downloads.release([key]); }
 }
+observeTheme(() => { if (previewName) void preparePreview(previewName, id); });
 function captureScene() {
   if (!stage) return;
   fadeCanvas.width = canvas.width;
   fadeCanvas.height = canvas.height;
-  stage.renderer.render(stage.scene, stage.camera);
+  stage.renderFrame();
   fadeContext.drawImage(canvas, 0, 0);
   if (preview.classList.contains('visible') && preview.naturalWidth) {
     const width = fadeCanvas.height * preview.naturalWidth / preview.naturalHeight;
     fadeContext.globalAlpha = Number(getComputedStyle(preview).opacity);
     const offset = (preview.getBoundingClientRect().left - canvas.getBoundingClientRect().left) * fadeCanvas.width / canvas.clientWidth;
+    fadeContext.filter = getComputedStyle(preview).filter;
     fadeContext.drawImage(preview, offset, 0, width, fadeCanvas.height);
+    fadeContext.filter = 'none';
     fadeContext.globalAlpha = 1;
   }
 }
@@ -278,7 +285,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   }
   function beginLoading(key, components = []) {
     ui.loading([
-      ...(key ? [{ id: 'model', label: '3D模型', resources: retainedVisual ? [] : [...modelResources(key), ...(manifest[scenes[key].preview] ? [scenes[key].preview] : [])] }] : []),
+      ...(key ? [{ id: 'model', label: '3D模型', resources: retainedVisual ? [] : [...modelResources(key), ...(manifest[previewResource(key, currentTheme())] ? [previewResource(key, currentTheme())] : [])] }] : []),
       ...components,
       { id: 'ready', label: '准备就绪', resources: [] },
     ]);
@@ -512,7 +519,6 @@ function draw() {
   phone.updateTargets(targets);
   phone.setPaused(frame.status.paused);
   updateHandles();
-  stage.renderer.shadowMap.needsUpdate = true;
   ui.observe(frame.status);
   if (current === 'A06_tangram' && !cameraTask) {
     const generation = id;
@@ -617,8 +623,6 @@ async function startDemo(name) {
 
 async function drawCameras(frame, generation) {
   if (!frame.cameras) return;
-  const reflection = stage.scene.children.find((object) => object.isReflector);
-  const visible = reflection?.visible;
   for (let side = 0; side < 2; side++) {
     const output = document.querySelector(side ? '#camera-right' : '#camera-left');
     if (!output || generation !== id) return;
@@ -629,13 +633,11 @@ async function drawCameras(frame, generation) {
     wristCamera.updateProjectionMatrix();
     let reading;
     try {
-      if (reflection) reflection.visible = false;
       stage.renderer.setRenderTarget(wristTarget);
       stage.renderer.render(stage.scene, wristCamera);
       reading = stage.renderer.readRenderTargetPixelsAsync(wristTarget, 0, 0, 320, 240, wristPixels);
     } finally {
       stage.renderer.setRenderTarget(null);
-      if (reflection) reflection.visible = visible;
     }
     await reading;
     if (generation !== id) return;

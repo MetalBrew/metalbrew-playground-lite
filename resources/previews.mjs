@@ -26,7 +26,7 @@ try {
     if (attempt > 100) throw new Error('预渲染服务器未启动');
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  browser = spawn(executable, ['--headless', '--no-sandbox', '--enable-webgl', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--remote-debugging-port=0', `--user-data-dir=${join(temporary, 'browser')}`, 'about:blank']);
+  browser = spawn(executable, ['--headless', '--no-sandbox', '--enable-webgl', ...(process.env.REVIEW_GPU ? ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=vulkan', '--enable-features=Vulkan', '--disable-vulkan-surface'] : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']), '--remote-debugging-port=0', `--user-data-dir=${join(temporary, 'browser')}`, 'about:blank']);
   const endpoint = await new Promise((resolve, reject) => {
     browser.on('error', reject);
     browser.on('exit', (code) => reject(new Error(`预渲染浏览器退出：${code}`)));
@@ -64,11 +64,11 @@ try {
   }
   const requested = process.argv.slice(2);
   const names = readdirSync(join(root, 'public/scenes')).filter((name) => existsSync(join(root, 'public/scenes', name, 'scene.json')) && (!requested.length || requested.includes(name)));
-  for (const name of names) {
-    const response = await call('Runtime.evaluate', { expression: `window.captureScene(${JSON.stringify(name)})`, awaitPromise: true, returnByValue: true });
+  for (const name of names) for (const theme of ['dark', 'light']) {
+    const response = await call('Runtime.evaluate', { expression: `window.captureScene(${JSON.stringify(name)},${JSON.stringify(theme)})`, awaitPromise: true, returnByValue: true });
     if (response.exceptionDetails) throw new Error(JSON.stringify(response.exceptionDetails));
-    for (const [layer, data] of Object.entries(response.result.value)) writeFileSync(join(temporary, `${name}-${layer}.png`), Buffer.from(data.split(',')[1], 'base64'));
-    console.log(`已渲染 ${name}`);
+    for (const [layer, data] of Object.entries(response.result.value)) writeFileSync(join(temporary, `${name}-${theme}-${layer}.png`), Buffer.from(data.split(',')[1], 'base64'));
+    console.log(`已渲染 ${name} ${theme}`);
   }
   await new Promise((resolve, reject) => {
     const conversion = spawn('uv', ['run', '--project', '../metalbrew_os_beta', '--no-sync', 'python', 'resources/native.py', 'resources.previews', ...names], { cwd: root, stdio: 'inherit' });

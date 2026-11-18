@@ -5,12 +5,13 @@ const stage = createStage(document.querySelector('canvas'));
 const downloads = new Downloads(() => {});
 const worker = new Worker(new URL('../src/physics-worker.js', import.meta.url), { type: 'module' });
 let visual, generation = 0;
-window.captureScene = async (name) => {
+window.captureScene = async (name, theme) => {
+  window.dispatchEvent(new StorageEvent('storage', { key: 'metalbrew-theme', newValue: theme }));
   stage.setModel(null);
   visual?.dispose();
   stage.setCamera(scenes[name].camera);
   const id = ++generation;
-  const physical = ['shared_dual_arm', 'shared_semi_lv1', 'shared_lift'].includes(name) ? Promise.resolve(null) : new Promise((resolve, reject) => {
+  const physical = name.startsWith('shared_') ? Promise.resolve(null) : new Promise((resolve, reject) => {
     worker.onmessage = ({ data }) => {
       if (data.id !== id) return;
       if (data.type === 'loaded') resolve(data);
@@ -24,7 +25,7 @@ window.captureScene = async (name) => {
   if (snapshot) visual.update(snapshot);
   const capture = () => {
     stage.renderer.shadowMap.needsUpdate = true;
-    stage.renderer.render(stage.scene, stage.camera);
+    stage.renderFrame();
     return stage.renderer.domElement.toDataURL('image/png');
   };
   const background = capture();

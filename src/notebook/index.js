@@ -1,6 +1,6 @@
 import './style.css';
 import '@fontsource-variable/jetbrains-mono';
-import { EditorState } from '@codemirror/state';
+import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, Decoration, lineNumbers, highlightActiveLineGutter, keymap, drawSelection, highlightActiveLine } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { syntaxHighlighting, HighlightStyle, bracketMatching, indentOnInput } from '@codemirror/language';
@@ -21,6 +21,7 @@ import { manifest } from '../runtime.js';
 import { sceneIntroduction, resetSceneButton, copyText } from '../ui.js';
 import { featureTags } from '../scene-features.js';
 import { createNotebookFollow } from './follow.js';
+import { currentTheme, observeTheme } from '../theme.js';
 import { createWidgets, renderBundle } from './widgets.js';
 import { sceneCategory, sceneEntry, catalog } from '../scenes/index.js';
 export { createNotebookRuntime } from './runtime.js';
@@ -31,23 +32,24 @@ const sourceText = (source) => Array.isArray(source) ? source.join('') : source;
 const glyph = (symbol, size = 17) => symbol({ theme: 'outline', size, fill: 'currentColor', strokeWidth: 3 }).replace(/<\?xml[^>]*>/g, '');
 const button = (action, text, symbol, cls = '') => `<button type="button" class="${cls}" data-nb="${action}" aria-label="${text}" title="${text}">${glyph(symbol, action === 'run-cell' ? 19 : 17)}<span>${text}</span></button>`;
 const highlight = HighlightStyle.define([
-  { tag: tags.keyword, color: '#c6a0f6' }, { tag: [tags.name, tags.variableName], color: '#dce5f3' },
-  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: '#8cceff' },
-  { tag: [tags.string, tags.special(tags.string)], color: '#a6da95' }, { tag: [tags.number, tags.bool], color: '#f5b77c' },
-  { tag: tags.comment, color: '#929eaa', fontFamily: '"Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif', fontStyle: 'normal' }, { tag: tags.operator, color: '#8bd5ca' },
-  { tag: tags.className, color: '#eed49f' }, { tag: tags.punctuation, color: '#b8c5d6' },
+  { tag: tags.keyword, color: 'var(--code-keyword)' }, { tag: [tags.name, tags.variableName], color: 'var(--code-ink)' },
+  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: 'var(--code-function)' },
+  { tag: [tags.string, tags.special(tags.string)], color: 'var(--code-string)' }, { tag: [tags.number, tags.bool], color: 'var(--code-number)' },
+  { tag: tags.comment, color: 'var(--code-comment)', fontFamily: '"Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif', fontStyle: 'normal' }, { tag: tags.operator, color: 'var(--code-operator)' },
+  { tag: tags.className, color: 'var(--code-class)' }, { tag: tags.punctuation, color: 'var(--code-punctuation)' },
 ]);
-const theme = EditorView.theme({
-  '&': { backgroundColor: 'transparent', color: '#dce5f3', fontSize: '13px' },
-  '.cm-content': { fontFamily: '"JetBrains Mono Variable", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", monospace', lineHeight: '1.75', padding: '8px 0 14px', caretColor: '#71e0be' },
+const editorAppearance = {
+  '&': { backgroundColor: 'transparent', color: 'var(--code-ink)', fontSize: '13px' },
+  '.cm-content': { fontFamily: '"JetBrains Mono Variable", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", monospace', lineHeight: '1.75', padding: '8px 0 14px', caretColor: 'var(--accent-ink)' },
   '.cm-scroller': { fontFamily: 'inherit', overflowX: 'hidden' },
-  '.cm-gutters': { backgroundColor: '#191c1db3', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', color: '#69727e', border: 'none' },
+  '.cm-gutters': { backgroundColor: 'var(--code-gutter)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', color: 'var(--code-line)', border: 'none' },
   '.cm-lineNumbers .cm-gutterElement': { padding: '0 9px 0 8px', minWidth: '28px' },
-  '.cm-activeLine,.cm-activeLineGutter': { backgroundColor: '#ffffff04' },
-  '.cm-cursor': { borderLeftColor: '#71e0be' },
-  '&.cm-focused .cm-selectionBackground,.cm-selectionBackground': { backgroundColor: '#438d7960' },
-  '.cm-tooltip': { backgroundColor: '#282e33', borderColor: '#ffffff20', borderRadius: '8px' },
-}, { dark: true });
+  '.cm-activeLine,.cm-activeLineGutter': { backgroundColor: 'var(--code-active)' },
+  '.cm-cursor': { borderLeftColor: 'var(--accent-ink)' },
+  '&.cm-focused .cm-selectionBackground,.cm-selectionBackground': { backgroundColor: 'var(--code-selection)' },
+  '.cm-tooltip': { backgroundColor: 'var(--code-tooltip)', borderColor: 'var(--border)', borderRadius: '8px' },
+};
+const editorThemes = { dark: EditorView.theme(editorAppearance, { dark: true }), light: EditorView.theme(editorAppearance, { dark: false }) };
 
 const wrappedIndent = EditorView.decorations.compute(['doc'], (state) => {
   const lines = [];
@@ -73,6 +75,10 @@ export function createNotebook({ page, stage, generation, resource, progress, on
   let notebook = structuredClone(original), loaded = false, disposed = false, busy = false, stopTimer, resetPending = false;
   let initialFrame, latestFrame, visual, elements, forceInput = null, targetMatrix, inputEnabled = { ...original.metadata.metalbrew.inputs }, executionCount = 0, follow;
   const editors = new Map(), cellStates = new Map();
+  const theme = new Compartment();
+  const unobserveTheme = observeTheme((value) => {
+    for (const editor of editors.values()) editor.dispatch({ effects: theme.reconfigure(editorThemes[value]) });
+  });
   const foldObserver = new ResizeObserver((entries) => { for (const { target } of entries) updateFold(target.closest('[data-cell]').dataset.cell); });
   let readyResolve, readyReject;
   const ready = new Promise((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
@@ -266,12 +272,12 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     interaction.innerHTML = `<div class="breadcrumb">${escape(category.title)} <span>›</span> ${ordinal} ${escape(info.title)}</div>${sceneIntroduction(marked.parse(page.intro), 'notebook-introduction')}${featureTags(sceneEntry(info.id))}<div class="notebook-inputs">${(stage ? [
       ...(latestMeta.mode === 'dynamics' ? [['external_force', '外力拖拽', '直接拖动右臂施加外力，松开即撤去。']] : []),
       ['tcp_target', '3D 手柄', '设置目标位姿，由 Python 读取并执行。'],
-    ] : []).map(([key, title, description]) => `<div class="notebook-input-group"><label class="notebook-input"><span><strong>${title}</strong><small>${description}</small></span><input type="checkbox" role="switch" data-input="${key}" ${inputEnabled[key] ? 'checked' : ''} aria-label="${title}"></label>${key === 'external_force' ? `<label class="notebook-force" ${inputEnabled.external_force ? '' : 'hidden'}><span>拖拽力度 <output>${forceStrength.toFixed(2)}×</output></span><input type="range" class="range-detents" data-force min="${forceConfig.min}" max="${forceConfig.max}" step="0.01" value="${forceStrength}" aria-label="拖拽力度" title="默认 ${forceConfig.default.toFixed(2)}×" style="--range-track:radial-gradient(circle at 9px 50%,#ffffff24 0 4px,transparent 4.5px),radial-gradient(circle at calc(9px + (100% - 18px) * ${(forceConfig.default - forceConfig.min) / (forceConfig.max - forceConfig.min)}) 50%,#ffffff24 0 4px,transparent 4.5px),radial-gradient(circle at calc(100% - 9px) 50%,#ffffff24 0 4px,transparent 4.5px),#ffffff0d"></label>` : ''}</div>`).join('')}</div>${stage ? `${resetSceneButton()}` : ''}`;
+    ] : []).map(([key, title, description]) => `<div class="notebook-input-group"><label class="notebook-input"><span><strong>${title}</strong><small>${description}</small></span><input type="checkbox" role="switch" data-input="${key}" ${inputEnabled[key] ? 'checked' : ''} aria-label="${title}"></label>${key === 'external_force' ? `<label class="notebook-force" ${inputEnabled.external_force ? '' : 'hidden'}><span>拖拽力度 <output>${forceStrength.toFixed(2)}×</output></span><input type="range" class="range-detents" data-force min="${forceConfig.min}" max="${forceConfig.max}" step="0.01" value="${forceStrength}" aria-label="拖拽力度" title="默认 ${forceConfig.default.toFixed(2)}×" style="--range-default:calc(9px + (100% - 18px) * ${(forceConfig.default - forceConfig.min) / (forceConfig.max - forceConfig.min)})"></label>` : ''}</div>`).join('')}</div>${stage ? `${resetSceneButton()}` : ''}`;
     detail.innerHTML = `<header class="notebook-toolbar"><div class="notebook-window-actions"><div class="notebook-execution">${button('run-all', '从头运行', Play, 'notebook-traffic green')}<div class="notebook-running" aria-hidden="true" inert><span class="notebook-running-label">正在运行 Python</span><button type="button" data-nb="stop" aria-label="停止运行">${Square({ theme: 'filled', size: 14, fill: 'currentColor' })}<span>停止</span></button></div></div>${button('download', '下载笔记本', Download, 'notebook-traffic yellow')}${button('reset', '重置笔记本', Refresh, 'notebook-traffic red')}</div><strong>Notebook</strong></header><div class="notebook-status" role="status"></div><div class="notebook-document">${notebook.cells.map((c) => c.cell_type === 'markdown' ? `<article class="notebook-markdown">${marked.parse(sourceText(c.source))}</article>` : `<section class="notebook-cell" data-cell="${c.id}"><header><span class="cell-heading"><button type="button" class="cell-collapse" data-nb="toggle-cell" aria-controls="source-${c.id}" aria-label="收起单元格" title="收起单元格" aria-hidden="true" inert>${glyph(Up, 14)}</button>Python <small class="cell-state"></small></span><div>${button('run-cell', '运行单元格', Play, 'cell-action')}${button('copy-cell', '复制代码', Copy, 'cell-action')}</div></header><div class="cell-source" id="source-${c.id}"><div class="cell-editor"></div><button type="button" class="cell-expand" data-nb="toggle-cell" aria-controls="source-${c.id}" aria-expanded="false" aria-hidden="true" inert>展开单元格 ${glyph(Down, 14)}</button></div><div class="cell-output" aria-label="单元格输出" hidden></div></section>`).join('')}</div>`;
     for (const c of notebook.cells) {
       if (c.cell_type !== 'code') continue;
       const row = detail.querySelector(`[data-cell="${c.id}"]`);
-      const editor = new EditorView({ parent: row.querySelector('.cell-editor'), state: EditorState.create({ doc: sourceText(c.source), extensions: [EditorView.lineWrapping, wrappedIndent, EditorState.tabSize.of(4), lineNumbers(), history(), drawSelection(), highlightActiveLine(), highlightActiveLineGutter(), indentOnInput(), bracketMatching(), closeBrackets(), autocompletion(), python(), syntaxHighlighting(highlight), theme, keymap.of([indentWithTab, ...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...completionKeymap]), EditorView.updateListener.of((update) => { if (update.docChanged) c.source = update.state.doc.toString(); if (update.docChanged || update.heightChanged) requestAnimationFrame(() => { if (!disposed) updateFold(c.id); }); }), EditorView.contentAttributes.of({ 'aria-label': `${info.title} Python 代码` })] }) });
+      const editor = new EditorView({ parent: row.querySelector('.cell-editor'), state: EditorState.create({ doc: sourceText(c.source), extensions: [EditorView.lineWrapping, wrappedIndent, EditorState.tabSize.of(4), lineNumbers(), history(), drawSelection(), highlightActiveLine(), highlightActiveLineGutter(), indentOnInput(), bracketMatching(), closeBrackets(), autocompletion(), python(), syntaxHighlighting(highlight), theme.of(editorThemes[currentTheme()]), keymap.of([indentWithTab, ...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...completionKeymap]), EditorView.updateListener.of((update) => { if (update.docChanged) c.source = update.state.doc.toString(); if (update.docChanged || update.heightChanged) requestAnimationFrame(() => { if (!disposed) updateFold(c.id); }); }), EditorView.contentAttributes.of({ 'aria-label': `${info.title} Python 代码` })] }) });
       editors.set(c.id, editor);
       foldObserver.observe(editor.dom);
       updateFold(c.id);
@@ -343,7 +349,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
   let latestMeta;
   startRuntime();
   return { ready: Promise.all([ready, inputsReady]).then(([value, module]) => { latestMeta = value.meta; inputsModule = module; return value; }), mount, resetScene() { stop(); targetMatrix = null; send('reset-scene'); }, enableInputs() { updateInputs(); send('activate'); runAutorun(); }, attach(model) { visual = model; visual.update(latestFrame); }, dispose({ preserveUI = false } = {}) {
-    follow?.dispose(); foldObserver.disconnect();
+    unobserveTheme(); follow?.dispose(); foldObserver.disconnect();
     disposed = true; readyReject(new DOMException('场景已切换', 'AbortError')); clearTimeout(stopTimer); runtime.disconnect(generation);
     for (const status of cellStates.values()) clearTimeout(status.timer);
     cellStates.clear();

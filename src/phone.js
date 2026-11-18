@@ -3,6 +3,7 @@ import { createPoseAxes } from './pose-axes.js';
 import qrcode from 'qrcode-generator';
 import { disposeScene } from './scene.js';
 import { icon, statusDot, createPeer, readPose, writeTarget, STALE_MS } from './runtime.js';
+import { observeTheme } from './theme.js';
 
 
 function createPhoneDoll(container, mapping) {
@@ -88,6 +89,7 @@ function createPhoneDoll(container, mapping) {
   });
   resize.observe(container);
   document.addEventListener('visibilitychange', invalidate);
+  const unobserveTheme = observeTheme((theme) => { scene.background.set(theme === 'light' ? '#e1e8e4' : '#292b2c'); invalidate(); });
   return {
     orientation(value) { phone.quaternion.copy(mapping).multiply(value); invalidate(); },
     target(value) { if (value && axes.quaternion.angleTo(rotation.copy(value)) > 0.00001) { axes.quaternion.copy(rotation); invalidate(); } },
@@ -99,6 +101,7 @@ function createPhoneDoll(container, mapping) {
       invalidate();
     },
     dispose() {
+      unobserveTheme();
       disposed = true;
       cancelAnimationFrame(frame);
       resize.disconnect();

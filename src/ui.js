@@ -5,6 +5,7 @@ import { environmentVersions } from './notebook/environment.js';
 import { createSidebarResize } from './sidebar.js';
 import { featureTags, featureIcon } from './scene-features.js';
 import { createUIOverlays } from './ui-overlays.js';
+import { createThemeToggle } from './theme.js';
 import project from '../package.json';
 export { catalog, scenarios };
 
@@ -58,6 +59,7 @@ export function createUI(actions) {
     <div id="loading-screen" class="loading-screen" aria-hidden="true"><div class="loading-progress" role="progressbar" aria-label="场景准备进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="loading-percent">0%</span></div><h1>正在准备场景…</h1><div class="loading-steps"><ol></ol></div><span class="loading-status" role="status" aria-live="polite"></span></div>
     <div id="scene-state" class="scene-state" role="status" aria-live="polite"></div><div id="toast" role="status" aria-live="polite"></div>`;
   document.body.append(root);
+  createThemeToggle(root.querySelector('.brand'));
   createUIOverlays(root);
   let definition, selection = 0;
   const sceneCleanups = [];
@@ -416,8 +418,9 @@ export function createUI(actions) {
       }
     }
     const rate = status.paused ? null : Number.isFinite(status.rate) ? status.rate : simulationRate;
-    simulationPanel.querySelectorAll('[data-config-time]').forEach((element) => { element.textContent = simulationDuration(time); });
-    simulationPanel.querySelectorAll('[data-config-rate]').forEach((element) => { element.textContent = Number.isFinite(rate) ? `${rate.toFixed(1)}x` : '—'; });
+    const duration = simulationDuration(time), speed = Number.isFinite(rate) ? `${rate.toFixed(1)}x` : '—';
+    simulationPanel.querySelectorAll('[data-config-time]').forEach((element) => { if (element.textContent !== duration) element.textContent = duration; });
+    simulationPanel.querySelectorAll('[data-config-rate]').forEach((element) => { if (element.textContent !== speed) element.textContent = speed; });
     const warning = Number.isFinite(rate) && Number(rate.toFixed(1)) < 1;
     if (warning !== simulationWarningTarget) {
       simulationWarningTarget = warning;

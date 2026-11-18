@@ -7,6 +7,14 @@
     <meta name="theme-color" content="#141414" />
     <title>MetalBrew Playground Lite</title>
     <link rel="icon" href="data:," />
+    <script>
+      (() => {
+        let mode = 'auto';
+        try { const saved = localStorage.getItem('metalbrew-theme'); if (['auto', 'dark', 'light'].includes(saved)) mode = saved; } catch {}
+        document.documentElement.dataset.themeMode = mode;
+        document.documentElement.dataset.theme = mode === 'auto' ? matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' : mode;
+      })();
+    </script>
   </head>
   <body>
     <script type="module">

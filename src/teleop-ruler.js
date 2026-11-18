@@ -30,10 +30,10 @@ export function createTeleopRuler() {
     mesh.scale.set(worldWidth, 0.048, 1);
     mesh.position.y = -0.041;
     const context = canvas.getContext('2d');
-    return { mesh, texture, draw(text) {
+    return { mesh, texture, draw(text, ink = color) {
       context.clearRect(0, 0, width, 96);
       context.font = '650 56px "Source Han Sans", sans-serif';
-      context.fillStyle = color;
+      context.fillStyle = ink;
       context.textAlign = align;
       context.textBaseline = 'middle';
       context.fillText(text, align === 'left' ? 0 : width, 48);
@@ -43,20 +43,22 @@ export function createTeleopRuler() {
   const distance = label(200, 0.1, '#ffffff', 'left');
   const ratio = label(448, 0.224, '#bcbcbc', 'right');
   distance.draw('0.5m');
-  let active = false, surface = false;
+  let active = false, surface = false, scale = 1, theme = 'dark';
   function setScale(value) {
+    scale = value;
     const length = 0.5 * value;
     line.scale.set(length, 0.009, 1);
     line.position.x = -length / 2;
     ticks[1].position.x = -length;
     distance.mesh.position.x = -length + 0.1 / 2;
     ratio.mesh.position.x = -0.224 / 2;
-    ratio.draw(`遥操比例${scaleText(value)}`);
+    ratio.draw(`遥操比例${scaleText(value)}`, theme === 'light' ? '#5a7063' : '#bcbcbc');
     group.userData.length = length;
   }
   setScale(1);
   return {
     group, setScale,
+    setTheme(value) { theme = value; material.color.set(value === 'light' ? '#3f5c4d' : '#ffffff'); distance.draw('0.5m', value === 'light' ? '#3f5c4d' : '#ffffff'); setScale(scale); },
     setActive(value) { active = value; group.visible = active && surface; },
     setSurface(model) {
       const table = model?.getObjectByName('geom_1');

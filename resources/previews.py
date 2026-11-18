@@ -8,11 +8,14 @@ from PIL import Image
 def main():
     root = Path(__file__).resolve().parents[1]
     for path in (root / "tmp/previews").glob("*-full.png"):
-        name = path.name.removesuffix("-full.png")
+        stem = path.name.removesuffix("-full.png")
+        if not stem.endswith(("-dark", "-light")):
+            continue
+        name, theme = stem.rsplit("-", 1)
         if sys.argv[1:] and name not in sys.argv[1:]:
             continue
         background = np.array(
-            Image.open(path.with_name(f"{name}-background.png")).convert("RGB"),
+            Image.open(path.with_name(f"{stem}-background.png")).convert("RGB"),
             dtype=float,
         )
         full = np.array(Image.open(path).convert("RGB"), dtype=float)
@@ -26,9 +29,10 @@ def main():
         alpha[coverage < 2 / 255] = 0
         color = background + difference / np.maximum(alpha[..., None], 1 / 255)
         rgba = np.dstack((np.clip(color, 0, 255), alpha * 255)).round().astype(np.uint8)
-        target = root / "public/scenes" / name / "preview.webp"
+        filename = "preview.webp" if theme == "dark" else "preview-light.webp"
+        target = root / "public/scenes" / name / filename
         Image.fromarray(rgba).save(target, quality=35, method=6, alpha_quality=75)
-        print(name, target.stat().st_size, flush=True)
+        print(name, theme, target.stat().st_size, flush=True)
 
 
 if __name__ == "__main__":
