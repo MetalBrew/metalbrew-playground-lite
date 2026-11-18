@@ -9,9 +9,9 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { createTeleopRuler } from './teleop-ruler.js';
 
-export function createStage(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+export function createStage(canvas, { immersive = false } = {}) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !immersive, stencil: true });
+  renderer.setPixelRatio(immersive ? 1 : Math.min(window.devicePixelRatio, 1.5));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = true;
@@ -35,7 +35,7 @@ export function createStage(canvas) {
   key.position.set(2.5, 5, 2);
   key.target.position.set(0.3, 0.7, 0);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.setScalar(immersive ? 1024 : 2048);
   Object.assign(key.shadow.camera, {
     left: -2.8, right: 2.8, top: 2.8, bottom: -2.8, near: 0.5, far: 12,
   });
@@ -116,6 +116,7 @@ export function createStage(canvas) {
     renderReflection.call(this, renderer, scene, camera, ...args);
   };
   scene.add(reflection);
+  reflection.visible = !immersive;
 
   for (const [divisions, opacity] of [[120, 0.08], [30, 0.16]]) {
     const grid = new THREE.GridHelper(30, divisions, '#8c8c8c', '#8c8c8c');
@@ -129,6 +130,7 @@ export function createStage(canvas) {
 
   const camera = new THREE.PerspectiveCamera(38, 1, 0.03, 100);
   const controls = new OrbitControls(camera, canvas);
+  controls.enabled = !immersive;
   controls.enableDamping = true;
   controls.dampingFactor = 0.12;
   controls.screenSpacePanning = false;
@@ -238,6 +240,7 @@ export function createStage(canvas) {
   setHandleMode('mixed');
   camera.layers.enable(1);
   function invalidate() {
+    if (immersive) return;
     if (!frame) frame = requestAnimationFrame(render);
   }
   function render(now) {
@@ -250,9 +253,10 @@ export function createStage(canvas) {
   controls.addEventListener('change', invalidate);
 
   function resize() {
+    if (renderer.xr.isPresenting) return;
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setPixelRatio(immersive ? 1 : Math.min(window.devicePixelRatio, 1.5));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     if (viewInsets) camera.setViewOffset(width, height, (viewInsets.right - viewInsets.left) / 2, 0, width, height);
@@ -366,7 +370,7 @@ export function createStage(canvas) {
     canvas.setAttribute('aria-busy', String(value));
     loading = value;
     if (value) cancelHandle();
-    controls.enabled = !value;
+    controls.enabled = !immersive && !value;
     refreshHandles();
     invalidate();
   }
@@ -475,6 +479,7 @@ export async function loadModel(key, downloads, progress = () => {}) {
     groups.get(key).push(object);
   });
   const batches = [];
+  const hidden = new Set(), hiddenMatrix = new Matrix4().makeScale(0, 0, 0);
   const root = scene.getObjectByName('mujoco');
   for (const meshes of groups.values()) {
     if (meshes.length < 3) continue;
@@ -485,7 +490,7 @@ export async function loadModel(key, downloads, progress = () => {}) {
     instances.frustumCulled = false;
     root.add(instances);
     for (const mesh of meshes) mesh.visible = false;
-    batches.push({ instances, meshes });
+    batches.push({ instances, meshes, hidden: [] });
   }
   let fieldMesh;
   function update(snapshot) {
@@ -517,8 +522,8 @@ export async function loadModel(key, downloads, progress = () => {}) {
     }
     scene.updateMatrixWorld(true);
     inverse.copy(root.matrixWorld).invert();
-    for (const { instances, meshes } of batches) {
-      for (let i = 0; i < meshes.length; i++) instances.setMatrixAt(i, matrix.multiplyMatrices(inverse, meshes[i].matrixWorld));
+    for (const { instances, meshes, hidden } of batches) {
+      for (let i = 0; i < meshes.length; i++) instances.setMatrixAt(i, hidden[i] ? hiddenMatrix : matrix.multiplyMatrices(inverse, meshes[i].matrixWorld));
       instances.instanceMatrix.needsUpdate = true;
     }
   }
@@ -529,8 +534,22 @@ export async function loadModel(key, downloads, progress = () => {}) {
     initial.set([position.x, position.y, position.z, quaternion.w, quaternion.x, quaternion.y, quaternion.z], i * 7);
   });
   update({ poses: initial });
+  function setBodyVisibility(names, visible) {
+    for (const body of bodies) if (body && names.includes(body.userData.name)) {
+      body.visible = visible;
+      if (visible) hidden.delete(body); else hidden.add(body);
+    }
+    for (const batch of batches) batch.hidden = batch.meshes.map((mesh) => {
+      for (let parent = mesh; parent; parent = parent.parent) if (hidden.has(parent)) return true;
+      return false;
+    });
+    for (const batch of batches) for (let i = 0; i < batch.meshes.length; i++) {
+      batch.instances.setMatrixAt(i, batch.hidden[i] ? hiddenMatrix : matrix.multiplyMatrices(inverse, batch.meshes[i].matrixWorld));
+      batch.instances.instanceMatrix.needsUpdate = true;
+    }
+  }
   progress('done');
-  return { scene, update, bodies, skins, reset: () => update({ poses: initial }), dispose: () => disposeScene(scene) };
+  return { scene, update, bodies, skins, setBodyVisibility, reset: () => update({ poses: initial }), dispose: () => disposeScene(scene) };
 
 }
 
