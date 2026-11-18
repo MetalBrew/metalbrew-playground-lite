@@ -38,6 +38,7 @@ export function json(value, status = 200, headers = {}) {
 }
 
 export async function authorized(request, env, host = new URL(request.url).host) {
+  if (!env?.PLAYGROUND_PASSWORD) return true;
   const token = request.headers.get('cookie')?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1);
   return Boolean(await verify(token, env, 'access', host));
 }

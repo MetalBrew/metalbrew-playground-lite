@@ -6,8 +6,7 @@ export async function middleware({ request, next, env }) {
     url.protocol = 'https:';
     return Response.redirect(url, 308);
   }
-  if (!env?.PLAYGROUND_PASSWORD) return json({ error: '站点尚未配置访问密码，请联系管理员' }, 503);
-  if (url.pathname === '/__access' && request.method === 'POST') return login(request, env);
+  if (env?.PLAYGROUND_PASSWORD && url.pathname === '/__access' && request.method === 'POST') return login(request, env);
   if (!await authorized(request, env)) {
     if (request.method === 'GET' && (url.pathname === '/__access' || request.headers.get('accept')?.includes('text/html'))) {
       return new Response(loginPage, { status: 401, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' } });
