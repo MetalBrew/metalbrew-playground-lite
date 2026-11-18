@@ -4,6 +4,7 @@ import { scaleText } from './runtime.js';
 import { environmentVersions } from './notebook/environment.js';
 import { createSidebarResize } from './sidebar.js';
 import { featureTags, featureIcon } from './scene-features.js';
+import { createUIOverlays } from './ui-overlays.js';
 import project from '../package.json';
 export { catalog, scenarios };
 
@@ -19,7 +20,7 @@ function simulationDuration(time) {
   if (time < 3600) return `${Math.floor(time / 60)}m${String(Math.floor(time % 60)).padStart(2, '0')}s`;
   return `${Math.floor(time / 3600)}h${String(Math.floor(time % 3600 / 60)).padStart(2, '0')}m`;
 }
-const configurationPanel = (kind, title) => `<section class="environment-panel glass panel" data-configuration="${kind}" aria-labelledby="${kind}-heading"><h2 id="${kind}-heading"><button type="button" class="configuration-toggle" data-action="toggle-configuration" aria-expanded="true" aria-controls="${kind}-configuration"><span class="configuration-title">${featureIcon(kind)}<span>${title}</span></span>${kind === 'simulation' ? `<span class="configuration-summary">${simulationMetrics(true)}</span>` : '<span class="configuration-packages" title="当前环境的计算库数量"><b data-package-count>0</b><span>包</span></span>'}${icon('up', 16)}</button></h2><div class="configuration-body" id="${kind}-configuration">${kind === 'simulation' ? simulationMetrics() : ''}<div class="configuration-items"></div></div></section>`;
+const configurationPanel = (kind, title, expanded) => `<section class="environment-panel glass panel${expanded ? '' : ' is-collapsed'}" data-configuration="${kind}" aria-labelledby="${kind}-heading"><h2 id="${kind}-heading"><button type="button" class="configuration-toggle" data-action="toggle-configuration" aria-expanded="${expanded}" aria-controls="${kind}-configuration"><span class="configuration-title">${featureIcon(kind)}<span>${title}</span></span>${kind === 'simulation' ? `<span class="configuration-summary">${simulationMetrics(true)}</span>` : '<span class="configuration-packages" title="当前环境的计算库数量"><b data-package-count>0</b><span>包</span></span>'}${icon('up', 16)}</button></h2><div class="configuration-body" id="${kind}-configuration"${expanded ? '' : ' inert'}>${kind === 'simulation' ? simulationMetrics() : ''}<div class="configuration-items"></div></div></section>`;
 const key = (text) => `<kbd data-key="${text === '␣' ? 'Space' : `Key${text}`}"${text === '␣' ? ' class="space-key" aria-label="空格键"' : ''}><span>${text}</span></kbd>`;
 const thumbGrid = Array.from({ length: 81 }, (_, index) => {
   const x = index % 9 - 4, y = Math.floor(index / 9) - 4;
@@ -52,11 +53,12 @@ export function createUI(actions) {
   const root = document.createElement('div');
   root.id = 'playground';
   root.innerHTML = `<header class="brand"><strong>MetalBrew</strong><span>Playground</span><span class="lite">Lite</span></header>
-    <aside class="left-panels" aria-label="例程与运行环境"><nav class="catalog glass panel" aria-label="例程目录"><h2>例程</h2><div class="catalog-scroll">${catalog.map((group) => `<details class="catalog-group" open><summary>${group.title}${icon('up', 16)}</summary><div class="catalog-items">${group.items.map((item, i) => `<button class="catalog-item" data-scene="${item.id}" type="button"><span class="catalog-number">${String(i + 1).padStart(2, '0')}</span><span class="catalog-label">${item.title}</span>${featureTags(item, true)}</button>`).join('')}</div></details>`).join('')}</div></nav><div class="environment-configurations">${configurationPanel('simulation', '仿真配置')}${configurationPanel('notebook', 'Notebook')}</div></aside>
+    <aside class="left-panels" aria-label="例程与运行环境"><nav class="catalog glass panel" aria-label="例程目录"><h2>例程</h2><div class="catalog-scroll">${catalog.map((group) => `<details class="catalog-group" open><summary>${group.title}${icon('up', 16)}</summary><div class="catalog-items">${group.items.map((item, i) => `<button class="catalog-item" data-scene="${item.id}" type="button"><span class="catalog-number">${String(i + 1).padStart(2, '0')}</span><span class="catalog-label">${item.title}</span>${featureTags(item, true)}</button>`).join('')}</div></details>`).join('')}</div></nav><div class="environment-configurations">${configurationPanel('simulation', '仿真配置', false)}${configurationPanel('notebook', 'Notebook', false)}</div></aside>
     <aside class="right-panels" aria-label="操作与场景详情"><section id="interaction" class="glass panel"></section><section id="detail" class="glass panel"></section></aside>
     <div id="loading-screen" class="loading-screen" aria-hidden="true"><div class="loading-progress" role="progressbar" aria-label="场景准备进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="loading-percent">0%</span></div><h1>正在准备场景…</h1><div class="loading-steps"><ol></ol></div><span class="loading-status" role="status" aria-live="polite"></span></div>
     <div id="scene-state" class="scene-state" role="status" aria-live="polite"></div><div id="toast" role="status" aria-live="polite"></div>`;
   document.body.append(root);
+  createUIOverlays(root);
   let definition, selection = 0;
   const sceneCleanups = [];
   let current = scenarios[0], index = 0, method = null, grippers = true, ready = false, activeSide = 0;
@@ -64,9 +66,13 @@ export function createUI(actions) {
   const interaction = root.querySelector('#interaction'), detail = root.querySelector('#detail'), sceneState = root.querySelector('#scene-state');
   const rightPanels = root.querySelector('.right-panels');
   const environmentPanels = root.querySelector('.environment-configurations');
+  const leftPanels = root.querySelector('.left-panels');
   const simulationPanel = environmentPanels.querySelector('[data-configuration="simulation"]');
   const notebookPanel = environmentPanels.querySelector('[data-configuration="notebook"]');
   const configurationRows = new Map();
+  let configurationManual = false, configurationCount, configurationFrame, configurationInitialized = false;
+  const configurationObserver = new ResizeObserver(scheduleConfigurationLayout);
+  configurationObserver.observe(leftPanels);
   let environmentSignature = '', environmentEntry, simulationSample, simulationRate;
   let simulationWarningTarget = false, simulationWarningTimer;
   const sidebar = createSidebarResize(root, rightPanels);
@@ -331,6 +337,43 @@ export function createUI(actions) {
       row.animate([{ opacity: top === undefined ? 0 : 1, translate: `0 ${top === undefined ? 6 : top - row.offsetTop}px` }, { opacity: 1, translate: '0 0' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
     }
   }
+  function setConfigurationExpanded(panel, expanded) {
+    panel.classList.toggle('is-collapsed', !expanded);
+    panel.querySelector('.configuration-toggle').setAttribute('aria-expanded', String(expanded));
+    panel.querySelector('.configuration-body').inert = !expanded;
+  }
+  function scheduleConfigurationLayout() {
+    const panels = [simulationPanel, notebookPanel].filter((panel) => !panel.hidden);
+    if (configurationCount !== panels.length) {
+      configurationCount = panels.length;
+      configurationManual = false;
+    }
+    if (configurationManual || configurationFrame) return;
+    configurationFrame = requestAnimationFrame(() => {
+      configurationFrame = 0;
+      if (configurationManual || !environmentEntry) return;
+      const panels = [simulationPanel, notebookPanel].filter((panel) => !panel.hidden);
+      const gap = parseFloat(getComputedStyle(environmentPanels).rowGap) || 0;
+      const catalogGap = parseFloat(getComputedStyle(leftPanels).rowGap) || 0;
+      const expandedHeight = panels.reduce((height, panel) => {
+        const style = getComputedStyle(panel);
+        const body = panel.querySelector('.configuration-body');
+        const contents = [...body.children].reduce((sum, child) => {
+          const childStyle = getComputedStyle(child);
+          return sum + Math.min(child.scrollHeight, parseFloat(childStyle.maxHeight) || Infinity) + (parseFloat(childStyle.marginTop) || 0) + (parseFloat(childStyle.marginBottom) || 0);
+        }, 0);
+        return height + panel.querySelector('h2').getBoundingClientRect().height + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + parseFloat(getComputedStyle(body).getPropertyValue('--configuration-body-padding')) + contents;
+      }, Math.max(0, panels.length - 1) * gap + catalogGap);
+      const expanded = expandedHeight <= leftPanels.clientHeight / 3;
+      const changed = panels.filter((panel) => panel.classList.contains('is-collapsed') === expanded);
+      if (changed.length) {
+        const update = () => changed.forEach((panel) => setConfigurationExpanded(panel, expanded));
+        if (configurationInitialized) animateLayout([environmentPanels, ...changed.flatMap((panel) => [panel, panel.querySelector('.configuration-body')])], update);
+        else update();
+      }
+      configurationInitialized = true;
+    });
+  }
   function renderEnvironment(entry) {
     const signature = JSON.stringify([entry.notebook, entry.engines]);
     if (signature === environmentSignature) return;
@@ -348,6 +391,7 @@ export function createUI(actions) {
       notebookPanel.querySelector('[data-package-count]').textContent = Math.max(0, versions.length - 2);
       configurationItems(notebookPanel, versions);
     });
+    scheduleConfigurationLayout();
     observeSimulation({});
   }
   function configureSimulation(configuration) {
@@ -357,9 +401,10 @@ export function createUI(actions) {
       ['MuJoCo', project.dependencies['@mujoco/mujoco'], 'https://mujoco.org/'],
       ...(environmentEntry.engines?.includes('Jolt') ? [['Jolt', project.dependencies['jolt-physics'], 'https://jrouwe.github.io/JoltPhysics/']] : []),
       ['步长', `${Number((configuration.timestep * 1000).toFixed(3))} ms`],
-      ['求解器', configuration.solver], ['积分器', configuration.integrator],
+      ['物理引擎', `MuJoCo · ${configuration.solver}`], ['积分器', configuration.integrator],
       ['驱动', configuration.drive],
     ]));
+    scheduleConfigurationLayout();
   }
   function observeSimulation(status) {
     const now = performance.now(), time = status.time;
@@ -575,7 +620,7 @@ export function createUI(actions) {
   }
   function renderDetail() {
     const extras = definition.panel({ button, icon });
-    animatePanel(detail, `<div class="breadcrumb">应用场景 ${icon('right', 14)} ${String(index + 1).padStart(2, '0')} ${current.title}</div>${sceneIntroduction(definition.intro)}${featureTags(current)}<label class="solver field"><span>${icon('sum', 20)} 求解器</span><div class="solver-choice"><span class="solver-copy"><strong id="solver-name">${state.backend}</strong><small id="solver-description">${solverDescriptions[state.backend]}</small></span>${icon('down', 18)}<select id="solver" aria-label="求解器" aria-describedby="solver-description"><option value="Locus">Locus</option><option value="DAQP">DAQP</option></select></div></label>${resetSceneButton()}${extras}`);
+    animatePanel(detail, `<div class="breadcrumb">应用场景 ${icon('right', 14)} ${String(index + 1).padStart(2, '0')} ${current.title}</div>${sceneIntroduction(definition.intro)}${featureTags(current)}<label class="solver field"><span>${icon('sum', 20)} 逆运动学求解器</span><div class="solver-choice"><span class="solver-copy"><strong id="solver-name">${state.backend}</strong><small id="solver-description">${solverDescriptions[state.backend]}</small></span>${icon('down', 18)}<select id="solver" aria-label="逆运动学求解器" aria-describedby="solver-description"><option value="Locus">Locus</option><option value="DAQP">DAQP</option></select></div></label>${resetSceneButton()}${extras}`);
     detail.querySelector('#solver').value = state.backend;
     setReady(ready);
   }
@@ -645,10 +690,9 @@ export function createUI(actions) {
     if (configuration) {
       const panel = configuration.closest('.environment-panel'), body = panel.querySelector('.configuration-body');
       const expanded = configuration.getAttribute('aria-expanded') !== 'true';
+      configurationManual = true;
       animateLayout([environmentPanels, panel, body], () => {
-        panel.classList.toggle('is-collapsed', !expanded);
-        configuration.setAttribute('aria-expanded', String(expanded));
-        body.inert = !expanded;
+        setConfigurationExpanded(panel, expanded);
       });
       return;
     }
@@ -705,7 +749,7 @@ export function createUI(actions) {
     definition?.input?.(target, { state, root, command: actions.command });
   });
   window.addEventListener('keydown', (event) => {
-    if (current.teleop === false || method !== 'mouse' || !ready || rightPanels.inert || document.activeElement.closest('input,select,textarea,[contenteditable="true"]') || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (current.teleop === false || method !== 'mouse' || !ready || rightPanels.inert || document.activeElement.closest('input,select,textarea,[role="combobox"],[contenteditable="true"]') || event.ctrlKey || event.metaKey || event.altKey) return;
     const delta = !grippers && directions[event.code];
     let action = (grippers ? { KeyQ: 'grip-0', KeyE: 'grip-1' } : { KeyQ: 'side-0', KeyE: 'side-1', Space: 'pinch', KeyF: 'wrap' })[event.code];
     if (!delta && !action && !['KeyR', 'KeyT'].includes(event.code)) return;
@@ -723,7 +767,7 @@ export function createUI(actions) {
   window.addEventListener('keyup', (event) => { pressed.delete(event.code); updatePressed(); });
   window.addEventListener('blur', clearPressed);
   document.addEventListener('visibilitychange', () => { if (document.hidden) clearPressed(); });
-  root.addEventListener('focusin', ({ target }) => { if (target.matches('input,select,textarea,[contenteditable="true"]')) clearPressed(); });
+  root.addEventListener('focusin', ({ target }) => { if (target.matches('input,select,textarea,[role="combobox"],[contenteditable="true"]')) clearPressed(); });
   function observe(status) {
     definition?.observe?.(status, { root, detail, state });
     observeSimulation(status);

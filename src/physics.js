@@ -711,7 +711,7 @@ export async function createApplicationBackend(name, id) {
     reset() { reset(runtime); },
     snapshot(id) { snapshot(runtime, id); },
     async solve(targets, joints, backend = 'Locus', { precision = false } = {}) {
-      if (!['Locus', 'DAQP'].includes(backend)) throw new Error('求解器应为 Locus 或 DAQP');
+      if (!['Locus', 'DAQP'].includes(backend)) throw new Error('逆运动学求解器应为 Locus 或 DAQP');
       return Array.from(backend === 'DAQP' ? ik.solveDaqp(targets, joints, precision) : await ik.solve(targets, joints));
     },
     message(value) { runtime.extension.message?.(runtime, value); },

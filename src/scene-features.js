@@ -1,14 +1,13 @@
 import Setting from '@icon-park/svg/es/icons/Setting';
 import Experiment from '@icon-park/svg/es/icons/Experiment';
 import GameHandle from '@icon-park/svg/es/icons/GameHandle';
-import Code from '@icon-park/svg/es/icons/Code';
 import Close from '@icon-park/svg/es/icons/Close';
 import Cube from '@icon-park/svg/es/icons/Cube';
 import Lightning from '@icon-park/svg/es/icons/Lightning';
 import Caution from '@icon-park/svg/es/icons/Caution';
 import mujoco from './mujoco.svg?raw';
 
-const glyphs = { particles: Cube, position: Setting, torque: Lightning, notebook: Experiment, teleop: GameHandle, python: Code, caution: Caution, close: Close };
+const glyphs = { particles: Cube, position: Setting, torque: Lightning, notebook: Experiment, teleop: GameHandle, caution: Caution, close: Close };
 let iconId = 0;
 function filledIcon(name, size, badge) {
   const id = `feature-icon-${++iconId}`;
@@ -22,22 +21,23 @@ export const featureIcon = (name, size = 20, badge = false) => name === 'simulat
 
 export function sceneFeatures(entry) {
   const mode = entry.notebook?.mode;
+  const simulation = mode !== 'python';
+  const teleop = !entry.notebook && entry.teleop !== false;
   return [
-    ...(mode === 'python' ? [] : [
-      { kind: 'simulation', label: 'MuJoCo 仿真', description: 'MuJoCo WASM 物理仿真', supported: true },
-      ...(entry.engines?.includes('Jolt') ? [{ kind: 'particles', label: 'Jolt 颗粒', description: 'Jolt 执行颗粒碰撞，MuJoCo 执行机器人与道具', supported: true }] : []),
-    ]),
-    { kind: mode === 'python' ? 'python' : mode === 'dynamics' ? 'torque' : 'position', label: mode === 'python' ? 'Python 计算' : mode === 'dynamics' ? '力矩控制' : '位置控制', description: mode === 'python' ? '纯 Python 计算，不加载 3D 场景' : mode === 'dynamics' ? 'MIT / 力矩控制，由 MuJoCo 动力学执行' : '关节位置与末端位姿控制', supported: true },
-    { kind: 'teleop', label: '遥操', description: '键鼠、XR 头显和手机遥操', supported: !entry.notebook && entry.teleop !== false },
-    { kind: 'notebook', label: 'Notebook', description: '可编辑、可执行的 Python 笔记本', supported: !!entry.notebook },
+    { kind: 'simulation', label: 'MuJoCo 仿真', description: simulation ? '通过 MuJoCo WASM 完成场景中物体的高级物理模拟，包括接触、碰撞与关节约束。' : '当前场景不加载 MuJoCo 仿真环境。', supported: simulation },
+    ...(simulation ? [
+      ...(entry.engines?.includes('Jolt') ? [{ kind: 'particles', label: 'Jolt 物理引擎', description: '通过 Jolt 刚体物理库完成场景中的粒子模拟，处理大量颗粒之间的接触与碰撞。', supported: true }] : []),
+      { kind: mode === 'dynamics' ? 'torque' : 'position', label: mode === 'dynamics' ? '力矩控制' : '位置控制', description: mode === 'dynamics' ? '通过 MIT 控制接口控制机器人关节，由 MuJoCo 执行完整的动力学仿真。' : '通过关节位置与末端位姿直接控制机器人，关注运动学模拟，并简化动力学模型。', supported: true },
+    ] : []),
+    { kind: 'teleop', label: '遥操', description: teleop ? '可以通过键鼠、头显或手机，对例程中的机器人进行遥操控制，直观体验末端运动与物体交互。' : '当前例程不支持遥操控制。', supported: teleop },
+    { kind: 'notebook', label: 'Notebook', description: entry.notebook ? '提供基于 Pyodide 的内建 Notebook，通过显式 Python 代码运行例程逻辑。可以直接编辑和运行代码，观察机器人或计算结果的变化。' : '当前例程不支持 Notebook。', supported: !!entry.notebook },
   ];
 }
 
 export function featureTags(entry, compact = false) {
   const features = sceneFeatures(entry).filter((feature) => !compact || (feature.supported && !['simulation', 'particles'].includes(feature.kind)));
   return `<span class="${compact ? 'feature-icons' : 'feature-support'}" aria-label="特性支持">${features.map(({ kind, label, description, supported }) => {
-    const title = supported ? description : `不支持 ${label}`;
     const symbol = supported ? featureIcon(kind, compact ? 16 : 20, compact) : `<span class="feature-unavailable" aria-hidden="true">${featureIcon('close', 16)}</span>`;
-    return `<span class="feature-tag feature-${kind}${supported ? '' : ' is-unavailable'}" title="${title}"${compact ? ` role="img" aria-label="${label}：${title}"` : ''}>${symbol}${compact ? '' : `<span>${label}</span>`}</span>`;
+    return `<span class="feature-tag feature-${kind}${supported ? '' : ' is-unavailable'}" data-feature-tooltip="${description}"${compact ? ` data-feature-title="${label}" role="img" aria-label="${label}：${description}"` : ' tabindex="0"'}>${symbol}${compact ? '' : `<span>${label}</span>`}</span>`;
   }).join('')}</span>`;
 }

@@ -34,7 +34,7 @@ export function notebookResources(environment) {
 }
 export const environmentIdentity = (environment) => JSON.stringify([environment, resourceIdentity(Object.values(notebookResources(environment)).flat())]);
 
-export const resourceLabels = { simulation: 'Mujoco 仿真环境', ik: 'Locus / DAQP 求解器', python: 'Pyodide 运行时', numpy: 'Numpy 计算库', scipy: 'Scipy 科学计算库', matplotlib: 'Matplotlib 图表库', pillow: 'Pillow 图像库' };
+export const resourceLabels = { simulation: 'Mujoco 仿真环境', ik: 'Locus / DAQP 逆运动学求解器', python: 'Pyodide 运行时', numpy: 'Numpy 计算库', scipy: 'Scipy 科学计算库', matplotlib: 'Matplotlib 图表库', pillow: 'Pillow 图像库' };
 
 export function environmentVersions(environment) {
   if (!environment) return [];

@@ -147,7 +147,7 @@ const bridge = {
     values.forEach((q, i) => { application.runtime.target[i] = Math.max(meta.lower[i], Math.min(meta.upper[i], q)); });
   },
   async solve(site, pose, q, backend, precision = false) {
-    if (!application) throw new Error('双求解器位置接口仅用于位置控制项目');
+    if (!application) throw new Error('双逆运动学求解器位置接口仅用于位置控制项目');
     const seed = toArray(q);
     if (seed.length !== meta.home.length || !seed.every(Number.isFinite)) throw new Error('IK 初始状态无效');
     forward(seed);
