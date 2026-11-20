@@ -1,4 +1,4 @@
-const policies = { session: [30, 30], vote: [60, 180], text: [6, 30], media: [4, 16] };
+const policies = { session: [30, 30], vote: [60, 180], text: [6, 30], media: [4, 16], inbox: [60, 180] };
 const encoder = new TextEncoder();
 async function hash(value) {
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value)));

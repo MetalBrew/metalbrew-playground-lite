@@ -28,6 +28,11 @@ function makeCookie(key, value, request) {
   const secure = publicURL(request).protocol === 'https:' ? '; Secure' : '';
   return `${key}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${sessionLifetime}${secure}`;
 }
+export function shareLink(request) {
+  const url = new URL('/ideas/', publicURL(request));
+  url.searchParams.set('share', cookie(request, accessCookie));
+  return url.href;
+}
 export const hasShareAccess = (request) => validShare(cookie(request, accessCookie));
 export function botRequest(request) {
   const ua = request.headers.get('user-agent') || '';

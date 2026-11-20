@@ -1,8 +1,8 @@
 import { getStore } from '@edgeone/pages-blob';
 import catalog from './catalog.json' with { type: 'json' };
 import { limitWrites } from './limits.mjs';
-import { categories, materialize, visibleTask } from './state.mjs';
-import { ideasGate, publicURL, readSession, sessionCookie, sessionLifetime, responseJSON } from './access.mjs';
+import { categories, materialize, visibleTask, inboxItems } from './state.mjs';
+import { ideasGate, publicURL, readSession, sessionCookie, sessionLifetime, responseJSON, shareLink } from './access.mjs';
 
 const writeOptions = { cacheControl: 'no-store' };
 let storage;
@@ -44,6 +44,18 @@ function safeURL(value, label, local = false) {
     return url.href;
   } catch { fail(`${label}需要 HTTPS 地址`); }
 }
+function detailFields(value, previous) {
+  if (value === undefined) return previous || {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) fail('详情格式不正确');
+  const result = {};
+  for (const key of ['scenario', 'success']) result[key] = text(value[key] ?? '', '详细说明', 4000, false);
+  for (const key of ['implementation', 'assets', 'logic', 'steps']) {
+    if (!Array.isArray(value[key]) || value[key].length > 20) fail('每个部分最多填写 20 项');
+    result[key] = value[key].map((item) => text(item, '详细条目', 800));
+  }
+  if (previous?.reference) result.reference = previous.reference;
+  return result;
+}
 function fields(body, previous) {
   const category = categories.includes(body.category) ? body.category : '其他';
   const image = body.image || '/ideas/media/placeholder.webp';
@@ -51,10 +63,10 @@ function fields(body, previous) {
   const videos = [];
   if (body.videoUrl) videos.push(previous?.videos?.[0]?.url === body.videoUrl ? previous.videos[0] : { url: safeURL(body.videoUrl, '视频链接'), label: '任务演示' });
   if (previous?.videos?.length > 1) videos.push(...previous.videos.slice(1));
-  return { title: text(body.title, '标题', 80), description: text(body.description, '描述', 3000), category, image, imageKind: image.includes('placeholder') ? 'placeholder' : previous?.image === image ? previous.imageKind : 'upload', videos };
+  return { title: text(body.title, '标题', 80), description: text(body.description, '描述', 3000), category, details: detailFields(body.details, previous?.details), image, imageKind: image.includes('placeholder') ? 'placeholder' : previous?.image === image ? previous.imageKind : 'upload', videos };
 }
 async function bodyJSON(request) {
-  const bytes = await boundedBody(request, 24000);
+  const bytes = await boundedBody(request, 64000);
   try {
     const value = JSON.parse(new TextDecoder().decode(bytes));
     if (!value || typeof value !== 'object' || Array.isArray(value)) fail('内容格式不正确');
@@ -90,6 +102,27 @@ export async function ideasRequest({ request, env }, storeFactory = defaultStore
   try {
     const store = storeFactory();
     const session = await readSession(request, store);
+    if (path === '/api/ideas/share' && method === 'GET') return responseJSON({ url: shareLink(request) });
+    if (path === '/api/ideas/inbox' && method === 'GET') {
+      if (!session.id) return responseJSON({ items: [], unread: 0 });
+      const allTasks = materialize(catalog, await eventsFor(store));
+      const { blobs } = await store.list({ prefix: `inbox/${session.id}/`, consistency: 'strong' });
+      const receipts = (await limitedMap(blobs, ({ key }) => store.get(key, { type: 'json', consistency: 'strong' }))).filter(Boolean);
+      const through = receipts.map((r) => r.through || '').sort().at(-1) || '';
+      const read = new Set(receipts.map((r) => r.id).filter(Boolean));
+      const items = inboxItems(allTasks, session.id).map((item) => ({ ...item, read: item.id <= through || read.has(item.id) }));
+      return responseJSON({ items: items.slice(0, 200), unread: items.filter((item) => !item.read).length });
+    }
+    if (path === '/api/ideas/inbox/read' && method === 'POST') {
+      if (!session.id) fail('请先填写你的名字', 428);
+      await limitWrites(store, request, session, 'inbox');
+      const body = await bodyJSON(request);
+      const id = body.id || body.through;
+      if (!/^\d{13}-[a-f0-9-]{36}$/.test(id || '')) fail('消息编号无效');
+      const key = `${Date.now()}-${crypto.randomUUID()}`;
+      await store.setJSON(`inbox/${session.id}/${key}`, body.id ? { id } : { through: id }, writeOptions);
+      return responseJSON({ saved: true });
+    }
     if (path === '/api/ideas/session' && method === 'GET') return responseJSON({ name: session.name || '' });
     if (path === '/api/ideas/session' && method === 'POST') {
       await limitWrites(store, request, session, 'session');
@@ -132,7 +165,11 @@ export async function ideasRequest({ request, env }, storeFactory = defaultStore
       } else if (match[2] === 'vote' && method === 'POST') {
         if (![1, 0, -1].includes(body.value)) fail('投票无效');
         type = 'vote'; data = { value: body.value };
-      } else if (match[2] === 'comments' && method === 'POST') { type = 'comment'; data = { text: text(body.text, '评论', 1000) }; }
+      } else if (match[2] === 'comments' && method === 'POST') {
+        const parent = body.replyTo ? prior.comments.find((c) => c.id === body.replyTo) : null;
+        if (body.replyTo && !parent) fail('回复的评论不存在');
+        type = 'comment'; data = { text: text(body.text, '评论', 1000), replyTo: parent?.id || '' };
+      }
       else if (match[2] === 'implement' && method === 'POST') { type = 'implement'; data = { snapshot: prior, playgroundUrl: safeURL(text(body.playgroundUrl, 'Playground 链接', 2048), 'Playground 链接', true) }; }
       else fail('请求方法不支持', 405);
     }
