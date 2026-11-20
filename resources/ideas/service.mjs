@@ -63,8 +63,13 @@ async function bodyJSON(request) {
 }
 async function boundedBody(request, limit) {
   if (Number(request.headers.get('content-length')) > limit) fail('内容过大', 413);
-  const reader = request.body?.getReader();
-  if (!reader) fail('内容为空');
+  if (typeof request.body?.getReader !== 'function') {
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (bytes.byteLength > limit) fail('内容过大', 413);
+    if (!bytes.byteLength) fail('内容为空');
+    return bytes;
+  }
+  const reader = request.body.getReader();
   const chunks = []; let length = 0;
   for (;;) {
     const { done, value } = await reader.read();
