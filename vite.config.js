@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, copyFileSync, mkdirSync, existsSync } from '
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { ideasDevelopment } from './resources/ideas/dev.mjs';
 import { prepareCompression, removeRawCopies } from './resources/compression.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -79,7 +80,7 @@ function resourceManifest() {
 
 export default defineConfig(({ mode }) => ({
   resolve: { alias: [{ find: /^three$/, replacement: join(root, 'node_modules/three/src/Three.js') }] },
-  plugins: [resourceManifest(), {
+  plugins: [ideasDevelopment(root), resourceManifest(), {
     name: 'xr-demo-tools',
     resolveId(id) { if (['virtual:xr-demos', 'virtual:playground-observer'].includes(id)) return `\0${id}`; },
     load(id) {
@@ -106,8 +107,8 @@ export default defineConfig(({ mode }) => ({
       copyFileSync(join(dir, 'index.html'), join(dir, 'phone/index.html'));
     },
   }],
-  worker: { plugins: () => [resourceManifest()] },
-  build: mode === 'recorder' ? { outDir: 'tmp/recorder-dist', rollupOptions: { input: join(root, 'resources/recorder/index.html') } } : { rollupOptions: { input: { main: join(root, 'index.html'), xr: join(root, 'xr.html') } } },
+  worker: { plugins: () => [resourceManifest()], rollupOptions: { output: { entryFileNames: (chunk) => chunk.name === 'image-worker' ? 'assets/ideas-image-worker-[hash].js' : 'assets/[name]-[hash].js' } } },
+  build: mode === 'recorder' ? { outDir: 'tmp/recorder-dist', rollupOptions: { input: join(root, 'resources/recorder/index.html') } } : { rollupOptions: { input: { main: join(root, 'index.html'), xr: join(root, 'xr.html'), ideas: join(root, 'ideas/index.html') } } },
   server: {
     watch: { ignored: ['**/tmp/**'] },
     proxy: { '/api/phone': { target: 'http://127.0.0.1:5175', ws: true } },

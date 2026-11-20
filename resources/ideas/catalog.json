@@ -1,0 +1,4158 @@
+[
+  {
+    "id": "dump-bin",
+    "title": "倒垃圾桶",
+    "description": "提起小垃圾桶，将内容物倒入大垃圾桶，控制倾倒角度与落点。",
+    "category": "生活服务",
+    "origin": "团队提案",
+    "image": "/ideas/media/dump-bin.webp",
+    "imageKind": "frame",
+    "videos": [
+      {
+        "url": "https://robotwin-platform.github.io/doc/tasks/task_video_clean/dump_bin_bigbin/aloha-agilex_world.mp4",
+        "label": "任务演示"
+      }
+    ],
+    "sources": [
+      {
+        "label": "双臂操作任务文档",
+        "url": "https://robotwin-platform.github.io/doc/tasks/dump_bin_bigbin.html"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "hanging-mug",
+    "title": "酒吧挂杯子",
+    "description": "抓取马克杯，调整杯柄方向并挂到吧台杯架。",
+    "category": "餐饮服务",
+    "origin": "团队提案",
+    "image": "/ideas/media/hanging-mug.webp",
+    "imageKind": "frame",
+    "videos": [
+      {
+        "url": "https://robotwin-platform.github.io/doc/tasks/task_video_clean/hanging_mug/aloha-agilex_world.mp4",
+        "label": "任务演示"
+      }
+    ],
+    "sources": [
+      {
+        "label": "双臂操作任务文档",
+        "url": "https://robotwin-platform.github.io/doc/tasks/hanging_mug.html"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "deal-cards",
+    "title": "发牌",
+    "description": "从牌堆取牌，依次分发到各个玩家的指定位置。",
+    "category": "趣味挑战",
+    "origin": "团队提案",
+    "image": "/ideas/media/deal-cards.webp",
+    "imageKind": "frame",
+    "videos": [
+      {
+        "url": "https://robotwin-platform.github.io/doc/tasks/task_video_clean/move_playingcard_away/aloha-agilex_world.mp4",
+        "label": "相关动作参考"
+      }
+    ],
+    "sources": [
+      {
+        "label": "双臂操作任务文档",
+        "url": "https://robotwin-platform.github.io/doc/tasks/move_playingcard_away.html"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "microwave",
+    "title": "微波炉加热食物",
+    "description": "打开炉门，放入食物，关门并按下加热按钮。",
+    "category": "餐饮服务",
+    "origin": "团队提案",
+    "image": "/ideas/media/microwave.webp",
+    "imageKind": "frame",
+    "videos": [
+      {
+        "url": "https://robotwin-platform.github.io/doc/tasks/task_video_clean/open_microwave/aloha-agilex_world.mp4",
+        "label": "相关动作参考"
+      }
+    ],
+    "sources": [
+      {
+        "label": "双臂操作任务文档",
+        "url": "https://robotwin-platform.github.io/doc/tasks/open_microwave.html"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "burger-fries",
+    "title": "快餐店摆盘",
+    "description": "将汉堡与薯条放到餐盘指定区域，完成一份快餐出餐。",
+    "category": "餐饮服务",
+    "origin": "团队提案",
+    "image": "/ideas/media/burger-fries.webp",
+    "imageKind": "frame",
+    "videos": [
+      {
+        "url": "https://robotwin-platform.github.io/doc/tasks/task_video_clean/place_burger_fries/aloha-agilex_world.mp4",
+        "label": "任务演示"
+      }
+    ],
+    "sources": [
+      {
+        "label": "双臂操作任务文档",
+        "url": "https://robotwin-platform.github.io/doc/tasks/place_burger_fries.html"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "order-picking",
+    "title": "超市订单配货",
+    "description": "按订单挑选商品，抓取并放入购物篮。",
+    "category": "零售物流",
+    "origin": "团队提案",
+    "image": "/ideas/media/order-picking.webp",
+    "imageKind": "frame",
+    "videos": [
+      {
+        "url": "https://robotwin-platform.github.io/doc/tasks/task_video_clean/place_can_basket/aloha-agilex_world.mp4",
+        "label": "任务演示"
+      }
+    ],
+    "sources": [
+      {
+        "label": "双臂操作任务文档",
+        "url": "https://robotwin-platform.github.io/doc/tasks/place_can_basket.html"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "library-books",
+    "title": "图书馆还书",
+    "description": "识别书脊与目标书位，将书插回书架指定位置。",
+    "category": "生活服务",
+    "origin": "团队提案",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "checkout",
+    "title": "超市收银",
+    "description": "拿取商品，对准扫码区域，再将商品装入购物袋。",
+    "category": "零售物流",
+    "origin": "团队提案",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "stamp",
+    "title": "批量盖章",
+    "description": "抓住印章，蘸取印泥，在多张纸的指定位置盖章。",
+    "category": "精细操作",
+    "origin": "团队提案",
+    "image": "/ideas/media/stamp.webp",
+    "imageKind": "frame",
+    "videos": [
+      {
+        "url": "https://robotwin-platform.github.io/doc/tasks/task_video_clean/stamp_seal/aloha-agilex_world.mp4",
+        "label": "任务演示"
+      }
+    ],
+    "sources": [
+      {
+        "label": "双臂操作任务文档",
+        "url": "https://robotwin-platform.github.io/doc/tasks/stamp_seal.html"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "mirror-clean",
+    "title": "抽纸擦镜子",
+    "description": "抽取纸巾，擦拭镜面污渍，并将用过的纸巾丢弃。",
+    "category": "生活服务",
+    "origin": "团队提案",
+    "image": "/ideas/media/mirror-clean.webp",
+    "imageKind": "frame",
+    "videos": [
+      {
+        "url": "https://mobile-aloha.github.io/resources/teleop/teleop_restroom_10x_speed.mp4",
+        "label": "任务演示"
+      }
+    ],
+    "sources": [
+      {
+        "label": "移动双臂清洁演示",
+        "url": "https://mobile-aloha.github.io/"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "lab-transfer",
+    "title": "实验室样品转运",
+    "description": "按样品编号搬运试剂瓶和试管，在各工位间有序转运。",
+    "category": "实验室",
+    "origin": "团队提案",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "centrifuge",
+    "title": "离心机上下料",
+    "description": "打开离心机，按位置成对放入或取出样品，再关闭上盖。",
+    "category": "实验室",
+    "origin": "团队提案",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "pipetting",
+    "title": "实验室移液",
+    "description": "抓取移液器、装上吸头，将定量液体转移到目标容器。",
+    "category": "实验室",
+    "origin": "团队提案",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "coffee-station",
+    "title": "自助咖啡工位",
+    "description": "取杯并放到出液口下，选择咖啡，等待接满后取走。",
+    "category": "餐饮服务",
+    "origin": "团队提案",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "wipe-table",
+    "title": "擦桌子",
+    "description": "用清洁工具覆盖污渍区域，观察污垢随擦拭逐渐消失。",
+    "category": "生活服务",
+    "origin": "团队提案",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "surface-polish",
+    "title": "曲面抛光",
+    "description": "沿曲面保持接触与适当压力，用抛光轨迹改变表面状态。",
+    "category": "精细操作",
+    "origin": "团队提案",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "basketball",
+    "title": "桌面篮球挑战",
+    "description": "抓取小球，调整出手姿态和力度，将球投入桌面篮筐。",
+    "category": "趣味挑战",
+    "origin": "团队提案",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "keyboard",
+    "title": "弹电子琴",
+    "description": "按给定节奏依次按下琴键，演奏一段旋律。",
+    "category": "趣味挑战",
+    "origin": "团队提案",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "printer-service",
+    "title": "3D 打印机上下料",
+    "description": "取出打印平台、更换成品盘，或拆装并更换耗材料卷。",
+    "category": "精细操作",
+    "origin": "团队提案",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "fold-clothes",
+    "title": "叠衣服",
+    "description": "抓住衣物边角，展平后按顺序折叠并整齐堆放。",
+    "category": "生活服务",
+    "origin": "团队提案",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "flash-board",
+    "title": "开发板烧录",
+    "description": "固定开发板，插接下载线，触发烧录并依据指示灯确认完成。",
+    "category": "精细操作",
+    "origin": "团队提案",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "archaeology",
+    "title": "考古清理",
+    "description": "使用软刷清除文物表面尘土，逐渐显露文物纹理。",
+    "category": "精细操作",
+    "origin": "团队提案",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "dominoes",
+    "title": "多米诺骨牌",
+    "description": "逐块排列骨牌，保持间距，最后推倒首块触发连锁反应。",
+    "category": "趣味挑战",
+    "origin": "团队提案",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "calligraphy",
+    "title": "软笔书法",
+    "description": "蘸墨并控制软笔的接触压力、方向和速度，书写汉字笔画。",
+    "category": "趣味挑战",
+    "origin": "团队提案",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [],
+    "status": "candidate",
+    "createdAt": "2026-11-20T01:00:00.000Z"
+  },
+  {
+    "id": "A01_basic",
+    "title": "基本双手桌面操作",
+    "description": "在桌面环境中体验双手抓取、搬运与协同操作。",
+    "category": "现有 Playground",
+    "origin": "现有 Playground",
+    "image": "/ideas/media/existing-A01_basic.webp",
+    "imageKind": "screenshot",
+    "videos": [],
+    "sources": [],
+    "status": "implemented",
+    "playgroundUrl": "/?scene=A01_basic",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "A02_visual_servo",
+    "title": "自动视觉伺服",
+    "description": "通过相机反馈自动调整末端位置，跟随视觉目标。",
+    "category": "现有 Playground",
+    "origin": "现有 Playground",
+    "image": "/ideas/media/existing-A02_visual_servo.webp",
+    "imageKind": "screenshot",
+    "videos": [],
+    "sources": [],
+    "status": "implemented",
+    "playgroundUrl": "/?scene=A02_visual_servo",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "A03_parcel",
+    "title": "快递分拣",
+    "description": "识别并搬运包裹，将它们分到对应位置。",
+    "category": "现有 Playground",
+    "origin": "现有 Playground",
+    "image": "/ideas/media/existing-A03_parcel.webp",
+    "imageKind": "screenshot",
+    "videos": [],
+    "sources": [],
+    "status": "implemented",
+    "playgroundUrl": "/?scene=A03_parcel",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "A04_popcorn",
+    "title": "爆米花铲取",
+    "description": "控制铲具进入颗粒堆，舀取爆米花并倾倒。",
+    "category": "现有 Playground",
+    "origin": "现有 Playground",
+    "image": "/ideas/media/existing-A04_popcorn.webp",
+    "imageKind": "screenshot",
+    "videos": [],
+    "sources": [],
+    "status": "implemented",
+    "playgroundUrl": "/?scene=A04_popcorn",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "A05_engraving",
+    "title": "曲面文字雕刻",
+    "description": "沿曲面规划轨迹，控制工具完成文字雕刻。",
+    "category": "现有 Playground",
+    "origin": "现有 Playground",
+    "image": "/ideas/media/existing-A05_engraving.webp",
+    "imageKind": "screenshot",
+    "videos": [],
+    "sources": [],
+    "status": "implemented",
+    "playgroundUrl": "/?scene=A05_engraving",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "A06_tangram",
+    "title": "五形拼板",
+    "description": "抓取不同形状的拼块，将它们放到对应轮廓。",
+    "category": "现有 Playground",
+    "origin": "现有 Playground",
+    "image": "/ideas/media/existing-A06_tangram.webp",
+    "imageKind": "screenshot",
+    "videos": [],
+    "sources": [],
+    "status": "implemented",
+    "playgroundUrl": "/?scene=A06_tangram",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "yam-post-training-iphone-into-box",
+    "title": "手机装盒",
+    "description": "将手机放入包装内，合上盒盖并压紧。",
+    "category": "装配与精细操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=yam-post-training-iphone-into-box"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=7"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "yam-post-training-toy-plane-assembly",
+    "title": "组装玩具飞机",
+    "description": "对齐机翼与机身，用电动工具紧固部件。",
+    "category": "装配与精细操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/agentic_assembly_plane.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/agentic_assembly_plane.mp4",
+        "label": "相关任务演示，非同一评测设置"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=yam-post-training-toy-plane-assembly"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=7"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "yam-post-training-toy-tractor-assembly",
+    "title": "组装玩具拖拉机",
+    "description": "识别车身与轮组，完成对齐、装配和紧固。",
+    "category": "装配与精细操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/agentic_assembly_tractor.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/agentic_assembly_tractor.mp4",
+        "label": "相关任务演示，非同一评测设置"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=yam-post-training-toy-tractor-assembly"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=7"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "yam-post-training-hot-wheels-assembly",
+    "title": "组装玩具赛车",
+    "description": "组装玩具赛车的车身与轮组。",
+    "category": "装配与精细操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/agentic_assembly_hotwheels.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/agentic_assembly_hotwheels.mp4",
+        "label": "相关任务演示，非同一评测设置"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=yam-post-training-hot-wheels-assembly"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=7"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "yam-post-training-fixed-pipe-fittings",
+    "title": "固定管件拧接",
+    "description": "对准固定管件，旋转连接并确认旋紧。",
+    "category": "装配与精细操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/rl_screw_pipe_v10.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/rl_screw_pipe_v10.mp4",
+        "label": "相关任务演示，非同一评测设置"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=yam-post-training-fixed-pipe-fittings"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=7"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "yam-post-training-wire-into-breaker",
+    "title": "导线插入断路器",
+    "description": "抓取导线，对准断路器端子并插入。",
+    "category": "装配与精细操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=yam-post-training-wire-into-breaker"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=7"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-post-training-microscope",
+    "title": "显微镜操作",
+    "description": "拿稳样品与器具，完成显微镜观察准备。",
+    "category": "装配与精细操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dex_microscope_hold.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dex_microscope_hold.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-post-training-microscope"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=7"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-post-training-crude-salt-filtering",
+    "title": "粗盐过滤",
+    "description": "准备滤纸和漏斗，将粗盐溶液倒入过滤装置。",
+    "category": "装配与精细操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexd_salt.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexd_salt.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-post-training-crude-salt-filtering"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=7"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-post-training-vitamin-c-test",
+    "title": "维生素检测",
+    "description": "操作试剂与样品，完成维生素检测流程。",
+    "category": "装配与精细操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-post-training-vitamin-c-test"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=7"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-post-training-gb300-memory",
+    "title": "服务器内存安装",
+    "description": "抓取内存条，对齐服务器插槽并压入。",
+    "category": "装配与精细操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexd_gb300.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexd_gb300.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-post-training-gb300-memory"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=7"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-post-training-make-shipping-label",
+    "title": "制作快递标签",
+    "description": "打印并取出标签，将标签贴到包裹上。",
+    "category": "装配与精细操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexd_ship_cm.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexd_ship_cm.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-post-training-make-shipping-label"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=7"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-post-training-flashlight-battery-replacement",
+    "title": "更换手电筒电池",
+    "description": "打开电池仓，更换电池后重新装好手电筒。",
+    "category": "装配与精细操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexd_flashlight_cm.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexd_flashlight_cm.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-post-training-flashlight-battery-replacement"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=7"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-post-training-truck-assembly",
+    "title": "组装玩具卡车",
+    "description": "安装轮组并紧固车身，将驾驶员放入座舱。",
+    "category": "装配与精细操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexd_truck_cm.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexd_truck_cm.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-post-training-truck-assembly"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=7"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "agentic-control-toy-plane-agentic-assembly",
+    "title": "自主组装玩具飞机",
+    "description": "连续完成机翼装配、翻转与紧固。",
+    "category": "自主连续操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/agentic_assembly_plane.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/agentic_assembly_plane.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=agentic-control-toy-plane-agentic-assembly"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=100"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "agentic-control-toy-tractor-agentic-assembly",
+    "title": "自主组装玩具拖拉机",
+    "description": "自主衔接多个装配步骤，完成玩具拖拉机。",
+    "category": "自主连续操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/agentic_assembly_tractor.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/agentic_assembly_tractor.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=agentic-control-toy-tractor-agentic-assembly"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=100"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "agentic-control-hot-wheels-agentic-assembly",
+    "title": "自主组装玩具赛车",
+    "description": "连续完成玩具赛车的抓取、对齐与装配。",
+    "category": "自主连续操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/agentic_assembly_hotwheels.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/agentic_assembly_hotwheels.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=agentic-control-hot-wheels-agentic-assembly"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=100"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "agentic-control-five-cable-insertion",
+    "title": "五根线缆插接",
+    "description": "识别五根线缆和接口，逐一对准并插入。",
+    "category": "自主连续操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/agentic_five_cables.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/agentic_five_cables.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=agentic-control-five-cable-insertion"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=101"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "agentic-control-five-charger-insertion",
+    "title": "五个充电器插接",
+    "description": "定位多个插座，逐一插入对应充电器。",
+    "category": "自主连续操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/agentic_five_chargers.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/agentic_five_chargers.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=agentic-control-five-charger-insertion"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=101"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "human-to-robot-transfer-filter-paper-setup",
+    "title": "滤纸装配与润湿",
+    "description": "取出滤纸，展开并放入漏斗，用水润湿后归还水瓶。",
+    "category": "跨形态操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/xadapt_h2r_filter.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/xadapt_h2r_filter.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=human-to-robot-transfer-filter-paper-setup"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=43"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "human-to-robot-transfer-dropper-to-beaker-dispensing",
+    "title": "滴管向烧杯加液",
+    "description": "拿取滴管，吸取液体并向烧杯中滴加。",
+    "category": "跨形态操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=human-to-robot-transfer-dropper-to-beaker-dispensing"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=43"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "human-to-robot-transfer-microscope-slide-dabbing",
+    "title": "载玻片点样",
+    "description": "操作滴管或取样工具，将样品点在显微镜载玻片上。",
+    "category": "跨形态操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=human-to-robot-transfer-microscope-slide-dabbing"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=43"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "human-to-robot-transfer-conveyor-package-tossing",
+    "title": "传送带包裹抛送",
+    "description": "从传送带取下包裹，抛送到目标区域。",
+    "category": "跨形态操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=human-to-robot-transfer-conveyor-package-tossing"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=43"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "umi-to-yam-transfer-toy-dumptruck-assembly",
+    "title": "玩具自卸卡车装配迁移",
+    "description": "参考人工操作，完成玩具自卸卡车装配。",
+    "category": "跨形态操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/xadapt_umi_human.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/xadapt_umi_human.mp4",
+        "label": "任务演示，实验设置可能不同"
+      },
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/xadapt_umi_robot.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=umi-to-yam-transfer-toy-dumptruck-assembly"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=48"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "umi-to-yam-transfer-nist-board-disassembly",
+    "title": "标准装配板拆解迁移",
+    "description": "参考示范，依次拆下标准装配板上的零件。",
+    "category": "跨形态操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/xadapt_umi_nist_human.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/xadapt_umi_nist_human.mp4",
+        "label": "任务演示，实验设置可能不同"
+      },
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/xadapt_umi_nist_robot.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=umi-to-yam-transfer-nist-board-disassembly"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=48"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "umi-to-yam-transfer-conveyor-belt-sorting-and-tossing",
+    "title": "传送带分拣与抛送",
+    "description": "识别传送带上的物品，分拣后抛入指定区域。",
+    "category": "跨形态操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/xadapt_umi_toss_human.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/xadapt_umi_toss_human.mp4",
+        "label": "任务演示，实验设置可能不同"
+      },
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/xadapt_umi_toss_robot.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=umi-to-yam-transfer-conveyor-belt-sorting-and-tossing"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=48"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexumi-to-sharpa-transfer-microscope-slide-dabbing",
+    "title": "灵巧手载玻片点样",
+    "description": "用灵巧手完成载玻片样品点涂。",
+    "category": "跨形态操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexumi-to-sharpa-transfer-microscope-slide-dabbing"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=52"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexumi-to-sharpa-transfer-conveyor-package-selection-and-tossing",
+    "title": "传送带包裹选择与抛送",
+    "description": "选择指定包裹，抓取后抛向目标区域。",
+    "category": "跨形态操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexumi-to-sharpa-transfer-conveyor-package-selection-and-tossing"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=52"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "human-to-simulation-to-robot-hammer-nail",
+    "title": "锤钉子",
+    "description": "抓稳锤子，瞄准钉子并连续敲击。",
+    "category": "跨形态操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexsonic_real.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexsonic_real.mp4",
+        "label": "任务演示，实验设置可能不同"
+      },
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexsonic_human.mp4",
+        "label": "人工操作示范"
+      },
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexsonic_sim.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=human-to-simulation-to-robot-hammer-nail"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=54"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "human-to-simulation-to-robot-handover-flask",
+    "title": "烧瓶递交",
+    "description": "拿稳烧瓶，将其递交给另一只手或目标接收者。",
+    "category": "跨形态操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=human-to-simulation-to-robot-handover-flask"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=54"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "human-to-simulation-to-robot-brushing-trash",
+    "title": "刷扫垃圾",
+    "description": "使用刷子将散落的垃圾归拢并清走。",
+    "category": "跨形态操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=human-to-simulation-to-robot-brushing-trash"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=54"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-unload-dish-rack",
+    "title": "取下沥水架餐具",
+    "description": "从沥水架中逐个取下餐具并放好。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-unload-dish-rack"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-dump-walnuts",
+    "title": "倒出核桃",
+    "description": "拿起容器，将核桃倒入目标区域。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-dump-walnuts"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-stack-cup-on-mug",
+    "title": "杯子叠放到马克杯上",
+    "description": "对准马克杯，将杯子平稳叠放在上面。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-stack-cup-on-mug"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-unstack-rubik-s-cubes",
+    "title": "拆开叠放的魔方",
+    "description": "逐个抓取叠放的魔方并分开放置。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-unstack-rubik-s-cubes"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-crush-beans-with-pestle",
+    "title": "研杵捣豆",
+    "description": "握住研杵，反复下压并研磨容器中的豆子。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-crush-beans-with-pestle"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-lollipop-off-stand",
+    "title": "从支架取棒棒糖",
+    "description": "抓住棒棒糖，将其从支架上取下。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-lollipop-off-stand"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-stack-bowls-by-color",
+    "title": "按颜色叠碗",
+    "description": "识别碗的颜色，将同色的碗叠放在一起。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-stack-bowls-by-color"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-pull-bag-off-machine",
+    "title": "从机器取下袋子",
+    "description": "抓住袋口，将袋子从设备上取下。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-pull-bag-off-machine"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-scrub-apple",
+    "title": "刷洗苹果",
+    "description": "固定苹果，使用刷子清洁表面。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-scrub-apple"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-pour-marbles",
+    "title": "倾倒弹珠",
+    "description": "控制容器倾角，将弹珠倒入目标容器。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-pour-marbles"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-croissant-into-trashcan",
+    "title": "丢弃牛角包",
+    "description": "抓取牛角包并放进垃圾桶。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-croissant-into-trashcan"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-fold-fan",
+    "title": "折叠扇子",
+    "description": "收拢扇面，将扇子折好。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-fold-fan"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-wipe-coffee-machine",
+    "title": "擦咖啡机",
+    "description": "使用清洁布擦拭咖啡机表面。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-wipe-coffee-machine"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-peach-to-plate-apple-to-bowl",
+    "title": "水果分类装盘",
+    "description": "将桃子放到盘子里，将苹果放到碗里。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-peach-to-plate-apple-to-bowl"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-hang-towel",
+    "title": "挂毛巾",
+    "description": "拿起毛巾，将其挂到指定位置。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-hang-towel"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-unhook-toothbrush",
+    "title": "取下挂着的牙刷",
+    "description": "抓住牙刷，将其从挂钩上取下。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-unhook-toothbrush"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-fold-stack-calendars",
+    "title": "折叠并堆放日历",
+    "description": "折好日历，将多个日历整齐叠放。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-fold-stack-calendars"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-tulip-sleeves-into-box",
+    "title": "郁金香套袋装盒",
+    "description": "整理郁金香包装套，将其放入盒中。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-tulip-sleeves-into-box"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-unfold-towel",
+    "title": "展开毛巾",
+    "description": "抓住毛巾边角，将折叠毛巾展开。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-unfold-towel"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-peach-into-bag-close",
+    "title": "桃子装袋并封口",
+    "description": "将桃子放入袋中，收拢并封好袋口。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-peach-into-bag-close"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-hang-cable",
+    "title": "悬挂线缆",
+    "description": "整理线缆，将其挂到挂钩上。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-hang-cable"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-headbands-onto-rack",
+    "title": "发箍上架",
+    "description": "拿起发箍，将其挂到展示架上。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-headbands-onto-rack"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-wipe-coffee-pot",
+    "title": "擦咖啡壶",
+    "description": "固定咖啡壶并擦拭表面。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-wipe-coffee-pot"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-nest-baskets",
+    "title": "篮子套叠",
+    "description": "调整篮子方向，将多个篮子嵌套在一起。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-nest-baskets"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-hang-tape-roll",
+    "title": "挂胶带卷",
+    "description": "抓住胶带卷，将其挂到支架上。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-hang-tape-roll"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-hang-hanger-on-rack",
+    "title": "衣架挂上架子",
+    "description": "对准横杆，将衣架挂好。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-hang-hanger-on-rack"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-wipe-shower-head",
+    "title": "擦淋浴喷头",
+    "description": "用清洁布擦拭喷头表面。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-wipe-shower-head"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-unfold-fan",
+    "title": "展开扇子",
+    "description": "抓住扇骨，将折扇展开。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-unfold-fan"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-flip-basket",
+    "title": "翻转篮子",
+    "description": "抓住篮子并翻转到指定朝向。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-flip-basket"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-rotate-shoe",
+    "title": "调整鞋子朝向",
+    "description": "抓取鞋子，将其旋转到目标方向。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-rotate-shoe"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-tea-leaves-into-teapot",
+    "title": "茶叶装入茶壶",
+    "description": "取适量茶叶，放入茶壶。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-tea-leaves-into-teapot"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-scoop-beans-into-machine",
+    "title": "向机器舀豆子",
+    "description": "用勺子舀起豆子并送入机器料仓。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-scoop-beans-into-machine"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-push-lamp-switch",
+    "title": "按台灯开关",
+    "description": "找到台灯开关并按下。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-push-lamp-switch"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-unroll-necktie",
+    "title": "展开领带",
+    "description": "抓住领带，将卷起的部分展开。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-unroll-necktie"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-dust-cover-over-lamp",
+    "title": "给台灯罩防尘套",
+    "description": "展开防尘套，将其套到台灯上。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-dust-cover-over-lamp"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-pour-beans-and-corn-stir",
+    "title": "豆子玉米混合搅拌",
+    "description": "将豆子和玉米倒入容器，使用工具搅拌。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-pour-beans-and-corn-stir"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-hair-clips-off-rack",
+    "title": "取下发夹",
+    "description": "从展示架上逐个取下发夹。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-hair-clips-off-rack"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-envelope-into-mailbox",
+    "title": "信封投递",
+    "description": "抓住信封，将其插入信箱投递口。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-envelope-into-mailbox"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-fold-tripod-lay-down",
+    "title": "收起三脚架并放倒",
+    "description": "折叠三脚架支腿，将其平稳放下。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-fold-tripod-lay-down"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-screw-in-bulb",
+    "title": "旋入灯泡",
+    "description": "对准灯座，旋转灯泡直至安装到位。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-screw-in-bulb"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-empty-bag",
+    "title": "清空袋子",
+    "description": "提起并调整袋口，将袋内物品倒出。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-empty-bag"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-lift-whiteboard-off-stand",
+    "title": "从支架取下白板",
+    "description": "双手扶住白板，将其抬离支架。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-lift-whiteboard-off-stand"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-flip-hourglass",
+    "title": "翻转沙漏",
+    "description": "抓住沙漏，将其翻转后放稳。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-flip-hourglass"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-empty-watering-can",
+    "title": "倒空浇水壶",
+    "description": "拿起浇水壶，将壶内液体倒空。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-empty-watering-can"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-take-hanger-off-rack",
+    "title": "从架子取下衣架",
+    "description": "抬起衣架挂钩，将衣架移离横杆。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-take-hanger-off-rack"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-scrub-vase-pour",
+    "title": "刷洗并倒空花瓶",
+    "description": "刷洗花瓶，倾倒花瓶中的液体。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-scrub-vase-pour"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-unfold-tripod-stand-it",
+    "title": "展开并立起三脚架",
+    "description": "展开支腿，将三脚架立稳。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-unfold-tripod-stand-it"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-wrap-hair-dryer-cord",
+    "title": "收绕吹风机电线",
+    "description": "整理吹风机电线，并缠绕收纳。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-wrap-hair-dryer-cord"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-turn-lazy-susan",
+    "title": "转动转盘",
+    "description": "推动桌面转盘，使目标物转到指定位置。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-turn-lazy-susan"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexter-50-pour-from-thermos",
+    "title": "保温壶倒水",
+    "description": "抓稳保温壶，将液体倒入目标容器。",
+    "category": "灵巧手日常任务",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexter50_reel.webp",
+    "imageKind": "collection",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexter50_reel.mp4",
+        "label": "任务合集，未定位此任务的具体时间"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexter-50-pour-from-thermos"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=41"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexumi-direct-prepare-banana-yogurt",
+    "title": "制作香蕉酸奶",
+    "description": "切开香蕉，打开酸奶，将香蕉块加入碗中。",
+    "category": "示范迁移",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexumi_breakfast_human_full.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexumi_breakfast_human_full.mp4",
+        "label": "人工操作示范"
+      },
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexumi_breakfast_robot.mp4",
+        "label": "早餐任务合集"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexumi-direct-prepare-banana-yogurt"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=50"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexumi-direct-scoop-granola",
+    "title": "舀取麦片",
+    "description": "将麦片从容器中舀出，加入早餐碗。",
+    "category": "示范迁移",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexumi_breakfast_human_full.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexumi_breakfast_human_full.mp4",
+        "label": "人工操作示范"
+      },
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexumi_breakfast_robot.mp4",
+        "label": "早餐任务合集"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexumi-direct-scoop-granola"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=50"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "dexumi-direct-fire-chemistry",
+    "title": "化学点火操作",
+    "description": "操作点火工具，完成受控的化学实验点火步骤。",
+    "category": "示范迁移",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/dexumi_strike_human.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexumi_strike_human.mp4",
+        "label": "人工操作示范"
+      },
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/dexumi_strike_robot.mp4",
+        "label": "早餐任务合集"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=dexumi-direct-fire-chemistry"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=50"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "umi-direct-toy-dumptruck-assembly",
+    "title": "自卸卡车装配示范",
+    "description": "依据手持采集示范，组装玩具自卸卡车。",
+    "category": "示范迁移",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=umi-direct-toy-dumptruck-assembly"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=74"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "umi-direct-toy-plane-assembly",
+    "title": "飞机装配示范",
+    "description": "依据手持采集示范，完成玩具飞机装配。",
+    "category": "示范迁移",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=umi-direct-toy-plane-assembly"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=74"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "umi-direct-bluey-car-assembly",
+    "title": "玩具小汽车装配",
+    "description": "抓取车身部件，完成玩具小汽车装配。",
+    "category": "示范迁移",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=umi-direct-bluey-car-assembly"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=74"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "umi-direct-monster-truck-assembly",
+    "title": "越野玩具车装配",
+    "description": "安装轮组与车身，完成越野玩具车装配。",
+    "category": "示范迁移",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=umi-direct-monster-truck-assembly"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=74"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "humanoid-loco-manipulation-popcorn-scooping-and-serving",
+    "title": "爆米花舀取与送餐",
+    "description": "舀取爆米花，装入容器并送到指定位置。",
+    "category": "全身操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/g1_popcorn_delivery.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/g1_popcorn_delivery.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=humanoid-loco-manipulation-popcorn-scooping-and-serving"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=109"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "humanoid-loco-manipulation-table-clean-up",
+    "title": "餐桌清理",
+    "description": "收集餐桌上的物品，分类放置并整理桌面。",
+    "category": "全身操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/g1_cafeteria.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/g1_cafeteria.mp4",
+        "label": "相关任务演示，非同一评测设置"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=humanoid-loco-manipulation-table-clean-up"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=109"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "humanoid-loco-manipulation-ground-pick-up",
+    "title": "地面拾取",
+    "description": "移动到物品附近，弯身抓取地面上的物体。",
+    "category": "全身操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/g1_cafeteria.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/g1_cafeteria.mp4",
+        "label": "相关任务演示，非同一评测设置"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=humanoid-loco-manipulation-ground-pick-up"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=109"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "humanoid-loco-manipulation-spill-clean-up",
+    "title": "地面泼洒清理",
+    "description": "铺上毛巾，用脚擦拭泼洒区域，再回收毛巾和杯子。",
+    "category": "全身操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/g1_spill.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/g1_spill.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=humanoid-loco-manipulation-spill-clean-up"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=109"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "humanoid-loco-manipulation-tabletop-pick-and-place",
+    "title": "桌面抓取放置",
+    "description": "将桌面物体抓起，搬运到指定位置。",
+    "category": "全身操作",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/g1_crown_sim.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/g1_crown_sim.mp4",
+        "label": "任务演示，实验设置可能不同"
+      },
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/g1_crown_real.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=humanoid-loco-manipulation-tabletop-pick-and-place"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=109"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-world-rl-fixed-pipe-fittings-real-world-rl",
+    "title": "管件旋拧强化学习",
+    "description": "通过操作反馈调整动作，完成固定管件旋拧。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/rl_screw_pipe_v10.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/rl_screw_pipe_v10.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-world-rl-fixed-pipe-fittings-real-world-rl"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=91"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-world-rl-finger-placement",
+    "title": "手指定位",
+    "description": "调整手指与物体的接触位置，为后续操作建立稳定抓持。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-world-rl-finger-placement"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=91"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-world-rl-ethernet-cable-insertion",
+    "title": "网线插接",
+    "description": "对齐网线接头和接口，插入并确认就位。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/rl_cable.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/rl_cable.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-world-rl-ethernet-cable-insertion"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=91"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-world-rl-charger-insertion",
+    "title": "充电器插接",
+    "description": "对准电源插口，将充电器插入。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/rl_charger.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/rl_charger.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-world-rl-charger-insertion"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=91"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "neural-simulation-rl-peg-insertion",
+    "title": "插销装配",
+    "description": "对齐插销与孔位，控制接触力完成插入。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=neural-simulation-rl-peg-insertion"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=94"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "neural-simulation-rl-test-tube-insertion",
+    "title": "试管插架",
+    "description": "抓稳试管，对准试管架孔位并插入。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=neural-simulation-rl-test-tube-insertion"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=94"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "neural-simulation-rl-bun-on-yellow-cup",
+    "title": "包子放到黄杯上",
+    "description": "抓取包子，将其放到黄色杯子上。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=neural-simulation-rl-bun-on-yellow-cup"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=94"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "neural-simulation-rl-bun-on-white-cup",
+    "title": "包子放到白杯上",
+    "description": "抓取包子，将其放到白色杯子上。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=neural-simulation-rl-bun-on-white-cup"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=94"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "neural-simulation-rl-hardware-sorting-nine-instructions",
+    "title": "九指令五金分拣",
+    "description": "按指令识别五金零件，并放入指定颜色的托盘。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=neural-simulation-rl-hardware-sorting-nine-instructions"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=94"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "robolab-neural-simulation-rl-left-bowl-on-right-bowl",
+    "title": "左右碗叠放",
+    "description": "拿起左侧的碗，将其叠到右侧碗上。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=robolab-neural-simulation-rl-left-bowl-on-right-bowl"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=94"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "robolab-neural-simulation-rl-canned-food-in-bin",
+    "title": "罐头装箱",
+    "description": "抓取罐头，将其放入收纳箱。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=robolab-neural-simulation-rl-canned-food-in-bin"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=94"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "robolab-neural-simulation-rl-food-packing-boxes",
+    "title": "食品装盒",
+    "description": "将食品放入指定包装盒内。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=robolab-neural-simulation-rl-food-packing-boxes"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=94"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "robolab-neural-simulation-rl-fruits-onion",
+    "title": "洋葱抓取",
+    "description": "识别并抓取洋葱，移动到目标区域。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=robolab-neural-simulation-rl-fruits-onion"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=94"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "robolab-neural-simulation-rl-onion-to-plate",
+    "title": "洋葱装盘",
+    "description": "抓取洋葱，将其放在盘子上。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=robolab-neural-simulation-rl-onion-to-plate"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=94"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "robolab-neural-simulation-rl-pick-glasses",
+    "title": "拿取眼镜",
+    "description": "抓住眼镜并平稳提起。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=robolab-neural-simulation-rl-pick-glasses"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=94"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "robolab-neural-simulation-rl-throw-away-apple",
+    "title": "丢弃苹果",
+    "description": "识别苹果并将其放入垃圾容器。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=robolab-neural-simulation-rl-throw-away-apple"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=94"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "robolab-neural-simulation-rl-toy-in-bin",
+    "title": "玩具收纳",
+    "description": "抓起玩具，将其放入收纳箱。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=robolab-neural-simulation-rl-toy-in-bin"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=94"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "robolab-neural-simulation-rl-wooden-spatula-to-bowl",
+    "title": "木铲归碗",
+    "description": "抓取木铲，将其放到碗内。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=robolab-neural-simulation-rl-wooden-spatula-to-bowl"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=94"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "robolab-neural-simulation-rl-yogurt-in-bowl",
+    "title": "酸奶装碗",
+    "description": "将酸奶容器或内容物按任务要求放入碗中。",
+    "category": "接触与装配",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=robolab-neural-simulation-rl-yogurt-in-bowl"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=94"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "visual-steering-yam-instruction-following-ordinal",
+    "title": "按顺序选择物体",
+    "description": "理解物体顺序，选择指令指定序号的目标。",
+    "category": "指令与视觉",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=visual-steering-yam-instruction-following-ordinal"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=104"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "visual-steering-yam-instruction-following-nominal",
+    "title": "按名称选择水果",
+    "description": "识别指定名称的水果，将其移到橙色盘子上。",
+    "category": "指令与视觉",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=visual-steering-yam-instruction-following-nominal"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=104"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "visual-steering-yam-instruction-following-spatial",
+    "title": "按空间关系操作",
+    "description": "理解左右、前后等空间关系，将物体移动到目标位置。",
+    "category": "指令与视觉",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=visual-steering-yam-instruction-following-spatial"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=104"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "visual-steering-yam-instruction-following-cardinal",
+    "title": "按数量操作",
+    "description": "理解指令中的数量，抓取并移动对应数量的物体。",
+    "category": "指令与视觉",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=visual-steering-yam-instruction-following-cardinal"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=104"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "visual-steering-yam-instruction-following-action",
+    "title": "按动作指令操作",
+    "description": "根据指令切换抓取、推移等不同动作。",
+    "category": "指令与视觉",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=visual-steering-yam-instruction-following-action"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=104"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "visual-steering-yam-instruction-following-arm",
+    "title": "按左右手指令操作",
+    "description": "根据要求选择左臂或右臂操作目标物体。",
+    "category": "指令与视觉",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=visual-steering-yam-instruction-following-arm"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=104"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "visual-steering-yam-instruction-following-grasp",
+    "title": "按抓握方式操作",
+    "description": "根据指令选择不同的抓取部位和抓握方式。",
+    "category": "指令与视觉",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=visual-steering-yam-instruction-following-grasp"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=104"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "visual-steering-yam-instruction-following-exclusion",
+    "title": "排除指定物体",
+    "description": "理解排除条件，选择符合要求的其余物体。",
+    "category": "指令与视觉",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=visual-steering-yam-instruction-following-exclusion"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=104"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "visual-steering-dexter-instruction-following-colored-cubes",
+    "title": "彩色方块指令操作",
+    "description": "识别方块颜色，按语言指令完成抓取与摆放。",
+    "category": "指令与视觉",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=visual-steering-dexter-instruction-following-colored-cubes"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=104"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "visual-steering-yam-trash-sorting",
+    "title": "双夹爪垃圾分类",
+    "description": "识别垃圾类别，用双夹爪放入对应容器。",
+    "category": "指令与视觉",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=visual-steering-yam-trash-sorting"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=104"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "visual-steering-dexter-trash-sorting",
+    "title": "灵巧手垃圾分类",
+    "description": "识别垃圾类别，用灵巧手抓取并分类放置。",
+    "category": "指令与视觉",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/agentic_dexter_sorting.webp",
+    "imageKind": "reference",
+    "videos": [
+      {
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/video/agentic_dexter_sorting.mp4",
+        "label": "任务演示，实验设置可能不同"
+      }
+    ],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=visual-steering-dexter-trash-sorting"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=104"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "visual-steering-nist-board-disassembly-visual-steering",
+    "title": "视觉引导装配板拆解",
+    "description": "根据视觉与指令，选择并拆下装配板上的零件。",
+    "category": "指令与视觉",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=visual-steering-nist-board-disassembly-visual-steering"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=105"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-to-sim-evaluation-plate-to-mat-center",
+    "title": "盘子移到垫子中心",
+    "description": "抓取或推动盘子，使其位于桌垫中心。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-to-sim-evaluation-plate-to-mat-center"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=118"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-to-sim-evaluation-plate-to-bottom-left",
+    "title": "盘子移到左下角",
+    "description": "将盘子移至桌垫左下区域。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-to-sim-evaluation-plate-to-bottom-left"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=118"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-to-sim-evaluation-bowl-behind-plate",
+    "title": "碗放到盘子后方",
+    "description": "拿起碗，将其放到盘子后方。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-to-sim-evaluation-bowl-behind-plate"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=118"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-to-sim-evaluation-cup-between-bowl-and-plate",
+    "title": "杯子放在碗盘之间",
+    "description": "将杯子放入碗与盘子之间的空隙。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-to-sim-evaluation-cup-between-bowl-and-plate"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=118"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-to-sim-evaluation-toss-block-into-basket",
+    "title": "方块投篮",
+    "description": "抓起方块，将其抛入篮子。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-to-sim-evaluation-toss-block-into-basket"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=118"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-to-sim-evaluation-cup-on-mat",
+    "title": "杯子放上桌垫",
+    "description": "将杯子搬到桌垫上并放稳。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-to-sim-evaluation-cup-on-mat"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=118"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-to-sim-evaluation-2nd-block-into-basket",
+    "title": "第二个方块投篮",
+    "description": "识别第二个方块，将其抛入篮子。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-to-sim-evaluation-2nd-block-into-basket"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=118"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-to-sim-evaluation-block-into-bigger-bowl",
+    "title": "方块放进大碗",
+    "description": "选择较大的碗，将方块放入其中。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-to-sim-evaluation-block-into-bigger-bowl"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=118"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-to-sim-evaluation-push-cup-left",
+    "title": "向左推杯子",
+    "description": "沿桌面将杯子推向左侧。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-to-sim-evaluation-push-cup-left"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=118"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-to-sim-evaluation-drop-cup-into-basket",
+    "title": "杯子落入篮子",
+    "description": "抓起杯子，在篮子上方释放。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-to-sim-evaluation-drop-cup-into-basket"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=118"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-to-sim-evaluation-slide-plate-right",
+    "title": "向右滑动盘子",
+    "description": "沿桌面将盘子滑向右侧。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-to-sim-evaluation-slide-plate-right"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=118"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-to-sim-evaluation-pour-beans-bowl-to-bowl",
+    "title": "碗间倒豆子",
+    "description": "拿起装豆子的碗，将豆子倒入另一只碗。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-to-sim-evaluation-pour-beans-bowl-to-bowl"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=118"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-to-sim-evaluation-pour-beans-mug-to-bowl",
+    "title": "马克杯向碗倒豆子",
+    "description": "握住马克杯，将豆子倒入目标碗。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-to-sim-evaluation-pour-beans-mug-to-bowl"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=118"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-to-sim-evaluation-scoop-beans-into-cup",
+    "title": "舀豆子入杯",
+    "description": "用勺子舀取豆子，将其装入杯中。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-to-sim-evaluation-scoop-beans-into-cup"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=118"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "real-to-sim-evaluation-open-bottom-drawer",
+    "title": "打开底层抽屉",
+    "description": "抓住底层抽屉把手，向外拉开抽屉。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=real-to-sim-evaluation-open-bottom-drawer"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=118"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "g1-factory-simulation-box-lift",
+    "title": "桌面搬箱",
+    "description": "走到桌前，双手抓住并抬起箱子。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=g1-factory-simulation-box-lift"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=126"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "g1-factory-simulation-box-lift-from-floor",
+    "title": "地面搬箱",
+    "description": "靠近地面箱子，俯身抓取并抬起。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=g1-factory-simulation-box-lift-from-floor"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=126"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "g1-factory-simulation-box-table-to-shelf",
+    "title": "箱子从桌面上架",
+    "description": "将桌面上的箱子搬到货架上。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=g1-factory-simulation-box-table-to-shelf"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=126"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "g1-factory-simulation-drill-lift",
+    "title": "拿起电钻",
+    "description": "走到桌前，抓住电钻并抬起。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=g1-factory-simulation-drill-lift"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=126"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "g1-factory-simulation-drill-lift-with-obstacles",
+    "title": "绕障碍拿电钻",
+    "description": "避开障碍物，抓取目标电钻。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=g1-factory-simulation-drill-lift-with-obstacles"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=126"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "g1-factory-simulation-drill-pick-and-place",
+    "title": "电钻搬运放置",
+    "description": "拿起电钻，将其搬到指定位置。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=g1-factory-simulation-drill-pick-and-place"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=126"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "g1-factory-simulation-drill-from-holder",
+    "title": "从支架取电钻",
+    "description": "将电钻从固定支架中取出。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=g1-factory-simulation-drill-from-holder"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=126"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "g1-factory-simulation-push-shelf",
+    "title": "推动货架",
+    "description": "接触货架并推动，使其移动到目标位置。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=g1-factory-simulation-push-shelf"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=126"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  },
+  {
+    "id": "g1-factory-simulation-push-button",
+    "title": "按工业按钮",
+    "description": "靠近操作台，定位并按下目标按钮。",
+    "category": "仿真交互",
+    "origin": "研究任务图谱",
+    "image": "/ideas/media/placeholder.webp",
+    "imageKind": "placeholder",
+    "videos": [],
+    "sources": [
+      {
+        "label": "研究任务图谱",
+        "url": "https://gr00t-2-task-atlas.animatedlinen8.chatgpt.site/#task=g1-factory-simulation-push-button"
+      },
+      {
+        "label": "原始论文",
+        "url": "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf#page=126"
+      }
+    ],
+    "status": "candidate",
+    "createdAt": "2026-11-20T00:00:00.000Z"
+  }
+]

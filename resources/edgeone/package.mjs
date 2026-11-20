@@ -29,12 +29,14 @@ async function bundle(input, platform, requiredExport) {
 }
 
 const middleware = await bundle('middleware.js', 'browser', 'middleware');
-const phone = await bundle('cloud-functions/api/phone/[[path]].js', 'node', 'onRequest');
+const functions = await Promise.all(['phone', 'ideas'].map(async (name) => ({ name, code: await bundle(`cloud-functions/api/${name}/[[path]].js`, 'node', 'onRequest') })));
 cpSync(join(root, 'dist'), output, { recursive: true });
 writeFileSync(join(output, 'middleware.js'), middleware);
-const functions = join(output, 'cloud-functions/api/phone');
-mkdirSync(functions, { recursive: true });
-writeFileSync(join(functions, '[[path]].js'), phone);
+for (const { name, code } of functions) {
+  const directory = join(output, 'cloud-functions/api', name);
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(join(directory, '[[path]].js'), code);
+}
 const config = JSON.parse(readFileSync(join(root, 'edgeone.json')));
 writeFileSync(join(output, 'edgeone.json'), JSON.stringify(Object.fromEntries(['headers', 'redirects', 'rewrites'].filter((key) => config[key]).map((key) => [key, config[key]])), null, 2));
 writeFileSync(join(output, 'package.json'), JSON.stringify({ name: 'metalbrew-playground-lite-upload', private: true, type: 'module' }));

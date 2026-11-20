@@ -140,3 +140,25 @@ git push origin main
 - [域名管理](https://pages.edgeone.ai/document/domain-overview)、[自定义域名](https://pages.edgeone.ai/document/custom-domain)、[HTTPS](https://pages.edgeone.ai/document/https-configuration-overview)。
 
 上述接口按 2026-11-16 的官方资料配置；腾讯云控制台文字可能随产品更新调整。
+
+## 9. 临时灵感投票页
+
+独立入口为 `/ideas/`，不在主页导航展示。任务数据位于 `resources/ideas/catalog.json`，封面位于 `public/ideas/media/`；页面、图片 Worker、API、访问控制和本地适配器分别集中在 `ideas/`、`cloud-functions/api/ideas/` 与 `resources/ideas/`。参考图谱于 2026-11-20 整理，保留 147 条研究任务、24 条团队提案与 6 个已实现应用。所有封面为 WebP；视频保持来源站原链接，合集和相关动作示范在详情中单独注明。无媒体的任务使用统一占位图。
+
+页面已生成一条固定的随机分享链接，部署后即可使用，不需要新增环境变量。仓库中的 `resources/ideas/share.json` 只保存 256 位随机口令的 SHA-256 校验值，不保存分享口令。完整分享链接交付给分享者；本机可用 `npm run ideas:share` 再次打印。原始口令只保存在被 Git 忽略的 `tmp/ideas/share-token`，不进入构建、提交或部署包。在其他电脑上应使用已交付的链接，无法从仓库反推出链接。
+
+分享链接经服务端验证后写入 180 天 HttpOnly、Secure、SameSite=Lax Cookie，随即跳转移除 URL 中的分享参数。首次投票、创建、编辑或评论前填写名字；身份使用另一条随机的 HttpOnly Cookie，名字和内部用户编号存入 Blob，后续可改名。Cookie 清除或更换浏览器会产生新身份，这个弱保护分享页不按真实人员去重。需要撤销旧链接时执行 `npm run ideas:share -- --rotate` 并部署更新后的校验值，重新分享新链接。
+
+Blob 复用项目已有原生能力，SDK 自动创建 `playground-ideas` 命名空间，不需要 KV、额外数据库或密钥配置。
+
+投票页、API、媒体和专属构建资源使用独立分享权限；分享权限不会授予 Playground 主站访问权限。共用的 Vite modulepreload polyfill 可由主站或分享权限获取。入口和 API 拒绝已知 bot/爬虫 User-Agent，响应设置 noindex/nofollow/noarchive/nosnippet/noimageindex 与 no-referrer；伪装成普通浏览器且持有分享链接的自动程序无法仅凭 User-Agent 区分。
+
+写入接口增加按浏览器身份和来源 IP 分组的分钟级限流，计数存入 Blob：每个身份每分钟最多 60 次投票、6 次文字写入、4 次图片上传；每个 IP 的对应上限为 180、30、16 次，名字保存上限为每个 IP 每分钟 30 次。使用 EdgeOne 提供的 `EO-Connecting-IP`，只持久化 IP 的摘要；平台未提供该头部时使用共享兜底桶。超限返回 429 和 Retry-After，不增加正常访问者的登录或验证码操作。计数记录分批清理。Blob 不提供事务锁，完全并发的请求可能小幅超出窗口上限；此限制用于抑制普通刷写，不替代平台 WAF 或 DDoS 防护。
+
+图片由浏览器 Web Worker 缩放至最长边 1280 像素、编码为高压缩 WebP，最大 700 KiB，再通过受保护 API 写入 Blob。远程图片由浏览器下载后走相同转换流程；来源不允许跨域读取时需保存文件后上传。视频仅保存 HTTPS URL。Blob 图片通过同源受保护 API 读取。
+
+每次创建、编辑、投票、评论和标记实现分别写入独立 Blob 事件，读取使用 strong 模式。每个浏览器身份对一个任务只有一票，可以切换或取消。实现事件记录当时的完整内容、投票与评论快照，后续操作被拒绝，汇总也忽略冻结后的变动；同时发生的实现事件按事件键确定顺序。所有已获分享权限的访问者都可编辑和标记实现，不另设管理员角色。界面编辑带版本校验；Blob 不提供事务式 compare-and-swap，完全同时提交的编辑采用事件顺序确定最终内容。
+
+`npm run dev` 会输出本地可访问分享链接。本地数据保存在 `tmp/ideas/local-store/`，使用同一条分享口令；不连接线上 Blob。线上 Git 部署使用同一套页面与服务逻辑，不使用本地文件适配器。Makers Git 导入和直接上传包均包含投票 API。
+
+移除时删除 `ideas/`、`resources/ideas/`、`public/ideas/` 与 `cloud-functions/api/ideas/`，移除中间件中的投票分支、Vite 中的入口/开发插件/图片 Worker 命名、`ideas:share` 命令、构建检查与导出打包中的投票入口。需要清除数据时在控制台删除独立的 `playground-ideas` Blob 命名空间；不会涉及手机配对数据。

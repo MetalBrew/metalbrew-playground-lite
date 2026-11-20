@@ -17,7 +17,8 @@
     "prepare:python": "node resources/python-runtime.mjs",
     "predev": "npm run prepare:python",
     "prebuild": "npm run prepare:python",
-    "postinstall": "npm run prepare:python"
+    "postinstall": "npm run prepare:python",
+    "ideas:share": "node resources/ideas/share.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.4",

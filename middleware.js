@@ -1,3 +1,4 @@
+import { ideasGate, isIdeasPath, privateHeaders, hasShareAccess, botRequest } from './resources/ideas/access.mjs';
 import { authorized, json, login, loginPage } from './resources/edgeone/access.mjs';
 
 export async function middleware({ request, next, env }) {
@@ -5,6 +6,15 @@ export async function middleware({ request, next, env }) {
   if (url.protocol !== 'https:') {
     url.protocol = 'https:';
     return Response.redirect(url, 308);
+  }
+  const sharedBootstrap = /^\/assets\/modulepreload-polyfill-[\w-]+\.js$/.test(url.pathname) && !botRequest(request) && await hasShareAccess(request);
+  if (isIdeasPath(url.pathname) || sharedBootstrap) {
+    const denied = await ideasGate(request, env);
+    if (denied) return denied;
+    const response = await next();
+    const headers = new Headers(response.headers);
+    for (const [key, value] of Object.entries(privateHeaders)) headers.set(key, value);
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   }
   if (env?.PLAYGROUND_PASSWORD && url.pathname === '/__access' && request.method === 'POST') return login(request, env);
   if (!await authorized(request, env)) {
