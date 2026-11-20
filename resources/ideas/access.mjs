@@ -1,5 +1,4 @@
 import share from './share.json' with { type: 'json' };
-import { shareOrigin } from './share-origin.mjs';
 
 const encoder = new TextEncoder();
 const accessCookie = 'mbpg-ideas-share';
@@ -30,9 +29,7 @@ function makeCookie(key, value, request) {
   return `${key}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${sessionLifetime}${secure}`;
 }
 export function shareLink(request) {
-  const current = publicURL(request);
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(current.hostname);
-  const url = new URL('/ideas/', local ? current : shareOrigin);
+  const url = new URL('/ideas/', publicURL(request));
   url.searchParams.set('share', cookie(request, accessCookie));
   return url.href;
 }

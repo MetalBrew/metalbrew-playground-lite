@@ -157,7 +157,7 @@ Blob 复用项目已有原生能力，SDK 自动创建 `playground-ideas` 命名
 
 图片由浏览器 Web Worker 缩放至最长边 1280 像素、编码为高压缩 WebP，最大 700 KiB，再通过受保护 API 写入 Blob。远程图片由浏览器下载后走相同转换流程；来源不允许跨域读取时需保存文件后上传。视频仅保存 HTTPS URL。Blob 图片通过同源受保护 API 读取。
 
-顶部可复制完整分享链接，服务端从已验证的分享 Cookie 生成地址，不需要重新输入口令。线上复制链接和 `npm run ideas:share` 默认使用 `https://playground.metalbrew.ai`，分享口令保持不变；本地回环地址仍复制本地链接，命令也可显式传入其他 origin。默认域名统一在 `resources/ideas/share-origin.mjs` 配置。任务详情包含场景、实现内容、模型与素材、交互逻辑、完成步骤与条件，编辑器也支持这些字段。生成封面使用 `imageKind: generated`，卡片和详情均显示“生成图片，仅作参考”。
+顶部可复制完整分享链接，服务端从已验证的分享 Cookie 和当前访问域名生成地址，不需要重新输入口令，代码不固定分享域名。`npm run ideas:share` 输出相对链接；传入 origin（例如 `npm run ideas:share -- https://playground.metalbrew.ai`）时输出完整链接。任务详情包含场景、实现内容、模型与素材、交互逻辑、完成步骤与条件，编辑器也支持这些字段。生成封面使用 `imageKind: generated`，卡片和详情均显示“生成图片，仅作参考”。
 
 评论通过“回复”按钮追加 @名字并关联原评论 ID。收件箱按内部用户编号汇总评论回复及自己创建任务的讨论，排除本人发言并去重；已读记录作为独立 Blob 回执持久化，不向前端暴露身份 Cookie 或内部用户编号。页面在可见时每分钟更新收件箱，最多显示最近 200 条。
 
