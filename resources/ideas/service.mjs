@@ -141,6 +141,6 @@ export async function ideasRequest({ request, env }, storeFactory = defaultStore
     return responseJSON({ task: visibleTask(task, session.id, true) }, type === 'create' || type === 'comment' ? 201 : 200);
   } catch (error) {
     if (!error.status) console.error('Ideas storage:', error.message);
-    return responseJSON({ error: error.status ? error.message : '暂时无法读取或保存，请稍后重试' }, error.status || 503, error.retryAfter ? { 'Retry-After': String(error.retryAfter) } : {});
+    return responseJSON({ error: error.status ? error.message : '暂时无法读取或保存，请稍后重试', ...(!error.status ? { code: error.code || error.name || 'SERVICE_UNAVAILABLE' } : {}) }, error.status || 503, error.retryAfter ? { 'Retry-After': String(error.retryAfter) } : {});
   }
 }
