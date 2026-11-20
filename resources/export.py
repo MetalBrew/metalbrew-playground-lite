@@ -819,7 +819,7 @@ def main():
     factories = {
         "shared_position": position_scene,
         "A02_visual_servo": visual_servo_scene,
-        "C05_ruler": lambda: visual_servo_scene(ruler=True),
+        "D05_ruler": lambda: visual_servo_scene(ruler=True),
         "A01_basic": lambda: BasicOperationScene(grippers=True),
         "A01_basic_hand": lambda: BasicOperationScene(grippers=False),
         "A03_parcel": lambda: parcel.ParcelScene(seed=7),

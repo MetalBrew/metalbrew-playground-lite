@@ -323,9 +323,10 @@ const p = new Vector3(), q = new Quaternion(), unit = new Vector3(1, 1, 1);
 const downloads = new Downloads((file) => self.postMessage({ type: 'download', id: token, ...file }));
 const progress = (step, status, id = token) => { if (id === token) self.postMessage({ type: 'progress', id, step, status }); };
 
-async function initialize(id) {
-  engineReady = initMujoco(downloads).then((engine) => { self.mj = engine; });
-  solverReady = initQP(downloads).then((solver) => { qp = solver; return solver; });
+async function initialize(id, poseIK = true) {
+  engineReady ??= initMujoco(downloads).then((engine) => { self.mj = engine; });
+  solverReady ??= initQP(downloads).then((solver) => { qp = solver; return solver; });
+  if (!poseIK) { await Promise.all([engineReady, solverReady]); return; }
   const sessionTask = (async () => {
     await downloads.load(['ort', 'ort-module', 'physics/locus.onnx']);
     progress('ik', 'active', id);
@@ -697,20 +698,24 @@ export async function handlePhysicsMessage({ data: message }) {
   if (!running || current.paused) snapshot(current, token);
 }
 
-export async function createApplicationBackend(name, id) {
+export async function createApplicationBackend(name, id, { poseIK = true } = {}) {
   token = id;
-  initialization ??= initialize(id);
-  await Promise.all([initialization, downloads.load([`scenes/${name}/physics.mjb`, `scenes/${name}/physics.json`])]);
+  const ready = poseIK ? (initialization ??= initialize(id)) : initialize(id, false);
+  await Promise.all([ready, downloads.load([`scenes/${name}/physics.mjb`, `scenes/${name}/physics.json`])]);
   const runtime = await prepare(name, id);
-  ik.model.body_pos.set(runtime.meta.ik_body_pos.flat());
-  ik.meta = { ...metadata.locus, home: runtime.meta.ik_home };
-  progress('simulation', 'done', id); progress('ik', 'done', id);
+  if (poseIK) {
+    ik.model.body_pos.set(runtime.meta.ik_body_pos.flat());
+    ik.meta = { ...metadata.locus, home: runtime.meta.ik_home };
+    progress('ik', 'done', id);
+  }
+  progress('simulation', 'done', id);
   return {
     runtime, mj: self.mj, qp,
     step() { step(runtime); },
     reset() { reset(runtime); },
     snapshot(id) { snapshot(runtime, id); },
     async solve(targets, joints, backend = 'Locus', { precision = false } = {}) {
+      if (!poseIK) throw new Error('当前环境未加载逆运动学工具');
       if (!['Locus', 'DAQP'].includes(backend)) throw new Error('逆运动学求解器应为 Locus 或 DAQP');
       return Array.from(backend === 'DAQP' ? ik.solveDaqp(targets, joints, precision) : await ik.solve(targets, joints));
     },

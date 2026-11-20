@@ -185,7 +185,7 @@ export function createUI(actions) {
     const step = loadingSteps.find((entry) => entry.id === id);
     if (!step) return;
     if (id === 'ready' && !scenePrepared && status === 'done') return;
-    step.value = status === 'done' && (id !== 'ready' || scenePrepared) ? 1 : step.value;
+    step.value = typeof status === 'number' ? Math.min(1, Math.max(0, status)) : status === 'done' && (id !== 'ready' || scenePrepared) ? 1 : step.value;
     scheduleProgress();
   }
   function resource(file) {
@@ -377,19 +377,20 @@ export function createUI(actions) {
     });
   }
   function renderEnvironment(entry) {
-    const signature = JSON.stringify([entry.notebook, entry.engines]);
+    const signature = JSON.stringify([entry.notebook || entry.studio, entry.engines]);
     if (signature === environmentSignature) return;
     environmentSignature = signature;
     environmentEntry = entry;
     simulationSample = null; simulationRate = null;
     animateLayout([environmentPanels], () => {
-      simulationPanel.hidden = entry.notebook?.mode === 'python';
-      notebookPanel.hidden = !entry.notebook;
+      simulationPanel.hidden = (entry.notebook || entry.studio)?.mode === 'python';
+      notebookPanel.hidden = !(entry.notebook || entry.studio);
+      notebookPanel.querySelector('.configuration-title>span:last-child').textContent = entry.studio ? 'Studio' : 'Notebook';
       configurationItems(simulationPanel, [
         ['MuJoCo', project.dependencies['@mujoco/mujoco'], 'https://mujoco.org/'],
         ...(entry.engines?.includes('Jolt') ? [['Jolt', project.dependencies['jolt-physics'], 'https://jrouwe.github.io/JoltPhysics/']] : []),
       ]);
-      const versions = environmentVersions(entry.notebook);
+      const versions = environmentVersions(entry.notebook || entry.studio);
       notebookPanel.querySelector('[data-package-count]').textContent = Math.max(0, versions.length - 2);
       configurationItems(notebookPanel, versions);
     });
@@ -635,8 +636,10 @@ export function createUI(actions) {
   }
   function prepareSceneLayout(id) {
     document.body.classList.toggle('is-notebook', !!sceneEntry(id)?.notebook);
+    document.body.classList.toggle('is-studio', !!sceneEntry(id)?.studio);
+    document.body.classList.toggle('is-authoring', !!(sceneEntry(id)?.notebook || sceneEntry(id)?.studio));
     document.body.classList.toggle('is-computation', sceneEntry(id)?.notebook?.mode === 'python');
-    const notebook = !!sceneEntry(id)?.notebook;
+    const notebook = !!(sceneEntry(id)?.notebook || sceneEntry(id)?.studio);
     if (notebook !== sidebarNotebook) sidebar.reset();
     sidebarNotebook = notebook;
     renderEnvironment(sceneEntry(id));
@@ -646,15 +649,15 @@ export function createUI(actions) {
     const generation = ++selection;
     root.querySelectorAll('[data-scene]').forEach((el) => { const selected = el.dataset.scene === id; el.classList.toggle('active', selected); if (selected) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current'); });
     const scene = scenarios.find((s) => s.id === id);
-    const notebook = sceneEntry(id)?.notebook;
+    const notebook = sceneEntry(id)?.notebook || sceneEntry(id)?.studio;
     const page = scene || notebook ? await loadScene(id) : null;
     return (mount) => {
       if (generation !== selection) return;
       changeScenePanel(() => {
         sceneCleanups.splice(0).forEach((release) => release());
         prepareSceneLayout(id);
-        interaction.classList.remove('notebook-intro');
-        detail.classList.remove('notebook-window', 'is-running');
+        interaction.classList.remove('notebook-intro', 'studio-intro');
+        detail.classList.remove('notebook-window', 'is-running', 'studio-window', 'is-agent', 'has-conversation', 'is-history');
         definition = page;
         sceneState.innerHTML = '';
         rightPanels.classList.toggle('is-full-version', !scene && !notebook);
@@ -775,5 +778,5 @@ export function createUI(actions) {
     definition?.observe?.(status, { root, detail, state });
     observeSimulation(status);
   }
-  return { notebookPanels() { return { interaction, detail, ui: { toast, progress, configureSimulation, observeSimulation } }; }, select, prepareSceneLayout, configureSimulation, observeSimulation, observe, setReady, toast, state, loading, progress, resource, showLoading, finishLoading, loaded, error, beginDemo, prepareDemo, demoProgress, expandDemo, endDemo, demoPending, get demoIntro() { return definition.demoIntro; }, get method() { return current.teleop === false ? null : method; }, setMethod(value) { method = value; renderInteraction(); }, setGrippers(value) { grippers = value; }, focusInteraction() { rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, enterXR(device) { xrSession = device; method = 'vr'; renderInteraction(); rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, xrStatus(update) { if (Object.entries(update).every(([key, value]) => xrSession[key] === value)) return; Object.assign(xrSession, update); renderXRStatus(); } };
+  return { authoringPanels() { return { interaction, detail, ui: { toast, progress, configureSimulation, observeSimulation, animateLayout } }; }, select, prepareSceneLayout, configureSimulation, observeSimulation, observe, setReady, toast, state, loading, progress, resource, showLoading, finishLoading, loaded, error, beginDemo, prepareDemo, demoProgress, expandDemo, endDemo, demoPending, get demoIntro() { return definition.demoIntro; }, get method() { return current.teleop === false ? null : method; }, setMethod(value) { method = value; renderInteraction(); }, setGrippers(value) { grippers = value; }, focusInteraction() { rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, enterXR(device) { xrSession = device; method = 'vr'; renderInteraction(); rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, xrStatus(update) { if (Object.entries(update).every(([key, value]) => xrSession[key] === value)) return; Object.assign(xrSession, update); renderXRStatus(); } };
 }

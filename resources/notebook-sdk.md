@@ -194,8 +194,9 @@ Notebook 面向机器人使用者和 SDK 开发者。正文讲清任务意义、
 | --- | --- |
 | A 应用场景 | A01_basic、A02_visual_servo、A03_parcel、A04_popcorn、A05_engraving、A06_tangram |
 | B 基本仿真 | B01_joint_position_read、B02_joint_position_control、B03_joint_velocity_control、B04_joint_torque_control、B05_joint_feedback、B06_qp_trajectory、B07_gravity_compensation、B08_joint_impedance、B09_joint_admittance、B10_cartesian_impedance、B11_cartesian_admittance |
-| C 运动性能分析 | C01_vibration、C02_ik_analysis、C03_workspace、C04_joint_range、C05_ruler |
-| D 系统辨识 | D01_friction、D02_arm_com、D03_waist_com |
+| C 创意工坊 | C01_motion_generation（Studio） |
+| D 运动性能分析 | D01_vibration、D02_ik_analysis、D03_workspace、D04_joint_range、D05_ruler |
+| E 系统辨识 | E01_friction、E02_arm_com、E03_waist_com |
 
 共享环境/视觉资源不是例程，使用 `shared_position/shared_dual_arm/shared_semi_lv1/shared_lift`，不占教学编号。A01 的灵巧手变体使用 `A01_basic_hand`。机器人型号 `semi-lv1/dual-arm-lv1`、物理对象名与业务字段不因例程重命名而改变。
 
@@ -203,7 +204,7 @@ Notebook 面向机器人使用者和 SDK 开发者。正文讲清任务意义、
 
 ## 10. 资源与生命周期规范
 
-公共源代码、解释器、计算库、物理资源、机器人模型按真实身份复用，场景仅维护自己的增量。运行时不从 CDN 或仓库外路径加载代码/模型。资源准备、缓存、加载清单、进度、黑场/模糊过渡、面板和物理执行必须复用公共实现，不为 Notebook 或新分组另建第二套。
+公共源代码、解释器、计算库、物理资源、机器人模型按真实身份复用，场景仅维护自己的增量。运行时不从 CDN 或仓库外路径加载代码/模型。Studio 用户显式配置的模型 API 是外部推理服务，不作为代码或模型资源来源。资源准备、缓存、加载清单、进度、黑场/模糊过渡、面板和物理执行必须复用公共实现，不为 Notebook 或新分组另建第二套。
 
 A04 爆米花颗粒只由 Jolt 模拟，导出时删除 MuJoCo 中对应的刚体、关节和几何。`render_bodies/render_initial` 保留渲染模型及旧演示的姿态布局，Jolt 写入颗粒显示槽；物理关节数组仅保留真实 MuJoCo 状态。`recording_nq/recording_qpos` 供演示整合工具迁移旧录制的关节数组，不能为显示兼容重新加入颗粒自由度。
 
@@ -229,3 +230,35 @@ uv run --project ../metalbrew_os_beta --no-sync ty check --extra-search-path src
 ```
 
 调整模块、ID 或公共接口时同步 Notebook 调用、源码加载器、资源清单、导出工具、文档、类型与录制兼容校验。检查真实 Python 语法、模块可加载和代表性调用，不通过放宽类型规则、伪造反馈、吞掉异常或保留两套旧接口掩盖迁移遗漏。构建和按需验证遵循仓库约定，临时产物放 `tmp/`。
+
+## 12. Studio 动作生成
+
+Studio 是与遥操、Notebook 并列的交互形式，catalog 使用 `studio` 环境声明。`src/studio/` 负责会话、API、Agent 工具、动作编译与播放器；`src/scenes/C01_motion_generation/` 提供场景介绍、机器人使用资料、完整工作流和标准源码。公共 Pyodide 加载、Worker 生命周期与 Python 编辑器放在 `src/python/`，由 Notebook 和 Studio 共用；加载、缓存、过渡、侧栏、主题与位置物理执行继续使用现有公共实现。Studio 不加载未使用的末端 IK 资源。
+
+E01 使用固定基座的完整 Semi-LV1，共 19 个转动关节。机器人结构、名称顺序、轴、父子变换、零位与限位来自 `resources/studio/model.py` 导出的同一物理模型；`robot.md` 解释方向与驱动关系，完整示例必须实际通过验证。新增关节、模型或接口时同步资料、范例、资源、验证器和格式版本。首版面向非接触的上半身表达动作。
+
+除呼吸与问候外，五个 Demo 来源于 OS 的 `playground/motion_generation`：`sway.py`、`waist_circle.py` 保留周期包络、双臂跟随和头部稳定算法；`walk_to_sprint.py` 保留变频与左右臂反相摆动，将 36 秒轨迹放慢至 59.4 秒并加入起止包络，不包含原生角动量优化；`stand_up.py` 将原撑地起身适配为支座上的低幅上半身回正，不提供手部接触支撑或 IK；`joint_limits.py` 使用原 NPZ 的安全扫描边界缩至 85%，按 Studio 速度与加速度限制逐关节扫描。Demo 均由可读 Python 重新编译并通过同一浏览器物理验证，不直接播放原 NPZ，也不放宽验证门槛。`--prepare` 在完整评估通过后输出 `public/scenes/C01_motion_generation/examples.json`，包含对应源码、编译后的 NPZ 与真实验证报告，并绑定物理资源哈希。浏览器将其作为“内置动作”加载步骤读取；源码或物理资源变化时回退到同一编译验证流程，并报告实际进度，避免每次刷新重复执行全部示例仿真。修改示例、编译器、验证器或模型后必须重新运行该准备命令并提交资产。
+
+生成脚本定义 `generate(robot, fps=100)`，返回 `joint_pos`（T×19、rad）及可选布尔 `loop`。NumPy 和 `studio_motion.keyframes/smoothstep` 负责确定性轨迹计算，可信编译器负责 NPZ 打包。NPZ 包含 `joint_pos`、`joint_names`、`fps`、`loop`、`robot`、`source`；不让模型输出二进制、Base64 或逐帧数据。播放经公共限速与碰撞 QP、位置等式约束和 MuJoCo 步进执行，不通过改渲染骨骼或直接设置 qpos 播放。
+
+Harness 仅提供 `list_files/read_file/write_file/copy_file/run_python/deliver_motion` 六个工具。工作流要求先理解机器人资料并阅读标准源码，再编写、运行、修正和交付。每轮只有 `/work/*.py` 可写，资料及已有动作只读；临时文件和验证缓存在回合结束或取消时清空。一轮最多交付一个动作，交付必须绑定当前源码的完整有效验证。更新校验最新动作 ID 与版本，原子替换 Python、NPZ、元数据和报告；示例只能复制为新动作。
+
+`run_python` 返回 `passed/errors/warnings/metrics/checks`。错误包括 Python 行号/异常、关节限位、速度/加速度、首尾连续性、参考轨迹与实际仿真碰撞对/时间/间距，以及位置跟踪误差。参考碰撞检查独立于运行时避碰，不能用运行时修正掩盖错误轨迹。未执行的阶段标记 `skipped`，不声称通过。数值与仿真通过不等于保证表达风格，Harness 调整后需用真实自然语言端到端生成并观察播放。
+
+页面刷新前动作、会话和源码草稿留在内存，切换场景保留这些内容并释放 Worker。API Base URL、Key 与模型保存在浏览器本地，请求由浏览器直连 OpenAI 兼容的 `/models` 和 `/chat/completions`，服务需支持工具调用及浏览器跨域请求。API Key 不进入 Python 环境、Agent 文件、提示词、动作包或仓库默认配置。源码在独立 Worker 内执行且支持超时终止，不宣称是面对恶意 Python 的安全沙箱。
+
+右侧栏依次为场景介绍、动作列表、工作面板。新交付动作从列表顶部插入，更新动作保留当前位置。动作列表直接使用例程的 `catalog-item/catalog-items` 字号、内边距、间距和状态动画，导入位于标题右侧，“新动作”位于第一项，后续动作列表限高约五行，滚动区域延伸到面板底边，局部到达边界后向右侧栏传递滚动。页面首次进入即显示空白生成面板；点击动作打开详情，“新动作”仅返回当前生成会话。“+ 新会话”仅在已有对话内容时出现，并负责创建独立空白会话。API 与会话历史替换生成面板，返回保留会话；首条消息才将会话加入历史。运行中保留禁用的输入框，发送按钮改为停止图标，禁止切换或新建会话，仍可查看动作并返回原会话。源码编辑与折叠复用 Notebook，折叠按钮仅显示图标；手动编译失败保留已交付版本与草稿，过期草稿在重新打开当前动作时清除。用户界面不提供复制动作或复制源码入口，复制能力仅保留在 Agent 工具中。
+
+API 页按内容决定高度，历史页保持固定高度，超长列表内部滚动。Agent 新会话与已有会话分别固定为 390px 和 450px，开始会话后经公共 `animateLayout` 平滑切换，不随内容或视口高度伸缩。顶部导航与底部胶囊输入区固定，中间记录内部滚动并使用与例程列表一致的渐变遮罩；发送后立即显示“正在思考”总状态；执行期间不同工具按顺序展开堆叠，连续同类调用合并，超过一次显示带数量的胶囊。当前工具文字逐字波浪起伏，左侧显示旋转加载图标，完成后恢复工具图标；整轮结束自动折叠，新增记录、计数和执行阶段变化使用公共动画节奏，切换页面与开始对话均有退出/进入过渡。API 获取与测试状态使用测试按钮旁的加载图标和绿色勾，不显示获取数量。
+
+动作 ZIP 包含 `metadata.json/motion.py/motion.npz`，批量包按动作目录组织，不包含 API 配置或会话。导入只接受完整动作包，以当前环境重跑源码、验证，并与 NPZ 逐值核对，整批检查后才加入动作列表；导入为独立新动作。直接导入单个 NPZ 无法保留可编辑生成链路，不予支持。
+
+离线模型导出与真实浏览器评估：
+
+```bash
+uv run --project ../metalbrew_os_beta --no-sync python resources/native.py resources.studio.model
+node resources/studio/evaluate.mjs --prepare
+node resources/studio/evaluate.mjs tmp/studio/api.json
+```
+
+不提供 API 配置时只验证编译、诊断、包往返、版本保护与取消恢复；提供本地 JSON（`baseUrl/apiKey/model`）后使用产品同一 Harness、Worker 和物理链路运行真实生成、修改与新建动作。结果与源码/NPZ 保存到 `tmp/studio/evaluation/`；配置文件放在 `tmp/` 并限制权限，不提交凭据。评估仅在用户明确要求测试时执行。

@@ -27,7 +27,7 @@ export function notebookResources(environment) {
   })]));
   return {
     ...(environment.mode === 'python' ? {} : { simulation: ['mujoco', environment.model, environment.metadata, 'physics/daqp.mjs', 'physics/daqp.wasm'] }),
-    ...(environment.mode === 'kinematic' ? { ik: runtimeResources.filter((key) => key !== 'mujoco') } : {}),
+    ...(environment.mode === 'kinematic' && environment.poseIK !== false ? { ik: runtimeResources.filter((key) => key !== 'mujoco') } : {}),
     python: python.filter((key) => !key.endsWith('.whl')),
     ...groups,
   };

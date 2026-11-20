@@ -1,3 +1,4 @@
+import Magic from '@icon-park/svg/es/icons/Magic';
 import Setting from '@icon-park/svg/es/icons/Setting';
 import Experiment from '@icon-park/svg/es/icons/Experiment';
 import GameHandle from '@icon-park/svg/es/icons/GameHandle';
@@ -7,7 +8,7 @@ import Lightning from '@icon-park/svg/es/icons/Lightning';
 import Caution from '@icon-park/svg/es/icons/Caution';
 import mujoco from './mujoco.svg?raw';
 
-const glyphs = { particles: Cube, position: Setting, torque: Lightning, notebook: Experiment, teleop: GameHandle, caution: Caution, close: Close };
+const glyphs = { studio: Magic, particles: Cube, position: Setting, torque: Lightning, notebook: Experiment, teleop: GameHandle, caution: Caution, close: Close };
 let iconId = 0;
 function filledIcon(name, size, badge) {
   const id = `feature-icon-${++iconId}`;
@@ -20,18 +21,20 @@ export const featureIcon = (name, size = 20, badge = false) => name === 'simulat
   : `<span class="icon" aria-hidden="true">${filledIcon(name, size, badge)}</span>`;
 
 export function sceneFeatures(entry) {
-  const mode = entry.notebook?.mode;
+  const mode = (entry.notebook || entry.studio)?.mode;
   const simulation = mode !== 'python';
-  const teleop = !entry.notebook && entry.teleop !== false;
-  return [
+  const teleop = !entry.notebook && !entry.studio && entry.teleop !== false;
+  const features = [
     { kind: 'simulation', label: 'MuJoCo 仿真', description: simulation ? '通过 MuJoCo WASM 完成场景中物体的高级物理模拟，包括接触、碰撞与关节约束。' : '当前场景不加载 MuJoCo 仿真环境。', supported: simulation },
     ...(simulation ? [
       ...(entry.engines?.includes('Jolt') ? [{ kind: 'particles', label: 'Jolt 物理引擎', description: '通过 Jolt 刚体物理库完成场景中的粒子模拟，处理大量颗粒之间的接触与碰撞。', supported: true }] : []),
       { kind: mode === 'dynamics' ? 'torque' : 'position', label: mode === 'dynamics' ? '力矩控制' : '位置控制', description: mode === 'dynamics' ? '通过 MIT 控制接口控制机器人关节，由 MuJoCo 执行完整的动力学仿真。' : '通过关节位置与末端位姿直接控制机器人，关注运动学模拟，并简化动力学模型。', supported: true },
     ] : []),
     { kind: 'teleop', label: '遥操', description: teleop ? '可以通过键鼠、头显或手机，对例程中的机器人进行遥操控制，直观体验末端运动与物体交互。' : '当前例程不支持遥操控制。', supported: teleop },
+    ...(entry.studio ? [{ kind: 'studio', label: 'Studio', description: '通过自然语言与 AI 协作，编写 Python、生成动作并在仿真中验证。', supported: true }] : []),
     { kind: 'notebook', label: 'Notebook', description: entry.notebook ? '提供基于 Pyodide 的内建 Notebook，通过显式 Python 代码运行例程逻辑。可以直接编辑和运行代码，观察机器人或计算结果的变化。' : '当前例程不支持 Notebook。', supported: !!entry.notebook },
   ];
+  return entry.studio ? features.filter((item) => item.supported) : features;
 }
 
 export function featureTags(entry, compact = false) {

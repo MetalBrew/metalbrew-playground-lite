@@ -1,0 +1,86 @@
+import { createStudioRuntime } from '../../src/studio/runtime.js';
+import { createHarness } from '../../src/studio/harness.js';
+import { commitMotion, studioState as state } from '../../src/studio/store.js';
+import { sceneEntry, loadScene } from '../../src/scenes/index.js';
+
+export async function evaluate(config, notify = () => {}) {
+  const entry = sceneEntry('C01_motion_generation'), page = await loadScene(entry.id);
+  let loads = 0;
+  const runtime = createStudioRuntime(entry.studio, 1, { message(data) { if (data.type === 'loaded') loads++; }, error(error) { notify({ error: error.message }); } });
+  const results = [], sessions = [];
+  function check(name, passed, detail = null) {
+    results.push({ name, passed, detail }); notify({ name, passed });
+    if (!passed) throw new Error(`${name}: ${JSON.stringify(detail)}`);
+  }
+  try {
+    const { robot } = await runtime.ready;
+    const compile = (source) => runtime.call('compile', { source });
+    state.actions = []; state.drafts.clear();
+    for (const example of page.examples) {
+      const result = await compile(example.source);
+      check(`demo:${example.id}`, result.report.passed, result.report.errors);
+      const action = commitMotion({ name: example.name, source: example.source, result }); action.readonly = true;
+    }
+    const invalid = [
+      ['syntax', 'def generate(:', 'python_syntax'],
+      ['interface', 'x = 1', 'interface'],
+      ['runtime', 'def generate(robot, fps=100):\n    return missing_name', 'python_runtime'],
+      ['shape', 'def generate(robot, fps=100):\n    return {"joint_pos": [[0]*18]*2}', 'shape'],
+      ['limit', 'def generate(robot, fps=100):\n    return {"joint_pos": [[100.0]*19]*2}', 'joint_limit'],
+      ['collision', `import numpy as np\nfrom studio_motion import keyframes\ndef generate(robot, fps=100):\n    home = np.array(robot['home'], dtype=float)\n    pose = home.copy()\n    pose[robot['joint_names'].index('right_shoulder_roll_joint')] = 1.5\n    return {'joint_pos': keyframes([0, 3, 6], [home, pose, home], fps)}`, 'collision'],
+      ['acceleration', `import numpy as np\ndef generate(robot, fps=100):\n    q = np.tile(np.array(robot['home'], dtype=float), (101, 1))\n    q[50, 0] += 0.5\n    return {'joint_pos': q}`, 'acceleration'],
+    ];
+    for (const [name, source, code] of invalid) {
+      const result = await compile(source);
+      check(`diagnostic:${name}`, !result.report.passed && result.report.errors.some((e) => e.code === code), result.report);
+    }
+    const original = state.actions[0];
+    const archive = await runtime.call('export', [{ id: original.id, metadata: original.metadata, source: original.source, npz: Array.from(original.npz) }]);
+    const imported = await runtime.call('import', archive);
+    check('package:source-and-trajectory-roundtrip', imported.length === 1 && imported[0].source === original.source && imported[0].report.passed && imported[0].positions.every((q, i) => q === original.positions[i]));
+    const tampered = original.source.replace('def generate(', 'def renamed_generate(');
+    const altered = await runtime.call('export', [{ id: original.id, metadata: original.metadata, source: tampered, npz: Array.from(original.npz) }]);
+    let mismatchRejected = false;
+    try { await runtime.call('import', altered); } catch { mismatchRejected = true; }
+    check('package:source-mismatch-rejected', mismatchRejected);
+    const demo = state.actions[1];
+    let readonlyRejected = false;
+    try { commitMotion({ name: demo.metadata.name, source: demo.source, result: { ...demo }, actionId: demo.id, baseVersion: 1 }); } catch { readonlyRejected = true; }
+    check('delivery:readonly-demo', readonlyRejected);
+    const editable = commitMotion({ name: '手动副本', source: original.source, result: original });
+    let conflictRejected = false;
+    try { commitMotion({ name: editable.metadata.name, source: editable.source, result: editable, actionId: editable.id, baseVersion: 0 }); } catch { conflictRejected = true; }
+    check('delivery:version-conflict', conflictRejected && editable.metadata.version === 1);
+    const beforeLoads = loads;
+    const hanging = compile('while True:\n    pass').then(() => false, (error) => error.name === 'AbortError');
+    setTimeout(() => runtime.cancel(), 120);
+    check('cancel:reject-pending', await hanging);
+    for (let i = 0; i < 200 && loads === beforeLoads; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+    check('cancel:worker-recovered', loads > beforeLoads);
+    check('cancel:compile-after-recovery', (await compile(original.source)).report.passed);
+    if (config) {
+      const harness = createHarness({ robot, skill: page.skill, robotGuide: page.robotGuide, examples: page.examples, actions: () => state.actions, compile, deliver: commitMotion });
+      const session = { messages: [], events: [] }; sessions.push(session);
+      const prompts = [
+        '生成一个 8 秒的自然迎宾动作：右手向前抬起，挥手两次，并轻轻点一次头，最后自然收回。命名「迎宾招手」。',
+        '更新刚才的「迎宾招手」为 10 秒，挥手幅度减小至三分之二并减慢，取消点头。替换同一动作。',
+        '另建一个 6 秒的「礼貌鞠躬」动作，双臂安静保持，躯干缓慢前倾并略微低头，停顿后自然回正。',
+      ];
+      for (const [i, prompt] of prompts.entries()) {
+        session.messages.push({ role: 'user', content: prompt });
+        const abort = new AbortController(), timer = setTimeout(() => { abort.abort(); runtime.cancel(); }, 240000);
+        try {
+          const result = await harness.run({ config, session, signal: abort.signal, event(event) { if (event.type !== 'text') { session.events.push(event); notify({ turn: i + 1, type: event.type, name: event.name, state: event.state }); } } });
+          check(`agent:turn-${i + 1}`, result.delivered);
+        } finally { clearTimeout(timer); }
+      }
+      const wave = state.actions.find((a) => a.metadata.name === '迎宾招手'), bow = state.actions.find((a) => a.metadata.name === '礼貌鞠躬');
+      check('agent:updates-original', wave?.metadata.version === 2 && wave.report.metrics.duration === 10);
+      check('agent:creates-independent-motion', bow?.metadata.version === 1 && bow.report.passed);
+      const head = robot.joint_names.indexOf('head_pitch_joint');
+      check('agent:removed-nod', wave.positions.every((q, i) => i % 19 !== head || Math.abs(q - robot.home[head]) < 1e-8));
+    }
+    return { passed: true, results, sessions, actions: state.actions.map((a) => ({ metadata: a.metadata, source: a.source, npz: Array.from(a.npz), report: a.report })) };
+  } catch (error) { return { passed: false, error: config?.apiKey ? error.message.replaceAll(config.apiKey, '[key]') : error.message, results, sessions }; }
+  finally { runtime.dispose(); }
+}

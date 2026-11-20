@@ -1,5 +1,6 @@
 import { createStage, loadModel } from '../src/scene.js';
 import { Downloads, scenes } from '../src/runtime.js';
+import { sceneEntry } from '../src/scenes/index.js';
 
 const stage = createStage(document.querySelector('canvas'));
 const downloads = new Downloads(() => {});
@@ -11,7 +12,7 @@ window.captureScene = async (name, theme) => {
   visual?.dispose();
   stage.setCamera(scenes[name].camera);
   const id = ++generation;
-  const physical = name.startsWith('shared_') ? Promise.resolve(null) : new Promise((resolve, reject) => {
+  const physical = name.startsWith('shared_') || sceneEntry(name)?.studio ? Promise.resolve(null) : new Promise((resolve, reject) => {
     worker.onmessage = ({ data }) => {
       if (data.id !== id) return;
       if (data.type === 'loaded') resolve(data);

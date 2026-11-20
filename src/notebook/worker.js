@@ -4,6 +4,7 @@ import { initQP } from '../qp.js';
 import { PhysicsClock } from '../physics-clock.js';
 const pythonSources = import.meta.glob('../python/**/*.py', { query: '?raw', import: 'default', eager: true });
 import { notebookResources } from './environment.js';
+import { loadPython } from '../python/runtime.js';
 import { applicationMetadata, targetForSite } from './model.js';
 
 const downloads = new Downloads((file) => send('download', file));
@@ -242,10 +243,6 @@ async function initialize(message) {
   token = message.id;
   environment = message.environment;
   const resources = notebookResources(environment);
-  const pythonKeys = [resources.python, ...environment.packages.map((name) => resources[name])].flat();
-  const keys = Object.values(resources).flat();
-  const runtimeKeys = resources.python;
-  const packageDownloads = Object.fromEntries(environment.packages.map((name) => [name, downloads.load(resources[name])]));
   const engineTask = environment.mode !== 'dynamics' ? Promise.resolve() : initMujoco(downloads).then((engine) => { mj = engine; });
   const solverTask = environment.mode !== 'dynamics' ? Promise.resolve() : initQP(downloads).then((solver) => { qp = solver; });
   const physicsTask = (async () => {
@@ -295,35 +292,10 @@ async function initialize(message) {
     }
     progress('simulation', 'done');
   })();
-  const fetchOriginal = self.fetch;
-  let stdlib;
-  const pythonTask = (async () => {
-    await downloads.load(runtimeKeys);
-    progress('python', 'active');
-    const loader = runtimeKeys.find((key) => key.endsWith('/pyodide.mjs'));
-    const indexURL = new URL('.', manifest[loader].url).href;
-    const [{ loadPyodide }, { default: createPyodideModule }] = await Promise.all([downloads.module(loader), downloads.module(loader.replace('pyodide.mjs', 'pyodide.asm.mjs'))]);
-    stdlib = URL.createObjectURL(new Blob([downloads.bytes(loader.replace('pyodide.mjs', 'python_stdlib.zip'))]));
-    self.fetch = (input, options) => {
-      const url = typeof input === 'string' ? input : input.url || String(input);
-      const key = pythonKeys.find((key) => new URL(manifest[key].url).pathname === new URL(url, indexURL).pathname);
-      return key && downloads.files.get(key)?.bytes ? Promise.resolve(new Response(downloads.bytes(key), { headers: { 'Content-Type': key.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } })) : fetchOriginal(input, options);
-    };
-    py = await loadPyodide({ indexURL, createPyodideModule, stdLibURL: stdlib, lockFileContents: downloads.json(loader.replace('pyodide.mjs', 'pyodide-lock.json')), packageBaseUrl: indexURL });
-    progress('python', 'done');
-  })();
-  const installs = new Map();
-  for (const name of environment.packages) {
-    const dependency = name === 'numpy' ? pythonTask : installs.get('numpy') || pythonTask;
-    installs.set(name, (async () => {
-      await Promise.all([pythonTask, dependency, packageDownloads[name]]);
-      progress(name, 'active'); await py.loadPackage(name); progress(name, 'done');
-    })());
-  }
-  const tasks = [physicsTask, engineTask, solverTask, pythonTask, ...installs.values(), ...Object.values(packageDownloads)];
+  const pythonTask = loadPython(environment, downloads, progress).then((value) => { py = value; });
+  const tasks = [physicsTask, engineTask, solverTask, pythonTask];
   try { await Promise.all(tasks); }
   catch (error) { downloads.cancel(); await Promise.allSettled(tasks); throw error; }
-  finally { self.fetch = fetchOriginal; if (stdlib) URL.revokeObjectURL(stdlib); }
   py.registerJsModule('_metalbrew', { bridge });
   py.registerJsModule('_metalbrew_playground', { bridge: playgroundBridge, emit: (value) => send('display', { cell, bundle: JSON.parse(value) }) });
   for (const [path, source] of Object.entries(pythonSources)) {
@@ -338,7 +310,7 @@ async function initialize(message) {
   installModules(message.modules);
   await py.runPythonAsync("from metalbrew_playground import notebook as playground_notebook; playground_notebook.install()");
   globals = py.toPy({ __name__: '__main__' });
-  downloads.release(keys);
+  downloads.release(Object.values(resources).flat());
   send('loaded', { meta, python: py.version });
   snapshot();
 }

@@ -211,7 +211,7 @@ const panels = document.querySelector('.right-panels');
 const navigation = document.querySelector('.left-panels');
 function syncViewInsets() {
   const panelStyle = getComputedStyle(panels), navigationStyle = getComputedStyle(navigation);
-  const insets = document.body.classList.contains('is-notebook') ? { left: parseFloat(navigationStyle.left) + parseFloat(navigationStyle.width), right: parseFloat(panelStyle.right) + parseFloat(panelStyle.width) } : null;
+  const insets = document.body.classList.contains('is-authoring') ? { left: parseFloat(navigationStyle.left) + parseFloat(navigationStyle.width), right: parseFloat(panelStyle.right) + parseFloat(panelStyle.width) } : null;
   stage?.setViewInsets(insets);
   sceneView.style.setProperty('--scene-offset-x', `${insets ? (insets.left - insets.right) / 2 : 0}px`);
 }
@@ -346,6 +346,26 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   history.replaceState(null, '', url);
   workerWait?.reject(new DOMException('场景已切换', 'AbortError'));
   workerWait = null;
+  if (entry.studio) {
+    worker?.postMessage({ type: 'stop', id });
+    const resources = notebookResources(entry.studio);
+    const examples = `scenes/${entry.studio.scene}/examples.json`;
+    beginLoading(key, [...Object.entries(resources).map(([id, keys]) => ({ id, label: resourceLabels[id] || id, resources: keys })), { id: 'examples', label: '内置动作', resources: manifest[examples] ? [examples] : [] }]);
+    try {
+      const [module, page] = await Promise.all([import('./studio/index.js'), loadScene(name)]);
+      if (generation !== id) return;
+      const client = module.createStudio({ page, environment: entry.studio, stage, generation, resource: downloadProgress, progress: ui.progress, onError: ui.toast });
+      notebookSession = client;
+      const [nextVisual, , commitPanel] = await Promise.all([prepareVisual(key), client.ready, panel]);
+      if (generation !== id) { client.dispose(); return; }
+      if (!await enterScene(nextVisual, key, () => commitPanel(() => client.mount(ui.authoringPanels())), () => client.attach(nextVisual))) return;
+      pendingVisual = null;
+    } catch (error) {
+      preparing = false; failed = true; discardVisual();
+      if (generation === id) { notebookSession?.dispose(); notebookSession = null; failScene(error); }
+    }
+    return;
+  }
   if (entry.notebook) {
       worker?.postMessage({ type: 'stop', id });
       xr.stop(); phone.stop();
@@ -364,7 +384,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
         const modelTask = key ? prepareVisual(key) : Promise.resolve(null);
         const [nextVisual, , commitPanel] = await Promise.all([modelTask, client.ready, panel, cameraReady]);
         if (generation !== id) { client.dispose(); return; }
-        const mountPanel = () => commitPanel(() => client.mount(ui.notebookPanels()));
+        const mountPanel = () => commitPanel(() => client.mount(ui.authoringPanels()));
         if (!await enterScene(nextVisual, key, mountPanel, () => { if (nextVisual) client.attach(nextVisual); })) return;
         pendingVisual = null;
         client.enableInputs();

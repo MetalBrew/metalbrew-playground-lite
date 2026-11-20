@@ -11,7 +11,7 @@ export function createSidebarResize(root, sidebar) {
 
   function limits() {
     const box = panel.getBoundingClientRect(), catalog = root.querySelector('.catalog').getBoundingClientRect();
-    const minimum = Math.min(defaultWidth, document.body.classList.contains('is-notebook') ? 360 : 280, innerWidth * 0.7);
+    const minimum = Math.min(defaultWidth, document.body.classList.contains('is-authoring') ? 360 : 280, innerWidth * 0.7);
     const maximum = Math.max(minimum, Math.min(760, innerWidth * 0.65, box.right - catalog.right - 120));
     return { minimum, maximum };
   }

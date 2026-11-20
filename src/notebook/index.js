@@ -1,12 +1,5 @@
 import './style.css';
-import '@fontsource-variable/jetbrains-mono';
-import { Compartment, EditorState } from '@codemirror/state';
-import { EditorView, Decoration, lineNumbers, highlightActiveLineGutter, keymap, drawSelection, highlightActiveLine } from '@codemirror/view';
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
-import { syntaxHighlighting, HighlightStyle, bracketMatching, indentOnInput } from '@codemirror/language';
-import { python } from '@codemirror/lang-python';
-import { closeBrackets, closeBracketsKeymap, autocompletion, completionKeymap } from '@codemirror/autocomplete';
-import { tags } from '@lezer/highlight';
+import { createPythonEditor, updateCodeFold } from '../python/editor.js';
 import { Marked } from 'marked';
 import markedKatex from 'marked-katex-extension';
 import 'katex/dist/katex.min.css';
@@ -21,7 +14,6 @@ import { manifest } from '../runtime.js';
 import { sceneIntroduction, resetSceneButton, copyText } from '../ui.js';
 import { featureTags } from '../scene-features.js';
 import { createNotebookFollow } from './follow.js';
-import { currentTheme, observeTheme } from '../theme.js';
 import { createWidgets, renderBundle } from './widgets.js';
 import { sceneCategory, sceneEntry, catalog } from '../scenes/index.js';
 export { createNotebookRuntime } from './runtime.js';
@@ -31,40 +23,6 @@ const marked = new Marked(markedKatex({ throwOnError: false }));
 const sourceText = (source) => Array.isArray(source) ? source.join('') : source;
 const glyph = (symbol, size = 17) => symbol({ theme: 'outline', size, fill: 'currentColor', strokeWidth: 3 }).replace(/<\?xml[^>]*>/g, '');
 const button = (action, text, symbol, cls = '') => `<button type="button" class="${cls}" data-nb="${action}" aria-label="${text}" title="${text}">${glyph(symbol, action === 'run-cell' ? 19 : 17)}<span>${text}</span></button>`;
-const highlight = HighlightStyle.define([
-  { tag: tags.keyword, color: 'var(--code-keyword)' }, { tag: [tags.name, tags.variableName], color: 'var(--code-ink)' },
-  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: 'var(--code-function)' },
-  { tag: [tags.string, tags.special(tags.string)], color: 'var(--code-string)' }, { tag: [tags.number, tags.bool], color: 'var(--code-number)' },
-  { tag: tags.comment, color: 'var(--code-comment)', fontFamily: '"Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif', fontStyle: 'normal' }, { tag: tags.operator, color: 'var(--code-operator)' },
-  { tag: tags.className, color: 'var(--code-class)' }, { tag: tags.punctuation, color: 'var(--code-punctuation)' },
-]);
-const editorAppearance = {
-  '&': { backgroundColor: 'transparent', color: 'var(--code-ink)', fontSize: '13px' },
-  '.cm-content': { fontFamily: '"JetBrains Mono Variable", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", monospace', lineHeight: '1.75', padding: '8px 0 14px', caretColor: 'var(--accent-ink)' },
-  '.cm-scroller': { fontFamily: 'inherit', overflowX: 'hidden' },
-  '.cm-gutters': { backgroundColor: 'var(--code-gutter)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', color: 'var(--code-line)', border: 'none' },
-  '.cm-lineNumbers .cm-gutterElement': { padding: '0 9px 0 8px', minWidth: '28px' },
-  '.cm-activeLine,.cm-activeLineGutter': { backgroundColor: 'var(--code-active)' },
-  '.cm-cursor': { borderLeftColor: 'var(--accent-ink)' },
-  '&.cm-focused .cm-selectionBackground,.cm-selectionBackground': { backgroundColor: 'var(--code-selection)' },
-  '.cm-tooltip': { backgroundColor: 'var(--code-tooltip)', borderColor: 'var(--border)', borderRadius: '8px' },
-};
-const editorThemes = { dark: EditorView.theme(editorAppearance, { dark: true }), light: EditorView.theme(editorAppearance, { dark: false }) };
-
-const wrappedIndent = EditorView.decorations.compute(['doc'], (state) => {
-  const lines = [];
-  for (let i = 1; i <= state.doc.lines; i++) {
-    const line = state.doc.line(i);
-    let columns = 0;
-    for (const char of line.text) {
-      if (char === ' ') columns++;
-      else if (char === '\t') columns += 4 - columns % 4;
-      else break;
-    }
-    if (columns) lines.push(Decoration.line({ attributes: { style: `padding-left:calc(6px + ${columns}ch);text-indent:-${columns}ch` } }).range(line.from));
-  }
-  return Decoration.set(lines);
-});
 
 export function createNotebook({ page, stage, generation, resource, progress, onError, runtime }) {
   const original = structuredClone(page.notebook);
@@ -75,10 +33,6 @@ export function createNotebook({ page, stage, generation, resource, progress, on
   let notebook = structuredClone(original), loaded = false, disposed = false, busy = false, stopTimer, resetPending = false;
   let initialFrame, latestFrame, visual, elements, forceInput = null, targetMatrix, inputEnabled = { ...original.metadata.metalbrew.inputs }, executionCount = 0, follow;
   const editors = new Map(), cellStates = new Map();
-  const theme = new Compartment();
-  const unobserveTheme = observeTheme((value) => {
-    for (const editor of editors.values()) editor.dispatch({ effects: theme.reconfigure(editorThemes[value]) });
-  });
   const foldObserver = new ResizeObserver((entries) => { for (const { target } of entries) updateFold(target.closest('[data-cell]').dataset.cell); });
   let readyResolve, readyReject;
   const ready = new Promise((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
@@ -91,21 +45,9 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     const row = elements?.detail.querySelector(`[data-cell="${id}"]`);
     const editor = editors.get(id);
     if (!row || !editor) return;
-    const available = editor.contentHeight > 5 * editor.defaultLineHeight + 23;
-    const collapsed = available && !!c.metadata?.metalbrew?.collapsed;
-    const source = row.querySelector('.cell-source');
-    source.style.height = `${collapsed ? 5 * editor.defaultLineHeight + 22 : editor.dom.offsetHeight}px`;
-    row.classList.toggle('is-collapsed', collapsed);
-    row.classList.toggle('is-foldable', available);
-    for (const toggle of row.querySelectorAll('[data-nb="toggle-cell"]')) {
-      const visible = available && (toggle.classList.contains('cell-expand') ? collapsed : !collapsed);
-      toggle.inert = !visible;
-      toggle.setAttribute('aria-hidden', String(!visible));
-      toggle.setAttribute('aria-expanded', String(!collapsed));
-    }
-    row.querySelector('.cell-editor').inert = collapsed;
-    editor.requestMeasure();
+    updateCodeFold(row, editor, !!c.metadata?.metalbrew?.collapsed, '[data-nb="toggle-cell"]');
   }
+
   function setBusy(value) {
     busy = value;
     if (!elements) return;
@@ -277,7 +219,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     for (const c of notebook.cells) {
       if (c.cell_type !== 'code') continue;
       const row = detail.querySelector(`[data-cell="${c.id}"]`);
-      const editor = new EditorView({ parent: row.querySelector('.cell-editor'), state: EditorState.create({ doc: sourceText(c.source), extensions: [EditorView.lineWrapping, wrappedIndent, EditorState.tabSize.of(4), lineNumbers(), history(), drawSelection(), highlightActiveLine(), highlightActiveLineGutter(), indentOnInput(), bracketMatching(), closeBrackets(), autocompletion(), python(), syntaxHighlighting(highlight), theme.of(editorThemes[currentTheme()]), keymap.of([indentWithTab, ...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...completionKeymap]), EditorView.updateListener.of((update) => { if (update.docChanged) c.source = update.state.doc.toString(); if (update.docChanged || update.heightChanged) requestAnimationFrame(() => { if (!disposed) updateFold(c.id); }); }), EditorView.contentAttributes.of({ 'aria-label': `${info.title} Python 代码` })] }) });
+      const editor = createPythonEditor({ parent: row.querySelector('.cell-editor'), source: sourceText(c.source), label: `${info.title} Python 代码`, change: (value) => { c.source = value; }, measure: () => { if (!disposed) updateFold(c.id); } });
       editors.set(c.id, editor);
       foldObserver.observe(editor.dom);
       updateFold(c.id);
@@ -349,7 +291,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
   let latestMeta;
   startRuntime();
   return { ready: Promise.all([ready, inputsReady]).then(([value, module]) => { latestMeta = value.meta; inputsModule = module; return value; }), mount, resetScene() { stop(); targetMatrix = null; send('reset-scene'); }, enableInputs() { updateInputs(); send('activate'); runAutorun(); }, attach(model) { visual = model; visual.update(latestFrame); }, dispose({ preserveUI = false } = {}) {
-    unobserveTheme(); follow?.dispose(); foldObserver.disconnect();
+    follow?.dispose(); foldObserver.disconnect();
     disposed = true; readyReject(new DOMException('场景已切换', 'AbortError')); clearTimeout(stopTimer); runtime.disconnect(generation);
     for (const status of cellStates.values()) clearTimeout(status.timer);
     cellStates.clear();

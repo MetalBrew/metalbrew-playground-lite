@@ -2,7 +2,7 @@
 
 ## 唯一开发入口
 
-Playground Lite 的源码仓库为 `MetalBrew/metalbrew-playground-lite`，本地目录为 `/home/me/dev/metalbrew-playground-lite`，部署分支为 `main`。它是开发仓库，不再是 OS 仓库的部署快照。所有 Lite 代码、SDK、Notebook、场景、模型、录制和文档只在这里修改，不在 `metalbrew_os_beta` 中重建 `playground_lite/`，不向主仓库同步 Lite 源码或资源。
+Playground Lite 的源码仓库为 `MetalBrew/metalbrew-playground-lite`，本地目录为 `/home/me/dev/metalbrew-playground-lite`，部署分支为 `main`。它是开发仓库，不再是 OS 仓库的部署快照。所有 Lite 代码、SDK、Notebook、Studio、场景、模型、录制和文档只在这里修改，不在 `metalbrew_os_beta` 中重建 `playground_lite/`，不向主仓库同步 Lite 源码或资源。
 
 浏览器运行、Vite 构建和 EdgeOne 部署只依赖本仓库。资源生成后的 `public/models/`、`public/scenes/`、`public/notebook/`、`public/python/` 和 `public/xr/` 是部署输入，随对应源码提交。`public/encoded/` 为自动生成的传输资源，不提交。依赖由 `package.json` 与 `package-lock.json` 一起锁定。
 
@@ -20,7 +20,7 @@ npm run dev -- --host 0.0.0.0 --port 5173 --strictPort
 npm run dev:phone
 ```
 
-本地证书、调试文件、录制源文件和日志放在 `tmp/`，不提交。HTTP 和 HTTPS 共用前端实现。线上域名、密码访问许可与配对函数见 [部署说明](edgeone/deployment.md)，SDK 和 Notebook 组织见 [开发规范](notebook-sdk.md)。
+本地证书、调试文件、录制源文件和日志放在 `tmp/`，不提交。HTTP 和 HTTPS 共用前端实现。线上域名、密码访问许可与配对函数见 [部署说明](edgeone/deployment.md)，SDK、Notebook 与 Studio 组织见 [开发规范](notebook-sdk.md)。
 
 ## 离线原生资源生成
 
@@ -51,3 +51,7 @@ git diff --check
 ```
 
 未经用户要求不编写或运行额外测试、不上传、不操作真机。上传前完成全仓库 Ruff/格式、SDK 类型检查和部署构建；说明实际检查结果及环境限制。普通修改检查受影响范围，避免重复运行全部 Notebook。提交使用中文，部署推送至 `origin/main`；私有凭据、证书、依赖目录和临时文件不得进入提交。
+
+## Studio 调试
+
+动作生成 Studio 的开发目录为 `src/studio/`、`src/scenes/C01_motion_generation/` 与 `resources/studio/`，规范及评估命令见 [SDK 与 Notebook 规范](notebook-sdk.md#12-studio-动作生成)。模型 API 由用户在网页显式配置，浏览器直接调用；不新增服务器代理，不将测试凭据写入源码、提示词、场景资源或 QA 记录。调试应运行产品同一 Harness 并检查生成源码、验证报告和实际播放，不能仅以聊天宣称完成或构建通过作为验收。

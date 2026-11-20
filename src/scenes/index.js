@@ -26,14 +26,15 @@ export const catalog = [
     { id: 'B10_cartesian_impedance', title: '笛卡尔阻抗', preview: 'shared_dual_arm', notebook: notebookEnvironment },
     { id: 'B11_cartesian_admittance', title: '笛卡尔导纳', preview: 'shared_dual_arm', notebook: notebookEnvironment },
   ] },
-  { letter: 'C', title: '运动性能分析', items: [
-    { id: 'C01_vibration', title: '定频振动分析', preview: 'shared_dual_arm', notebook: { ...dualArmEnvironment, packages: plotting } },
-    ...[['C02_ik_analysis', '神经逆运动学频率与误差分析'], ['C03_workspace', '三维工作空间估算'], ['C04_joint_range', '关节范围与可操作性分析']].map(([id, title]) => ({ id, title, preview: 'shared_position', notebook: id === 'C03_workspace' ? { ...position, packages: scientific } : position })),
-    { id: 'C05_ruler', title: '末端位移与精度验证', preview: 'C05_ruler', notebook: applicationEnvironment('C05_ruler') },
+  { letter: 'C', title: '创意工坊', items: [{ id: 'C01_motion_generation', title: '动作生成', teleop: false, preview: 'C01_motion_generation', studio: { ...applicationEnvironment('C01_motion_generation', ['numpy']), poseIK: false } }] },
+  { letter: 'D', title: '运动性能分析', items: [
+    { id: 'D01_vibration', title: '定频振动分析', preview: 'shared_dual_arm', notebook: { ...dualArmEnvironment, packages: plotting } },
+    ...[['D02_ik_analysis', '神经逆运动学频率与误差分析'], ['D03_workspace', '三维工作空间估算'], ['D04_joint_range', '关节范围与可操作性分析']].map(([id, title]) => ({ id, title, preview: 'shared_position', notebook: id === 'D03_workspace' ? { ...position, packages: scientific } : position })),
+    { id: 'D05_ruler', title: '末端位移与精度验证', preview: 'D05_ruler', notebook: applicationEnvironment('D05_ruler') },
   ] },
-  { letter: 'D', title: '系统辨识', items: [
-    { id: 'D01_friction', title: '电机摩擦辨识', notebook: pythonEnvironment },
-    ...[['D02_arm_com', '双臂连杆质心辨识'], ['D03_waist_com', '腰部质心辨识']].map(([id, title]) => ({ id, title, preview: 'shared_position', notebook: position })),
+  { letter: 'E', title: '系统辨识', items: [
+    { id: 'E01_friction', title: '电机摩擦辨识', notebook: pythonEnvironment },
+    ...[['E02_arm_com', '双臂连杆质心辨识'], ['E03_waist_com', '腰部质心辨识']].map(([id, title]) => ({ id, title, preview: 'shared_position', notebook: position })),
   ] },
 ];
 const pages = import.meta.glob('./*/index.js');

@@ -1,0 +1,190 @@
+import { Downloads, manifest } from '../runtime.js';
+import { loadPython } from '../python/runtime.js';
+import { createApplicationBackend } from '../physics.js';
+import { PhysicsClock } from '../physics-clock.js';
+import compiler from './motion.py?raw';
+
+let py, backend, token, environment, compiling = false, playback, transition;
+let lastFrame = 0;
+const downloads = new Downloads((file) => send('download', file));
+const send = (type, value = {}) => self.postMessage({ type, id: token, ...value });
+const progress = (step, status) => send('progress', { step, status });
+const runtime = () => backend.runtime;
+const clock = new PhysicsClock({
+  timestep: () => runtime().meta.dt,
+  step() {
+    const r = runtime(), dt = r.meta.dt;
+    if (transition) {
+      transition.elapsed += dt;
+      const x = Math.min(1, transition.elapsed / transition.duration), u = x * x * x * (10 + x * (-15 + 6 * x));
+      r.target.forEach((_, j) => { r.target[j] = transition.from[j] + u * (transition.to[j] - transition.from[j]); });
+      if (x === 1) transition = null;
+    } else if (playback?.playing) {
+      playback.time += dt;
+      const duration = (playback.positions.length / 19 - 1) / 100;
+      if (playback.time >= duration) {
+        if (playback.loop) playback.time %= duration;
+        else { playback.time = duration; playback.playing = false; }
+      }
+      sample(playback.positions, playback.time, r.target);
+    }
+    backend.step();
+  },
+  afterSteps() {
+    const now = performance.now();
+    if (now - lastFrame >= 33) { lastFrame = now; frame(); }
+    if (!transition && !playback?.playing) clock.stop();
+  },
+  error: (error) => send('playback-error', { message: error.message }),
+});
+
+function frame() {
+  backend.snapshot(token);
+  send('playback', { time: playback?.time || 0, playing: !!playback?.playing, transitioning: !!transition });
+}
+
+function sample(positions, time, target) {
+  const frame = Math.min(time * 100, positions.length / 19 - 1), a = Math.floor(frame), b = Math.min(a + 1, positions.length / 19 - 1), u = frame - a;
+  for (let j = 0; j < 19; j++) target[j] = positions[a * 19 + j] * (1 - u) + positions[b * 19 + j] * u;
+}
+
+function moveTo(to) {
+  transition = { from: Array.from(runtime().meta.controlled_q, (q) => runtime().data.qpos[q]), to: Array.from(to), duration: 1.5, elapsed: 0 };
+  clock.start();
+}
+
+async function pythonCall(name, value) {
+  py.globals.set('_studio_request', JSON.stringify(value));
+  const result = await py.runPythonAsync(`${name}(**json.loads(_studio_request))`);
+  try { return result.toJs({ dict_converter: Object.fromEntries }); }
+  finally { result.destroy(); py.globals.delete('_studio_request'); }
+}
+
+function contacts(data, time, errors, stage) {
+  const r = runtime(), collection = data.contact;
+  try {
+    for (let i = 0; i < data.ncon; i++) {
+      const c = collection.get(i);
+      try {
+        if (c.geom1 < 0 || c.geom2 < 0 || c.dist >= .0045) continue;
+        if (!(r.meta.collision_meta.robot[c.geom1] || r.meta.collision_meta.robot[c.geom2])) continue;
+        const body = (geom) => backend.mj.mj_id2name(r.model, 1, r.model.geom_bodyid[geom]);
+        const first = body(c.geom1), second = body(c.geom2);
+        if (!errors.some((e) => e.code === 'collision' && e.first === first && e.second === second && e.stage === stage)) errors.push({ code: 'collision', stage, message: '部件间距不足 5 mm：减小幅度或调整姿态与路径', first, second, time, distance: c.dist, limit: .005, unit: 'm' });
+      } finally { c.delete(); }
+    }
+  } finally { collection.delete(); }
+}
+
+async function validate(result) {
+  result.report.checks = { numeric: result.report.passed ? 'passed' : 'failed', reference_collision: 'skipped', simulation_collision: 'skipped', tracking: 'skipped' };
+  if (!result.report.passed) return result;
+  const { positions, report } = result, r = runtime(), { model, data, meta } = r;
+  if (positions.length < 38 || positions.length > 12001 * 19 || positions.length % 19 || !positions.every(Number.isFinite)) throw new Error('编译器返回无效轨迹');
+  const saved = {};
+  for (const key of ['qpos', 'qvel', 'qacc_warmstart', 'ctrl', 'mocap_pos', 'mocap_quat', 'eq_active']) saved[key] = data[key].slice();
+  const savedTime = data.time, savedEq = model.eq_data.slice(), savedTarget = r.target.slice(), savedPosition = r.position.slice();
+  const query = r.collision.data, queryModel = r.collision.model;
+  const q = new Float64Array(19), start = performance.now();
+  let maxError = 0, maxAt = 0, maxJoint = 0, lastYield = start;
+  try {
+    backend.reset();
+    const duration = (positions.length / 19 - 1) / 100;
+    const from = Array.from(meta.controlled_q, (j) => data.qpos[j]);
+    const steps = Math.ceil((duration + 2) / meta.dt);
+    for (let i = 0; i <= steps; i++) {
+      const t = i * meta.dt - 1.5;
+      if (t < 0) {
+        const x = Math.min(1, (t + 1.5) / 1.5), u = x * x * x * (10 + x * (-15 + 6 * x));
+        for (let j = 0; j < 19; j++) q[j] = from[j] + u * (positions[j] - from[j]);
+      } else sample(positions, Math.min(t, duration), q);
+      query.qpos.set(data.qpos);
+      meta.controlled_q.forEach((index, j) => { query.qpos[index] = q[j]; });
+      backend.mj.mj_kinematics(queryModel, query);
+      backend.mj.mj_collision(queryModel, query);
+      contacts(query, Math.max(0, t), report.errors, 'reference');
+      r.target.set(q); backend.step();
+      if (!data.qpos.every(Number.isFinite) || !data.qvel.every(Number.isFinite)) throw new Error('仿真出现非有限状态');
+      meta.controlled_q.forEach((index, j) => { const e = Math.abs(data.qpos[index] - q[j]); if (e > maxError) { maxError = e; maxAt = Math.max(0, t); maxJoint = j; } });
+      query.qpos.set(data.qpos); backend.mj.mj_kinematics(queryModel, query); backend.mj.mj_collision(queryModel, query);
+      contacts(query, Math.max(0, t), report.errors, 'simulation');
+      if (performance.now() - lastYield > 6) {
+        send('validation-progress', { time: Math.max(0, t), duration });
+        await new Promise((resolve) => setTimeout(resolve, 0)); lastYield = performance.now();
+      }
+    }
+    if (maxError > .08) report.errors.push({ code: 'tracking', message: '位置控制无法准确跟踪：降低速度或调整碰撞姿态', joint: meta.robot.joint_names[maxJoint], time: maxAt, value: maxError, limit: .08, unit: 'rad' });
+    report.checks.reference_collision = report.errors.some((e) => e.stage === 'reference') ? 'failed' : 'passed';
+    report.checks.simulation_collision = report.errors.some((e) => e.stage === 'simulation') ? 'failed' : 'passed';
+    report.checks.tracking = maxError > .08 ? 'failed' : 'passed';
+    report.metrics.max_tracking_error = maxError;
+    report.metrics.simulation_seconds = (performance.now() - start) / 1000;
+    report.passed = report.errors.length === 0;
+    return result;
+  } finally {
+    for (const [key, value] of Object.entries(saved)) data[key].set(value);
+    data.time = savedTime; model.eq_data.set(savedEq); r.target.set(savedTarget); r.position.set(savedPosition);
+    backend.mj.mj_forward(model, data);
+  }
+}
+
+async function request(message) {
+  if (message.type === 'load') {
+    token = message.id; environment = message.environment;
+    [py, backend] = await Promise.all([loadPython(environment, downloads, progress), createApplicationBackend(environment.scene, token, { poseIK: false })]);
+    py.FS.mkdirTree('/home/pyodide/studio'); py.FS.writeFile('/home/pyodide/studio_motion.py', compiler);
+    await py.runPythonAsync('import json\nfrom studio_motion import compile_motion, export_package, import_package, load_examples');
+    if (message.interrupt) py.setInterruptBuffer(new Uint8Array(message.interrupt));
+    let output = '';
+    py.setStdout({ batched: (value) => { output = (output + value + '\n').slice(-16000); } });
+    py.setStderr({ batched: (value) => { output = (output + value + '\n').slice(-16000); } });
+    py.setStdin({ error: true });
+    request.output = () => { const value = output; output = ''; return value; };
+    let examples = [];
+    const key = `scenes/${environment.scene}/examples.json`;
+    if (manifest[key]) {
+      progress('examples', 'loading');
+      const [bytes] = await downloads.load([key]), bundle = JSON.parse(new TextDecoder().decode(bytes));
+      if (Object.entries(bundle.physics).every(([key, hash]) => new URL(manifest[key].url).searchParams.get('asset') === hash)) examples = await pythonCall('load_examples', { records: bundle.examples });
+    }
+    send('loaded', { robot: runtime().meta.robot, simulation: runtime().meta.simulation, examples }); frame(); return;
+  }
+  if (message.id !== token) return;
+  if (message.type === 'pause') { clock.stop(); transition = null; if (playback) playback.playing = false; frame(); return; }
+  if (message.type === 'play') {
+    if (compiling) return;
+    playback = { positions: message.positions, loop: message.loop, playing: true, time: message.time || 0 };
+    const q = new Float64Array(19); sample(playback.positions, playback.time, q); moveTo(q); return;
+  }
+  if (message.type === 'seek') {
+    if (compiling || !playback) return;
+    playback.time = message.time; playback.playing = false;
+    const q = new Float64Array(19); sample(playback.positions, playback.time, q); moveTo(q); return;
+  }
+  if (message.type === 'reset') { clock.stop(); transition = playback = null; backend.reset(); frame(); return; }
+  if (message.type !== 'call') return;
+  clock.stop(); transition = null; if (playback) playback.playing = false;
+  compiling = true;
+  try {
+    let value;
+    if (message.method === 'compile') {
+      value = await validate(await pythonCall('compile_motion', { source: message.value.source, robot: runtime().meta.robot }));
+      value.output = request.output();
+    } else if (message.method === 'export') value = await pythonCall('export_package', { records: message.value });
+    else if (message.method === 'import') {
+      const records = await pythonCall('import_package', { content: message.value });
+      value = [];
+      for (const record of records) {
+        if (record.robot !== runtime().meta.robot.id || record.metadata.robot !== 'semi-lv1' || record.metadata.modelVersion !== 1 || record.metadata.interfaceVersion !== 1 || JSON.stringify(record.names) !== JSON.stringify(runtime().meta.robot.joint_names) || record.fps !== 100) throw new Error('动作包的机器人、关节顺序或生成接口不匹配');
+        const compiled = await validate(await pythonCall('compile_motion', { source: record.source, robot: runtime().meta.robot }));
+        const flat = record.positions.flat();
+        if (!compiled.report.passed || compiled.loop !== record.loop || flat.length !== compiled.positions.length || flat.some((q, i) => !Number.isFinite(q) || Math.abs(q - compiled.positions[i]) > 1e-9)) throw new Error(`动作 ${record.metadata.name} 的源码、NPZ 不一致或验证未通过`);
+        value.push({ metadata: record.metadata, source: record.source, ...compiled });
+      }
+    } else throw new Error('未知运行工具');
+    send('result', { request: message.request, value });
+  } catch (error) { send('result', { request: message.request, error: error.stack || error.message, output: request.output() }); }
+  finally { compiling = false; frame(); }
+}
+
+self.onmessage = ({ data }) => { request(data).catch((error) => send('error', { message: error.stack || error.message })); };
