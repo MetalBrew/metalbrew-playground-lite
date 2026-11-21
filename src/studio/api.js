@@ -27,14 +27,16 @@ export async function listModels(config, signal) {
   return [...new Set(data.data.map((item) => item.id).filter((id) => typeof id === 'string'))].sort();
 }
 
-export async function completion(config, messages, tools, signal, onText = () => {}) {
+export async function completion(config, messages, tools, signal, onText = () => {}, onTool = () => {}) {
   const response = await request(config, 'chat/completions', { model: config.model, messages, tools, stream: true }, signal);
   if (!response.headers.get('Content-Type')?.includes('text/event-stream')) {
     const data = await response.json();
     if (data.error) throw new Error(String(data.error.message).replaceAll(config.apiKey, '[key]'));
     const message = data.choices?.[0]?.message;
     if (!message) throw new Error('接口未返回助手消息');
-    onText(message.content || ''); return message;
+    onText(message.content || '');
+    message.tool_calls?.forEach(onTool);
+    return message;
   }
   const reader = response.body.getReader(), decoder = new TextDecoder();
   const message = { role: 'assistant', content: '', tool_calls: [] };
@@ -55,6 +57,7 @@ export async function completion(config, messages, tools, signal, onText = () =>
       if (call.id) item.id += call.id;
       if (call.function?.name) item.function.name += call.function.name;
       if (call.function?.arguments) item.function.arguments += call.function.arguments;
+      onTool(item, call.index);
     }
   }
   try {

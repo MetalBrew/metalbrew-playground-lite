@@ -28,6 +28,7 @@ export function createStudioRuntime(environment, generation, handlers) {
   }
   return {
     ready,
+    get available() { return !closed && !executing && !recovery; },
     send: runtime.send,
     call(method, value) {
       if (closed || executing || recovery) return Promise.reject(new Error('运行环境忙碌或正在恢复，请稍后重试'));

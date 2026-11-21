@@ -10,6 +10,7 @@ import { applicationMetadata, targetForSite } from './model.js';
 const downloads = new Downloads((file) => send('download', file));
 let generation = 0, sceneModules = [], token = 0, mj, py, qp, model, data, query, meta, buffers, globals, running = false;
 let executing = false, stopRequested = false, cell = null, period = 0.01, lastSnapshot = 0;
+let widgetRunning = false, queuedRun;
 let active = false, cycleWait = null, executionTask, environment;
 let application, queryModel, baseCOM, callbacks = new Map(), callbackSerial = 0;
 let commands, externalJoint, externalWrench, drag, target, interrupt;
@@ -394,7 +395,10 @@ self.onmessage = async ({ data: message }) => {
     if (message.type === 'reuse') { await reuse(message); return; }
     if (message.id !== token) return;
     if (message.type === 'camera-result') { const task = callbacks.get(message.request); if (task) { callbacks.delete(message.request); clearTimeout(task.timer); if (message.error) task.reject(new Error(message.error)); else task.resolve(message.frame); } return; }
-    if (message.type === 'widget') { executionTask = widgetEvent(message); await executionTask; return; }
+    if (message.type === 'widget') {
+      if (!executing) { executionTask = widgetEvent(message); await executionTask; }
+      return;
+    }
     if (message.type === 'reset-scene') {
       stopRequested = true; clearControl(); cycleWait?.resolve(); cycleWait = null;
       await executionTask;
@@ -402,7 +406,11 @@ self.onmessage = async ({ data: message }) => {
       if (data) reset();
       send('scene-reset'); return;
     }
-    if (message.type === 'run') { executionTask = execute(message); await executionTask; return; }
+    if (message.type === 'run') {
+      if (widgetRunning) queuedRun ??= message;
+      else if (!executing) { executionTask = execute(message); await executionTask; }
+      return;
+    }
     if (message.type === 'activate') activate();
     else if (message.type === 'suspend') suspend();
     else if (message.type === 'stop') { stopRequested = true; clearControl(); cycleWait?.resolve(); cycleWait = null; if (!executing) send('finished', { stopped: true }); }
@@ -413,15 +421,19 @@ self.onmessage = async ({ data: message }) => {
 };
 
 async function widgetEvent(message) {
-  if (executing) { send('widget-busy', { widget: message.widget }); return; }
-  executing = true; stopRequested = false; if (interrupt) interrupt[0] = 0;
+  executing = widgetRunning = true; stopRequested = false; if (interrupt) interrupt[0] = 0;
   cell = message.cell;
   send('cell', { cell, state: 'running' });
   const args = py.toPy({ event: JSON.stringify(message) });
   let success = true;
   try { await py.runPythonAsync('from metalbrew_playground import notebook as playground_notebook\nawait playground_notebook.dispatch(event)', { globals: args }); send('cell', { cell, state: 'done' }); }
   catch (error) { success = false; if (!stopRequested) send('output', { cell, name: 'stderr', text: error.message }); send('cell', { cell, state: stopRequested ? 'stopped' : 'error' }); }
-  finally { args.destroy(); executing = false; clearControl(); send('finished', { success, stopped: stopRequested }); }
+  finally {
+    args.destroy(); executing = widgetRunning = false; clearControl();
+    const next = queuedRun; queuedRun = null;
+    if (next && success && !stopRequested) await execute(next);
+    else send('finished', { success, stopped: stopRequested });
+  }
 }
 
 function installModules(modules = {}) {

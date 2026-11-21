@@ -34,11 +34,14 @@ def keyframes(times, poses, fps=100):
     return poses[segment] + u[:, None] * (poses[segment + 1] - poses[segment])
 
 
-def compile_motion(source, robot):
-    report = {"passed": True, "errors": [], "warnings": [], "metrics": {}}
+def compile_motion(source, robot, mode="script"):
+    if mode == "direct":
+        return compile_direct(source, robot)
+    errors = []
+    report = {"passed": True, "errors": errors, "warnings": [], "metrics": {}}
 
     def issue(code, message, **details):
-        report["errors"].append({"code": code, "message": message, **details})
+        errors.append({"code": code, "message": message, **details})
         report["passed"] = False
 
     try:
@@ -105,6 +108,123 @@ def compile_motion(source, robot):
         )
         return {"report": report}
 
+    return pack_motion(q, loop, robot, "script")
+
+
+def interpolate_samples(samples, angles):
+    widths = np.diff(samples)
+    rates = np.diff(angles) / widths
+    slopes = np.zeros(len(samples))
+    continuous = np.flatnonzero(rates[:-1] * rates[1:] > 0)
+    left, right = widths[continuous], widths[continuous + 1]
+    w1, w2 = 2 * right + left, right + 2 * left
+    slopes[continuous + 1] = (w1 + w2) / (
+        w1 / rates[continuous] + w2 / rates[continuous + 1]
+    )
+    time = np.arange(samples[-1] + 1)
+    seg = np.minimum(np.searchsorted(samples, time, side="right") - 1, len(widths) - 1)
+    u = (time - samples[seg]) / widths[seg]
+    v = 1 - u
+    return v * v * (
+        (1 + 2 * u) * angles[seg] + u * widths[seg] * slopes[seg]
+    ) + u * u * ((1 + 2 * v) * angles[seg + 1] - v * widths[seg] * slopes[seg + 1])
+
+
+def compile_direct(source, robot):
+    def invalid(path, message, **details):
+        return {
+            "report": {
+                "passed": False,
+                "errors": [
+                    {
+                        "code": "direct_input",
+                        "path": path,
+                        "message": message,
+                        **details,
+                    }
+                ],
+                "warnings": [],
+                "metrics": {},
+            }
+        }
+
+    def tick(value):
+        if type(value) not in (int, float) or not 0 <= value <= 120:
+            return None
+        sample = round(value * 100)
+        return sample if abs(value * 100 - sample) < 1e-7 else None
+
+    try:
+        data = json.loads(source)
+    except (ValueError, RecursionError) as error:
+        return invalid("$", "源文件必须是有效 JSON", detail=str(error))
+    if not isinstance(data, dict) or data.keys() != {"duration", "loop", "tracks"}:
+        return invalid("$", "源文件必须包含 duration、loop、tracks")
+    end = tick(data["duration"])
+    if not end:
+        return invalid("duration", "总时长必须为 0.01–120 秒，精确到 0.01 秒")
+    loop, tracks = data["loop"], data["tracks"]
+    if type(loop) is not bool:
+        return invalid("loop", "loop 必须为布尔值")
+    if not isinstance(tracks, dict) or not tracks:
+        return invalid("tracks", "至少提供一个具名关节轨道")
+    names = robot["joint_names"]
+    q = np.tile(np.asarray(robot["home"], dtype=np.float64), (end + 1, 1))
+    for joint, poses in tracks.items():
+        path = f"tracks.{joint}"
+        if joint not in names:
+            return invalid(path, "关节名称应与 robot.json 中的完整名称一致")
+        if not isinstance(poses, list) or not 2 <= len(poses) <= end + 1:
+            return invalid(path, "轨道至少包含起点和终点两个 [秒, 弧度] 样本")
+        j = names.index(joint)
+        lower, upper = robot["lower"][j], robot["upper"][j]
+        samples, angles = [], []
+        for i, pair in enumerate(poses):
+            location = f"{path}[{i}]"
+            if not isinstance(pair, list) or len(pair) != 2:
+                return invalid(location, "样本格式为 [秒, 弧度]")
+            sample, angle = tick(pair[0]), pair[1]
+            if sample is None or sample > end or (samples and sample <= samples[-1]):
+                return invalid(
+                    location, "采样时间须在总时长内、精确到 0.01 秒并严格递增"
+                )
+            if (
+                type(angle) not in (int, float)
+                or not lower - 1e-8 <= angle <= upper + 1e-8
+            ):
+                return invalid(
+                    location,
+                    "角度须为限位内的有限数值，单位 rad",
+                    joint=joint,
+                    time=sample / 100,
+                    lower=lower,
+                    upper=upper,
+                )
+            samples.append(sample)
+            angles.append(angle)
+        if samples[0] != 0 or samples[-1] != end:
+            return invalid(
+                path,
+                "活动关节须明确写出 0 秒与总时长处的角度",
+                start=samples[0] / 100,
+                end=samples[-1] / 100,
+                duration=end / 100,
+            )
+        q[:, j] = interpolate_samples(np.asarray(samples), np.asarray(angles))
+    return pack_motion(q, loop, robot, "direct")
+
+
+def pack_motion(q, loop, robot, mode):
+    errors, warnings = [], []
+    report = {"passed": True, "errors": errors, "warnings": warnings, "metrics": {}}
+
+    def issue(code, message, *, advisory=False, **details):
+        (warnings if advisory else errors).append(
+            {"code": code, "message": message, **details}
+        )
+        if not advisory:
+            report["passed"] = False
+
     if q.ndim != 2 or q.shape[1] != len(robot["joint_names"]):
         issue("shape", "joint_pos 必须是 T × 19 数组", actual=list(q.shape))
         return {"report": report}
@@ -155,13 +275,21 @@ def compile_motion(source, robot):
                 limit=float(speed[j]),
                 unit="rad/s",
             )
-        if amax[j] > accel[j]:
-            i = int(np.argmax(np.abs(acceleration[:, j])))
+        if amax[j] > accel[j] + 1e-8:
+            magnitudes = np.abs(acceleration[:, j])
+            i = int(np.argmax(magnitudes))
+            advisory = (
+                amax[j] <= accel[j] * 1.1
+                and np.count_nonzero(magnitudes > accel[j] + 1e-8) <= 2
+            )
             issue(
                 "acceleration",
-                "加速度过大：使用平滑插值或延长阶段",
+                "有轻微加速度尖峰，需通过仿真检查"
+                if advisory
+                else "加速度过大：平滑转向或延长该阶段",
+                advisory=advisory,
                 joint=names[j],
-                time=i / 100,
+                time=(i + 1) / 100,
                 value=float(amax[j]),
                 limit=float(accel[j]),
                 unit="rad/s²",
@@ -177,8 +305,22 @@ def compile_motion(source, robot):
                 velocity_gap=velocity_gap,
             )
     else:
-        if np.max(np.abs(velocity[0])) > 0.1 or np.max(np.abs(velocity[-1])) > 0.1:
-            issue("endpoint_speed", "动作起止应平缓静止：加入准备和收势")
+        for edge, time in ((0, 0.0), (-1, (len(q) - 1) / 100)):
+            j = int(np.argmax(np.abs(velocity[edge])))
+            value = float(abs(velocity[edge, j]))
+            if value > 0.1 + 1e-8:
+                issue(
+                    "endpoint_speed",
+                    "非循环动作起止略快，需通过仿真检查"
+                    if value <= 0.25
+                    else "动作起止过快：加入准备和收势",
+                    advisory=value <= 0.25,
+                    joint=names[j],
+                    time=time,
+                    value=value,
+                    limit=0.1,
+                    unit="rad/s",
+                )
     report["metrics"] = {
         "frames": len(q),
         "duration": (len(q) - 1) / 100,
@@ -202,23 +344,32 @@ def compile_motion(source, robot):
         fps=np.array(100.0),
         loop=np.array(loop),
         robot=np.array(robot["id"]),
-        source=np.array("studio-python"),
+        source=np.array("studio-direct" if mode == "direct" else "studio-python"),
     )
     return {
         "report": report,
         "positions": q.ravel().tolist(),
         "npz": list(output.getvalue()),
         "loop": loop,
+        "mode": mode,
     }
 
 
 def load_examples(records):
     for record in records:
         result = record["result"]
+        result["mode"] = record.get("mode", "script")
         with np.load(io.BytesIO(bytes(result["npz"])), allow_pickle=False) as clip:
             result["positions"] = clip["joint_pos"].ravel().tolist()
             result["loop"] = bool(clip["loop"])
     return records
+
+
+def source_filename(metadata):
+    mode = metadata.get("mode", "script")
+    if mode not in ("script", "direct"):
+        raise ValueError("动作包的生成模式无效")
+    return "motion.json" if mode == "direct" else "motion.py"
 
 
 def export_package(records):
@@ -230,7 +381,9 @@ def export_package(records):
                 prefix + "metadata.json",
                 json.dumps(record["metadata"], ensure_ascii=False),
             )
-            archive.writestr(prefix + "motion.py", record["source"])
+            archive.writestr(
+                prefix + source_filename(record["metadata"]), record["source"]
+            )
             archive.writestr(prefix + "motion.npz", bytes(record["npz"]))
     return list(output.getvalue())
 
@@ -254,8 +407,13 @@ def import_package(content):
                 or not 1 <= len(metadata["name"].strip()) <= 60
             ):
                 raise ValueError("动作包的名称必须为 1–60 个字符")
-            source = archive.read(prefix + "motion.py").decode("utf-8")
-            ast.parse(source, filename="motion.py")
+            filename = source_filename(metadata)
+            if (
+                prefix + filename not in archive.namelist()
+                or prefix + "motion.npz" not in archive.namelist()
+            ):
+                raise ValueError(f"动作包缺少 {filename} 或 motion.npz")
+            source = archive.read(prefix + filename).decode("utf-8")
             npz = archive.read(prefix + "motion.npz")
             with zipfile.ZipFile(io.BytesIO(npz)) as arrays:
                 if sum(f.file_size for f in arrays.infolist()) > 32 * 1024 * 1024:
@@ -274,6 +432,6 @@ def import_package(content):
                 )
         if not records:
             raise ValueError(
-                "请选择包含 metadata.json、motion.py 和 motion.npz 的完整动作包"
+                "请选择包含 metadata.json、动作源文件和 motion.npz 的完整动作包"
             )
         return records

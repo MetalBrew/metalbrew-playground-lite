@@ -14,10 +14,10 @@ export async function evaluate(config, notify = () => {}) {
   }
   try {
     const { robot } = await runtime.ready;
-    const compile = (source) => runtime.call('compile', { source });
+    const compile = (source, mode) => runtime.call('compile', { source, mode });
     state.actions = []; state.drafts.clear();
     for (const example of page.examples) {
-      const result = await compile(example.source);
+      const result = await compile(example.source, example.mode);
       check(`demo:${example.id}`, result.report.passed, result.report.errors);
       const action = commitMotion({ name: example.name, source: example.source, result }); action.readonly = true;
     }
@@ -35,9 +35,14 @@ export async function evaluate(config, notify = () => {}) {
       check(`diagnostic:${name}`, !result.report.passed && result.report.errors.some((e) => e.code === code), result.report);
     }
     const original = state.actions[0];
-    const archive = await runtime.call('export', [{ id: original.id, metadata: original.metadata, source: original.source, npz: Array.from(original.npz) }]);
-    const imported = await runtime.call('import', archive);
-    check('package:source-and-trajectory-roundtrip', imported.length === 1 && imported[0].source === original.source && imported[0].report.passed && imported[0].positions.every((q, i) => q === original.positions[i]));
+    const direct = state.actions.find((action) => action.metadata.mode === 'direct');
+    for (const action of [original, direct]) {
+      const archive = await runtime.call('export', [{ id: action.id, metadata: action.metadata, source: action.source, npz: Array.from(action.npz) }]);
+      const imported = await runtime.call('import', archive);
+      check(`package:${action.metadata.mode}-roundtrip`, imported.length === 1 && imported[0].source === action.source && imported[0].mode === action.metadata.mode && imported[0].report.passed && imported[0].positions.every((q, i) => q === action.positions[i]));
+    }
+    const incomplete = await compile(JSON.stringify({ duration: 1, loop: false, tracks: { head_pitch_joint: [[0, 0], [.5, .1]] } }), 'direct');
+    check('diagnostic:direct-incomplete-track', !incomplete.report.passed && incomplete.report.errors[0]?.path === 'tracks.head_pitch_joint');
     const tampered = original.source.replace('def generate(', 'def renamed_generate(');
     const altered = await runtime.call('export', [{ id: original.id, metadata: original.metadata, source: tampered, npz: Array.from(original.npz) }]);
     let mismatchRejected = false;
@@ -59,7 +64,7 @@ export async function evaluate(config, notify = () => {}) {
     check('cancel:worker-recovered', loads > beforeLoads);
     check('cancel:compile-after-recovery', (await compile(original.source)).report.passed);
     if (config) {
-      const harness = createHarness({ robot, skill: page.skill, robotGuide: page.robotGuide, examples: page.examples, actions: () => state.actions, compile, deliver: commitMotion });
+      const harness = createHarness({ robot, skills: page.skills, robotGuide: page.robotGuide, examples: page.examples, actions: () => state.actions, compile, deliver: commitMotion });
       const session = { messages: [], events: [] }; sessions.push(session);
       const prompts = [
         '生成一个 8 秒的自然迎宾动作：右手向前抬起，挥手两次，并轻轻点一次头，最后自然收回。命名「迎宾招手」。',

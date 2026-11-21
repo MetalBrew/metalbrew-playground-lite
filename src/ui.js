@@ -14,6 +14,11 @@ import { icon, statusDot, manifest, loadingMinimum } from './runtime.js';
 const button = (action, text, cls = '', extra = '') => `<button type="button" data-action="${action}" class="${cls}" ${extra}>${text}</button>`;
 export const resetSceneButton = () => button('reset', `${icon('refresh', 23)}重置场景`, 'primary reset-scene');
 export const sceneIntroduction = (content, id = 'scene-introduction') => `<div class="description"><article id="${id}" class="description-text">${content}</article>${button('expand-intro', `展开 ${icon('down', 14)}`, 'expand-intro', `hidden aria-expanded="false" aria-controls="${id}"`)}</div>`;
+export function updateScrollEdges(list) {
+  const { clientHeight, scrollHeight, scrollTop } = list;
+  list.classList.toggle('is-clipped-top', scrollTop > 1);
+  list.classList.toggle('is-clipped-bottom', scrollHeight - clientHeight - scrollTop > 1);
+}
 const simulationMetrics = (compact = false) => `<span class="simulation-metrics${compact ? ' is-compact' : ''}"><span class="simulation-elapsed"><span class="metric-caption">已运行</span><strong data-config-time>—</strong></span><span class="simulation-rate" data-config-rate-box>${featureIcon('caution', 22)}<span class="simulation-rate-value"><span class="metric-caption">速度</span><strong data-config-rate>—</strong></span></span></span>`;
 function simulationDuration(time) {
   if (!Number.isFinite(time)) return '—';
@@ -69,6 +74,14 @@ export function createUI(actions) {
   const rightPanels = root.querySelector('.right-panels');
   const environmentPanels = root.querySelector('.environment-configurations');
   const leftPanels = root.querySelector('.left-panels');
+  const catalogueList = leftPanels.querySelector('.catalog-scroll');
+  const configurationLists = [...environmentPanels.querySelectorAll('.configuration-items')];
+  const scrollObserver = new ResizeObserver(() => [catalogueList, ...configurationLists].forEach(updateScrollEdges));
+  for (const list of [catalogueList, ...configurationLists]) {
+    list.addEventListener('scroll', () => updateScrollEdges(list), { passive: true });
+    scrollObserver.observe(list);
+  }
+  for (const group of catalogueList.children) scrollObserver.observe(group);
   const simulationPanel = environmentPanels.querySelector('[data-configuration="simulation"]');
   const notebookPanel = environmentPanels.querySelector('[data-configuration="notebook"]');
   const configurationRows = new Map();
@@ -331,6 +344,7 @@ export function createUI(actions) {
       return [name, row];
     }));
     list.replaceChildren(...next.values());
+    updateScrollEdges(list);
     configurationRows.set(panel, next);
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     for (const row of next.values()) {
@@ -657,10 +671,9 @@ export function createUI(actions) {
         sceneCleanups.splice(0).forEach((release) => release());
         prepareSceneLayout(id);
         interaction.classList.remove('notebook-intro', 'studio-intro');
-        detail.classList.remove('notebook-window', 'is-running', 'studio-window', 'is-agent', 'has-conversation', 'is-history');
+        detail.classList.remove('notebook-window', 'is-running', 'studio-window', 'is-agent', 'is-empty-chat', 'is-history');
         definition = page;
         sceneState.innerHTML = '';
-        rightPanels.classList.toggle('is-full-version', !scene && !notebook);
         rightPanels.scrollTop = 0;
         ready = false;
         if (notebook) { interaction.hidden = false; interaction.replaceChildren(); detail.replaceChildren(); return; }

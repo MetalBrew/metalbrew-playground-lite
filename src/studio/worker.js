@@ -31,16 +31,16 @@ const clock = new PhysicsClock({
     backend.step();
   },
   afterSteps() {
-    const now = performance.now();
-    if (now - lastFrame >= 33) { lastFrame = now; frame(); }
-    if (!transition && !playback?.playing) clock.stop();
+    const now = performance.now(), stopped = !transition && !playback?.playing;
+    if (stopped || now - lastFrame >= 33) { lastFrame = now; frame(); }
+    if (stopped) clock.stop();
   },
   error: (error) => send('playback-error', { message: error.message }),
 });
 
 function frame() {
   backend.snapshot(token);
-  send('playback', { time: playback?.time || 0, playing: !!playback?.playing, transitioning: !!transition });
+  send('playback', { track: playback?.track, time: playback?.time || 0, playing: !!playback?.playing });
 }
 
 function sample(positions, time, target) {
@@ -49,7 +49,11 @@ function sample(positions, time, target) {
 }
 
 function moveTo(to) {
-  transition = { from: Array.from(runtime().meta.controlled_q, (q) => runtime().data.qpos[q]), to: Array.from(to), duration: 1.5, elapsed: 0 };
+  const { meta, data, target } = runtime();
+  const from = Array.from(meta.controlled_q, (q) => data.qpos[q]);
+  const distance = Math.max(...from.map((value, index) => Math.abs(value - to[index])));
+  transition = distance > .01 ? { from, to, duration: Math.min(1.5, .15 + 1.5 * distance), elapsed: 0 } : null;
+  if (!transition) target.set(to);
   clock.start();
 }
 
@@ -151,15 +155,14 @@ async function request(message) {
   }
   if (message.id !== token) return;
   if (message.type === 'pause') { clock.stop(); transition = null; if (playback) playback.playing = false; frame(); return; }
-  if (message.type === 'play') {
+  if (message.type === 'play' || message.type === 'seek') {
     if (compiling) return;
-    playback = { positions: message.positions, loop: message.loop, playing: true, time: message.time || 0 };
-    const q = new Float64Array(19); sample(playback.positions, playback.time, q); moveTo(q); return;
-  }
-  if (message.type === 'seek') {
-    if (compiling || !playback) return;
-    playback.time = message.time; playback.playing = false;
-    const q = new Float64Array(19); sample(playback.positions, playback.time, q); moveTo(q); return;
+    const positions = message.positions || (playback?.track === message.track && playback?.positions);
+    if (!positions) return;
+    const duration = (positions.length / 19 - 1) / 100;
+    playback = { positions, track: message.track, loop: message.loop, playing: message.type === 'play', time: Math.max(0, Math.min(duration, message.time)) };
+    const q = new Float64Array(19); sample(positions, playback.time, q); moveTo(q);
+    frame(); return;
   }
   if (message.type === 'reset') { clock.stop(); transition = playback = null; backend.reset(); frame(); return; }
   if (message.type !== 'call') return;
@@ -168,7 +171,7 @@ async function request(message) {
   try {
     let value;
     if (message.method === 'compile') {
-      value = await validate(await pythonCall('compile_motion', { source: message.value.source, robot: runtime().meta.robot }));
+      value = await validate(await pythonCall('compile_motion', { source: message.value.source, mode: message.value.mode || 'script', robot: runtime().meta.robot }));
       value.output = request.output();
     } else if (message.method === 'export') value = await pythonCall('export_package', { records: message.value });
     else if (message.method === 'import') {
@@ -176,7 +179,7 @@ async function request(message) {
       value = [];
       for (const record of records) {
         if (record.robot !== runtime().meta.robot.id || record.metadata.robot !== 'semi-lv1' || record.metadata.modelVersion !== 1 || record.metadata.interfaceVersion !== 1 || JSON.stringify(record.names) !== JSON.stringify(runtime().meta.robot.joint_names) || record.fps !== 100) throw new Error('动作包的机器人、关节顺序或生成接口不匹配');
-        const compiled = await validate(await pythonCall('compile_motion', { source: record.source, robot: runtime().meta.robot }));
+        const compiled = await validate(await pythonCall('compile_motion', { source: record.source, mode: record.metadata.mode ?? 'script', robot: runtime().meta.robot }));
         const flat = record.positions.flat();
         if (!compiled.report.passed || compiled.loop !== record.loop || flat.length !== compiled.positions.length || flat.some((q, i) => !Number.isFinite(q) || Math.abs(q - compiled.positions[i]) > 1e-9)) throw new Error(`动作 ${record.metadata.name} 的源码、NPZ 不一致或验证未通过`);
         value.push({ metadata: record.metadata, source: record.source, ...compiled });

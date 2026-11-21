@@ -6,6 +6,8 @@ import { syntaxHighlighting, HighlightStyle, bracketMatching, indentOnInput } fr
 import { python } from '@codemirror/lang-python';
 import { closeBrackets, closeBracketsKeymap, autocompletion, completionKeymap } from '@codemirror/autocomplete';
 import { tags } from '@lezer/highlight';
+import Up from '@icon-park/svg/es/icons/Up';
+import Down from '@icon-park/svg/es/icons/Down';
 import { currentTheme, observeTheme } from '../theme.js';
 
 const highlight = HighlightStyle.define([
@@ -43,20 +45,26 @@ const wrappedIndent = EditorView.decorations.compute(['doc'], (state) => {
   return Decoration.set(lines);
 });
 
-export function createPythonEditor({ parent, source, label = 'Python 代码', change = () => {}, measure = () => {}, readonly = false }) {
+export function createPythonEditor({ parent, source, label = 'Python 代码', language = 'Python', change = () => {}, measure = () => {}, readonly = false }) {
   const theme = new Compartment();
-  const editor = new EditorView({ parent, state: EditorState.create({ doc: source, extensions: [EditorView.lineWrapping, wrappedIndent, EditorState.tabSize.of(4), lineNumbers(), history(), drawSelection(), highlightActiveLine(), highlightActiveLineGutter(), indentOnInput(), bracketMatching(), closeBrackets(), autocompletion(), python(), syntaxHighlighting(highlight), theme.of(editorThemes[currentTheme()]), EditorState.readOnly.of(readonly), keymap.of([indentWithTab, ...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...completionKeymap]), EditorView.updateListener.of((update) => { if (update.docChanged) change(update.state.doc.toString()); if (update.docChanged || update.heightChanged) requestAnimationFrame(measure); }), EditorView.contentAttributes.of({ 'aria-label': label })] }) });
+  const editor = new EditorView({ parent, state: EditorState.create({ doc: source, extensions: [EditorView.lineWrapping, wrappedIndent, EditorState.tabSize.of(4), lineNumbers(), history(), drawSelection(), highlightActiveLine(), highlightActiveLineGutter(), indentOnInput(), bracketMatching(), closeBrackets(), autocompletion(), language === 'Python' ? python() : [], syntaxHighlighting(highlight), theme.of(editorThemes[currentTheme()]), EditorState.readOnly.of(readonly), keymap.of([indentWithTab, ...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...completionKeymap]), EditorView.updateListener.of((update) => { if (update.docChanged) change(update.state.doc.toString()); if (update.docChanged || update.heightChanged) requestAnimationFrame(measure); }), EditorView.contentAttributes.of({ 'aria-label': label })] }) });
   const unobserve = observeTheme((value) => editor.dispatch({ effects: theme.reconfigure(editorThemes[value]) }));
   const destroy = editor.destroy.bind(editor);
   editor.destroy = () => { unobserve(); destroy(); };
   return editor;
 }
 
-export function updateCodeFold(row, editor, folded, selector) {
+export function codeFoldButton(expand, action, sourceId) {
+  const icon = (expand ? Down : Up)({ theme: 'outline', size: 14, fill: 'currentColor', strokeWidth: 3 }).replace(/<\?xml[^>]*>/g, '');
+  return `<button type="button" class="cell-${expand ? 'expand' : 'collapse'}" ${action} aria-controls="${sourceId}" ${expand ? 'aria-expanded="false"' : 'aria-label="收起单元格" title="收起单元格"'} aria-hidden="true" inert>${expand ? '展开单元格 ' : ''}${icon}</button>`;
+}
+
+export function updateCodeFold(row, editor, folded, selector, previewLines = 5) {
   const lineHeight = parseFloat(getComputedStyle(editor.contentDOM).lineHeight);
-  const available = Math.max(editor.contentHeight, editor.state.doc.lines * lineHeight) > 5 * lineHeight + 23;
+  const previewHeight = previewLines * lineHeight + 22;
+  const available = Math.max(editor.contentHeight, editor.state.doc.lines * lineHeight) > previewHeight + 1;
   const collapsed = available && folded;
-  row.querySelector('.cell-source').style.height = `${collapsed ? 5 * lineHeight + 22 : editor.dom.offsetHeight}px`;
+  row.querySelector('.cell-source').style.height = `${collapsed ? previewHeight : editor.dom.offsetHeight}px`;
   row.classList.toggle('is-collapsed', collapsed);
   row.classList.toggle('is-foldable', available);
   for (const toggle of row.querySelectorAll(selector)) {

@@ -1,5 +1,6 @@
 import intro from './intro.md?raw';
-import skill from './skill.md?raw';
+import direct from './direct.md?raw';
+import script from './skill.md?raw';
 import robotGuide from './robot.md?raw';
 import breathing from './breathing.py?raw';
 import greeting from './greeting.py?raw';
@@ -8,9 +9,14 @@ import waistCircle from './waist_circle.py?raw';
 import walkToSprint from './walk_to_sprint.py?raw';
 import standUp from './stand_up.py?raw';
 import jointLimits from './joint_limits.py?raw';
+import bellyLaugh from './belly_laugh.py?raw';
+import bellyLaughDirect from './belly_laugh_direct.json?raw';
 
-export { intro, skill, robotGuide };
+export { intro, robotGuide };
+export const skills = { script, direct };
 export const examples = [
+  { id: 'demo-belly-laugh-direct', name: '捧腹大笑（直写版）', source: bellyLaughDirect, mode: 'direct' },
+  { id: 'demo-belly-laugh', name: '捧腹大笑（正常流程）', source: bellyLaugh },
   { id: 'demo-breathing', name: '舒缓呼吸', source: breathing },
   { id: 'demo-greeting', name: '挥手问候', source: greeting },
   { id: 'demo-sway', name: '律动摇摆', source: sway },
