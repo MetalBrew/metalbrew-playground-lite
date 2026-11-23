@@ -14,9 +14,15 @@ class SizeLimit extends Error {}
 
 async function readText(message, limit, signal) {
   if (Number(message.headers.get('content-length')) > limit) throw new SizeLimit();
-  if (!message.body) return '';
   signal.throwIfAborted();
-  const reader = message.body.getReader(), decoder = new TextDecoder('utf-8', { fatal: true });
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  if (typeof message.body?.getReader !== 'function') {
+    const bytes = await message.arrayBuffer();
+    signal.throwIfAborted();
+    if (bytes.byteLength > limit) throw new SizeLimit();
+    return decoder.decode(bytes);
+  }
+  const reader = message.body.getReader();
   const cancel = () => { void reader.cancel().catch(() => {}); };
   signal.addEventListener('abort', cancel, { once: true });
   let size = 0, text = '';
