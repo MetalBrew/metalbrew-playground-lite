@@ -371,7 +371,7 @@ function configureDynamics(model,meta){
       parameters[i*5]=.99;parameters[i*5+1]=.9999;parameters[i*5+2]=.0001;
     }
   }
-  if(meta.grippers)for(const actuators of meta.hand_a)for(const a of actuators){
+  if(meta.grippers&&!meta.roboapi)for(const actuators of meta.hand_a)for(const a of actuators){
     model.actuator_gainprm[a*10]=8;
     model.actuator_biasprm[a*10+1]=-8;model.actuator_biasprm[a*10+2]=-.5;
     model.actuator_forcerange[a*2]=-5;model.actuator_forcerange[a*2+1]=5;
@@ -398,7 +398,7 @@ async function prepare(name, id) {
   mj.FS.unlink(file);
   if (!model || !collisionModel) throw new Error(`MuJoCo 模型无法载入：${name}`);
   configureDynamics(model,meta);
-  configurePositionControl(model,meta);
+  if (!meta.roboapi) configurePositionControl(model,meta);
   meta.simulation = simulationConfiguration(model, meta);
   Object.entries(meta.collision_masks).forEach(([key, value]) => collisionModel[key].set(value.flat()));
   const runtime = { name, model, meta, data: new mj.MjData(model), collision: new Collision(collisionModel, meta.collision_meta, qp), position: new Float64Array(meta.driven_q.length), velocity: new Float64Array(meta.driven_q.length), paused: false, targets: structuredClone(meta.targets), hands: structuredClone(meta.hand_commands), target: new Float64Array(meta.controlled_q.length), joints: new Float64Array(meta.controlled_q.length), dirty: true, revision: 0, layout: 0, stable: Array(5).fill(NaN), recycleCount: 0, nextRecycle: 0 };
@@ -537,7 +537,7 @@ function snapshot(runtime, id, type = 'snapshot', buffers) {
     return result;
   });
   const status = { time: data.time, contacts: data.ncon, ...extraStatus, paused: runtime.paused, rate: runtime.rate ?? 1, backend: requestedBackend };
-  const qpos = import.meta.env.MODE === 'recorder' ? buffers?.qpos || new Float32Array(data.qpos.length) : null;
+  const qpos = import.meta.env.MODE === 'recorder' || runtime.robo ? buffers?.qpos || new Float32Array(data.qpos.length) : null;
   if (qpos) qpos.set(data.qpos);
   runtime.extension.status?.(runtime, status);
   const field = runtime.extension.field?.(runtime, buffers?.field) || null;
@@ -690,7 +690,8 @@ export async function handlePhysicsMessage({ data: message }) {
   else if (message.type === 'inputs') {
     for (const input of message.inputs) {
       if (input.type === 'target') { current.targets[input.side] = input.pose; current.dirty = true; }
-      else current.hands[input.side] = input.values;
+      else if (input.type === 'hands') current.hands[input.side] = input.values;
+      else current.extension.input?.(current, input);
     }
     solveTargets();
     return;
@@ -703,7 +704,7 @@ export async function handlePhysicsMessage({ data: message }) {
   else if (message.type === 'reset') { reset(current, message.objectsOnly); clock.stop(); startClock(); }
   else if (message.type === 'reset-motion') { resetMotion(current); clock.stop(); startClock(); }
   else if (message.type === 'backend') { requestedBackend = message.value; current.revision++; current.dirty = true; }
-  else current.extension.message?.(current, message);
+  else if (current.extension.message?.(current, message)) { snapshot(current, token, message.type); return; }
   if (!running || current.paused) snapshot(current, token);
 }
 

@@ -29,7 +29,7 @@ async function bundle(input, platform, requiredExport) {
 }
 
 const middleware = await bundle('middleware.js', 'browser', 'middleware');
-const functions = await Promise.all(['phone', 'ideas'].map(async (name) => ({ name, code: await bundle(`cloud-functions/api/${name}/[[path]].js`, 'node', 'onRequest') })));
+const functions = await Promise.all(['phone', 'ideas', 'roboapi'].map(async (name) => ({ name, code: await bundle(`cloud-functions/api/${name}/[[path]].js`, 'node', 'onRequest') })));
 cpSync(join(root, 'dist'), output, { recursive: true });
 writeFileSync(join(output, 'middleware.js'), middleware);
 for (const { name, code } of functions) {
@@ -38,7 +38,7 @@ for (const { name, code } of functions) {
   writeFileSync(join(directory, '[[path]].js'), code);
 }
 const config = JSON.parse(readFileSync(join(root, 'edgeone.json')));
-writeFileSync(join(output, 'edgeone.json'), JSON.stringify(Object.fromEntries(['headers', 'redirects', 'rewrites'].filter((key) => config[key]).map((key) => [key, config[key]])), null, 2));
+writeFileSync(join(output, 'edgeone.json'), JSON.stringify(Object.fromEntries(['headers', 'redirects', 'rewrites', 'cloudFunctions'].filter((key) => config[key]).map((key) => [key, config[key]])), null, 2));
 writeFileSync(join(output, 'package.json'), JSON.stringify({ name: 'metalbrew-playground-lite-upload', private: true, type: 'module' }));
 execFileSync('zip', ['-q', '-r', archive, '.'], { cwd: output });
 console.log(`直接上传包已生成：${archive}`);

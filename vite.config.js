@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, copyFileSync, mkdirSync, existsSync } from '
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { roboapiDevelopment } from './resources/roboapi/dev.mjs';
 import { ideasDevelopment } from './resources/ideas/dev.mjs';
 import { prepareCompression, removeRawCopies } from './resources/compression.mjs';
 
@@ -80,7 +81,7 @@ function resourceManifest() {
 
 export default defineConfig(({ mode }) => ({
   resolve: { alias: [{ find: /^three$/, replacement: join(root, 'node_modules/three/src/Three.js') }] },
-  plugins: [ideasDevelopment(root), resourceManifest(), {
+  plugins: [roboapiDevelopment(), ideasDevelopment(root), resourceManifest(), {
     name: 'xr-demo-tools',
     resolveId(id) { if (['virtual:xr-demos', 'virtual:playground-observer'].includes(id)) return `\0${id}`; },
     load(id) {
@@ -112,6 +113,6 @@ export default defineConfig(({ mode }) => ({
   server: {
     watch: { ignored: ['**/tmp/**'] },
     proxy: { '/api/phone': { target: 'http://127.0.0.1:5175', ws: true } },
-    fs: { deny: ['.env', '.env.*', '**/*.{crt,cer,pem,key,csr,srl,ext}', '**/tmp/phone/certificates/**', '**/.git/**'] },
+    fs: { deny: ['.env', '.env.*', '**/*.{crt,cer,pem,key,csr,srl,ext}', '**/tmp/**', '**/.git/**'] },
   },
 }));

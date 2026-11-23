@@ -34,6 +34,12 @@ from playground_lite.scenarios.application_scenarios.parcel_sorting.conveyor imp
 from playground_lite.scenarios.application_scenarios.popcorn_scooping.scene import (
     PopcornScene,
 )
+from playground_lite.scenarios.application_scenarios.roboapi.scene import (
+    roboapi_scene,
+)
+from playground_lite.scenarios.application_scenarios.roboapi.scene import (
+    set_home as set_roboapi_home,
+)
 from playground_lite.scenarios.application_scenarios.shipping_label.scene import (
     ShippingLabelScene,
 )
@@ -415,6 +421,10 @@ def compact(model, path):
         "geom_contype",
         "geom_conaffinity",
         "geom_priority",
+        "actuator_gainprm",
+        "actuator_biasprm",
+        "actuator_forcelimited",
+        "actuator_forcerange",
         "body_gravcomp",
         "hfield_data",
     ):
@@ -671,6 +681,8 @@ def export_runtime(scene, name):
         },
     }
     meta["collision_meta"]["speed"] = scene.joint_speed
+    if name == "C02_roboapi":
+        meta["roboapi"] = scene.roboapi
     if name == "A03_parcel":
         meta.update(
             belt=scene.belt,
@@ -830,6 +842,7 @@ def main():
     factories = {
         "shared_position": position_scene,
         "A02_visual_servo": visual_servo_scene,
+        "C02_roboapi": roboapi_scene,
         "D05_ruler": lambda: visual_servo_scene(ruler=True),
         "A01_basic": lambda: BasicOperationScene(grippers=True),
         "A01_basic_hand": lambda: BasicOperationScene(grippers=False),
@@ -904,6 +917,8 @@ def main():
                 align_gripper_home(scene, offset=(0, 0, 0.045))
             elif scene.grippers:
                 align_gripper_home(scene)
+            if name == "C02_roboapi":
+                set_roboapi_home(scene)
             if isinstance(scene, parcel.ParcelScene):
                 scene.reset_parcels()
             if name == "A01_basic" and args.weights:
@@ -914,11 +929,12 @@ def main():
             mujoco.MjSpec.compile = COMPILE
     (RESULTS / f"scene-{name}.json").write_text(json.dumps(result))
     if args.publish:
-        pack_scenes(RESULTS, OUTPUT, {name: result}, split_meshes=True)
+        split_meshes = name != "C02_roboapi"
+        pack_scenes(RESULTS, OUTPUT, {name: result}, split_meshes=split_meshes)
         folder = OUTPUT / name
         (PHYSICS / f"{name}.mjb").replace(folder / "physics.mjb")
         copyfile(RESULTS / f"{name}.json", folder / "physics.json")
-        if name != "shared_position":
+        if split_meshes and name != "shared_position":
             share_robot_visuals(OUTPUT, only=name)
     print(name, result, flush=True)
 

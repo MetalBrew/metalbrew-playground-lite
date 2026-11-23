@@ -114,6 +114,7 @@ export class Downloads {
     file.status.cached = !!timing && timing.startTime >= started && timing.transferSize === 0 && timing.decodedBodySize > 0;
     file.bytes = encoding && !decoded ? new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream(encoding))).arrayBuffer()) : bytes;
     if (encoding && file.bytes.length !== decodedSize) throw new Error(`资源解压大小不符：${key}`);
+    file.status.loaded = size;
     file.status.done = true;
     this.report(file.status);
     return file.bytes;

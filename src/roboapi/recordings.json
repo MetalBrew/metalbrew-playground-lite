@@ -1,0 +1,23 @@
+[
+  {
+    "id": "demo-pink-lift",
+    "text": "抓起粉色玩具并将它抬离桌面。",
+    "original": "抓起粉色玩具并将它抬离桌面。",
+    "english": "Pick up the pink rubber toy and lift it above the table.",
+    "file": "pink-lift.json.gz"
+  },
+  {
+    "id": "demo-pink-placement",
+    "text": "把粉色玩具放到蓝色十字 Position 3。",
+    "original": "把粉色玩具放到蓝色十字 Position 3。",
+    "english": "Pick up the pink rubber toy and place it on the blue cross labeled Position 3. Close the gripper around the toy before lifting it. Keep holding it until it is above the blue cross, then release it there.",
+    "file": "pink-placement.json.gz"
+  },
+  {
+    "id": "demo-crayons-placement",
+    "text": "把蜡笔盒放进红色的 Area 2。",
+    "original": "把蜡笔盒放进红色的 Area 2。",
+    "english": "Pick up the crayon box and place it inside red Area 2. Release it there.",
+    "file": "crayons-placement.json.gz"
+  }
+]

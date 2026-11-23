@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "dev:roboapi": "vite --host 127.0.0.1 --port 5188 --strictPort",
     "dev:record": "node resources/recorder/server.mjs",
     "build:record": "vite build --mode recorder",
     "integrate:demo": "node resources/integrate-demo.mjs",

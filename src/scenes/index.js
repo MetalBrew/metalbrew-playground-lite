@@ -27,7 +27,10 @@ export const catalog = [
     { id: 'B10_cartesian_impedance', title: '笛卡尔阻抗', preview: 'shared_dual_arm', notebook: notebookEnvironment },
     { id: 'B11_cartesian_admittance', title: '笛卡尔导纳', preview: 'shared_dual_arm', notebook: notebookEnvironment },
   ] },
-  { letter: 'C', title: '创意工坊', items: [{ id: 'C01_motion_generation', title: '动作生成', teleop: false, preview: 'C01_motion_generation', studio: { ...applicationEnvironment('C01_motion_generation', ['numpy']), poseIK: false } }] },
+  { letter: 'C', title: '创意工坊', items: [
+    { id: 'C01_motion_generation', title: '动作生成', teleop: false, preview: 'C01_motion_generation', studio: { ...applicationEnvironment('C01_motion_generation', ['numpy']), poseIK: false } },
+    { id: 'C02_roboapi', title: 'RoboAPI', teleop: false, automation: true, limitedTorqueServo: true },
+  ] },
   { letter: 'D', title: '运动性能分析', items: [
     { id: 'D01_vibration', title: '定频振动分析', preview: 'shared_dual_arm', notebook: { ...dualArmEnvironment, packages: plotting } },
     ...[['D02_ik_analysis', '神经逆运动学频率与误差分析'], ['D03_workspace', '三维工作空间估算'], ['D04_joint_range', '关节范围与可操作性分析']].map(([id, title]) => ({ id, title, preview: 'shared_position', notebook: id === 'D03_workspace' ? { ...position, packages: scientific } : position })),

@@ -1,6 +1,4 @@
-import './style.css';
 import '../notebook/style.css';
-import { Marked } from 'marked';
 import Check from '@icon-park/svg/es/icons/CheckOne';
 import Code from '@icon-park/svg/es/icons/FileCode';
 import Motion from '@icon-park/svg/es/icons/AssemblyLine';
@@ -16,24 +14,20 @@ import Delete from '@icon-park/svg/es/icons/Delete';
 import Key from '@icon-park/svg/es/icons/Key';
 import Info from '@icon-park/svg/es/icons/Info';
 import History from '@icon-park/svg/es/icons/History';
-import Back from '@icon-park/svg/es/icons/ArrowLeft';
-import Send from '@icon-park/svg/es/icons/ArrowUp';
-import Square from '@icon-park/svg/es/icons/Square';
 import Refresh from '@icon-park/svg/es/icons/Refresh';
 import Down from '@icon-park/svg/es/icons/Down';
-import { sceneIntroduction, updateScrollEdges } from '../ui.js';
+import { updateScrollEdges } from '../ui.js';
+import { button, composer, escape, glyph, heading, insertStudioLibrary, markdown, mountStudioPanels, pageHeading, sendButton } from './panels.js';
+import { enterStudioPanel, observeStudioSidebar, revealStudioPanel } from './sidebar.js';
 import { playbackControls, playbackTime, updatePlaybackButton } from '../playback-controls.js';
-import { featureTags } from '../scene-features.js';
-import { sceneEntry } from '../scenes/index.js';
 import { createPythonEditor, codeFoldButton, updateCodeFold } from '../python/editor.js';
 import { createStudioRuntime } from './runtime.js';
 import { studioState as state, commitMotion, uniqueName } from './store.js';
-import { loadAPI, saveAPI, listModels, testModel } from './api.js';
+import { loadAPI } from './api.js';
+import { createModelSettings } from './api-settings.js';
 import { createHarness } from './harness.js';
 import { formatDirect } from './direct.js';
 
-const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const markdown = new Marked({ renderer: { html: (token) => escape(token.text) } });
 function rich(text) {
   const template = document.createElement('template'); template.innerHTML = markdown.parse(text || '');
   for (const link of template.content.querySelectorAll('a')) {
@@ -43,8 +37,6 @@ function rich(text) {
   for (const image of template.content.querySelectorAll('img')) image.replaceWith(document.createTextNode(image.alt));
   return template.innerHTML;
 }
-const glyph = (symbol, size = 17) => `<span class="icon" aria-hidden="true">${symbol({ theme: symbol === Play ? 'filled' : 'outline', size, fill: 'currentColor', strokeWidth: 3 }).replace(/<\?xml[^>]*>/g, '')}</span>`;
-const button = (action, label, symbol, className = '', disabled = false) => `<button type="button" data-studio="${action}" class="${className}" title="${label}" aria-label="${label}" ${disabled ? 'disabled' : ''}>${symbol ? glyph(symbol) : ''}<span>${label}</span></button>`;
 const toolNames = { list_files: '查看工作环境', read_file: '读取文件', write_file: '创建动作脚本', copy_file: '复制动作脚本', run_python: '运行测试', deliver_motion: '完成', deliver_direct_motion: '直写校验', write_direct_frames: '写入关节帧' };
 const toolIcons = { write_file: Code, copy_file: Code, run_python: Terminal, deliver_motion: Check, deliver_direct_motion: Database, write_direct_frames: Code };
 function toolStatus(call, symbol = toolIcons[call.name] || Code) {
@@ -56,14 +48,13 @@ const modes = [
   ['direct', '直写', '模型逐行写出覆盖完整动作的关节角序列，包括每个动作阶段和中间变化。Studio 只补齐相邻样本间的播放帧。'],
 ];
 const motionBadges = (mode, version) => `<span class="studio-badges"><span class="studio-badge">${version}</span>${mode === 'direct' ? '<span class="studio-badge studio-direct-badge">直写</span>' : ''}</span>`;
-const sendButton = (busy) => busy ? button('stop', '停止生成', Square, 'studio-send studio-stop') : `<button type="submit" class="studio-send" title="发送描述" aria-label="发送描述">${glyph(Send, 23)}</button>`;
 const trackFor = (action) => `${action.id}:${action.metadata.version}`;
 
 export function createStudio({ page, environment, stage, generation, resource, progress, onError }) {
-  let elements, visual, latestFrame, robot, simulation, disposed = false, busy = false, controller, editor, observer, chatObserver;
+  let elements, visual, latestFrame, robot, simulation, disposed = false, busy = false, controller, editor, observer, sidebarLayout;
   let previews = [], visiblePanel, chatSession, revealPanel = false, renderVersion = 0;
   const chatItems = new Map(), actionRows = new Map();
-  let config = loadAPI(), models = [], apiStatus = '', modelRequest, modelTimer, apiTesting = false, apiFetching = false, apiVerified = false;
+  const apiSettings = createModelSettings({ submit: '<button type="submit" class="studio-primary">保存并返回</button>' });
   let playback = { time: 0, playing: false }, compileError = '', validation = null, streaming = '', compilingAction = false;
   const runtime = createStudioRuntime(environment, generation, { message(data) {
     if (disposed) return;
@@ -126,14 +117,10 @@ export function createStudio({ page, environment, stage, generation, resource, p
       toggle.setAttribute('aria-pressed', String(toggle.dataset.studioMode === mode));
     }
   }
-  function updateLibraryMask() {
-    updateScrollEdges(elements.library.querySelector('.studio-actions'));
-  }
   function renderList() {
     if (!elements) return;
-    const list = elements.library.querySelector('.studio-actions'), panels = elements.detail.parentElement;
-    const previousHeight = elements.library.offsetHeight;
-    const pinned = state.panel === 'chat' && !elements.detail.hidden && Math.abs(elements.detail.getBoundingClientRect().bottom - panels.getBoundingClientRect().bottom) < 2;
+    const list = elements.library.querySelector('.studio-actions');
+    const restoreBottom = sidebarLayout.retainBottom(state.panel === 'chat');
     const offsets = new Map([...actionRows].map(([id, row]) => [id, row.offsetTop]));
     const rows = state.actions.map((action) => {
       const row = actionRows.get(action.id) || document.createElement('div');
@@ -151,7 +138,7 @@ export function createStudio({ page, environment, stage, generation, resource, p
       if (row !== nextRow) list.insertBefore(row, nextRow);
       nextRow = row.nextElementSibling;
     }
-    updateLibraryMask();
+    sidebarLayout.updateLibraryMask();
     const create = elements.library.querySelector('[data-studio="new"]'), active = ['chat', 'settings', 'history'].includes(state.panel);
     create.classList.toggle('active', active); create.setAttribute('aria-pressed', String(active));
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -161,15 +148,8 @@ export function createStudio({ page, environment, stage, generation, resource, p
         row.animate([{ opacity: top === undefined ? 0 : 1, translate: `0 ${top === undefined ? 6 : top - row.offsetTop}px` }, { opacity: 1, translate: '0 0' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
       }
     }
-    if (pinned) panels.scrollTop += elements.library.offsetHeight - previousHeight;
+    restoreBottom();
     elements.library.querySelector('[data-studio="import"]').disabled = busy;
-  }
-  function heading(title, actions = '') {
-    return `<header class="studio-heading"><h2>${escape(title)}</h2><div class="studio-heading-actions">${actions}</div></header>`;
-  }
-
-  function pageHeading(title) {
-    return `<header class="studio-heading studio-page-heading">${button('back', '返回创作', Back, 'studio-back studio-icon')}<h2>${escape(title)}</h2></header>`;
   }
   function motionTitle(action, version = action.metadata.version, mode = action.metadata.mode) {
     return `<div class="studio-motion-info"><span class="studio-motion-label">${glyph(Motion, 15)} 动作</span><h2>${escape(action.metadata.name)} ${motionBadges(mode, action.readonly ? 'Demo' : `v${version}`)}</h2><small>${Number(action.report.metrics.duration.toFixed(1))}s · ${action.report.metrics.frames} 帧</small></div>`;
@@ -248,7 +228,7 @@ export function createStudio({ page, environment, stage, generation, resource, p
     }
     if (previousComposer) elements.detail.querySelector('.studio-composer').replaceWith(previousComposer);
     syncComposer(elements.detail.querySelector('.studio-composer'));
-    resizeComposer(); updatePlayback();
+    sidebarLayout.resizeComposer(); updatePlayback();
     const now = performance.now();
     for (const item of elements.detail.querySelectorAll('[data-chat-item],[data-call-group],[data-chat-asset]')) {
       const key = item.dataset.chatItem ? `chat-${item.dataset.chatItem}` : item.dataset.callGroup ? `call-${item.dataset.callGroup}` : item.dataset.chatAsset;
@@ -266,32 +246,10 @@ export function createStudio({ page, environment, stage, generation, resource, p
     }
     const messages = elements.detail.querySelector('.studio-messages'); if (events.length) messages.scrollTop = messages.scrollHeight;
   }
-  function updateComposerOverlap() {
-    const composer = elements?.detail.querySelector('.studio-composer');
-    if (!composer) return;
-    const chat = composer.parentElement;
-    const overlap = `${Math.max(0, chat.getBoundingClientRect().bottom - composer.getBoundingClientRect().bottom)}px`;
-    if (chat.style.getPropertyValue('--studio-composer-overlap') !== overlap) chat.style.setProperty('--studio-composer-overlap', overlap);
-  }
-  function resizeComposer() {
-    const composer = elements?.detail.querySelector('.studio-composer'), input = composer?.querySelector('textarea');
-    if (!input) return;
-    input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`;
-    composer.parentElement.style.setProperty('--studio-composer-height', `${composer.offsetHeight}px`);
-    updateComposerOverlap();
-  }
-  function apiIndicator() {
-    const loading = apiFetching || apiTesting, label = apiFetching ? '正在获取模型' : apiTesting ? '正在测试模型' : apiVerified ? '模型可用' : '尚未测试模型';
-    return `<span class="studio-api-indicator${apiVerified ? ' success' : ''}${loading ? ' is-loading' : ''}" title="${label}" aria-label="${label}" role="status">${glyph(loading ? Refresh : Check, 20)}</span>`;
-  }
-  function updateAPIStatus() {
-    const indicator = elements?.detail.querySelector('.studio-api-indicator');
-    if (indicator) indicator.outerHTML = apiIndicator();
-    const status = elements?.detail.querySelector('.studio-api-status'); if (status) status.textContent = apiStatus;
-  }
   function renderSettings() {
-    const availableModels = [...new Set([...models, ...(config.model ? [config.model] : [])])];
-    elements.detail.innerHTML = pageHeading('配置API') + `<form class="studio-body studio-settings"><label>Base URL<input type="url" name="baseUrl" value="${escape(config.baseUrl)}" placeholder="https://api.openai.com/v1" required></label><label>API key<input type="password" name="apiKey" value="${escape(config.apiKey)}" placeholder="输入 API Key" autocomplete="off" required></label><label>模型<select name="model" size="4" aria-label="选择模型">${availableModels.length ? availableModels.map((model) => `<option value="${escape(model)}" ${model === config.model ? 'selected' : ''}>${escape(model)}</option>`).join('') : '<option value="" disabled>输入 Key 后自动获取模型</option>'}</select></label><div class="studio-settings-actions">${apiIndicator()}${button('test-api', '测试', null, '', busy || apiTesting)}<button type="submit" class="studio-primary">保存并返回</button></div><p class="studio-api-status" role="status">${escape(apiStatus)}</p></form>`;
+    elements.detail.innerHTML = pageHeading('配置API') + '<form class="studio-body studio-settings"></form>';
+    elements.detail.lastElementChild.append(apiSettings.fields);
+    if (visiblePanel !== 'settings') apiSettings.open();
   }
   function renderHistory() {
     elements.detail.innerHTML = pageHeading('会话') + `<div class="studio-body studio-history scroll-edge-fade">${state.sessions.length ? state.sessions.map((session) => `<div class="studio-history-row"><button type="button" data-session="${session.id}" ${busy ? 'disabled' : ''}><strong>${escape(session.title)}</strong><small>${new Date(session.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></button><button type="button" data-delete-session="${session.id}" class="studio-icon studio-danger" title="删除会话" aria-label="删除会话 ${escape(session.title)}" ${busy ? 'disabled' : ''}>${glyph(Delete, 15)}</button></div>`).join('') : `<div class="studio-empty-history">${glyph(Box, 54)}<p>还没有会话</p></div>`}</div>`;
@@ -324,17 +282,15 @@ export function createStudio({ page, environment, stage, generation, resource, p
     };
     if (changed || starting || state.panel === 'action') elements.ui.animateLayout([elements.detail], update);
     else update();
-    if ((changed || starting) && !elements.detail.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const incoming = starting ? [elements.detail.querySelector('.studio-messages')] : [...elements.detail.children];
-      for (const child of incoming) child.animate([{ opacity: 0, translate: '0 5px' }, { opacity: 1, translate: '0 0' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    if ((changed || starting) && !elements.detail.hidden) {
+      enterStudioPanel(starting ? [elements.detail.querySelector('.studio-messages')] : elements.detail.children);
     }
     visiblePanel = state.panel;
     if (revealPanel && !elements.detail.hidden) {
       const panel = state.panel;
-      Promise.allSettled(elements.detail.getAnimations().map((animation) => animation.finished)).then(() => {
-        if (!disposed && version === renderVersion && state.panel === panel) {
-          revealPanel = false; elements.detail.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-        }
+      void revealStudioPanel(elements.detail, () => {
+        if (disposed || version !== renderVersion || state.panel !== panel) return false;
+        revealPanel = false; return true;
       });
     }
   }
@@ -384,6 +340,7 @@ export function createStudio({ page, environment, stage, generation, resource, p
   }
   async function sendMessage() {
     if (busy || !state.session?.draft.trim()) return;
+    const config = loadAPI();
     if (!config.apiKey || !config.model) { state.panel = 'settings'; renderPanel(); return; }
     const session = state.session, text = session.draft.trim(); session.draft = '';
     if (!session.messages.length) { session.title = text.slice(0, 36); state.sessions.unshift(session); }
@@ -418,29 +375,6 @@ export function createStudio({ page, environment, stage, generation, resource, p
     } catch (error) { session.events.push({ type: 'error', text: error.name === 'AbortError' ? '已停止，未交付内容已清理。' : error.message }); }
     finally { streaming = ''; controller = null; if (!disposed) setBusy(false); }
   }
-  function readConfig() {
-    const form = elements.detail.querySelector('.studio-settings');
-    if (!form) return;
-    for (const key of ['baseUrl', 'apiKey', 'model']) config[key] = form.elements[key].value.trim();
-    saveAPI(config);
-  }
-  async function refreshModels() {
-    readConfig(); modelRequest?.abort(); const request = modelRequest = new AbortController();
-    if (!config.apiKey || !config.baseUrl) { apiFetching = false; updateAPIStatus(); return; }
-    apiFetching = true; apiStatus = ''; updateAPIStatus();
-    try {
-      models = await listModels({ ...config }, request.signal);
-      if (request !== modelRequest || disposed) return;
-      if (!models.includes(config.model)) { config.model = models[0] || ''; apiVerified = false; }
-      saveAPI(config);
-    } catch (error) { if (error.name === 'AbortError' || request !== modelRequest) return; apiStatus = error.message; }
-    finally { if (request === modelRequest) { apiFetching = false; if (!disposed) updateAPIStatus(); } }
-    if (!disposed && state.panel === 'settings') {
-      const select = elements.detail.querySelector('[name="model"]');
-      if (select) { select.replaceChildren(...models.map((name) => new Option(name, name, false, name === config.model))); }
-      updateAPIStatus();
-    }
-  }
   async function exportActions() {
     const actions = [selected()].filter(Boolean); if (!actions.length || busy) return;
     setBusy(true);
@@ -452,24 +386,11 @@ export function createStudio({ page, environment, stage, generation, resource, p
   }
   function mount(panels) {
     elements = panels; elements.ui.configureSimulation(simulation);
-    elements.interaction.classList.add('studio-intro'); elements.detail.classList.add('studio-window');
-    elements.interaction.innerHTML = `<div class="breadcrumb">创意工坊 <span>›</span> 01 动作生成</div>${sceneIntroduction(markdown.parse(page.intro), 'studio-introduction')}${featureTags(sceneEntry('C01_motion_generation'))}`;
-    elements.library = document.createElement('section'); elements.library.className = 'glass panel studio-library';
-    elements.library.setAttribute('aria-label', '动作列表'); elements.interaction.after(elements.library);
-    elements.library.innerHTML = `<div class="studio-library-heading"><h2>动作列表</h2>${button('import', '导入', Import, 'studio-import-button')}</div>${button('new', '新动作', Plus, 'catalog-item studio-new')}<div class="catalog-items studio-actions scroll-edge-fade"></div><input type="file" class="studio-import" accept=".zip" hidden>`;
-    elements.library.querySelector('.studio-actions').addEventListener('scroll', updateLibraryMask, { passive: true });
-    const sidebar = elements.detail.parentElement;
-    sidebar.addEventListener('scroll', updateComposerOverlap, { passive: true });
-    let detailWidth;
-    chatObserver = new ResizeObserver(() => {
-      const width = elements.detail.clientWidth;
-      if (width !== detailWidth) { detailWidth = width; resizeComposer(); }
-      else updateComposerOverlap();
-      updateLibraryMask();
-      const history = elements.detail.querySelector('.studio-history');
-      if (history) updateScrollEdges(history);
-    });
-    for (const panel of [sidebar, elements.interaction, elements.library, elements.detail]) chatObserver.observe(panel);
+    mountStudioPanels(elements, 'C01_motion_generation', page.intro);
+    elements.library = insertStudioLibrary(elements.interaction, '动作列表',
+      `${button('new', '新动作', Plus, 'catalog-item studio-new')}<div class="catalog-items studio-actions scroll-edge-fade"></div><input type="file" class="studio-import" accept=".zip" hidden>`,
+      button('import', '导入', Import, 'studio-import-button'));
+    sidebarLayout = observeStudioSidebar(elements);
     if (!state.session) {
       state.session = { id: crypto.randomUUID(), title: '', createdAt: new Date().toISOString(), messages: [], events: [], draft: '' };
       state.panel = 'chat';
@@ -490,7 +411,7 @@ export function createStudio({ page, environment, stage, generation, resource, p
         elements.ui.animateLayout([group], () => { group.open = expanded; groupSummary.setAttribute('aria-expanded', String(expanded)); }); return;
       }
       const suggestion = event.target.closest('[data-suggestion]');
-      if (suggestion && !busy) { state.session.draft = suggestion.dataset.suggestion; elements.detail.querySelector('textarea').value = state.session.draft; resizeComposer(); elements.detail.querySelector('textarea').focus(); return; }
+      if (suggestion && !busy) { state.session.draft = suggestion.dataset.suggestion; elements.detail.querySelector('textarea').value = state.session.draft; sidebarLayout.resizeComposer(); elements.detail.querySelector('textarea').focus(); return; }
       const sessionDeletion = event.target.closest('[data-delete-session]');
       if (sessionDeletion && !busy) {
         const id = sessionDeletion.dataset.deleteSession;
@@ -514,34 +435,25 @@ export function createStudio({ page, environment, stage, generation, resource, p
       if (!action) return;
       if (action === 'new') openNew();
       else if (action === 'new-session') openNew(true);
-      else if ((action === 'settings' || action === 'history') && !busy) { state.panel = action; renderPanel(); if (action === 'settings' && config.apiKey) void refreshModels(); }
-      else if (action === 'back') { readConfig(); state.panel = state.session ? 'chat' : 'none'; renderPanel(); }
+      else if ((action === 'settings' || action === 'history') && !busy) { state.panel = action; renderPanel(); }
+      else if (action === 'back') { if (state.panel === 'settings') apiSettings.save(); state.panel = state.session ? 'chat' : 'none'; renderPanel(); }
       else if (action === 'stop') stop();
       else if (action === 'regenerate') await compileAction();
       else if (action === 'fold-tool') { const id = event.target.closest('[data-tool-source]').dataset.toolSource; const preview = previews.find((p) => p.event.id === id); if (preview) { preview.event.folded = !(preview.event.folded ?? true); preview.fold(); } }
       else if (action === 'fold') { const draft = state.drafts.get(state.selected) || {}; state.drafts.set(state.selected, { ...draft, folded: !(draft.folded ?? true) }); fold(); }
       else if (action === 'export') await exportActions();
       else if (action === 'import' && !busy) elements.library.querySelector('.studio-import').click();
-      else if (action === 'test-api' && !busy && !apiTesting) {
-        readConfig(); if (!config.apiKey || !config.model) { apiStatus = '请填写 API Key 并选择模型'; renderPanel(); return; }
-        modelRequest?.abort(); const request = modelRequest = new AbortController(); apiTesting = true; apiFetching = false; apiVerified = false; apiStatus = ''; renderPanel();
-        try { await testModel({ ...config }, request.signal); apiVerified = true; } catch (error) { if (error.name !== 'AbortError') apiStatus = error.message; }
-        finally { apiTesting = false; }
-        if (!disposed && state.panel === 'settings') renderPanel();
-      }
     };
     elements.library.onclick = elements.detail.onclick = click;
-    elements.detail.onsubmit = (event) => { event.preventDefault(); if (state.panel === 'settings') { readConfig(); state.panel = state.session ? 'chat' : 'none'; renderPanel(); } else void sendMessage(); };
+    elements.detail.onsubmit = (event) => { event.preventDefault(); if (state.panel === 'settings') { apiSettings.save(); state.panel = state.session ? 'chat' : 'none'; renderPanel(); } else void sendMessage(); };
     elements.detail.oninput = ({ target }) => {
-      if (target.matches('textarea') && state.session) { state.session.draft = target.value; resizeComposer(); }
+      if (target.matches('textarea') && state.session) { state.session.draft = target.value; sidebarLayout.resizeComposer(); }
       else if (target.matches('.demo-seek') && playbackAvailable()) {
         const action = selected(), track = trackFor(action), time = Number(target.value);
         const positions = playback.track === track ? undefined : action.positions;
         playback = { track, time, playing: false };
         runtime.send('seek', { track, positions, loop: action.loop, time }); updatePlayback();
       }
-      else if (target.matches('[name="baseUrl"],[name="apiKey"]')) { readConfig(); apiVerified = false; modelRequest?.abort(); updateAPIStatus(); clearTimeout(modelTimer); modelTimer = setTimeout(refreshModels, 650); }
-      else if (target.matches('[name="model"]')) { readConfig(); apiVerified = false; updateAPIStatus(); }
     };
     elements.detail.onkeydown = (event) => { if (event.target.matches('textarea') && event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); void sendMessage(); } };
     elements.library.onchange = async ({ target }) => {
@@ -561,9 +473,8 @@ export function createStudio({ page, environment, stage, generation, resource, p
     };
   }
   return { ready, mount, attach(model) { visual = model; if (latestFrame) visual.update(latestFrame); }, resetScene() { runtime.send('reset'); }, dispose({ preserveUI = false } = {}) {
-    disposed = true; controller?.abort(); modelRequest?.abort(); clearTimeout(modelTimer); runtime.dispose();
-    chatObserver?.disconnect();
-    elements?.detail.parentElement?.removeEventListener('scroll', updateComposerOverlap);
+    disposed = true; controller?.abort(); apiSettings.dispose(); runtime.dispose();
+    sidebarLayout?.dispose();
     const release = () => { destroyEditor(); if (elements) { elements.library.remove(); elements.detail.hidden = false; elements.detail.onclick = elements.detail.oninput = elements.detail.onsubmit = elements.detail.onkeydown = null; } };
     if (preserveUI) return release; release();
   } };
