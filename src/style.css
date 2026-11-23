@@ -107,7 +107,7 @@ button.selected{background:var(--selected);color:var(--selected-ink)}
 .catalog-item.active .feature-tag{--feature-color:#649b8d;background:transparent}
 .catalog-item.active .feature-position{--feature-color:#ae8c68}
 .catalog-item.active .feature-torque{--feature-color:#7e9ab2}
-.catalog-item.active .feature-teleop{--feature-color:#a08bb2}
+.catalog-item.active :is(.feature-teleop,.feature-studio){--feature-color:#a08bb2}
 .catalog-item.active .feature-icons .icon,.catalog-item.active .feature-icons .icon svg{width:100%;height:100%}
 .catalog-item.active .feature-glyph{display:none}
 .catalog-item.active .feature-disc{display:block}

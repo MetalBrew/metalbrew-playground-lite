@@ -34,6 +34,12 @@ from playground_lite.scenarios.application_scenarios.parcel_sorting.conveyor imp
 from playground_lite.scenarios.application_scenarios.popcorn_scooping.scene import (
     PopcornScene,
 )
+from playground_lite.scenarios.application_scenarios.roboapi.scene import (
+    roboapi_scene,
+)
+from playground_lite.scenarios.application_scenarios.roboapi.scene import (
+    set_home as set_roboapi_home,
+)
 from playground_lite.scenarios.application_scenarios.surface_engraving.scene import (
     COLS,
     ROWS,
@@ -411,6 +417,10 @@ def compact(model, path):
         "geom_contype",
         "geom_conaffinity",
         "geom_priority",
+        "actuator_gainprm",
+        "actuator_biasprm",
+        "actuator_forcelimited",
+        "actuator_forcerange",
         "body_gravcomp",
         "hfield_data",
     ):
@@ -667,6 +677,8 @@ def export_runtime(scene, name):
         },
     }
     meta["collision_meta"]["speed"] = scene.joint_speed
+    if name == "C02_roboapi":
+        meta["roboapi"] = scene.roboapi
     if name == "A03_parcel":
         meta.update(
             belt=scene.belt,
@@ -819,6 +831,7 @@ def main():
     factories = {
         "shared_position": position_scene,
         "A02_visual_servo": visual_servo_scene,
+        "C02_roboapi": roboapi_scene,
         "D05_ruler": lambda: visual_servo_scene(ruler=True),
         "A01_basic": lambda: BasicOperationScene(grippers=True),
         "A01_basic_hand": lambda: BasicOperationScene(grippers=False),
@@ -836,6 +849,9 @@ def main():
     parser.add_argument("scene", nargs="?", choices=(*factories, *previews))
     parser.add_argument(
         "--weights", action="store_true", help="同步已完成训练的 ONNX 及配套 IK 资源"
+    )
+    parser.add_argument(
+        "--install", action="store_true", help="将指定场景打包到 public/scenes"
     )
     args = parser.parse_args()
     if args.scene is None:
@@ -885,6 +901,8 @@ def main():
                 scene.reset()
             if scene.grippers:
                 align_gripper_home(scene)
+            if name == "C02_roboapi":
+                set_roboapi_home(scene)
             if isinstance(scene, parcel.ParcelScene):
                 scene.reset_parcels()
             if name == "A01_basic" and args.weights:
@@ -894,6 +912,11 @@ def main():
             scene.close()
             mujoco.MjSpec.compile = COMPILE
     (RESULTS / f"scene-{name}.json").write_text(json.dumps(result))
+    if args.install:
+        pack_scenes(RESULTS, OUTPUT, {name: result})
+        if name in factories:
+            (PHYSICS / f"{name}.mjb").replace(OUTPUT / name / "physics.mjb")
+            copyfile(RESULTS / f"{name}.json", OUTPUT / name / "physics.json")
     print(name, result, flush=True)
 
 

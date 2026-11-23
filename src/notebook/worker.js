@@ -1,6 +1,7 @@
 import { initMujoco, simulationConfiguration } from '../engine.js';
 import { Downloads, manifest } from '../runtime.js';
 import { initQP } from '../qp.js';
+import { createMuJoCoDrag } from '../mujoco-drag.js';
 import { PhysicsClock } from '../physics-clock.js';
 const pythonSources = import.meta.glob('../python/**/*.py', { query: '?raw', import: 'default', eager: true });
 import { notebookResources } from './environment.js';
@@ -47,35 +48,8 @@ function disturbance() {
     const point = Array.from(data.site_xpos.subarray(source.site * 3, source.site * 3 + 3));
     mj.mj_applyFT(model, data, source.force, source.torque, point, meta.site_bodies[source.site], buffers.force);
   }
-  if (drag) {
-    const rotation = data.xmat.subarray(drag.body * 9, drag.body * 9 + 9);
-    const position = data.xpos.subarray(drag.body * 3, drag.body * 3 + 3);
-    const point = drag.point, force = drag.force;
-    for (let axis = 0; axis < 3; axis++) point[axis] = position[axis] + rotation[axis * 3] * drag.local[0] + rotation[axis * 3 + 1] * drag.local[1] + rotation[axis * 3 + 2] * drag.local[2];
-    mj.mj_jac(model, data, buffers.dragJp, buffers.dragJr, point, drag.body);
-    const jacobian = buffers.dragJp.GetView();
-    for (let axis = 0; axis < 3; axis++) {
-      let velocity = 0;
-      for (let joint = 0; joint < model.nv; joint++) velocity += jacobian[axis * model.nv + joint] * data.qvel[joint];
-      force[axis] = drag.stiffness * (drag.target[axis] - point[axis]) - 2 * Math.sqrt(drag.stiffness) * velocity;
-    }
-    const scale = Math.min(1, drag.limit / (Math.hypot(...force) || 1));
-    for (let axis = 0; axis < 3; axis++) force[axis] *= scale;
-    mj.mj_applyFT(model, data, force, [0, 0, 0], point, drag.body, buffers.force);
-  }
+  drag.apply(buffers.force);
   return output;
-}
-function setDrag(value) {
-  if (!value) { drag = null; return; }
-  if (!drag || drag.body !== value.body) {
-    const rotation = data.xmat.subarray(value.body * 9, value.body * 9 + 9);
-    const delta = value.point.map((v, i) => v - data.xpos[value.body * 3 + i]);
-    const local = [0, 1, 2].map((i) => rotation[i] * delta[0] + rotation[i + 3] * delta[1] + rotation[i + 6] * delta[2]);
-    drag = { body: value.body, local, point: [0, 0, 0], force: [0, 0, 0] };
-  }
-  drag.target = value.target;
-  drag.stiffness = value.stiffness;
-  drag.limit = value.limit;
 }
 function clearControl() {
   running = false;
@@ -84,7 +58,7 @@ function clearControl() {
   data.qfrc_applied.fill(0);
   externalJoint.fill(0);
   if (application) meta.qadr.forEach((q, i) => { application.runtime.target[i] = data.qpos[q]; });
-  externalWrench = drag = null;
+  externalWrench = null; drag.set(null);
   application?.runtime.extension.stop?.(application.runtime);
 }
 function reset() {
@@ -274,7 +248,8 @@ async function initialize(message) {
     meta.cameras ??= {};
     meta.groups ??= { right_arm: Array.from({ length: n }, (_, i) => i) };
     meta.bodies ??= Object.fromEntries(Array.from({ length: model.nbody }, (_, i) => [mj.mj_id2name(model, 1, i), i]));
-    buffers = { jp: new mj.DoubleBuffer(3 * model.nv), jr: new mj.DoubleBuffer(3 * model.nv), dragJp: new mj.DoubleBuffer(3 * model.nv), dragJr: new mj.DoubleBuffer(3 * model.nv), force: new mj.DoubleBuffer(model.nv) };
+    buffers = { jp: new mj.DoubleBuffer(3 * model.nv), jr: new mj.DoubleBuffer(3 * model.nv), force: new mj.DoubleBuffer(model.nv) };
+    drag = createMuJoCoDrag(mj, model, data);
     externalJoint = new Float64Array(model.nv);
     commands = Array.from({ length: 5 }, () => Array(n).fill(0));
     reset();
@@ -415,7 +390,7 @@ self.onmessage = async ({ data: message }) => {
     else if (message.type === 'suspend') suspend();
     else if (message.type === 'stop') { stopRequested = true; clearControl(); cycleWait?.resolve(); cycleWait = null; if (!executing) send('finished', { stopped: true }); }
     else if (message.type === 'target') target = message.pose;
-    else if (message.type === 'drag') setDrag(message.value);
+    else if (message.type === 'drag') drag?.set(message.value);
     else if (message.type === 'reset' && !executing) { clearControl(); await cancelTasks(); globals.destroy(); globals = py.toPy({ __name__: '__main__' }); await py.runPythonAsync('playground_notebook.clear()', { globals: py.globals }); send('reset'); }
   } catch (error) { send('error', { message: error.stack || error.message }); }
 };

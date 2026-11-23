@@ -108,7 +108,8 @@
 .studio-send{display:grid;place-items:center;border-radius:50%;background:var(--accent);color:var(--on-accent);width:38px;height:38px;padding:0;flex-shrink:0}
 .studio-stop>span:not(.icon){display:none}
 .studio-settings{display:grid;gap:13px;padding-top:8px}
-.studio-settings>label{display:grid;gap:6px;font-size:12px;font-weight:550}
+.studio-model-settings{display:contents}
+.studio-settings label{display:grid;gap:6px;font-size:12px;font-weight:550}
 .studio-settings input,.studio-settings select{min-width:0;width:100%;border:0;border-radius:11px;padding:8px 10px;color:var(--ink);background:var(--surface-inset);font-size:12px;font-weight:400;box-sizing:border-box}
 .studio-settings select{padding:7px;outline-offset:2px}
 .studio-settings select option{padding:4px 7px;border-radius:6px;overflow:hidden;text-overflow:ellipsis}

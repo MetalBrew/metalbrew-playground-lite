@@ -4,7 +4,7 @@
 
 ## 1. 部署结构
 
-Makers 是原 EdgeOne Pages 的新名称。项目沿用 Vite 静态构建，模型、物理运行时、Python 运行时、计算库和 XR APK 都从本站提供。浏览器执行仿真与 Python；服务端只负责访问许可和手机配对。
+Makers 是原 EdgeOne Pages 的新名称。项目沿用 Vite 静态构建，模型、物理运行时、Python 运行时、计算库和 XR APK 都从本站提供。浏览器执行仿真与 Python；服务端负责访问许可、手机配对、灵感投票和 RoboAPI 同源转发。
 
 | 文件 | 职责 |
 | --- | --- |
@@ -12,6 +12,7 @@ Makers 是原 EdgeOne Pages 的新名称。项目沿用 Vite 静态构建，模�
 | `middleware.js` | 全路由访问许可、HTTP 转 HTTPS、浏览器资源缓存策略 |
 | `resources/edgeone/access.mjs` | 密码验证、签名 Cookie、独立且无需外部资源的登录页 |
 | `cloud-functions/api/phone/[[path]].js` | Makers Node.js Cloud Function 的手机配对路由 |
+| `cloud-functions/api/roboapi/[[path]].js` | Makers Node.js Cloud Function 的 RoboAPI 转发路由 |
 | `resources/edgeone/phone.mjs` | 有效期、双方角色凭证、Blob 信令交换及清理 |
 | `src/phone-signal.js` | 线上 HTTP 信令与本地 WebSocket 信令适配；共用 WebRTC 处理 |
 | `server.js` | 现有本地调试服务器，不在 Makers 上运行 |
@@ -57,7 +58,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 Cloud Function 的 `request.url` 可能使用回源内部 Host，与中间件看到的浏览器域名不同。手机配对函数优先使用平台提供的 `eo-pages-host` 恢复 HTTPS 外部地址，统一用于 Cookie 域名校验、Origin 校验、配对凭证和房间校验。不要直接将内部 Host 与登录凭证比较，也不要取消 API 的认证。Node 入口显式提供缺失的 Web Crypto API；加密环境初始化失败会抛出服务错误，不再被误报为登录过期。
 
-启用密码保护后的保护范围包括主页、手机页、JS/CSS、模型、WASM、Python 资源、APK、配对 API，以及该部署的 Makers 默认域名。没有对静态目录设置免认证白名单。手机首次访问也需要输入共享密码。
+启用密码保护后的保护范围包括主页、手机页、JS/CSS、模型、WASM、Python 资源、APK、配对和 RoboAPI 接口，以及该部署的 Makers 默认域名。没有对静态目录设置免认证白名单。手机首次访问也需要输入共享密码。
 
 认证和配对响应使用 `no-store`。已经授权下载的带内容版本资源使用 **private 浏览器长缓存**；其余文件使用 `private,no-cache`。因此跨场景仍可复用浏览器缓存，同时不把授权响应当作公共缓存共享。这是临时访问许可，不会收回访问者已经下载到本机的文件。
 
@@ -78,6 +79,12 @@ Cloud Function 的 `request.url` 可能使用回源内部 Host，与中间件看
 
 本地的 `npm run dev:phone`、本地证书及 WebSocket 服务继续可用。线上、线下共用同一份前端和 WebRTC 数据协议，只由 `/api/phone/config` 返回的信令方式切换适配。
 
+### RoboAPI 同源转发
+
+RoboAPI 浏览器请求发往 `/api/roboapi/`，Cloud Function 仅转发模型列表、模型 schema、会话创建/关闭、非流式推理至固定的 `https://api.pokebot.com/v1`。请求不允许自定义源站、查询参数或重定向。浏览器提交用户自己的 Bearer Key；不需要在 Makers 配置 RoboAPI Key。函数不转发本站 Cookie、不记录 Key 或请求内容，也不缓存响应。配置了 `PLAYGROUND_PASSWORD` 时，函数同样验证站点许可。
+
+转发拒绝浏览器跨源请求及预检，并限制请求/响应大小、超时与单实例并发，不设累计调用预算。公开站点的同源检查不是对命令行客户端的身份验证；如需限制非浏览器滥用，请启用站点访问密码，并在平台对该 API 路径按需配置 WAF 限流。上游 RoboAPI 自己的配额和 429 响应仍然适用。
+
 ## 5. 域名与 HTTPS
 
 1. 部署成功后，在项目“域名管理”中添加 `playground.metalbrew.ai`，绑定 **Production** 环境，仓库的部署分支为 `main`。
@@ -95,6 +102,7 @@ Cloud Function 的 `request.url` 可能使用回源内部 Host，与中间件看
 - 电脑与手机连接同一局域网，电脑生成二维码。手机首次扫码应先显示密码页，登录后继续配对；看到传感器和遥操状态正常。
 - 刷新/退出会话后重新扫码；检查 Cloud Functions 日志没有 Blob 权限错误。Blob 数据浏览器中可看到 `playground-phone` 命名空间。
 - HTTP 自动跳转 HTTPS，HTTPS 无证书警告。
+- 从站内配置 RoboAPI Key 后，请求模型列表应返回 JSON；缺少 Key 的同源请求应返回 JSON 401，外站请求应被拒绝，不应返回 Vite 首页。
 
 ## 7. 更新、资源与构建检查
 

@@ -106,7 +106,7 @@ async function revealModel(nextVisual, generation, apply) {
   }
 }
 let releaseLoading = () => {};
-let worker, notebookSession, notebookRuntime;
+let worker, notebookSession, notebookRuntime, roboSession;
 function ensureWorker() {
   if (worker) return;
   worker = new Worker(new URL('./physics-worker.js', import.meta.url), { type: 'module' });
@@ -129,6 +129,7 @@ let cameraTask;
 
 function command(type, data = {}) {
   if (type === 'retry') { select(current); return; }
+  if (type === 'reset' && roboSession) { void roboSession.resetScene(); return; }
   if (type === 'reset' && notebookSession) { notebookSession.resetScene(); return; }
   if (!ready) return;
   if (sceneEntry(current)?.teleop === false && (type === 'hands' || type === 'target')) return;
@@ -224,12 +225,14 @@ let selectionRequest = 0;
 async function select(name, { demo = null, demoAssets = null, playerModule = null } = {}) {
   const request = ++selectionRequest;
   const crossCategory = id > 0 && sceneCategory(current) !== sceneCategory(name);
+  const releaseRoboUI = roboSession?.dispose({ preserveUI: true }); roboSession = null;
   const releaseNotebookUI = notebookSession?.dispose({ preserveUI: true }); notebookSession = null;
+  const releaseUI = releaseRoboUI || releaseNotebookUI;
   const entry = sceneEntry(name);
   if (!entry) return;
   if (!demo) grippers = !entry.endEffectors || localStorage.getItem('metalbrew.eef') !== 'hand';
   if (entry.notebook?.mode !== 'python') await ensureStage();
-  if (request !== selectionRequest) { releaseNotebookUI?.(); return; }
+  if (request !== selectionRequest) { releaseUI?.(); return; }
   const notebookEntry = entry?.notebook;
   if (!notebookEntry || notebookRuntime?.identity !== environmentIdentity(notebookEntry)) { notebookRuntime?.dispose(); notebookRuntime = null; }
   const key = demo?.model || entry.preview || entry.endEffectors?.[grippers ? 'gripper' : 'hand'] || name;
@@ -339,7 +342,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     modelProgress('done');
     return model;
   }
-  const panel = ui.select(name, releaseNotebookUI);
+  const panel = ui.select(name, releaseUI);
   const url = new URL(window.location.href);
   url.searchParams.set('scene', name);
   if (demo) url.searchParams.set('demo', '1'); else url.searchParams.delete('demo');
@@ -394,7 +397,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
       }
       return;
     }
-  if (!scenarios.some((s) => s.id === name)) {
+  if (!entry.automation && !scenarios.some((s) => s.id === name)) {
     worker?.postMessage({ type: 'stop', id });
     const item = entry;
     if (!item?.preview) { (await panel)(); ui.loaded(false); document.body.classList.remove('is-switching'); return; }
@@ -452,7 +455,17 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     const model = prepareVisual(nextModelName);
     const [nextVisual, first, commitPanel] = await Promise.all([model, physical, panel, cameraReady]);
     if (generation !== id) return;
-    if (!await enterScene(nextVisual, nextModelName, commitPanel, () => nextVisual.update(first), true)) return;
+    let mountPanel = commitPanel;
+    if (entry.automation) {
+      const module = await loadScene(name);
+      if (generation !== id) return;
+      const session = module.createRoboPanel({ visual: nextVisual, stage, metadata: first.metadata,
+        send: (type, data = {}) => { if (generation === id) worker?.postMessage({ type, id: generation, ...data }); },
+      });
+      roboSession = session;
+      mountPanel = () => commitPanel(() => { if (roboSession === session) session.mount(ui.authoringPanels(), name, module.intro); });
+    }
+    if (!await enterScene(nextVisual, nextModelName, mountPanel, () => nextVisual.update(first), true)) return;
     pendingVisual = null;
     metadata = first.metadata; targets = first.targets; snapshot = first;
     ui.configureSimulation(metadata.simulation);
@@ -464,7 +477,8 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     updateHandles();
     stage?.setTick(draw);
     worker.postMessage({ type: 'activate', id });
-    worker.postMessage({ type: 'backend', id, value: ui.state.backend });
+    worker.postMessage({ type: 'backend', id, value: entry.automation ? 'DAQP' : ui.state.backend });
+    roboSession?.activate();
   } catch (error) {
     preparing = false;
     failed = true;
@@ -476,10 +490,12 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
 }
 function onWorkerMessage({ data }) {
   if (data.id !== id) return;
+  if (data.type.startsWith('robo-')) { roboSession?.receive(data); return; }
   if (data.type === 'download') downloadProgress(data);
   else if (data.type === 'progress') ui.progress(data.step, data.status);
   else if (data.type === 'loaded') { workerWait?.resolve(data); workerWait = null; }
   else if (data.type === 'error') {
+    roboSession?.reject(new Error(data.message));
     if (workerWait) { workerWait.reject(new Error(data.message)); workerWait = null; }
     else failScene(new Error(data.message));
   } else if (data.type === 'suspended') {
@@ -530,7 +546,8 @@ function draw() {
   if (!snapshot) { requestFrame(); return; }
   const frame = snapshot;
   snapshot = null;
-  visual.update(frame);
+  if (!roboSession?.replaying) visual.update(frame);
+  roboSession?.preview(frame);
   targets = frame.targets;
   for (const input of Object.values(pendingInputs)) if (input.type === 'target') targets[input.side] = input.pose;
   xr.updateTargets(targets);
@@ -670,5 +687,5 @@ if (saved) ui.setMethod(saved);
 const requested = new URLSearchParams(window.location.search).get('scene') || 'A01_basic';
 if (new URLSearchParams(location.search).has('demo') && demoFor(requested)) startDemo(requested);
 else select(requested);
-window.addEventListener('pagehide', (event) => { if (!event.persisted) { layoutObserver.disconnect(); downloads.cancel(); ready = false; demoPlayer?.dispose(); demoRequest?.abort(); worker?.terminate(); notebookSession?.dispose(); notebookRuntime?.dispose(); xr.dispose(); phone.dispose(); visual?.dispose(); wristTarget?.dispose(); stage?.captureCamera?.dispose(); stage?.dispose(); } });
+window.addEventListener('pagehide', (event) => { roboSession?.suspend(); if (!event.persisted) { layoutObserver.disconnect(); downloads.cancel(); ready = false; demoPlayer?.dispose(); demoRequest?.abort(); roboSession?.dispose(); worker?.terminate(); notebookSession?.dispose(); notebookRuntime?.dispose(); xr.dispose(); phone.dispose(); visual?.dispose(); wristTarget?.dispose(); stage?.captureCamera?.dispose(); stage?.dispose(); } });
 export const app = { get stage() { return stage; }, select, command, ui, get xr() { return xr; }, startDemo, get ready() { return ready; }, get scene() { return current; }, get modelName() { return modelName; }, get targets() { return targets; }, get metadata() { return metadata; }, get visual() { return visual; }, moveTarget };

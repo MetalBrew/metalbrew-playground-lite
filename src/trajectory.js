@@ -57,7 +57,7 @@ export function createSampler(data) {
       const sameOrigin = a.origin === b.origin;
       result.origin = a.origin;
       result.head = sameOrigin && a.head && b.head ? (blendPose(a.head, b.head, t, headPose), headPose) : a.head;
-      for (let side = 0; side < 2; side++) result.controllers[side] = sameOrigin && a.controllers[side] && b.controllers[side] ? (blendPose(a.controllers[side], b.controllers[side], t, controllerPoses[side]), controllerPoses[side]) : a.controllers[side];
+      for (let side = 0; side < 2; side++) result.controllers[side] = sameOrigin && a.controllers?.[side] && b.controllers?.[side] ? (blendPose(a.controllers[side], b.controllers[side], t, controllerPoses[side]), controllerPoses[side]) : a.controllers?.[side] ?? null;
       result.status = a.status;
       return result;
     },

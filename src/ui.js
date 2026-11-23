@@ -649,21 +649,22 @@ export function createUI(actions) {
     interaction.classList.toggle('preparing', !value);
   }
   function prepareSceneLayout(id) {
-    document.body.classList.toggle('is-notebook', !!sceneEntry(id)?.notebook);
-    document.body.classList.toggle('is-studio', !!sceneEntry(id)?.studio);
-    document.body.classList.toggle('is-authoring', !!(sceneEntry(id)?.notebook || sceneEntry(id)?.studio));
-    document.body.classList.toggle('is-computation', sceneEntry(id)?.notebook?.mode === 'python');
-    const notebook = !!(sceneEntry(id)?.notebook || sceneEntry(id)?.studio);
+    const entry = sceneEntry(id), studio = !!(entry?.studio || entry?.automation);
+    const notebook = !!(entry?.notebook || studio);
+    document.body.classList.toggle('is-notebook', !!entry?.notebook);
+    document.body.classList.toggle('is-studio', studio);
+    document.body.classList.toggle('is-authoring', notebook);
+    document.body.classList.toggle('is-computation', entry?.notebook?.mode === 'python');
     if (notebook !== sidebarNotebook) sidebar.reset();
     sidebarNotebook = notebook;
-    renderEnvironment(sceneEntry(id));
+    renderEnvironment(entry);
   }
   async function select(id, cleanup) {
     if (cleanup) sceneCleanups.push(cleanup);
     const generation = ++selection;
     root.querySelectorAll('[data-scene]').forEach((el) => { const selected = el.dataset.scene === id; el.classList.toggle('active', selected); if (selected) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current'); });
     const scene = scenarios.find((s) => s.id === id);
-    const notebook = sceneEntry(id)?.notebook || sceneEntry(id)?.studio;
+    const notebook = sceneEntry(id)?.notebook || sceneEntry(id)?.studio || sceneEntry(id)?.automation;
     const page = scene || notebook ? await loadScene(id) : null;
     return (mount) => {
       if (generation !== selection) return;
