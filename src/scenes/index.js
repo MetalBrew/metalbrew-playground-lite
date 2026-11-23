@@ -10,6 +10,7 @@ export const scenarios = [
   { id: 'A04_popcorn', title: '爆米花铲取', engines: ['MuJoCo', 'Jolt'] },
   { id: 'A05_engraving', title: '曲面文字雕刻', teleop: false, preview: 'A05_engraving', notebook: applicationEnvironment('A05_engraving', plotting) },
   { id: 'A06_tangram', title: '五形拼板' },
+  { id: 'A07_shipping_label', title: '制作快递标签' },
 ];
 export const catalog = [
   { letter: 'A', title: '应用场景', items: scenarios },

@@ -241,7 +241,7 @@ class Collision {
     });
     return pseudoInverse(this.passive,1e-6).mmul(this.driven);
   }
-  constrain(data,velocity,position){
+  constrain(data,velocity,position,extra){
     const {model,meta}=this,query=this.data,n=meta.driven_v.length,dt=this.dt;
     const qpos=data.qpos,qvel=data.qvel;
     if(!qpos.every(Number.isFinite)||!qvel.every(Number.isFinite)||!position.every(Number.isFinite)||!velocity.every(Number.isFinite))throw new Error('碰撞约束收到非有限位置或速度');
@@ -255,8 +255,9 @@ class Collision {
     }
     mj.mj_kinematics(model,query);mj.mj_comPos(model,query);
     mj.mj_collision(model,query);
-    if(n+query.ncon>this.rows.length){
-      const capacity=Math.max(n+query.ncon,this.rows.length*2),matrix=new Float64Array(capacity*n);
+    const required=n+query.ncon+(extra?.length ?? 0);
+    if(required>this.rows.length){
+      const capacity=Math.max(required,this.rows.length*2),matrix=new Float64Array(capacity*n);
       matrix.set(this.matrix);this.matrix=matrix;
       this.rows=Array.from({length:capacity},(_,i)=>matrix.subarray(i*n,(i+1)*n));
       const lower=new Float64Array(capacity);lower.set(this.lower);this.lower=lower;
@@ -294,6 +295,9 @@ class Collision {
         }finally{contact.delete();}
       }
     }finally{contacts.delete();}
+    if(extra)for(const {row,lower} of extra){
+      this.rows[count].set(row);this.lower[count]=lower;this.upper[count]=Infinity;count++;
+    }
     let feasible=true;
     for(let i=0;i<count;i++){
       let value=0;
@@ -450,6 +454,7 @@ function resetMotion(runtime) {
   runtime.dirty = true;
   resetActuation(runtime);
   mj.mj_forward(model, data);
+  runtime.extension.resetMotion?.(runtime);
 }
 
 function resetActuation(runtime) {
@@ -491,7 +496,8 @@ function step(runtime) {
     hand.forEach((value, i) => { velocity[offset + i] = clamp((value - positions[offset + i]) / dt, -meta.hand_speeds[side], meta.hand_speeds[side]); });
     offset += hand.length;
   });
-  velocity = runtime.collision.constrain(data, velocity, positions);
+  const extra = runtime.extension.constrain?.(runtime, velocity, positions);
+  velocity = runtime.collision.constrain(data, velocity, positions, extra);
   for (let i = 0; i < positions.length; i++) positions[i] += velocity[i] * dt;
   const stride = model.eq_data.length / model.neq;
   meta.motion_eq.forEach((eq, i) => { model.eq_data[eq * stride] = positions[i] - model.qpos0[meta.controlled_q[i]]; });
@@ -501,6 +507,7 @@ function step(runtime) {
     actuators.forEach((a, i) => { data.ctrl[a] = positions[offset + i]; });
     offset += actuators.length;
   });
+  runtime.extension.beforeStep?.(runtime);
   mj.mj_step(model, data);
   if(runtime.extension.step){mj.mj_kinematics(model,data);runtime.extension.step(runtime);}
 }
@@ -515,7 +522,7 @@ function snapshot(runtime, id, type = 'snapshot', buffers) {
     for (let j = 0; j < 3; j++) poses[body * 7 + j] = xpos[i * 3 + j];
     for (let j = 0; j < 4; j++) poses[body * 7 + j + 3] = xquat[i * 4 + j];
   }
-  const extraStatus = runtime.extension.snapshot?.(runtime, poses) || {};
+  const extraStatus = runtime.extension.snapshot?.(runtime, poses, buffers) || {};
   const skins = runtime.skin.map((skin, index) => {
     const result = buffers?.skins[index] || new Float32Array(skin.size);
     result.fill(0);
@@ -563,6 +570,7 @@ function solveTargets() {
 }
 
 const clock = new PhysicsClock({
+  catchUp: () => active.extension.catchUp === true,
   timestep: () => active.meta.dt,
   step: () => step(active),
   afterSteps(elapsed) {
@@ -589,6 +597,7 @@ function startClock() {
 
 function releaseScene() {
   if (!selected) return;
+  selected.extension?.dispose?.(selected);
   selected.grains?.close();
   selected.collision.dispose();
   selected.data.delete();

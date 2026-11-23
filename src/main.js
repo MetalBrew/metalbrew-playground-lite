@@ -520,7 +520,7 @@ function failScene(error) {
 function requestFrame(frame) {
   if (framePending) return;
   framePending = true;
-  const buffers = frame ? { poses: frame.poses, qpos: frame.qpos, skins: frame.skins, field: frame.field } : {};
+  const buffers = frame ? { poses: frame.poses, qpos: frame.qpos, skins: frame.skins, field: frame.field, sceneRevision: frame.status.shipping?.revision } : {};
   const transfer = frame ? [frame.poses.buffer, ...(frame.qpos ? [frame.qpos.buffer] : []), ...frame.skins.map((skin) => skin.buffer), ...(frame.field ? [frame.field.values.buffer] : [])] : [];
   worker.postMessage({ type: 'tick', id, ...buffers }, transfer);
   pendingInputs = {};

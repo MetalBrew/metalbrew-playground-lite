@@ -217,7 +217,7 @@ function applySnapshot() {
   rate = frame.status.rate; simulationTime = frame.status.time;
   if (session && !framePending && session.visibilityState === 'visible') {
     framePending = true;
-    worker.postMessage({ type: 'tick', id: generation, poses: frame.poses, skins: frame.skins, field: frame.field }, [frame.poses.buffer, ...frame.skins.map((skin) => skin.buffer), ...(frame.field ? [frame.field.values.buffer] : [])]);
+    worker.postMessage({ type: 'tick', id: generation, poses: frame.poses, skins: frame.skins, field: frame.field, sceneRevision: frame.status.shipping?.revision }, [frame.poses.buffer, ...frame.skins.map((skin) => skin.buffer), ...(frame.field ? [frame.field.values.buffer] : [])]);
   }
 }
 function render(time, frame) {

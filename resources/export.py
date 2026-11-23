@@ -34,6 +34,9 @@ from playground_lite.scenarios.application_scenarios.parcel_sorting.conveyor imp
 from playground_lite.scenarios.application_scenarios.popcorn_scooping.scene import (
     PopcornScene,
 )
+from playground_lite.scenarios.application_scenarios.shipping_label.scene import (
+    ShippingLabelScene,
+)
 from playground_lite.scenarios.application_scenarios.surface_engraving.scene import (
     COLS,
     ROWS,
@@ -44,6 +47,7 @@ from wbc.robots.semi_lv1 import WEIGHTS
 
 from .notebook_scenes import position_scene, visual_servo_scene
 from .pack import pack_scenes
+from .robot_visuals import share_robot_visuals
 
 OUTPUT = Path(__file__).resolve().parents[1] / "public" / "scenes"
 AXES = np.array(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
@@ -524,7 +528,7 @@ def collision_parts(model, body):
     return result
 
 
-def align_gripper_home(scene):
+def align_gripper_home(scene, offset=(0, 0, 0)):
     model, data = scene.model, scene.data
     for side in ("left", "right"):
         joints = np.array(
@@ -540,7 +544,7 @@ def align_gripper_home(scene):
         gripper = model.body(f"{side}/dm_{side}_gripper_base").id
         mount = np.zeros(9)
         mujoco.mju_quat2Mat(mount, model.body_quat[gripper])
-        position = data.xpos[body].copy()
+        position = data.xpos[body] + offset
         rotation = data.xmat[body].reshape(3, 3) @ mount.reshape(3, 3).T
         initial = data.qpos[q].copy()
 
@@ -753,6 +757,8 @@ def export_runtime(scene, name):
             body_geoms=model.geom_bodyid,
             layouts=layouts,
         )
+    if name == "A07_shipping_label":
+        meta["shipping"] = scene.shipping_metadata()
     if name == "A05_engraving":
         meta.update(
             field={
@@ -779,6 +785,11 @@ def export_runtime(scene, name):
         result["camera"] = {
             "position": [-3.2, 3.7, 3.7],
             "target": [1.1, 0.73, -0.1],
+        }
+    if name == "A07_shipping_label":
+        result["camera"] = {
+            "position": [1.26, 1.72, 1.16],
+            "target": [0.40, 0.88, 0.02],
         }
     return result
 
@@ -826,6 +837,7 @@ def main():
         "A04_popcorn": lambda: PopcornScene(seed=7),
         "A05_engraving": EngravingScene,
         "A06_tangram": lambda: TangramScene(seed=7),
+        "A07_shipping_label": ShippingLabelScene,
     }
     previews = {
         "shared_dual_arm": dual_arm_lv1.MODEL_XML,
@@ -837,7 +849,12 @@ def main():
     parser.add_argument(
         "--weights", action="store_true", help="同步已完成训练的 ONNX 及配套 IK 资源"
     )
+    parser.add_argument(
+        "--publish", action="store_true", help="只打包并更新指定场景的部署资源"
+    )
     args = parser.parse_args()
+    if args.publish and args.scene not in factories:
+        parser.error("--publish 需要指定一个可仿真的场景")
     if args.scene is None:
         manifest = {}
         for name in (*factories, *previews):
@@ -883,7 +900,9 @@ def main():
                     model.body_pos[model.body("base_link").id, 0] = x
                 scene.head_position[0] -= 0.06
                 scene.reset()
-            if scene.grippers:
+            if name == "A07_shipping_label":
+                align_gripper_home(scene, offset=(0, 0, 0.045))
+            elif scene.grippers:
                 align_gripper_home(scene)
             if isinstance(scene, parcel.ParcelScene):
                 scene.reset_parcels()
@@ -894,6 +913,13 @@ def main():
             scene.close()
             mujoco.MjSpec.compile = COMPILE
     (RESULTS / f"scene-{name}.json").write_text(json.dumps(result))
+    if args.publish:
+        pack_scenes(RESULTS, OUTPUT, {name: result}, split_meshes=True)
+        folder = OUTPUT / name
+        (PHYSICS / f"{name}.mjb").replace(folder / "physics.mjb")
+        copyfile(RESULTS / f"{name}.json", folder / "physics.json")
+        if name != "shared_position":
+            share_robot_visuals(OUTPUT, only=name)
     print(name, result, flush=True)
 
 

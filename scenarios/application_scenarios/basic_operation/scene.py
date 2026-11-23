@@ -57,6 +57,9 @@ class BasicOperationScene:
     def close(self):
         pass
 
+    def configure_spec(self, spec):
+        pass
+
     def __init__(
         self,
         *,
@@ -178,6 +181,7 @@ class BasicOperationScene:
                 friction=friction,
                 solref=(0.006, 1),
             )
+        self.configure_spec(spec)
         spec.option.timestep = 0.002 if grippers else 0.001
         if grippers:
             spec.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC

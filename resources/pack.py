@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 
-def pack_scenes(source, destination, manifest):
+def pack_scenes(source, destination, manifest, *, split_meshes=False):
     models = destination.parent / "models"
     models.mkdir(exist_ok=True)
     scenes = {}
@@ -53,7 +53,7 @@ def pack_scenes(source, destination, manifest):
         assigned = set()
         local = set()
         for digest, data, offsets in groups:
-            if counts[digest] > 1:
+            if split_meshes or counts[digest] > 1:
                 path = models / f"{digest}.bin"
                 used.add(path)
                 uri = f"../../models/{path.name}"

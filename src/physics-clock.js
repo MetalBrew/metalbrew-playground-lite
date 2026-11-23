@@ -1,6 +1,6 @@
 export class PhysicsClock {
-  constructor({ timestep, step, afterSteps, error, budget = 6, interval = () => .008 }) {
-    Object.assign(this, { timestep, step, afterSteps, error, budget, interval });
+  constructor({ timestep, step, afterSteps, error, budget = 6, interval = () => .008, catchUp = () => false }) {
+    Object.assign(this, { timestep, step, afterSteps, error, budget, interval, catchUp });
     this.active = false;
   }
   start() {
@@ -22,7 +22,9 @@ export class PhysicsClock {
     this.previous = now;
     let steps = 0;
     try {
-      const count = Math.max(1, Math.floor(this.interval() / dt));
+      const interval = this.interval();
+      const batch = Math.max(1, Math.floor(interval / dt));
+      const count = this.catchUp() && this.remaining >= interval + dt ? batch * 2 : batch;
       while (this.remaining + 1e-10 >= dt && steps < count) {
         this.step();
         this.remaining = Math.max(0, this.remaining - dt);

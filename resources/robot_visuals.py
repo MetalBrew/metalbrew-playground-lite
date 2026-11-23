@@ -131,7 +131,7 @@ def replace_visuals(document, source, names):
     compact_document(document)
 
 
-def share_robot_visuals(destination):
+def share_robot_visuals(destination, only=None):
     source = json.loads((destination / "shared_position/scene.gltf").read_bytes())
     reference = mujoco.MjModel.from_binary_path(
         str(destination / "shared_position/physics.mjb")
@@ -139,7 +139,12 @@ def share_robot_visuals(destination):
     robot = mujoco.MjModel.from_xml_path(str(semi_lv1.MODEL_XML))
     names = {robot.body(i).name for i in range(1, robot.nbody)}
     updates, versions = {}, {}
-    for path in sorted(destination.glob("*/scene.gltf")):
+    paths = (
+        [destination / only / "scene.gltf"]
+        if only
+        else sorted(destination.glob("*/scene.gltf"))
+    )
+    for path in paths:
         document = json.loads(path.read_bytes())
         if (
             path.parent.name == "shared_position"
