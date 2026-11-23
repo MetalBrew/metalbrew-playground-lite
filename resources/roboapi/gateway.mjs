@@ -46,9 +46,10 @@ export async function roboapiRequest({ request, env, publicOrigin = new URL(requ
 
   const active = clientId ? clients.get(clientId) ?? 0 : 0;
   if (inFlight >= 12 || active >= 4) return json({ error: 'RoboAPI 转发暂时繁忙，请稍后重试' }, 503, { 'Retry-After': '1' });
+  const timeout = AbortSignal.timeout(25_000), clientSignal = request.signal;
+  const signal = clientSignal instanceof AbortSignal ? AbortSignal.any([clientSignal, timeout]) : timeout;
   inFlight++;
   if (clientId) clients.set(clientId, active + 1);
-  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(25_000)]);
   try {
     let body;
     if (method === 'POST') {
