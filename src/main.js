@@ -611,6 +611,8 @@ async function startDemo(name) {
   demoLoading = loading;
   try {
     ui.demoPending(true);
+    await ensureStage();
+    if (request.signal.aborted || generation !== id) return;
     const camera = stage.transitionCamera(scenes[entry.model].camera);
     timer = setTimeout(() => { if (!request.signal.aborted) { ui.prepareDemo(); progress(); } }, 180);
     let suspended = Promise.resolve();

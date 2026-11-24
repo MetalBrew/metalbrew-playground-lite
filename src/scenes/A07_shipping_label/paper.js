@@ -1,8 +1,9 @@
 import { Quaternion, Vector3 } from 'three';
-import { cutThrough } from './paper-cut.js';
 
 const cutLine = .465;
 const gravity = 9.81;
+const speedLimit = .7;
+export const contactTravelLimit = .00055;
 const material = {
   liner: { flex: 7e-5, yield: .085, memory: .30, tack: .018, pressed: .046, wetOut: .023 },
   label: { flex: 2.0e-4, yield: .32, memory: .095 },
@@ -12,7 +13,6 @@ const ex = new Vector3(1, 0, 0), ey = new Vector3(0, 1, 0), ez = new Vector3(0, 
 const d = new Vector3(), u = new Vector3(), v = new Vector3(), turn = new Vector3();
 const ga = new Vector3(), gc = new Vector3(), gb = new Vector3();
 const q = new Quaternion(), hit = new Vector3(), normal = new Vector3();
-const guardDirection = new Vector3(), guardPoint = new Vector3();
 const separation = new Vector3(), crosswiseSamples = [0, -1, 1];
 const pastPoint = new Vector3(), stationPoint = new Vector3();
 const currentUV = new Vector3(), pastUV = new Vector3();
@@ -90,6 +90,11 @@ function axialWeights(piece) {
     e.massB = duplicate ? 0 : b.mobility;
     piece.axialActive ||= !!(e.massA || e.massB);
   }
+}
+
+function updateWeights(pieces) {
+  for (const { nodes } of pieces) for (const n of nodes) n.mobility = inverseMass(n);
+  for (const piece of pieces) axialWeights(piece);
 }
 
 function inextensible(piece, dt) {
@@ -244,9 +249,8 @@ function couple(bond, dt) {
   liner.p.addScaledVector(d, liner.w); label.p.addScaledVector(d, -label.w);
 }
 
-function pose(node, palm, pose, name = '') {
-  const r = pose?.rotation ?? palm.rotation();
-  const at = pose?.position ?? palm.translation();
+function pose(node, palm, name = '') {
+  const r = palm.rotation(), at = palm.translation();
   node[`target${name}`].copy(node.offset).applyQuaternion(r).add(at);
   if (!name) {
     node.width.copy(node.side).applyQuaternion(r);
@@ -287,14 +291,23 @@ export class PaperStack {
     const xs = [...Array.from({ length: 7 }, (_, i) => l * (cutLine * i / 6 - .5)),
       ...Array.from({ length: 7 }, (_, i) => l * (cutLine + (1 - cutLine) * (i + 1) / 7 - .5))];
     const neutral = z + this.sep * .5;
-    const label = xs.map((s) => station(x, y, neutral, s, 'label', w * .5));
+    const yaw = spec.yaw ?? 0, cosine = Math.cos(yaw), sine = Math.sin(yaw);
+    const initialStation = (s, layer, halfWidth) => {
+      const node = station(x, y, neutral, s, layer, halfWidth);
+      node.p.set(x + s * cosine, y + s * sine, neutral);
+      node.old.copy(node.p);
+      node.tangent.set(cosine, sine, 0); node.oldTangent.copy(node.tangent);
+      node.width.set(-sine, cosine, 0); node.oldWidth.copy(node.width); node.nextWidth.copy(node.width);
+      return node;
+    };
+    const label = xs.map((s) => initialStation(s, 'label', w * .5));
     const linerSideMargin = .012, linerEndMargin = .024;
     const endStations = [linerEndMargin, .014];
     const liner = [
       ...endStations.map((offset) => xs[0] - offset),
       ...xs,
       ...endStations.map((offset) => xs.at(-1) + offset).reverse(),
-    ].map((s) => station(x, y, neutral, s, 'liner', w * .5 + linerSideMargin));
+    ].map((s) => initialStation(s, 'liner', w * .5 + linerSideMargin));
     for (let i = 0; i < label.length; i++) this.makeBond(liner[i + endStations.length], label[i]);
     this.addPiece(false, liner); this.addPiece(true, label);
     this.update();
@@ -316,6 +329,7 @@ export class PaperStack {
       const n = nodes[i];
       const spacing = ((n.s - (nodes[i - 1]?.s ?? n.s)) + ((nodes[i + 1]?.s ?? n.s) - n.s)) * .5;
       n.invMass = 1 / (Math.max(.002, spacing) * 2 * n.halfWidth * this.spec.grammage);
+      if (n.w) n.w = n.invMass;
       n.piece = piece;
       if (i) piece.edges.push(edge(nodes[i - 1], n));
       if (i && i < nodes.length - 1) piece.hinges.push(hinge(nodes[i - 1], n, nodes[i + 1], piece.stock));
@@ -369,7 +383,7 @@ export class PaperStack {
     const limits = [];
     for (const first of pins) for (const second of existing.pins) {
       if (!sameSheet(first.node, second.node)) continue;
-      pose(second, existing.palm, undefined, 'Next');
+      pose(second, existing.palm, 'Next');
       const { x, y, z } = d.copy(second.targetNext).sub(palm.translation()).applyQuaternion(inverse).sub(first.offset);
       const rest = Math.abs(first.node.s - second.node.s) + .000018;
       if (Math.abs(y) > rest) return false;
@@ -449,27 +463,6 @@ export class PaperStack {
     }
   }
 
-  guard(side, position, rotation, out, at) {
-    let excess = this.contact?.guardHand(side, position, rotation, out, at) ?? 0;
-    const grip = this.grips[side];
-    if (!grip) return excess;
-    for (const probe of grip.pins) {
-      pose(probe, grip.palm, { position, rotation }, 'Next');
-      const depth = this.contact?.guard?.(probe, rotation, guardDirection, guardPoint, this.sep) || 0;
-      if (depth > excess) { excess = depth; out.copy(guardDirection); at.copy(guardPoint); }
-    }
-    const other = this.grips[1 - side];
-    if (!other) return excess;
-    for (const first of grip.pins) for (const second of other.pins) {
-      if (!sameSheet(first.node, second.node)) continue;
-      const reach = Math.abs(first.node.s - second.node.s) + .00045;
-      const distance = d.subVectors(first.targetNext, second.target).length();
-      const advance = distance - Math.max(reach, first.target.distanceTo(second.target));
-      if (advance > excess && distance > 1e-8) { out.copy(d).divideScalar(distance); at.copy(first.target); excess = advance; }
-    }
-    return excess;
-  }
-
   step(dt, inspect) {
     const damp = Math.exp(-dt * 12);
     for (const grip of this.grips) if (grip) for (const pin of grip.pins) pose(pin, grip.palm);
@@ -492,7 +485,8 @@ export class PaperStack {
           n.p.copy(b.offset).applyQuaternion(b.body.rotation()).add(b.body.translation()); n.w = 0;
           n.width.copy(b.side).applyQuaternion(b.body.rotation());
         } else {
-          n.velocity.multiplyScalar(damp); n.velocity.z -= dt * gravity; n.p.addScaledVector(n.velocity, dt);
+          n.velocity.multiplyScalar(damp); n.velocity.z -= dt * gravity;
+          n.p.addScaledVector(n.velocity.clampLength(0, speedLimit), dt);
         }
       }
     }
@@ -505,9 +499,8 @@ export class PaperStack {
       else bond.label.w = bond.label.invMass;
     }
     for (const b of this.bonds) couple(b, dt);
-    const list = [...this.pieces.values()];
-    for (const piece of list) for (const n of piece.nodes) n.mobility = inverseMass(n);
-    for (const piece of list) axialWeights(piece);
+    let list = [...this.pieces.values()];
+    updateWeights(list);
     for (let k = 0; k < 8; k++) {
       for (const paper of list) {
         inextensible(paper, dt);
@@ -516,11 +509,16 @@ export class PaperStack {
     }
     for (const { nodes } of list) for (const n of nodes) {
       d.subVectors(n.p, n.old).divideScalar(dt);
-      if (paperMass(n)) n.velocity.add(d.sub(n.velocity).clampLength(0, 38 * dt)).clampLength(0, .7);
-      else n.velocity.copy(d).clampLength(0, .7);
+      if (paperMass(n)) n.velocity.add(d.sub(n.velocity).clampLength(0, 38 * dt)).clampLength(0, speedLimit);
+      else n.velocity.copy(d).clampLength(0, speedLimit);
     }
     this.frames();
+    const revision = this.revision;
     inspect?.(this);
+    if (this.revision !== revision) {
+      list = [...this.pieces.values()];
+      updateWeights(list);
+    }
     this.contact?.prepare(this, dt);
     this.findOverlaps(list);
     for (let k = 0; k < 10; k++) {
@@ -550,6 +548,7 @@ export class PaperStack {
     }
     this.contact?.finish(this, dt);
     this.settleOverlaps(dt);
+    for (const { nodes } of list) for (const n of nodes) n.velocity.clampLength(0, speedLimit);
     this.adhesion(dt);
     this.peelCarton(dt);
   }
@@ -721,7 +720,7 @@ export class PaperStack {
       const w = paperMass(node), wA = paperMass(a), wB = paperMass(b), total = w + t * t * wA + s * s * wB;
       if (!(total > 1e-10)) continue;
       const leverage = Math.max(w, t * wA, s * wB);
-      const dl = Math.min(Math.min(penetration, .00045) / total, .00055 / leverage);
+      const dl = Math.min(Math.min(penetration, .00045) / total, contactTravelLimit / leverage);
       movePaper(node, n, dl * w); movePaper(a, n, -dl * t * wA); movePaper(b, n, -dl * s * wB);
     }
   }
@@ -737,7 +736,8 @@ export class PaperStack {
       const w = paperMass(node), wa = t * paperMass(a), wb = s * paperMass(b);
       const weight = w + t * wa + s * wb;
       if (!(weight > 1e-10)) continue;
-      const impulse = closing / weight;
+      const leverage = Math.max(w, wa, wb);
+      const impulse = Math.min(closing / weight, contactTravelLimit / (dt * leverage));
       acceleratePaper(node, n, impulse * w);
       acceleratePaper(a, n, -impulse * wa);
       acceleratePaper(b, n, -impulse * wb);
@@ -769,24 +769,20 @@ export class PaperStack {
   views() { return [...this.pieces.values()]; }
 
   cutSections(sections) {
-    const ready = [...sections.values()].filter(cutThrough);
-    for (const cut of ready) {
-      const { piece } = cut;
+    const cuts = [...sections].sort(([a], [b]) => Number(b.printed) - Number(a.printed));
+    for (const [piece, s] of cuts) {
       if (this.pieces.get(piece.id) !== piece) continue;
-      const bond = this.cutBond(piece, cut.s);
-      const bondedPiece = bond && (piece.printed ? bond.liner : bond.label).piece;
-      const partner = bondedPiece && sections.get(bondedPiece);
-      if (bond && (!partner || !cutThrough(partner) || Math.abs(partner.s - cut.s) > .005)) continue;
-      const s = partner && !piece.printed ? partner.s : cut.s;
+      const bond = this.cutBond(piece, s);
+      const partner = bond && (piece.printed ? bond.liner : bond.label).piece;
       const first = this.cutStation(piece, s);
-      if (partner) {
-        const second = this.cutStation(partner.piece, s);
+      if (partner && s > partner.nodes[0].s && s < partner.nodes.at(-1).s) {
+        const second = this.cutStation(partner, s);
         if (!first.master && !second.master) {
           const liner = piece.printed ? second : first, label = piece.printed ? first : second;
           label.p.copy(liner.p);
           this.makeBond(liner, label, bond.strength);
         }
-        this.split(partner.piece, partner.piece.nodes.indexOf(second));
+        this.split(partner, partner.nodes.indexOf(second));
       }
       this.split(piece, piece.nodes.indexOf(first));
     }
@@ -811,7 +807,7 @@ export class PaperStack {
       n[key].lerpVectors(a[key], b[key], t);
       if (key !== 'p' && key !== 'old' && key !== 'velocity') n[key].normalize();
     }
-    n.piece = piece;
+    n.piece = piece; n.w = Math.max(a.invMass, b.invMass);
     piece.nodes.splice(i, 0, n);
     return n;
   }
@@ -821,6 +817,7 @@ export class PaperStack {
     if (!n || i < 1 || i >= piece.nodes.length - 1) return;
     const { x, y, z } = n.p;
     const copy = station(x - n.s, y, z, n.s, n.layer, n.halfWidth);
+    copy.w = n.w || n.invMass;
     n.cutMate = copy;
     copy.cutMate = n;
     for (const key of ['velocity', 'width', 'nextWidth', 'normal', 'tangent', 'old', 'oldWidth', 'oldNormal', 'oldTangent']) copy[key].copy(n[key]);

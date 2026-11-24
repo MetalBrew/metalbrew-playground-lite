@@ -2,6 +2,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { Downloads, icon, manifest, statusDot as dot, writeTarget } from './runtime.js';
 import config from '../package.json';
 import { teleopScale } from './teleop-ruler.js';
+import { readMappingMode, saveMappingMode } from './teleop-mapping-preference.js';
 const app = config.xr;
 const apkURL = manifest['xr/metalbrew-xr.apk'].url;
 
@@ -43,7 +44,7 @@ export function createXR(actions) {
   let busy = false, refreshPending = false, disposed = false;
   let channel, connecting, inputGrippers, generation = 0, lastPacket = 0, calibration, rawSession, rawEpoch, sequence = 0;
   let meta, targets, statusTimer, wristOffsets;
-  let scale = 1, mapping = 'absolute', paused = false, preview, previewContainer, previewGeneration = 0, relativeFrame;
+  let scale = 1, mapping = readMappingMode(), paused = false, preview, previewContainer, previewGeneration = 0, relativeFrame;
   const previewDownloads = new Downloads(() => {});
   const actual = [new Matrix4(), new Matrix4()], actualValid = [false, false];
   const clutch = [0, 1].map(() => ({ active: false, armed: false, reference: null, origin: new Vector3(), rotation: new Quaternion(), inverse: new Quaternion() }));
@@ -409,7 +410,7 @@ export function createXR(actions) {
     get mapping() { return mapping; },
     setMapping(value) {
       if (!['relative', 'absolute'].includes(value) || value === mapping) return mapping;
-      mapping = value; resetMapping(); disposePreview();
+      mapping = value; saveMappingMode(mapping); resetMapping(); disposePreview();
       actions.scale(effectiveScale(), !!channel);
       actions.status({ tracking: 'waiting', detail: mapping === 'relative' ? '请松开侧扳机，再按住开始相对移动' : '等待有效追踪后，以胸部为参考平滑接入' });
       return mapping;

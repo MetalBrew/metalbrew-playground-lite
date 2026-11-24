@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, DynamicDrawUsage, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three';
-import { printLabel } from './barcode.js';
+import { fanCount, printLabel } from './barcode.js';
 
 function paperGeometry(length, index) {
   const geometry = new BufferGeometry();
@@ -12,9 +12,10 @@ class PaperView {
   constructor({ positions, index, uv, radius, printed, meshVersion }, material, unprinted, liner) {
     this.radius = radius;
     this.meshVersion = meshVersion;
-    this.front = paperGeometry(positions.length, index);
-    this.back = paperGeometry(positions.length, index.slice().reverse());
-    this.front.setAttribute('uv', new BufferAttribute(uv, 2));
+    const indices = index instanceof Uint16Array ? index : Uint16Array.from(index);
+    this.front = paperGeometry(positions.length, indices);
+    this.back = paperGeometry(positions.length, indices.slice().reverse());
+    this.front.setAttribute('uv', new BufferAttribute(uv instanceof Float32Array ? uv : Float32Array.from(uv), 2));
     const count = positions.length / 3;
     const edges = new Map();
     for (let i = 0; i < index.length; i += 3) {
@@ -71,7 +72,7 @@ class PaperView {
 export function initialize(scene) {
   const root = scene.getObjectByName('mujoco');
   const laser = new LineSegments(new BufferGeometry(), new LineBasicMaterial({ color: '#ff272d', toneMapped: false, depthWrite: false }));
-  const laserCoords = new Float32Array(49 * 6);
+  const laserCoords = new Float32Array((fanCount - 1) * 6);
   const laserBuffer = new BufferAttribute(laserCoords, 3).setUsage(DynamicDrawUsage);
   laser.geometry.setAttribute('position', laserBuffer);
   laser.frustumCulled = false;

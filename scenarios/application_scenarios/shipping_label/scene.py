@@ -1,15 +1,25 @@
 import xml.etree.ElementTree as ET
 from itertools import pairwise
+from math import pi
 from pathlib import Path
+from typing import ClassVar
 
 import mujoco
-from PIL import Image, ImageEnhance
+from PIL import Image, ImageDraw, ImageEnhance
 
 from ..basic_operation.scene import BasicOperationScene
 
 ASSETS = Path(__file__).with_name("assets")
-SCANNER_HOME = (0.541, 0.273, 0.756)
-PAPER_CENTER = (0.352, -0.225, 0.815)
+TOOLBOX_X, TOOLBOX_Y = 0.467, 0.204
+TOOLBOX_TOP = 0.814
+TOOLBOX_HALF = (0.085, 0.099, 0.037)
+SCANNER_STAND = (0.468, 0.264, TOOLBOX_TOP + 0.001)
+SCANNER_HOME = (*SCANNER_STAND[:2], SCANNER_STAND[2] + 0.015)
+PAPER_CENTER = (
+    TOOLBOX_X - 0.035,
+    -TOOLBOX_Y - TOOLBOX_HALF[1] + 0.005,
+    TOOLBOX_TOP + 0.001,
+)
 PAPER_SIZE = (0.169, 0.066)
 PAPER_GRAMMAGE = 0.090
 PAPER_THICKNESS = 0.00013
@@ -18,13 +28,41 @@ SCISSOR_CARRY = 45
 SCISSOR_LIMIT = 47
 SCISSOR_HEEL = 0.0118
 SCISSOR_TIP = 0.13687
+SCISSOR_BLADE_START = 0.011
 SCISSOR_CLEARANCE = 0.00036
 SCISSOR_HANDLE = 512
 WOOD = ASSETS.parent.parent / "tangram/assets/wood.png"
+CARTON_ATLAS = (4, 2, 128, 4)
+
+
+def carton_texture():
+    columns, rows, tile, gutter = CARTON_ATLAS
+    image = Image.new("RGB", (columns * tile, rows * tile), "#d4b48e")
+    ink = ImageDraw.Draw(image)
+    on_top = (5 % columns * tile, 5 // columns * tile)
+    wrap = gutter + tile // 5
+    for x, y, length in ((2 * tile, 0, wrap), (3 * tile, 0, wrap), (*on_top, tile)):
+        center = x + tile // 2
+        end = y + length - 1
+        ink.rectangle((center - 10, y, center + 10, end), fill="#e2c49d")
+        ink.line((center - 10, y, center - 10, end), fill="#c4a280")
+        ink.line((center + 10, y, center + 10, end), fill="#cfad88")
+        if length < tile:
+            ink.line((center - 10, end, center + 10, end), fill="#c4a280")
+    return image
 
 
 def scissor_hulls(spec):
-    bands = [-0.046, -0.040, -0.033, -0.024, -0.013, -0.004, 0.011, 0.047, 0.091, 0.138]
+    bands = [
+        -0.046,
+        -0.040,
+        -0.033,
+        -0.024,
+        -0.013,
+        -0.004,
+        SCISSOR_BLADE_START,
+        0.138,
+    ]
     for part, name in (("fixed-blade", "scissors"), ("moving-blade", "scissor-jaw")):
         body = spec.body(name)
         vertices, faces = [], []
@@ -57,7 +95,7 @@ def scissor_hulls(spec):
                 name=hull,
                 type=mujoco.mjtGeom.mjGEOM_MESH,
                 meshname=hull,
-                mass=0.006 if i < 3 else 0.0025 if lo < 0.011 else 0.0015,
+                mass=0.006 if i < 3 else 0.0025 if lo < SCISSOR_BLADE_START else 0.0045,
                 contype=SCISSOR_HANDLE if i < 4 else 128,
                 conaffinity=447 if i < 4 else 511,
                 condim=6 if i < 4 else 4,
@@ -100,13 +138,21 @@ def scissor_hulls(spec):
 
 
 def workcell():
+    toolbox_size = " ".join(map(str, TOOLBOX_HALF))
+    toolboxes = "".join(
+        f'''
+      <body name="{side}-toolbox" pos="{TOOLBOX_X} {y} {TOOLBOX_TOP - TOOLBOX_HALF[2]}">
+        <geom name="{side}-toolbox" class="box" size="{toolbox_size}" material="toolbox"/>
+      </body>'''
+        for side, y in (("left", TOOLBOX_Y), ("right", -TOOLBOX_Y))
+    )
     xml = ET.fromstring(f"""<mujoco>
     <asset>
       <texture name="bench_wood" type="2d"/>
+      <texture name="carton_tape_uv" type="2d"/>
       <material name="table" texture="bench_wood" rgba=".69 .61 .52 1" metallic="0" roughness=".86"/>
-      <material name="kraft" rgba=".54 .36 .22 1" metallic="0" roughness=".92"/>
-      <material name="kraft_support" rgba=".48 .32 .19 1" metallic="0" roughness=".92"/>
-      <material name="tape" rgba=".71 .57 .39 1" metallic="0" roughness=".67"/>
+      <material name="kraft" texture="carton_tape_uv" rgba="1 1 1 1" metallic="0" roughness=".86"/>
+      <material name="toolbox" rgba=".45 .68 .83 1" metallic="0" roughness=".86"/>
       <material name="steel" rgba=".67 .70 .74 1" metallic=".75" roughness=".54"/>
       <material name="shell" rgba=".15 .19 .24 1" metallic="0" roughness=".7"/>
       <material name="rubber" rgba=".058 .072 .086 1" metallic="0" roughness=".85"/>
@@ -124,27 +170,22 @@ def workcell():
       <geom class="box" pos=".84 -.565 .36" size=".022 .022 .36" material="shell"/>
       <geom class="box" pos=".14 .565 .36" size=".022 .022 .36" material="shell"/>
       <geom class="box" pos=".84 .565 .36" size=".022 .022 .36" material="shell"/>
-      <body name="carton" pos=".484 .124 .793">
+      <body name="carton" pos=".484 0 .793">
         <freejoint name="carton"/>
-        <geom name="carton" class="box" type="mesh" mesh="carton_hull" mass=".32" material="kraft"/>
-        <geom name="carton_tape" class="visual" type="box" pos=".071 0 .053" size=".012 .078 .00001" material="tape"/>
-        <geom name="carton_tape_front" class="visual" type="box" pos=".071 -.078 .041" size=".012 .00001 .012" material="tape"/>
+        <geom name="carton" class="box" size=".105 .078 .053" mass=".32" material="kraft"/>
       </body>
-      <body name="support" pos=".403 -.173 .777">
-        <geom name="support" class="box" type="mesh" mesh="support_hull" material="kraft_support"/>
-        <geom name="support_tape" class="visual" type="box" pos="0 .002 .037" size=".094 .012 .00001" material="tape"/>
-      </body>
-      <body name="scissors" pos=".351 -.117 .821" euler="0 0 -102">
+      {toolboxes}
+      <body name="scissors" pos=".407 .158 {TOOLBOX_TOP + 0.007}" euler="0 0 -102">
         <freejoint name="scissors"/>
         <body name="scissor-jaw" euler="0 0 {-SCISSOR_READY}">
           <joint name="scissor-hinge" type="hinge" axis="0 0 -1" range="0 {SCISSOR_LIMIT}" ref="{SCISSOR_READY}" springref="{SCISSOR_READY}" stiffness=".34" damping=".007" armature=".000025" solreflimit=".002 1"/>
         </body>
         <body name="spring-visual"/>
       </body>
-      <body name="scanner-stand" pos=".541 .273 .741">
+      <body name="scanner-stand" pos="{" ".join(map(str, SCANNER_STAND))}" euler="0 0 90">
         <geom name="scanner-stand" class="proxy" pos="0 -.001 .007" size=".013 .014 .007"/>
       </body>
-      <body name="scanner" pos=".541 .273 .756">
+      <body name="scanner" pos="{" ".join(map(str, SCANNER_HOME))}" euler="0 0 90">
         <freejoint name="scanner"/>
         <geom name="scanner-handle" class="proxy" pos="0 .006 .039" size=".010 .012 .036" mass=".052"/>
         <geom name="scanner-head" class="proxy" pos="0 .002 .097" size=".021 .030 .021" mass=".054"/>
@@ -152,16 +193,6 @@ def workcell():
     </worldbody>
     </mujoco>""")
     world, assets = xml.find("worldbody"), xml.find("asset")
-    for name, size in (("carton", ".105 .078 .053"), ("support", ".095 .10 .037")):
-        ET.SubElement(
-            assets,
-            "mesh",
-            name=name + "_hull",
-            scale=size,
-            vertex="-1 -1 -1 1 -1 -1 1 1 -1 -1 1 -1 -1 -1 1 1 -1 1 1 1 1 -1 1 1",
-            face="0 2 1 0 3 2 4 5 6 4 6 7 0 1 5 0 5 4 1 2 6 1 6 5 2 3 7 2 7 6 3 0 4 3 4 7",
-            inertia="exact",
-        )
     parts = {
         "fixed-blade": ("scissors", "steel"),
         "moving-blade": ("scissor-jaw", "steel"),
@@ -191,16 +222,19 @@ def workcell():
         )
     spec = mujoco.MjSpec.from_string(ET.tostring(xml, encoding="unicode"))
     scissor_hulls(spec)
-    texture = spec.texture("bench_wood")
     with Image.open(WOOD) as image:
         wood = ImageEnhance.Contrast(image).enhance(0.37)
-        texture.width, texture.height = wood.size
+    for name, image in (("bench_wood", wood), ("carton_tape_uv", carton_texture())):
+        texture = spec.texture(name)
+        texture.width, texture.height = image.size
         texture.nchannel = 3
-        texture.data = wood.tobytes()
+        texture.data = image.tobytes()
     return spec
 
 
 class ShippingLabelScene(BasicOperationScene):
+    box_texture_atlases: ClassVar = {"objects/carton": CARTON_ATLAS}
+
     def configure_spec(self, spec):
         for side in ("left", "right"):
             spec.add_equality(
@@ -270,15 +304,18 @@ class ShippingLabelScene(BasicOperationScene):
         return {
             "paper": {
                 "position": PAPER_CENTER,
+                "yaw": -pi / 2,
                 "size": PAPER_SIZE,
                 "grammage": PAPER_GRAMMAGE,
                 "thickness": PAPER_THICKNESS,
             },
-            "paperSupport": [geom(n) for n in ("tabletop", "support")],
+            "paperSupport": [
+                geom(n) for n in ("tabletop", "left-toolbox", "right-toolbox")
+            ],
             "paperTools": [
                 geom(f"{part}-hull-{i}")
                 for part in ("fixed-blade", "moving-blade")
-                for i in range(9)
+                for i in range(7)
             ]
             + [geom(f"{part}-grip") for part in ("fixed-blade", "moving-blade")],
             "carton": geom("carton"),

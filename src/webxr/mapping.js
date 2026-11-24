@@ -1,6 +1,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { writeTarget } from '../runtime.js';
 import { teleopScale } from '../teleop-ruler.js';
+import { readMappingMode, saveMappingMode } from '../teleop-mapping-preference.js';
 
 export const renderBasis = new Matrix4().makeRotationX(-Math.PI / 2);
 const inverseRenderBasis = renderBasis.clone().invert();
@@ -10,7 +11,7 @@ const unit = new Vector3(1, 1, 1), up = new Vector3(0, 1, 0);
 
 export function createMapping(send) {
   let meta, visual, head, eyeLocal, torso;
-  let calibrated = false, enabled = false, mode = 'absolute', scale = 1, started = 0;
+  let calibrated = false, enabled = false, mode = readMappingMode(), scale = 1, started = 0;
   const robot = new Matrix4(), body = new Matrix4(), fixedBody = new Matrix4(), grip = new Matrix4(), input = new Matrix4(), result = new Matrix4();
   const position = new Vector3(), eyeWorld = new Vector3(), direction = new Vector3(), humanYaw = new Quaternion(), robotYaw = new Quaternion();
   const rotation = new Quaternion(), initialRotation = new Quaternion(), initialPosition = new Vector3();
@@ -63,7 +64,7 @@ export function createMapping(send) {
     calibrate,
     start,
     stop,
-    setMode(value, time) { mode = value; if (enabled) start(time); },
+    setMode(value, time) { mode = value; saveMappingMode(mode); if (enabled) start(time); },
     setScale(value, time) { scale = teleopScale(value); if (enabled) start(time); },
     update(view, sources, time) {
       if (!calibrated) calibrate(view);

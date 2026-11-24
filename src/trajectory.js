@@ -1,15 +1,44 @@
 import { Quaternion } from 'three';
 
+const shippingLabel = 'A07_shipping_label';
+const recordableScenes = new Set(['A01_basic', 'A03_parcel', 'A04_popcorn', 'A05_engraving', 'A06_tangram', shippingLabel]);
+export const canRecordScene = (scene) => recordableScenes.has(scene);
+
+const vector = (value, length) => (Array.isArray(value) || ArrayBuffer.isView(value)) && value.length === length && value.every(Number.isFinite);
+const assetVersion = (value) => typeof value === 'string' && /^[a-f0-9]{16}$/.test(value);
+
+function validShippingState(state) {
+  if (!state || !/^\d+:\d+$/.test(state.revision) || !Number.isFinite(state.spring) || !Number.isInteger(state.springGeom) ||
+      !Array.isArray(state.springEnds) || state.springEnds.length !== 2 || !state.springEnds.every((end) => vector(end, 3)) ||
+      !vector(state.laser, state.laser?.length) || state.laser.length % 6 || !Array.isArray(state.pieces) || !state.pieces.length) return false;
+  return state.pieces.every((piece) => {
+    const count = piece.positions?.length / 3;
+    return Number.isInteger(count) && count >= 4 && Number.isInteger(piece.id) && Number.isInteger(piece.meshVersion) &&
+      typeof piece.printed === 'boolean' && Number.isFinite(piece.radius) && piece.radius > 0 &&
+      vector(piece.positions, count * 3) && vector(piece.normals, count * 3) && vector(piece.uv, count * 2) &&
+      vector(piece.index, piece.index?.length) && piece.index.length > 0 && piece.index.length % 3 === 0 &&
+      piece.index.every((index) => Number.isInteger(index) && index >= 0 && index < count);
+  });
+}
+
 export function validateRecording(data) {
-  if (data?.version !== 1 || data.coordinates !== 'teleop-z-up-wxyz' || !/^[a-f0-9]{16}$/.test(data.modelVersion) || !Array.isArray(data.frames) || data.frames.length < 2 || !['A01_basic', 'A03_parcel', 'A04_popcorn', 'A05_engraving', 'A06_tangram'].includes(data.scene) || ![data.scene, ...(data.scene === 'A01_basic' ? ['A01_basic_hand'] : [])].includes(data.model)) throw new Error('演示文件格式或场景不正确。');
+  if (data?.version !== 1 || data.coordinates !== 'teleop-z-up-wxyz' || !assetVersion(data.modelVersion) || !Array.isArray(data.frames) || data.frames.length < 2 || !canRecordScene(data.scene) || ![data.scene, ...(data.scene === 'A01_basic' ? ['A01_basic_hand'] : [])].includes(data.model)) throw new Error('演示文件格式或场景不正确。');
+  const shipping = data.scene === shippingLabel;
+  if (shipping) {
+    const { metadata, metadataVersion, physicsVersion, teleop } = data.sceneParameters ?? {};
+    const paper = metadata?.shipping?.paper;
+    if (!assetVersion(metadataVersion) || !assetVersion(physicsVersion) || !vector(paper?.position, 3) ||
+        !vector(paper?.size, 2) || !Number.isFinite(paper?.yaw) || !['relative', 'absolute'].includes(teleop?.mode) ||
+        !Number.isFinite(teleop.scale)) throw new Error('制作快递标签录制缺少场景参数。');
+  }
   const first = data.frames[0];
   const shapes = { poses: first.poses?.length, qpos: first.qpos?.length, skins: first.skins?.map((skin) => skin.length) };
   if (!shapes.poses || shapes.poses % 7 || !shapes.qpos || !shapes.skins || shapes.skins.some((length) => !length || length % 3) || first.t !== 0) throw new Error('演示缺少完整的场景状态。');
   let previous = -1;
-  const vector = (value, length) => (Array.isArray(value) || ArrayBuffer.isView(value)) && value.length === length && value.every(Number.isFinite);
   const pose = (value) => value === null || vector(value, 7) && Math.hypot(value[3], value[4], value[5], value[6]) > 0.5;
   for (const frame of data.frames) {
     if (!Number.isFinite(frame.t) || frame.t <= previous || !vector(frame.poses, shapes.poses) || !vector(frame.qpos, shapes.qpos) || frame.skins?.length !== shapes.skins.length || !frame.skins.every((skin, i) => vector(skin, shapes.skins[i])) || !Number.isFinite(frame.status?.time) || data.scene === 'A03_parcel' && !Number.isFinite(frame.status.beltSpeed) || !pose(frame.head) || frame.controllers?.length !== 2 || !frame.controllers.every(pose) || !!frame.field !== !!first.field || frame.field && (!Number.isInteger(frame.field.geom) || frame.field.geom < 0 || frame.field.geom !== first.field.geom || !first.field.values.length || !vector(frame.field.values, first.field.values.length))) throw new Error('演示包含缺失、重复或损坏的轨迹帧。');
+    if (shipping && !validShippingState(frame.status.shipping)) throw new Error('录制缺少面单网格、剪刀或扫码枪状态。');
     for (let i = 0; i < shapes.poses; i += 7) if (Math.hypot(frame.poses[i + 3], frame.poses[i + 4], frame.poses[i + 5], frame.poses[i + 6]) < 0.5) throw new Error('演示包含无效的物体姿态。');
     previous = frame.t;
   }
@@ -17,7 +46,17 @@ export function validateRecording(data) {
   return data;
 }
 
-export const serializeRecording = (data) => JSON.stringify(data, (key, value) => ArrayBuffer.isView(value) ? Array.from(value) : typeof value === 'number' && key !== 't' && key !== 'time' ? Number(value.toFixed(6)) : value);
+export function serializeRecording(data) {
+  const parameters = data.sceneParameters ? new WeakSet([data.sceneParameters]) : null;
+  return JSON.stringify(data, function (key, value) {
+    if (ArrayBuffer.isView(value)) value = Array.from(value);
+    if (parameters?.has(this)) {
+      if (value && typeof value === 'object') parameters.add(value);
+      return value;
+    }
+    return typeof value === 'number' && key !== 't' && key !== 'time' ? Number(value.toFixed(6)) : value;
+  });
+}
 
 export function createSampler(data) {
   const frames = data.frames;
@@ -95,6 +134,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
         frame.poses = pack(frame.poses); frame.qpos = pack(frame.qpos);
         frame.skins = frame.skins.map(pack);
         if (frame.field) frame.field.values = pack(frame.field.values);
+        if (recording.scene === shippingLabel) frame.status.shipping.revision = `recorded-${frame.status.shipping.revision}`;
       }
       progress(true);
       self.postMessage({ type: 'loaded', recording }, [values.buffer]);

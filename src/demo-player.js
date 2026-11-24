@@ -21,7 +21,7 @@ export function createDemoPlayer({ data, stage, visual, container, exit, assets,
   const sampler = createSampler(data);
   let playing = false, position = 0, started = performance.now(), disposed = false;
   const toggle = playback.querySelector('.demo-toggle'), seek = playback.querySelector('.demo-seek'), time = playback.querySelector('.demo-time'), status = container.querySelector('.demo-status');
-  const rows = data.scene === 'A06_tangram' ? [0, 4, 2, 3, 1].map((i) => [pieces[i], i]) : data.scene === 'A04_popcorn' ? [['装入的爆米花', 'filled']] : data.scene === 'A05_engraving' ? [['雕刻进度', 'engraving']] : data.scene === 'A03_parcel' ? [['传送带速度', 'beltSpeed']] : [];
+  const rows = data.scene === 'A06_tangram' ? [0, 4, 2, 3, 1].map((i) => [pieces[i], i]) : data.scene === 'A04_popcorn' ? [['装入的爆米花', 'filled']] : data.scene === 'A05_engraving' ? [['雕刻进度', 'engraving']] : data.scene === 'A03_parcel' ? [['传送带速度', 'beltSpeed']] : data.scene === 'A07_shipping_label' ? [['最近一次读码', 'shippingCode']] : [];
   status.hidden = rows.length === 0;
   const outputs = rows.map(([name]) => {
     const row = document.createElement('div'), label = document.createElement('span'), value = document.createElement('small');
@@ -36,7 +36,7 @@ export function createDemoPlayer({ data, stage, visual, container, exit, assets,
     stage.renderer.shadowMap.needsUpdate = true;
     seek.value = String(position); time.textContent = playbackTime(position);
     rows.forEach(([, key], i) => {
-      const value = data.scene === 'A06_tangram' ? frame.status.pieces?.[key] || '盘外' : key === 'filled' ? `${frame.status.filled ?? 0} / 10` : key === 'engraving' ? `${frame.status.engraving || '准备雕刻'} · ${Math.round((frame.status.progress || 0) * 100)}%` : `${(frame.status.beltSpeed || 0).toFixed(2)} m/s`;
+      const value = data.scene === 'A06_tangram' ? frame.status.pieces?.[key] || '盘外' : key === 'filled' ? `${frame.status.filled ?? 0} / 10` : key === 'engraving' ? `${frame.status.engraving || '准备雕刻'} · ${Math.round((frame.status.progress || 0) * 100)}%` : key === 'shippingCode' ? frame.status.shipping.code || '—' : `${(frame.status.beltSpeed || 0).toFixed(2)} m/s`;
       const complete = value === '已归位' || key === 'filled' && frame.status.filled >= 10;
       if (outputs[i].dataset.value !== value) {
         outputs[i].dataset.value = value; outputs[i].textContent = value === '已归位' ? '已完成' : value;

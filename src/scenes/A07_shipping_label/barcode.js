@@ -2,6 +2,7 @@ const patterns = (`212222 222122 222221 121223 121322 131222 122213 122312 13221
 export const docket = 'ARC-1121-07';
 export const waybill = 'MBX-HGH-042731';
 export const barcodeBounds = [.509, .268, .969, .718];
+export const fanCount = 49;
 function checksum(values) { return values.reduce((sum, value, i) => sum + value * Math.max(1, i), 0) % 103; }
 const symbols = [104, ...Array.from(waybill, (c) => c.charCodeAt(0) - 32)];
 const bars = [10, ...[...symbols, checksum(symbols), 106].flatMap((symbol) => patterns[symbol]), 10];

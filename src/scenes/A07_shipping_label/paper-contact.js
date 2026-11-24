@@ -1,27 +1,17 @@
 import { Box3, Matrix4, Quaternion, Vector3 } from 'three';
-import { movePaper, paperMass, rollPaper } from './paper.js';
+import { contactTravelLimit, movePaper, paperMass, rollPaper } from './paper.js';
 
 const zero = new Vector3();
 const a = new Vector3(), b = new Vector3(), axis = new Vector3(), probe = new Vector3(), previous = new Vector3();
 const jawNormal = new Vector3(), jawEdgeNormal = new Vector3();
 const jawAxis = new Vector3(), jawWidth = new Vector3(), jawPoint = new Vector3();
-const gripWidth = new Vector3(), gripNormal = new Vector3(), jawUp = new Vector3(0, 1, 0);
+const jawUp = new Vector3(0, 1, 0);
 const movement = new Vector3(), swept = new Vector3(), n = new Vector3(), local = new Vector3();
 const localEnd = new Vector3(), localStart = new Vector3(), contactNormal = new Vector3();
 const rememberedNormal = new Vector3(), rememberedPoint = new Vector3();
 const radialA = new Vector3(), radialB = new Vector3(), oldA = new Vector3(), oldB = new Vector3();
 const pointA = new Vector3(), currentNormal = new Vector3();
-const desiredPosition = new Vector3(), desiredRotation = new Quaternion(), angularStep = new Vector3();
-const guardDirection = new Vector3(), guardPoint = new Vector3(), guardOffset = new Vector3(), crossDirection = new Vector3();
-const center = new Vector3(), impulse = new Vector3(), rigidVelocity = new Vector3();
-const lever = new Vector3(), torque = new Vector3(), tangent = new Vector3(), friction = new Vector3();
-
-function rigidInverseMass(direction, r, linear, inertia) {
-  const { x, y, z } = torque.crossVectors(r, direction);
-  return linear.x * direction.x ** 2 + linear.y * direction.y ** 2 + linear.z * direction.z ** 2 +
-    x * (inertia.m11 * x + 2 * (inertia.m12 * y + inertia.m13 * z)) +
-    y * (inertia.m22 * y + 2 * inertia.m23 * z) + inertia.m33 * z * z;
-}
+const center = new Vector3(), impulse = new Vector3(), tangent = new Vector3(), friction = new Vector3();
 const pose = new Quaternion(), spin = new Quaternion(), basis = new Matrix4();
 const sectionSpan = new Vector3(), sectionBase = new Vector3();
 const stripMid = new Vector3(), stripWidth = new Vector3(), interiorPoint = new Vector3();
@@ -186,13 +176,25 @@ function ribbonFootprint(entry, triangle, pad, preferEntry, corners = ribbonCorn
 function sweptRibbon(entry, triangle, pad) {
   let travel = 0;
   for (const i of triangle) travel = Math.max(travel, ribbonCorners[i].distanceToSquared(ribbonPrevious[i]));
-  const slices = Math.min(8, Math.ceil(Math.sqrt(travel) / .0005));
-  if (slices < 2) return null;
+  const distance = Math.sqrt(travel);
+  if (distance < .00007) return null;
+  let first = 0, last = 1;
   for (const { normal, offset } of entry.planes) {
-    if (triangle.every(i => Math.min(normal.dot(ribbonCorners[i]), normal.dot(ribbonPrevious[i])) > offset + pad)) return null;
+    let lo = Infinity, hi = -Infinity;
+    const limit = offset + pad;
+    for (const i of triangle) {
+      const before = normal.dot(ribbonPrevious[i]) - limit, after = normal.dot(ribbonCorners[i]) - limit;
+      if (before > 0 && after > 0) continue;
+      lo = Math.min(lo, before <= 0 ? 0 : before / (before - after));
+      hi = Math.max(hi, after <= 0 ? 1 : before / (before - after));
+    }
+    first = Math.max(first, lo); last = Math.min(last, hi);
+    if (first >= last) return null;
   }
-  for (let j = 1; j < slices; j++) {
-    for (const i of triangle) ribbonSweep[i].lerpVectors(ribbonPrevious[i], ribbonCorners[i], j / slices);
+  const slices = Math.min(12, Math.ceil((last - first) * distance / .0002));
+  for (let j = 0; j < slices; j++) {
+    const time = first + (j + .5) * (last - first) / slices;
+    for (const i of triangle) ribbonSweep[i].lerpVectors(ribbonPrevious[i], ribbonCorners[i], time);
     const face = ribbonFootprint(entry, triangle, pad, true, ribbonSweep);
     if (face) return face;
   }
@@ -290,12 +292,9 @@ export class PaperContact {
     this.frames = new Map([[this.carton.id, this.carton]]);
     this.entries = [];
     this.colliders = []; this.surfaces = []; this.constraints = []; this.count = 0; this.serial = 0;
-    this.manifolds = new WeakMap(); this.inertias = new Map(); this.blocks = [[], []];
+    this.manifolds = new WeakMap();
     this.radius = shipping.paper.thickness * .5;
     this.sampleRadius = this.radius;
-    this.guardP = new self.mj.DoubleBuffer(3 * model.nv);
-    this.guardR = new self.mj.DoubleBuffer(3 * model.nv);
-    this.velocityBuffer = new self.mj.DoubleBuffer(6);
 
     const bodyFor = (id) => {
       if (!this.frames.has(id)) this.frames.set(id, frame(id));
@@ -312,7 +311,7 @@ export class PaperContact {
         shape = { localBox: new Box3(a.clone().negate(), a.clone()), planes: [] };
       } else if (type === 7) shape = meshProxy(model, id, convex);
       else return;
-      this.entries.push(entry(id, tag, bodyFor(model.geom_bodyid[id]), shape.localBox, shape.planes, false, this.scissorBodies.has(model.geom_bodyid[id]) ? .42 : model.geom_friction[id * 3]));
+      this.entries.push(entry(id, tag, bodyFor(model.geom_bodyid[id]), shape.localBox, shape.planes, false, this.scissorBodies.has(model.geom_bodyid[id]) ? .06 : model.geom_friction[id * 3]));
     };
     for (const id of shipping.paperSupport) geom(id, scenery);
     geom(shipping.carton, object);
@@ -335,7 +334,7 @@ export class PaperContact {
         return pad;
       });
       return { side, palm, pads: built, at: new Vector3(), inv: new Quaternion(), low: new Vector3(), high: new Vector3(),
-        gap: Infinity, drive: 0, goal: null, slope: .060, row: new Float64Array(meta.driven_v.length) };
+        gap: Infinity };
     });
     const registered = new Set([...this.entries.map(e => e.id), ...shipping.fingers.flat(2)]);
     for (let id = 0; id < model.ngeom; id++) {
@@ -343,20 +342,14 @@ export class PaperContact {
       const movingLink = meta.collision_meta.robot[id];
       geom(id, movingLink ? robot : scenery, movingLink);
     }
-    this.writeBodies = [...new Set(this.entries.filter(e => e.tag === object).map(e => e.body.id))];
   }
 
   reset() {
     this.serial = 0; this.count = 0; this.colliders.length = 0; this.surfaces.length = 0;
     this.manifolds = new WeakMap();
     for (const e of this.entries) { e.ready = false; e.worldBox.makeEmpty(); }
-    for (const j of this.jaws) { j.gap = Infinity; j.goal = null; }
-    for (const b of this.blocks) b.length = 0;
-    this.clearLoads();
+    for (const j of this.jaws) j.gap = Infinity;
   }
-
-  clearLoads() { for (const id of this.writeBodies) this.runtime.data.xfrc_applied.fill(0, id * 6, id * 6 + 6); }
-  dispose() { this.velocityBuffer.delete(); this.guardP.delete(); this.guardR.delete(); }
 
   update() {
     const { data } = this.runtime;
@@ -391,21 +384,17 @@ export class PaperContact {
       readJaw(j);
       j.sweepLow = Number.isFinite(j.gap) ? Math.min(low, j.low.y) : j.low.y;
       j.sweepHigh = Number.isFinite(j.gap) ? Math.max(high, j.high.y) : j.high.y;
-      const drive = data.qpos[this.runtime.meta.hand_q[j.side][0]], gap = j.high.y - j.low.y;
+      const gap = j.high.y - j.low.y;
       j.closing = Number.isFinite(j.gap) && gap < j.gap - 1e-6;
-      if (Math.abs(drive - j.drive) > .0008 && Number.isFinite(j.gap)) {
-        const slope = -(gap - j.gap) / (drive - j.drive);
-        if (slope > .025 && slope < .14) j.slope += (slope - j.slope) * .28;
-      }
-      j.drive = drive; j.gap = gap;
+      j.gap = gap;
     }
   }
 
   grip(stack, hands) {
     for (const j of this.jaws) {
       const i = j.side, cmd = hands[i][0];
-      if (cmd < .46) { stack.release(i); stack.slipped[i] = false; j.goal = null; continue; }
-      if (stack.slipped[i]) { j.goal = null; continue; }
+      if (cmd < .46) { stack.release(i); stack.slipped[i] = false; continue; }
+      if (stack.slipped[i]) continue;
       let hold = stack.grips[i];
       if (!hold && cmd >= .57 && j.closing && j.gap > -.00024 && j.gap < .004) {
         for (const { node, other, seat, composite } of gripCandidates(stack, j)) {
@@ -414,51 +403,12 @@ export class PaperContact {
           if (hold) { hold.composite = composite; break; }
         }
       }
-      if (!hold) { j.goal = null; continue; }
+      if (!hold) continue;
       const composite = hold.composite && hold.pins.some(({ node }) => node.master);
       const mid = (j.high.y + j.low.y) * .5;
       const offset = composite ? 0 : (hold.node.layer === 'label' ? .5 : -.5) * stack.sep;
       for (const pin of hold.pins) if (hold.seat && !pin.node.boxBond) pin.offset.y = mid - offset * hold.seat.normalSign;
-      const thickness = 2 * stack.radius + (composite ? stack.sep : 0);
-      j.goal = clamp(j.drive + (j.gap - thickness - 2 * skin) / j.slope, 0, .9);
     }
-  }
-
-  constrain(stack, velocity, position) {
-    const { data, model, meta, hands } = this.runtime, { dt, driven_v, controlled_q } = meta;
-    let offset = controlled_q.length, rows;
-    for (const j of this.jaws) {
-      const side = j.side, grip = stack.grips[side];
-      if (grip && j.goal !== null && hands[side][0] >= .46) {
-        velocity[offset] = clamp((j.goal - position[offset]) / dt, -meta.hand_speeds[side], meta.hand_speeds[side]);
-      }
-      offset += meta.hand_a[side].length;
-      if ((!grip && !this.blocks[side].length) || !velocity.some((v, i) => i < controlled_q.length && Math.abs(v) > 1e-6)) continue;
-      self.mj.mj_jacBody(model, data, this.guardP, this.guardR, j.palm.id);
-      const jp = this.guardP.GetView(), jr = this.guardR.GetView(), stride = model.nv;
-      desiredPosition.copy(j.palm.translation()); angularStep.set(0, 0, 0);
-      for (let i = 0; i < controlled_q.length; i++) {
-        const k = driven_v[i], d = dt * velocity[i] + position[i] - data.qpos[controlled_q[i]];
-        desiredPosition.x += jp[k] * d; desiredPosition.y += jp[stride + k] * d; desiredPosition.z += jp[2 * stride + k] * d;
-        angularStep.x += jr[k] * d; angularStep.y += jr[stride + k] * d; angularStep.z += jr[2 * stride + k] * d;
-      }
-      const angle = angularStep.length();
-      desiredRotation.copy(j.palm.rotation());
-      if (angle > 1e-10) desiredRotation.premultiply(spin.setFromAxisAngle(angularStep.divideScalar(angle), angle));
-      const excess = stack.guard(side, desiredPosition, desiredRotation, guardDirection, guardPoint);
-      if (excess < .00002) continue;
-      crossDirection.crossVectors(guardOffset.copy(guardPoint).sub(j.palm.translation()), guardDirection);
-      let speed = 0, bias = 0;
-      for (let i = 0; i < controlled_q.length; i++) {
-        const k = driven_v[i];
-        const r = -(jp[k] * guardDirection.x + jp[k + stride] * guardDirection.y + jp[k + 2 * stride] * guardDirection.z +
-          jr[k] * crossDirection.x + jr[k + stride] * crossDirection.y + jr[k + 2 * stride] * crossDirection.z);
-        j.row[i] = r; speed += r * velocity[i]; bias += r * (position[i] - data.qpos[controlled_q[i]]) / dt;
-      }
-      const lower = Math.min(-bias, speed + excess / dt, 0);
-      if (speed < lower - 1e-8) (rows ??= []).push({ row: j.row, lower });
-    }
-    return rows;
   }
 
   measure(entry, p, tolerance) {
@@ -668,6 +618,7 @@ export class PaperContact {
       if (!this.inBounds(entry, worldMid, worldHalf)) continue;
       if (this.exempt(stack, node, next, entry)) continue;
       const boxHold = node.boxBond?.body === entry.body;
+      const scissors = this.scissorBodies.has(entry.body.id);
       let gap = this.measure(entry, probe, near);
       if (face && (gap <= near || fromSweep)) {
         gap = face.normal.dot(local) - face.offset - this.sampleRadius;
@@ -677,13 +628,13 @@ export class PaperContact {
       swept.copy(previous);
       if (entry.moving) asLocal(swept, entry.oldPosition, entry.oldInv).applyQuaternion(entry.rotation).add(entry.position);
       movement.subVectors(probe, swept);
-      if (movement.lengthSq() > .00007 ** 2 && (gap < 0 || gap > near)) {
+      if (movement.lengthSq() > .00007 ** 2 && (gap < 0 || gap > near || scissors && movement.dot(currentNormal) > 0)) {
         const crossing = this.sweep(entry, gap);
         if (crossing < gap || crossing <= skin && currentNormal.dot(contactNormal) < .55) {
           gap = crossing; currentNormal.copy(contactNormal);
         }
       }
-      if (gap <= near && (!face || this.scissorBodies.has(entry.body.id))) {
+      if (gap <= near && (!face || scissors)) {
         const sampleId = face ? 16 + patch : only ? 5 + patch : next ? (band < 0 ? 3 : 4) : band + 1;
         gap = this.persist(node, sampleId, entry, gap);
       }
@@ -694,7 +645,7 @@ export class PaperContact {
       c.plane = c.n.dot(node.p) * w + (next ? c.n.dot(next.p) * fraction : 0) - gap + skin;
       c.offsetA = offsetA; c.offsetB = offsetB; c.band = band; c.bandB = bandB;
       c.radial = w * c.n.dot(radialA) + (next ? fraction * c.n.dot(radialB) : 0);
-      c.rollable = !!face && this.scissorBodies.has(entry.body.id) && Math.abs(c.n.dot(node.normal)) > .45;
+      c.rollable = !!face && scissors && Math.abs(c.n.dot(node.normal)) > .45;
       if (!face && band && (entry.tag === scenery && c.n.z > .45 || entry.body === this.carton) && Math.abs(c.n.dot(node.normal)) > .45) {
         const cross = sectionSpan.copy(node.width).multiplyScalar(node.halfWidth);
         if (next) cross.multiplyScalar(w).addScaledVector(next.width, next.halfWidth * fraction);
@@ -756,7 +707,8 @@ export class PaperContact {
         Math.min(localStart.z, localEnd.z) > max.z + pad || Math.max(localStart.z, localEnd.z) < min.z - pad) return Infinity;
     const start = this.measure(entry, swept, near);
     contactNormal.copy(n);
-    if (start <= skin && start >= -.00035 && movement.dot(contactNormal) < 0 && (gap < 0 || gap > near)) {
+    if (start <= skin && start >= -.00035 && movement.dot(contactNormal) < 0 &&
+        (gap < 0 || gap > near || this.scissorBodies.has(entry.body.id))) {
       return start + movement.dot(contactNormal);
     }
     if (start < 0) return Infinity;
@@ -783,7 +735,7 @@ export class PaperContact {
       const angularB = c.rollable && next && !next.pin && !next.boxBond && !bondedTwin(next)?.pin ? 3 * wB / next.halfWidth ** 2 : 0;
       if (!(weight > 1e-10)) continue;
       const leverage = Math.max(translationA, translationB);
-      const dl = clamp(dist / (weight + angularA * armA ** 2 + angularB * armB ** 2), -c.push, .00055 / leverage);
+      const dl = clamp(dist / (weight + angularA * armA ** 2 + angularB * armB ** 2), -c.push, contactTravelLimit / leverage);
       if (dl) {
         movePaper(node, n, dl * translationA);
         if (next) movePaper(next, n, dl * translationB);
@@ -806,17 +758,9 @@ export class PaperContact {
 
   finish(stack, dt) {
     const attach = new Map(), compressed = new Map(), pads = new Map();
-    this.blocks[0].length = this.blocks[1].length = 0;
-    const scissors = this.runtime.shipping?.scissorGrip.grip;
     for (let i = 0; i < this.count; i++) {
       const c = this.constraints[i], { node, n, entry } = c;
-      const side = entry.tag;
       const penetration = this.separation(c);
-      if (side >= 0 && (penetration > .00015 || c.compressed)) this.blocks[side].push(c);
-      if (scissors?.carried && this.scissorBodies.has(entry.body.id) && penetration > .00013) {
-        const anchored = point => point && (!paperMass(point) || bearingFor(point));
-        if (anchored(node) || anchored(c.next)) this.blocks[scissors.side].push(c);
-      }
       const force = c.push / (dt * dt);
       if (!c.next && entry.body === this.carton && node.layer === 'label' && !node.master && node.normal.dot(n) > .96 &&
           penetration > -.00016 && (node.boxBond || !node.pin && !c.band)) {
@@ -858,41 +802,15 @@ export class PaperContact {
     return false;
   }
 
-  bodyMass(body) {
-    const { model, data } = this.runtime, id = body.id;
-    const center = new Vector3().fromArray(data.xipos, id * 3);
-    const linear = new Vector3().setScalar(1 / model.body_mass[id]);
-    const m = data.ximat, o = id * 9, slots = model.body_inertia;
-    const el = (i, j) => m[o + 3 * i] * m[o + 3 * j] / slots[id * 3] +
-      m[o + 3 * i + 1] * m[o + 3 * j + 1] / slots[id * 3 + 1] + m[o + 3 * i + 2] * m[o + 3 * j + 2] / slots[id * 3 + 2];
-    const inertia = { m11: el(0, 0), m12: el(0, 1), m13: el(0, 2), m22: el(1, 1), m23: el(1, 2), m33: el(2, 2) };
-    self.mj.mj_objectVelocity(model, data, self.mj.mjtObj.mjOBJ_BODY.value, id, this.velocityBuffer, 0);
-    const vel = this.velocityBuffer.GetView();
-    return { center, linear, inertia, spin: new Vector3().fromArray(vel), velocity: new Vector3().fromArray(vel, 3) };
-  }
-
-  pushBody(id, change, point, dynamic, dt) {
-    const load = this.runtime.data.xfrc_applied, offset = id * 6;
-    dynamic.velocity.addScaledVector(change, dynamic.linear.x);
-    lever.copy(point).sub(dynamic.center);
-    torque.crossVectors(lever, change);
-    const I = dynamic.inertia, x = torque.x, y = torque.y, z = torque.z;
-    dynamic.spin.x += I.m11 * x + I.m12 * y + I.m13 * z;
-    dynamic.spin.y += I.m12 * x + I.m22 * y + I.m23 * z;
-    dynamic.spin.z += I.m13 * x + I.m23 * y + I.m33 * z;
-    load[offset] += change.x / dt; load[offset + 1] += change.y / dt; load[offset + 2] += change.z / dt;
-    load[offset + 3] += x / dt; load[offset + 4] += y / dt; load[offset + 5] += z / dt;
-  }
-
   projectVelocities(dt) {
-    this.inertias.clear();
+    const maxCorrection = contactTravelLimit / dt;
     for (let i = 0; i < this.count; i++) {
-      const c = this.constraints[i], { node, next, fraction: wb, n, entry } = c;
+      const c = this.constraints[i], { node, next, fraction: wb } = c;
       const wa = 1 - wb;
       c.velocityActive = false;
       if (c.compressed || c.boxHold) continue;
       const ma = wa * paperMass(node), mb = next ? wb * paperMass(next) : 0;
-      if (!ma && !mb && !this.scissorBodies.has(entry.body.id)) continue;
+      if (!ma && !mb) continue;
       const separation = -this.separation(c);
       const clearance = Math.max(0, separation, c.push > 0 ? 0 : c.gap - skin) / dt;
       if (clearance > .7) continue;
@@ -901,47 +819,33 @@ export class PaperContact {
       c.ma = ma; c.mb = mb;
       c.weight = wa * ma + wb * mb;
       c.normalLoad = 0; c.tangentLoad.set(0, 0, 0);
-      c.dynamic = null;
-      if (entry.tag !== object) continue;
-      let mass = this.inertias.get(entry.body);
-      if (!mass) {
-        const { body } = entry;
-        mass = this.bodyMass(body);
-        this.inertias.set(body, mass);
-      }
-      c.dynamic = mass;
-      lever.copy(c.at).sub(mass.center);
-      c.normalWeight = c.weight + rigidInverseMass(n, lever, mass.linear, mass.inertia);
     }
     for (let pass = 0; pass < 3; pass++) for (let i = 0; i < this.count; i++) {
       const c = this.constraints[pass % 2 ? this.count - i - 1 : i];
       if (!c.velocityActive) continue;
-      const { node, next, fraction: wb, n, entry, at, ma, mb, dynamic } = c;
+      const { node, next, fraction: wb, n, entry, at, ma, mb } = c;
       movement.copy(node.velocity).multiplyScalar(1 - wb);
       if (next) movement.addScaledVector(next.velocity, wb);
-      if (dynamic) movement.sub(rigidVelocity.crossVectors(dynamic.spin, lever.copy(at).sub(dynamic.center)).add(dynamic.velocity));
-      else if (entry.moving) {
+      if (entry.moving) {
         swept.copy(at).sub(entry.position).applyQuaternion(entry.inv).applyQuaternion(spin.copy(entry.oldInv).conjugate()).add(entry.oldPosition);
         movement.addScaledVector(swept.sub(at), 1 / dt);
       }
       const speed = movement.dot(n), closing = -speed - c.clearance;
       if (closing <= 0 && !c.normalLoad) continue;
-      const weight = dynamic ? c.normalWeight : c.weight;
-      const normalLoad = Math.max(0, c.normalLoad + closing / weight);
-      impulse.copy(n).multiplyScalar(normalLoad - c.normalLoad);
-      c.normalLoad = normalLoad;
+      const normalLoad = Math.max(0, c.normalLoad + closing / c.weight), delta = normalLoad - c.normalLoad;
       tangent.copy(movement).addScaledVector(n, -speed);
       const slip = tangent.length();
       friction.copy(c.tangentLoad);
       if (slip > 1e-8) {
         tangent.divideScalar(slip);
-        let mass = c.weight;
-        if (dynamic) mass += rigidInverseMass(tangent, lever.copy(at).sub(dynamic.center), dynamic.linear, dynamic.inertia);
-        friction.addScaledVector(tangent, -slip / mass);
+        friction.addScaledVector(tangent, -slip / c.weight);
       }
-      friction.clampLength(0, entry.friction * normalLoad);
-      impulse.add(friction).sub(c.tangentLoad);
-      c.tangentLoad.copy(friction);
+      friction.clampLength(0, entry.friction * normalLoad).sub(c.tangentLoad);
+      const change = Math.hypot(delta, friction.length()) * Math.max(ma, mb);
+      const scale = change > maxCorrection ? maxCorrection / change : 1;
+      c.normalLoad += delta * scale;
+      c.tangentLoad.addScaledVector(friction, scale);
+      impulse.copy(n).multiplyScalar(delta).add(friction).multiplyScalar(scale);
       if (ma) {
         node.velocity.addScaledVector(impulse, ma);
         bondedTwin(node)?.velocity.copy(node.velocity);
@@ -950,42 +854,6 @@ export class PaperContact {
         next.velocity.addScaledVector(impulse, mb);
         bondedTwin(next)?.velocity.copy(next.velocity);
       }
-      if (dynamic && impulse.lengthSq() > 1e-18) this.pushBody(entry.body.id, impulse.negate(), at, dynamic, dt);
     }
-  }
-
-  guardHand(side, position, rotation, direction, at) {
-    const { palm } = this.jaws[side];
-    if (!this.blocks[side].length) return 0;
-    pose.copy(rotation).multiply(spin.copy(palm.rotation()).conjugate());
-    let blocked = 0;
-    for (const { at: point, n } of this.blocks[side]) {
-      movement.copy(point).sub(palm.translation()).applyQuaternion(pose).add(position).sub(point);
-      const advance = movement.dot(n);
-      if (advance <= blocked) continue;
-      blocked = advance; direction.copy(n); at.copy(point);
-    }
-    return blocked;
-  }
-
-  guard(pin, rotation, direction, at, sep) {
-    const { node } = pin;
-    gripWidth.copy(pin.side).applyQuaternion(rotation);
-    gripNormal.crossVectors(axis.copy(pin.forward).applyQuaternion(rotation), gripWidth).normalize();
-    const offset = (node.layer === 'label' ? .5 : -.5) * sep;
-    let worst = 0;
-    for (const entry of this.colliders) {
-      if (entry.tag >= 0 || entry.body === node.boxBond?.body) continue;
-      for (const band of bands) {
-        const reach = node.halfWidth * band;
-        probe.copy(pin.targetNext).addScaledVector(gripWidth, reach).addScaledVector(gripNormal, offset);
-        previous.copy(pin.target).addScaledVector(node.width, reach).addScaledVector(node.normal, offset);
-        movement.subVectors(probe, previous);
-        const gap = this.measure(entry, probe, near);
-        const depth = Math.min(skin - gap, -movement.dot(n));
-        if (depth > worst) { direction.copy(n).negate(); at.copy(previous); worst = depth; }
-      }
-    }
-    return worst;
   }
 }

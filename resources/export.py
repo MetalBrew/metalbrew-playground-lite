@@ -150,6 +150,16 @@ def texture_uv(model, material_id, uv, size=None):
     return coordinates
 
 
+def box_atlas_uv(normals, uv, atlas):
+    columns, rows, tile, gutter = atlas
+    axis = np.argmax(np.abs(normals), axis=1)
+    face = 2 * axis + (normals[np.arange(len(normals)), axis] > 0)
+    uv = uv * (tile - 2 * gutter) + gutter
+    uv[:, 0] = (uv[:, 0] + (face % columns) * tile) / (columns * tile)
+    uv[:, 1] = 1 - (uv[:, 1] + (face // columns) * tile) / (rows * tile)
+    return uv
+
+
 def primitive(model, geom):
     kind = model.geom_type[geom]
     size = model.geom_size[geom]
@@ -232,6 +242,7 @@ def export_scene(scene, name):
     output = trimesh.Scene(base_frame="world")
     output.graph.update(frame_to="mujoco", matrix=AXES)
     geometry_cache, materials = {}, {}
+    box_atlases = getattr(scene, "box_texture_atlases", {})
     hidden_bodies = set()
     if isinstance(scene, parcel.ParcelScene):
         for index in np.flatnonzero(~scene.active):
@@ -269,11 +280,13 @@ def export_scene(scene, name):
         material_key = (material_id, tuple(rgba))
         if material_key not in materials:
             materials[material_key] = material(model, material_id, rgba)
+        atlas = box_atlases.get(model.geom(geom).name)
         key = (
             int(kind),
             int(model.geom_dataid[geom]),
             tuple(model.geom_size[geom]) if kind != mujoco.mjtGeom.mjGEOM_MESH else (),
             material_key,
+            atlas,
         )
         if key not in geometry_cache:
             mesh = (
@@ -283,7 +296,10 @@ def export_scene(scene, name):
             )
             uv = mesh.visual.uv if isinstance(mesh.visual, TextureVisuals) else None
             if uv is not None and material_id >= 0:
-                uv = texture_uv(model, material_id, uv, model.geom_size[geom])
+                if atlas is not None:
+                    uv = box_atlas_uv(mesh.vertex_normals, uv, atlas)
+                else:
+                    uv = texture_uv(model, material_id, uv, model.geom_size[geom])
             mesh.visual = TextureVisuals(uv=uv, material=materials[material_key])
             geometry_cache[key] = f"geometry_{len(geometry_cache)}"
             output.geometry[geometry_cache[key]] = mesh

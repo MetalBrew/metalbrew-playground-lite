@@ -12,12 +12,20 @@ const bytes = await readFile(resolve(file));
 const data = validateRecording(JSON.parse(gunzipSync(bytes, { maxOutputLength: 1024 * 1048576 }).toString()));
 const expected = process.argv.indexOf('--scene');
 if (expected !== -1 && data.scene !== process.argv[expected + 1]) throw new Error('录制文件与指定场景不一致。');
-const model = await readFile(join(root, 'public/scenes', data.model, 'scene.gltf'));
-const version = createHash('sha256').update(model).digest('hex').slice(0, 16);
+const modelDir = join(root, 'public/scenes', data.model);
+const assetVersion = (asset) => createHash('sha256').update(asset).digest('hex').slice(0, 16);
+const model = await readFile(join(modelDir, 'scene.gltf'));
+const version = assetVersion(model);
 if (data.modelVersion !== version) throw new Error('模型版本已变化，请先重新导出场景并重新录制。');
 const gltf = JSON.parse(model);
 const bodies = Math.max(...gltf.nodes.map((node) => Number(/^body_(\d+)$/.exec(node.name)?.[1] || 0))) + 1;
-const physics = JSON.parse(await readFile(join(root, 'public/scenes', data.model, 'physics.json')));
+const metadata = await readFile(join(modelDir, 'physics.json'));
+const physics = JSON.parse(metadata);
+if (data.scene === 'A07_shipping_label') {
+  const { metadataVersion, physicsVersion } = data.sceneParameters;
+  const model = await readFile(join(modelDir, 'physics.mjb'));
+  if (metadataVersion !== assetVersion(metadata) || physicsVersion !== assetVersion(model)) throw new Error('制作快递标签的场景参数或物理模型版本已变化，请重新录制。');
+}
 if (physics.recording_qpos && data.frames[0].qpos.length === physics.recording_nq) {
   for (const frame of data.frames) frame.qpos = physics.recording_qpos.map((q) => frame.qpos[q]);
 }
