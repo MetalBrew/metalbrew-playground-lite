@@ -1,3 +1,34 @@
+export function anchorSidebarBottom(sidebar) {
+  const maxScroll = () => sidebar.scrollHeight - sidebar.clientHeight;
+  let previousMax = maxScroll(), pinned = false;
+  const atBottom = (max) => max > 1 && Math.abs(max - sidebar.scrollTop) <= 1;
+  function setPinned(value) {
+    pinned = value && !sidebar.classList.contains('is-notebook-following');
+    sidebar.classList.toggle('is-bottom-anchored', pinned);
+  }
+  function resize() {
+    const max = maxScroll();
+    if (pinned && max > 1 && !sidebar.classList.contains('is-notebook-following')) sidebar.scrollTop = max;
+    previousMax = max;
+    setPinned(atBottom(max));
+  }
+  sidebar.addEventListener('scroll', () => {
+    const max = maxScroll();
+    setPinned(atBottom(max) || pinned && max > 1 && max !== previousMax && atBottom(previousMax));
+  }, { passive: true });
+  const observer = new ResizeObserver(resize);
+  observer.observe(sidebar);
+  for (const card of sidebar.children) observer.observe(card, { box: 'border-box' });
+  new MutationObserver((records) => {
+    for (const { addedNodes, removedNodes } of records) {
+      for (const card of removedNodes) if (card.nodeType === 1) observer.unobserve(card);
+      for (const card of addedNodes) if (card.nodeType === 1) observer.observe(card, { box: 'border-box' });
+    }
+    resize();
+  }).observe(sidebar, { childList: true });
+  return () => setPinned(false);
+}
+
 export function createSidebarResize(root, sidebar) {
   const handle = document.createElement('div');
   handle.className = 'sidebar-resize';

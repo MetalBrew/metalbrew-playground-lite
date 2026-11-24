@@ -2,7 +2,7 @@ import { catalog, scenarios, loadScene, sceneEntry } from './scenes/index.js';
 import { demoFor } from './demos.js';
 import { scaleText } from './runtime.js';
 import { environmentVersions } from './notebook/environment.js';
-import { createSidebarResize } from './sidebar.js';
+import { anchorSidebarBottom, createSidebarResize } from './sidebar.js';
 import { featureTags, featureIcon } from './scene-features.js';
 import { createUIOverlays } from './ui-overlays.js';
 import { createThemeToggle } from './theme.js';
@@ -72,6 +72,7 @@ export function createUI(actions) {
   let xrSession = {};
   const interaction = root.querySelector('#interaction'), detail = root.querySelector('#detail'), sceneState = root.querySelector('#scene-state');
   const rightPanels = root.querySelector('.right-panels');
+  const releaseSidebarBottom = anchorSidebarBottom(rightPanels);
   const environmentPanels = root.querySelector('.environment-configurations');
   const leftPanels = root.querySelector('.left-panels');
   const catalogueList = leftPanels.querySelector('.catalog-scroll');
@@ -675,6 +676,7 @@ export function createUI(actions) {
         detail.classList.remove('notebook-window', 'is-running', 'studio-window', 'is-agent', 'is-empty-chat', 'is-history');
         definition = page;
         sceneState.innerHTML = '';
+        releaseSidebarBottom();
         rightPanels.scrollTop = 0;
         ready = false;
         if (notebook) { interaction.hidden = false; interaction.replaceChildren(); detail.replaceChildren(); return; }

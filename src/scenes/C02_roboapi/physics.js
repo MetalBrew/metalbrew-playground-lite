@@ -84,33 +84,24 @@ export function message(runtime, value) {
   if (value.type === 'robo-stop') { clearDrag(runtime); finish(runtime, 'stopped'); hold(runtime); return true; }
   if (value.type !== 'robo-play' || state.run) return false;
   clearDrag(runtime);
-  const start = wrist(runtime);
   state.result = null;
-  state.run = { id: value.block, actions: value.actions.map(state.coordinates.toWrist), index: 0, last: null, start, at: runtime.data.time };
+  state.run = { id: value.block, actions: value.actions.map(state.coordinates.toWrist), index: 0, last: null, at: runtime.data.time };
   return true;
 }
 
 export function control(runtime) {
   const state = runtime.robo, run = state.run, time = runtime.data.time;
   if (!run || time + 1e-8 < run.at) return false;
-  self.mj.mj_kinematics(runtime.model, runtime.data);
-  const measured = wrist(runtime);
-  if (run.last) {
-    const { position, quaternion } = run.last, [x, y, z] = measured.position, [qx, qy, qz, qw] = measured.quaternion;
+  if (run.index === run.actions.length) {
+    self.mj.mj_kinematics(runtime.model, runtime.data);
+    const { position: [x, y, z], quaternion: [qx, qy, qz, qw] } = wrist(runtime);
+    const { position, quaternion } = run.last;
     const error = Math.hypot(position.x - x, position.y - y, position.z - z);
-    if (error > .09) { finish(runtime, 'tracking-error'); return false; }
-    if (run.index === run.actions.length) {
-      const alignment = Math.abs(quaternion.x * qx + quaternion.y * qy + quaternion.z * qz + quaternion.w * qw);
-      if (time >= run.deadline || time >= run.gripperReady && error <= settleDistance && alignment >= settleRotation) finish(runtime, 'played', true);
-      return false;
-    }
+    const alignment = Math.abs(quaternion.x * qx + quaternion.y * qy + quaternion.z * qz + quaternion.w * qw);
+    if (time >= run.deadline || time >= run.gripperReady && error <= settleDistance && alignment >= settleRotation) finish(runtime, 'played', true);
+    return false;
   }
-  const candidate = run.actions[run.index], { x, y, z } = candidate.position;
-  const previous = run.last?.position ?? { x: run.start.position[0], y: run.start.position[1], z: run.start.position[2] };
-  const distance = candidate.position.distanceTo(previous);
-  if (x < .20 || x > .55 || y < -.50 || y > .13 || z < .82 || z > 1.31 || distance > .09) {
-    finish(runtime, `workspace-or-step ${[x, y, z, distance].map((v) => v.toFixed(3)).join(',')}`); return false;
-  }
+  const candidate = run.actions[run.index];
   runtime.targets[side] = candidate.target;
   runtime.hands[side] = [candidate.close];
   run.last = candidate;
@@ -131,27 +122,31 @@ export function snapshot(runtime) {
   const state = robo.coordinates.fromWrist(feedback.position, feedback.quaternion, data.qpos[meta.hand_q[side][0]]);
   const objects = robo.ids.map((body) => Array.from(data.xpos.slice(body * 3, body * 3 + 3)));
   const held = robo.ids.map(() => false), contacts = data.contact;
+  let basketHeld = false;
   try {
     for (let i = 0; i < data.ncon; i++) {
       const contact = contacts.get(i);
       try {
         if (contact.geom1 < 0 || contact.geom2 < 0 || contact.dist > .002) continue;
         const other = robo.fingers.has(contact.geom1) ? contact.geom2 : robo.fingers.has(contact.geom2) ? contact.geom1 : -1;
-        const index = other >= 0 ? robo.ids.indexOf(runtime.model.geom_bodyid[other]) : -1;
+        if (other < 0) continue;
+        const body = runtime.model.geom_bodyid[other], index = robo.ids.indexOf(body);
         if (index >= 0) held[index] = true;
+        else if (body === robo.basket) basketHeld = true;
       } finally { contact.delete(); }
     }
   } finally { contacts.delete(); }
-  const settled = robo.ids.map((body) => {
+  const isSettled = (body) => {
     const adr = runtime.model.body_dofadr[body];
     return Math.hypot(...data.qvel.slice(adr, adr + 3)) < .012 && Math.hypot(...data.qvel.slice(adr + 3, adr + 6)) < .5;
-  });
+  };
+  const settled = robo.ids.map(isSettled);
   const footprints = robo.ids.map((body, i) => {
     const span = meta.roboapi?.objects[i]?.span ?? [.04, .04, .04];
     const rot = data.xmat.slice(body * 9, body * 9 + 6);
     return [0, 1].map((row) => span.reduce((sum, size, column) => sum + .5 * size * Math.abs(rot[row * 3 + column]), 0));
   });
   const body = robo.basket;
-  const basket = { center: [0, 1, 2].map((axis) => data.xpos[body * 3 + axis] + .006 * data.xmat[body * 9 + axis * 3 + 2]), upright: data.xmat[body * 9 + 8] > .98 };
-  return { roboapi: { ...feedback, state, basket, objects, held, settled, footprints, result: robo.result, steps: robo.run?.index ?? 0 } };
+  const basket = { center: [0, 1, 2].map((axis) => data.xpos[body * 3 + axis] + .006 * data.xmat[body * 9 + axis * 3 + 2]), upright: data.xmat[body * 9 + 8] > .98, held: basketHeld, settled: isSettled(body) };
+  return { roboapi: { ...feedback, state, basket, objects, held, settled, footprints, result: robo.result, block: robo.run?.id, steps: robo.run?.index ?? 0 } };
 }

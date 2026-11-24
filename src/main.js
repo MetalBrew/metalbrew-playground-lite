@@ -495,7 +495,6 @@ function onWorkerMessage({ data }) {
   else if (data.type === 'progress') ui.progress(data.step, data.status);
   else if (data.type === 'loaded') { workerWait?.resolve(data); workerWait = null; }
   else if (data.type === 'error') {
-    roboSession?.reject(new Error(data.message));
     if (workerWait) { workerWait.reject(new Error(data.message)); workerWait = null; }
     else failScene(new Error(data.message));
   } else if (data.type === 'suspended') {
@@ -513,6 +512,7 @@ function onWorkerError(event) {
   else failScene(error);
 };
 function failScene(error) {
+  roboSession?.reject(error);
   downloads.cancel();
   demoRequest?.abort();
   demoSession?.reject?.(error); demoSession = null; demoLoading = null;

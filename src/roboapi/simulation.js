@@ -4,17 +4,26 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function createRoboSimulation({ send, renderer, visual }) {
   const observationScene = createObservationScene(), camera = createRoboCamera(renderer);
-  const pending = new Map();
-  let serial = 0, disposed = false;
-  function reject(error) { for (const item of pending.values()) item.reject(error); }
+  const pending = new Map(), failure = new AbortController();
+  let serial = 0, disposed = false, playback, stopping;
+  function reject(error) {
+    failure.abort(error);
+    for (const item of pending.values()) item.reject(error);
+  }
   async function request(type, data = {}) {
-    if (disposed) throw new DOMException('RoboAPI 场景已离开', 'AbortError');
+    failure.signal.throwIfAborted();
     if (pending.has(type)) throw new Error('RoboAPI 仿真请求尚未结束');
     const waiter = Promise.withResolvers();
     pending.set(type, waiter);
     const timer = setTimeout(() => waiter.reject(new Error('RoboAPI 仿真反馈超时')), 5000);
     try { send(type, data); return await waiter.promise; }
     finally { clearTimeout(timer); pending.delete(type); }
+  }
+  function track(frame) {
+    if (!playback) return;
+    const sample = frame?.status.roboapi;
+    if (sample?.result?.id === playback.id) playback.result = sample.result;
+    else if (sample?.block === playback.id) playback.result.executedSteps = sample.steps;
   }
   function preview(sample, profile) {
     const parent = visual.scene.parent;
@@ -34,32 +43,43 @@ export function createRoboSimulation({ send, renderer, visual }) {
     preview(sample, profile);
     return { ...sample, image: camera.encode() };
   }
-  async function stop() {
-    if (disposed) return null;
-    const { status: { roboapi: sample } } = await request('robo-stop');
-    return sample.result && { ...sample, ...sample.result };
+  function stop() {
+    if (failure.signal.aborted) return Promise.resolve(null);
+    stopping ??= request('robo-stop').then(({ status: { roboapi: sample } }) =>
+      sample.result && { ...sample, ...sample.result }).finally(() => { stopping = null; });
+    return stopping;
   }
   return {
     canvas: camera.canvas,
-    receive(frame) { pending.get(frame.type)?.resolve(frame); },
+    signal: failure.signal,
+    track,
+    receive(frame) { track(frame); pending.get(frame.type)?.resolve(frame); },
     reject,
     observe,
     preview,
     async read() { return (await request('robo-observe')).status.roboapi; },
     stop,
-    async play(actions, signal) {
-      signal?.throwIfAborted();
+    async play(actions, signal, evaluate) {
+      signal.throwIfAborted();
       const block = ++serial;
-      const { status: { roboapi: initial } } = await request('robo-play', { block, actions });
-      if (initial.result?.id === block) return { ...initial, ...initial.result };
-      while (!disposed) {
-        if (signal?.aborted) return await stop();
-        await wait(60);
-        if (signal?.aborted) return await stop();
-        const { status: { roboapi: sample } } = await request('robo-observe');
-        if (sample.result?.id === block) return { ...sample, ...sample.result };
+      playback = { id: block, result: { executedSteps: 0, status: 'interrupted' } };
+      try {
+        let frame = await request('robo-play', { block, actions });
+        while (true) {
+          const sample = frame.status.roboapi;
+          const matched = !signal.aborted && evaluate?.(sample, frame.status.time);
+          if (sample.result?.id === block) return { ...sample, ...sample.result };
+          if (matched || signal.aborted) return await stop() ?? playback.result;
+          await wait(60);
+          if (signal.aborted) return await stop() ?? playback.result;
+          frame = await request('robo-observe');
+        }
+      } catch (error) {
+        await stop().catch(() => {});
+        throw Object.assign(error, { execution: playback.result });
+      } finally {
+        playback = null;
       }
-      throw new DOMException('RoboAPI 场景已离开', 'AbortError');
     },
     dispose() {
       if (disposed) return;

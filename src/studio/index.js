@@ -120,7 +120,6 @@ export function createStudio({ page, environment, stage, generation, resource, p
   function renderList() {
     if (!elements) return;
     const list = elements.library.querySelector('.studio-actions');
-    const restoreBottom = sidebarLayout.retainBottom(state.panel === 'chat');
     const offsets = new Map([...actionRows].map(([id, row]) => [id, row.offsetTop]));
     const rows = state.actions.map((action) => {
       const row = actionRows.get(action.id) || document.createElement('div');
@@ -148,7 +147,6 @@ export function createStudio({ page, environment, stage, generation, resource, p
         row.animate([{ opacity: top === undefined ? 0 : 1, translate: `0 ${top === undefined ? 6 : top - row.offsetTop}px` }, { opacity: 1, translate: '0 0' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
       }
     }
-    restoreBottom();
     elements.library.querySelector('[data-studio="import"]').disabled = busy;
   }
   function motionTitle(action, version = action.metadata.version, mode = action.metadata.mode) {

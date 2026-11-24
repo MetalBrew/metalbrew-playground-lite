@@ -1,9 +1,7 @@
 export const presets = [
-  { id: 'orange-area1', name: '把橙色机器人放进绿色的 Area 1。', instruction: 'Pick up the orange robot and place it inside green Area 1. Release it there.', targets: [['orange_robot', 'area1']] },
-  { id: 'dino-basket', name: '把三角龙放进蓝绿色篮筐。', instruction: 'Pick up the triceratops and place it inside the teal basket. Release it there.', targets: [['triceratops', 'basket']] },
-  { id: 'pink-position3', name: '把粉色玩具放在 Position 3。', instruction: 'Pick up the pink rubber toy and place it on the blue cross labeled Position 3. Release it there.', targets: [['pink_toy', 'position3']] },
-  { id: 'crayons-area2', name: '把蜡笔盒放进红色的 Area 2。', instruction: 'Pick up the crayon box and place it inside red Area 2. Release it there.', targets: [['crayons', 'area2']] },
-  { id: 'two-objects', name: '先摆放橙色机器人，再把三角龙放进篮筐。', instruction: 'First place and release the orange robot inside green Area 1. Then place and release the triceratops inside the teal basket.', targets: [['orange_robot', 'area1'], ['triceratops', 'basket']] },
+  { id: 'red-cube-area1', text: '把红色方块放进绿色区域 1。', english: 'Pick up the red cube and place it inside the green rectangle labeled Area 1. Release it there.', condition: { placed: ['red_cube', 'area1'] } },
+  { id: 'pink-toy-lift', text: '抓起粉色橡胶玩具并将它举离桌面。', english: 'Pick up the pink rubber toy and hold it above the table.', condition: { lifted: ['pink_toy', .07] } },
+  { id: 'red-cube-basket', text: '把红色方块放进蓝绿色篮筐。', english: 'Pick up the red cube and place it inside the teal basket. Release it there.', condition: { placed: ['red_cube', 'basket'] } },
 ];
 
 function isPlaced(sample, index, zone, height, margin) {
@@ -15,56 +13,81 @@ function isPlaced(sample, index, zone, height, margin) {
   return Math.hypot(x, y) + (margin ? Math.max(...footprint) : 0) <= zone.radius;
 }
 
+const axisLabels = ['x', 'y', 'z'];
+const livePosition = (sample, index) => index === null ? sample.basket?.center : sample.objects[index];
+const isHeld = (sample, index) => index === null ? sample.basket?.held : sample.held?.[index];
+const isSettled = (sample, index) => index === null ? sample.basket?.settled : sample.settled?.[index];
+
 export function compileCondition(rule, config, initial) {
   let nodes = 0;
   const invalid = () => { throw new Error('完成判定条件不受支持或引用了未知物体／区域'); };
+  const objectIndex = (id) => id === 'basket' ? null : config.objects.findIndex(({ name }) => name === id);
   const compile = (node, depth = 0) => {
     if (++nodes > 24 || depth > 4 || !node || typeof node !== 'object' || Array.isArray(node) || Object.keys(node).length !== 1) return invalid();
     const [[op, args]] = Object.entries(node);
     if (!Array.isArray(args)) return invalid();
-    if (op === 'all' || op === 'sequence') {
+    if (op === 'all' || op === 'any' || op === 'sequence') {
       if (args.length < 2 || args.length > 6) return invalid();
       const children = args.map((child) => compile(child, depth + 1));
       let next = 0;
       return {
         update(sample) {
-          if (op === 'all') return children.map((child) => child.update(sample)).every(Boolean);
+          if (op !== 'sequence') {
+            const matches = children.map((child) => child.update(sample));
+            return op === 'all' ? matches.every(Boolean) : matches.some(Boolean);
+          }
           if (next < children.length && children[next].update(sample)) next++;
           return next === children.length;
         },
         code: `${op}(\n${children.map(({ code }) => code.replace(/^/gm, '  ')).join(',\n')}\n)`,
       };
     }
-    const [object, value] = args, index = config.objects.findIndex(({ name }) => name === object);
-    if (index < 0 || args.length !== 2) return invalid();
+    const [object, value] = args, index = objectIndex(object);
+    if (index === -1 || args.length !== 2) return invalid();
     const code = `${op}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`;
-    if (op === 'placed' && typeof value === 'string' && Object.hasOwn(config.zones, value)) {
+    if (op === 'placed' && index !== null && typeof value === 'string' && Object.hasOwn(config.zones, value)) {
       const basket = value === 'basket';
       return { code, update(sample) {
-        const zone = config.zones[value], pose = basket && sample.basket;
-        if (pose && !pose.upright) return false;
-        return isPlaced(sample, index, pose ? { ...zone, center: pose.center } : zone, pose ? pose.center[2] : config.surface + (basket ? .006 : 0), basket);
+        const zone = config.zones[value], pose = basket ? sample.basket : undefined;
+        if (basket && !pose?.upright) return false;
+        return isPlaced(sample, index, pose ? { ...zone, center: pose.center } : zone, pose?.center[2] ?? config.surface, basket);
       } };
     }
-    if (!['lifted', 'moved'].includes(op) || !Number.isFinite(value) || value < .01 || value > .3 || !initial?.objects[index]) return invalid();
-    const [x, y, z] = initial.objects[index];
+    if (op === 'at') {
+      if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some((key) => !['origin', 'offset', 'state'].includes(key))) return invalid();
+      const { origin, offset, state } = value;
+      if (!['settled', 'held', 'any'].includes(state) || !offset || typeof offset !== 'object' || Array.isArray(offset)) return invalid();
+      const fields = Object.entries(offset);
+      if (!fields.length || fields.some(([axis, bounds]) => !axisLabels.includes(axis) || !Array.isArray(bounds) || bounds.length !== 2 || !bounds.every(Number.isFinite) || bounds[0] >= bounds[1])) return invalid();
+      const ranges = fields.map(([axis, [min, max]]) => [axisLabels.indexOf(axis), min, max]);
+      let anchor;
+      if (Array.isArray(origin) && origin.length === 3 && origin.every(Number.isFinite)) anchor = () => origin;
+      else if (typeof origin === 'string' && origin.startsWith('$')) {
+        const target = objectIndex(origin.slice(1));
+        if (target === -1 || target === index) return invalid();
+        anchor = (sample) => livePosition(sample, target);
+      } else return invalid();
+      return { code, update(sample) {
+        const point = livePosition(sample, index), target = anchor(sample);
+        if (!point || !target) return false;
+        if (state === 'settled' && (!isSettled(sample, index) || isHeld(sample, index))) return false;
+        if (state === 'held' && !isHeld(sample, index)) return false;
+        return ranges.every(([axis, min, max]) => {
+          const delta = point[axis] - target[axis];
+          return delta >= min && delta <= max;
+        });
+      } };
+    }
+    if (!['lifted', 'moved'].includes(op) || !Number.isFinite(value) || value < .01 || value > .3 || !initial) return invalid();
+    const start = livePosition(initial, index);
+    if (!start) return invalid();
+    const [x, y, z] = start;
     return { code, update(sample) {
-      const point = sample.objects[index];
+      const point = livePosition(sample, index);
       if (!point) return false;
-      if (op === 'lifted') return !!sample.held?.[index] && point[2] - z >= value;
-      return !!sample.settled?.[index] && !sample.held?.[index] && Math.hypot(point[0] - x, point[1] - y) >= value;
+      if (op === 'lifted') return !!isHeld(sample, index) && point[2] - z >= value;
+      return !!isSettled(sample, index) && !isHeld(sample, index) && Math.hypot(point[0] - x, point[1] - y) >= value;
     } };
   };
   return compile(rule);
-}
-
-export function createJudge(preset, config) {
-  const conditions = preset.targets.map((target) => compileCondition({ placed: target }, config));
-  let stage = 0;
-  return {
-    update(sample) {
-      if (stage < conditions.length && conditions[stage].update(sample)) stage++;
-      return stage === conditions.length && conditions.every((condition) => condition.update(sample));
-    },
-  };
 }

@@ -65,6 +65,11 @@ def roboapi_scene():
         object_names=[item["name"] for item in config["objects"]],
     )
     tune_servos(scene)
+    table = scene.model.geom("objects/tabletop")
+    config["table"] = {
+        "centerXY": table.pos[:2].tolist(),
+        "sizeXY": (2 * table.size[:2]).tolist(),
+    }
     config["basketBody"] = scene.model.body("objects/basket").id
     scene.roboapi = config
     return scene

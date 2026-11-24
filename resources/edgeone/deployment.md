@@ -81,7 +81,7 @@ Cloud Function 的 `request.url` 可能使用回源内部 Host，与中间件看
 
 ### RoboAPI 同源转发
 
-RoboAPI 浏览器请求发往 `/api/roboapi/`，Cloud Function 仅转发模型列表、模型 schema、会话创建/关闭、非流式推理至固定的 `https://api.pokebot.com/v1`。请求不允许自定义源站、查询参数或重定向。浏览器提交用户自己的 Bearer Key；不需要在 Makers 配置 RoboAPI Key。函数不转发本站 Cookie、不记录 Key 或请求内容，也不缓存响应。配置了 `PLAYGROUND_PASSWORD` 时，函数同样验证站点许可。
+RoboAPI 浏览器请求发往 `/api/roboapi/`，Cloud Function 将模型列表、模型 schema、会话创建/关闭、会话及指定轮次查询、非流式推理转发至固定的 `https://api.pokebot.com/v1`。请求不允许自定义源站、查询参数或重定向。浏览器提交用户自己的 Bearer Key；不需要在 Makers 配置 RoboAPI Key。函数不转发本站 Cookie、不记录 Key 或请求内容，也不缓存响应。配置了 `PLAYGROUND_PASSWORD` 时，函数同样验证站点许可。
 
 转发拒绝浏览器跨源请求及预检，并限制请求/响应大小、超时与单实例并发，不设累计调用预算。公开站点的同源检查不是对命令行客户端的身份验证；如需限制非浏览器滥用，请启用站点访问密码，并在平台对该 API 路径按需配置 WAF 限流。上游 RoboAPI 自己的配额和 429 响应仍然适用。
 

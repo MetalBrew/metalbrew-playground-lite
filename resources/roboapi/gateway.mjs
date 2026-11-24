@@ -3,7 +3,7 @@ import { authorized, json, sameOrigin } from '../edgeone/access.mjs';
 export const roboapiPrefix = '/api/roboapi';
 const upstream = 'https://api.pokebot.com/v1';
 const routes = {
-  GET: /^\/models(?:\/[A-Za-z0-9._-]{1,128}\/schema)?$/,
+  GET: /^\/(?:models(?:\/[A-Za-z0-9._-]{1,128}\/schema)?|sessions\/[A-Za-z0-9_-]{1,128}(?:\/turns\/[1-9]\d{0,15})?)$/,
   POST: /^\/(?:sessions(?:\/[A-Za-z0-9_-]{1,128}\/close)?|chat\/completions)$/,
 };
 const requestLimit = 2 * 1024 * 1024, responseLimit = 4 * 1024 * 1024;

@@ -26,7 +26,7 @@ export function createRoboCoordinates({ flangeInWrist, flangeHome }) {
   };
 }
 
-export function wristCamera(position, quaternion, { tilt = -17, offset = [.035, -.024, -.070] } = {}) {
+export function wristCamera(position, quaternion, { tilt = -24, offset = [.051, -.023, -.068] } = {}) {
   const q = new Quaternion(...quaternion);
   const angle = tilt * Math.PI / 180, s = Math.sin(angle), c = Math.cos(angle);
   const orientation = q.clone().multiply(new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(-s, 0, -c), new Vector3(-c, 0, s))));

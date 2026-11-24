@@ -18,7 +18,7 @@ import recordedDemos from './recordings.json';
 import { createRoboRecording, createRoboReplay, loadRoboDemo, roboRunStatus } from './recording.js';
 import { createSettings } from './settings.js';
 import { createRoboSimulation } from './simulation.js';
-import { presets } from './tasks.js';
+import { compileCondition, presets } from './tasks.js';
 
 const runHistory = [], historyLimit = 8;
 const draft = { text: '', preset: null };
@@ -26,7 +26,7 @@ const guardTime = roboTaskTimeout / 60_000;
 const statusBadges = { success: '成功', stopped: '已停止', interrupted: '中断', error: '失败', limit: '达上限' };
 const tooltip = {
   translate: 'Robo API仅支持英文输入，启用本功能后将使用你提供的 LLM API 为你翻译提示词。',
-  judge: 'Robo API不会主动终止任务，启用本功能后，会尝试使用你提供的 LLM API 创建一个任务完成的条件。',
+  judge: '建议目标自带完成判定条件。自定义目标可使用你提供的 LLM API 生成判定条件。',
 };
 const toggle = (name, label) => `<label class="robo-toggle" data-feature-title="${label}">${glyph(Info, 16)}<span>${label}</span><input name="${name}" type="checkbox" aria-label="${label}"><span class="robo-toggle-mark" aria-hidden="true"></span></label>`;
 const page = (name, html) => {
@@ -44,7 +44,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
   let elements, library, list, sidebarLayout, newButton, work, execution, replayPage, player, settings, solver, dragHint, reset;
   let instruction, inputError, apiTab, translate, judge, submit, camera, stop, backToTask, details, progress, elapsed, calls, stopReason, englishText, originalText, conditionBox, notice, warning, runStatus, runIcon;
   let configured, task, shown, replayed, demoLoad, currentPage, clock, flashTimer, captureBegan, viewRevision = 0, lastPreview = -Infinity;
-  let ready = false, resetting = false, disposed = false, live = false, hadLLM = false;
+  let ready = false, resetting = false, disposed = false, live = false, hadLLM = false, hadJudge = false;
 
   function configuredLLM() {
     const llm = loadAPI();
@@ -62,12 +62,14 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
     for (const demo of work.querySelectorAll('[data-demo]')) demo.disabled = !ready || resetting;
     apiTab.disabled = !ready || resetting;
     const hasLLM = !!configuredLLM();
-    for (const option of [translate, judge]) {
-      option.disabled = !hasLLM;
-      if (!hasLLM || !hadLLM) option.checked = hasLLM;
-      option.closest('label').dataset.featureTooltip = tooltip[option.name];
-    }
+    const canJudge = hasLLM || !!draft.preset;
+    translate.disabled = !hasLLM || !!draft.preset;
+    translate.closest('label').dataset.featureTooltip = draft.preset ? '建议目标使用实际测试过的英文指令。' : tooltip.translate;
+    judge.disabled = !canJudge;
+    if (!hasLLM || !hadLLM) translate.checked = hasLLM;
+    if (!canJudge || !hadJudge) judge.checked = canJudge;
     hadLLM = hasLLM;
+    hadJudge = canJudge;
     const dragEnabled = ready && !task && !resetting && currentPage !== replayPage;
     if (forceInput.enabled !== dragEnabled) forceInput.enabled = dragEnabled;
     dragHint.classList.toggle('is-disabled', !dragEnabled);
@@ -110,18 +112,17 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
     show(work, instruction);
   }
   function choose(preset) {
-    draft.preset = preset.id;
-    draft.text = instruction.value = preset.instruction;
+    draft.preset = preset;
+    draft.text = instruction.value = preset.english;
     inputError.textContent = '';
     show(work, instruction);
   }
   function renderLibrary() {
     const demos = recordedDemos.map(({ id, text }) => ({ id, name: text, badge: 'Demo', accent: true }));
     const history = runHistory.map((run) => ({ id: run.id, name: run.text, badge: `${statusBadges[run.result]} · ${run.turn} steps`, accent: run.result === 'success' }));
-    const restoreBottom = sidebarLayout.retainBottom(currentPage === work || currentPage === execution);
     list.innerHTML = [...history, ...demos].map(({ id, name, badge, accent }) =>
       `<button type="button" class="catalog-item robo-library-row" data-studio="${id}" title="${escape(name)}"><span>${escape(name)}</span><span class="studio-badge${accent ? ' is-accent' : ''}">${escape(badge)}</span></button>`).join('');
-    sidebarLayout.updateLibraryMask(); restoreBottom(); refresh();
+    sidebarLayout.updateLibraryMask(); refresh();
   }
   function updateClock() {
     const time = shown.finished ?? performance.now();
@@ -184,7 +185,11 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
     } else if (event.phase === 'execution') {
       run.calls.at(-1).executedSteps = event.executedSteps;
       run.status = '正在读取执行结果';
-    } else if (event.phase === 'close-error') run.reason = `关闭会话失败：${event.error}`;
+    } else if (event.phase === 'closing') run.status = '正在关闭会话';
+    else if (event.phase === 'stop-error' || event.phase === 'close-error') {
+      const label = event.phase === 'stop-error' ? '停止仿真动作失败' : '关闭会话失败';
+      run.reason = [run.reason, `${label}：${event.error}`].filter(Boolean).join(' · ');
+    }
     else return;
     paintRun();
   }
@@ -196,16 +201,16 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
   async function run() {
     const text = instruction.value.trim(), modelConfig = configured;
     if (task || !ready || resetting || !text) return;
-    const llm = configuredLLM(), english = hasEnglishText(text), wantsTranslation = !!llm && translate.checked;
+    const preset = draft.preset, llm = configuredLLM(), english = hasEnglishText(text);
+    const wantsTranslation = !!llm && translate.checked && !preset;
     if (!english && !wantsTranslation) {
       refresh(); instruction.focus(); return;
     }
     if (!modelConfig) { show(settings.page, settings.focus); return; }
-    const wantsJudge = !!llm && judge.checked;
-    const controller = new AbortController(), { signal } = controller;
-    const preset = presets.find(({ id }) => id === draft.preset);
+    const wantsJudge = judge.checked && (!!llm || !!preset);
+    const controller = new AbortController(), signal = AbortSignal.any([controller.signal, simulation.signal]);
     const recording = createRoboRecording();
-    const record = { recording, frames: recording.frames, calls: recording.calls, id: crypto.randomUUID(), text: preset?.name ?? text, original: preset?.name ?? text, english: english && !wantsTranslation ? text : '', turn: 0, started: performance.now(), preparing: wantsJudge, status: wantsTranslation || wantsJudge ? '正在准备任务' : '正在建立模型会话' };
+    const record = { recording, frames: recording.frames, calls: recording.calls, id: crypto.randomUUID(), text: preset?.text ?? text, original: preset?.text ?? text, english: english ? text : '', turn: 0, started: performance.now(), preparing: wantsJudge, status: wantsTranslation || wantsJudge ? '正在准备任务' : '正在建立模型会话' };
     task = controller; shown = record; live = true; lastPreview = -Infinity;
     camera.prepend(simulation.canvas);
     paintRun(); show(execution, stop); clock = setInterval(updateClock, 250);
@@ -215,14 +220,17 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
       if (wantsTranslation || wantsJudge) {
         try {
           signal.throwIfAborted();
-          const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(30_000)]);
-          const prepared = await prepareInstruction(llm, { text, translate: wantsTranslation, judge: wantsJudge, scene: config, initial }, requestSignal);
-          record.english = prepared.english;
-          condition = prepared.condition;
-          record.warning = prepared.warning;
+          if (preset) condition = compileCondition(preset.condition, config, initial);
+          else {
+            const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(30_000)]);
+            const prepared = await prepareInstruction(llm, { text, translate: wantsTranslation, judge: wantsJudge, scene: config, initial }, requestSignal);
+            record.english = prepared.english;
+            condition = prepared.condition;
+            record.warning = prepared.warning;
+          }
           record.code = condition?.code;
         } catch (error) {
-          if (signal.aborted || wantsTranslation) throw error;
+          if (signal.aborted || !english) throw error;
           record.warning = `未能生成完成判定条件：${error.message}`;
         }
         record.preparing = false;
@@ -245,8 +253,8 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
       if (result.status === 'limit') record.reason = [result.reason === 'timeout' ? `已达到 ${guardTime} 分钟保护时限。` : `已达到 ${maxRoboTurns} 轮调用上限。`, record.reason].filter(Boolean).join(' ');
       if (result.status === 'interrupted') record.reason = [result.reason, record.reason].filter(Boolean).join(' · ');
     } catch (error) {
-      record.result = signal.aborted ? 'stopped' : 'error';
-      if (!signal.aborted) record.reason = [error.message, record.reason].filter(Boolean).join(' · ');
+      record.result = controller.signal.aborted && !simulation.signal.aborted ? 'stopped' : 'error';
+      if (record.result === 'error') record.reason = [simulation.signal.reason?.message ?? error.message, record.reason].filter(Boolean).join(' · ');
     } finally {
       task = null;
       clearInterval(clock); clearFlash();
@@ -278,6 +286,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
     },
     reject: simulation.reject,
     preview(frame) {
+      simulation.track(frame);
       const sample = frame.status.roboapi;
       shown?.recording?.capture(frame, performance.now() - shown.started);
       forceInput.update();
@@ -329,10 +338,11 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
         } catch (error) { if (!request.signal.aborted) elements.ui.toast(error.message); }
         finally { if (demoLoad === request) demoLoad = null; }
       });
-      work = page('robo-work', `<header class="studio-heading studio-welcome-heading"><div class="studio-heading-actions">${button('settings', 'API', Key, 'studio-tab')}</div></header><div class="studio-chat is-empty"><div class="studio-messages"><div class="studio-welcome robo-suggestions"><h2>描述任务目标</h2><div class="studio-suggestions">${presets.slice(0, 3).map(({ id, name }) => `<button type="button" data-demo="${id}"><span>${escape(name)}</span>${glyph(Arrow, 20)}</button>`).join('')}</div></div></div>${composer('<textarea rows="1" aria-label="任务指令" aria-describedby="robo-language-warning" placeholder="描述动作…" maxlength="4096"></textarea>', sendButton(false, '发送任务'), `<p class="robo-language-warning" id="robo-language-warning" role="status"></p><div class="robo-options">${toggle('translate', '启用翻译')}${toggle('judge', '结束判定')}</div>`)}</div>`);
+      work = page('robo-work', `<header class="studio-heading studio-welcome-heading"><div class="studio-heading-actions">${button('settings', 'API', Key, 'studio-tab')}</div></header><div class="studio-chat is-empty"><div class="studio-messages"><div class="studio-welcome robo-suggestions"><h2>描述任务目标</h2><div class="studio-suggestions">${presets.map(({ id, text }) => `<button type="button" data-demo="${id}"><span>${escape(text)}</span>${glyph(Arrow, 20)}</button>`).join('')}</div></div></div>${composer('<textarea rows="1" aria-label="任务指令" aria-describedby="robo-language-warning" placeholder="描述动作…" maxlength="4096"></textarea>', sendButton(false, '发送任务'), `<p class="robo-language-warning" id="robo-language-warning" role="status"></p><div class="robo-options">${toggle('translate', '启用翻译')}${toggle('judge', '结束判定')}</div>`)}</div>`);
       instruction = work.querySelector('textarea'); instruction.value = draft.text; submit = work.querySelector('[type="submit"]');
       inputError = work.querySelector('.robo-language-warning'); apiTab = work.querySelector('[data-studio="settings"]');
       translate = work.querySelector('[name="translate"]'); judge = work.querySelector('[name="judge"]');
+      for (const option of [translate, judge]) option.closest('label').dataset.featureTooltip = tooltip[option.name];
       translate.addEventListener('change', () => { refresh(); sidebarLayout.resizeComposer(); });
       work.querySelector('.studio-suggestions').addEventListener('click', (event) => {
         const preset = presets.find(({ id }) => id === event.target.closest('button')?.dataset.demo);
@@ -359,8 +369,8 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
       settings = createSettings((value) => { configured = value; show(work, instruction); }, () => show(work, apiTab), refresh);
       configured = settings.config;
       execution = page('robo-execution', pageHeading('执行动作', '返回执行新任务') + `<div class="studio-body robo-execution-body"><div class="robo-camera-frame"><span class="robo-camera-indicator" aria-hidden="true">已拍照 · 推理中</span></div>
-        <section class="robo-execution-card"><div class="robo-run-status" role="status"><span class="robo-run-icon" aria-hidden="true"></span><strong></strong></div><div class="robo-command"><p></p><small></small></div><div class="robo-metrics"><span><strong></strong> 已用时长</span><span><b></b>/${maxRoboTurns} 调用步数</span></div><div class="robo-run-controls"><div class="robo-progress" role="progressbar" aria-label="模型调用步数" aria-valuemin="0" aria-valuemax="${maxRoboTurns}">${'<span></span>'.repeat(maxRoboTurns)}</div>${sendButton(true, '', '停止动作')}</div><p class="studio-api-status" data-stop-reason></p></section>
-        <section class="robo-condition" hidden><h3>完成判定条件</h3><pre tabindex="0"><code></code></pre></section><aside class="robo-notice" hidden><div>${glyph(Info, 36)}<span><small>提示</small><strong>任务不会自动停止。</strong></span></div><p>未生成完成判定条件。任务完成后请手动停止；${maxRoboTurns} 轮或 ${guardTime} 分钟的保护上限仍生效。</p><p data-warning></p></aside></div>`);
+        <section class="robo-condition" hidden><h3>完成判定条件</h3><pre tabindex="0"><code></code></pre></section><aside class="robo-notice" hidden><div>${glyph(Info, 36)}<span><small>提示</small><strong>任务不会自动停止。</strong></span></div><p>未生成完成判定条件。任务完成后请手动停止；${maxRoboTurns} 轮或 ${guardTime} 分钟的保护上限仍生效。</p><p data-warning></p></aside>
+        <section class="robo-execution-card"><div class="robo-run-status" role="status"><span class="robo-run-icon" aria-hidden="true"></span><strong></strong></div><div class="robo-command"><p></p><small></small></div><div class="robo-metrics"><span><strong></strong> 已用时长</span><span><b></b>/${maxRoboTurns} 调用步数</span></div><div class="robo-run-controls"><div class="robo-progress" role="progressbar" aria-label="模型调用步数" aria-valuemin="0" aria-valuemax="${maxRoboTurns}">${'<span></span>'.repeat(maxRoboTurns)}</div>${sendButton(true, '', '停止动作')}</div><p class="studio-api-status" data-stop-reason></p></section></div>`);
       camera = execution.querySelector('.robo-camera-frame');
       simulation.canvas.classList.add('robo-camera'); simulation.canvas.setAttribute('role', 'img'); simulation.canvas.setAttribute('aria-label', '实时腕部相机');
       camera.prepend(simulation.canvas);

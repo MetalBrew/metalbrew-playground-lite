@@ -9,7 +9,7 @@ export function enterStudioPanel(nodes) {
 
 export async function revealStudioPanel(detail, isCurrent) {
   await Promise.allSettled(detail.getAnimations().map((animation) => animation.finished));
-  if (isCurrent()) detail.scrollIntoView({ block: 'nearest', behavior: studioMotion() ? 'smooth' : 'instant' });
+  if (isCurrent() && !detail.parentElement.classList.contains('is-bottom-anchored')) detail.scrollIntoView({ block: 'nearest', behavior: studioMotion() ? 'smooth' : 'instant' });
 }
 
 export function observeStudioSidebar({ detail, interaction, library }) {
@@ -29,11 +29,6 @@ export function observeStudioSidebar({ detail, interaction, library }) {
     composer.parentElement.style.setProperty('--studio-composer-height', `${composer.offsetHeight}px`);
     updateComposerOverlap();
   }
-  function retainBottom(enabled) {
-    const previousHeight = library.offsetHeight;
-    const pinned = enabled && !detail.hidden && Math.abs(detail.getBoundingClientRect().bottom - sidebar.getBoundingClientRect().bottom) < 2;
-    return () => { if (pinned) sidebar.scrollTop += library.offsetHeight - previousHeight; };
-  }
   list.addEventListener('scroll', updateLibraryMask, { passive: true });
   sidebar.addEventListener('scroll', updateComposerOverlap, { passive: true });
   let detailWidth;
@@ -46,7 +41,7 @@ export function observeStudioSidebar({ detail, interaction, library }) {
     if (history) updateScrollEdges(history);
   });
   for (const panel of [sidebar, interaction, library, detail]) observer.observe(panel);
-  return { resizeComposer, updateLibraryMask, retainBottom, dispose() {
+  return { resizeComposer, updateLibraryMask, dispose() {
     observer.disconnect();
     list.removeEventListener('scroll', updateLibraryMask);
     sidebar.removeEventListener('scroll', updateComposerOverlap);

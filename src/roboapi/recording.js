@@ -51,7 +51,7 @@ export function createRoboReplay(page, { onBack, canvas, render, poseCount, join
     const sampler = createSampler(record);
     active?.dispose();
     const original = record.english && record.original !== record.english ? `<small>${escape(record.original)}</small>` : '';
-    const seconds = Math.max(.01, duration / 1000);
+    const seconds = Math.max(.01, Math.ceil(duration) / 1000);
     page.innerHTML = pageHeading('执行回放', '返回执行新任务') + `<div class="studio-body robo-execution-body">
       <div class="robo-camera-frame robo-replay-frame"><span class="robo-camera-indicator" aria-hidden="true">已拍照 · 推理中</span></div>
       <section class="robo-execution-card robo-replay-card"><div class="robo-command"><p${record.english ? ' lang="en"' : ''}>${escape(record.english || record.text)}</p>${original}</div>
@@ -71,7 +71,7 @@ export function createRoboReplay(page, { onBack, canvas, render, poseCount, join
       if (step.textContent !== String(index + 1)) step.textContent = index + 1;
       const phase = time >= duration ? '回放结束' : pending ? '模型推理中' : index < 0 ? '等待首次调用' : calls[index].actions ? '已返回动作' : '未返回动作';
       if (state.textContent !== phase) state.textContent = phase;
-      seek.value = time / 1000; clock.textContent = playbackTime(time / 1000);
+      seek.value = time >= duration ? seconds : time / 1000; clock.textContent = playbackTime(time / 1000);
       updatePlaybackButton(toggle, label, playing, time >= duration);
     }
     function tick(now) {
@@ -87,7 +87,7 @@ export function createRoboReplay(page, { onBack, canvas, render, poseCount, join
       playing = true; started = performance.now() - time; request = requestAnimationFrame(tick); paint(true);
     }
     toggle.onclick = () => { if (playing) pause(); else play(); };
-    seek.oninput = () => { time = Math.min(duration, 1000 * Number(seek.value)); pause(); };
+    seek.oninput = () => { time = Math.min(duration, Math.round(1000 * Number(seek.value))); pause(); };
     active = { pause, dispose() { cancelAnimationFrame(request); } };
     play();
   }
