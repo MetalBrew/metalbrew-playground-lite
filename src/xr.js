@@ -40,7 +40,7 @@ function history() {
   try { return JSON.parse(localStorage.getItem(historyKey) || '[]'); }
   catch { return []; }
 }
-const stateOf = (device) => !device.adb ? 'disconnected' : !device.versionCode ? 'missing' : device.versionCode !== app.code || (device.apkRevision && device.apkRevision !== apkRevision) ? 'update' : 'ready';
+const stateOf = (device) => !device.adb ? 'disconnected' : !device.versionCode ? 'missing' : device.versionCode === app.code && device.apkRevision === apkRevision ? 'ready' : 'update';
 const stateLabel = (device) => { const [text, color] = deviceStates[stateOf(device)]; return `<span class="xr-device-state">${dot(color)}${text}</span>`; };
 
 export function createXR(actions) {
@@ -89,6 +89,7 @@ export function createXR(actions) {
   function disconnected(record, adb) {
     if (record.adb !== adb) return;
     record.adb = null;
+    record.installed = null;
     if (channel?.record === record) {
       stop();
       actions.status({ connected: false, tracking: 'disconnected', detail: 'USB 已断开，机器人保持当前目标' });
@@ -109,25 +110,30 @@ export function createXR(actions) {
       record.adb = adb;
       adb.disconnected.then(() => disconnected(record, adb), () => disconnected(record, adb));
     }
+    const adb = record.adb;
     const [name, model, marketName, version] = await Promise.all([
-      lib.shell(record.adb, 'settings get global device_name'),
-      record.adb.getProp('ro.product.model'),
-      record.adb.getProp('ro.product.marketname'),
-      lib.shell(record.adb, `dumpsys package ${lib.packageName}`),
+      lib.shell(adb, 'settings get global device_name'),
+      adb.getProp('ro.product.model'),
+      adb.getProp('ro.product.marketname'),
+      lib.shell(adb, `dumpsys package ${lib.packageName}`),
     ]);
+    const versionCode = Number(/versionCode=(\d+)/.exec(version)?.[1] || 0);
+    let revision = null;
+    if (versionCode === app.code && record.adb === adb) {
+      const apk = /^[ \t]*codePath=(\/data\/app\/[\w~./=+-]+)[ \t]*$/m.exec(version)?.[1];
+      if (apk) {
+        const digest = await lib.shell(adb, `sha256sum '${apk}/base.apk'`).catch(() => '');
+        revision = /^([a-f0-9]{16})[a-f0-9]{48}\s/.exec(digest)?.[1] ?? null;
+      }
+    }
+    if (record.adb !== adb) return;
     record.model = model.trim() || device.name;
     const friendly = name.trim() !== 'null' ? name.trim() : '';
     record.name = friendly && friendly !== record.model ? friendly : marketName.trim() || friendly || record.model;
     record.versionName = /versionName=(\S+)/.exec(version)?.[1] || '';
-    record.versionCode = Number(/versionCode=(\d+)/.exec(version)?.[1] || 0);
-    record.apkRevision = null;
-    if (record.versionCode === app.code) {
-      const apk = /^[ \t]*codePath=(\/data\/app\/[\w~./=+-]+)[ \t]*$/m.exec(version)?.[1];
-      if (apk) {
-        const digest = await lib.shell(record.adb, `sha256sum '${apk}/base.apk'`).catch(() => '');
-        record.apkRevision = /^[a-f0-9]{16}/.exec(digest)?.[0] ?? null;
-      }
-    }
+    record.versionCode = versionCode;
+    if (versionCode !== app.code || (revision && revision !== apkRevision)) record.installed = null;
+    record.apkRevision = revision ?? (record.installed === adb ? apkRevision : null);
     if (!selected) selected = record.serial;
     save();
   }
@@ -208,8 +214,12 @@ export function createXR(actions) {
     panel.querySelector('#xr-refresh').onclick = () => operation(refresh);
     panel.querySelector('#xr-install').onclick = () => operation(async () => {
       const record = current(), lib = await adbLibrary();
-      await lib.install(record.adb, notify);
+      const adb = record.adb;
+      await lib.install(adb, notify);
+      if (record.adb !== adb) throw new Error('USB 已断开，请重新连接并检查头显 App。');
+      record.installed = adb;
       await inspect(record.device);
+      if (stateOf(record) !== 'ready') throw new Error('无法确认头显已安装此页面随附的 App。');
       notify('头显 App 已安装，可启动 App。');
     });
     panel.querySelector('#xr-launch').onclick = () => operation(async () => { const lib = await adbLibrary(); await lib.launch(current().adb, actions.isGrippers()); });
@@ -291,7 +301,7 @@ export function createXR(actions) {
       actions.status({ tracking: 'waiting', detail: '请在设备配置中安装此版 Playground 随附的头显 App' });
       return;
     }
-    if (mapping === 'relative') updatePreview(flags, enabled);
+    if (mapping === 'relative') updatePreview(flags, enabled, rawControllers);
     if (!enabled) {
       calibration = null;
       actions.status({ tracking: flags & ENABLED ? 'paused' : 'disabled', detail: '机器人保持当前目标，请启用头显追踪并保持页面可见' });
@@ -355,12 +365,12 @@ export function createXR(actions) {
     }
     actions.status({ tracking: count ? 'enabled' : 'waiting', detail: count ? (appRelative ? (gesture ? '头显手势追踪中 · 固定 1x' : '头显相对遥操中 · 固定 1x') : '胸部绝对映射中') : '追踪已启用，等待有效双手输入' });
   }
-  function updatePreview(flags, enabled) {
+  function updatePreview(flags, enabled, rawControllers) {
     if (!preview) return;
     if (!relativeFrame && (flags & FOCUSED) && tracked(nodes[0])) relativeFrame = matrixOf(nodes[0], new Matrix4()).invert();
     for (let side = 0; side < 2; side++) {
       const raw = controllers[side];
-      const valid = !!(relativeFrame && (flags & FOCUSED) && tracked(raw));
+      const valid = !!(rawControllers && relativeFrame && (flags & FOCUSED) && tracked(raw));
       if (valid) matrixOf(raw, inputPose).premultiply(relativeFrame);
       preview.input(side, inputPose, valid && enabled && !!(nodes[side + 1].flags & HELD), valid, raw.position);
     }
@@ -535,10 +545,9 @@ function adbLibrary() {
       if (!response.ok) throw new Error('头显 APK 尚未准备好，请先构建头显 App。');
       const blob = await response.blob();
       progress('正在安装，请在头显内确认授权…');
-      try { await new PackageManager(adb).installStream(blob.size, blob.stream(), { requestDowngrade: true }); }
+      try { await new PackageManager(adb).installStream(blob.size, blob.stream()); }
       catch (error) {
-        if (/INSTALL_FAILED_UPDATE_INCOMPATIBLE/.test(error.message)) throw new Error('新版与已安装 App 的签名不同。请先在头显中卸载 MetalBrew XR，再点击安装/更新；卸载会清除 App 本地设置。', { cause: error });
-        if (/INSTALL_FAILED_VERSION_DOWNGRADE/.test(error.message)) throw new Error('XR 主线版本号已恢复为 0.0.1，头显拒绝覆盖旧的高版本 App。请在头显中卸载旧版后安装；卸载会清除 App 本地设置。', { cause: error });
+        if (/INSTALL_FAILED_(UPDATE_INCOMPATIBLE|VERSION_DOWNGRADE)/.test(error.message)) throw new Error('Android 拒绝覆盖已安装的 App。请在头显中卸载 MetalBrew XR 后重新安装；卸载会清除 App 本地设置。', { cause: error });
         throw error;
       }
     }
