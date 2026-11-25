@@ -301,11 +301,12 @@ export function createVideoImitation({ stage, visual, robot, onError }) {
     function progress(active, fraction, backend) {
       if (disposed || upload !== own) return;
       const index = steps.findLastIndex((step) => step.stage === active);
-      const value = Math.floor(steps.slice(0, index).reduce((total, step) => total + step.weight, 0) + steps[index].weight * fraction);
+      const value = steps.slice(0, index).reduce((total, step) => total + step.weight, 0) + steps[index].weight * fraction;
       if (lastPercent !== value) {
-        lastPercent = value;
         uploadPanel.style.setProperty('--upload-progress', value);
-        uploadPercent.setAttribute('aria-valuenow', String(value));
+        const percent = Math.round(value);
+        if (Math.round(lastPercent) !== percent) uploadPercent.setAttribute('aria-valuenow', String(percent));
+        lastPercent = value;
       }
       if (lastStage === active && lastBackend === backend) return;
       lastStage = active; lastBackend = backend;

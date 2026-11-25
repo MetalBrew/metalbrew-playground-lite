@@ -20,7 +20,7 @@ body.is-resizing-sidebar.is-video-imitation .right-panels{transition:none}
 .studio-icon.video-imitation-discard:hover:not(:disabled){background:#151719e0;color:#ff8989}
 .video-imitation-entry{isolation:isolate;background:transparent}
 .video-imitation-entry>:is(.video-imitation-add,.video-imitation-choices,.video-imitation-upload){position:absolute;inset:0}
-.video-imitation-add,.video-imitation-upload{opacity:0;visibility:hidden;transition:opacity .24s var(--ease),visibility 0s .24s,scale .28s var(--ease),--upload-progress .34s var(--ease)}
+.video-imitation-add,.video-imitation-upload{opacity:0;visibility:hidden;transition:opacity .24s var(--ease),visibility 0s .24s,scale .28s var(--ease),--upload-progress .42s ease-out}
 .video-imitation-entry[data-state=add]>.video-imitation-add,.video-imitation-entry[data-state=upload]>.video-imitation-upload{opacity:1;visibility:visible;scale:1;transition-delay:0s}
 .video-imitation-add,.video-imitation-add:hover:not(:disabled){z-index:1;display:grid;place-items:center;color:var(--muted);border-radius:inherit;background:transparent;scale:.95}
 .video-imitation-add>.icon{opacity:0;transition:opacity .12s var(--ease)}
@@ -39,14 +39,14 @@ body.is-resizing-sidebar.is-video-imitation .right-panels{transition:none}
 .video-imitation-entry[data-state=choices] .video-imitation-choices button{border-radius:var(--choice-radius)}
 .video-imitation-entry[data-state=choices] .video-imitation-choices button>*{opacity:1;translate:0;transition-delay:.08s}
 .video-imitation-entry[data-state=upload] .video-imitation-choices{opacity:0}
-@property --upload-progress{syntax:'<integer>';initial-value:0;inherits:true}
+@property --upload-progress{syntax:'<number>';initial-value:0;inherits:true}
 .video-imitation-upload{--upload-steps-row:22px;--cancel-height:30px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;gap:6px 10px;padding:12px 20px;border-radius:inherit;background:var(--card);scale:.96}
 .video-imitation-upload-ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--accent-ink)}
 .video-imitation-upload-ring rect{x:2px;y:2px;width:calc(100% - 4px);height:calc(100% - 4px);rx:calc(var(--panel-radius) * .76 - 2px);fill:none;stroke:var(--border);stroke-width:4px}
 .video-imitation-upload-ring rect:last-child{stroke:currentColor;stroke-dasharray:var(--upload-progress) calc(100 - var(--upload-progress));stroke-dashoffset:calc(var(--upload-progress) - 15);transition:opacity .24s var(--ease)}
 .video-imitation-upload>header{grid-column:1/-1;display:flex;gap:10px;align-items:center;min-width:0}
 .video-imitation-percent{flex:none;min-width:3ch;color:var(--accent-ink);font-weight:800;font-size:clamp(20px,1.7vw,28px);line-height:1.2;font-variant-numeric:tabular-nums;transition:opacity .24s var(--ease)}
-.video-imitation-percent::before{counter-reset:upload-percent var(--upload-progress);content:counter(upload-percent) '%'}
+.video-imitation-percent::before{counter-reset:upload-percent calc(var(--upload-progress));content:counter(upload-percent) '%'}
 .video-imitation-file-name{display:flex;min-width:0;align-items:center;color:var(--ink);font-size:clamp(12px,1.15vw,17px);font-weight:720;white-space:nowrap;transition:translate .28s var(--ease)}
 .video-imitation-file-name strong{min-width:0;overflow:auto hidden;overscroll-behavior-x:contain;--file-start:#000;--file-end:#000;mask-image:linear-gradient(90deg,var(--file-start),#000 12px,#000 calc(100% - 16px),var(--file-end))}
 .video-imitation-file-name .fade-start{--file-start:transparent}
