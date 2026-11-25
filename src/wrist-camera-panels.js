@@ -3,6 +3,8 @@ import { icon } from './runtime.js';
 
 const sides = [['L', '左'], ['R', '右']];
 const inset = 24, gap = 20, aspect = 3 / 2;
+const hiddenFrame = { opacity: 0, scale: .9 };
+const visibleFrame = { opacity: 1, scale: 1 };
 const clamp = (value, max) => Math.min(Math.max(value, 0), Math.max(max, 0));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const translate = ({ x, y }) => `translate(${x}px, ${y}px)`;
@@ -106,7 +108,7 @@ export function createWristCameraPanels(root, controls, left, right, redraw) {
     place(view, point);
     view.panel.hidden = view.shadow.hidden = false;
     view.panel.inert = false;
-    const entering = animate(view, [{ opacity: 0, scale: .96 }, { opacity: 1, scale: 1 }], 180);
+    const entering = animate(view, [hiddenFrame, visibleFrame], 200);
     redraw();
     return entering;
   }
@@ -119,7 +121,7 @@ export function createWristCameraPanels(root, controls, left, right, redraw) {
 
   async function hide(view, version) {
     view.panel.inert = true;
-    await animate(view, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: .97 }], 145);
+    await animate(view, [visibleFrame, hiddenFrame], 165);
     if (version === revision) remove(view);
   }
 
