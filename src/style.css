@@ -259,10 +259,21 @@ input[type=range]:active::-moz-range-thumb{box-shadow:0 0 0 6px var(--border-sof
 .shape-status small{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:650;color:var(--muted)}
 .shape-status small.complete{color:var(--success)}
 .piece-check{display:inline-flex}
-.wrist-cameras{display:flex;flex-direction:column;gap:11px;margin-top:14px}
-.wrist-cameras figure{margin:0}
-.wrist-cameras canvas{display:block;width:100%;aspect-ratio:4/3;border-radius:9px;background:rgba(0,0,0,.35)}
-.wrist-cameras figcaption{text-align:center;font-size:11px;color:var(--muted);margin-top:4px}
+.right-panels .wrist-camera-controls h3{margin:16px 3px 7px;font-size:15px}
+.wrist-camera-settings{display:grid;gap:8px;padding:9px;border-radius:13px;background:var(--surface-inset)}
+.wrist-camera-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.wrist-camera-buttons button{display:flex;align-items:center;justify-content:center;gap:6px;padding:6px;border-radius:9px}
+.wrist-camera-buttons strong{font-size:23px;line-height:1.2}
+.wrist-camera-buttons svg{display:block}
+.wrist-camera-settings>.toggle-field{background:transparent;padding:2px 3px}
+.wrist-camera-settings>small{padding-inline:3px;color:var(--muted)}
+.wrist-camera-area{position:fixed;z-index:6;overflow:hidden;pointer-events:none}
+.wrist-camera-window{position:absolute;width:var(--wrist-camera-width);aspect-ratio:4/3;margin:0;border-radius:var(--panel-radius);overflow:hidden;background:#242424;color:#fff;cursor:grab;touch-action:none;user-select:none;pointer-events:auto}
+.wrist-camera-window:active{z-index:1;cursor:grabbing}
+.wrist-camera-window canvas{display:block;width:100%;height:100%;pointer-events:none}
+.wrist-camera-window figcaption{position:absolute;top:10px;left:12px;font-size:clamp(14px,2vw,25px);font-weight:800;line-height:1;text-shadow:0 1px 5px #000;pointer-events:none}
+.wrist-camera-grip{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:38px;height:14px;background:radial-gradient(circle,#fff9 2px,transparent 2.5px) 0 0/7px 7px;filter:drop-shadow(0 1px 2px #000);pointer-events:none}
+@media(max-width:700px){.wrist-camera-grip{width:24px;height:10px;background-size:6px 5px}.wrist-camera-window figcaption{top:6px;left:7px}}
 progress{width:100%;accent-color:#00d5a3;height:6px}
 .loading-screen{position:absolute;left:50%;top:50%;transform:translate(-4%,-50%);width:260px;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .32s var(--ease),visibility 0s .42s}
 .loading-screen.visible{opacity:1;visibility:visible;transition-delay:0s}

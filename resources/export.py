@@ -781,15 +781,6 @@ def export_runtime(scene, name):
                 {"board": layout.board, "pieces": layout.pieces, "index": layout.index}
             )
         meta.update(
-            cameras=[
-                {
-                    "id": int(model.camera(f"{side}/{side}_wrist_camera").id),
-                    "fov": float(
-                        model.cam_fovy[model.camera(f"{side}/{side}_wrist_camera").id]
-                    ),
-                }
-                for side in ("left", "right")
-            ],
             board=scene.board,
             board_mocap=scene.board_mocap,
             targets_pieces=scene.targets,

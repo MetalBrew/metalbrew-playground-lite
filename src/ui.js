@@ -7,6 +7,7 @@ import { featureTags, featureIcon } from './scene-features.js';
 import { createUIOverlays } from './ui-overlays.js';
 import { stepIndicator } from './loading-step.js';
 import { createThemeToggle } from './theme.js';
+import { createWristCameraPanels } from './wrist-camera-panels.js';
 import project from '../package.json';
 export { catalog, scenarios };
 
@@ -82,6 +83,7 @@ export function createUI(actions) {
   const releaseSidebarBottom = anchorSidebarBottom(rightPanels);
   const environmentPanels = root.querySelector('.environment-configurations');
   const leftPanels = root.querySelector('.left-panels');
+  const wristCameras = createWristCameraPanels(root, interaction, leftPanels, rightPanels, actions.redrawWristCameras);
   const catalogueList = leftPanels.querySelector('.catalog-scroll');
   const configurationLists = [...environmentPanels.querySelectorAll('.configuration-items')];
   const scrollObserver = new ResizeObserver(() => [catalogueList, ...configurationLists].forEach(updateScrollEdges));
@@ -472,6 +474,7 @@ export function createUI(actions) {
       element.classList.toggle('xr-session', method === 'vr');
       if (method !== 'phone') element.classList.remove('phone-session', 'phone-pairing');
       update();
+      wristCameras.sync();
     });
   }
   const back = () => button('choose', `${icon('back', 16)}选择其他交互`, 'back-button');
@@ -570,15 +573,15 @@ export function createUI(actions) {
   }
   function renderInteraction() {
     interaction.hidden = current.teleop === false;
-    if (interaction.hidden) { interaction.replaceChildren(); return; }
-    if (method === 'phone') { actions.renderPhone(interaction, { back, animatePanel: animateInteraction, toast }); return; }
+    if (interaction.hidden) { interaction.replaceChildren(); wristCameras.sync(); return; }
+    if (method === 'phone') { actions.renderPhone(interaction, { back, animatePanel: animateInteraction, toast, wristCameras: wristCameras.controls }); wristCameras.sync(); return; }
     if (method === 'vr-setup') { actions.renderXR(interaction, { back, button, animatePanel: animateInteraction, toast, demoEntry }); return; }
     if (method === 'vr') {
       const mapping = actions.xrMapping(), relative = mapping === 'relative';
       const modes = `<h3 class="xr-mapping-title">遥操映射</h3><div class="segmented xr-mapping" role="group" aria-label="遥操映射模式">${[['relative', 'cones', '相对'], ['absolute', 'coordinate-system', '绝对']].map(([value, symbol, label]) => button(`xr-mapping-${value}`, `${icon(symbol, 30)}<span>${label}</span>`, mapping === value ? 'selected' : '', `aria-pressed="${mapping === value}"`)).join('')}</div>`;
       const previews = grippers ? `<div class="xr-pose-previews" id="xr-pose-previews">${['L', 'R'].map((label, side) => `<div class="xr-pose-preview" data-xr-side="${side}" data-tracked="false" data-enabled="false"><strong>${label}</strong><span class="xr-pose-state"><span class="xr-pose-position" title="头显原始追踪坐标"></span></span></div>`).join('')}</div>` : '';
       const controls = relative ? `${previews}<div class="hint xr-relative-hint">${icon('command', 25)}<span>${grippers ? '在头显端按住侧扳机移动，松开保持。<br>在头显端关闭追踪，末端回到初始位姿。' : '手柄按住侧扳机移动，松开保持。<br>手势跟随手腕。App 未发送原始手柄姿态。'}</span></div>` : `<label class="xr-scale" for="xr-scale"><span>映射比例 <output id="xr-scale-value" for="xr-scale">${scaleText(actions.xrScale())}</output></span><input id="xr-scale" class="range-detents" type="range" min="0.5" max="1.5" step="0.01" value="${actions.xrScale()}" aria-valuetext="${scaleText(actions.xrScale())}" title="调整手部位移比例，默认 1x"></label>`;
-      animateInteraction(interaction, `<div class="xr-session-icon">${icon('headset', 64)}</div><h1>头显遥操作</h1><p>在头显中启用追踪后，用双手或手柄控制机器人。遥操期间保持 USB 连接。</p>${endEffectorSwitch()}<div class="xr-session-device"><div class="xr-session-name"><strong id="xr-session-name"></strong><small id="xr-session-serial"></small></div><div id="xr-status" role="status" aria-live="polite"></div></div>${modes}${controls}<div class="xr-session-actions">${relative ? '' : button('xr-reference', `${icon('refresh', 19)}重置零点`, 'xr-reference', 'title="以胸部为参考重新对齐追踪"')}${button('xr-stop', `${icon('stop', 17)}结束遥操`, 'xr-stop')}</div>`, () => {
+      animateInteraction(interaction, `<div class="xr-session-icon">${icon('headset', 64)}</div><h1>头显遥操作</h1><p>在头显中启用追踪后，用双手或手柄控制机器人。遥操期间保持 USB 连接。</p>${endEffectorSwitch()}<div class="xr-session-device"><div class="xr-session-name"><strong id="xr-session-name"></strong><small id="xr-session-serial"></small></div><div id="xr-status" role="status" aria-live="polite"></div></div>${modes}${controls}${wristCameras.controls}<div class="xr-session-actions">${relative ? '' : button('xr-reference', `${icon('refresh', 19)}重置零点`, 'xr-reference', 'title="以胸部为参考重新对齐追踪"')}${button('xr-stop', `${icon('stop', 17)}结束遥操`, 'xr-stop')}</div>`, () => {
         renderXRStatus();
         actions.renderXRPreview(interaction.querySelector('#xr-pose-previews'));
       });
@@ -595,7 +598,7 @@ export function createUI(actions) {
     const handles = `<div class="hint">${icon('mouse', 25)}<span id="handle-hint"></span></div><div class="segmented handle-mode" aria-label="三维手柄模式">${[['mixed', '混合', 'R + T'], ['translate', '移动', 'T'], ['rotate', '旋转', 'R']].map(([mode, label, shortcut]) => button(mode, `<strong>${label}</strong><small>${shortcut}</small>`, state.handle === mode ? 'selected' : '', `aria-pressed="${state.handle === mode}"`)).join('')}</div><div class="hint">${icon('command', 25)}<span>使用下面的快捷键或点击<br>来执行操作。</span></div>`;
     const grips = `<div class="grip-controls">${[0, 1].map((side) => button(`grip-${side}`, `${key(side ? 'E' : 'Q')}<strong>${side ? '右手' : '左手'}<br><small>夹爪开合</small></strong>`, `grip-card ${state.grips[side] ? 'selected' : ''}`)).join('')}</div>`;
     const fingers = `<div class="segmented side-switch">${[0, 1].map((side) => button(`side-${side}`, `${key(side ? 'E' : 'Q')}<span class="side-label">${icon('palm', 24)}<strong>${side ? '右手' : '左手'}</strong></span>`, activeSide === side ? 'selected' : '')).join('')}</div><div class="grip-controls finger-controls">${button('pinch', `${key('␣')}<strong>双指捏合</strong>`, state.pinch[activeSide] ? 'selected' : '')}${button('wrap', `${key('F')}<strong>四指包络</strong>`, state.wrap[activeSide] ? 'selected' : '')}</div><div class="thumb-control"><div><div class="wasd">${key('W')}<div>${key('A')}${key('S')}${key('D')}</div></div><strong>拇指位置</strong></div><div class="joystick" role="slider" tabindex="0" aria-label="拇指位置，使用 W A S D 调整" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div class="thumb-field" aria-hidden="true">${thumbGrid}</div><span class="thumb-dot" aria-hidden="true"></span></div></div>`;
-    animateInteraction(interaction, `${back()}<h1>使用键鼠</h1>${variant}${handles}${grippers ? grips : fingers}`, updateMouse);
+    animateInteraction(interaction, `${back()}<h1>使用键鼠</h1>${variant}${handles}${grippers ? grips : fingers}${wristCameras.controls}`, updateMouse);
     const joystick = interaction.querySelector('.joystick');
     if (joystick) {
       const move = (event) => { const box = joystick.getBoundingClientRect(); const xy = [Math.max(-1, Math.min(1, ((event.clientX - box.x) / box.width - 0.5) / 0.38)), Math.max(-1, Math.min(1, (0.5 - (event.clientY - box.y) / box.height) / 0.38))]; state.thumbs[activeSide] = xy; updateThumb(); actions.hand(activeSide, state); };
@@ -668,6 +671,7 @@ export function createUI(actions) {
   }
   function setReady(value) {
     ready = value;
+    wristCameras.setReady(value);
     if (!value) clearPressed();
     detail.querySelectorAll('button,select,input').forEach((el) => { if (el.dataset.action !== 'expand-intro') el.disabled = !value; });
     interaction.classList.toggle('preparing', !value);
@@ -750,6 +754,7 @@ export function createUI(actions) {
     const el = event.target.closest('[data-action]');
     if (!el || el.disabled) return;
     const action = el.dataset.action;
+    if (el.hasAttribute('data-wrist-camera-side')) { wristCameras.toggle(Number(el.dataset.wristCameraSide)); return; }
     if (action === 'phone') { clearPressed(); actions.stopXR(); method = 'phone'; actions.method(method); renderInteraction(); return; }
     if (action === 'choose') { clearPressed(); actions.stopXR(); actions.stopPhone?.(); method = null; actions.method(null); renderInteraction(); return; }
     if (action === 'demo') { actions.startDemo(current.id).catch((error) => toast(error.message)); return; }
@@ -784,6 +789,7 @@ export function createUI(actions) {
     actions.command(action);
   });
   root.addEventListener('change', ({ target }) => {
+    if (target.name === 'wrist-camera-level') { wristCameras.setLevel(target.checked); return; }
     definition?.change?.(target, { state, root, command: actions.command });
     if (target.id === 'solver') { state.backend = target.value; detail.querySelector('#solver-name').textContent = target.value; detail.querySelector('#solver-description').textContent = solverDescriptions[target.value]; actions.command('backend', { value: target.value }); }
   });
@@ -821,5 +827,5 @@ export function createUI(actions) {
     definition?.observe?.(status, { root, detail, state });
     observeSimulation(status);
   }
-  return { authoringPanels() { return { interaction, detail, rightPanels, ui: { toast, progress, configureSimulation, observeSimulation, animateLayout } }; }, select, prepareSceneLayout, configureSimulation, observeSimulation, observe, setReady, toast, state, loading, progress, resource, showLoading, finishLoading, loaded, error, beginDemo, prepareDemo, demoProgress, expandDemo, endDemo, demoPending, get demoIntro() { return definition.demoIntro; }, get method() { return current.teleop === false ? null : method; }, setMethod(value) { method = value; renderInteraction(); }, setGrippers(value) { grippers = value; }, focusInteraction() { rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, enterXR(device) { xrSession = device; method = 'vr'; renderInteraction(); rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, xrStatus(update) { if (Object.entries(update).every(([key, value]) => xrSession[key] === value)) return; Object.assign(xrSession, update); renderXRStatus(); } };
+  return { wristCameras, authoringPanels() { return { interaction, detail, rightPanels, ui: { toast, progress, configureSimulation, observeSimulation, animateLayout } }; }, select, prepareSceneLayout, configureSimulation, observeSimulation, observe, setReady, toast, state, loading, progress, resource, showLoading, finishLoading, loaded, error, beginDemo, prepareDemo, demoProgress, expandDemo, endDemo, demoPending, get demoIntro() { return definition.demoIntro; }, get method() { return current.teleop === false ? null : method; }, setMethod(value) { method = value; renderInteraction(); }, setGrippers(value) { grippers = value; }, focusInteraction() { rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, enterXR(device) { xrSession = device; method = 'vr'; renderInteraction(); rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, xrStatus(update) { if (Object.entries(update).every(([key, value]) => xrSession[key] === value)) return; Object.assign(xrSession, update); renderXRStatus(); } };
 }

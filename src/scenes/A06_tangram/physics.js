@@ -53,6 +53,3 @@ export function reset(runtime, objectsOnly, initial) {
     runtime.stable.fill(NaN);
 }
 export function status(runtime, status) { status.pieces = placements(runtime); }
-export function cameras({ meta, data }) {
-  return meta.cameras.map((camera) => ({ position: Array.from(data.cam_xpos.subarray(camera.id * 3, camera.id * 3 + 3)), rotation: Array.from(data.cam_xmat.subarray(camera.id * 9, camera.id * 9 + 9)), fov: camera.fov }));
-}

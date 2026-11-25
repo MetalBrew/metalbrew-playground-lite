@@ -10,21 +10,19 @@ import { environmentIdentity, notebookResources, resourceLabels } from './notebo
 const canvas = document.querySelector('#scene');
 const sceneView = document.querySelector('#scene-view');
 sceneView.style.setProperty('--scene-transition-duration', `${sceneTransitionDuration}ms`);
-let stage, THREE, loadModel;
+let stage, loadModel, wristCameraView;
 const idle = new Proxy({}, { get: (_, key) => key === 'scale' ? 1 : () => {} });
 let xr = idle, phone = idle;
-let wristTarget, wristCamera, wristPixels, wristImage, basis, cameraMatrix;
 async function ensureStage() {
   if (stage) return;
-  const [three, scene, xrModule, phoneModule] = await Promise.all([import('three'), import('./scene.js'), import('./xr.js'), import('./phone.js')]);
+  const [scene, xrModule, phoneModule, { createCameraCapture }, { createWristCameraView }] = await Promise.all([
+    import('./scene.js'), import('./xr.js'), import('./phone.js'), import('./notebook/camera.js'), import('./wrist-camera-view.js'),
+  ]);
   if (stage) return;
-  THREE = three; loadModel = scene.loadModel; stage = scene.createStage(canvas);
+  loadModel = scene.loadModel; stage = scene.createStage(canvas);
   xr = xrModule.createXR(xrOptions); phone = phoneModule.createPhone(phoneOptions);
-  wristTarget = new THREE.WebGLRenderTarget(320, 240); wristCamera = new THREE.PerspectiveCamera(120, 4 / 3, .005, 5);
-  wristPixels = new Uint8Array(320 * 240 * 4); wristImage = new ImageData(320, 240);
-  basis = new THREE.Matrix4().makeRotationX(-Math.PI / 2); cameraMatrix = new THREE.Matrix4();
-  const { createCameraCapture } = await import('./notebook/camera.js');
   stage.captureCamera = createCameraCapture(stage);
+  wristCameraView = createWristCameraView(stage, () => drawWristCameras(true), ui.toast);
 }
 const preview = document.querySelector('#scene-preview');
 const fadeCanvas = document.querySelector('#scene-fade');
@@ -125,7 +123,6 @@ let grippers = localStorage.getItem('metalbrew.eef') !== 'hand';
 let workerWait;
 let framePending = false, pendingInputs = {};
 let inputQueued = false, unsentInputs = {};
-let cameraTask;
 
 function command(type, data = {}) {
   if (type === 'retry') { select(current); return; }
@@ -206,6 +203,7 @@ const ui = createUI({
   renderXRPreview: (container) => xr.mountPreview(container),
   renderPhone: (...args) => phone.render(...args),
   stopPhone: () => phone.stop(),
+  redrawWristCameras: () => drawWristCameras(true),
   startDemo,
 });
 const panels = document.querySelector('.right-panels');
@@ -315,6 +313,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     return true;
   }
   ready = false;
+  ui.wristCameras.setScene(null);
   phone.setScene(null, null);
   xr.setScene(null, null);
   stage?.setTick(null);
@@ -485,6 +484,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     metadata = first.metadata; targets = first.targets; snapshot = first;
     ui.configureSimulation(metadata.simulation);
     ready = true;
+    ui.wristCameras.setScene(metadata.wristCameras);
     ui.observe(first.status);
     xr.setScene(metadata, targets);
     phone.setScene(metadata, targets);
@@ -572,10 +572,7 @@ function draw() {
   phone.setPaused(frame.status.paused);
   updateHandles();
   ui.observe(frame.status);
-  if (current === 'A06_tangram' && !cameraTask) {
-    const generation = id;
-    cameraTask = drawCameras(frame, generation).catch((error) => { if (generation === id) failScene(error); }).finally(() => { cameraTask = null; });
-  }
+  drawWristCameras();
   if (frame.status.paused) stage?.setTick(null);
   requestFrame(frame);
 }
@@ -675,34 +672,15 @@ async function startDemo(name) {
   }
 }
 
-async function drawCameras(frame, generation) {
-  if (!frame.cameras) return;
-  for (let side = 0; side < 2; side++) {
-    const output = document.querySelector(side ? '#camera-right' : '#camera-left');
-    if (!output || generation !== id) return;
-    const { position, rotation, fov } = frame.cameras[side];
-    cameraMatrix.set(rotation[0], rotation[1], rotation[2], position[0], rotation[3], rotation[4], rotation[5], position[1], rotation[6], rotation[7], rotation[8], position[2], 0, 0, 0, 1).premultiply(basis);
-    cameraMatrix.decompose(wristCamera.position, wristCamera.quaternion, wristCamera.scale);
-    wristCamera.fov = fov;
-    wristCamera.updateProjectionMatrix();
-    let reading;
-    try {
-      stage.renderer.setRenderTarget(wristTarget);
-      stage.renderer.render(stage.scene, wristCamera);
-      reading = stage.renderer.readRenderTargetPixelsAsync(wristTarget, 0, 0, 320, 240, wristPixels);
-    } finally {
-      stage.renderer.setRenderTarget(null);
-    }
-    await reading;
-    if (generation !== id) return;
-    for (let row = 0; row < 240; row++) wristImage.data.set(wristPixels.subarray((239 - row) * 1280, (240 - row) * 1280), row * 1280);
-    output.getContext('2d').putImageData(wristImage, 0, 0);
-  }
+function drawWristCameras(force = false) {
+  if (!ready || !visual) return;
+  const { views, level } = ui.wristCameras;
+  wristCameraView.update(visual, views, level, force);
 }
 const saved = localStorage.getItem('metalbrew.input');
 if (saved) ui.setMethod(saved);
 const requested = new URLSearchParams(window.location.search).get('scene') || 'A01_basic';
 if (new URLSearchParams(location.search).has('demo') && demoFor(requested)) startDemo(requested);
 else select(requested);
-window.addEventListener('pagehide', (event) => { roboSession?.suspend(); if (!event.persisted) { layoutObserver.disconnect(); downloads.cancel(); ready = false; demoPlayer?.dispose(); demoRequest?.abort(); roboSession?.dispose(); videoSession?.dispose(); worker?.terminate(); notebookSession?.dispose(); notebookRuntime?.dispose(); xr.dispose(); phone.dispose(); visual?.dispose(); wristTarget?.dispose(); stage?.captureCamera?.dispose(); stage?.dispose(); } });
+window.addEventListener('pagehide', (event) => { roboSession?.suspend(); if (!event.persisted) { layoutObserver.disconnect(); downloads.cancel(); ready = false; demoPlayer?.dispose(); demoRequest?.abort(); roboSession?.dispose(); videoSession?.dispose(); worker?.terminate(); notebookSession?.dispose(); notebookRuntime?.dispose(); xr.dispose(); phone.dispose(); visual?.dispose(); ui.wristCameras.dispose(); wristCameraView?.dispose(); stage?.captureCamera?.dispose(); stage?.dispose(); } });
 export const app = { get stage() { return stage; }, select, command, ui, get xr() { return xr; }, startDemo, get ready() { return ready; }, get scene() { return current; }, get modelName() { return modelName; }, get targets() { return targets; }, get metadata() { return metadata; }, get visual() { return visual; }, moveTarget };
