@@ -1,3 +1,4 @@
+import { randomUUID } from '../uuid.js';
 import { completion } from './api.js';
 import { countDirectRows, formatDirect } from './direct.js';
 
@@ -88,7 +89,7 @@ export function createHarness({ robot, skills, robotGuide, examples, actions, co
             if (call.function?.name !== 'deliver_direct_motion') return;
             let progress = writes.get(index);
             if (!progress) {
-              progress = { id: crypto.randomUUID(), offset: 0, depth: 0, rows: 0, displayed: -1 };
+              progress = { id: randomUUID(), offset: 0, depth: 0, rows: 0, displayed: -1 };
               writes.set(index, progress);
             }
             const rows = countDirectRows(call.function.arguments ?? '', progress);

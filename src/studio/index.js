@@ -17,6 +17,7 @@ import History from '@icon-park/svg/es/icons/History';
 import Refresh from '@icon-park/svg/es/icons/Refresh';
 import Down from '@icon-park/svg/es/icons/Down';
 import { updateScrollEdges } from '../ui.js';
+import { randomUUID } from '../uuid.js';
 import { button, composer, escape, glyph, heading, insertStudioLibrary, markdown, mountStudioPanels, pageHeading, sendButton } from './panels.js';
 import { enterStudioPanel, observeStudioSidebar, revealStudioPanel } from './sidebar.js';
 import { playbackControls, playbackTime, updatePlaybackButton } from '../playback-controls.js';
@@ -295,7 +296,7 @@ export function createStudio({ page, environment, stage, generation, resource, p
   function openNew(force = false) {
     if ((force && busy) || (!force && state.panel === 'chat')) return;
     runtime.send('pause');
-    if (force || !state.session) state.session = { id: crypto.randomUUID(), title: '', createdAt: new Date().toISOString(), messages: [], events: [], draft: '' };
+    if (force || !state.session) state.session = { id: randomUUID(), title: '', createdAt: new Date().toISOString(), messages: [], events: [], draft: '' };
     state.panel = 'chat'; renderList(); void renderPanel().then(() => elements?.detail.querySelector('textarea')?.focus());
   }
   function openAction(id) { const draft = state.drafts.get(id), action = state.actions.find((a) => a.id === id); if (draft?.version && draft.version !== action?.metadata.version) state.drafts.delete(id); runtime.send('pause'); state.selected = id; state.panel = 'action'; compileError = ''; validation = null; renderList(); renderPanel(); }
@@ -390,7 +391,7 @@ export function createStudio({ page, environment, stage, generation, resource, p
       button('import', '导入', Import, 'studio-import-button'));
     sidebarLayout = observeStudioSidebar(elements);
     if (!state.session) {
-      state.session = { id: crypto.randomUUID(), title: '', createdAt: new Date().toISOString(), messages: [], events: [], draft: '' };
+      state.session = { id: randomUUID(), title: '', createdAt: new Date().toISOString(), messages: [], events: [], draft: '' };
       state.panel = 'chat';
     }
     renderList(); renderPanel();
@@ -414,7 +415,7 @@ export function createStudio({ page, environment, stage, generation, resource, p
       if (sessionDeletion && !busy) {
         const id = sessionDeletion.dataset.deleteSession;
         state.sessions = state.sessions.filter((session) => session.id !== id);
-        if (state.session?.id === id) state.session = { id: crypto.randomUUID(), title: '', createdAt: new Date().toISOString(), messages: [], events: [], draft: '' };
+        if (state.session?.id === id) state.session = { id: randomUUID(), title: '', createdAt: new Date().toISOString(), messages: [], events: [], draft: '' };
         renderPanel(); return;
       }
       const play = event.target.closest('[data-play-motion]'); if (play) { playMotion(play.dataset.playMotion); return; }

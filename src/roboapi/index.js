@@ -9,6 +9,7 @@ import Robot from '@icon-park/svg/es/icons/RobotOne';
 import Square from '@icon-park/svg/es/icons/Square';
 import { createForceInput } from '../force-input.js';
 import { resetSceneButton } from '../ui.js';
+import { randomUUID } from '../uuid.js';
 import { button, composer, escape, glyph, insertStudioLibrary, mountStudioPanels, pageHeading, sendButton } from '../studio/panels.js';
 import { loadAPI } from '../studio/api.js';
 import { enterStudioPanel, observeStudioSidebar, revealStudioPanel } from '../studio/sidebar.js';
@@ -210,7 +211,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
     const wantsJudge = judge.checked && (!!llm || !!preset);
     const controller = new AbortController(), signal = AbortSignal.any([controller.signal, simulation.signal]);
     const recording = createRoboRecording();
-    const record = { recording, frames: recording.frames, calls: recording.calls, id: crypto.randomUUID(), text: preset?.text ?? text, original: preset?.text ?? text, english: english ? text : '', turn: 0, started: performance.now(), preparing: wantsJudge, status: wantsTranslation || wantsJudge ? '正在准备任务' : '正在建立模型会话' };
+    const record = { recording, frames: recording.frames, calls: recording.calls, id: randomUUID(), text: preset?.text ?? text, original: preset?.text ?? text, english: english ? text : '', turn: 0, started: performance.now(), preparing: wantsJudge, status: wantsTranslation || wantsJudge ? '正在准备任务' : '正在建立模型会话' };
     task = controller; shown = record; live = true; lastPreview = -Infinity;
     camera.prepend(simulation.canvas);
     paintRun(); show(execution, stop); clock = setInterval(updateClock, 250);
