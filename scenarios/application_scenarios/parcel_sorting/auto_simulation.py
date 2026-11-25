@@ -225,7 +225,9 @@ class AutomaticSimulation:
             RobotReachability(scene.ik, self.mounts),
         )
         model = scene.model
-        self.robot_bodies = np.unique(model.geom_bodyid[scene.collision.robot])
+        self.robot_bodies = np.unique(
+            model.geom_bodyid[scene.collision.model.geom_conaffinity != 0]
+        )
         self.robot_centers = np.zeros((len(self.robot_bodies), 3))
         self.robot_half_sizes = np.zeros_like(self.robot_centers)
         rotation = np.zeros(9)

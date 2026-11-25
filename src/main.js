@@ -151,10 +151,10 @@ function command(type, data = {}) {
   if (type === 'pause') stage?.setTick(draw);
   worker.postMessage({ type, id, ...data });
 }
-function moveTarget(side, pose) {
+function moveTarget(side, pose, yaw = null) {
   if (!ready || sceneEntry(current)?.teleop === false) return;
   targets[side] = pose;
-  command('target', { side, pose });
+  command('target', { side, pose, yaw });
 }
 function handValues(side, state) {
   if (grippers) return [state.grips[side] ? 0.9 : 0];
@@ -235,7 +235,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   if (request !== selectionRequest) { releaseUI?.(); return; }
   const notebookEntry = entry?.notebook;
   if (!notebookEntry || notebookRuntime?.identity !== environmentIdentity(notebookEntry)) { notebookRuntime?.dispose(); notebookRuntime = null; }
-  const key = demo?.model || entry.preview || entry.endEffectors?.[grippers ? 'gripper' : 'hand'] || name;
+  const key = demo?.visualModel || demo?.model || entry.preview || entry.endEffectors?.[grippers ? 'gripper' : 'hand'] || name;
   const retainedVisual = visual && modelName && scenes[key] && resourceIdentity(modelResources(modelName)) === resourceIdentity(modelResources(key)) ? visual : null;
   downloads.cancel();
   demoRequest?.abort(); demoRequest = null;
@@ -418,7 +418,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     xr.stop(); phone.stop();
     if (ui.method === 'vr') ui.setMethod('vr-setup');
     worker?.terminate(); worker = null;
-    const key = demo.model;
+    const key = demo.visualModel || demo.model;
     let nextVisual, playerAssets, failed = false;
     playerAssets = demoAssets;
     releaseLoading = () => { nextVisual?.dispose(); nextVisual = null; playerAssets?.dispose(); playerAssets = null; };

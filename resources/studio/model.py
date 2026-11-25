@@ -5,12 +5,13 @@ from types import SimpleNamespace
 import mujoco
 import numpy as np
 
-from core.collision import Collision
+from core.motion_safety import Collision
 from core.robots import semi_lv1
 from playground_lite.resources.export import (
     RESULTS,
     SPECS,
     clean,
+    collision_metadata,
     compact,
     export_scene,
 )
@@ -90,18 +91,9 @@ def main():
         "object_q": [],
         "object_v": [],
         "skin": [],
-        "collision_meta": {
-            key: getattr(collision, key)
-            for key in (
-                "driven_q",
-                "driven_v",
-                "lower",
-                "upper",
-                "passive_v",
-                "linkages",
-                "robot",
-            )
-        },
+        "collision_meta": collision_metadata(
+            collision, model, np.full(len(names), 30.0)
+        ),
         "collision_masks": {
             key: getattr(collision.model, key)
             for key in (
@@ -150,7 +142,6 @@ def main():
             },
         },
     }
-    meta["collision_meta"]["speed"] = np.full(len(names), 30.0)
     (target / "physics.json").write_text(
         json.dumps(clean(meta), ensure_ascii=False, separators=(",", ":")) + "\n"
     )

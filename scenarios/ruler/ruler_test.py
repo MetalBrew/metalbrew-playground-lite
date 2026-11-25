@@ -8,10 +8,10 @@ import numpy as np
 
 from core.process import GracefulExit
 from playground_lite.scenarios.visual_servo.scene import SCENE_XML, configure
-from visualization.mujoco import load_model
+from visualization.runtime import load_model
 from visualization.web import simulation_viewer
 from wbc.locus.deploy import Locus
-from wbc.robots.semi_lv1 import WEIGHTS
+from wbc.robots import semi_lv1
 
 DT = 0.02
 
@@ -39,9 +39,10 @@ def ruler_scene(spec):
 
 class RulerServo:
     def __init__(self, model, data):
-        self.m, self.d, self.ik = model, data, Locus(WEIGHTS)
+        self.m, self.d, self.ik = model, data, Locus(semi_lv1.WEIGHTS, robot=semi_lv1)
         self.frames = np.array([model.body(name).id for name in self.ik.frames])
         self.row = self.ik.frames.index("right_wrist_pitch_link")
+        self.yaw = int(model.joint("waist_yaw_joint").qposadr[0])
         self.site = model.site("grasp_tcp").id
         names = tuple(model.actuator(i).name for i in range(model.nu))
         self.act = np.array([names.index(n) for n in self.ik.joint_names if n in names])
@@ -53,6 +54,7 @@ class RulerServo:
         self.reset()
 
     def reset(self):
+        self.ik.reset()
         self.d.ctrl[:] = self.d.qpos[self.m.jnt_qposadr[self.m.actuator_trnid[:, 0]]]
         self.goal = self.d.ctrl[self.act].copy()
 
@@ -79,7 +81,8 @@ class RulerServo:
         self.poses[:, :3] = self.d.xpos[self.frames]
         self.poses[:, 3:] = self.d.xquat[self.frames]
         self.poses[self.row, :3] += delta
-        self.goal[:] = self.ik.solve(self.poses)[self.nn]
+        self.ik.poses[:] = self.poses
+        self.goal[:] = self.ik.solve(self.d.qpos[self.yaw])[self.nn]
         if not np.isfinite(self.goal).all():
             raise RuntimeError("ONNX 输出非有限关节目标")
         np.clip(self.goal, *self.m.actuator_ctrlrange[self.act].T, out=self.goal)

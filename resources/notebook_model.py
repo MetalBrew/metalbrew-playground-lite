@@ -4,9 +4,10 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
+from core.process import ROBOT_ROOT
 from core.robots import dual_arm_lv1, semi_lv1
 from playground_lite.resources.export import SPECS, compact
-from visualization.mujoco import load_model
+from visualization.runtime import load_model
 
 
 def export(robot, name, prefix, preview):
@@ -89,7 +90,7 @@ def export(robot, name, prefix, preview):
             )
         },
         "bodies": {model.body(i).name: i for i in range(model.nbody)},
-        "source": str(robot.SCENE_XML.relative_to(root.parent)),
+        "source": str(robot.SCENE_XML.relative_to(ROBOT_ROOT)),
     }
     SPECS[id(model)] = captured[0]
     compact(model, target / f"{name}.mjb")

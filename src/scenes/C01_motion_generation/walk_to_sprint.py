@@ -1,60 +1,65 @@
+"""Fixed-base walk-to-run arm swing for Semi-LV1."""
+
 import numpy as np
-from studio_motion import smoothstep
+
+DURATION = 59.4
+
+
+def _ease(value):
+    """Quintic blend with zero velocity and acceleration at both ends."""
+    x = np.clip(value, 0.0, 1.0)
+    return x**3 * (10.0 + x * (-15.0 + 6.0 * x))
 
 
 def generate(robot, fps=100):
-    t = np.arange(round(59.4 * fps) + 1) / fps
-    time = t / 1.65
-    cadence = np.array([0.65, 0.95, 1.25, 1.5, 1.8, 1.5, 1.25, 0.95, 0.65])
-    stage = (time // 4).astype(int) % len(cadence)
-    blend = smoothstep((time % 4 - 2) / 2)
-    frequency = cadence[stage] + blend * (
-        cadence[(stage + 1) % len(cadence)] - cadence[stage]
-    )
-    phase = np.zeros_like(time)
-    phase[1:] = np.pi / (fps * 1.65) * np.cumsum(frequency[:-1] + frequency[1:])
-    effort = (frequency - 0.65) / 1.15
-    run = smoothstep((frequency - 0.95) / 0.30)
-    envelope = smoothstep(t / 3) * smoothstep((59.4 - t) / 3)
-    names = robot["joint_names"]
-    q = np.tile(np.asarray(robot["home"], dtype=float), (len(t), 1))
-    q[:, names.index("waist_yaw_joint")] = -(0.022 + 0.042 * effort) * np.sin(
-        phase - 0.16
-    )
-    q[:, names.index("waist_roll_joint")] = (0.006 + 0.012 * effort) * np.sin(
-        phase - 0.9
-    )
-    q[:, names.index("waist_pitch_joint")] = (
-        0.012
-        + 0.078 * effort
-        + 0.026 * run
-        - (0.002 + 0.009 * effort) * np.cos(2 * phase)
-    )
-    for side, offset, sign in (("left", 0.0, 1), ("right", np.pi, -1)):
-        angle = phase + offset
-        swing = np.sin(angle + 0.12 * np.sin(2 * angle - 0.3))
-        flex = np.sin(angle - (0.35 - 0.14 * run))
-        q[:, names.index(f"{side}_shoulder_pitch_joint")] = (
-            0.06 + 0.08 * run - (0.095 + 0.34 * effort) * swing
-        )
-        q[:, names.index(f"{side}_shoulder_roll_joint")] = sign * (0.10 - 0.025 * swing)
-        q[:, names.index(f"{side}_shoulder_yaw_joint")] = sign * (
-            -0.035 - 0.038 * swing
-        )
-        q[:, names.index(f"{side}_elbow_joint")] = (
-            -0.08 - 0.18 * run - 0.30 * effort - (0.08 + 0.16 * effort) * flex
-        )
+    """Build a mirrored arm swing and stabilize the forward gaze."""
+    time = np.arange(round(DURATION * fps) + 1) / fps
+    names = {name: index for index, name in enumerate(robot["joint_names"])}
+    home = np.asarray(robot["home"], dtype=float)
+    joint_pos = np.tile(home, (time.size, 1))
 
-    yaw = q[:, names.index("waist_yaw_joint")]
-    roll = q[:, names.index("waist_roll_joint")]
-    pitch = q[:, names.index("waist_pitch_joint")]
-    tilt = np.sin(yaw) * np.sin(roll)
-    forward = np.cos(yaw) * np.cos(pitch) - tilt * np.sin(pitch)
-    lateral = -np.sin(yaw) * np.cos(roll)
-    vertical = np.cos(yaw) * np.sin(pitch) + tilt * np.cos(pitch)
-    q[:, names.index("head_yaw_joint")] = np.arctan2(lateral, forward)
-    q[:, names.index("head_pitch_joint")] = -np.arctan2(
-        vertical, np.hypot(forward, lateral)
+    def move(name, offset):
+        index = names[f"{name}_joint"]
+        joint_pos[:, index] = home[index] + offset
+
+    entry = _ease((time - 0.18) / 2.5)
+    exit_blend = _ease((DURATION - time - 0.18) / 2.5)
+    envelope = entry * exit_blend
+    effort = _ease((time - 5.5) / 21.0) * _ease((54.2 - time) / 21.0)
+    pulse = np.sin(2.0 * np.pi * time / 9.7)
+    cadence = 0.68 + 0.81 * effort + 0.016 * pulse
+
+    phase = np.pi * np.concatenate(([0.0], np.cumsum(cadence[1:] + cadence[:-1])))
+    phase /= fps
+    swing_size = (0.135 + 0.165 * effort) * (1.0 + 0.025 * pulse)
+
+    for side, mirror, offset in (("right", -1.0, 0.0), ("left", 1.0, np.pi)):
+        cycle = phase + offset
+        forward = np.sin(cycle)
+        shoulder = -0.020 - 0.040 * effort - swing_size * forward
+        shoulder += 0.010 * effort * np.cos(2.0 * cycle - 0.35)
+
+        elbow = -0.115 - 0.380 * effort
+        elbow -= (0.057 + 0.083 * effort) * np.sin(cycle - 0.38)
+        roll = mirror * (0.088 + 0.046 * effort + 0.016 * np.sin(cycle - 0.5))
+        move(f"{side}_shoulder_pitch", envelope * shoulder)
+        move(f"{side}_shoulder_roll", envelope * roll)
+        move(f"{side}_elbow", envelope * elbow)
+
+    yaw = envelope * (0.030 + 0.027 * effort) * np.sin(phase - 0.23)
+    roll = -envelope * (0.009 + 0.006 * effort) * np.sin(phase - 0.7)
+    pitch = envelope * (
+        0.009 + 0.030 * effort + (0.003 + 0.003 * effort) * np.cos(2.0 * phase)
     )
-    q = np.asarray(robot["home"]) + envelope[:, None] * (q - np.asarray(robot["home"]))
-    return {"joint_pos": q, "loop": True}
+    move("waist_yaw", yaw)
+    move("waist_roll", roll)
+    move("waist_pitch", pitch)
+
+    lateral = -np.sin(yaw) * np.cos(roll)
+    vertical = np.sin(yaw) * np.sin(roll)
+    forward = np.cos(pitch) * np.cos(yaw) - np.sin(pitch) * vertical
+    up = np.sin(pitch) * np.cos(yaw) + np.cos(pitch) * vertical
+    move("head_yaw", np.arctan2(lateral, forward))
+    move("head_pitch", -np.arctan2(up, np.hypot(forward, lateral)))
+
+    return {"joint_pos": joint_pos, "loop": True}

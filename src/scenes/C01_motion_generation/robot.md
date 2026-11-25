@@ -28,7 +28,7 @@
 | waist_roll | 正值向机器人右侧倾，负值向左 |
 | waist_pitch / head_pitch | 正值前倾/低头，负值后仰/抬头 |
 
-腕部 roll/yaw/pitch 的名称不表示固定世界坐标旋转。做挥手时先摆好肩肘姿态，再对 wrist_yaw 作小幅往复。所有列都必须在 robot.json 的 lower/upper 范围内。
+腕部 roll/yaw/pitch 的名称不表示固定世界坐标旋转。做挥手时先摆好肩肘姿态，再对 wrist_yaw 作小幅往复。所有列都必须在 robot.json 的 lower/upper 范围内。当前 waist_roll 和 waist_pitch 均为 ±0.211 rad。
 
 ## 执行关系
 

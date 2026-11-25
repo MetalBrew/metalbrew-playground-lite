@@ -631,6 +631,38 @@ def align_gripper_home(scene, offset=(0, 0, 0)):
     BasicOperationScene.reset(scene)
 
 
+def collision_metadata(collision, model, speed):
+    robot = np.zeros(model.nbody, dtype=bool)
+    root = model.body("base_link").id
+    robot[root] = True
+    for body in range(root + 1, model.nbody):
+        robot[body] = robot[model.body_parentid[body]]
+    return {
+        **{
+            name: getattr(collision, name)
+            for name in (
+                "driven_q",
+                "driven_v",
+                "lower",
+                "upper",
+                "followers",
+            )
+        },
+        "passive_v": np.flatnonzero(
+            robot[model.dof_bodyid] & ~np.isin(np.arange(model.nv), collision.driven_v)
+        ),
+        "linkages": [
+            i
+            for i in range(model.neq)
+            if model.eq_type[i] == mujoco.mjtEq.mjEQ_CONNECT
+            and robot[model.eq_obj1id[i]]
+            and robot[model.eq_obj2id[i]]
+        ],
+        "robot": robot[model.geom_bodyid],
+        "speed": speed,
+    }
+
+
 def export_runtime(scene, name):
     model, data, collision = scene.model, scene.data, scene.collision
     mujoco.mj_forward(model, data)
@@ -661,7 +693,6 @@ def export_runtime(scene, name):
         ],
         "hand_commands": [hand.command.copy() for hand in scene.hands],
         "hand_speeds": [hand.speed if scene.grippers else 2 for hand in scene.hands],
-        "ik_home": scene.ik.home,
         "ik_body_pos": scene.ik.model.body_pos,
         "targets": scene.ik_targets,
         "wrists": scene.wrists,
@@ -671,18 +702,7 @@ def export_runtime(scene, name):
         "head_position": scene.head_position,
         "wrist_offsets": scene.wrist_offsets,
         "skin": skin_metadata(model),
-        "collision_meta": {
-            key: getattr(collision, key)
-            for key in (
-                "driven_q",
-                "driven_v",
-                "lower",
-                "upper",
-                "passive_v",
-                "linkages",
-                "robot",
-            )
-        },
+        "collision_meta": collision_metadata(collision, model, scene.joint_speed),
         "collision_masks": {
             key: getattr(collision.model, key)
             for key in (
@@ -696,7 +716,6 @@ def export_runtime(scene, name):
             )
         },
     }
-    meta["collision_meta"]["speed"] = scene.joint_speed
     if name == "C02_roboapi":
         meta["roboapi"] = scene.roboapi
     if name == "A03_parcel":
@@ -828,7 +847,10 @@ def export_locus(ik):
     save(
         "locus",
         {
-            "xml": ik.network.xml,
+            "xml": str(semi_lv1.SCENE_XML.relative_to(ROBOT_ROOT)),
+            "model_signature": ik.network.model_signature,
+            "workspace": ik.workspace.limits,
+            "weights_inputs": sorted(ik.network.inputs),
             "weights": str(WEIGHTS.relative_to(ROBOT_ROOT)),
             "weights_sha256": sha256(WEIGHTS.read_bytes()).hexdigest(),
             "mujoco": mujoco.__version__,
@@ -841,10 +863,11 @@ def export_locus(ik):
                     "joints",
                     "dofs",
                     "wrists",
-                    "waist",
+                    "base",
+                    "yaw_q",
+                    "waist_q",
                     "network_joints",
                     "task_weights",
-                    "posture_weights",
                 )
             },
         },

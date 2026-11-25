@@ -6,118 +6,69 @@ import { Matrix as M, pseudoInverse } from 'ml-matrix';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { Downloads, runtimeResources, sceneResources, resourceIdentity } from './runtime.js';
 
-
 const mat = (a,r,c) => M.from1DArray(r,c,Array.from(a));
 const arr = a => Array.from(a);
 const flat = a => Array.isArray(a[0]) ? a.flat() : a;
 const clamp = (x,a,b) => Math.min(b,Math.max(a,x));
-
 
 class Kinematics {
   constructor(model,meta,session,qp) {
     this.model=model;this.meta=meta;this.session=session;this.qp=qp;
     this.data=new mj.MjData(model);
     this.jp=new mj.DoubleBuffer(3*model.nv);this.jr=new mj.DoubleBuffer(3*model.nv);
-    this.quat=new mj.DoubleBuffer(4);this.vel=new mj.DoubleBuffer(3);
+    this.quat=new mj.DoubleBuffer(4);
+    this.targetRotation=Array(9).fill(0);
     this.identity=Float64Array.from(M.eye(meta.joints.length).to1DArray());
-    this.poses=new Float32Array(14);
-    this.feeds={poses:new ort.Tensor('float32',this.poses,[1,2,7])};
-    this.outputs={joint_angles:new ort.Tensor('float32',new Float32Array(meta.network_joints.length),[1,meta.network_joints.length])};
-    this.seed=new Float64Array(model.nq);
-    this.rotation=new mj.DoubleBuffer(9);this.inverseQuat=new mj.DoubleBuffer(4);
-    this.targetRotation=Array(9).fill(0);this.targetQuats=[Array(4).fill(0),Array(4).fill(0)];
-    this.residual=new Float64Array(12);
-    this.jac=Array.from({length:12},()=>new Float64Array(model.nv));
-    this.weighted=M.zeros(12,meta.joints.length);
-    this.position=new Float64Array(meta.joints.length);
-    this.upper=new Float64Array(meta.joints.length);this.lower=new Float64Array(meta.joints.length);
-    this.sense=new Int32Array(meta.joints.length);
-    this.error=M.zeros(12,1);
+    this.sense = new Int32Array(meta.joints.length);
+    this.poses = new Float32Array(meta.wrists.length * 7);
+    this.yaw = new Float32Array(1);
+    this.previousWaist = new Float32Array(meta.waist_q.length);
+    this.waistOutputs = meta.waist_q.map((q) => meta.network_joints.indexOf(q));
+    this.feeds = {
+      poses: new ort.Tensor('float32', this.poses, [1, meta.wrists.length, 7]),
+      body_yaw: new ort.Tensor('float32', this.yaw, [1, 1]),
+      previous_waist: new ort.Tensor('float32', this.previousWaist, [1, meta.waist_q.length]),
+    };
     this.ptr=[6,36,7,7].map(n=>qp.mod._malloc(n*8));
   }
   setTargetRotation(target) {
     for(let i=0;i<3;i++)for(let j=0;j<3;j++)this.targetRotation[i*3+j]=target[i][j];
     mj.mju_mat2Quat(this.quat,this.targetRotation);
   }
-  linearize(targets) {
-    const {data,model,meta,residual,jac}=this;
-    this.update();
-    for(let side=0;side<2;side++) {
-      const body=meta.wrists[side],offset=side*6;
-      for(let i=0;i<3;i++)residual[offset+i]=targets[side][i][3]-data.xpos[body*3+i];
-      mj.mju_negQuat(this.inverseQuat,arr(data.xquat.subarray(body*4,body*4+4)));
-      mj.mju_mulQuat(this.quat,this.targetQuats[side],arr(this.inverseQuat.GetView()));
-      mj.mju_quat2Vel(this.vel,arr(this.quat.GetView()),1);
-      residual.set(this.vel.GetView(),offset+3);
-      mj.mj_jacBody(model,data,this.jp,this.jr,body);
-      for(let i=0;i<3;i++) {
-        jac[offset+i].set(this.jp.GetView().subarray(i*model.nv,(i+1)*model.nv));
-        jac[offset+3+i].set(this.jr.GetView().subarray(i*model.nv,(i+1)*model.nv));
-      }
-    }
-  }
-  cost(initial,continuity=0) {
-    const {meta,data}=this;
-    return this.residual.reduce((s,x,i)=>s+(x*meta.task_weights[i])**2,0)+meta.joints.reduce((s,j,i)=>s+meta.posture_weights[i]*(data.qpos[j]-meta.home[j])**2+continuity*(data.qpos[j]-initial[j])**2,0);
-  }
   setJoints(joints) {
-    const {data,meta}=this;
+    const {data, meta} = this;
     data.qpos.set(joints);
-    for(const j of meta.joints)data.qpos[j]=clamp(data.qpos[j],meta.lower[j],meta.upper[j]);
+    for (const j of meta.joints) data.qpos[j] = clamp(data.qpos[j], meta.lower[j], meta.upper[j]);
   }
-  async solve(targets,joints) {
+  async solve(targets, joints, previousWaist, yaw) {
     this.needsRefinement = false;
-    const {model,data,meta}=this;
-    this.setJoints(joints);mj.mj_kinematics(model,data);
-    const waist=meta.waist;
-    const waistRotation=arr(data.xmat.subarray(waist*9,waist*9+9));
-    for(let side=0;side<2;side++) {
-      const target=targets[side];
+    const {model, data, meta, poses} = this;
+    this.setJoints(joints);
+    mj.mj_kinematics(model, data);
+    const anchors = data.xanchor, positions = data.xpos, base = meta.base * 3;
+    for (let side = 0; side < meta.wrists.length; side++) {
+      const target = targets[side], [shoulder, radius] = meta.workspace[side];
+      const offset = side * 7, origin = shoulder * 3;
+      const x = target[0][3] - anchors[origin];
+      const y = target[1][3] - anchors[origin + 1];
+      const z = target[2][3] - anchors[origin + 2];
+      const distance = Math.hypot(x, y, z), scale = distance > radius ? radius / distance : 1;
+      poses[offset] = anchors[origin] + x * scale - positions[base];
+      poses[offset + 1] = anchors[origin + 1] + y * scale - positions[base + 1];
+      poses[offset + 2] = anchors[origin + 2] + z * scale - positions[base + 2];
       this.setTargetRotation(target);
-      for(let i=0;i<4;i++)this.targetQuats[side][i]=this.quat.GetView()[i];
-      mj.mju_mulMatTVec3(this.vel,waistRotation,target.slice(0,3).map((row,i)=>row[3]-data.xpos[waist*3+i]));
-      for(let i=0;i<3;i++)this.poses[side*7+i]=this.vel.GetView()[i]+model.body_pos[waist*3+i];
-      mj.mju_mulMatTMat(this.rotation,waistRotation,this.targetRotation,3,3,3);
-      mj.mju_mat2Quat(this.quat,arr(this.rotation.GetView()));
-      this.poses.set(this.quat.GetView(),side*7+3);
+      poses.set(this.quat.GetView(), offset + 3);
     }
-    const result=await this.session.run(this.feeds,this.outputs);
-    const angles=result.joint_angles.data;
-    if(!angles.every(Number.isFinite))throw new Error('Locus 返回无效关节位置');
-    angles.forEach((v,i)=>data.qpos[meta.network_joints[i]]=clamp(v,meta.lower[meta.network_joints[i]],meta.upper[meta.network_joints[i]]));
-    this.linearize(targets);
-    const seed=this.seed;seed.set(data.qpos);const seedCost=this.cost(joints,.01);
-    this.setJoints(joints);this.linearize(targets);
-    if(seedCost<this.cost(joints,.01)){data.qpos.set(seed);this.linearize(targets);}
-    return this.refine(targets,joints);
-  }
-  refine(targets,joints,context='Locus 位姿细化') {
-    const {model,data,meta}=this;
-    for(let iteration=0;iteration<8;iteration++) {
-      const J=this.weighted,position=this.position;
-      this.jac.forEach((row,i)=>meta.dofs.forEach((j,k)=>J.set(i,k,row[j]*meta.task_weights[i])));
-      meta.joints.forEach((j,i)=>{position[i]=data.qpos[j];});
-      const cost=this.cost(joints),transpose=J.transpose(),H=transpose.mmul(J);
-      for(let i=0;i<12;i++)this.error.set(i,0,-this.residual[i]*meta.task_weights[i]);
-      const f=transpose.mmul(this.error).to1DArray();
-      for(let i=0;i<position.length;i++) {
-        H.set(i,i,H.get(i,i)+meta.posture_weights[i]+1e-6);
-        f[i]-=meta.posture_weights[i]*(meta.home[meta.joints[i]]-position[i]);
-        this.upper[i]=Math.min(meta.upper[meta.joints[i]]-position[i],.15);
-        this.lower[i]=Math.max(meta.lower[meta.joints[i]]-position[i],-.15);
-      }
-      const correction=this.qp.solve(H.to1DArray(),f,this.identity,this.upper,this.lower,this.sense,context);
-      let accepted=false;
-      for(let backtrack=0;backtrack<6;backtrack++) {
-        meta.joints.forEach((j,i)=>data.qpos[j]=position[i]+correction[i]);
-        this.linearize(targets);
-        if(this.cost(joints)<=cost){accepted=true;break;}
-        correction.forEach((v,i)=>correction[i]=v*.5);
-      }
-      if(!accepted){meta.joints.forEach((j,i)=>data.qpos[j]=position[i]);break;}
-      if(correction.every(v=>Math.abs(v)<1e-5))break;
-    }
-    mj.mj_kinematics(model,data);
+    this.yaw[0] = Number.isFinite(yaw) ? clamp(yaw, meta.lower[meta.yaw_q], meta.upper[meta.yaw_q]) : data.qpos[meta.yaw_q];
+    meta.waist_q.forEach((q, i) => { this.previousWaist[i] = previousWaist?.[i] ?? data.qpos[q]; });
+    const result = await this.session.run(this.feeds);
+    const angles = result.joint_angles.data;
+    if (!angles.every(Number.isFinite)) throw new Error('Locus 返回无效关节位置');
+    angles.forEach((value, i) => {
+      const q = meta.network_joints[i];
+      data.qpos[q] = clamp(value, meta.lower[q], meta.upper[q]);
+    });
+    this.waistOutputs.forEach((index, i) => { this.previousWaist[i] = angles[index]; });
     return data.qpos;
   }
   update(){mj.mj_kinematics(this.model,this.data);mj.mj_comPos(this.model,this.data);}
@@ -253,6 +204,9 @@ class Collision {
       this.lower[i]=Math.max(-meta.speed[i],Math.min(meta.lower[i]-position[i],0)/dt);
       this.upper[i]=Math.min(meta.speed[i],Math.max(meta.upper[i]-position[i],0)/dt);
     }
+    for (const [eq, followerQ, driverQ, , , , offset, scale] of meta.followers ?? []) {
+      if (query.eq_active[eq]) query.qpos[followerQ] = offset + scale * query.qpos[driverQ];
+    }
     mj.mj_kinematics(model,query);mj.mj_comPos(model,query);
     mj.mj_collision(model,query);
     const required=n+query.ncon+(extra?.length ?? 0);
@@ -278,6 +232,9 @@ class Collision {
           mj.mj_jac(model,query,this.other,null,this.point,bodies[second]);
           const jp=this.jp.GetView(),other=this.other.GetView(),full=this.full;
           for(const j of this.dofs)full[j]=normal[0]*(other[j]-jp[j])+normal[1]*(other[model.nv+j]-jp[model.nv+j])+normal[2]*(other[2*model.nv+j]-jp[2*model.nv+j]);
+          for (const [eq, , , followerV, driverV, , , scale] of meta.followers ?? []) {
+            if (query.eq_active[eq]) full[driverV] += scale * full[followerV];
+          }
           const coupled=this.passive&&meta.passive_v.some(j=>Math.abs(full[j])>1e-12);
           if(coupled)linkage??=this.linkage();
           const row=this.rows[count];
@@ -350,18 +307,25 @@ async function initialize(id, poseIK = true) {
     const model = mj.MjModel.mj_loadModel('/locus.mjb', vfs);
     vfs.delete();
     mj.FS.unlink('/locus.mjb');
+    if (!model) throw new Error('MuJoCo 无法载入 Locus 本体模型');
     return model;
   })();
   const tasks = [solverReady, sessionTask, modelTask];
   const results = await Promise.allSettled(tasks.map((task) => task.catch((error) => { downloads.cancel(); throw error; })));
   const failed = results.find((result) => result.status === 'rejected');
   if (failed) {
-    if (results[0].status === 'fulfilled') results[0].value.dispose();
     if (results[1].status === 'fulfilled') await results[1].value.release();
     if (results[2].status === 'fulfilled') results[2].value.delete();
     throw failed.reason;
   }
-  ik = new Kinematics(results[2].value, metadata.locus, results[1].value, qp);
+  const session = results[1].value;
+  const expectedInputs = metadata.locus.weights_inputs;
+  if (session.inputNames.length !== expectedInputs.length || !expectedInputs.every((name) => session.inputNames.includes(name))) {
+    await session.release();
+    results[2].value.delete();
+    throw new Error('Locus 权重与部署元数据的输入不匹配');
+  }
+  ik = new Kinematics(results[2].value, metadata.locus, session, qp);
   downloads.release(runtimeResources);
 }
 
@@ -427,12 +391,14 @@ function reset(runtime, objectsOnly = false, initial = false) {
     meta.object_q.forEach((index) => { data.qpos[index] = meta.initial.qpos[index]; });
     meta.object_v.forEach((index) => { data.qvel[index] = 0; });
   } else {
+    runtime.locusWaist = undefined;
+    runtime.bodyYaw = null;
     mj.mj_resetData(model, data);
     Object.entries(meta.initial).forEach(([key, value]) => data[key].set(value.flat()));
     runtime.targets = structuredClone(meta.targets);
     runtime.hands = structuredClone(meta.hand_commands);
     meta.controlled_q.forEach((index, i) => { runtime.target[i] = data.qpos[index]; });
-    runtime.dirty = true;
+    runtime.dirty = false;
     resetActuation(runtime);
   }
   runtime.extension.reset?.(runtime, objectsOnly, initial);
@@ -441,6 +407,8 @@ function reset(runtime, objectsOnly = false, initial = false) {
 }
 
 function resetMotion(runtime) {
+  runtime.locusWaist = undefined;
+  runtime.bodyYaw = null;
   runtime.revision++;
   const { model, data, meta } = runtime;
   data.qpos.set(meta.initial.qpos.slice(0, meta.object_q[0]));
@@ -451,7 +419,7 @@ function resetMotion(runtime) {
   runtime.targets = structuredClone(meta.targets);
   runtime.hands = structuredClone(meta.hand_commands);
   meta.controlled_q.forEach((index, i) => { runtime.target[i] = data.qpos[index]; });
-  runtime.dirty = true;
+  runtime.dirty = false;
   resetActuation(runtime);
   mj.mj_forward(model, data);
   runtime.extension.resetMotion?.(runtime);
@@ -561,9 +529,13 @@ function solveTargets() {
   current.meta.controlled_q.forEach((j, i) => { current.joints[i] = current.data.qpos[j]; });
   current.dirty = false;
   ikTask = Promise.resolve().then(async () => {
-    const result = requestedBackend === 'DAQP' ? ik.solveDaqp(targets, current.joints, !!current.extension.precisionIK, .15) : await ik.solve(targets, current.joints);
+    const result = requestedBackend === 'DAQP' ? ik.solveDaqp(targets, current.joints, !!current.extension.precisionIK, .15) : await ik.solve(targets, current.joints, current.locusWaist, current.bodyYaw);
     if (id === token && running && revision === current.revision) {
       const refine = ik.needsRefinement && result.some((q, i) => Math.abs(q - current.target[i]) > 1e-5);
+      if (requestedBackend === 'Locus') {
+        current.locusWaist ??= new Float32Array(metadata.locus.waist_q.length);
+        current.locusWaist.set(ik.previousWaist);
+      }
       current.target.set(result); current.dirty ||= refine;
     }
   }).catch((error) => { if (id === token && running) failPhysics(error); }).finally(() => { ikTask = null; });
@@ -603,7 +575,6 @@ function releaseScene() {
   selected.data.delete();
   selected.model.delete();
   selected = null;
-  if (ik) ik.meta = metadata.locus;
 }
 
 export async function handlePhysicsMessage({ data: message }) {
@@ -664,7 +635,6 @@ export async function handlePhysicsMessage({ data: message }) {
         runtime.environment = environment;
         progress('ready', 'active', id);
         ik.model.body_pos.set(runtime.meta.ik_body_pos.flat());
-        ik.meta = { ...metadata.locus, home: runtime.meta.ik_home };
         snapshot(runtime, id, 'loaded');
       } catch (error) {
         releaseScene();
@@ -689,7 +659,7 @@ export async function handlePhysicsMessage({ data: message }) {
   }
   else if (message.type === 'inputs') {
     for (const input of message.inputs) {
-      if (input.type === 'target') { current.targets[input.side] = input.pose; current.dirty = true; }
+      if (input.type === 'target') { current.targets[input.side] = input.pose; current.bodyYaw = input.yaw; current.dirty = true; }
       else if (input.type === 'hands') current.hands[input.side] = input.values;
       else current.extension.input?.(current, input);
     }
@@ -703,7 +673,7 @@ export async function handlePhysicsMessage({ data: message }) {
   }
   else if (message.type === 'reset') { reset(current, message.objectsOnly); clock.stop(); startClock(); }
   else if (message.type === 'reset-motion') { resetMotion(current); clock.stop(); startClock(); }
-  else if (message.type === 'backend') { requestedBackend = message.value; current.revision++; current.dirty = true; }
+  else if (message.type === 'backend') { requestedBackend = message.value; current.locusWaist = undefined; current.revision++; current.dirty = true; }
   else if (current.extension.message?.(current, message)) { snapshot(current, token, message.type); return; }
   if (!running || current.paused) snapshot(current, token);
 }
@@ -715,7 +685,6 @@ export async function createApplicationBackend(name, id, { poseIK = true } = {})
   const runtime = await prepare(name, id);
   if (poseIK) {
     ik.model.body_pos.set(runtime.meta.ik_body_pos.flat());
-    ik.meta = { ...metadata.locus, home: runtime.meta.ik_home };
     progress('ik', 'done', id);
   }
   progress('simulation', 'done', id);

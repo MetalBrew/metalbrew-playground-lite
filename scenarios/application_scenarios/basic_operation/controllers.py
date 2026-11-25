@@ -3,8 +3,10 @@ from time import perf_counter
 import mujoco
 import numpy as np
 
-from core.motion import TargetTransition
 from input_devices.vr.vr import VRPose
+from playground_lite.scenarios.application_scenarios.basic_operation.transition import (
+    TargetTransition,
+)
 
 SIDES = ("left", "right")
 HAND_POINTS = (
@@ -62,7 +64,7 @@ class RelativeHands:
             self.space = space
             self.transition.reset()
             self.scene.reset_hands()
-        if raw.glove_mode or not raw.focused or not raw.tracking_enabled:
+        if not raw.focused or not raw.tracking_enabled:
             return
         hands = raw.hand_joints
         nodes = (
@@ -74,7 +76,7 @@ class RelativeHands:
             return
         self._tracked.fill(False)
         for index, node in enumerate((raw.head, *nodes)):
-            if node.flags & 15 != 15 or node.flags & 128:
+            if node.flags & 15 != 15:
                 continue
             self._quaternion[:] = node.quaternion
             norm = np.linalg.norm(self._quaternion)

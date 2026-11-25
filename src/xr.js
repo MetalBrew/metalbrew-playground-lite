@@ -5,6 +5,7 @@ import { teleopScale } from './teleop-ruler.js';
 import { readMappingMode, saveMappingMode } from './teleop-mapping-preference.js';
 const app = config.xr;
 const apkURL = manifest['xr/metalbrew-xr.apk'].url;
+const apkRevision = new URL(apkURL).searchParams.get('asset');
 
 const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const makeJoint = () => ({ position: new Float64Array(3), quaternionWXYZ: new Float64Array(4), flags: 0 });
@@ -23,6 +24,11 @@ function joint(view, offset, result) {
   }
   return result;
 }
+const FOCUSED = 1, ENABLED = 2, HAND_TRACKING = 4, RAW_CONTROLLERS = 8, GESTURE_MODE = 16;
+const VALID_POSE = 3, TRACKED_POSE = 0x4f, HELD = 0x80;
+const skeletonOffset = [157, 851];
+const appHome = [[.2306, .167, .1483753], [.2306, -.167, .1483753]];
+const tracked = (node) => (node.flags & TRACKED_POSE) === TRACKED_POSE;
 const fingerChains = [[2, 3, 4], [7, 8, 9], [12, 13, 14], [17, 18, 19], [22, 23, 24]];
 
 const historyKey = 'metalbrew.xr.usb-devices';
@@ -34,7 +40,7 @@ function history() {
   try { return JSON.parse(localStorage.getItem(historyKey) || '[]'); }
   catch { return []; }
 }
-const stateOf = (device) => !device.adb ? 'disconnected' : !device.versionCode ? 'missing' : device.versionCode !== app.code ? 'update' : 'ready';
+const stateOf = (device) => !device.adb ? 'disconnected' : !device.versionCode ? 'missing' : device.versionCode !== app.code || (device.apkRevision && device.apkRevision !== apkRevision) ? 'update' : 'ready';
 const stateLabel = (device) => { const [text, color] = deviceStates[stateOf(device)]; return `<span class="xr-device-state">${dot(color)}${text}</span>`; };
 
 export function createXR(actions) {
@@ -47,9 +53,10 @@ export function createXR(actions) {
   let scale = 1, mapping = readMappingMode(), paused = false, preview, previewContainer, previewGeneration = 0, relativeFrame;
   const previewDownloads = new Downloads(() => {});
   const actual = [new Matrix4(), new Matrix4()], actualValid = [false, false];
-  const clutch = [0, 1].map(() => ({ active: false, armed: false, reference: null, origin: new Vector3(), rotation: new Quaternion(), inverse: new Quaternion() }));
-  const inputPose = new Matrix4(), delta = new Quaternion();
+  const sceneHome = [new Matrix4(), new Matrix4()];
+  const inputPose = new Matrix4();
   const nodes = Array.from({ length: 3 }, () => ({ ...makeJoint(), axes: new Float64Array(4) }));
+  const controllers = [makeJoint(), makeJoint()];
   const handNodes = [0, 1].map(() => Array.from({ length: 26 }, makeJoint));
   const handTargets = [Array(20).fill(0), Array(20).fill(0)], gripTargets = [[0], [0]];
   const inputTargets = [0, 1].map(() => [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]);
@@ -64,7 +71,6 @@ export function createXR(actions) {
   const effectiveScale = () => mapping === 'relative' ? 1 : scale;
   function resetMapping() {
     calibration = null; relativeFrame = null;
-    for (const state of clutch) { state.active = false; state.armed = false; state.reference = null; }
     if (preview) for (let side = 0; side < 2; side++) preview.input(side, inputPose, false, false);
   }
   function disposePreview() {
@@ -114,6 +120,14 @@ export function createXR(actions) {
     record.name = friendly && friendly !== record.model ? friendly : marketName.trim() || friendly || record.model;
     record.versionName = /versionName=(\S+)/.exec(version)?.[1] || '';
     record.versionCode = Number(/versionCode=(\d+)/.exec(version)?.[1] || 0);
+    record.apkRevision = null;
+    if (record.versionCode === app.code) {
+      const apk = /^[ \t]*codePath=(\/data\/app\/[\w~./=+-]+)[ \t]*$/m.exec(version)?.[1];
+      if (apk) {
+        const digest = await lib.shell(record.adb, `sha256sum '${apk}/base.apk'`).catch(() => '');
+        record.apkRevision = /^[a-f0-9]{16}/.exec(digest)?.[0] ?? null;
+      }
+    }
     if (!selected) selected = record.serial;
     save();
   }
@@ -179,7 +193,7 @@ export function createXR(actions) {
       animatePanel(container, `${api.button('choose', `${icon('back', 16)}使用其他交互`, 'back-button')}<div class="xr-browser-guide"><h1>要使用头显遥操，<br>${heading}</h1><p>VR 遥操依赖 WebUSB，<br>${reason}</p><div class="xr-browser-switch">${browser ? logo(...browser) : '<span class="xr-browser-current">当前<br>浏览器</span>'}<span class="xr-browser-arrow" aria-hidden="true"></span><div class="xr-browser-targets">${logo('edge', 'Microsoft Edge')}${logo('chrome', 'Google Chrome')}</div></div>${api.button('choose', '返回', 'pill-button')}</div>`);
       return;
     }
-    animatePanel(container, `${back()}${api.demoEntry?.() || ''}<h1>使用头显设备</h1><p>通过 USB 连接 PICO、Quest 等 Android XR 头显，安装 MetalBrew XR App 后即可遥操作。</p><h3>01 新设备连接</h3><p>用数据线连接头显，打开开发者模式和 USB 调试，并在头显内允许调试。若设备被本机 ADB 占用，请先退出本机 ADB。</p><button class="xr-connect" type="button" id="xr-add">${icon('usb', 22)}通过 USB 连接</button><h3>02 设备列表</h3><div class="xr-list"><table class="xr-table"><thead><tr><th>设备 / ID</th><th>状态</th><th>App 版本</th></tr></thead><tbody id="xr-devices"></tbody></table><div class="xr-list-footer"><span id="xr-device-count"></span><button id="xr-refresh" type="button">${icon('refresh', 17)}刷新</button></div></div><h3>03 设备操作</h3><div class="xr-form"><label id="xr-device-label">目标设备</label><div class="xr-device-field"><span id="xr-selected-dot"></span><select id="xr-device" aria-labelledby="xr-device-label"></select>${icon('down', 18)}</div></div><div class="xr-buttons"><button id="xr-install" type="button">安装 / 更新头显 App</button><button id="xr-launch" type="button">启动 App</button><a class="apk-download" href="${apkURL}" download>手动下载 APK</a></div><h3>04 USB 遥操作</h3><div id="xr-connection" class="xr-connection" aria-live="polite"></div><p>启动头显 App，并保持 USB 数据线连接。进入遥操后，在头显中启用追踪。</p><button id="xr-enter" class="primary xr-entry" type="button">进入头显遥操 ${icon('arrow', 20)}</button>`, renderList);
+    animatePanel(container, `${back()}${api.demoEntry?.() || ''}<h1>使用头显设备</h1><p>通过 USB 连接 PICO、Quest 等 Android XR 头显，安装 MetalBrew XR App 后即可遥操作。</p><h3>01 新设备连接</h3><p>用数据线连接头显，打开开发者模式和 USB 调试，并在头显内允许调试。若设备被本机 ADB 占用，请先退出本机 ADB。</p><button class="xr-connect" type="button" id="xr-add">${icon('usb', 22)}通过 USB 连接</button><h3>02 设备列表</h3><div class="xr-list"><table class="xr-table"><thead><tr><th>设备 / ID</th><th>状态</th><th>App 版本</th></tr></thead><tbody id="xr-devices"></tbody></table><div class="xr-list-footer"><span id="xr-device-count"></span><button id="xr-refresh" type="button">${icon('refresh', 17)}刷新</button></div></div><h3>03 设备操作</h3><div class="xr-form"><label id="xr-device-label">目标设备</label><div class="xr-device-field"><span id="xr-selected-dot"></span><select id="xr-device" aria-labelledby="xr-device-label"></select>${icon('down', 18)}</div></div><div class="xr-buttons"><button id="xr-install" type="button">安装 / 更新头显 App</button><button id="xr-launch" type="button">启动 App</button><a class="apk-download" href="${apkURL}" download>手动下载 APK</a></div><h3>04 USB 遥操作</h3><div id="xr-connection" class="xr-connection" aria-live="polite"></div><p>首次使用此版 Playground 时，请先安装 / 更新头显 App。启动 App 并保持 USB 连接，再在头显中启用追踪。</p><button id="xr-enter" class="primary xr-entry" type="button">进入头显遥操 ${icon('arrow', 20)}</button>`, renderList);
     panel.querySelector('#xr-device').onchange = (event) => {
       selected = event.target.value;
       save();
@@ -261,91 +275,95 @@ export function createXR(actions) {
     sequence = seq; lastPacket = performance.now();
     statusTimer ??= setTimeout(watchPacket, 300);
     for (let i = 0; i < 3; i++) joint(view, 22 + i * 39, nodes[i]);
-    actions.pose?.({ nodes, flags, session, epoch, time: performance.now() });
-    if (mapping === 'relative') { decodeRelative(view, flags); return; }
-    if (!(flags & 1) || !(flags & 2) || document.hidden || paused) {
-      resetMapping();
-      actions.status({ tracking: flags & 2 ? 'paused' : 'disabled', detail: flags & 2 ? '追踪或页面已暂停，机器人保持当前目标' : '请在头显内启用追踪，机器人保持当前目标' });
-      return;
-    }
-    const isHands = !!(flags & 4);
-    if ((flags & 128) || isHands === meta.grippers) {
+    const isHands = !!(flags & HAND_TRACKING);
+    const rawControllers = !isHands && !!(flags & RAW_CONTROLLERS);
+    if (rawControllers) controllers.forEach((controller, side) => joint(view, skeletonOffset[side], controller));
+    actions.pose?.({ head: flags & FOCUSED ? nodes[0] : null, controllers: flags & FOCUSED && rawControllers ? controllers : null, session, epoch, time: lastPacket });
+    if (isHands === meta.grippers) {
       resetMapping();
       actions.status({ tracking: 'waiting', detail: `请在头显 App 中选择${meta.grippers ? '夹爪' : '灵巧手'}模式，机器人保持当前目标` });
       return;
     }
-    if ((nodes[0].flags & 79) !== 79) { resetMapping(); actions.status({ tracking: 'waiting', detail: '等待有效头部追踪，机器人保持当前目标' }); return; }
-    if (!calibration) calibration = [null, null];
-    matrixOf(nodes[0], inverseHead).invert();
-    let tracked = 0;
-    for (let side = 0; side < 2; side++) {
-      const control = nodes[side + 1];
-      const wrist = isHands ? joint(view, (side ? 851 : 157) + 26, handNodes[side][1]) :
-        (flags & 8) ? joint(view, side ? 851 : 157, handNodes[side][0]) : control;
-      if ((wrist.flags & 207) !== 79) { calibration[side] = null; continue; }
-      tracked++;
-      matrixOf(wrist, relative).premultiply(inverseHead);
-      position.setFromMatrixPosition(relative).multiplyScalar(scale).add(anchor);
-      relative.setPosition(position).multiply(wristOffsets[isHands ? 'hands' : 'controllers'][side]);
-      position.setFromMatrixPosition(relative);
-      if (!calibration[side]) {
-        target.set(...targets[side].flat());
-        calibration[side] = { time: performance.now(), position: new Vector3().setFromMatrixPosition(target), rotation: new Quaternion().setFromRotationMatrix(target) };
-      }
-      const reference = calibration[side], t = Math.min(1, (performance.now() - reference.time) / 5000);
-      target.compose(targetPosition.copy(reference.position).lerp(position, t), targetRotation.copy(reference.rotation).slerp(rotation.setFromRotationMatrix(relative), t), unit);
-      actions.target(side, writeTarget(target, inputTargets[side]));
-      updateHand(view, side, control);
-    }
-    actions.status({ tracking: tracked ? 'enabled' : 'waiting', detail: tracked ? `USB 遥操中 · ${meta.grippers ? '夹爪' : '灵巧手输入'}` : '追踪已启用，等待有效双手输入' });
-  }
-  function decodeRelative(view, flags) {
-    const isHands = !!(flags & 4);
-    if ((flags & 128) || isHands === meta.grippers || (nodes[0].flags & 207) !== 79) {
+    const gesture = !!(flags & GESTURE_MODE);
+    const enabled = (flags & (FOCUSED | ENABLED)) === (FOCUSED | ENABLED) && !document.hidden && !paused;
+    if (meta.grippers && !rawControllers) {
       resetMapping();
-      actions.status({ tracking: 'waiting', detail: `请使用有效头部追踪，并在头显中选择${meta.grippers ? '夹爪' : '灵巧手手柄'}模式` });
+      actions.status({ tracking: 'waiting', detail: '请在设备配置中安装此版 Playground 随附的头显 App' });
       return;
     }
-    if (!relativeFrame) relativeFrame = matrixOf(nodes[0], new Matrix4()).invert();
-    const enabled = (flags & 3) === 3 && !document.hidden && !paused;
-    let tracked = 0;
+    if (mapping === 'relative') updatePreview(flags, enabled);
+    if (!enabled) {
+      calibration = null;
+      actions.status({ tracking: flags & ENABLED ? 'paused' : 'disabled', detail: '机器人保持当前目标，请启用头显追踪并保持页面可见' });
+      return;
+    }
+    const appRelative = mapping === 'relative';
+    if (!appRelative && (!tracked(nodes[0]) || (isHands && !gesture))) {
+      calibration = null;
+      actions.status({ tracking: 'waiting', detail: isHands ? '绝对映射请在头显 App 中选择灵巧手手势，并保持头部追踪' : '等待有效头部和原始手柄追踪' });
+      return;
+    }
+    if (!appRelative) {
+      calibration ??= [null, null];
+      matrixOf(nodes[0], inverseHead).invert();
+    }
+    const [w, x, y, z] = nodes[0].quaternionWXYZ;
+    const forwardX = 1 - 2 * (y * y + z * z), forwardY = 2 * (w * z + x * y);
+    const yaw = appRelative && (nodes[0].flags & 2) && Math.hypot(forwardX, forwardY) > 1e-6 ? Math.atan2(forwardY, forwardX) : null;
+    let count = 0;
     for (let side = 0; side < 2; side++) {
-      const state = clutch[side], control = nodes[side + 1];
-      const start = side ? 851 : 157;
-      const raw = isHands ? joint(view, start + 26, handNodes[side][1]) : flags & 8 ? joint(view, start, handNodes[side][0]) : control;
-      const valid = (raw.flags & 207) === 79 && (control.flags & 207) === 79 && (isHands || !!(flags & 8) || !!(control.axesSupported & 4));
-      if (!valid) {
-        state.active = state.armed = false;
-        preview?.input(side, inputPose, false, false);
+      const control = nodes[side + 1], offset = skeletonOffset[side];
+      const wrist = appRelative ? control : isHands ? joint(view, offset + 26, handNodes[side][1]) : controllers[side];
+      if (appRelative ? (wrist.flags & VALID_POSE) !== VALID_POSE : !tracked(wrist)) {
+        if (calibration) calibration[side] = null;
         continue;
       }
-      tracked++;
-      matrixOf(raw, inputPose).premultiply(relativeFrame);
-      const gesture = isHands && !(control.axesSupported & 4);
-      const held = gesture ? enabled : control.axesSupported & 4 ? control.axes[3] >= (state.active ? .35 : .55) : !!(control.buttons & 32);
-      if (!enabled) state.active = state.armed = false;
-      else if (!held) { state.active = false; state.armed = true; }
-      else if (gesture) state.armed = true;
-      if (!state.reference || held && state.armed && !state.active) {
-        state.reference = inputPose.clone();
-        target.copy(actualValid[side] ? actual[side] : new Matrix4().set(...targets[side].flat()));
-        state.origin.setFromMatrixPosition(target);
-        state.rotation.setFromRotationMatrix(target);
-        state.inverse.setFromRotationMatrix(inputPose).invert();
-        state.active = held && state.armed;
+      count++;
+      if (appRelative && gesture) {
+        matrixOf(wrist, target);
+        position.z += anchor.z;
+        target.setPosition(position).multiply(wristOffsets.hands[side]);
+      } else if (appRelative) {
+        const home = sceneHome[side], origin = appHome[side];
+        matrixOf(wrist, inputPose);
+        targetPosition.setFromMatrixPosition(home);
+        targetPosition.x += position.x - origin[0];
+        targetPosition.y += position.y - origin[1];
+        targetPosition.z += position.z - origin[2];
+        targetRotation.setFromRotationMatrix(home).premultiply(rotation);
+        target.compose(targetPosition, targetRotation, unit);
+      } else {
+        matrixOf(wrist, relative).premultiply(inverseHead);
+        position.setFromMatrixPosition(relative).multiplyScalar(effectiveScale()).add(anchor);
+        relative.setPosition(position).multiply(wristOffsets[isHands ? 'hands' : 'controllers'][side]);
+        position.setFromMatrixPosition(relative);
+        target.copy(relative);
       }
-      position.setFromMatrixPosition(inputPose).sub(targetPosition.setFromMatrixPosition(state.reference)).add(state.origin);
-      if (state.active) {
-        delta.setFromRotationMatrix(inputPose).multiply(state.inverse);
-        target.compose(position, targetRotation.copy(delta).multiply(state.rotation).normalize(), unit);
-        actions.target(side, writeTarget(target, inputTargets[side]));
+      calibration ??= [null, null];
+      if (!calibration[side]) {
+        inputPose.set(...targets[side].flat());
+        calibration[side] = { time: lastPacket, position: new Vector3().setFromMatrixPosition(inputPose), rotation: new Quaternion().setFromRotationMatrix(inputPose) };
       }
-      preview?.input(side, inputPose, state.active, true);
-      if (enabled) updateHand(view, side, control);
-      if (actualValid[side]) preview?.actual(side, actual[side]);
+      const reference = calibration[side], t = Math.min(1, (lastPacket - reference.time) / (appRelative ? 600 : 5000));
+      if (t < 1) {
+        position.setFromMatrixPosition(target);
+        rotation.setFromRotationMatrix(target);
+        target.compose(targetPosition.copy(reference.position).lerp(position, t), targetRotation.copy(reference.rotation).slerp(rotation, t), unit);
+      }
+      actions.target(side, writeTarget(target, inputTargets[side]), yaw);
+      updateHand(view, side, control);
     }
-    const tracking = !enabled ? flags & 1 ? 'disabled' : 'paused' : tracked ? 'enabled' : 'waiting';
-    actions.status({ tracking, detail: !enabled ? '机器人保持当前目标，请启用追踪并保持页面可见' : tracked ? '按住侧扳机相对移动，松开保持 · 固定 1x' : '等待有效手柄追踪，请在头显中选择手柄模式' });
+    actions.status({ tracking: count ? 'enabled' : 'waiting', detail: count ? (appRelative ? (gesture ? '头显手势追踪中 · 固定 1x' : '头显相对遥操中 · 固定 1x') : '胸部绝对映射中') : '追踪已启用，等待有效双手输入' });
+  }
+  function updatePreview(flags, enabled) {
+    if (!preview) return;
+    if (!relativeFrame && (flags & FOCUSED) && tracked(nodes[0])) relativeFrame = matrixOf(nodes[0], new Matrix4()).invert();
+    for (let side = 0; side < 2; side++) {
+      const raw = controllers[side];
+      const valid = !!(relativeFrame && (flags & FOCUSED) && tracked(raw));
+      if (valid) matrixOf(raw, inputPose).premultiply(relativeFrame);
+      preview.input(side, inputPose, valid && enabled && !!(nodes[side + 1].flags & HELD), valid, raw.position);
+    }
   }
   function updateHand(view, side, control) {
     if (meta.grippers) {
@@ -354,7 +372,7 @@ export function createXR(actions) {
       actions.hand(side, gripTargets[side]);
       return;
     }
-    const points = handNodes[side], start = side ? 851 : 157;
+    const points = handNodes[side], start = skeletonOffset[side];
     joint(view, start + 26, points[1]);
     if ((points[1].flags & 207) !== 79) return;
     for (const chain of fingerChains) for (const i of chain) {
@@ -412,7 +430,7 @@ export function createXR(actions) {
       if (!['relative', 'absolute'].includes(value) || value === mapping) return mapping;
       mapping = value; saveMappingMode(mapping); resetMapping(); disposePreview();
       actions.scale(effectiveScale(), !!channel);
-      actions.status({ tracking: 'waiting', detail: mapping === 'relative' ? '请松开侧扳机，再按住开始相对移动' : '等待有效追踪后，以胸部为参考平滑接入' });
+      actions.status({ tracking: 'waiting', detail: mapping === 'relative' ? '在头显中启用追踪，按住侧扳机拖动' : '等待有效追踪后，以胸部为参考平滑接入' });
       return mapping;
     },
     async mountPreview(container) {
@@ -438,14 +456,14 @@ export function createXR(actions) {
       return scale;
     },
     reference() {
-      resetMapping();
-      actions.status({ tracking: 'waiting', detail: mapping === 'relative' ? '零点已重置，请松开侧扳机后重新按住' : '零点重置中，等待有效追踪后以胸部为参考平滑接入' });
+      calibration = null;
+      actions.status({ tracking: 'waiting', detail: '零点重置中，等待有效追踪后以胸部为参考平滑接入' });
     },
     hold: resetMapping,
     setScene(value, currentTargets) {
       meta = value; targets = currentTargets; resetMapping(); actualValid.fill(false); paused = false;
       if (meta) {
-        actual.forEach((pose, side) => { pose.set(...targets[side].flat()); clutch[side].origin.setFromMatrixPosition(pose); });
+        sceneHome.forEach((pose, side) => pose.set(...meta.targets[side].flat()));
         anchor.fromArray(meta.head_position); anchor.z -= 0.35;
         wristOffsets = Object.fromEntries(Object.entries(meta.wrist_offsets).map(([key, poses]) => [key, poses.map((pose) => new Matrix4().set(...pose.flat()))]));
         if (channel && inputGrippers !== meta.grippers) {
@@ -470,7 +488,6 @@ export function createXR(actions) {
         const body = meta.render_bodies?.[meta.wrists[side]] ?? meta.wrists[side], offset = body * 7, poses = frame.poses;
         actual[side].compose(position.fromArray(poses, offset), rotation.set(poses[offset + 4], poses[offset + 5], poses[offset + 6], poses[offset + 3]), unit);
         actualValid[side] = true;
-        if (!clutch[side].reference) clutch[side].origin.setFromMatrixPosition(actual[side]);
         preview?.actual(side, actual[side]);
       }
       if (paused !== !!frame.status.paused) { paused = !!frame.status.paused; resetMapping(); }
@@ -526,7 +543,7 @@ function adbLibrary() {
       }
     }
     async function launch(adb, grippers) {
-      const output = await shell(adb, `am start -W -n ${packageName}/com.metalbrew.teleop.TeleopActivity --ei input_mode ${grippers ? 1 : 3}`);
+      const output = await shell(adb, `am start -W -n ${packageName}/com.metalbrew.teleop.TeleopActivity --ei input_mode ${grippers ? 0 : 3}`);
       if (/Error|Exception/.test(output)) throw new Error(output);
     }
     const openStream = (adb, signal) => openXRStream(adb, app.protocol, signal);

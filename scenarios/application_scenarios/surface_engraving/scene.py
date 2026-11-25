@@ -5,7 +5,6 @@ from typing import ClassVar
 import mujoco
 import numpy as np
 
-from core.motion import TargetTransition
 from core.process import START_TIME
 from playground_lite.scenarios.application_scenarios.basic_operation.runtime import (
     add_viewer_arguments,
@@ -13,6 +12,9 @@ from playground_lite.scenarios.application_scenarios.basic_operation.runtime imp
 )
 from playground_lite.scenarios.application_scenarios.basic_operation.scene import (
     BasicOperationScene,
+)
+from playground_lite.scenarios.application_scenarios.basic_operation.transition import (
+    TargetTransition,
 )
 from playground_lite.scenarios.application_scenarios.surface_engraving.toolpath import (
     BASE,

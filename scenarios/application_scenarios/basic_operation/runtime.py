@@ -6,12 +6,14 @@ from types import SimpleNamespace
 import mujoco
 import numpy as np
 
-from core.motion import TargetTransition
 from core.process import DISPLAY_HZ, GracefulExit
 from input_devices.vr.vr import UDP_IP, UDP_PORT
 from playground_lite.scenarios.application_scenarios.basic_operation.controllers import (
     SIDES,
     RelativeHands,
+)
+from playground_lite.scenarios.application_scenarios.basic_operation.transition import (
+    TargetTransition,
 )
 
 

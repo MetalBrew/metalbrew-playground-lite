@@ -22,7 +22,7 @@ robot 是 dict，含 joint_names/home/lower/upper/axes/groups。严格按 joint_
 机器人正前方 +X，左侧 +Y，上方 +Z；关节轴是模型局部坐标。
 两臂 shoulder_pitch 负值抬向前，elbow 负值使前臂向上屈曲，正值向下摆（不要套用其他机器人的肘关节符号）。右 shoulder_roll 负值向外，左 shoulder_roll 正值向外。
 零位上臂向下、前臂向前；挥手常用右 shoulder_pitch=-0.85、shoulder_roll=-0.32、elbow=-0.86，wrist_yaw 小幅摆动。不要大幅向躯干内收。
-waist_yaw/head_yaw 正值向机器人左侧转；head_pitch 正值低头，waist_pitch 的躯干倾斜应先参考 model 数据并验证。
+waist_yaw/head_yaw 正值向机器人左侧转；head_pitch 正值低头。设计腰部前倾或侧倾时，用 /robot.json 中 waist_pitch_joint 和 waist_roll_joint 的 home、lower、upper 确定可用范围，再用 run_python 检查组合姿态。
 头、腰速度不超过 1.5 rad/s，加速度不超过 10 rad/s²；手臂速度不超过 4 rad/s，加速度不超过 35 rad/s²。这是 Studio 表达动作策略，不是实机规格。
 非循环动作建议平缓起止，轻微起止速度与个别轻微加速度尖峰可能只产生提示，仍须通过仿真。循环首尾姿态及速度应连续，可参考整周期正弦或闭合关键帧。
 按用户需要选择风格。通常适当停顿、略微错峰和顺势收回，比额外叠加无关动作更容易表达意图。

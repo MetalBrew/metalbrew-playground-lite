@@ -1,13 +1,12 @@
 import mujoco
 import numpy as np
 
-from core.robots.eef import END_EFFECTOR_MODELS
 from core.robots.semi_lv1 import SCENE_XML
-from visualization.mujoco import (
+from playground_lite.scenarios.application_scenarios.basic_operation.end_effectors import (
     attach_end_effector,
-    load_model,
     prepare_end_effector,
 )
+from visualization.runtime import load_model
 
 HEAD_CAM = "head_left_camera"
 HEAD_CAM2 = "head_right_camera"
@@ -17,7 +16,6 @@ TABLE_POS = (0.35, -0.15)
 CUBE_HALF_SIZE = (0.015, 0.015, 0.02)
 CUBE_MASS = 0.05
 CUBE_POS = (0.30, -0.28, TABLE_TOP + CUBE_HALF_SIZE[2])
-GRIPPER_MJCF = END_EFFECTOR_MODELS["gripper"]["right"]
 YAW_ANGLES = np.linspace(0.0, np.pi / 2, 180, endpoint=False)
 YAW_AXES = np.stack((np.cos(YAW_ANGLES), np.sin(YAW_ANGLES)))
 YAW_NORMALS = np.stack((-np.sin(YAW_ANGLES), np.cos(YAW_ANGLES)))
@@ -77,14 +75,14 @@ def configure(spec):
         solref=(0.004, 1.0),
         solimp=(0.95, 0.99, 0.0005, 0.5, 2.0),
     )
-    mount = prepare_end_effector(spec, "gripper", "right")
+    mount, asset = prepare_end_effector(spec, "gripper", "right")
     quaternion = np.zeros(4)
     mujoco.mju_mat2Quat(quaternion, mount[:3, :3].ravel())
     attach_end_effector(
         spec,
-        GRIPPER_MJCF,
-        "right_wrist_pitch_link",
-        prefix="right/",
+        "gripper",
+        "right",
+        asset,
         quaternion=quaternion,
         position=mount[:3, 3],
     )

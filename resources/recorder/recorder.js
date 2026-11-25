@@ -78,7 +78,7 @@ const unsubscribe = observer.subscribe((frame, input) => {
   if (previous && t < previous.t - 0.001) { void finish('仿真时间已重置，录制已停止。'); return; }
   if (previous && t - previous.t < 1 / 30) return;
   const fresh = input && performance.now() - input.time < 500;
-  const item = { t, poses: frame.poses.slice(), qpos: frame.qpos.slice(), skins: frame.skins.map((skin) => skin.slice()), field: frame.field ? { geom: frame.field.geom, values: frame.field.values.slice() } : null, status: structuredClone(frame.status), head: fresh ? pose(input.nodes[0]) : null, controllers: [0, 1].map((side) => fresh ? pose(input.nodes[side + 1]) : null), origin: fresh ? `${input.session}:${input.epoch}` : null };
+  const item = { t, poses: frame.poses.slice(), qpos: frame.qpos.slice(), skins: frame.skins.map((skin) => skin.slice()), field: frame.field ? { geom: frame.field.geom, values: frame.field.values.slice() } : null, status: structuredClone(frame.status), head: fresh ? pose(input.head) : null, controllers: [0, 1].map((side) => fresh ? pose(input.controllers?.[side]) : null), origin: fresh ? `${input.session}:${input.epoch}` : null };
   capture.frames.push(item);
   capture.bytes += frameArrays(item).reduce((sum, array) => sum + array.byteLength, 0);
   if (t >= 600 || capture.bytes >= 128 * 1048576) void finish('已达到单次录制上限。');

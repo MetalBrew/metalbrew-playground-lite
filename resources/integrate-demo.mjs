@@ -30,7 +30,7 @@ if (physics.recording_qpos && data.frames[0].qpos.length === physics.recording_n
   for (const frame of data.frames) frame.qpos = physics.recording_qpos.map((q) => frame.qpos[q]);
 }
 if (data.frames[0].poses.length !== bodies * 7 || data.frames[0].qpos.length !== physics.initial.qpos.length || data.frames[0].skins.length !== physics.skin.length || data.frames[0].skins.some((skin, i) => skin.length !== physics.skin[i].vertices.length * 3) || !!data.frames[0].field !== !!physics.field || physics.field && (data.frames[0].field.geom !== physics.field.geom || data.frames[0].field.values.length !== physics.field.rows * physics.field.cols)) throw new Error('录制数据与场景的物体、关节或形变结构不一致。');
-if (!data.frames.some((frame) => frame.head && frame.controllers.some(Boolean))) throw new Error('录制中没有有效的头显和手柄追踪数据。');
+if (!data.frames.some((frame) => frame.head && (!physics.grippers || frame.controllers.some(Boolean)))) throw new Error('录制中没有有效的头显追踪或夹爪手柄数据。');
 const trim = (option) => {
   const index = process.argv.indexOf(option);
   const value = index === -1 ? 0 : Number(process.argv[index + 1]);

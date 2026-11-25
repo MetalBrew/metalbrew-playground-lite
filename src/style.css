@@ -378,6 +378,7 @@ progress{width:100%;accent-color:#00d5a3;height:6px}
 .xr-pose-preview>strong{position:absolute;left:12px;top:11px;font-size:21px;line-height:1;z-index:2}
 .xr-pose-preview[data-enabled=true]{box-shadow:inset 0 0 0 1px #39d9ad77}
 .xr-pose-state{position:absolute;bottom:11px;left:8px;right:8px;text-align:center;color:var(--faint-ink);font-size:11px;z-index:2}
+.xr-pose-position{display:block;font-variant-numeric:tabular-nums}
 .xr-pose-state::after{content:'等待手柄'}
 .xr-pose-preview[data-tracked=true] .xr-pose-state::after{content:'松开保持'}
 .xr-pose-preview[data-enabled=true] .xr-pose-state::after{content:'正在操控';color:var(--success)}

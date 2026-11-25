@@ -71,7 +71,7 @@ try {
     console.log(`已渲染 ${name} ${theme}`);
   }
   await new Promise((resolve, reject) => {
-    const conversion = spawn('uv', ['run', '--project', '../metalbrew_os_beta', '--no-sync', 'python', 'resources/native.py', 'resources.previews', ...names], { cwd: root, stdio: 'inherit' });
+    const conversion = spawn('uv', ['run', '--project', process.env.METALBREW_OS_ROOT || '../metalbrew_os_beta', '--no-sync', 'python', 'resources/native.py', 'resources.previews', ...names], { cwd: root, stdio: 'inherit' });
     conversion.on('error', reject);
     conversion.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`WebP 生成失败：${code}`)));
   });

@@ -40,8 +40,4 @@ uv run --no-sync python -m playground_lite.scenarios.application_scenarios.basic
 
 `controllers.py` 负责手部输入映射和手指／夹爪控制，`kinematics.py` 对接 WBC、Mink 与场景坐标，`scene.py` 组合机器人、关节位置驱动与接触仿真，`environment.py` 定义桌面物体，`runtime.py` 组织运行和交互。其他 Playground 可以直接复用这些基础实现；末端目标通过五秒过渡平滑接入。
 
-派生机器人网格与惯量统一保存在 `visualization/assets/Semi_MetalBrew_LV1/end_effectors`，由场景与遥操显示共用，来源哈希见其中的 `manifest.json`。更新原始模型后，可重新生成：
-
-```bash
-uv run --no-sync python -m playground_lite.scenarios.application_scenarios.basic_operation.resources.prepare_robot
-```
+机器人本体和末端模型取自 OS 的 MJCF，场景从该模型编译物理与可视资源。同步权重及配套资源时执行 `resources/native.py resources.export --weights`。

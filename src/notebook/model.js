@@ -1,3 +1,5 @@
+export const defaultTargetSite = (meta) => meta.sites.right_hand_site ?? Object.values(meta.sites).find((site) => site >= 0) ?? meta.sites.right_wrist;
+
 export function applicationMetadata(mj, runtime) {
   const { model, data, meta } = runtime;
   const names = (type, count) => Array.from({ length: count }, (_, i) => mj.mj_id2name(model, type, i));

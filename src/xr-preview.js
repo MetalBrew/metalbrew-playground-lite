@@ -29,7 +29,8 @@ export async function createXRPreview(container, downloads) {
     axes.scale.setScalar(size * .50);
     root.add(controller, axes); scene.add(root);
     root.visible = false; controller.visible = false;
-    return { root, controller, axes, viewport: container.querySelector(`[data-xr-side="${side}"]`) };
+    const viewport = container.querySelector(`[data-xr-side="${side}"]`);
+    return { root, controller, axes, viewport, position: viewport.querySelector('.xr-pose-position') };
   });
   let frame = 0, disposed = false, width = 0, height = 0;
   function render() {
@@ -59,12 +60,14 @@ export async function createXRPreview(container, downloads) {
   resize.observe(container);
   document.addEventListener('visibilitychange', invalidate);
   return {
-    input(side, pose, enabled, tracked) {
+    input(side, pose, enabled, tracked, rawPosition) {
       const view = views[side];
       view.controller.visible = tracked;
       if (tracked) {
         view.controller.quaternion.setFromRotationMatrix(pose).multiply(modelRotation);
       }
+      const coordinates = tracked ? Array.from(rawPosition, (value, i) => `${'XYZ'[i]} ${Math.round(value * 100)}`).join(' · ') + ' cm' : '';
+      if (view.position.textContent !== coordinates) view.position.textContent = coordinates;
       view.viewport.dataset.enabled = String(enabled);
       view.viewport.dataset.tracked = String(tracked);
       invalidate();

@@ -19,7 +19,7 @@ from playground_lite.scenarios.visual_servo.scene import (
 )
 from visualization.web import simulation_viewer
 from wbc.locus.deploy import Locus
-from wbc.robots.semi_lv1 import WEIGHTS
+from wbc.robots import semi_lv1
 
 DT = 0.02
 
@@ -30,9 +30,10 @@ class TargetLost(RuntimeError):
 
 class ArmServo:
     def __init__(self, model, data):
-        self.m, self.d, self.ik = model, data, Locus(WEIGHTS)
+        self.m, self.d, self.ik = model, data, Locus(semi_lv1.WEIGHTS, robot=semi_lv1)
         self.frames = np.array([model.body(name).id for name in self.ik.frames])
         self.row = self.ik.frames.index("right_wrist_pitch_link")
+        self.yaw = int(model.joint("waist_yaw_joint").qposadr[0])
         self.site, self.wrist = model.site("grasp_tcp").id, self.frames[self.row]
         names = tuple(model.actuator(i).name for i in range(model.nu))
         self.act = np.array([names.index(n) for n in self.ik.joint_names if n in names])
@@ -71,6 +72,7 @@ class ArmServo:
         return self.d.site_xpos[self.site]
 
     def reset(self):
+        self.ik.reset()
         self.d.ctrl[:] = self.d.qpos[self.m.jnt_qposadr[self.m.actuator_trnid[:, 0]]]
         self.command[:] = self.goal[:] = self.d.ctrl[self.act]
         self.position = self.tcp().copy()
@@ -88,7 +90,8 @@ class ArmServo:
             self.position - self.matrix.reshape(3, 3) @ self.offset
         )
         self.poses[self.row, 3:] = self.wrist_quat
-        self.goal[:] = self.ik.solve(self.poses)[self.nn]
+        self.ik.poses[:] = self.poses
+        self.goal[:] = self.ik.solve(self.d.qpos[self.yaw])[self.nn]
         if not np.isfinite(self.goal).all():
             raise RuntimeError("ONNX 输出非有限关节目标")
         np.clip(self.goal, self.low, self.high, out=self.goal)

@@ -466,7 +466,8 @@ export function createUI(actions) {
     root.querySelector('#xr-session-name').textContent = xrSession.name || '头显设备';
     root.querySelector('#xr-session-serial').textContent = xrSession.serial || '';
     status.innerHTML = `<span>${xrSession.connected ? 'USB 已连接' : 'USB 已断开'}${statusDot(xrSession.connected ? 'green' : 'red')}</span><span>${tracking}${statusDot(color)}</span>`;
-    interaction.querySelector('[data-action=xr-reference]').disabled = !xrSession.connected;
+    const reference = interaction.querySelector('[data-action=xr-reference]');
+    if (reference) reference.disabled = !xrSession.connected;
     interaction.querySelectorAll('#xr-scale,[data-action^="xr-mapping-"],.eef-switch button').forEach((element) => { element.disabled = !xrSession.connected; });
     status.title = xrSession.detail || '';
     status.setAttribute('aria-label', `${xrSession.connected ? 'USB 已连接' : 'USB 已断开'}，${tracking}。${xrSession.detail || ''}`);
@@ -554,8 +555,9 @@ export function createUI(actions) {
     if (method === 'vr') {
       const mapping = actions.xrMapping(), relative = mapping === 'relative';
       const modes = `<h3 class="xr-mapping-title">遥操映射</h3><div class="segmented xr-mapping" role="group" aria-label="遥操映射模式">${[['relative', 'cones', '相对'], ['absolute', 'coordinate-system', '绝对']].map(([value, symbol, label]) => button(`xr-mapping-${value}`, `${icon(symbol, 30)}<span>${label}</span>`, mapping === value ? 'selected' : '', `aria-pressed="${mapping === value}"`)).join('')}</div>`;
-      const controls = relative ? `<div class="xr-pose-previews" id="xr-pose-previews">${['L', 'R'].map((label, side) => `<div class="xr-pose-preview" data-xr-side="${side}" data-tracked="false" data-enabled="false"><strong>${label}</strong><span class="xr-pose-state"></span></div>`).join('')}</div><div class="hint xr-relative-hint">${icon('command', 25)}<span>${grippers ? '使用侧扳机使能相对移动。<br>松开保持，始终 1x 操控。' : '手柄按住侧扳机移动，松开保持；<br>手势跟随手腕。始终 1x 操控。'}</span></div>` : `<label class="xr-scale" for="xr-scale"><span>映射比例 <output id="xr-scale-value" for="xr-scale">${scaleText(actions.xrScale())}</output></span><input id="xr-scale" class="range-detents" type="range" min="0.5" max="1.5" step="0.01" value="${actions.xrScale()}" aria-valuetext="${scaleText(actions.xrScale())}" title="调整手部位移比例，默认 1x"></label>`;
-      animateInteraction(interaction, `<div class="xr-session-icon">${icon('headset', 64)}</div><h1>头显遥操作</h1><p>在头显中启用追踪后，用双手或手柄控制机器人。遥操期间保持 USB 连接。</p>${endEffectorSwitch()}<div class="xr-session-device"><div class="xr-session-name"><strong id="xr-session-name"></strong><small id="xr-session-serial"></small></div><div id="xr-status" role="status" aria-live="polite"></div></div>${modes}${controls}<div class="xr-session-actions">${button('xr-reference', `${icon('refresh', 19)}重置零点`, 'xr-reference', `title="${relative ? '重新建立相对参考，松开侧扳机后再按住' : '以胸部为参考重新对齐追踪，从当前目标平滑接入'}"`)}${button('xr-stop', `${icon('stop', 17)}结束遥操`, 'xr-stop')}</div>`, () => {
+      const previews = grippers ? `<div class="xr-pose-previews" id="xr-pose-previews">${['L', 'R'].map((label, side) => `<div class="xr-pose-preview" data-xr-side="${side}" data-tracked="false" data-enabled="false"><strong>${label}</strong><span class="xr-pose-state"><span class="xr-pose-position" title="头显原始追踪坐标"></span></span></div>`).join('')}</div>` : '';
+      const controls = relative ? `${previews}<div class="hint xr-relative-hint">${icon('command', 25)}<span>${grippers ? '在头显端按住侧扳机移动，松开保持。<br>在头显端关闭追踪，末端回到初始位姿。' : '手柄按住侧扳机移动，松开保持。<br>手势跟随手腕。App 未发送原始手柄姿态。'}</span></div>` : `<label class="xr-scale" for="xr-scale"><span>映射比例 <output id="xr-scale-value" for="xr-scale">${scaleText(actions.xrScale())}</output></span><input id="xr-scale" class="range-detents" type="range" min="0.5" max="1.5" step="0.01" value="${actions.xrScale()}" aria-valuetext="${scaleText(actions.xrScale())}" title="调整手部位移比例，默认 1x"></label>`;
+      animateInteraction(interaction, `<div class="xr-session-icon">${icon('headset', 64)}</div><h1>头显遥操作</h1><p>在头显中启用追踪后，用双手或手柄控制机器人。遥操期间保持 USB 连接。</p>${endEffectorSwitch()}<div class="xr-session-device"><div class="xr-session-name"><strong id="xr-session-name"></strong><small id="xr-session-serial"></small></div><div id="xr-status" role="status" aria-live="polite"></div></div>${modes}${controls}<div class="xr-session-actions">${relative ? '' : button('xr-reference', `${icon('refresh', 19)}重置零点`, 'xr-reference', 'title="以胸部为参考重新对齐追踪"')}${button('xr-stop', `${icon('stop', 17)}结束遥操`, 'xr-stop')}</div>`, () => {
         renderXRStatus();
         actions.renderXRPreview(interaction.querySelector('#xr-pose-previews'));
       });
@@ -728,7 +730,7 @@ export function createUI(actions) {
     if (action === 'demo') { actions.startDemo(current.id).catch((error) => toast(error.message)); return; }
     if (['mouse', 'vr-setup'].includes(action)) { method = action; actions.method(action); renderInteraction(); return; }
     if (action === 'xr-stop') { actions.stopXR(); method = 'vr-setup'; actions.method(method); renderInteraction(); return; }
-    if (action === 'xr-reference') { actions.reference(); toast(actions.xrMapping() === 'relative' ? '已重置零点，松开侧扳机后重新按住' : '已请求重置零点，等待有效追踪后平滑接入'); return; }
+    if (action === 'xr-reference') { actions.reference(); toast('已请求重置零点，等待有效追踪后平滑接入'); return; }
     if (action.startsWith('xr-mapping-')) {
       const value = action.slice('xr-mapping-'.length);
       if (actions.xrMapping() !== value) { actions.xrMapping(value); renderInteraction(); }

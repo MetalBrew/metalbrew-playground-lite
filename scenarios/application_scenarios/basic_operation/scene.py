@@ -4,13 +4,16 @@ from typing import ClassVar
 import mujoco
 import numpy as np
 
-from core.collision import Collision
-from core.robots.eef import END_EFFECTOR_MODELS
+from core.motion_safety import Collision
 from core.robots.semi_lv1 import SCENE_XML
 from playground_lite.scenarios.application_scenarios.basic_operation.controllers import (
     SIDES,
     GripperController,
     HandController,
+)
+from playground_lite.scenarios.application_scenarios.basic_operation.end_effectors import (
+    attach_end_effector,
+    prepare_end_effector,
 )
 from playground_lite.scenarios.application_scenarios.basic_operation.environment import (
     OBJECTS,
@@ -23,7 +26,6 @@ from playground_lite.scenarios.application_scenarios.basic_operation.runtime imp
     add_viewer_arguments,
     run_simulation,
 )
-from visualization.mujoco import attach_end_effector, prepare_end_effector
 
 
 class BasicOperationScene:
@@ -89,16 +91,20 @@ class BasicOperationScene:
             spec.delete(spec.body(f"{side}_hand_target"))
             if grippers:
                 spec.delete(spec.camera(f"{side}_wrist_camera"))
+                spec.delete(spec.geom(f"{side}_wrist_camera_lens"))
         spec.body("base_link").pos = (0, 0, 0.72)
         for geom in spec.geoms:
             if geom.contype or geom.conaffinity:
-                geom.group = 3 if geom.name != "floor" else 1
+                if geom.group != 0:
+                    geom.group = 3 if geom.name != "floor" else 1
                 geom.conaffinity |= 448
                 geom.condim = 4
         for mesh in spec.meshes:
             mesh.maxhullvert = 64
         eef_type = "gripper" if grippers else "wuji_hand2"
-        mounts = [prepare_end_effector(spec, eef_type, side) for side in SIDES]
+        mounts, assets = zip(
+            *(prepare_end_effector(spec, eef_type, side) for side in SIDES), strict=True
+        )
         self.ik = ArmKinematics(spec.compile())
         names = self.ik.joint_names
         home = self.ik.model.qpos0.copy()
@@ -110,14 +116,14 @@ class BasicOperationScene:
             home[self.ik.model.joint(f"{side}_elbow_joint").qposadr[0]] = 0.8
         self.ik_targets = np.tile(np.eye(4), (2, 1, 1))
         self.error = ""
-        for side, mount in zip(SIDES, mounts):
+        for side, mount, asset in zip(SIDES, mounts, assets, strict=True):
             quaternion = np.zeros(4)
             mujoco.mju_mat2Quat(quaternion, mount[:3, :3].ravel())
             attach_end_effector(
                 spec,
-                END_EFFECTOR_MODELS[eef_type][side],
-                f"{side}_wrist_pitch_link",
-                prefix=f"{side}/",
+                eef_type,
+                side,
+                asset,
                 keep_cameras=keep_cameras if grippers else False,
                 quaternion=quaternion,
                 position=mount[:3, 3],
@@ -298,6 +304,8 @@ class BasicOperationScene:
         self.collision = Collision(
             model, self.driven_v, model.opt.timestep, self_collision=False
         )
+        self.limited_position = np.empty_like(self.joint_position)
+        self.driven = np.ones(len(self.driven_v), dtype=bool)
         BasicOperationScene.reset(self)
         self.head_position = np.mean(
             [data.cam_xpos[model.camera(f"head_{side}_camera").id] for side in SIDES],
@@ -335,6 +343,7 @@ class BasicOperationScene:
         self.data.qpos[:] = self.home
         self.target[:] = self.home[self.controlled_q]
         self.ik.home[:] = self.target
+        self.ik.reset_history(self.target)
         self.ik.data.qpos[:] = self.target
         mujoco.mj_kinematics(self.ik.model, self.ik.data)
         for side, body in enumerate(self.ik.wrists):
@@ -361,6 +370,7 @@ class BasicOperationScene:
                 + self.data.qfrc_bias[self.controlled_v]
                 / self.model.actuator_gainprm[self.servo_a, 0]
             )
+        self.collision.reset(self.data)
 
     def control_arms(self, targets, valid):
         if not any(valid):
@@ -418,10 +428,10 @@ class BasicOperationScene:
                 hand.speed if self.grippers else 2,
             )
             offset = end
-        self.collision.constrain(
-            data, self.joint_velocity, self.joint_speed, self.joint_position
-        )
-        self.joint_position += self.joint_velocity * dt
+        self.limited_position[:] = self.joint_position + self.joint_velocity * dt
+        self.collision.filter_position(data, self.limited_position, self.driven)
+        self.joint_velocity[:] = (self.limited_position - self.joint_position) / dt
+        self.joint_position[:] = self.limited_position
         model.eq_data[self.motion_eq, 0] = (
             self.joint_position[:arm_count] - model.qpos0[self.controlled_q]
         )

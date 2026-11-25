@@ -1,47 +1,76 @@
+"""Generate a 32-second loop with three steady waist circles."""
+
 import numpy as np
-from studio_motion import smoothstep
+
+RAMP_SECONDS = 4.0
+CIRCLE_SECONDS = 8.0
+CIRCLE_COUNT = 3
+
+
+def _ease(u):
+    """Quintic blend with zero velocity and acceleration at both ends."""
+    return u**3 * (10.0 + u * (-15.0 + 6.0 * u))
+
+
+def _ease_integral(u):
+    """Integral of the quintic blend from zero to u."""
+    return u**4 * (2.5 + u * (-3.0 + u))
 
 
 def generate(robot, fps=100):
-    period = 8
-    duration = period * 3 + 8
-    t = np.arange(round(duration * fps) + 1) / fps
-    names = robot["joint_names"]
-    q = np.tile(np.asarray(robot["home"], dtype=float), (len(t), 1))
-    center = smoothstep(t / 4) * smoothstep((duration - t) / 4)
-    phase_time = np.clip(t - 4, 0, period * 3)
-    envelope = smoothstep(phase_time / 4) * smoothstep((period * 3 - phase_time) / 4)
-    phase = 2 * np.pi * phase_time / period
-    wave, orbit = envelope * np.sin(phase), envelope * np.cos(phase)
+    """Return joint references in model order and mark them as a loop."""
+    steady_seconds = CIRCLE_COUNT * CIRCLE_SECONDS
+    steady_end = RAMP_SECONDS + steady_seconds
+    duration = steady_end + RAMP_SECONDS
+    t = np.linspace(0.0, duration, round(duration * fps) + 1)
+    entry = np.clip(t / RAMP_SECONDS, 0.0, 1.0)
+    exit_progress = np.clip((t - steady_end) / RAMP_SECONDS, 0.0, 1.0)
+    envelope = _ease(entry) * _ease(1.0 - exit_progress)
 
-    def set_joint(name, value, offset):
-        q[:, names.index(name)] = center * value + offset
-
-    set_joint("waist_roll_joint", 0.14, 0.08 * orbit)
-    set_joint("waist_pitch_joint", 0.055, 0.065 * wave)
-    set_joint("waist_yaw_joint", 0.0, 0.025 * (wave - 0.3 * orbit))
-    for side, sign, lead, lag in (("right", -1, 1.0, 0.12), ("left", 1, 0.68, 0.34)):
-        set_joint(
-            f"{side}_shoulder_pitch_joint", -0.66, -lead * 0.09 * (wave - lag * orbit)
-        )
-        set_joint(
-            f"{side}_shoulder_roll_joint",
-            sign * 0.14,
-            -lead * 0.035 * (orbit + lag * wave),
-        )
-        set_joint(
-            f"{side}_elbow_joint", 0.37, -lead * 0.075 * (wave - (lag + 0.22) * orbit)
-        )
-
-    yaw = q[:, names.index("waist_yaw_joint")]
-    roll = q[:, names.index("waist_roll_joint")]
-    pitch = q[:, names.index("waist_pitch_joint")]
-    tilt = np.sin(yaw) * np.sin(roll)
-    forward = np.cos(yaw) * np.cos(pitch) - tilt * np.sin(pitch)
-    lateral = -np.sin(yaw) * np.cos(roll)
-    vertical = np.cos(yaw) * np.sin(pitch) + tilt * np.cos(pitch)
-    q[:, names.index("head_yaw_joint")] = np.arctan2(lateral, forward)
-    q[:, names.index("head_pitch_joint")] = -np.arctan2(
-        vertical, np.hypot(forward, lateral)
+    phase_seconds = (
+        RAMP_SECONDS * (_ease_integral(entry) - 0.5)
+        + np.clip(t - RAMP_SECONDS, 0.0, steady_seconds)
+        + RAMP_SECONDS * (exit_progress - _ease_integral(exit_progress))
     )
-    return {"joint_pos": q, "loop": True}
+    phase = (2.0 * np.pi / CIRCLE_SECONDS) * phase_seconds
+
+    indices = {name: i for i, name in enumerate(robot["joint_names"])}
+    home = np.asarray(robot["home"], dtype=float)
+    lower = np.asarray(robot["lower"], dtype=float)
+    upper = np.asarray(robot["upper"], dtype=float)
+    joint_pos = np.tile(home, (t.size, 1))
+
+    def set_offset(name, offset):
+        i = indices[f"{name}_joint"]
+        joint_pos[:, i] = home[i] + offset
+
+    def waist_amplitude(axis, preferred):
+        i = indices[f"waist_{axis}_joint"]
+        room = min(home[i] - lower[i], upper[i] - home[i])
+        return min(preferred, 0.75 * room)
+
+    roll = waist_amplitude("roll", 0.150) * envelope * np.sin(phase)
+    pitch = waist_amplitude("pitch", 0.145) * envelope * np.cos(phase)
+    yaw = waist_amplitude("yaw", 0.032) * envelope * np.sin(phase + 0.55)
+    set_offset("waist_roll", roll)
+    set_offset("waist_pitch", pitch)
+    set_offset("waist_yaw", yaw)
+
+    sin_yaw = np.sin(yaw)
+    cos_yaw = np.cos(yaw)
+    z_after_roll = np.sin(roll) * sin_yaw
+    forward_x = np.cos(pitch) * cos_yaw - np.sin(pitch) * z_after_roll
+    forward_y = -np.cos(roll) * sin_yaw
+    forward_z = np.sin(pitch) * cos_yaw + np.cos(pitch) * z_after_roll
+    set_offset("head_yaw", np.arctan2(forward_y, forward_x))
+    set_offset("head_pitch", -np.arctan2(forward_z, np.hypot(forward_x, forward_y)))
+
+    follow_roll = envelope * np.sin(phase - 0.24)
+    follow_pitch = envelope * np.cos(phase - 0.24)
+    for side, outward in (("right", -1.0), ("left", 1.0)):
+        shoulder_roll = outward * 0.10 * envelope - 0.025 * follow_roll
+        set_offset(f"{side}_shoulder_roll", shoulder_roll)
+        set_offset(f"{side}_shoulder_pitch", 0.045 * envelope - 0.035 * follow_pitch)
+        set_offset(f"{side}_elbow", 0.26 * envelope + outward * 0.025 * follow_roll)
+
+    return {"joint_pos": joint_pos, "loop": True}

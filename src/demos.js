@@ -20,7 +20,7 @@ export function loadDemo(scene, signal, progress = () => {}) {
     worker.onmessage = ({ data }) => {
       if (data.type === 'progress') progress(data);
       else if (data.type === 'error') finish(new Error(data.message));
-      else finish(null, data.recording);
+      else finish(null, { ...data.recording, visualModel: entry.model });
     };
     worker.postMessage({ url: new URL(`${import.meta.env.BASE_URL}${entry.file}`, location.href).href, scene });
   });

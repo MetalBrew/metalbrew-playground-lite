@@ -6,7 +6,7 @@ import { PhysicsClock } from '../physics-clock.js';
 const pythonSources = import.meta.glob('../python/**/*.py', { query: '?raw', import: 'default', eager: true });
 import { notebookResources } from './environment.js';
 import { loadPython } from '../python/runtime.js';
-import { applicationMetadata, targetForSite } from './model.js';
+import { applicationMetadata, defaultTargetSite, targetForSite } from './model.js';
 
 const downloads = new Downloads((file) => send('download', file));
 let generation = 0, sceneModules = [], token = 0, mj, py, qp, model, data, query, meta, buffers, globals, running = false;
@@ -67,7 +67,7 @@ function reset() {
   if (application) application.reset();
   else { mj.mj_resetData(model, data); meta.qadr.forEach((q, i) => { data.qpos[q] = meta.home[i]; }); }
   mj.mj_forward(model, data);
-  target = sitePose(data, meta.sites.right_hand_site ?? Object.values(meta.sites)[0]);
+  target = sitePose(data, defaultTargetSite(meta));
   snapshot();
 }
 function stepPhysics() {
