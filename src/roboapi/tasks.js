@@ -1,93 +1,127 @@
+import { intersectsRanges } from './geometry.js';
+
+export const positionTolerance = { x: .025, y: .025, z: .015 };
+export const poseToleranceDegrees = 30;
+export const conditionLimits = { depth: 4, nodes: 24, group: 6 };
+
 export const presets = [
-  { id: 'red-cube-area1', text: '把红色方块放进绿色区域 1。', english: 'Pick up the red cube and place it inside the green rectangle labeled Area 1. Release it there.', condition: { placed: ['red_cube', 'area1'] } },
-  { id: 'pink-toy-lift', text: '抓起粉色橡胶玩具并将它举离桌面。', english: 'Pick up the pink rubber toy and hold it above the table.', condition: { lifted: ['pink_toy', .07] } },
-  { id: 'red-cube-basket', text: '把红色方块放进蓝绿色篮筐。', english: 'Pick up the red cube and place it inside the teal basket. Release it there.', condition: { placed: ['red_cube', 'basket'] } },
+  { id: 'orange-robot-side', text: '把橙色机器人翻到侧面，让它侧躺在桌上。', english: 'Tip the orange robot toy over so it is lying on its side on the table. Release it there.',
+    condition: () => ({ at: ['orange_robot', { pose: 'on_side', support: 'table', state: 'settled' }] }) },
+  { id: 'pink-toy-cross', text: '把粉色玩具放到蓝色十字上。', english: 'Pick up the pink rubber toy and place it on the blue cross labeled Position 3. Release it there.',
+    condition(scene) {
+      const { center, markerRadius } = scene.zones.position3;
+      const span = [-markerRadius, markerRadius];
+      return { at: ['pink_toy', { origin: [...center, scene.surface], offset: { x: span, y: span }, support: 'table', state: 'settled' }] };
+    } },
+  { id: 'red-cube-beside-green', text: '把红色方块摆到绿色方块旁边。', english: 'Pick up the red cube and set it down next to the green cube. Release it on the table.',
+    condition(scene) {
+      const { span } = scene.objects.find(({ name }) => name === 'green_cube');
+      const [width, depth] = span;
+      const x = width / 2, y = depth / 2;
+      const reach = .06;
+      return { all: [
+        { at: ['green_cube', { support: 'table', state: 'settled' }] },
+        { at: ['red_cube', { support: 'table', state: 'settled' }] },
+        { any: [
+          { x: [x, x + reach], y: [-y - reach, y + reach] },
+          { x: [-x - reach, -x], y: [-y - reach, y + reach] },
+          { x: [-x - reach, x + reach], y: [y, y + reach] },
+          { x: [-x - reach, x + reach], y: [-y - reach, -y] },
+        ].map((offset) => ({ at: ['red_cube', { origin: '$green_cube', offset }] })) },
+      ] };
+    } },
 ];
 
-function isPlaced(sample, index, zone, height) {
-  const point = sample.objects[index];
-  if (!point || !sample.settled?.[index] || sample.held?.[index] || Math.abs(point[2] - height) > .016) return false;
-  const x = Math.abs(point[0] - zone.center[0]), y = Math.abs(point[1] - zone.center[1]);
-  const footprint = sample.footprints[index];
-  if (zone.half) return x + footprint[0] <= zone.half[0] && y + footprint[1] <= zone.half[1];
-  return Math.hypot(x, y) <= zone.radius;
-}
+const axisLabels = Object.keys(positionTolerance);
+const poseTolerance = poseToleranceDegrees * Math.PI / 180;
+const verticalAlignment = Math.cos(poseTolerance), horizontalAlignment = Math.sin(poseTolerance);
+const poses = {
+  upright: (up) => up >= verticalAlignment,
+  on_side: (up) => Math.abs(up) <= horizontalAlignment,
+  upside_down: (up) => up <= -verticalAlignment,
+};
+const fields = new Set(['origin', 'offset', 'pose', 'support', 'state']);
+const groups = new Set(['all', 'any', 'sequence']);
+const describe = (op, args) => `${op}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`;
+const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-const axisLabels = ['x', 'y', 'z'];
-const livePosition = (sample, index) => index === null ? sample.basket?.center : sample.objects[index];
-const isHeld = (sample, index) => index === null ? sample.basket?.held : sample.held?.[index];
-const isSettled = (sample, index) => index === null ? sample.basket?.settled : sample.settled?.[index];
-
-export function compileCondition(rule, config, initial) {
+export function compileCondition(rule, initial) {
+  const ids = new Set(Object.keys(initial.entities));
+  const supports = new Set(['table', ...ids]);
+  const invalid = () => { throw new Error('完成判定条件不受支持或引用了未知物体／支撑面'); };
   let nodes = 0;
-  const invalid = () => { throw new Error('完成判定条件不受支持或引用了未知物体／区域'); };
-  const objectIndex = (id) => id === 'basket' ? null : config.objects.findIndex(({ name }) => name === id);
-  const compile = (node, depth = 0) => {
-    if (++nodes > 24 || depth > 4 || !node || typeof node !== 'object' || Array.isArray(node) || Object.keys(node).length !== 1) return invalid();
+
+  function anchorFor(origin, subject) {
+    if (Array.isArray(origin) && origin.length === 3 && origin.every(Number.isFinite)) return () => origin;
+    if (typeof origin === 'string' && origin.startsWith('$')) {
+      const id = origin.slice(1);
+      if (ids.has(id) && id !== subject) return (sample) => sample.entities[id]?.position;
+    }
+    if (isRecord(origin) && Object.keys(origin).length === 1 && ids.has(origin.initial)) {
+      const { position } = initial.entities[origin.initial];
+      return () => position;
+    }
+    return invalid();
+  }
+
+  function spatialRanges(offset) {
+    if (!isRecord(offset) || !Object.keys(offset).length) return invalid();
+    return Object.entries(offset).map(([axis, range]) => {
+      if (!axisLabels.includes(axis) || !Array.isArray(range) || range.length !== 2) return invalid();
+      const [min, max] = range;
+      if (min === null && max === null || !range.every((bound) => bound === null || Number.isFinite(bound)) ||
+          min !== null && max !== null && min > max) return invalid();
+      const width = 2 * positionTolerance[axis];
+      if (min === null || max === null || max - min >= width) return [axis, range];
+      let lower = min + (max - min - width) / 2;
+      if (min >= 0 && max > 0) lower = Math.max(0, lower);
+      if (max <= 0 && min < 0) lower = Math.min(-width, lower);
+      return [axis, [lower, lower + width].map((bound) => Number(bound.toFixed(6)))];
+    });
+  }
+
+  function compile(node, depth = 0) {
+    if (++nodes > conditionLimits.nodes || depth > conditionLimits.depth || !isRecord(node) || Object.keys(node).length !== 1) return invalid();
     const [[op, args]] = Object.entries(node);
     if (!Array.isArray(args)) return invalid();
-    if (op === 'all' || op === 'any' || op === 'sequence') {
-      if (args.length < 2 || args.length > 6) return invalid();
+    if (groups.has(op)) {
+      if (args.length < 2 || args.length > conditionLimits.group) return invalid();
       const children = args.map((child) => compile(child, depth + 1));
       let next = 0;
       return {
         update(sample) {
-          if (op !== 'sequence') {
-            const matches = children.map((child) => child.update(sample));
-            return op === 'all' ? matches.every(Boolean) : matches.some(Boolean);
+          if (op === 'sequence') {
+            if (next < children.length && children[next].update(sample)) next++;
+            return next === children.length;
           }
-          if (next < children.length && children[next].update(sample)) next++;
-          return next === children.length;
+          const matches = children.map((child) => child.update(sample));
+          return op === 'all' ? matches.every(Boolean) : matches.some(Boolean);
         },
         code: `${op}(\n${children.map(({ code }) => code.replace(/^/gm, '  ')).join(',\n')}\n)`,
       };
     }
-    const [object, value] = args, index = objectIndex(object);
-    if (index === -1 || args.length !== 2) return invalid();
-    const code = `${op}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`;
-    if (op === 'placed' && index !== null && typeof value === 'string' && Object.hasOwn(config.zones, value)) {
-      if (value === 'basket') return { code, update(sample) {
-        return sample.basket?.upright && sample.basket.settled && sample.inBasket[index] && sample.settled[index] && !sample.held[index];
-      } };
-      return { code, update(sample) {
-        return isPlaced(sample, index, config.zones[value], config.surface);
-      } };
-    }
-    if (op === 'at') {
-      if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some((key) => !['origin', 'offset', 'state'].includes(key))) return invalid();
-      const { origin, offset, state } = value;
-      if (!['settled', 'held', 'any'].includes(state) || !offset || typeof offset !== 'object' || Array.isArray(offset)) return invalid();
-      const fields = Object.entries(offset);
-      if (!fields.length || fields.some(([axis, bounds]) => !axisLabels.includes(axis) || !Array.isArray(bounds) || bounds.length !== 2 || !bounds.every(Number.isFinite) || bounds[0] >= bounds[1])) return invalid();
-      const ranges = fields.map(([axis, [min, max]]) => [axisLabels.indexOf(axis), min, max]);
-      let anchor;
-      if (Array.isArray(origin) && origin.length === 3 && origin.every(Number.isFinite)) anchor = () => origin;
-      else if (typeof origin === 'string' && origin.startsWith('$')) {
-        const target = objectIndex(origin.slice(1));
-        if (target === -1 || target === index) return invalid();
-        anchor = (sample) => livePosition(sample, target);
-      } else return invalid();
-      return { code, update(sample) {
-        const point = livePosition(sample, index), target = anchor(sample);
-        if (!point || !target) return false;
-        if (state === 'settled' && (!isSettled(sample, index) || isHeld(sample, index))) return false;
-        if (state === 'held' && !isHeld(sample, index)) return false;
-        return ranges.every(([axis, min, max]) => {
-          const delta = point[axis] - target[axis];
-          return delta >= min && delta <= max;
-        });
-      } };
-    }
-    if (!['lifted', 'moved'].includes(op) || !Number.isFinite(value) || value < .01 || value > .3 || !initial) return invalid();
-    const start = livePosition(initial, index);
-    if (!start) return invalid();
-    const [x, y, z] = start;
+    const [id, value] = args;
+    if (op !== 'at' || args.length !== 2 || !ids.has(id) || !isRecord(value) || Object.keys(value).some((key) => !fields.has(key))) return invalid();
+    const { origin, offset, pose, support, state = 'any' } = value;
+    if (!['settled', 'held', 'any'].includes(state) || support !== undefined && (!supports.has(support) || support === id) ||
+        pose !== undefined && (typeof pose !== 'string' || !Object.hasOwn(poses, pose)) ||
+        (origin === undefined) !== (offset === undefined)) return invalid();
+    if (!offset && !pose && !support && state === 'any') return invalid();
+    const anchor = origin === undefined ? null : anchorFor(origin, id);
+    const normalizedOffset = anchor && spatialRanges(offset);
+    const ranges = normalizedOffset && normalizedOffset.map(([axis, [min, max]]) => [axisLabels.indexOf(axis), min, max]);
+    const code = describe(op, [id, ranges ? { ...value, offset: Object.fromEntries(normalizedOffset) } : value]);
     return { code, update(sample) {
-      const point = livePosition(sample, index);
-      if (!point) return false;
-      if (op === 'lifted') return !!isHeld(sample, index) && point[2] - z >= value;
-      return !!isSettled(sample, index) && !isHeld(sample, index) && Math.hypot(point[0] - x, point[1] - y) >= value;
+      const object = sample.entities[id];
+      if (!object) return false;
+      if (state === 'settled' && (!object.settled || object.held) || state === 'held' && !object.held) return false;
+      if (support !== undefined && !object.support.includes(support)) return false;
+      if (pose !== undefined && !poses[pose](object.rotation[8])) return false;
+      if (!ranges) return true;
+      const point = anchor(sample);
+      return !!point && intersectsRanges(object.bounds, point, ranges);
     } };
-  };
+  }
+
   return compile(rule);
 }

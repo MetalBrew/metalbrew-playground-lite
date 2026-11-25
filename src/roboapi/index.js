@@ -28,7 +28,7 @@ const guardTime = roboTaskTimeout / 60_000;
 const statusBadges = { success: '成功', stopped: '已停止', interrupted: '中断', error: '失败', limit: '达上限' };
 const tooltip = {
   translate: 'Robo API仅支持英文输入，启用本功能后将使用你提供的 LLM API 为你翻译提示词。',
-  judge: '建议目标自带完成判定条件。自定义目标可使用你提供的 LLM API 生成判定条件。',
+  judge: '已配置 LLM 时根据当前场景生成完成判定。未配置时，建议目标使用自带的判定条件。',
 };
 const toggle = (name, label) => toggleField(name, label, { icon: glyph(Info, 16) });
 const page = (name, html) => {
@@ -39,7 +39,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
   const wrist = (metadata.render_bodies?.[metadata.wrists[1]] ?? metadata.wrists[1]) * 7;
   const replayCamera = { position: [0, 0, 0], quaternion: [0, 0, 0, 1] };
   const config = metadata.roboapi, allowed = new Set([...metadata.objects, config.basketBody]);
-  const simulation = createRoboSimulation({ send, renderer: stage.renderer, visual });
+  const simulation = createRoboSimulation({ send, renderer: stage.renderer, visual, config });
   const forceInput = createForceInput(stage, () => visual, (value) => send('inputs', { inputs: [{ type: 'drag', value }] }), {
     allows: (body) => allowed.has(body.userData.mujoco_body), planar: true,
   });
@@ -66,7 +66,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
     const hasLLM = !!configuredLLM();
     const canJudge = hasLLM || !!draft.preset;
     translate.disabled = !hasLLM || !!draft.preset;
-    translate.closest('label').dataset.featureTooltip = draft.preset ? '建议目标使用实际测试过的英文指令。' : tooltip.translate;
+    translate.closest('label').dataset.featureTooltip = draft.preset ? '建议目标使用预设英文指令。' : tooltip.translate;
     judge.disabled = !canJudge;
     if (!hasLLM || !hadLLM) translate.checked = hasLLM;
     if (!canJudge || !hadJudge) judge.checked = canJudge;
@@ -222,7 +222,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
       if (wantsTranslation || wantsJudge) {
         try {
           signal.throwIfAborted();
-          if (preset) condition = compileCondition(preset.condition, config, initial);
+          if (preset && !llm) condition = compileCondition(preset.condition(config), initial);
           else {
             const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(30_000)]);
             const prepared = await prepareInstruction(llm, { text, translate: wantsTranslation, judge: wantsJudge, scene: config, initial }, requestSignal);

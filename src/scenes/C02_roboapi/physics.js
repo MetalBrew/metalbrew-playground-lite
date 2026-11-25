@@ -4,16 +4,35 @@ import { createRoboCoordinates } from '../../roboapi/coordinates.js';
 const side = 1, interval = 1 / 30, settleLimit = .35, settleDistance = .0025, settleRotation = Math.cos(Math.PI / 120);
 
 export function initialize(runtime) {
-  const ids = runtime.meta.objects;
+  const { model, meta } = runtime, ids = meta.objects;
   const mj = self.mj;
-  const isGripper = (i) => /^right\/.*_finger_collision$/.test(mj.mj_id2name(runtime.model, 5, i) || '');
-  const fingers = new Set(Array.from({ length: runtime.model.ngeom }, (_, i) => i).filter(isGripper));
-  const basket = runtime.meta.roboapi.basketBody;
-  const basketFloor = mj.mj_name2id(runtime.model, 5, 'objects/basket_floor');
-  const drag = createMuJoCoDrag(mj, runtime.model, runtime.data, { planar: true });
-  const actuator = runtime.meta.hand_a[side][0];
-  const range = runtime.model.actuator_ctrlrange.subarray(2 * actuator, 2 * actuator + 2);
-  runtime.robo = { run: null, result: null, ids, basket, basketFloor, fingers, drag, dragOutput: new mj.DoubleBuffer(runtime.model.nv), coordinates: createRoboCoordinates(runtime.meta.roboapi.calibration, range) };
+  const isGripper = (i) => /^right\/.*_finger_collision$/.test(mj.mj_id2name(model, 5, i) || '');
+  const fingers = new Set(Array.from({ length: model.ngeom }, (_, i) => i).filter(isGripper));
+  const basket = meta.roboapi.basketBody;
+  const basketFloor = mj.mj_name2id(model, 5, 'objects/basket_floor');
+  const tabletop = mj.mj_name2id(model, 5, 'objects/tabletop');
+  const objects = new Map(ids.map((body, index) => {
+    const start = model.body_geomadr[body], count = model.body_geomnum[body];
+    const geom = Array.from({ length: count }, (_, i) => start + i).find((i) => model.geom_contype[i]);
+    if (geom === undefined) throw new Error('RoboAPI 物体缺少碰撞几何');
+    const [x, y, z, hx, hy, hz] = model.geom_aabb.subarray(6 * geom, 6 * geom + 6);
+    return [body, { id: meta.roboapi.objects[index].name, geom, center: [x, y, z], half: [hx, hy, hz] }];
+  }));
+  const supports = Array.from(model.geom_bodyid, (body) => objects.get(body)?.id);
+  supports[tabletop] = 'table';
+  supports[basketFloor] = 'basket';
+  const { outerRadius, height } = meta.roboapi.zones.basket;
+  const floorZ = model.geom_pos[3 * basketFloor + 2] + model.geom_size[3 * basketFloor + 1];
+  objects.set(basket, { id: 'basket', center: [0, 0, height / 2], half: [outerRadius, outerRadius, height / 2], originZ: floorZ });
+  const drag = createMuJoCoDrag(mj, model, runtime.data, { planar: true });
+  const actuator = meta.hand_a[side][0];
+  const range = model.actuator_ctrlrange.subarray(2 * actuator, 2 * actuator + 2);
+  runtime.robo = { run: null, result: null, ids, basket, objects, supports, fingers, drag,
+    dragOutput: new mj.DoubleBuffer(model.nv), coordinates: createRoboCoordinates(meta.roboapi.calibration, range) };
+}
+
+function worldBounds(position, rotation, center, half) {
+  return { center: [0, 1, 2].map((axis) => position[axis] + center.reduce((offset, value, i) => offset + value * rotation[axis * 3 + i], 0)), half, rotation };
 }
 
 function wrist(runtime, arm = side) {
@@ -120,43 +139,40 @@ export function control(runtime) {
 }
 
 export function snapshot(runtime) {
-  const { data, meta, robo } = runtime;
+  const { data, model, meta, robo } = runtime;
   const feedback = wrist(runtime);
   const state = robo.coordinates.fromWrist(feedback.position, feedback.quaternion, data.qpos[meta.hand_q[side][0]]);
-  const objects = robo.ids.map((body) => Array.from(data.xpos.slice(body * 3, body * 3 + 3)));
-  const held = robo.ids.map(() => false), contacts = data.contact;
-  const inBasket = robo.ids.map(() => false);
-  let basketHeld = false;
+  const entities = Object.fromEntries(Array.from(robo.objects, ([body, { id, geom, center, half, originZ }]) => {
+    const origin = data.xpos.subarray(body * 3, body * 3 + 3);
+    const rotation = Array.from(data.xmat.subarray(body * 9, body * 9 + 9));
+    const position = Array.from(origin, (value, axis) => value + (originZ ?? 0) * rotation[axis * 3 + 2]);
+    const bounds = geom === undefined ? worldBounds(origin, rotation, center, half) :
+      worldBounds(data.geom_xpos.subarray(geom * 3, geom * 3 + 3), Array.from(data.geom_xmat.subarray(geom * 9, geom * 9 + 9)), center, half);
+    const adr = model.body_dofadr[body];
+    const settled = Math.hypot(...data.qvel.subarray(adr, adr + 3)) < .012 && Math.hypot(...data.qvel.subarray(adr + 3, adr + 6)) < .5;
+    return [id, { position, rotation, bounds, support: [], held: false, settled }];
+  }));
+  const contacts = data.contact;
   try {
     for (let i = 0; i < data.ncon; i++) {
       const contact = contacts.get(i);
       try {
-        if (contact.geom1 < 0 || contact.geom2 < 0 || contact.dist > .002) continue;
-        const floorSide = contact.geom1 === robo.basketFloor ? 1 : contact.geom2 === robo.basketFloor ? -1 : 0;
-        if (floorSide && contact.efc_address >= 0 && floorSide * contact.frame[2] > .95) {
-          const supported = floorSide === 1 ? contact.geom2 : contact.geom1;
-          const index = robo.ids.indexOf(runtime.model.geom_bodyid[supported]);
-          if (index >= 0) inBasket[index] = true;
+        const { geom1, geom2 } = contact;
+        if (geom1 < 0 || geom2 < 0 || contact.dist > .002) continue;
+        const first = robo.objects.get(model.geom_bodyid[geom1])?.id;
+        const second = robo.objects.get(model.geom_bodyid[geom2])?.id;
+        if (!first && !second) continue;
+        if (first && robo.fingers.has(geom2)) entities[first].held = true;
+        if (second && robo.fingers.has(geom1)) entities[second].held = true;
+        const upward = contact.frame[2];
+        if (contact.efc_address < 0 || Math.abs(upward) <= .95) continue;
+        const ascending = upward > 0;
+        const support = robo.supports[ascending ? geom1 : geom2], supported = ascending ? second : first;
+        if (support && supported && support !== supported && !entities[supported].support.includes(support)) {
+          entities[supported].support.push(support);
         }
-        const other = robo.fingers.has(contact.geom1) ? contact.geom2 : robo.fingers.has(contact.geom2) ? contact.geom1 : -1;
-        if (other < 0) continue;
-        const body = runtime.model.geom_bodyid[other], index = robo.ids.indexOf(body);
-        if (index >= 0) held[index] = true;
-        else if (body === robo.basket) basketHeld = true;
       } finally { contact.delete(); }
     }
   } finally { contacts.delete(); }
-  const isSettled = (body) => {
-    const adr = runtime.model.body_dofadr[body];
-    return Math.hypot(...data.qvel.slice(adr, adr + 3)) < .012 && Math.hypot(...data.qvel.slice(adr + 3, adr + 6)) < .5;
-  };
-  const settled = robo.ids.map(isSettled);
-  const footprints = robo.ids.map((body, i) => {
-    const span = meta.roboapi?.objects[i]?.span ?? [.04, .04, .04];
-    const rot = data.xmat.slice(body * 9, body * 9 + 6);
-    return [0, 1].map((row) => span.reduce((sum, size, column) => sum + .5 * size * Math.abs(rot[row * 3 + column]), 0));
-  });
-  const body = robo.basket;
-  const basket = { center: [0, 1, 2].map((axis) => data.xpos[body * 3 + axis] + .006 * data.xmat[body * 9 + axis * 3 + 2]), upright: data.xmat[body * 9 + 8] > .98, held: basketHeld, settled: isSettled(body) };
-  return { roboapi: { ...feedback, state, basket, objects, held, settled, inBasket, footprints, result: robo.result, block: robo.run?.id, steps: robo.run?.index ?? 0 } };
+  return { roboapi: { ...feedback, state, entities, result: robo.result, block: robo.run?.id, steps: robo.run?.index ?? 0 } };
 }

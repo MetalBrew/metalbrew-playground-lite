@@ -31,6 +31,9 @@ from playground_lite.scenarios.application_scenarios.parcel_sorting.conveyor imp
     TURNTABLE_RADIUS,
     path_pose,
 )
+from playground_lite.scenarios.application_scenarios.plug_insertion.scene import (
+    PlugInsertionScene,
+)
 from playground_lite.scenarios.application_scenarios.popcorn_scooping.scene import (
     PopcornScene,
 )
@@ -714,6 +717,8 @@ def export_runtime(scene, name):
             )
         },
     }
+    if scene.servo_velocity_feedforward != 1:
+        meta["servo_velocity_feedforward"] = scene.servo_velocity_feedforward
     if name == "C02_roboapi":
         meta["roboapi"] = scene.roboapi
     if name == "A03_parcel":
@@ -793,6 +798,8 @@ def export_runtime(scene, name):
             body_geoms=model.geom_bodyid,
             layouts=layouts,
         )
+    if name == "A08_plug_insertion":
+        meta["plug_insertion"] = scene.insertion_metadata()
     if name == "A07_shipping_label":
         meta["shipping"] = scene.shipping_metadata()
     if name == "A05_engraving":
@@ -826,6 +833,11 @@ def export_runtime(scene, name):
         result["camera"] = {
             "position": [1.26, 1.72, 1.16],
             "target": [0.40, 0.88, 0.02],
+        }
+    if name == "A08_plug_insertion":
+        result["camera"] = {
+            "position": [1.14, 1.63, 1.01],
+            "target": [0.37, 0.83, 0.01],
         }
     return result
 
@@ -879,6 +891,7 @@ def main():
         "A05_engraving": EngravingScene,
         "A06_tangram": lambda: TangramScene(seed=7),
         "A07_shipping_label": ShippingLabelScene,
+        "A08_plug_insertion": PlugInsertionScene,
     }
     previews = {
         "shared_dual_arm": dual_arm_lv1.MODEL_XML,

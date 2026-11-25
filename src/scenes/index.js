@@ -6,11 +6,12 @@ const position = applicationEnvironment('shared_position', plotting);
 export const scenarios = [
   { id: 'A01_basic', title: '基本双手桌面操作', endEffectors: { gripper: 'A01_basic', hand: 'A01_basic_hand' } },
   { id: 'A02_visual_servo', title: '自动视觉伺服', teleop: false, preview: 'A02_visual_servo', notebook: applicationEnvironment('A02_visual_servo', ['numpy', 'pillow']) },
-  { id: 'A03_parcel', title: '快递分拣' },
+  { id: 'A03_parcel', title: '快递分拣', limitedTorqueServo: true },
   { id: 'A04_popcorn', title: '爆米花铲取', engines: ['MuJoCo', 'Jolt'] },
   { id: 'A05_engraving', title: '曲面文字雕刻', teleop: false, preview: 'A05_engraving', notebook: applicationEnvironment('A05_engraving', plotting) },
   { id: 'A06_tangram', title: '五形拼板' },
   { id: 'A07_shipping_label', title: '制作快递标签' },
+  { id: 'A08_plug_insertion', title: '插座插接', limitedTorqueServo: true },
 ];
 export const catalog = [
   { letter: 'A', title: '应用场景', items: scenarios },

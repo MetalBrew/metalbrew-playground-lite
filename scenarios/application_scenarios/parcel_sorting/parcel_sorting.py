@@ -302,6 +302,7 @@ class ParcelScene(BasicOperationScene):
             environment=conveyor_spec(self.dimensions, self.masses, self.soft),
             object_names=[f"parcel_{i:02}" for i in np.flatnonzero(~self.soft)],
         )
+        self.tune_position_servos()
         self.model.opt.solver = mujoco.mjtSolver.mjSOL_NEWTON
         self.model.geom_solref[self.model.geom_contype >= 128] = (0.006, 1)
         self.model.geom_solimp[self.model.geom_contype >= 128] = (

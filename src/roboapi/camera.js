@@ -3,7 +3,7 @@ import { wristCamera } from './coordinates.js';
 
 const worldBasis = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 
-export function createRoboCamera(renderer, width = 640, height = 360) {
+export function createRoboCamera(renderer, wristReference, width = 640, height = 360) {
   const cube = new THREE.WebGLCubeRenderTarget(384);
   const cubeCamera = new THREE.CubeCamera(.006, 4, cube);
   const target = new THREE.WebGLRenderTarget(width, height);
@@ -37,7 +37,7 @@ export function createRoboCamera(renderer, width = 640, height = 360) {
   const frame = ctx.createImageData(width, height);
   const rotation = new THREE.Matrix4();
   function render(scene, observation, profile = {}) {
-    const { position, orientation } = wristCamera(observation.position, observation.quaternion, profile);
+    const { position, orientation } = wristCamera(observation.position, observation.quaternion, wristReference, profile);
     cubeCamera.position.copy(position).applyQuaternion(worldBasis);
     shader.uniforms.cameraWorld.value.setFromMatrix4(rotation.makeRotationFromQuaternion(orientation.premultiply(worldBasis)));
     shader.uniforms.angle.value = (profile.fov ?? 139) * Math.PI / 360;

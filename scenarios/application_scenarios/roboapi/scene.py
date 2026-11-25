@@ -71,6 +71,7 @@ def roboapi_scene():
         "sizeXY": (2 * table.size[:2]).tolist(),
     }
     config["basketBody"] = scene.model.body("objects/basket").id
+    config["wristCamera"] = {"hiddenBodies": ["right/dm_right_gripper_base"]}
     scene.roboapi = config
     return scene
 
@@ -85,29 +86,33 @@ def set_home(scene):
         and model.jnt_type[j] == mujoco.mjtJoint.mjJNT_HINGE
     ]
     indices = model.jnt_qposadr[joint_ids]
-    initial = data.qpos[indices].copy()
-    position = np.array([0.334, -0.177, 1.166])
-    orientation = np.array([[0, 0, -1], [0, -1, 0], [-1, 0, 0]])
+    bounds = tuple(model.jnt_range[joint_ids].T)
 
-    def residual(angles):
-        data.qpos[indices] = angles
-        mujoco.mj_kinematics(model, data)
-        rotation = data.xmat[wrist].reshape(3, 3)
-        return np.concatenate(
-            (
-                10 * (data.xpos[wrist] - position),
-                Rotation.from_matrix(rotation @ orientation.T).as_rotvec(),
-                0.001 * (angles - initial),
+    def solve(position, orientation, initial):
+        def residual(angles):
+            data.qpos[indices] = angles
+            mujoco.mj_kinematics(model, data)
+            rotation = data.xmat[wrist].reshape(3, 3)
+            return np.concatenate(
+                (
+                    10 * (data.xpos[wrist] - position),
+                    Rotation.from_matrix(rotation @ orientation.T).as_rotvec(),
+                    0.001 * (angles - initial),
+                )
             )
-        )
 
-    result = least_squares(
-        residual, initial, bounds=tuple(model.jnt_range[joint_ids].T), max_nfev=600
+        result = least_squares(residual, initial, bounds=bounds, max_nfev=600)
+        if np.linalg.norm(result.fun[:6]) > 0.005:
+            raise RuntimeError("RoboAPI 初始位姿不可达")
+        data.qpos[indices] = result.x
+        mujoco.mj_kinematics(model, data)
+        return result.x
+
+    reference = solve(
+        np.array([0.334, -0.177, 1.166]),
+        np.array([[0, 0, -1], [0, -1, 0], [-1, 0, 0]]),
+        data.qpos[indices].copy(),
     )
-    if np.linalg.norm(result.fun[:6]) > 0.005:
-        raise RuntimeError("RoboAPI 初始位姿不可达")
-    scene.home[indices] = result.x
-    scene.reset()
     pads = [
         i
         for i in range(model.ngeom)
@@ -116,11 +121,29 @@ def set_home(scene):
     ]
     if len(pads) != 2:
         raise RuntimeError("无法从右夹爪的两块指尖确定开合中心")
-    rotation = data.xmat[wrist].reshape(3, 3)
-    midpoint = data.geom_xpos[pads].mean(axis=0)
-    lateral = float((midpoint - data.xpos[wrist]) @ rotation[:, 1])
-    offset = np.array([0, lateral, 0])
+    position = data.xpos[wrist].copy()
+    rotation = data.xmat[wrist].reshape(3, 3).copy()
+    midpoint = rotation.T @ (data.geom_xpos[pads].mean(axis=0) - position)
+    offset = np.array([0, midpoint[1], 0])
+    reference_quat = [1, 0, 0, 0]
+    flip = Rotation.from_quat(reference_quat).as_matrix()
+    reference_pos = midpoint - flip @ midpoint
+    roll, yaw, pitch = (
+        joint_ids.index(model.joint(f"right_wrist_{axis}_joint").id)
+        for axis in ("roll", "yaw", "pitch")
+    )
+    reference[roll] = reference[roll] % (2 * np.pi) - np.pi
+    reference[[yaw, pitch]] *= -1
+    seed = np.clip(reference, *bounds)
+    scene.home[indices] = solve(
+        position + rotation @ reference_pos, rotation @ flip, seed
+    )
+    scene.reset()
     scene.roboapi["calibration"] = {
-        "flangeInWrist": offset.tolist(),
-        "flangeHome": (data.xpos[wrist] + rotation @ offset).tolist(),
+        "flangeInReferenceWrist": offset.tolist(),
+        "flangeHome": (position + rotation @ offset).tolist(),
+        "wristReference": {
+            "position": reference_pos.tolist(),
+            "quaternion": reference_quat,
+        },
     }

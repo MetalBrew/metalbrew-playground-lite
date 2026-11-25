@@ -2,13 +2,19 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 
 const taskFromWorld = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -Math.PI / 2);
 const worldFromTask = taskFromWorld.clone().invert();
-const wristFromFlange = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 0)));
-const flangeFromWrist = wristFromFlange.clone().invert();
+const referenceFromFlange = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 0)));
 const modelHome = new Vector3(-.13, -.46, .49);
 const clampOpen = (value) => Math.max(0, Math.min(1, value));
 
-export function createRoboCoordinates({ flangeInWrist, flangeHome }, [open, closed]) {
-  const offset = new Vector3(...flangeInWrist), home = new Vector3(...flangeHome);
+function referencePose({ position, quaternion }) {
+  return { position: new Vector3(...position), quaternion: new Quaternion(...quaternion) };
+}
+
+export function createRoboCoordinates({ flangeInReferenceWrist, flangeHome, wristReference }, [open, closed]) {
+  const reference = referencePose(wristReference);
+  const offset = new Vector3(...flangeInReferenceWrist).applyQuaternion(reference.quaternion).add(reference.position);
+  const wristFromFlange = reference.quaternion.multiply(referenceFromFlange);
+  const flangeFromWrist = wristFromFlange.clone().invert(), home = new Vector3(...flangeHome);
   const travel = closed - open;
   return {
     fromWrist(position, quaternion, close) {
@@ -27,9 +33,11 @@ export function createRoboCoordinates({ flangeInWrist, flangeHome }, [open, clos
   };
 }
 
-export function wristCamera(position, quaternion, { tilt = -24, offset = [.051, -.023, -.068] } = {}) {
-  const q = new Quaternion(...quaternion);
+export function wristCamera(position, quaternion, wristReference, { tilt = -24, offset = [.051, -.023, -.068] } = {}) {
+  const reference = referencePose(wristReference), wrist = new Quaternion(...quaternion);
+  const origin = reference.position.applyQuaternion(wrist).add(new Vector3(...position));
+  const q = wrist.multiply(reference.quaternion);
   const angle = tilt * Math.PI / 180, s = Math.sin(angle), c = Math.cos(angle);
   const orientation = q.clone().multiply(new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(-s, 0, -c), new Vector3(-c, 0, s))));
-  return { position: new Vector3(...offset).applyQuaternion(q).add(new Vector3(...position)), orientation };
+  return { position: new Vector3(...offset).applyQuaternion(q).add(origin), orientation };
 }

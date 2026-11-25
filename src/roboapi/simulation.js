@@ -2,8 +2,9 @@ import { createObservationScene, createRoboCamera } from './camera.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function createRoboSimulation({ send, renderer, visual }) {
-  const observationScene = createObservationScene(), camera = createRoboCamera(renderer);
+export function createRoboSimulation({ send, renderer, visual, config }) {
+  const observationScene = createObservationScene(), camera = createRoboCamera(renderer, config.calibration.wristReference);
+  const { hiddenBodies } = config.wristCamera;
   const pending = new Map(), failure = new AbortController();
   let serial = 0, disposed = false, playback, stopping;
   function reject(error) {
@@ -28,8 +29,10 @@ export function createRoboSimulation({ send, renderer, visual }) {
   function preview(sample, profile) {
     const parent = visual.scene.parent;
     observationScene.add(visual.scene);
+    visual.setBodyVisibility(hiddenBodies, false);
     try { camera.render(observationScene, sample, profile); }
     finally {
+      visual.setBodyVisibility(hiddenBodies, true);
       if (parent) parent.add(visual.scene);
       else visual.scene.removeFromParent();
     }

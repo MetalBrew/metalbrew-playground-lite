@@ -464,11 +464,12 @@ function applyServos(runtime, reset = false) {
   const { servo, model, data, meta, position } = runtime;
   if (!servo) return;
   const alpha = meta.dt / (.025 + meta.dt);
+  const feedforward = meta.servo_velocity_feedforward ?? 1;
   meta.servo_a.forEach((a, i) => {
     if (reset) servo.velocity[i] = 0;
     else servo.velocity[i] += alpha * ((position[i] - servo.position[i]) / meta.dt - servo.velocity[i]);
     servo.position[i] = position[i];
-    data.ctrl[a] = position[i] + (data.qfrc_bias[meta.driven_v[i]] - model.actuator_biasprm[a * 10 + 2] * servo.velocity[i]) / model.actuator_gainprm[a * 10];
+    data.ctrl[a] = position[i] + (data.qfrc_bias[meta.driven_v[i]] - model.actuator_biasprm[a * 10 + 2] * servo.velocity[i] * feedforward) / model.actuator_gainprm[a * 10];
   });
 }
 

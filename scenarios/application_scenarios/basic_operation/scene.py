@@ -238,6 +238,7 @@ class BasicOperationScene:
             dtype=int,
         )
         self.servo_velocity = np.zeros(len(self.servo_a))
+        self.servo_velocity_feedforward = 1.0
         self.arm_speed = np.array(
             [
                 (1.0 if grippers else 0.35)
@@ -372,6 +373,18 @@ class BasicOperationScene:
             )
         self.collision.reset(self.data)
 
+    def tune_position_servos(self, damping_ratio=1.15, velocity_feedforward=0.5):
+        model = self.model
+        mass = np.empty((model.nv, model.nv))
+        mujoco.mj_fullM(model, self.data, mass)
+        inertia = mass.diagonal()[self.controlled_v]
+        stiffness = model.actuator_gainprm[self.servo_a, 0]
+        damping = 2 * damping_ratio * np.sqrt(inertia * stiffness)
+        model.actuator_biasprm[self.servo_a, 2] = -np.maximum(
+            0, damping - model.dof_damping[self.controlled_v]
+        )
+        self.servo_velocity_feedforward = velocity_feedforward
+
     def control_arms(self, targets, valid):
         if not any(valid):
             return
@@ -448,7 +461,9 @@ class BasicOperationScene:
                 self.joint_position[:arm_count]
                 + (
                     data.qfrc_bias[self.controlled_v]
-                    - model.actuator_biasprm[self.servo_a, 2] * self.servo_velocity
+                    - model.actuator_biasprm[self.servo_a, 2]
+                    * self.servo_velocity
+                    * self.servo_velocity_feedforward
                 )
                 / model.actuator_gainprm[self.servo_a, 0]
             )
