@@ -7,21 +7,22 @@ const flangeFromWrist = wristFromFlange.clone().invert();
 const modelHome = new Vector3(-.13, -.46, .49);
 const clampOpen = (value) => Math.max(0, Math.min(1, value));
 
-export function createRoboCoordinates({ flangeInWrist, flangeHome }) {
+export function createRoboCoordinates({ flangeInWrist, flangeHome }, [open, closed]) {
   const offset = new Vector3(...flangeInWrist), home = new Vector3(...flangeHome);
+  const travel = closed - open;
   return {
     fromWrist(position, quaternion, close) {
       const wrist = new Quaternion(...quaternion).normalize();
       const p = offset.clone().applyQuaternion(wrist).add(new Vector3(...position)).sub(home).applyQuaternion(taskFromWorld).add(modelHome);
       const q = taskFromWorld.clone().multiply(wrist).multiply(wristFromFlange).normalize();
       if (q.y < 0) q.set(-q.x, -q.y, -q.z, -q.w);
-      return [...p.toArray(), ...q.toArray(), clampOpen(1 - close / .9)];
+      return [...p.toArray(), ...q.toArray(), clampOpen((closed - close) / travel)];
     },
     toWrist(row) {
       const quaternion = worldFromTask.clone().multiply(new Quaternion().fromArray(row, 3).normalize()).multiply(flangeFromWrist);
       const position = new Vector3().fromArray(row).sub(modelHome).applyQuaternion(worldFromTask).add(home).sub(offset.clone().applyQuaternion(quaternion));
       const m = new Matrix4().compose(position, quaternion, new Vector3(1, 1, 1)).elements;
-      return { position, quaternion, target: [0, 1, 2, 3].map((i) => [m[i], m[i + 4], m[i + 8], m[i + 12]]), close: .9 * (1 - clampOpen(row[7])) };
+      return { position, quaternion, target: [0, 1, 2, 3].map((i) => [m[i], m[i + 4], m[i + 8], m[i + 12]]), close: closed - travel * clampOpen(row[7]) };
     },
   };
 }

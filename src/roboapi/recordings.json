@@ -1,23 +1,23 @@
 [
   {
-    "id": "demo-orange-robot-lift",
-    "text": "抓起橙色机器人并将它举离桌面。",
-    "original": "抓起橙色机器人并将它举离桌面。",
-    "english": "Pick up the orange robot toy and hold it above the table.",
-    "file": "orange-robot-lift.json.gz"
+    "id": "demo-pink-toy-lift",
+    "text": "抓起粉色橡胶玩具并将它举离桌面。",
+    "original": "抓起粉色橡胶玩具并将它举离桌面。",
+    "english": "Pick up the pink rubber toy and hold it above the table.",
+    "file": "pink-toy-lift-20716dafb0ea.json.gz"
   },
   {
-    "id": "demo-pink-toy-cross",
-    "text": "把粉色橡胶玩具放到蓝色十字 Position 3。",
-    "original": "把粉色橡胶玩具放到蓝色十字 Position 3。",
-    "english": "Pick up the pink rubber toy and place it on the blue cross labeled Position 3. Release it there.",
-    "file": "pink-toy-cross.json.gz"
+    "id": "demo-red-cube-area1",
+    "text": "把红色方块放进绿色区域 1。",
+    "original": "把红色方块放进绿色区域 1。",
+    "english": "Pick up the red cube and place it inside the green rectangle labeled Area 1. Release it there.",
+    "file": "red-cube-area1-e9994aed5ceb.json.gz"
   },
   {
     "id": "demo-green-cube-basket",
     "text": "把绿色方块放进蓝绿色篮筐。",
     "original": "把绿色方块放进蓝绿色篮筐。",
     "english": "Pick up the green cube and place it inside the teal basket. Release it there.",
-    "file": "green-cube-basket.json.gz"
+    "file": "green-cube-basket-8a5f8e45a654.json.gz"
   }
 ]

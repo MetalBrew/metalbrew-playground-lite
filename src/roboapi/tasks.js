@@ -4,13 +4,13 @@ export const presets = [
   { id: 'red-cube-basket', text: '把红色方块放进蓝绿色篮筐。', english: 'Pick up the red cube and place it inside the teal basket. Release it there.', condition: { placed: ['red_cube', 'basket'] } },
 ];
 
-function isPlaced(sample, index, zone, height, margin) {
+function isPlaced(sample, index, zone, height) {
   const point = sample.objects[index];
   if (!point || !sample.settled?.[index] || sample.held?.[index] || Math.abs(point[2] - height) > .016) return false;
   const x = Math.abs(point[0] - zone.center[0]), y = Math.abs(point[1] - zone.center[1]);
   const footprint = sample.footprints[index];
   if (zone.half) return x + footprint[0] <= zone.half[0] && y + footprint[1] <= zone.half[1];
-  return Math.hypot(x, y) + (margin ? Math.max(...footprint) : 0) <= zone.radius;
+  return Math.hypot(x, y) <= zone.radius;
 }
 
 const axisLabels = ['x', 'y', 'z'];
@@ -46,11 +46,11 @@ export function compileCondition(rule, config, initial) {
     if (index === -1 || args.length !== 2) return invalid();
     const code = `${op}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`;
     if (op === 'placed' && index !== null && typeof value === 'string' && Object.hasOwn(config.zones, value)) {
-      const basket = value === 'basket';
+      if (value === 'basket') return { code, update(sample) {
+        return sample.basket?.upright && sample.basket.settled && sample.inBasket[index] && sample.settled[index] && !sample.held[index];
+      } };
       return { code, update(sample) {
-        const zone = config.zones[value], pose = basket ? sample.basket : undefined;
-        if (basket && !pose?.upright) return false;
-        return isPlaced(sample, index, pose ? { ...zone, center: pose.center } : zone, pose?.center[2] ?? config.surface, basket);
+        return isPlaced(sample, index, config.zones[value], config.surface);
       } };
     }
     if (op === 'at') {
