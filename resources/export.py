@@ -476,8 +476,6 @@ def remove_particles(model, data, particles, meta, path):
         getattr(reduced, key)[:] = getattr(compiled, key)[: len(getattr(reduced, key))]
     meta["render_initial"] = np.column_stack((data.xpos, data.xquat)).ravel()
     meta["render_bodies"] = np.arange(reduced.nbody)
-    meta["recording_nq"] = model.nq
-    meta["recording_qpos"] = np.arange(reduced.nq)
     meta["initial"]["qpos"] = meta["initial"]["qpos"][: reduced.nq]
     meta["initial"]["qvel"] = meta["initial"]["qvel"][: reduced.nv]
     meta["collision_meta"]["robot"] = meta["collision_meta"]["robot"][: reduced.ngeom]

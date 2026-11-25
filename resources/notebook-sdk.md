@@ -216,7 +216,7 @@ Notebook 面向机器人使用者和 SDK 开发者。正文讲清任务意义、
 
 公共源代码、解释器、计算库、物理资源、机器人模型按真实身份复用，场景仅维护自己的增量。运行时不从 CDN 或仓库外路径加载代码/模型。Studio 用户显式配置的模型 API 是外部推理服务，不作为代码或模型资源来源。资源准备、缓存、加载清单、进度、黑场/模糊过渡、面板和物理执行必须复用公共实现，不为 Notebook 或新分组另建第二套。
 
-A04 爆米花颗粒只由 Jolt 模拟，导出时删除 MuJoCo 中对应的刚体、关节和几何。`render_bodies/render_initial` 保留渲染模型及旧演示的姿态布局，Jolt 写入颗粒显示槽；物理关节数组仅保留真实 MuJoCo 状态。`recording_nq/recording_qpos` 供演示整合工具迁移旧录制的关节数组，不能为显示兼容重新加入颗粒自由度。
+A04 爆米花颗粒只由 Jolt 模拟，导出时删除 MuJoCo 中对应的刚体、关节和几何。`render_bodies/render_initial` 描述当前渲染模型的姿态布局，Jolt 写入颗粒显示槽。录制包含完整渲染姿态及当前 MuJoCo 的关节数组。
 
 | 操作 | Notebook | 场景 |
 | --- | --- | --- |
@@ -247,7 +247,7 @@ Studio 是与遥操、Notebook 并列的交互形式，catalog 使用 `studio` �
 
 C01 使用固定基座的完整 Semi-LV1，共 19 个转动关节。机器人结构、名称顺序、轴、父子变换、零位与限位来自 `resources/studio/model.py` 导出的同一物理模型；`robot.md` 解释方向与驱动关系，完整示例必须实际通过验证。新增关节、模型或接口时同步资料、范例、资源、验证器和格式版本。首版面向非接触的上半身表达动作。
 
-除呼吸与问候外，五个 Demo 来源于 OS 的 `playground/motion_generation`：`sway.py`、`waist_circle.py` 保留周期包络、双臂跟随和头部稳定算法；`walk_to_sprint.py` 保留变频与左右臂反相摆动，将 36 秒轨迹放慢至 59.4 秒并加入起止包络，不包含原生角动量优化；`stand_up.py` 将原撑地起身适配为支座上的低幅上半身回正，不提供手部接触支撑或 IK；`joint_limits.py` 使用原 NPZ 的安全扫描边界缩至 85%，按 Studio 速度与加速度限制逐关节扫描。示例由各自的 Python 或 JSON 源文件编译，并通过同一浏览器物理验证，不直接播放原 NPZ，也不放宽验证门槛。`--prepare` 在完整评估通过后输出 `public/scenes/C01_motion_generation/examples.json`，包含对应源码、编译后的 NPZ 与真实验证报告，并绑定物理资源哈希。浏览器将其作为“内置动作”加载步骤读取；源码或物理资源变化时回退到同一编译验证流程，并报告实际进度，避免每次刷新重复执行全部示例仿真。修改示例、编译器、验证器或模型后必须重新运行该准备命令并提交资产。
+九个内置动作使用当前模型的机器人描述和技能资料，在 Studio 中生成并通过浏览器物理验证。关节巡检根据模型零位和限位逐关节计算扫描范围，起身回正演示固定基座上的上半身动作。`--prepare` 在完整评估通过后输出 `public/scenes/C01_motion_generation/examples.json`，其中的源码、编译后的 NPZ 及验证报告绑定当前物理资源哈希。修改源码、编译器、验证器或模型后，重新运行准备命令并提交生成的资源。浏览器在预编译包缺失或与当前资源不匹配时，按同一流程编译和验证当前源码并报告进度。
 
 生成脚本定义 `generate(robot, fps=100)`，返回 `joint_pos`（T×19、rad）及可选布尔 `loop`。NumPy 和 `studio_motion.keyframes/smoothstep` 负责确定性轨迹计算，可信编译器负责 NPZ 打包。NPZ 包含 `joint_pos`、`joint_names`、`fps`、`loop`、`robot`、`source`。常规 Agent 流程让模型输出算法源码，不输出二进制、Base64 或逐帧数据。播放经公共限速与碰撞 QP、位置等式约束和 MuJoCo 步进执行，不通过改渲染骨骼或直接设置 qpos 播放。
 

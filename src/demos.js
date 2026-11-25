@@ -20,7 +20,8 @@ export function loadDemo(scene, signal, progress = () => {}) {
     worker.onmessage = ({ data }) => {
       if (data.type === 'progress') progress(data);
       else if (data.type === 'error') finish(new Error(data.message));
-      else finish(null, { ...data.recording, visualModel: entry.model });
+      else if (data.recording.model !== entry.model) finish(new Error('演示模型与场景配置不一致。'));
+      else finish(null, data.recording);
     };
     worker.postMessage({ url: new URL(`${import.meta.env.BASE_URL}${entry.file}`, location.href).href, scene });
   });

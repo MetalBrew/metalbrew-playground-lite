@@ -26,9 +26,6 @@ if (data.scene === 'A07_shipping_label') {
   const model = await readFile(join(modelDir, 'physics.mjb'));
   if (metadataVersion !== assetVersion(metadata) || physicsVersion !== assetVersion(model)) throw new Error('制作快递标签的场景参数或物理模型版本已变化，请重新录制。');
 }
-if (physics.recording_qpos && data.frames[0].qpos.length === physics.recording_nq) {
-  for (const frame of data.frames) frame.qpos = physics.recording_qpos.map((q) => frame.qpos[q]);
-}
 if (data.frames[0].poses.length !== bodies * 7 || data.frames[0].qpos.length !== physics.initial.qpos.length || data.frames[0].skins.length !== physics.skin.length || data.frames[0].skins.some((skin, i) => skin.length !== physics.skin[i].vertices.length * 3) || !!data.frames[0].field !== !!physics.field || physics.field && (data.frames[0].field.geom !== physics.field.geom || data.frames[0].field.values.length !== physics.field.rows * physics.field.cols)) throw new Error('录制数据与场景的物体、关节或形变结构不一致。');
 if (!data.frames.some((frame) => frame.head && (!physics.grippers || frame.controllers.some(Boolean)))) throw new Error('录制中没有有效的头显追踪或夹爪手柄数据。');
 const trim = (option) => {
