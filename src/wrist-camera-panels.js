@@ -28,7 +28,7 @@ export function createWristCameraPanels(root, controls, left, right, redraw) {
     return { side, panel, shadow, canvas: null, point: null, anchor: null, mount: null, enabled: false };
   });
 
-  const cameraIcon = Camera({ theme: 'outline', size: 30, fill: 'currentColor', strokeWidth: 3.5 }).replace(/<\?xml[^>]*\?>/, '');
+  const cameraIcon = Camera({ theme: 'outline', size: 26, fill: 'currentColor', strokeWidth: 3.5 }).replace(/<\?xml[^>]*\?>/, '');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const animations = new Set();
   let ready = false, level = true, active = false, queued = false, arranging = false, disposed = false;
