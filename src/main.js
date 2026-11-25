@@ -10,7 +10,7 @@ import { environmentIdentity, notebookResources, resourceLabels } from './notebo
 const canvas = document.querySelector('#scene');
 const sceneView = document.querySelector('#scene-view');
 sceneView.style.setProperty('--scene-transition-duration', `${sceneTransitionDuration}ms`);
-let stage, loadModel, wristCameraView;
+let stage, loadModel, wristCameraView, wristCamerasDirty = false;
 const idle = new Proxy({}, { get: (_, key) => key === 'scale' ? 1 : () => {} });
 let xr = idle, phone = idle;
 async function ensureStage() {
@@ -19,10 +19,10 @@ async function ensureStage() {
     import('./scene.js'), import('./xr.js'), import('./phone.js'), import('./notebook/camera.js'), import('./wrist-camera-view.js'),
   ]);
   if (stage) return;
-  loadModel = scene.loadModel; stage = scene.createStage(canvas);
+  loadModel = scene.loadModel; stage = scene.createStage(canvas, { beforeRender: drawWristCameras });
   xr = xrModule.createXR(xrOptions); phone = phoneModule.createPhone(phoneOptions);
   stage.captureCamera = createCameraCapture(stage);
-  wristCameraView = createWristCameraView(stage, () => drawWristCameras(true), ui.toast);
+  wristCameraView = createWristCameraView(stage, ui.toast);
 }
 const preview = document.querySelector('#scene-preview');
 const fadeCanvas = document.querySelector('#scene-fade');
@@ -203,7 +203,7 @@ const ui = createUI({
   renderXRPreview: (container) => xr.mountPreview(container),
   renderPhone: (...args) => phone.render(...args),
   stopPhone: () => phone.stop(),
-  redrawWristCameras: () => drawWristCameras(true),
+  redrawWristCameras() { wristCamerasDirty = true; stage?.invalidate(); },
   startDemo,
 });
 const panels = document.querySelector('.right-panels');
@@ -572,7 +572,6 @@ function draw() {
   phone.setPaused(frame.status.paused);
   updateHandles();
   ui.observe(frame.status);
-  drawWristCameras();
   if (frame.status.paused) stage?.setTick(null);
   requestFrame(frame);
 }
@@ -672,10 +671,11 @@ async function startDemo(name) {
   }
 }
 
-function drawWristCameras(force = false) {
+function drawWristCameras(revision) {
   if (!ready || !visual) return;
   const { views, level } = ui.wristCameras;
-  wristCameraView.update(visual, views, level, force);
+  wristCameraView.update(visual, views, level, revision, wristCamerasDirty);
+  wristCamerasDirty = false;
 }
 const saved = localStorage.getItem('metalbrew.input');
 if (saved) ui.setMethod(saved);

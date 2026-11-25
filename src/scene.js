@@ -11,7 +11,7 @@ import { observeTheme } from './theme.js';
 import { createAmbientOcclusion } from './ambient-occlusion.js';
 import { createRenderState } from './render-state.js';
 
-export function createStage(canvas, { immersive = false } = {}) {
+export function createStage(canvas, { immersive = false, beforeRender } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !immersive, stencil: true });
   renderer.setPixelRatio(immersive ? 1 : window.devicePixelRatio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -236,6 +236,7 @@ export function createStage(canvas, { immersive = false } = {}) {
     const autoUpdate = scene.matrixWorldAutoUpdate;
     scene.matrixWorldAutoUpdate = false;
     try {
+      if (!renderer.getRenderTarget()) beforeRender?.(revision);
       renderer.render(scene, camera);
       shadowRevision = revision.scene;
       if (active) occlusion?.render(revision, active);

@@ -18,6 +18,8 @@
   --accent-hover:rgba(0,185,146,.84);
   --on-accent:#fff;
   --panel-shadow:0 10px 45px #00000014;
+  --wrist-camera-shadow:0 7px 22px #00000052;
+  --wrist-camera-label-shadow:0 1px 5px #0000002b;
   --surface-low:#ffffff09;
   --surface-soft:#ffffff13;
   --surface-hover:#ffffff12;
@@ -111,6 +113,8 @@
   --accent:rgba(0,132,102,.92);
   --accent-hover:#00765b;
   --panel-shadow:0 10px 40px #2446360e,inset 0 0 0 1px #ffffffa6;
+  --wrist-camera-shadow:0 7px 22px #29423933;
+  --wrist-camera-label-shadow:0 1px 5px #ffffff38;
   --surface-low:#3f5d4f06;
   --surface-soft:#3f5d4f0c;
   --surface-hover:#3f5d4f10;

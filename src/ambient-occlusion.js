@@ -44,9 +44,9 @@ export function createAmbientOcclusion(renderer, scene, camera) {
   const bounds = new Box3();
   let width = 0, height = 0, dirty = true, sceneRevision = -1, viewRevision = -1;
   return {
-    resize() {
+    resize(targetWidth, targetHeight) {
       renderer.getDrawingBufferSize(size);
-      const nextWidth = Math.max(1, size.x), nextHeight = Math.max(1, size.y);
+      const nextWidth = Math.max(1, targetWidth ?? size.x), nextHeight = Math.max(1, targetHeight ?? size.y);
       if (width === nextWidth && height === nextHeight) return;
       width = nextWidth; height = nextHeight;
       pass.setSize(width, height);

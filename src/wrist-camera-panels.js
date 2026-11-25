@@ -1,141 +1,306 @@
 import Camera from '@icon-park/svg/es/icons/Camera';
-import { toggleField } from './toggle-field.js';
+import { icon } from './runtime.js';
 
 const sides = [['L', '左'], ['R', '右']];
-const gap = 12;
+const inset = 24, gap = 20, aspect = 3 / 2;
 const clamp = (value, max) => Math.min(Math.max(value, 0), Math.max(max, 0));
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const translate = ({ x, y }) => `translate(${x}px, ${y}px)`;
 
 export function createWristCameraPanels(root, controls, left, right, redraw) {
   const area = document.createElement('aside');
   area.className = 'wrist-camera-area';
   area.setAttribute('aria-label', '腕部相机画面');
   area.hidden = true;
+  area.style.setProperty('--wrist-camera-inset', `${inset}px`);
   root.append(area);
+
+  const grip = icon('dot', 7).repeat(10);
   const panels = sides.map(([label, name], side) => {
-    const panel = document.createElement('figure');
+    const panel = document.createElement('figure'), shadow = document.createElement('div');
     panel.id = `wrist-camera-${side}`;
     panel.className = 'wrist-camera-window';
-    panel.hidden = true;
-    panel.innerHTML = `<figcaption aria-label="${name}手腕相机">${label}</figcaption><span class="wrist-camera-grip" aria-hidden="true"></span>`;
-    area.append(panel);
-    return { side, panel, canvas: null, position: null, mount: null, enabled: false };
+    shadow.className = 'wrist-camera-shadow';
+    shadow.setAttribute('aria-hidden', 'true');
+    panel.hidden = shadow.hidden = true;
+    panel.innerHTML = `<figcaption aria-label="${name}手腕相机">${label}</figcaption><span class="wrist-camera-grip" aria-hidden="true">${grip}</span>`;
+    area.append(shadow, panel);
+    return { side, panel, shadow, canvas: null, point: null, anchor: null, mount: null, enabled: false };
   });
-  let ready = false, level = true, availableSpace = false, drag = null, views = [];
-  const cameraIcon = Camera({ theme: 'outline', size: 24, fill: 'currentColor' }).replace(/<\?xml[^>]*\?>/, '');
 
-  function layout() {
-    if (area.hidden) return;
+  const cameraIcon = Camera({ theme: 'outline', size: 30, fill: 'currentColor', strokeWidth: 3.5 }).replace(/<\?xml[^>]*\?>/, '');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const animations = new Set();
+  let ready = false, level = true, active = false, queued = false, arranging = false, disposed = false;
+  let drag = null, bounds, space = null, revision = 0;
+
+  function measure() {
     const a = left.getBoundingClientRect(), b = right.getBoundingClientRect();
-    const start = a.right + gap, end = b.left - gap;
-    const top = Math.max(gap, b.top), bottom = Math.min(innerHeight - gap, b.bottom);
-    const width = Math.max(0, end - start), height = Math.max(0, bottom - top);
-    area.style.left = `${start}px`;
-    area.style.top = `${top}px`;
-    area.style.width = `${width}px`;
-    area.style.height = `${height}px`;
-    const count = Math.max(1, views.length);
-    const tileWidth = Math.max(0, Math.min(320, width, (height - (count - 1) * gap) * 4 / (3 * count)));
-    const hadSpace = availableSpace;
-    availableSpace = tileWidth >= 64;
-    area.style.setProperty('--wrist-camera-width', `${tileWidth}px`);
-    area.style.visibility = availableSpace ? '' : 'hidden';
-    controls.querySelector('[data-wrist-camera-space]').hidden = availableSpace;
-    const tileHeight = tileWidth * 3 / 4;
-    panels.filter(({ canvas }) => canvas).forEach(({ panel, position }, index) => {
-      panel.style.left = `${clamp(position?.x ?? width, width - tileWidth)}px`;
-      panel.style.top = `${clamp(position?.y ?? index * (tileHeight + gap), height - tileHeight)}px`;
-    });
-    return !hadSpace && availableSpace;
+    const top = Math.max(0, b.top - inset), bottom = Math.min(innerHeight, b.bottom + inset);
+    const width = Math.max(0, b.left - a.right), height = Math.max(0, bottom - top);
+    const tileWidth = Math.max(0, Math.floor(Math.min(332, width - 2 * inset, (height - 2 * inset - gap) * aspect / 2)));
+    return { left: a.right, top, width, height, tileWidth, tileHeight: tileWidth / aspect };
   }
 
-  function sync() {
-    const buttons = [...controls.querySelectorAll('[data-wrist-camera-side]')];
-    const active = ready && buttons.length && !right.inert;
-    area.hidden = !active;
-    let opened = false;
-    panels.forEach((view) => {
-      const button = buttons[view.side];
-      const visible = active && view.mount && view.enabled;
-      if (button) {
-        button.disabled = !ready || !view.mount;
-        button.classList.toggle('selected', view.enabled);
-        button.setAttribute('aria-pressed', String(view.enabled));
+  function limit(point) {
+    return { x: clamp(point.x, space.x), y: clamp(point.y, space.y) };
+  }
+
+  function overlaps(a, b) {
+    return Math.abs(a.x - b.x) < space.dx - .001 && Math.abs(a.y - b.y) < space.dy - .001;
+  }
+
+  function closestFree(point, occupied) {
+    const xs = [point.x, ...occupied.flatMap(({ x }) => [x - space.dx, x + space.dx])];
+    const ys = [point.y, ...occupied.flatMap(({ y }) => [y - space.dy, y + space.dy])];
+    return xs.flatMap((x) => ys.map((y) => limit({ x, y })))
+      .filter((candidate) => occupied.every((other) => !overlaps(candidate, other)))
+      .sort((a, b) => distance(a, point) - distance(b, point))[0];
+  }
+
+  function placements(views) {
+    const result = new Map();
+    const automatic = views.filter(({ anchor }) => !anchor);
+    automatic.forEach((view, index) => result.set(view, { x: space.x, y: index * space.dy }));
+    for (const view of views.filter(({ anchor }) => anchor)) {
+      const anchor = limit(view.anchor);
+      const point = closestFree(anchor, [...result.values()]);
+      if (point) {
+        result.set(view, point);
+        continue;
       }
-      if (visible && !view.canvas) {
-        const canvas = document.createElement('canvas');
-        canvas.width = 320;
-        canvas.height = 240;
-        canvas.setAttribute('aria-label', `${sides[view.side][1]}手腕相机实时画面`);
-        view.canvas = canvas;
-        view.panel.prepend(canvas);
-        opened = true;
-      } else if (!visible && view.canvas) {
-        if (drag?.view === view) {
-          if (view.panel.hasPointerCapture(drag.id)) view.panel.releasePointerCapture(drag.id);
-          drag = null;
-        }
-        view.canvas.remove();
-        view.canvas = null;
-        view.position = null;
-      }
-      view.panel.hidden = !visible;
+      const [[other, first]] = result;
+      const candidates = [
+        { x: first.x, y: space.dy }, { x: first.x, y: space.y - space.dy },
+        { x: space.dx, y: first.y }, { x: space.x - space.dx, y: first.y },
+      ].map(limit).map((position) => [position, closestFree(anchor, [position])])
+        .filter(([, second]) => second)
+        .sort(([a, b], [c, d]) => distance(a, first) + distance(b, anchor) - distance(c, first) - distance(d, anchor));
+      const [[position, second]] = candidates;
+      result.set(other, position);
+      result.set(view, second);
+    }
+    return result;
+  }
+
+  function place(view, point) {
+    view.point = point;
+    view.panel.style.transform = view.shadow.style.transform = translate(point);
+  }
+
+  function animate(view, frames, duration) {
+    if (reduceMotion.matches) return Promise.resolve();
+    return Promise.all([view.panel, view.shadow].map((element) => {
+      const animation = element.animate(frames, { duration, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      animations.add(animation);
+      return animation.finished.catch(() => {}).finally(() => animations.delete(animation));
+    }));
+  }
+
+  function reveal(view, point) {
+    if (!view.canvas) {
+      view.canvas = document.createElement('canvas');
+      view.canvas.setAttribute('aria-label', `${sides[view.side][1]}手腕相机实时画面`);
+      view.panel.prepend(view.canvas);
+    }
+    place(view, point);
+    view.panel.hidden = view.shadow.hidden = false;
+    view.panel.inert = false;
+    const entering = animate(view, [{ opacity: 0, scale: .96 }, { opacity: 1, scale: 1 }], 180);
+    redraw();
+    return entering;
+  }
+
+  function remove(view) {
+    view.panel.hidden = view.shadow.hidden = true;
+    view.canvas?.remove();
+    view.canvas = view.point = null;
+  }
+
+  async function hide(view, version) {
+    view.panel.inert = true;
+    await animate(view, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: .97 }], 145);
+    if (version === revision) remove(view);
+  }
+
+  function syncBounds() {
+    const next = measure();
+    if (bounds && Object.keys(next).every((key) => next[key] === bounds[key])) return false;
+    bounds = next;
+    const { left: x, top, width, height, tileWidth, tileHeight } = next;
+    Object.assign(area.style, { left: `${x}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+    area.style.setProperty('--wrist-camera-width', `${tileWidth}px`);
+    area.style.setProperty('--wrist-camera-height', `${tileHeight}px`);
+    space = tileWidth >= 64 ? {
+      x: width - 2 * inset - tileWidth, y: height - 2 * inset - tileHeight,
+      dx: tileWidth + gap, dy: tileHeight + gap,
+    } : null;
+    revision++;
+    for (const animation of animations) animation.cancel();
+    const visible = panels.filter(({ canvas }) => canvas);
+    if (space) {
+      for (const [view, point] of placements(visible)) place(view, point);
+    } else {
+      for (const view of visible) remove(view);
+    }
+    return true;
+  }
+
+  function route(from, to, occupied) {
+    const clear = (a, b) => occupied.every((point) => {
+      const nearest = {
+        x: Math.max(Math.min(a.x, b.x), Math.min(point.x, Math.max(a.x, b.x))),
+        y: Math.max(Math.min(a.y, b.y), Math.min(point.y, Math.max(a.y, b.y))),
+      };
+      return !overlaps(nearest, point);
     });
+    if (clear(from, to)) return [to];
+    for (const corner of [{ x: to.x, y: from.y }, { x: from.x, y: to.y }]) {
+      if (clear(from, corner) && clear(corner, to)) return [corner, to];
+    }
+    return null;
+  }
+
+  async function reflow() {
+    arranging = true;
+    try {
+      while (queued && !disposed && !drag) {
+        queued = false;
+        const version = revision;
+        const desired = active && space ? panels.filter(({ enabled, mount }) => enabled && mount) : [];
+        await Promise.all(panels.filter((view) => view.canvas && !desired.includes(view)).map((view) => hide(view, version)));
+        if (queued || version !== revision || !space) continue;
+
+        const targets = placements(desired);
+        const movers = desired.filter((view) => view.canvas && distance(view.point, targets.get(view)) > .01);
+        while (movers.length && !queued && version === revision) {
+          const paths = movers.map((view) => route(view.point, targets.get(view),
+            desired.filter((other) => other !== view && other.canvas).map(({ point }) => point)));
+          const index = paths.findIndex(Boolean);
+          if (index < 0) {
+            await Promise.all(movers.map((view) => hide(view, version)));
+            break;
+          }
+          const [view] = movers.splice(index, 1), path = paths[index];
+          const movement = animate(view, [view.point, ...path].map((point) => ({ transform: translate(point) })), 230);
+          place(view, targets.get(view));
+          await movement;
+        }
+        if (queued || version !== revision) continue;
+        await Promise.all(desired.filter(({ canvas }) => !canvas).map((view) => reveal(view, targets.get(view))));
+      }
+    } finally {
+      arranging = false;
+      if (!active) area.hidden = true;
+    }
+  }
+
+  function schedule() {
+    queued = true;
+    if (!arranging && !drag) void reflow();
+  }
+
+  function sync(refreshLayout = false) {
+    const wasActive = active;
+    const buttons = [...controls.querySelectorAll('[data-wrist-camera-side]')];
+    active = ready && buttons.length > 0 && !right.inert;
+    if (active) area.hidden = false;
+    const resized = active && syncBounds();
+    for (const view of panels) {
+      const button = buttons[view.side];
+      if (!button) continue;
+      button.disabled = !ready || !view.mount;
+      button.classList.toggle('selected', view.enabled);
+      button.setAttribute('aria-pressed', String(view.enabled));
+    }
     const toggle = controls.querySelector('[name="wrist-camera-level"]');
     if (toggle) {
       toggle.disabled = !ready || !panels.some(({ mount }) => mount);
       toggle.checked = level;
+      controls.querySelector('[data-wrist-camera-space]').hidden = !!space || !active || !panels.some(({ enabled }) => enabled);
     }
-    views = panels.filter(({ canvas }) => canvas).map(({ side, mount, canvas }) => ({ side, mount, canvas }));
-    if ((layout() || opened) && views.length && availableSpace) redraw();
+    if (drag && (!active || !space || !drag.view.enabled || !drag.view.mount)) endDrag(drag.id);
+    if (refreshLayout || resized || wasActive !== active) schedule();
+  }
+
+  function dragTo(point, desired, occupied) {
+    let x = desired.x, y = desired.y;
+    for (const other of occupied) {
+      if (Math.abs(point.y - other.y) < space.dy - .001) {
+        x = point.x < other.x ? Math.min(x, other.x - space.dx) : Math.max(x, other.x + space.dx);
+      }
+      if (Math.abs(x - other.x) < space.dx - .001) {
+        y = point.y < other.y ? Math.min(y, other.y - space.dy) : Math.max(y, other.y + space.dy);
+      }
+    }
+    return { x, y };
+  }
+
+  function endDrag(id) {
+    if (drag?.id !== id) return;
+    const { panel } = drag.view;
+    drag = null;
+    if (panel.hasPointerCapture(id)) panel.releasePointerCapture(id);
+    if (queued) schedule();
   }
 
   for (const view of panels) {
     const { panel } = view;
     panel.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0 || drag) return;
+      if (event.button !== 0 || drag || arranging || !space) return;
       event.preventDefault();
       const box = panel.getBoundingClientRect();
       drag = { view, id: event.pointerId, x: event.clientX - box.left, y: event.clientY - box.top };
       panel.setPointerCapture(event.pointerId);
     });
     panel.addEventListener('pointermove', (event) => {
-      if (drag?.view !== view || drag.id !== event.pointerId) return;
-      const box = area.getBoundingClientRect();
-      view.position = {
-        x: clamp(event.clientX - box.left - drag.x, box.width - panel.offsetWidth),
-        y: clamp(event.clientY - box.top - drag.y, box.height - panel.offsetHeight),
-      };
-      panel.style.left = `${view.position.x}px`;
-      panel.style.top = `${view.position.y}px`;
+      if (drag?.view !== view || drag.id !== event.pointerId || !space) return;
+      const desired = limit({ x: event.clientX - bounds.left - inset - drag.x, y: event.clientY - bounds.top - inset - drag.y });
+      const occupied = panels.filter((other) => other !== view && other.canvas).map(({ point }) => point);
+      const point = dragTo(view.point, desired, occupied);
+      if (distance(view.point, point) <= .01) return;
+      view.anchor = point;
+      place(view, point);
     });
-    panel.addEventListener('lostpointercapture', (event) => { if (drag?.id === event.pointerId) drag = null; });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      panel.addEventListener(type, ({ pointerId }) => endDrag(pointerId));
+    }
   }
-  const resize = () => { if (layout() && views.length) redraw(); };
-  const observer = new ResizeObserver(resize);
+
+  const observer = new ResizeObserver(() => sync());
   observer.observe(left);
   observer.observe(right);
-  const inertObserver = new MutationObserver(sync);
+  const inertObserver = new MutationObserver(() => sync());
   inertObserver.observe(right, { attributes: true, attributeFilter: ['inert'] });
+  const resize = () => sync();
   window.addEventListener('resize', resize);
 
   return {
-    controls: `<section class="wrist-camera-controls" aria-label="腕部相机"><h3>腕部相机</h3><div class="wrist-camera-settings"><div class="wrist-camera-buttons">${sides.map(([label, name], side) => `<button type="button" data-action="wrist-camera-${side}" data-wrist-camera-side="${side}" aria-controls="wrist-camera-${side}" aria-pressed="false" aria-label="${name}手腕相机"><strong>${label}</strong><span aria-hidden="true">${cameraIcon}</span></button>`).join('')}</div>${toggleField('wrist-camera-level', '地平线矫正', { checked: true })}<small data-wrist-camera-space hidden>侧栏之间空间不足</small></div></section>`,
+    controls: `<section class="wrist-camera-controls" aria-label="腕部相机"><h3>腕部相机</h3><div class="wrist-camera-settings"><div class="grip-controls wrist-camera-buttons" role="group" aria-label="左右腕部相机">${sides.map(([label, name], side) => `<button type="button" data-action="wrist-camera-${side}" data-wrist-camera-side="${side}" aria-controls="wrist-camera-${side}" aria-pressed="false" aria-label="${name}手腕相机"><strong>${label}</strong><span class="icon" aria-hidden="true">${cameraIcon}</span></button>`).join('')}</div><label class="wrist-camera-level"><span>地平线矫正</span><input name="wrist-camera-level" type="checkbox" role="switch" checked></label><small data-wrist-camera-space hidden>侧栏之间空间不足</small></div></section>`,
     sync,
     setReady(value) { ready = value; sync(); },
     setScene(mounts) {
-      panels.forEach((view) => { view.mount = mounts?.[view.side]; });
-      sync();
+      panels.forEach((view) => { view.mount = mounts?.[view.side]; view.anchor = null; });
+      sync(true);
       redraw();
     },
     toggle(side) {
       const view = panels[side];
       view.enabled = !view.enabled;
-      view.position = null;
-      sync();
+      view.anchor = null;
+      sync(true);
     },
     setLevel(value) { level = value; redraw(); },
     get level() { return level; },
-    get views() { return area.hidden || !availableSpace ? [] : views; },
-    dispose() { observer.disconnect(); inertObserver.disconnect(); window.removeEventListener('resize', resize); area.remove(); },
+    get views() { return active && space ? panels.filter(({ canvas, mount, enabled }) => canvas && mount && enabled) : []; },
+    dispose() {
+      disposed = true;
+      revision++;
+      for (const animation of animations) animation.cancel();
+      observer.disconnect();
+      inertObserver.disconnect();
+      window.removeEventListener('resize', resize);
+      area.remove();
+    },
   };
 }
