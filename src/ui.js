@@ -20,14 +20,20 @@ export function updateScrollEdges(list) {
   list.classList.toggle('is-clipped-top', scrollTop > 1);
   list.classList.toggle('is-clipped-bottom', scrollHeight - clientHeight - scrollTop > 1);
 }
-const simulationMetrics = (compact = false) => `<span class="simulation-metrics${compact ? ' is-compact' : ''}"><span class="simulation-elapsed"><span class="metric-caption">已运行</span><strong data-config-time>—</strong></span><span class="simulation-rate" data-config-rate-box>${featureIcon('caution', 22)}<span class="simulation-rate-value"><span class="metric-caption">速度</span><strong data-config-rate>—</strong></span></span></span>`;
+const simulationMetrics = (compact = false) => `<span class="simulation-metrics${compact ? ' is-compact' : ''}"><span class="simulation-elapsed"><span class="metric-caption">时长</span><strong data-config-time>—</strong></span><span class="simulation-rate" data-config-rate-box>${featureIcon('caution', 22)}<span class="simulation-rate-value"><span class="metric-caption">速度</span><strong data-config-rate>—</strong></span></span></span>`;
 function simulationDuration(time) {
   if (!Number.isFinite(time)) return '—';
   if (time < 60) return `${time.toFixed(1)}s`;
   if (time < 3600) return `${Math.floor(time / 60)}m${String(Math.floor(time % 60)).padStart(2, '0')}s`;
   return `${Math.floor(time / 3600)}h${String(Math.floor(time % 3600 / 60)).padStart(2, '0')}m`;
 }
-const configurationPanel = (kind, title, expanded) => `<section class="environment-panel glass panel${expanded ? '' : ' is-collapsed'}" data-configuration="${kind}" aria-labelledby="${kind}-heading"><h2 id="${kind}-heading"><button type="button" class="configuration-toggle" data-action="toggle-configuration" aria-expanded="${expanded}" aria-controls="${kind}-configuration"><span class="configuration-title">${featureIcon(kind)}<span>${title}</span></span>${kind === 'simulation' ? `<span class="configuration-summary">${simulationMetrics(true)}</span>` : '<span class="configuration-packages" title="当前环境的计算库数量"><b data-package-count>0</b><span>包</span></span>'}${icon('up', 16)}</button></h2><div class="configuration-body" id="${kind}-configuration"${expanded ? '' : ' inert'}>${kind === 'simulation' ? simulationMetrics() : ''}<div class="configuration-items"></div></div></section>`;
+const configurationPanel = (kind, title, expanded) => `<section class="environment-panel glass panel${expanded ? '' : ' is-collapsed'}" data-configuration="${kind}" aria-labelledby="${kind}-heading"><h2 id="${kind}-heading"><button type="button" class="configuration-toggle" data-action="toggle-configuration" aria-expanded="${expanded}" aria-controls="${kind}-configuration"><span class="configuration-title">${featureIcon(kind === 'runtime' ? 'position' : kind)}<span>${title}</span></span>${kind === 'runtime' ? '<span class="configuration-summary" hidden></span>' : '<span class="configuration-packages" title="当前环境的计算库数量"><b data-package-count>0</b><span>包</span></span>'}${icon('up', 16)}</button></h2><div class="configuration-body" id="${kind}-configuration"${expanded ? '' : ' inert'}><div class="configuration-items"></div></div></section>`;
+function sceneRuntime(entry) {
+  const mode = (entry.notebook || entry.studio)?.mode;
+  if (mode === 'python') return null;
+  if (entry.videoImitation) return { label: '关节轨迹回放' };
+  return { label: mode === 'dynamics' ? '力矩控制' : '位置控制', physics: true };
+}
 export const key = (text) => `<kbd data-key="${text === '␣' ? 'Space' : `Key${text}`}"${text === '␣' ? ' class="space-key" aria-label="空格键"' : ''}><span>${text}</span></kbd>`;
 const thumbGrid = Array.from({ length: 81 }, (_, index) => {
   const x = index % 9 - 4, y = Math.floor(index / 9) - 4;
@@ -60,7 +66,7 @@ export function createUI(actions) {
   const root = document.createElement('div');
   root.id = 'playground';
   root.innerHTML = `<header class="brand"><strong>MetalBrew</strong><span>Playground</span><span class="lite">Lite</span></header>
-    <aside class="left-panels" aria-label="例程与运行环境"><nav class="catalog glass panel" aria-label="例程目录"><h2>例程</h2><div class="catalog-scroll">${catalog.map((group) => `<details class="catalog-group" open><summary>${group.title}${icon('up', 16)}</summary><div class="catalog-items">${group.items.map((item, i) => `<button class="catalog-item" data-scene="${item.id}" type="button"><span class="catalog-number">${String(i + 1).padStart(2, '0')}</span><span class="catalog-label">${item.title}</span>${featureTags(item, true)}</button>`).join('')}</div></details>`).join('')}</div></nav><div class="environment-configurations">${configurationPanel('simulation', '仿真配置', false)}${configurationPanel('notebook', 'Notebook', false)}</div></aside>
+    <aside class="left-panels" aria-label="例程与运行环境"><nav class="catalog glass panel" aria-label="例程目录"><h2>例程</h2><div class="catalog-scroll">${catalog.map((group) => `<details class="catalog-group" open><summary>${group.title}${icon('up', 16)}</summary><div class="catalog-items">${group.items.map((item, i) => `<button class="catalog-item" data-scene="${item.id}" type="button"><span class="catalog-number">${String(i + 1).padStart(2, '0')}</span><span class="catalog-label">${item.title}</span>${featureTags(item, true)}</button>`).join('')}</div></details>`).join('')}</div></nav><div class="environment-configurations">${configurationPanel('runtime', '运行配置', false)}${configurationPanel('notebook', 'Notebook', false)}</div></aside>
     <aside class="right-panels" aria-label="操作与场景详情"><section id="interaction" class="glass panel"></section><section id="detail" class="glass panel"></section></aside>
     <div id="loading-screen" class="loading-screen" aria-hidden="true"><div class="loading-progress" role="progressbar" aria-label="场景准备进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="loading-percent">0%</span></div><h1>正在准备场景…</h1><div class="loading-steps"><ol></ol></div><span class="loading-status" role="status" aria-live="polite"></span></div>
     <div id="scene-state" class="scene-state" role="status" aria-live="polite"></div><div id="toast" role="status" aria-live="polite"></div>`;
@@ -84,13 +90,13 @@ export function createUI(actions) {
     scrollObserver.observe(list);
   }
   for (const group of catalogueList.children) scrollObserver.observe(group);
-  const simulationPanel = environmentPanels.querySelector('[data-configuration="simulation"]');
+  const runtimePanel = environmentPanels.querySelector('[data-configuration="runtime"]');
   const notebookPanel = environmentPanels.querySelector('[data-configuration="notebook"]');
   const configurationRows = new Map();
   let configurationManual = false, configurationCount, configurationFrame, configurationInitialized = false;
   const configurationObserver = new ResizeObserver(scheduleConfigurationLayout);
   configurationObserver.observe(leftPanels);
-  let environmentSignature = '', environmentEntry, simulationSample, simulationRate;
+  let environmentEntry, runtimeEnvironment, simulationSample, simulationRate;
   let simulationWarningTarget = false, simulationWarningTimer;
   const sidebar = createSidebarResize(root, rightPanels);
   let sidebarLayout = 'default';
@@ -361,7 +367,7 @@ export function createUI(actions) {
     panel.querySelector('.configuration-body').inert = !expanded;
   }
   function scheduleConfigurationLayout() {
-    const panels = [simulationPanel, notebookPanel].filter((panel) => !panel.hidden);
+    const panels = [runtimePanel, notebookPanel].filter((panel) => !panel.hidden);
     if (configurationCount !== panels.length) {
       configurationCount = panels.length;
       configurationManual = false;
@@ -370,7 +376,7 @@ export function createUI(actions) {
     configurationFrame = requestAnimationFrame(() => {
       configurationFrame = 0;
       if (configurationManual || !environmentEntry) return;
-      const panels = [simulationPanel, notebookPanel].filter((panel) => !panel.hidden);
+      const panels = [runtimePanel, notebookPanel].filter((panel) => !panel.hidden);
       const gap = parseFloat(getComputedStyle(environmentPanels).rowGap) || 0;
       const catalogGap = parseFloat(getComputedStyle(leftPanels).rowGap) || 0;
       const expandedHeight = panels.reduce((height, panel) => {
@@ -392,25 +398,37 @@ export function createUI(actions) {
       configurationInitialized = true;
     });
   }
+  function renderRuntimeConfiguration(configuration) {
+    configurationItems(runtimePanel, [
+      ['运行方式', runtimeEnvironment.label],
+      ['MuJoCo', project.dependencies['@mujoco/mujoco'], 'https://mujoco.org/'],
+      ...(environmentEntry.engines?.includes('Jolt') ? [['Jolt', project.dependencies['jolt-physics'], 'https://jrouwe.github.io/JoltPhysics/']] : []),
+      ...(configuration ? [
+        ['步长', `${Number((configuration.timestep * 1000).toFixed(3))} ms`],
+        ['物理求解器', configuration.solver],
+        ['积分器', configuration.integrator],
+        ['关节驱动', configuration.drive],
+      ] : []),
+    ]);
+  }
   function renderEnvironment(entry) {
-    const signature = JSON.stringify([entry.notebook || entry.studio, entry.engines, entry.videoImitation, entry.poseModels]);
-    if (signature === environmentSignature) return;
-    environmentSignature = signature;
+    if (entry === environmentEntry) return;
     environmentEntry = entry;
+    runtimeEnvironment = sceneRuntime(entry);
+    const physics = runtimeEnvironment?.physics;
+    const versions = entry.poseModels || environmentVersions(entry.notebook || entry.studio);
     simulationSample = null; simulationRate = null;
     animateLayout([environmentPanels], () => {
-      simulationPanel.hidden = (entry.notebook || entry.studio)?.mode === 'python';
-      simulationPanel.querySelector('.configuration-title>span:last-child').textContent = entry.studio || entry.videoImitation ? '运行配置' : '仿真配置';
-      simulationPanel.querySelectorAll('.simulation-elapsed .metric-caption').forEach((caption) => { caption.textContent = entry.videoImitation ? '已播放' : '已运行'; });
-      simulationPanel.querySelectorAll('.simulation-rate .metric-caption').forEach((caption) => { caption.textContent = entry.videoImitation ? '播放速度' : entry.studio ? '仿真速度' : '速度'; });
+      runtimePanel.hidden = !runtimeEnvironment;
+      runtimePanel.querySelector('.configuration-title').innerHTML = physics ? `${featureIcon('simulation')}<span>仿真</span>` : `${featureIcon('position')}<span>运行配置</span>`;
+      const summary = runtimePanel.querySelector('.configuration-summary');
+      summary.hidden = !physics;
+      summary.innerHTML = physics ? simulationMetrics(true) : '';
+      runtimePanel.querySelector('.configuration-body > .simulation-metrics')?.remove();
+      if (physics) runtimePanel.querySelector('.configuration-body').insertAdjacentHTML('afterbegin', simulationMetrics());
+      if (runtimeEnvironment) renderRuntimeConfiguration();
       notebookPanel.hidden = !(entry.notebook || entry.studio || entry.poseModels);
       notebookPanel.querySelector('.configuration-title>span:last-child').textContent = entry.studio || entry.poseModels ? 'Studio' : 'Notebook';
-      configurationItems(simulationPanel, [
-        ['MuJoCo', project.dependencies['@mujoco/mujoco'], 'https://mujoco.org/'],
-        ...(entry.engines?.includes('Jolt') ? [['Jolt', project.dependencies['jolt-physics'], 'https://jrouwe.github.io/JoltPhysics/']] : []),
-        ...(entry.videoImitation ? [['驱动', '关节轨迹回放']] : []),
-      ]);
-      const versions = entry.poseModels || environmentVersions(entry.notebook || entry.studio);
       const count = notebookPanel.querySelector('.configuration-packages');
       count.title = entry.poseModels ? '当前场景的姿态估计模型数量' : '当前环境的计算库数量';
       count.querySelector('span').textContent = entry.poseModels ? '模型' : '包';
@@ -421,18 +439,13 @@ export function createUI(actions) {
     observeSimulation({});
   }
   function configureSimulation(configuration) {
-    if (!configuration || simulationPanel.hidden) return;
+    if (!configuration || !runtimeEnvironment?.physics) return;
     simulationSample = null; simulationRate = null;
-    animateLayout([environmentPanels, simulationPanel], () => configurationItems(simulationPanel, [
-      ['MuJoCo', project.dependencies['@mujoco/mujoco'], 'https://mujoco.org/'],
-      ...(environmentEntry.engines?.includes('Jolt') ? [['Jolt', project.dependencies['jolt-physics'], 'https://jrouwe.github.io/JoltPhysics/']] : []),
-      ['步长', `${Number((configuration.timestep * 1000).toFixed(3))} ms`],
-      ['物理引擎', `MuJoCo · ${configuration.solver}`], ['积分器', configuration.integrator],
-      ['驱动', configuration.drive],
-    ]));
+    animateLayout([environmentPanels, runtimePanel], () => renderRuntimeConfiguration(configuration));
     scheduleConfigurationLayout();
   }
   function observeSimulation(status) {
+    if (!runtimeEnvironment?.physics) return;
     const now = performance.now(), time = status.time;
     if (Number.isFinite(time)) {
       if (!simulationSample || time < simulationSample.time || status.paused) simulationSample = { time, now };
@@ -443,14 +456,14 @@ export function createUI(actions) {
     }
     const rate = status.paused ? null : Number.isFinite(status.rate) ? status.rate : simulationRate;
     const duration = simulationDuration(time), speed = Number.isFinite(rate) ? `${rate.toFixed(1)}x` : '—';
-    simulationPanel.querySelectorAll('[data-config-time]').forEach((element) => { if (element.textContent !== duration) element.textContent = duration; });
-    simulationPanel.querySelectorAll('[data-config-rate]').forEach((element) => { if (element.textContent !== speed) element.textContent = speed; });
-    const warning = !environmentEntry?.videoImitation && Number.isFinite(rate) && Number(rate.toFixed(1)) < 1;
+    runtimePanel.querySelectorAll('[data-config-time]').forEach((element) => { if (element.textContent !== duration) element.textContent = duration; });
+    runtimePanel.querySelectorAll('[data-config-rate]').forEach((element) => { if (element.textContent !== speed) element.textContent = speed; });
+    const warning = Number.isFinite(rate) && Number(rate.toFixed(1)) < 1;
     if (warning !== simulationWarningTarget) {
       simulationWarningTarget = warning;
       clearTimeout(simulationWarningTimer);
       simulationWarningTimer = setTimeout(() => {
-        simulationPanel.querySelectorAll('[data-config-rate-box]').forEach((element) => element.classList.toggle('is-slow', warning));
+        runtimePanel.querySelectorAll('[data-config-rate-box]').forEach((element) => element.classList.toggle('is-slow', warning));
       }, 500);
     }
   }

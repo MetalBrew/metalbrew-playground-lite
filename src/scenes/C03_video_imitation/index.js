@@ -135,9 +135,6 @@ export function createVideoImitation({ stage, visual, robot, onError }) {
     choices.inert = state !== 'choices';
     uploadPanel.inert = state !== 'upload';
   }
-  const observePlayback = (time = media.currentTime) => {
-    elements.ui.observeSimulation({ time, rate: media.playbackRate });
-  };
   const draw = (time = media.currentTime) => {
     if (!selection?.ready || media.readyState < 2) return;
     if (time === previousTime) return;
@@ -149,7 +146,6 @@ export function createVideoImitation({ stage, visual, robot, onError }) {
     if (skeleton.checked) overlay(canvas, projected, i, frame - i);
     controls.querySelector('.demo-seek').value = String(time);
     controls.querySelector('.demo-time').textContent = playbackTime(media.ended ? Math.round(time) : time);
-    observePlayback(time);
   };
   const videoFrame = (_, metadata) => {
     frameRequest = undefined;
@@ -237,7 +233,6 @@ export function createVideoImitation({ stage, visual, robot, onError }) {
     rightPanels.classList.remove('video-imitation-playing');
     rightPanels.style.width = width; rightPanels.style.minWidth = minWidth;
     if (restore) {
-      observePlayback(0);
       rightPanels.scrollTop = scroll; focus.focus({ preventScroll: true });
       visual.reset(); stage.update();
     }
@@ -431,7 +426,6 @@ export function createVideoImitation({ stage, visual, robot, onError }) {
       about.innerHTML = '<header><h2></h2><small></small></header><p></p>';
       detail.after(player, about);
       media = player.querySelector('video'); canvas = player.querySelector('canvas'); controls = player.querySelector('.video-imitation-controls');
-      observePlayback(0);
       loading = player.querySelector('.video-imitation-loading');
       skeleton = player.querySelector('[name=show-skeleton]'); closeButton = player.querySelector('.video-imitation-actions button');
       closeButton.onclick = () => end();
@@ -453,7 +447,6 @@ export function createVideoImitation({ stage, visual, robot, onError }) {
       media.onloadeddata = refreshVolume;
       media.onplaying = refreshVolume;
       media.onvolumechange = refreshVolume;
-      media.onratechange = () => observePlayback(selection?.ready ? media.currentTime : 0);
       media.ontimeupdate = () => {
         if (selection && selection.film.hasAudio == null && media.webkitAudioDecodedByteCount > 0) refreshVolume();
       };
