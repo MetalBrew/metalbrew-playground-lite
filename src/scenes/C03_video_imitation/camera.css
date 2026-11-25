@@ -1,4 +1,4 @@
-.video-imitation-camera{--camera-glass:#181c1f66;--camera-blur:blur(18px) saturate(1.25);container-type:inline-size;position:fixed;inset:0;width:min(730px,calc(100vw - 32px),calc((100dvh - 32px) * 1.2));height:auto;aspect-ratio:6/5;max-width:none;max-height:none;padding:0;border:0;border-radius:clamp(20px,3vw,34px);overflow:hidden;isolation:isolate;background:#333637;color:#fff;box-shadow:0 25px 90px #0007;opacity:0;scale:.97;translate:0 10px;transition:opacity .26s var(--ease),scale .3s var(--ease),translate .3s var(--ease),display .3s allow-discrete,overlay .3s allow-discrete;user-select:none}
+.video-imitation-camera{--camera-aspect:1.2;--camera-margin:32px;--camera-glass:#181c1f66;--camera-blur:blur(18px) saturate(1.25);container-type:inline-size;position:fixed;inset:0;width:min(730px,calc(100vw - var(--camera-margin)),calc((100dvh - var(--camera-margin)) * var(--camera-aspect)));height:auto;aspect-ratio:var(--camera-aspect);max-width:none;max-height:none;padding:0;border:0;border-radius:clamp(20px,3vw,34px);overflow:hidden;isolation:isolate;background:#333637;color:#fff;box-shadow:0 25px 90px #0007;opacity:0;scale:.97;translate:0 10px;transition:opacity .26s var(--ease),scale .3s var(--ease),translate .3s var(--ease),display .3s allow-discrete,overlay .3s allow-discrete;user-select:none}
 .video-imitation-camera>*{--camera-inset:clamp(14px,3.6cqw,26px);--camera-button:clamp(44px,6.2cqw,46px);--record-size:clamp(62px,11cqw,80px)}
 .video-imitation-camera[open]{opacity:1;scale:1;translate:0}
 .video-imitation-camera::backdrop{background:#070908ba;opacity:0;transition:opacity .28s var(--ease),display .3s allow-discrete,overlay .3s allow-discrete}
@@ -7,9 +7,10 @@
   .video-imitation-camera[open]{opacity:0;scale:.97;translate:0 10px}
   .video-imitation-camera[open]::backdrop{opacity:0}
 }
-.video-imitation-camera>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;scale:-1 1;opacity:0;transition:opacity .25s var(--ease);pointer-events:none}
+.video-imitation-camera>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;scale:-1 1;opacity:0;transition:opacity .25s var(--ease);pointer-events:none}
 .video-imitation-camera:is([data-state=live],[data-state=recording],[data-state=processing])>.video-imitation-camera-live,.video-imitation-camera[data-state=review]>.video-imitation-camera-review{opacity:1}
-.video-imitation-camera>header{position:absolute;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:var(--camera-inset);background:linear-gradient(#0009,transparent)}
+.video-imitation-camera>header{position:absolute;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:var(--camera-inset);isolation:isolate}
+.video-imitation-camera>header::before{content:'';position:absolute;inset:0 0 calc(-1 * clamp(12px,4cqw,28px));z-index:-1;background:linear-gradient(#000a,transparent);pointer-events:none}
 .video-imitation-camera h2{margin:0;font-size:clamp(20px,3.7cqw,27px);line-height:1.15}
 .video-imitation-camera .video-imitation-camera-close{position:static;width:var(--camera-button);height:var(--camera-button);background:var(--camera-glass);color:#fff}
 .video-imitation-camera-actions{display:flex;align-items:center;gap:9px;animation:video-imitation-enter .24s var(--ease) both}
@@ -34,6 +35,6 @@
 .video-imitation-camera-shortcut{grid-area:1/1;justify-self:end;align-self:end;display:flex;align-items:center;gap:8px;height:34px;padding:0 11px;border-radius:10px;font-size:clamp(12px,2cqw,14px);font-weight:650;white-space:nowrap;pointer-events:auto}
 .video-imitation-camera-shortcut .space-key{width:35px;min-width:35px;height:17px;padding:0;border-radius:4px;font-size:16px}
 .video-imitation-camera-shortcut .space-key>span{transform:translateY(-3px)}
-@media(max-width:600px) and (orientation:portrait){.video-imitation-camera{width:min(calc(100vw - 24px),calc((100dvh - 28px) * .8));aspect-ratio:4/5}}
+@media(max-width:600px) and (orientation:portrait){.video-imitation-camera{--camera-aspect:.8;--camera-margin:24px}}
 @media(pointer:coarse),(max-width:490px){.video-imitation-camera-shortcut{display:none}}
 @media(prefers-reduced-motion:reduce){.video-imitation-camera,.video-imitation-camera::backdrop,.video-imitation-camera *{transition:none!important;animation:none!important}}

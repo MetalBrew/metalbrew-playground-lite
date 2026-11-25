@@ -57,6 +57,11 @@ export function createVideoCamera(onConfirm, onClose) {
   const status = dialog.querySelector('.video-imitation-camera-status');
   let request = 0, stream, recorder, timer, video, url;
 
+  function fitCameraFrame(media) {
+    const { videoWidth, videoHeight } = media;
+    if (videoWidth && videoHeight) dialog.style.setProperty('--camera-aspect', videoWidth / videoHeight);
+  }
+
   function setState(state, message = '') {
     dialog.dataset.state = state;
     const reviewing = state === 'review';
@@ -112,6 +117,7 @@ export function createVideoCamera(onConfirm, onClose) {
       live.srcObject = stream;
       await live.play();
       if (current !== request) return;
+      fitCameraFrame(live);
       setState('live');
       record.focus({ preventScroll: true });
     } catch (error) {
@@ -183,6 +189,8 @@ export function createVideoCamera(onConfirm, onClose) {
       if (!event.repeat) toggleRecording();
     }
   };
+  live.onresize = () => { if (stream) fitCameraFrame(live); };
+  review.onresize = () => { if (dialog.dataset.state === 'review' && video) fitCameraFrame(review); };
   review.onloadedmetadata = () => {
     if (!dialog.open || !video) return;
     if (!Number.isFinite(review.duration) || review.duration <= 0) {
@@ -190,6 +198,7 @@ export function createVideoCamera(onConfirm, onClose) {
       closeButton.focus({ preventScroll: true });
       return;
     }
+    fitCameraFrame(review);
     controls.innerHTML = playbackControls(review.duration, '录制预览');
     setState('review');
     confirm.focus({ preventScroll: true });
