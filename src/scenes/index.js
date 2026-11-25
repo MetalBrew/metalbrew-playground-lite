@@ -30,6 +30,11 @@ export const catalog = [
   { letter: 'C', title: '创意工坊', items: [
     { id: 'C01_motion_generation', title: '动作生成', teleop: false, preview: 'C01_motion_generation', studio: { ...applicationEnvironment('C01_motion_generation', ['numpy']), poseIK: false } },
     { id: 'C02_roboapi', title: 'RoboAPI', teleop: false, automation: true, limitedTorqueServo: true },
+    { id: 'C03_video_imitation', title: '视频模仿', teleop: false, preview: 'C01_motion_generation', videoImitation: true, poseModels: [
+      ['YOLOX-Nano', '人物检测 · 0.1.1rc0'],
+      ['RTMPose-t', '2D 姿态 · 6020f8a6'],
+      ['MotionAGFormer-S', '3D 姿态 · 81 帧版'],
+    ] },
   ] },
   { letter: 'D', title: '运动性能分析', items: [
     { id: 'D01_vibration', title: '定频振动分析', preview: 'shared_dual_arm', notebook: { ...dualArmEnvironment, packages: plotting } },

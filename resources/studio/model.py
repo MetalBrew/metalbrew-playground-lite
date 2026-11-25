@@ -146,7 +146,7 @@ def main():
         json.dumps(clean(meta), ensure_ascii=False, separators=(",", ":")) + "\n"
     )
     result = export_scene(SimpleNamespace(model=model, data=data), name)
-    result["camera"] = {"position": [2.7, 1.8, 2.7], "target": [0, 0.85, 0]}
+    result["camera"] = {"position": [1.70, 1.19, 0.27], "target": [0, 0.89, 0]}
     pack_scenes(RESULTS, root / "public/scenes", {name: result})
     print(f"Studio: {len(names)} joints, MuJoCo {mujoco.__version__}")
 

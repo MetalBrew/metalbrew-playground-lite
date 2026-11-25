@@ -12,13 +12,16 @@ const runtimes = {
   mujoco: '@mujoco/mujoco/mujoco.wasm',
   ort: 'onnxruntime-web/dist/ort-wasm-simd-threaded.wasm',
   'ort-module': 'onnxruntime-web/dist/ort-wasm-simd-threaded.mjs',
+  'ort-webgpu': 'onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm',
+  'ort-webgpu-module': 'onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.mjs',
   jolt: 'jolt-physics/dist/jolt-physics.wasm.wasm',
 };
+const ortModules = new Set(['ort-module', 'ort-webgpu-module']);
 
 function cacheResources(server) {
   server.middlewares.use((request, response, next) => {
     const url = new URL(request.url, 'http://localhost');
-    if (/^[a-f0-9]{16}$/.test(url.searchParams.get('asset') || '') && /\.(apk|wasm|mjs|whl|zip|glb|gltf|bin|webp|png|jpg|mjb|json|onnx|gz)$/.test(url.pathname)) {
+    if (/^[a-f0-9]{16}$/.test(url.searchParams.get('asset') || '') && /\.(apk|wasm|mjs|whl|zip|glb|gltf|bin|mp4|webm|webp|png|jpg|mjb|json|onnx|gz)$/.test(url.pathname)) {
       response.setHeader('Cache-Control', 'public,max-age=31536000,immutable');
     }
     next();
@@ -35,8 +38,9 @@ function resourceManifest() {
     configureServer(server) {
       cacheResources(server);
       server.middlewares.use((request, response, next) => {
-        if (request.url.split('?')[0] !== '/__scene_resources__/ort-module') return next();
-        const bytes = readFileSync(join(root, 'node_modules', runtimes['ort-module']));
+        const key = /^\/__scene_resources__\/([^?]+)(?:\?|$)/.exec(request.url)?.[1];
+        if (!ortModules.has(key)) return next();
+        const bytes = readFileSync(join(root, 'node_modules', runtimes[key]));
         response.setHeader('Content-Type', 'text/javascript');
         response.setHeader('Content-Length', bytes.length);
         response.setHeader('Cache-Control', 'public,max-age=31536000,immutable');
@@ -58,7 +62,7 @@ function resourceManifest() {
       };
       for (const directory of ['scenes', 'models', 'physics', 'xr', 'notebook', 'python']) {
         for (const name of readdirSync(join(root, 'public', directory), { recursive: true })) {
-          if (!/\.(apk|glb|gltf|bin|webp|png|jpg|mjb|json|onnx|wasm|mjs|zip|whl)$/.test(name)) continue;
+          if (!/\.(apk|glb|gltf|bin|mp4|webm|webp|png|jpg|mjb|json|onnx|wasm|mjs|zip|whl)$/.test(name)) continue;
           if (directory === 'physics' && name === 'metadata.json') continue;
           const key = `${directory}/${name}`;
           add(key, join(root, 'public', key), `import.meta.env.BASE_URL+${JSON.stringify(key)}`);
@@ -68,7 +72,7 @@ function resourceManifest() {
       Object.entries(runtimes).forEach(([key, path], i) => {
         const source = path === runtimes.jolt ? 'jolt-physics/jolt-physics.wasm.wasm' : path.replace('onnxruntime-web/dist/', 'onnxruntime-web/');
         if (path.endsWith('.wasm')) add(key, join(root, 'node_modules', path), `import.meta.env.BASE_URL+${JSON.stringify(`__scene_resources__/${key}.wasm`)}`);
-        else if (serving && key === 'ort-module') add(key, join(root, 'node_modules', path), JSON.stringify('/__scene_resources__/ort-module'));
+        else if (serving && ortModules.has(key)) add(key, join(root, 'node_modules', path), JSON.stringify(`/__scene_resources__/${key}`));
         else {
           imports.push(`import asset${i} from ${JSON.stringify(`${source}?url`)};`);
           add(key, join(root, 'node_modules', path), `asset${i}`);
@@ -80,6 +84,7 @@ function resourceManifest() {
 }
 
 export default defineConfig(({ mode }) => ({
+  optimizeDeps: { include: ['onnxruntime-web/wasm', 'onnxruntime-web/webgpu'] },
   resolve: { alias: [{ find: /^three$/, replacement: join(root, 'node_modules/three/src/Three.js') }] },
   plugins: [roboapiDevelopment(), ideasDevelopment(root), resourceManifest(), {
     name: 'xr-demo-tools',

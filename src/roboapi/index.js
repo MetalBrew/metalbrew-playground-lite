@@ -9,6 +9,7 @@ import Robot from '@icon-park/svg/es/icons/RobotOne';
 import Square from '@icon-park/svg/es/icons/Square';
 import { createForceInput } from '../force-input.js';
 import { resetSceneButton } from '../ui.js';
+import { toggleField } from '../toggle-field.js';
 import { randomUUID } from '../uuid.js';
 import { button, composer, escape, glyph, insertStudioLibrary, mountStudioPanels, pageHeading, sendButton } from '../studio/panels.js';
 import { loadAPI } from '../studio/api.js';
@@ -29,7 +30,7 @@ const tooltip = {
   translate: 'Robo API仅支持英文输入，启用本功能后将使用你提供的 LLM API 为你翻译提示词。',
   judge: '建议目标自带完成判定条件。自定义目标可使用你提供的 LLM API 生成判定条件。',
 };
-const toggle = (name, label) => `<label class="robo-toggle" data-feature-title="${label}">${glyph(Info, 16)}<span>${label}</span><input name="${name}" type="checkbox" aria-label="${label}"><span class="robo-toggle-mark" aria-hidden="true"></span></label>`;
+const toggle = (name, label) => toggleField(name, label, { icon: glyph(Info, 16) });
 const page = (name, html) => {
   const node = document.createElement('div'); node.className = `robo-page ${name}`; node.innerHTML = html; return node;
 };

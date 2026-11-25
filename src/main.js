@@ -106,7 +106,7 @@ async function revealModel(nextVisual, generation, apply) {
   }
 }
 let releaseLoading = () => {};
-let worker, notebookSession, notebookRuntime, roboSession;
+let worker, notebookSession, notebookRuntime, roboSession, videoSession;
 function ensureWorker() {
   if (worker) return;
   worker = new Worker(new URL('./physics-worker.js', import.meta.url), { type: 'module' });
@@ -212,7 +212,9 @@ const panels = document.querySelector('.right-panels');
 const navigation = document.querySelector('.left-panels');
 function syncViewInsets() {
   const panelStyle = getComputedStyle(panels), navigationStyle = getComputedStyle(navigation);
-  const insets = document.body.classList.contains('is-authoring') ? { left: parseFloat(navigationStyle.left) + parseFloat(navigationStyle.width), right: parseFloat(panelStyle.right) + parseFloat(panelStyle.width) } : null;
+  const stackedVideo = panels.classList.contains('video-imitation-playing') && matchMedia('(max-width:600px)').matches;
+  const insets = stackedVideo ? { left: 0, right: 0, bottom: innerHeight - panels.getBoundingClientRect().top } :
+    document.body.classList.contains('is-authoring') ? { left: parseFloat(navigationStyle.left) + parseFloat(navigationStyle.width), right: parseFloat(panelStyle.right) + parseFloat(panelStyle.width) } : null;
   stage?.setViewInsets(insets);
   sceneView.style.setProperty('--scene-offset-x', `${insets ? (insets.left - insets.right) / 2 : 0}px`);
 }
@@ -230,6 +232,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   const releaseUI = releaseRoboUI || releaseNotebookUI;
   const entry = sceneEntry(name);
   if (!entry) return;
+  videoSession?.dispose(); videoSession = null;
   if (!demo) grippers = !entry.endEffectors || localStorage.getItem('metalbrew.eef') !== 'hand';
   if (entry.notebook?.mode !== 'python') await ensureStage();
   if (request !== selectionRequest) { releaseUI?.(); return; }
@@ -402,16 +405,29 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     const item = entry;
     if (!item?.preview) { (await panel)(); ui.loaded(false); document.body.classList.remove('is-switching'); return; }
     const key = item.preview;
-    beginLoading(key);
+    const poseResources = entry.videoImitation ? [{ id: 'kinematics', label: 'MuJoCo 运动学', resources: ['mujoco', `scenes/${key}/physics.mjb`, `scenes/${key}/physics.json`] }] : [];
+    beginLoading(key, poseResources);
+    let robot;
     try {
-      const [nextVisual, commitPanel] = await Promise.all([prepareVisual(key), panel, cameraReady]);
+      const page = entry.videoImitation ? loadScene(name).then(async (module) => {
+        const loaded = await module.prepareRobotMotion(downloads, key);
+        if (generation !== id || failed) { loaded.dispose(); return null; }
+        robot = loaded;
+        ui.progress('kinematics', 'done');
+        return module;
+      }) : null;
+      const [nextVisual, commitPanel, video] = await Promise.all([prepareVisual(key), panel, page, cameraReady]);
       if (generation !== id) return;
-      if (!await enterScene(nextVisual, key, commitPanel, () => nextVisual.reset())) return;
+      if (video) {
+        const client = video.createVideoImitation({ stage, visual: nextVisual, robot, onError: ui.toast });
+        videoSession = client; robot = null;
+        if (!await enterScene(nextVisual, key, () => commitPanel(() => client.mount(ui.authoringPanels())), () => nextVisual.reset())) return;
+      } else if (!await enterScene(nextVisual, key, commitPanel, () => nextVisual.reset())) return;
       pendingVisual = null;
     } catch (error) {
       preparing = false; failed = true; discardVisual();
-      if (generation === id) failScene(error);
-    }
+      if (generation === id) { videoSession?.dispose(); videoSession = null; failScene(error); }
+    } finally { robot?.dispose(); }
     return;
   }
   if (demo) {
@@ -688,5 +704,5 @@ if (saved) ui.setMethod(saved);
 const requested = new URLSearchParams(window.location.search).get('scene') || 'A01_basic';
 if (new URLSearchParams(location.search).has('demo') && demoFor(requested)) startDemo(requested);
 else select(requested);
-window.addEventListener('pagehide', (event) => { roboSession?.suspend(); if (!event.persisted) { layoutObserver.disconnect(); downloads.cancel(); ready = false; demoPlayer?.dispose(); demoRequest?.abort(); roboSession?.dispose(); worker?.terminate(); notebookSession?.dispose(); notebookRuntime?.dispose(); xr.dispose(); phone.dispose(); visual?.dispose(); wristTarget?.dispose(); stage?.captureCamera?.dispose(); stage?.dispose(); } });
+window.addEventListener('pagehide', (event) => { roboSession?.suspend(); if (!event.persisted) { layoutObserver.disconnect(); downloads.cancel(); ready = false; demoPlayer?.dispose(); demoRequest?.abort(); roboSession?.dispose(); videoSession?.dispose(); worker?.terminate(); notebookSession?.dispose(); notebookRuntime?.dispose(); xr.dispose(); phone.dispose(); visual?.dispose(); wristTarget?.dispose(); stage?.captureCamera?.dispose(); stage?.dispose(); } });
 export const app = { get stage() { return stage; }, select, command, ui, get xr() { return xr; }, startDemo, get ready() { return ready; }, get scene() { return current; }, get modelName() { return modelName; }, get targets() { return targets; }, get metadata() { return metadata; }, get visual() { return visual; }, moveTarget };

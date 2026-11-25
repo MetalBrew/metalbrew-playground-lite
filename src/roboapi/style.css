@@ -22,16 +22,6 @@
 .robo-work textarea[aria-invalid="true"]{box-shadow:inset 0 0 0 1px var(--warning)}
 .robo-work .studio-compose-row{align-items:flex-end}
 .robo-options{display:flex;gap:5px}
-.robo-toggle{display:flex;align-items:center;flex:1 1 0;min-width:0;gap:5px;position:relative;padding:6px 7px;background:var(--card);color:var(--text);border-radius:15px;font-size:12px;font-weight:650;cursor:pointer;transition:background .22s var(--ease),color .22s var(--ease)}
-.robo-toggle>.icon{display:inline-flex;flex:none}
-.robo-toggle:has(:checked){background:var(--feature-accent-bg);color:var(--ink)}
-.robo-toggle:has(:disabled){opacity:.55;cursor:not-allowed}
-.robo-toggle input{position:absolute;opacity:0;width:1px;height:1px}
-.robo-toggle:has(:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
-.robo-toggle-mark{display:grid;place-items:center;flex:0 0 24px;width:24px;height:24px;box-sizing:border-box;border:2px solid var(--border);border-radius:9px;margin-left:auto;transition:background .22s var(--ease),border-color .22s var(--ease)}
-.robo-toggle input:checked+.robo-toggle-mark{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-.robo-toggle-mark::after{content:'';width:9px;height:5px;border:solid currentColor;border-width:0 0 2.5px 2.5px;opacity:0;transform:translateY(-1px) rotate(-45deg) scale(.5);transition:opacity .2s,transform .24s var(--ease)}
-.robo-toggle input:checked+.robo-toggle-mark::after{opacity:1;transform:translateY(-1px) rotate(-45deg)}
 .robo-settings .studio-settings{gap:10px}
 .robo-settings-section:not(:first-child){border-top:1px solid var(--border);padding-top:14px;margin-top:5px}
 .robo-settings .robo-settings-section h3{margin:0;font-size:15px}
@@ -86,8 +76,8 @@
 .robo-execution .robo-notice p{margin:7px 0 0;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
 .robo-execution .robo-notice p:empty{display:none}
 .robo-notice [data-warning]{color:var(--warning)}
-@media(max-width:600px){.robo-options{flex-wrap:wrap}.robo-toggle{flex:auto}.robo-work .robo-suggestions{padding-top:20px}.robo-library .studio-new{font-size:13px}.robo-execution-body{padding-inline:7px}}
-@media(prefers-reduced-motion:reduce){.robo-execution-card.is-running .robo-run-icon>.icon{animation:none}.robo-page :is(.robo-toggle,.robo-toggle-mark,.robo-toggle-mark::after,.robo-camera-frame::after,.robo-camera-indicator,.robo-progress>span){transition:none}}
+@media(max-width:600px){.robo-options{flex-wrap:wrap}.robo-options .toggle-field{flex:auto}.robo-work .robo-suggestions{padding-top:20px}.robo-library .studio-new{font-size:13px}.robo-execution-body{padding-inline:7px}}
+@media(prefers-reduced-motion:reduce){.robo-execution-card.is-running .robo-run-icon>.icon{animation:none}.robo-page :is(.toggle-field,.toggle-field-mark,.toggle-field-mark::after,.robo-camera-frame::after,.robo-camera-indicator,.robo-progress>span){transition:none}}
 .robo-replay-frame{aspect-ratio:16/9;background:var(--surface-inset)}
 .robo-replay-card{display:grid;gap:7px}
 .robo-replay-card .demo-controls{gap:7px}

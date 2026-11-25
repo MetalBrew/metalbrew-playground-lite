@@ -204,7 +204,7 @@ Notebook 面向机器人使用者和 SDK 开发者。正文讲清任务意义、
 | --- | --- |
 | A 应用场景 | A01_basic、A02_visual_servo、A03_parcel、A04_popcorn、A05_engraving、A06_tangram |
 | B 基本仿真 | B01_joint_position_read、B02_joint_position_control、B03_joint_velocity_control、B04_joint_torque_control、B05_joint_feedback、B06_qp_trajectory、B07_gravity_compensation、B08_joint_impedance、B09_joint_admittance、B10_cartesian_impedance、B11_cartesian_admittance |
-| C 创意工坊 | C01_motion_generation（Studio） |
+| C 创意工坊 | C01_motion_generation（动作生成）、C02_roboapi、C03_video_imitation（视频模仿） |
 | D 运动性能分析 | D01_vibration、D02_ik_analysis、D03_workspace、D04_joint_range、D05_ruler |
 | E 系统辨识 | E01_friction、E02_arm_com、E03_waist_com |
 

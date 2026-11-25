@@ -267,7 +267,7 @@ export function createStage(canvas, { immersive = false } = {}) {
     }
     occlusion?.resize();
     camera.aspect = width / height;
-    if (viewInsets) camera.setViewOffset(width, height, (viewInsets.right - viewInsets.left) / 2, 0, width, height);
+    if (viewInsets) camera.setViewOffset(width, height, (viewInsets.right - viewInsets.left) / 2, ((viewInsets.bottom || 0) - (viewInsets.top || 0)) / 2, width, height);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     invalidate();
