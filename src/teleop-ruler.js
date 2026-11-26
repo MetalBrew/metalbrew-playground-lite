@@ -1,6 +1,7 @@
 import { Box3, CanvasTexture, DoubleSide, Group, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from 'three';
 
 import { scaleText } from './runtime.js';
+import { overlayLayer } from './render-state.js';
 export { scaleText };
 export const teleopScale = (value) => Math.abs(value - 1) <= 0.025 ? 1 : Math.max(0.5, Math.min(1.5, Math.round(value * 100) / 100));
 
@@ -13,7 +14,7 @@ export function createTeleopRuler() {
   const material = new MeshBasicMaterial({ color: '#ffffff', side: DoubleSide, toneMapped: false, fog: false });
   const makeMesh = (material) => {
     const mesh = new Mesh(geometry, material);
-    mesh.layers.set(1);
+    mesh.layers.set(overlayLayer);
     group.add(mesh);
     return mesh;
   };

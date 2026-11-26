@@ -552,6 +552,7 @@ export function createUI(actions) {
   async function endDemo(smooth = false) {
     const panel = root.querySelector('#demo-panel');
     if (!panel && !document.body.classList.contains('is-demo')) return;
+    wristCameras.setDemoPanel(null);
     if (smooth && panel) {
       demoAnimation?.cancel();
       const before = panel.getBoundingClientRect(), after = demoRect();
@@ -563,6 +564,7 @@ export function createUI(actions) {
     document.body.classList.remove('is-demo'); panel?.remove();
     sidebar.setPanel(rightPanels);
     rightPanels.inert = document.body.matches('.is-loading, .is-switching'); rightPanels.scrollTop = demoScroll;
+    wristCameras.sync();
   }
   function demoPending(value) {
     rightPanels.inert = value || document.body.matches('.is-demo, .is-loading, .is-switching');
@@ -827,5 +829,11 @@ export function createUI(actions) {
     definition?.observe?.(status, { root, detail, state });
     observeSimulation(status);
   }
-  return { wristCameras, authoringPanels() { return { interaction, detail, rightPanels, ui: { toast, progress, configureSimulation, observeSimulation, animateLayout } }; }, select, prepareSceneLayout, configureSimulation, observeSimulation, observe, setReady, toast, state, loading, progress, resource, showLoading, finishLoading, loaded, error, beginDemo, prepareDemo, demoProgress, expandDemo, endDemo, demoPending, get demoIntro() { return definition.demoIntro; }, get method() { return current.teleop === false ? null : method; }, setMethod(value) { method = value; renderInteraction(); }, setGrippers(value) { grippers = value; }, focusInteraction() { rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, enterXR(device) { xrSession = device; method = 'vr'; renderInteraction(); rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, xrStatus(update) { if (Object.entries(update).every(([key, value]) => xrSession[key] === value)) return; Object.assign(xrSession, update); renderXRStatus(); } };
+  return { wristCameras, authoringPanels() { return { interaction, detail, rightPanels, ui: { toast, progress, configureSimulation, observeSimulation, animateLayout } }; }, select, prepareSceneLayout, configureSimulation, observeSimulation, observe, setReady, toast, state, loading, progress, resource, showLoading, finishLoading, loaded, error, beginDemo, prepareDemo, demoProgress, expandDemo, endDemo, demoPending, get demoContent() {
+    return {
+      intro: definition.demoIntro,
+      statusPanel: definition.demoPanel?.({ id: 'demo' }),
+      observe: definition.demoPanel ? (status, detail) => definition.observe?.(status, { detail }) : null,
+    };
+  }, get method() { return current.teleop === false ? null : method; }, setMethod(value) { method = value; renderInteraction(); }, setGrippers(value) { grippers = value; }, focusInteraction() { rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, enterXR(device) { xrSession = device; method = 'vr'; renderInteraction(); rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, xrStatus(update) { if (Object.entries(update).every(([key, value]) => xrSession[key] === value)) return; Object.assign(xrSession, update); renderXRStatus(); } };
 }

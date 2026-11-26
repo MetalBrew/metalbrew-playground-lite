@@ -35,11 +35,13 @@ export function createWristCameraPanels(root, controls, left, right, redraw) {
   const animations = new Set();
   let ready = false, level = true, active = false, queued = false, arranging = false, disposed = false;
   let drag = null, bounds, space = null, revision = 0;
+  let demoPanel, liveMounts;
 
   function measure() {
     const a = left.getBoundingClientRect(), b = right.getBoundingClientRect();
     const top = Math.max(0, b.top - inset), bottom = Math.min(innerHeight, b.bottom + inset);
-    const width = Math.max(0, b.left - a.right), height = Math.max(0, bottom - top);
+    const edge = demoPanel?.getBoundingClientRect().left ?? b.left;
+    const width = Math.max(0, edge - a.right), height = Math.max(0, bottom - top);
     const tileWidth = Math.max(0, Math.floor(Math.min(332, width - 2 * inset, (height - 2 * inset - gap) * aspect / 2)));
     return { left: a.right, top, width, height, tileWidth, tileHeight: tileWidth / aspect };
   }
@@ -204,22 +206,24 @@ export function createWristCameraPanels(root, controls, left, right, redraw) {
 
   function sync(refreshLayout = false) {
     const wasActive = active;
-    const buttons = [...controls.querySelectorAll('[data-wrist-camera-side]')];
-    active = ready && buttons.length > 0 && !right.inert;
+    const host = demoPanel ?? controls;
+    const buttons = [...host.querySelectorAll('[data-wrist-camera-side]')];
+    const available = !!demoPanel || ready && !right.inert;
+    active = available && buttons.length > 0;
     if (active) area.hidden = false;
     const resized = active && syncBounds();
     for (const view of panels) {
       const button = buttons[view.side];
       if (!button) continue;
-      button.disabled = !ready || !view.mount;
+      button.disabled = !available || !view.mount;
       button.classList.toggle('selected', view.enabled);
       button.setAttribute('aria-pressed', String(view.enabled));
     }
-    const toggle = controls.querySelector('[name="wrist-camera-level"]');
+    const toggle = host.querySelector('[name="wrist-camera-level"]');
     if (toggle) {
-      toggle.disabled = !ready || !panels.some(({ mount }) => mount);
+      toggle.disabled = !available || !panels.some(({ mount }) => mount);
       toggle.checked = level;
-      controls.querySelector('[data-wrist-camera-space]').hidden = !!space || !active || !panels.some(({ enabled }) => enabled);
+      host.querySelector('[data-wrist-camera-space]').hidden = !!space || !active || !panels.some(({ enabled }) => enabled);
     }
     if (drag && (!active || !space || !drag.view.enabled || !drag.view.mount)) endDrag(drag.id);
     if (refreshLayout || resized || wasActive !== active) schedule();
@@ -277,14 +281,25 @@ export function createWristCameraPanels(root, controls, left, right, redraw) {
   const resize = () => sync();
   window.addEventListener('resize', resize);
 
+  function useMounts(mounts) {
+    panels.forEach((view) => { view.mount = mounts?.[view.side]; view.anchor = null; });
+    sync(true);
+    redraw();
+  }
+
   return {
     controls: `<section class="wrist-camera-controls" aria-label="腕部相机"><h3>腕部相机</h3><div class="wrist-camera-settings"><div class="grip-controls wrist-camera-buttons" role="group" aria-label="左右腕部相机">${sides.map(([label, name], side) => `<button type="button" data-action="wrist-camera-${side}" data-wrist-camera-side="${side}" aria-controls="wrist-camera-${side}" aria-pressed="false" aria-label="${name}手腕相机"><strong>${label}</strong><span class="icon" aria-hidden="true">${cameraIcon}</span></button>`).join('')}</div><label class="wrist-camera-level"><span>地平线矫正</span><input name="wrist-camera-level" type="checkbox" role="switch" checked></label><small data-wrist-camera-space hidden>侧栏之间空间不足</small></div></section>`,
     sync,
     setReady(value) { ready = value; sync(); },
     setScene(mounts) {
-      panels.forEach((view) => { view.mount = mounts?.[view.side]; view.anchor = null; });
-      sync(true);
-      redraw();
+      liveMounts = mounts;
+      if (!demoPanel) useMounts(mounts);
+    },
+    setDemoPanel(panel, mounts) {
+      if (demoPanel) observer.unobserve(demoPanel);
+      demoPanel = panel;
+      if (panel) observer.observe(panel);
+      useMounts(panel ? mounts : liveMounts);
     },
     toggle(side) {
       const view = panels[side];

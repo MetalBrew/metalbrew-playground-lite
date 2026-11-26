@@ -12,6 +12,7 @@ from playground_lite.scenarios.application_scenarios.basic_operation.environment
 from playground_lite.scenarios.application_scenarios.basic_operation.scene import (
     BasicOperationScene,
 )
+from playground_lite.scenarios.application_scenarios.cable import cable
 
 ASSETS = Path(__file__).with_name("assets")
 DESK = 0.740
@@ -26,7 +27,6 @@ SHUTTER_TRAVEL = 0.00315
 SOCKET_CONTACT = (-900000.0, -1400.0)
 ROCKER_ANGLE = np.deg2rad(8.0)
 ROCKER_TORQUE = 0.090
-BEND_RADIUS = 0.047
 ROCKER_PIVOT = (-0.100, 0, 0.02955)
 TWO = ((-0.00635, 0.0, 0, 0.016), (0.00635, 0.0, 0, 0.016))
 THREE = (
@@ -196,99 +196,6 @@ def socket_colliders(spec):
     return names
 
 
-def bezier(controls):
-    a, b, c, d = np.asarray(controls)
-    t = np.linspace(0.0, 1.0, 80)[:, None]
-    return (
-        (1 - t) ** 3 * a + 3 * t * (1 - t) ** 2 * b + 3 * t**2 * (1 - t) * c + t**3 * d
-    )
-
-
-def cable(spec, name, outlet_body, segments, radius):
-    curve = np.vstack(
-        [bezier(segment)[:-1] for segment in segments] + [[segments[-1][-1]]]
-    )
-    distance = np.r_[0, np.cumsum(np.linalg.norm(np.diff(curve, axis=0), axis=1))]
-    length = distance[-1]
-    positions = np.column_stack(
-        [
-            np.interp(np.linspace(0, length, round(length / 0.024) + 1), distance, axis)
-            for axis in curve.T
-        ]
-    )
-    exit_axis = np.subtract(segments[0][1], segments[0][0])
-    exit_axis /= np.linalg.norm(exit_axis)
-    first_length = np.linalg.norm(positions[1] - positions[0])
-    positions[1] = positions[0] + exit_axis * first_length
-    material = spec.add_material(
-        name=f"{name}_jacket", rgba=(0.13, 0.15, 0.16, 1), roughness=0.8, metallic=0.03
-    )
-    jacket = CONTACT | {"group": 0, "material": material.name, "mass": 0.0026}
-    anchor = spec.worldbody.add_body(name=f"{name}_anchor", pos=positions[-1])
-    box(
-        anchor,
-        (0, 0, -0.0005),
-        (0.019, 0.018, 0.011),
-        group=0,
-        material=material.name,
-        friction=(0.6, 0.005, 0.0003),
-    )
-    parent = outlet_body
-    previous_rotation = Rotation.from_quat(outlet_body.quat, scalar_first=True)
-    position = previous_rotation.inv().apply(positions[0] - outlet_body.pos)
-    joints = []
-    last_length = 0
-    for index, delta in enumerate(np.diff(positions, axis=0)):
-        last_length = np.linalg.norm(delta)
-        x = delta / last_length
-        y = np.cross((0, 0, 1), x)
-        y /= np.linalg.norm(y)
-        rotation = Rotation.from_matrix(np.column_stack((x, y, np.cross(x, y))))
-        link = parent.add_body(
-            name=f"{name}_{index}",
-            pos=position,
-            quat=quat(previous_rotation.inv() * rotation),
-        )
-        if index:
-            neutral_turn = np.arccos(
-                np.clip(previous_rotation.as_matrix()[:, 0] @ x, -1, 1)
-            )
-            max_turn = 2 * np.arcsin(last_length / (2 * BEND_RADIUS))
-            joint = link.add_joint(
-                name=link.name,
-                type=mujoco.mjtJoint.mjJNT_BALL,
-                limited=True,
-                range=(0, min(0.31, max_turn - neutral_turn)),
-                stiffness=0.042,
-                damping=0.0022,
-                armature=0.000025,
-                solref_limit=(0.004, 1),
-                solimp_limit=(0.99, 0.999, 0.001, 0.5, 2),
-            )
-            joints.append(joint.name)
-        if index == 1:
-            spec.add_exclude(bodyname1=parent.name, bodyname2=link.name)
-        link.add_geom(
-            type=mujoco.mjtGeom.mjGEOM_CAPSULE,
-            fromto=(0, 0, 0, last_length, 0, 0),
-            size=(radius, 0, 0),
-            **jacket,
-        )
-        parent, previous_rotation, position = link, rotation, (last_length, 0, 0)
-    spec.add_equality(
-        name=f"{name}_end",
-        type=mujoco.mjtEq.mjEQ_CONNECT,
-        objtype=mujoco.mjtObj.mjOBJ_BODY,
-        name1=parent.name,
-        name2=anchor.name,
-        data=(last_length, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-        solref=(0.004, 1),
-        solimp=(0.99, 0.999, 0.001, 0.5, 2),
-    )
-    spec.add_exclude(bodyname1=parent.name, bodyname2=anchor.name)
-    return joints
-
-
 def environment():
     spec = tabletop_spec()
     for name, *_ in OBJECTS:
@@ -436,6 +343,7 @@ def environment():
             ),
         ),
         0.0042,
+        contact=CONTACT,
     )
     sub_joints += cable(
         spec,
@@ -462,6 +370,7 @@ def environment():
             ),
         ),
         0.00365,
+        contact=CONTACT,
     )
     return spec, sub_joints
 

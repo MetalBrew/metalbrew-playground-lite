@@ -1,8 +1,10 @@
 import { WebGLRenderTarget, PerspectiveCamera, Matrix4, MeshDepthMaterial, RGBADepthPacking, NoBlending, NoToneMapping, Color } from 'three';
+import { emissionLayer, overlayLayer } from '../render-state.js';
 
 export function createCameraCapture(stage) {
   const width = 320, height = 240, near = .005, far = 10;
   const camera = new PerspectiveCamera(60, width / height, near, far), basis = new Matrix4().makeRotationX(-Math.PI / 2), matrix = new Matrix4();
+  camera.layers.enable(emissionLayer);
   const target = new WebGLRenderTarget(width, height), pixels = new Uint8Array(width * height * 4), packed = new Uint8Array(pixels.length);
   const depthMaterial = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, blending: NoBlending });
   let pending = false;
@@ -11,13 +13,14 @@ export function createCameraCapture(stage) {
     const { renderer, scene } = stage;
     const override = scene.overrideMaterial, background = scene.background, toneMapping = renderer.toneMapping, previousTarget = renderer.getRenderTarget();
     const clearColor = renderer.getClearColor(new Color()), clearAlpha = renderer.getClearAlpha();
-    const hidden = []; scene.traverse((object) => { if (object.isReflector || object.layers.mask === 2) { hidden.push([object, object.visible]); object.visible = false; } });
+    const hidden = []; scene.traverse((object) => { if (object.isReflector || object.layers.mask === (1 << overlayLayer)) { hidden.push([object, object.visible]); object.visible = false; } });
     try {
       const { rotation: R, position: p } = pose;
       matrix.set(R[0], R[1], R[2], p[0], R[3], R[4], R[5], p[1], R[6], R[7], R[8], p[2], 0, 0, 0, 1).premultiply(basis);
       matrix.decompose(camera.position, camera.quaternion, camera.scale); camera.fov = pose.fov; camera.updateProjectionMatrix();
       renderer.setRenderTarget(target); renderer.render(scene, camera);
       renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels);
+      camera.layers.disable(emissionLayer);
       scene.overrideMaterial = depthMaterial; scene.background = null; renderer.toneMapping = NoToneMapping;
       renderer.setClearColor(0xffffff); renderer.clear(); renderer.render(scene, camera);
       renderer.readRenderTargetPixels(target, 0, 0, width, height, packed);
@@ -30,6 +33,7 @@ export function createCameraCapture(stage) {
       }
       return { ...pose, width, height, rgb: Array.from(rgb), depth: Array.from(depth) };
     } finally {
+      camera.layers.enable(emissionLayer);
       renderer.setClearColor(clearColor, clearAlpha); renderer.setRenderTarget(previousTarget); scene.overrideMaterial = override; scene.background = background; renderer.toneMapping = toneMapping;
       for (const [object, visible] of hidden) object.visible = visible;
       pending = false; stage.invalidate();

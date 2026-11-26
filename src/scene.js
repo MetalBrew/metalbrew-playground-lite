@@ -9,7 +9,7 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { createTeleopRuler } from './teleop-ruler.js';
 import { observeTheme } from './theme.js';
 import { createAmbientOcclusion } from './ambient-occlusion.js';
-import { createRenderState } from './render-state.js';
+import { createRenderState, emissionLayer, overlayLayer } from './render-state.js';
 
 export function createStage(canvas, { immersive = false, beforeRender } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !immersive, stencil: true });
@@ -150,8 +150,8 @@ export function createStage(canvas, { immersive = false, beforeRender } = {}) {
       const helper = handle.getHelper();
       helper.visible = false;
       handle.enabled = false;
-      helper.traverse((object) => object.layers.set(1));
-      handle.getRaycaster().layers.enable(1);
+      helper.traverse((object) => object.layers.set(overlayLayer));
+      handle.getRaycaster().layers.enable(overlayLayer);
       scene.add(helper);
       handle.addEventListener('dragging-changed', ({ value }) => {
         dragged = value ? handle : null;
@@ -226,7 +226,9 @@ export function createStage(canvas, { immersive = false, beforeRender } = {}) {
   canvas.addEventListener('pointercancel', cancelHandle);
   window.addEventListener('blur', cancelHandle);
   setHandleMode('mixed');
-  camera.layers.enable(1);
+  camera.layers.enable(overlayLayer);
+  camera.layers.enable(emissionLayer);
+  for (const light of [key, ambient, leftAccent, rightAccent]) light.layers.enable(overlayLayer);
   const renderState = createRenderState(scene, camera);
   const occlusion = immersive ? null : createAmbientOcclusion(renderer, scene, camera);
   let shadowRevision = -1;
@@ -237,9 +239,9 @@ export function createStage(canvas, { immersive = false, beforeRender } = {}) {
     scene.matrixWorldAutoUpdate = false;
     try {
       if (!renderer.getRenderTarget()) beforeRender?.(revision);
-      renderer.render(scene, camera);
+      if (active && occlusion) occlusion.render(revision, active);
+      else renderer.render(scene, camera);
       shadowRevision = revision.scene;
-      if (active) occlusion?.render(revision, active);
     } finally { scene.matrixWorldAutoUpdate = autoUpdate; }
   }
   function invalidate() {
@@ -483,7 +485,7 @@ const position = new Vector3();
 const quaternion = new Quaternion();
 const visualExtensions = import.meta.glob('./scenes/*/visual.js');
 
-export async function loadModel(key, downloads, progress = () => {}) {
+export async function loadModel(key, downloads, progress = () => {}, invalidate) {
   const keys = modelResources(key);
   const bytes = await downloads.load(keys);
   progress('active');
@@ -500,7 +502,7 @@ export async function loadModel(key, downloads, progress = () => {}) {
   }
   scene.updateMatrixWorld(true);
   const extension = visualExtensions[`./scenes/${key}/visual.js`];
-  const updateVisual = extension ? (await extension()).initialize(scene) : null;
+  const updateVisual = extension ? (await extension()).initialize(scene, invalidate) : null;
   const bodies = [];
   const skins = [];
   const groups = new Map();

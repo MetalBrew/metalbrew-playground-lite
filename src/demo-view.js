@@ -3,10 +3,11 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { disposeScene } from './scene.js';
+import { overlayLayer } from './render-state.js';
 import { observeTheme } from './theme.js';
 export { loadControllers } from './xr-models.js';
 
-export function createDemoView(canvas, { body, emoji }, data, stage, visual, panel, collapse, playback) {
+export function createDemoView(canvas, { body, emoji }, data, stage, visual, panel, collapse, playback, workspaceCamera) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.setClearColor('#252525');
@@ -45,7 +46,7 @@ export function createDemoView(canvas, { body, emoji }, data, stage, visual, pan
   const head = new THREE.Group(), bounds = new THREE.Box3(), headBounds = new THREE.Box3().setFromObject(emoji.scene);
   const headModel = emoji.scene;
   head.add(headModel); actors.add(head);
-  actors.traverse((object) => object.layers.set(1));
+  actors.traverse((object) => object.layers.set(overlayLayer));
   const headWorld = new THREE.Box3();
   const forward = new THREE.Vector3(), separation = new THREE.Vector3(), controllerCenter = modelBounds.getCenter(new THREE.Vector3()), handCenter = new THREE.Vector3();
   let headOffset = 0, headTime = 0;
@@ -61,13 +62,19 @@ export function createDemoView(canvas, { body, emoji }, data, stage, visual, pan
   const robotCenter = robotBounds.getCenter(new THREE.Vector3());
   const robotHead = visual.bodies.find((body) => body?.userData.name === 'head_pitch_link');
   const headHeight = robotHead ? new THREE.Box3().setFromObject(robotHead).getCenter(new THREE.Vector3()).y : robotBounds.max.y - 0.08;
-  actors.position.set(robotCenter.x - actorCenter.x, headHeight - 0.08 - actorCenter.y, robotBounds.max.z + 0.45 - roomBounds.min.z);
+  actors.position.set(robotCenter.x - actorCenter.x, headHeight - 0.08 - actorCenter.y, robotBounds.max.z + 0.24 - roomBounds.min.z);
   actors.updateMatrixWorld(true);
-  const framing = roomBounds.clone().expandByScalar(0.3).translate(actors.position).union(robotBounds); framing.min.y = 0;
+  const workspace = new THREE.Vector3().fromArray(workspaceCamera.target);
+  const workspaceDirection = new THREE.Vector3().fromArray(workspaceCamera.position).sub(workspace);
+  const workspaceDistance = workspaceDirection.length();
+  workspaceDirection.y *= .72;
+  const replayAngle = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(workspaceDirection, new THREE.Vector3(), stage.camera.up));
+  const framing = roomBounds.clone().expandByScalar(0.18).translate(actors.position).union(robotBounds);
+  framing.min.y = Math.max(framing.min.y, workspace.y - .55);
   let windowMode = false;
-  function fitWorld() {
-    const target = framing.getCenter(new THREE.Vector3()), inverse = stage.camera.quaternion.clone().invert();
-    const vertical = Math.tan(THREE.MathUtils.degToRad(stage.camera.fov / 2)) * 0.88;
+  function fitWorld(angle = stage.camera.quaternion) {
+    const target = framing.getCenter(new THREE.Vector3()).lerp(workspace, .44).lerp(robotCenter, .16), inverse = angle.clone().invert();
+    const vertical = Math.tan(THREE.MathUtils.degToRad(stage.camera.fov / 2)) * 0.94;
     const catalog = document.querySelector('.catalog').getBoundingClientRect(), card = panel.getBoundingClientRect();
     const horizontal = vertical * Math.max(240, card.left - catalog.right - 40) / stage.renderer.domElement.clientHeight;
     let distance = 0;
@@ -75,10 +82,10 @@ export function createDemoView(canvas, { body, emoji }, data, stage, visual, pan
       point.set(i & 1 ? framing.max.x : framing.min.x, i & 2 ? framing.max.y : framing.min.y, i & 4 ? framing.max.z : framing.min.z).sub(target).applyQuaternion(inverse);
       distance = Math.max(distance, point.z + Math.max(Math.abs(point.x) / horizontal, Math.abs(point.y) / vertical));
     }
-    const position = new THREE.Vector3(0, 0, Math.min(distance, stage.controls.maxDistance)).applyQuaternion(stage.camera.quaternion).add(target);
+    const position = new THREE.Vector3(0, 0, Math.min(distance, workspaceDistance * 1.55, stage.controls.maxDistance)).applyQuaternion(angle).add(target);
     stage.transitionCamera({ position: position.toArray(), target: target.toArray() });
   }
-  fitWorld();
+  fitWorld(replayAngle);
   roomBounds.expandByScalar(1.2);
   roomBounds.min.y = Math.min(0, roomBounds.min.y);
   const room = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.ShaderMaterial({

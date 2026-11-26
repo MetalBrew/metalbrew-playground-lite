@@ -52,6 +52,9 @@ from playground_lite.scenarios.application_scenarios.surface_engraving.scene imp
     EngravingScene,
 )
 from playground_lite.scenarios.application_scenarios.tangram.scene import TangramScene
+from playground_lite.scenarios.application_scenarios.thermos_filling.scene import (
+    ThermosFillingScene,
+)
 from wbc.robots.semi_lv1 import WEIGHTS
 
 from .notebook_scenes import position_scene, visual_servo_scene
@@ -800,6 +803,8 @@ def export_runtime(scene, name):
         )
     if name == "A08_plug_insertion":
         meta["plug_insertion"] = scene.insertion_metadata()
+    if name == "A09_thermos_filling":
+        meta["thermos"] = scene.filling_metadata()
     if name == "A07_shipping_label":
         meta["shipping"] = scene.shipping_metadata()
     if name == "A05_engraving":
@@ -838,6 +843,11 @@ def export_runtime(scene, name):
         result["camera"] = {
             "position": [1.14, 1.63, 1.01],
             "target": [0.37, 0.83, 0.01],
+        }
+    if name == "A09_thermos_filling":
+        result["camera"] = {
+            "position": [0.04, 1.69, 0.85],
+            "target": [0.435, 0.87, -0.075],
         }
     return result
 
@@ -892,6 +902,7 @@ def main():
         "A06_tangram": lambda: TangramScene(seed=7),
         "A07_shipping_label": ShippingLabelScene,
         "A08_plug_insertion": PlugInsertionScene,
+        "A09_thermos_filling": ThermosFillingScene,
     }
     previews = {
         "shared_dual_arm": dual_arm_lv1.MODEL_XML,
@@ -956,6 +967,8 @@ def main():
                 scene.reset()
             if name == "A07_shipping_label":
                 align_gripper_home(scene, offset=(0, 0, 0.045))
+            elif name == "A09_thermos_filling":
+                align_gripper_home(scene, offset=(-0.07, 0, 0.07))
             elif scene.grippers:
                 align_gripper_home(scene)
             if name == "C02_roboapi":

@@ -1,7 +1,7 @@
 import { Quaternion } from 'three';
 
 const shippingLabel = 'A07_shipping_label';
-const recordableScenes = new Set(['A01_basic', 'A03_parcel', 'A04_popcorn', 'A05_engraving', 'A06_tangram', shippingLabel]);
+const recordableScenes = new Set(['A01_basic', 'A03_parcel', 'A04_popcorn', 'A05_engraving', 'A06_tangram', shippingLabel, 'A09_thermos_filling']);
 export const canRecordScene = (scene) => recordableScenes.has(scene);
 
 const vector = (value, length) => (Array.isArray(value) || ArrayBuffer.isView(value)) && value.length === length && value.every(Number.isFinite);

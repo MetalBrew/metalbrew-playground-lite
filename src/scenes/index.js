@@ -12,6 +12,7 @@ export const scenarios = [
   { id: 'A06_tangram', title: '五形拼板' },
   { id: 'A07_shipping_label', title: '制作快递标签' },
   { id: 'A08_plug_insertion', title: '插座插接', limitedTorqueServo: true },
+  { id: 'A09_thermos_filling', title: '保温瓶灌装', limitedTorqueServo: true },
 ];
 export const catalog = [
   { letter: 'A', title: '应用场景', items: scenarios },

@@ -1,6 +1,7 @@
 import { Box3, CustomBlending, DepthFormat, DstColorFactor, OneFactor, RedFormat, ShaderMaterial, UnsignedByteType, UnsignedIntType, Vector2, ZeroFactor } from 'three';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { postOcclusionMask } from './render-state.js';
 
 export function createAmbientOcclusion(renderer, scene, camera) {
   const pass = new GTAOPass(scene, camera, 1, 1, undefined,
@@ -54,7 +55,8 @@ export function createAmbientOcclusion(renderer, scene, camera) {
     },
     render(revision, model) {
       const target = renderer.getRenderTarget(), layers = camera.layers.mask, autoClear = renderer.autoClear;
-      const shadowUpdate = renderer.shadowMap.needsUpdate;
+      const background = scene.background;
+      let shadowUpdate = renderer.shadowMap.needsUpdate;
       material.uniforms.cameraNear.value = camera.near;
       material.uniforms.cameraFar.value = camera.far;
       material.uniforms.fogDensity.value = scene.fog?.density || 0;
@@ -63,26 +65,35 @@ export function createAmbientOcclusion(renderer, scene, camera) {
       if (revision.scene !== sceneRevision) pass.setSceneClipBox(bounds.setFromObject(model).expandByScalar(0.22));
       sceneRevision = revision.scene; viewRevision = revision.camera;
       try {
+        camera.layers.mask = layers & ~postOcclusionMask;
+        renderer.render(scene, camera);
+        shadowUpdate = renderer.shadowMap.needsUpdate;
+        renderer.shadowMap.needsUpdate = false;
         if (dirty) {
-          camera.layers.disable(1);
           scene.traverseVisible((object) => {
-            if (object.isMesh && (object.isReflector || [].concat(object.material).some((item) => item?.transparent))) {
+            if (object.isMesh && object.layers.test(camera.layers) && (object.isReflector || [].concat(object.material).some((item) => item?.transparent))) {
               hidden.push(object); object.visible = false;
             }
           });
-          renderer.shadowMap.needsUpdate = false;
-          pass.render(renderer, null, null);
+          try { pass.render(renderer, null, null); }
+          finally { hidden.forEach((object) => { object.visible = true; }); }
           dirty = false;
         }
         renderer.setRenderTarget(target);
         renderer.autoClear = false;
         quad.render(renderer);
+        const overlays = layers & revision.overlays;
+        if (overlays) {
+          camera.layers.mask = overlays;
+          scene.background = null;
+          renderer.render(scene, camera);
+        }
       } finally {
+        scene.background = background;
         camera.layers.mask = layers;
         renderer.autoClear = autoClear;
         renderer.shadowMap.needsUpdate = shadowUpdate;
         renderer.setRenderTarget(target);
-        hidden.forEach((object) => { object.visible = true; });
       }
     },
     setTheme(theme) { material.uniforms.strength.value = theme === 'light' ? 0.32 : 0.3; },

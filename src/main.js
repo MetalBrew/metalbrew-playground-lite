@@ -19,7 +19,8 @@ async function ensureStage() {
     import('./scene.js'), import('./xr.js'), import('./phone.js'), import('./notebook/camera.js'), import('./wrist-camera-view.js'),
   ]);
   if (stage) return;
-  loadModel = scene.loadModel; stage = scene.createStage(canvas, { beforeRender: drawWristCameras });
+  stage = scene.createStage(canvas, { beforeRender: drawWristCameras });
+  loadModel = (key, downloads, progress) => scene.loadModel(key, downloads, progress, stage.invalidate);
   xr = xrModule.createXR(xrOptions); phone = phoneModule.createPhone(phoneOptions);
   stage.captureCamera = createCameraCapture(stage);
   wristCameraView = createWristCameraView(stage, ui.toast);
@@ -579,7 +580,14 @@ async function presentDemo(data, module, assets, generation) {
   visual.update(data.frames[0]);
   demoLoading?.complete();
   const container = ui.beginDemo();
-  demoPlayer = module.createDemoPlayer({ data, stage, visual, container, exit: exitDemo, assets, intro: ui.demoIntro });
+  const mounts = demoFor(data.scene)?.wristCameras;
+  demoPlayer = module.createDemoPlayer({
+    data, stage, visual, container, exit: exitDemo, assets, ...ui.demoContent,
+    camera: scenes[data.model].camera,
+    wristControls: mounts?.some(Boolean) ? ui.wristCameras.controls : '',
+    refreshWristCameras() { wristCamerasDirty = true; },
+  });
+  ui.wristCameras.setDemoPanel(container, mounts);
   demoPlayer.tick(); stage.update();
   await ui.expandDemo();
   if (generation === id && demoPlayer) demoPlayer.play();
@@ -670,7 +678,7 @@ async function startDemo(name) {
 }
 
 function drawWristCameras(revision) {
-  if (!ready || !visual) return;
+  if ((!ready && !demoPlayer) || !visual) return;
   const { views, level } = ui.wristCameras;
   wristCameraView.update(visual, views, level, revision, wristCamerasDirty);
   wristCamerasDirty = false;

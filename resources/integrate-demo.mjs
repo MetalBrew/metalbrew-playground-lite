@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { createSampler, serializeRecording, validateRecording } from '../src/trajectory.js';
+import { demoCameraMounts } from './demo-camera-mounts.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const file = process.argv[2];
@@ -21,10 +22,10 @@ const gltf = JSON.parse(model);
 const bodies = Math.max(...gltf.nodes.map((node) => Number(/^body_(\d+)$/.exec(node.name)?.[1] || 0))) + 1;
 const metadata = await readFile(join(modelDir, 'physics.json'));
 const physics = JSON.parse(metadata);
+const physicsModel = await readFile(join(modelDir, 'physics.mjb'));
 if (data.scene === 'A07_shipping_label') {
   const { metadataVersion, physicsVersion } = data.sceneParameters;
-  const model = await readFile(join(modelDir, 'physics.mjb'));
-  if (metadataVersion !== assetVersion(metadata) || physicsVersion !== assetVersion(model)) throw new Error('制作快递标签的场景参数或物理模型版本已变化，请重新录制。');
+  if (metadataVersion !== assetVersion(metadata) || physicsVersion !== assetVersion(physicsModel)) throw new Error('制作快递标签的场景参数或物理模型版本已变化，请重新录制。');
 }
 if (data.frames[0].poses.length !== bodies * 7 || data.frames[0].qpos.length !== physics.initial.qpos.length || data.frames[0].skins.length !== physics.skin.length || data.frames[0].skins.some((skin, i) => skin.length !== physics.skin[i].vertices.length * 3) || !!data.frames[0].field !== !!physics.field || physics.field && (data.frames[0].field.geom !== physics.field.geom || data.frames[0].field.values.length !== physics.field.rows * physics.field.cols)) throw new Error('录制数据与场景的物体、关节或形变结构不一致。');
 if (!data.frames.some((frame) => frame.head && (!physics.grippers || frame.controllers.some(Boolean)))) throw new Error('录制中没有有效的头显追踪或夹爪手柄数据。');
@@ -53,6 +54,7 @@ if (start > 0 || end < data.frames.at(-1).t) {
   validateRecording(data);
 }
 const recording = `scenes/${data.scene}/xr-demo.mbxr`;
+const wristCameras = await demoCameraMounts(physicsModel, physics);
 await writeFile(join(root, 'public', recording), gzipSync(serializeRecording(data), { level: 9 }));
-await writeFile(join(root, 'public/scenes', data.scene, 'demo.json'), JSON.stringify({ file: recording, title: 'XR 遥操演示', model: data.model, duration: data.frames.at(-1).t }) + '\n');
+await writeFile(join(root, 'public/scenes', data.scene, 'demo.json'), JSON.stringify({ file: recording, title: 'XR 遥操演示', model: data.model, duration: data.frames.at(-1).t, wristCameras }) + '\n');
 console.log(`已整合 ${data.scene}：${data.frames.length} 帧，${data.frames.at(-1).t.toFixed(1)} 秒。重新加载开发服务器后显示入口。`);

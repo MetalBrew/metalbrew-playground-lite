@@ -1,8 +1,11 @@
 import { Matrix4 } from 'three';
 
+export const overlayLayer = 1, emissionLayer = 3;
+export const postOcclusionMask = (1 << overlayLayer) | (1 << emissionLayer);
+
 export function createRenderState(scene, camera) {
   const view = new Matrix4(), projection = new Matrix4(), objects = new Map();
-  const revision = { scene: 0, camera: 0 };
+  const revision = { scene: 0, camera: 0, overlays: 0 };
   let frame = 0, invalid = true;
   return {
     update() {
@@ -12,7 +15,9 @@ export function createRenderState(scene, camera) {
       invalid = false; frame++;
       if (!view.equals(camera.matrixWorld) || !projection.equals(camera.projectionMatrix)) revision.camera++;
       view.copy(camera.matrixWorld); projection.copy(camera.projectionMatrix);
+      revision.overlays = 0;
       scene.traverseVisible((object) => {
+        if (object.isMesh || object.isLine || object.isPoints || object.isSprite) revision.overlays |= object.layers.mask & postOcclusionMask;
         if (!object.isMesh || object.isReflector || !(object.layers.mask & 1)) return;
         let cached = objects.get(object);
         if (!cached) { cached = { matrix: new Matrix4() }; objects.set(object, cached); changed = true; }

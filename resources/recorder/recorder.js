@@ -15,6 +15,11 @@ function frameArrays({ poses, qpos, skins, field, status }) {
     arrays.push(status.shipping.laser);
     for (const piece of status.shipping.pieces) arrays.push(piece.positions, piece.normals, piece.index, piece.uv);
   }
+  if (status.thermos) {
+    const { jet, packets, puddle } = status.thermos;
+    arrays.push(jet, packets);
+    if (puddle?.pixels) arrays.push(puddle.pixels);
+  }
   return arrays;
 }
 const panel = document.createElement('section'); panel.className = 'record-tool glass panel';
@@ -80,7 +85,7 @@ const unsubscribe = observer.subscribe((frame, input) => {
   const fresh = input && performance.now() - input.time < 500;
   const item = { t, poses: frame.poses.slice(), qpos: frame.qpos.slice(), skins: frame.skins.map((skin) => skin.slice()), field: frame.field ? { geom: frame.field.geom, values: frame.field.values.slice() } : null, status: structuredClone(frame.status), head: fresh ? pose(input.head) : null, controllers: [0, 1].map((side) => fresh ? pose(input.controllers?.[side]) : null), origin: fresh ? `${input.session}:${input.epoch}` : null };
   capture.frames.push(item);
-  capture.bytes += frameArrays(item).reduce((sum, array) => sum + array.byteLength, 0);
+  capture.bytes += frameArrays(item).reduce((sum, array) => sum + array.buffer.byteLength, 0);
   if (t >= 600 || capture.bytes >= 128 * 1048576) void finish('已达到单次录制上限。');
 });
 const timer = setInterval(() => {

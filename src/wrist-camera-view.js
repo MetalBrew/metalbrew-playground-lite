@@ -1,11 +1,13 @@
 import { Matrix4, PerspectiveCamera, Quaternion, Vector2, Vector3, Vector4 } from 'three';
 import { createAmbientOcclusion } from './ambient-occlusion.js';
+import { emissionLayer } from './render-state.js';
 import { currentTheme } from './theme.js';
 
 const width = 336, height = 224;
 
 export function createWristCameraView({ renderer, scene, invalidate }, reportError) {
   const camera = new PerspectiveCamera(100, width / height, .005, 100);
+  camera.layers.enable(emissionLayer);
   const occlusion = createAmbientOcclusion(renderer, scene, camera);
   const matrix = new Matrix4(), upright = new Matrix4();
   const localPosition = new Vector3(), localRotation = new Quaternion(), uprightRotation = new Quaternion();
@@ -34,8 +36,7 @@ export function createWristCameraView({ renderer, scene, invalidate }, reportErr
     camera.fov = fov;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.render(scene, camera);
-    occlusion.render({ scene: revision.scene, camera: ++cameraRevision }, visual.scene);
+    occlusion.render({ scene: revision.scene, camera: ++cameraRevision, overlays: revision.overlays }, visual.scene);
 
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
