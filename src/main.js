@@ -210,9 +210,7 @@ const panels = document.querySelector('.right-panels');
 const navigation = document.querySelector('.left-panels');
 function syncViewInsets() {
   const panelStyle = getComputedStyle(panels), navigationStyle = getComputedStyle(navigation);
-  const stackedVideo = panels.classList.contains('video-imitation-playing') && matchMedia('(max-width:600px)').matches;
-  const insets = stackedVideo ? { left: 0, right: 0, bottom: innerHeight - panels.getBoundingClientRect().top } :
-    document.body.classList.contains('is-authoring') ? { left: parseFloat(navigationStyle.left) + parseFloat(navigationStyle.width), right: parseFloat(panelStyle.right) + parseFloat(panelStyle.width) } : null;
+  const insets = document.body.classList.contains('is-authoring') ? { left: parseFloat(navigationStyle.left) + parseFloat(navigationStyle.width), right: parseFloat(panelStyle.right) + parseFloat(panelStyle.width) } : null;
   stage?.setViewInsets(insets);
   sceneView.style.setProperty('--scene-offset-x', `${insets ? (insets.left - insets.right) / 2 : 0}px`);
 }

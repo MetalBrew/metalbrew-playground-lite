@@ -66,7 +66,7 @@ export async function copyText(value) {
 export function createUI(actions) {
   const root = document.createElement('div');
   root.id = 'playground';
-  root.innerHTML = `<header class="brand"><strong>MetalBrew</strong><span>Playground</span><span class="lite">Lite</span></header>
+  root.innerHTML = `<header class="brand"><span class="brand-logo" role="img" aria-label="MetalBrew"></span><span class="brand-playground">Playground</span><span class="lite">Lite</span></header>
     <aside class="left-panels" aria-label="例程与运行环境"><nav class="catalog glass panel" aria-label="例程目录"><h2>例程</h2><div class="catalog-scroll">${catalog.map((group) => `<details class="catalog-group" open><summary>${group.title}${icon('up', 16)}</summary><div class="catalog-items">${group.items.map((item, i) => `<button class="catalog-item" data-scene="${item.id}" type="button"><span class="catalog-number">${String(i + 1).padStart(2, '0')}</span><span class="catalog-label">${item.title}</span>${featureTags(item, true)}</button>`).join('')}</div></details>`).join('')}</div></nav><div class="environment-configurations">${configurationPanel('runtime', '运行配置', false)}${configurationPanel('notebook', 'Notebook', false)}</div></aside>
     <aside class="right-panels" aria-label="操作与场景详情"><section id="interaction" class="glass panel"></section><section id="detail" class="glass panel"></section></aside>
     <div id="loading-screen" class="loading-screen" aria-hidden="true"><div class="loading-progress" role="progressbar" aria-label="场景准备进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="loading-percent">0%</span></div><h1>正在准备场景…</h1><div class="loading-steps"><ol></ol></div><span class="loading-status" role="status" aria-live="polite"></span></div>

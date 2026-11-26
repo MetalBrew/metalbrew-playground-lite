@@ -66,7 +66,6 @@
 .cell-output.has-error{color:var(--error-ink)}
 .notebook-cell .cm-editor{outline:none}
 .notebook-cell .cm-scroller{overflow-x:hidden;scrollbar-width:none}
-@media(max-width:800px){.notebook-toolbar{padding:9px 12px}.notebook-toolbar>strong{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.notebook-traffic,.notebook-traffic span,.notebook-execution,.notebook-running,.notebook-input input,.notebook-input input::after{transition:none}}
 
 .notebook-force{display:block;padding:0 14px 12px;font-size:12px;color:var(--soft-ink)}

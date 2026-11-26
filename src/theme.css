@@ -193,4 +193,3 @@
 .theme-toggle:hover:not(:disabled){background:var(--card-hover);color:var(--ink)}
 .theme-toggle:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 :root[data-theme=light] .xr-browser-switch img{filter:brightness(0) saturate(100%) opacity(.72)}
-@media(max-width:700px){.theme-toggle{width:27px;height:27px;flex-basis:27px;padding:4px;margin-left:0}.theme-toggle svg{width:17px;height:17px}}

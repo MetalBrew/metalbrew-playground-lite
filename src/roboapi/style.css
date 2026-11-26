@@ -76,7 +76,6 @@
 .robo-execution .robo-notice p{margin:7px 0 0;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
 .robo-execution .robo-notice p:empty{display:none}
 .robo-notice [data-warning]{color:var(--warning)}
-@media(max-width:600px){.robo-options{flex-wrap:wrap}.robo-options .toggle-field{flex:auto}.robo-work .robo-suggestions{padding-top:20px}.robo-library .studio-new{font-size:13px}.robo-execution-body{padding-inline:7px}}
 @media(prefers-reduced-motion:reduce){.robo-execution-card.is-running .robo-run-icon>.icon{animation:none}.robo-page :is(.toggle-field,.toggle-field-mark,.toggle-field-mark::after,.robo-camera-frame::after,.robo-camera-indicator,.robo-progress>span){transition:none}}
 .robo-replay-frame{aspect-ratio:16/9;background:var(--surface-inset)}
 .robo-replay-card{display:grid;gap:7px}

@@ -35,6 +35,5 @@
 .video-imitation-camera-shortcut{grid-area:1/1;justify-self:end;align-self:end;display:flex;align-items:center;gap:8px;height:34px;padding:0 11px;border-radius:10px;font-size:clamp(12px,2cqw,14px);font-weight:650;white-space:nowrap;pointer-events:auto}
 .video-imitation-camera-shortcut .space-key{width:35px;min-width:35px;height:17px;padding:0;border-radius:4px;font-size:16px}
 .video-imitation-camera-shortcut .space-key>span{transform:translateY(-3px)}
-@media(max-width:600px) and (orientation:portrait){.video-imitation-camera{--camera-aspect:.8;--camera-margin:24px}}
-@media(pointer:coarse),(max-width:490px){.video-imitation-camera-shortcut{display:none}}
+@media(pointer:coarse){.video-imitation-camera-shortcut{display:none}}
 @media(prefers-reduced-motion:reduce){.video-imitation-camera,.video-imitation-camera::backdrop,.video-imitation-camera *{transition:none!important;animation:none!important}}
