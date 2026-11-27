@@ -212,9 +212,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
       draft.text = instruction.value = '';
       refresh();
       sidebarLayout.resizeComposer();
-      try { await redeemDemoAPI(text); }
-      catch (error) { if (!disposed) elements.ui.toast(error.message); }
-      return;
+      return redeemDemoAPI(text, elements.ui.toast);
     }
     const modelConfig = settings.config;
     const preset = draft.preset, llm = configuredLLM(), english = hasEnglishText(text);

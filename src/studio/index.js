@@ -345,9 +345,7 @@ export function createStudio({ page, environment, stage, generation, resource, p
       session.draft = '';
       syncComposer(elements.detail.querySelector('.studio-composer'));
       sidebarLayout.resizeComposer();
-      try { await redeemDemoAPI(text); }
-      catch (error) { if (!disposed) onError(error.message); }
-      return;
+      return redeemDemoAPI(text, elements.ui.toast);
     }
     const config = loadAPI();
     if (!config.apiKey || !config.model) { state.panel = 'settings'; renderPanel(); return; }

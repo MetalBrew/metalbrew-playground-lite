@@ -99,7 +99,7 @@ RoboAPI 浏览器请求发往 `/api/roboapi/`，Cloud Function 将模型列表�
 {"robo":{"apiKey":"ROBO_DEMO_KEY","model":"ROBO_MODEL_ID"},"llm":{"baseUrl":"https://llm.example.com/v1","apiKey":"LLM_DEMO_KEY","model":"LLM_MODEL_ID"}}
 ```
 
-动作生成和 RoboAPI 共用 `POST /api/demo-config`。六位数字提交只用于兑换，成功时同时保存两种 API 配置，错误时显示提示。演示 Key 随成功响应交给访问者，由浏览器使用和保存。
+动作生成和 RoboAPI 共用 `POST /api/demo-config`。六位数字提交只用于兑换。成功时同时保存两种 API 配置，成功和失败都显示页面公共提示。演示 Key 随成功响应交给访问者，由浏览器使用和保存。
 
 函数复用站点访问许可，要求同源 JSON POST，限制请求体为 128 字节，并限制单实例并发。Makers 在第一次使用时自动创建 `playground-demo-config` Blob 命名空间。手机配对和灵感投票已使用项目的同一项 Blob 能力；兑换无需额外账户、服务或令牌。Blob 不可用时暂停兑换，响应禁止缓存。
 
@@ -125,7 +125,7 @@ RoboAPI 浏览器请求发往 `/api/roboapi/`，Cloud Function 将模型列表�
 - 刷新/退出会话后重新扫码；检查 Cloud Functions 日志没有 Blob 权限错误。Blob 数据浏览器中可看到 `playground-phone` 命名空间。
 - HTTP 自动跳转 HTTPS，HTTPS 无证书警告。
 - 从站内配置 RoboAPI Key 后，请求模型列表应返回 JSON；缺少 Key 的同源请求应返回 JSON 401，外站请求应被拒绝，不应返回 Vite 首页。
-- 启用演示配置后，从两个发送框各兑换一次，确认两种 API 被覆盖且普通会话和任务历史不出现 PIN。确认错误 PIN 有提示，持续尝试会收到 429。
+- 启用演示配置后，从两个发送框各兑换一次，确认有成功提示、两种 API 被覆盖且普通会话和任务历史不出现 PIN。确认错误 PIN 有提示，持续尝试会收到 429。
 
 ## 7. 更新、资源与构建检查
 
