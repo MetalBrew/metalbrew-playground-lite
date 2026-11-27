@@ -7,6 +7,7 @@ import observer from 'virtual:playground-observer';
 import { Downloads, manifest, runtimeResources, scenes, modelResources, resourceIdentity, previewResource, loadingDelay, transitionDuration, sceneTransitionDuration } from './runtime.js';
 import { environmentIdentity, notebookResources, resourceLabels } from './notebook/environment.js';
 import { stageStep } from './loading-screen.js';
+import { canOpenOnMobile, isTeleopScene, mobileWorkspace } from './mobile-layout.js';
 
 const canvas = document.querySelector('#scene');
 const sceneView = document.querySelector('#scene-view');
@@ -15,6 +16,7 @@ let stage, loadModel, wristCameraView, wristCamerasDirty = false;
 const idle = new Proxy({}, { get: (_, key) => key === 'scale' ? 1 : () => {} });
 let xr = idle, phone = idle;
 let workspaceActive = Boolean(observer), updateWorkspaceURL;
+const onMobile = () => !observer && mobileWorkspace.matches;
 function setWorkspaceURL(name, demo) {
   if (updateWorkspaceURL) { updateWorkspaceURL(name, demo); return; }
   const url = new URL(location.href);
@@ -29,6 +31,7 @@ async function ensureStage() {
   ]);
   if (stage || !workspaceActive) return;
   stage = scene.createStage(canvas, { beforeRender: drawWristCameras });
+  syncViewInsets();
   loadModel = (key, downloads, progress) => scene.loadModel(key, downloads, progress, stage.invalidate);
   xr = xrModule.createXR(xrOptions); phone = phoneModule.createPhone(phoneOptions);
   stage.captureCamera = createCameraCapture(stage);
@@ -140,7 +143,7 @@ function command(type, data = {}) {
   if (type === 'reset' && roboSession) { void roboSession.resetScene(); return; }
   if (type === 'reset' && notebookSession) { notebookSession.resetScene(); return; }
   if (!ready) return;
-  if (sceneEntry(current)?.teleop === false && (type === 'hands' || type === 'target')) return;
+  if ((onMobile() || sceneEntry(current)?.teleop === false) && (type === 'hands' || type === 'target')) return;
   if (['reset', 'reset-motion', 'pause'].includes(type)) { phone.hold(); xr.hold(); pendingInputs = {}; unsentInputs = {}; }
   if (type === 'hands' || type === 'target') {
     const key = `${type}-${data.side}`;
@@ -160,7 +163,7 @@ function command(type, data = {}) {
   worker.postMessage({ type, id, ...data });
 }
 function moveTarget(side, pose, yaw = null) {
-  if (!ready || sceneEntry(current)?.teleop === false) return;
+  if (!ready || onMobile() || sceneEntry(current)?.teleop === false) return;
   targets[side] = pose;
   command('target', { side, pose, yaw });
 }
@@ -219,21 +222,34 @@ const ui = createUI({
 }, { standalone: Boolean(observer) });
 const panels = document.querySelector('.right-panels');
 const navigation = document.querySelector('.left-panels');
+const workspaceRoot = panels.parentElement;
 function syncViewInsets() {
+  if (onMobile()) {
+    const height = canvas.clientHeight;
+    const collapsed = workspaceRoot.dataset.sheet === 'collapsed';
+    const bottom = document.body.classList.contains('is-demo') || collapsed ? 64 : height * .47;
+    const zoom = Math.min(1, canvas.clientWidth / (height * (collapsed ? .54 : .82)));
+    stage?.setViewInsets({ bottom, zoom });
+    sceneView.style.setProperty('--scene-offset-x', '0px');
+    return;
+  }
   const panelStyle = getComputedStyle(panels), navigationStyle = getComputedStyle(navigation);
   const insets = document.body.classList.contains('is-authoring') ? { left: parseFloat(navigationStyle.left) + parseFloat(navigationStyle.width), right: parseFloat(panelStyle.right) + parseFloat(panelStyle.width) } : null;
   stage?.setViewInsets(insets);
   sceneView.style.setProperty('--scene-offset-x', `${insets ? (insets.left - insets.right) / 2 : 0}px`);
 }
-const layoutObserver = new ResizeObserver(syncViewInsets);
+const layoutObserver = new ResizeObserver(() => { if (!onMobile()) syncViewInsets(); });
 layoutObserver.observe(panels);
 layoutObserver.observe(navigation);
+workspaceRoot.addEventListener('sheetchange', syncViewInsets);
+window.addEventListener('resize', syncViewInsets);
 function updateHandles() { stage?.setHandles(ready && sceneEntry(current)?.teleop !== false && ui.method === 'mouse', targets, moveTarget); }
 
 let selectionRequest = 0;
 async function select(name, { demo = null, demoAssets = null, playerModule = null, immediateLoading = false, startup = [] } = {}) {
   const entry = sceneEntry(name);
-  if (!entry || !workspaceActive) { demoAssets?.dispose(); return; }
+  if (!entry || !workspaceActive || onMobile() && !canOpenOnMobile(name)) { demoAssets?.dispose(); return; }
+  const readOnlyTeleop = onMobile() && isTeleopScene(entry);
   const request = ++selectionRequest;
   const needsStage = !stage && entry.notebook?.mode !== 'python';
   if (!demo) immediateLoading ||= document.body.classList.contains('workspace-entry');
@@ -496,6 +512,19 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     } catch (error) { preparing = false; failed = true; if (generation === id) failScene(error); }
     return;
   }
+  if (readOnlyTeleop) {
+    worker?.terminate(); worker = null;
+    beginLoading(key);
+    try {
+      const [nextVisual, commitPanel] = await Promise.all([prepareVisual(key), panel]);
+      if (generation !== id) return;
+      if (await enterScene(nextVisual, key, commitPanel, nextVisual.reset)) pendingVisual = null;
+    } catch (error) {
+      preparing = false; failed = true; discardVisual();
+      if (generation === id) failScene(error);
+    }
+    return;
+  }
   ensureWorker();
   ui.setGrippers(grippers);
   const nextModelName = key;
@@ -625,6 +654,7 @@ async function presentDemo(data, module, assets, generation) {
   visual.update(data.frames[0]);
   demoLoading?.complete();
   const container = ui.beginDemo();
+  if (onMobile()) syncViewInsets();
   const mounts = demoFor(data.scene)?.wristCameras;
   demoPlayer = module.createDemoPlayer({
     data, stage, visual, container, exit: exitDemo, assets, ...ui.demoContent,
@@ -643,6 +673,7 @@ async function exitDemo() {
   const finish = demoPlayer.dispose({ remove: false }); demoPlayer = null;
   await ui.endDemo(true);
   finish();
+  syncViewInsets();
   if (generation !== id) return;
   demoSession = null;
   if (!session) { await select(current); return; }

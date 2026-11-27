@@ -94,6 +94,7 @@ export function createStage(canvas, { immersive = false, beforeRender } = {}) {
   controls.mouseButtons = {
     LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN,
   };
+  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
   controls.minPolarAngle = 0.08;
   controls.maxPolarAngle = Math.PI / 2 - 0.05;
   controls.minDistance = 0.5;
@@ -271,7 +272,8 @@ export function createStage(canvas, { immersive = false, beforeRender } = {}) {
     }
     occlusion?.resize();
     camera.aspect = width / height;
-    if (viewInsets) camera.setViewOffset(width, height, (viewInsets.right - viewInsets.left) / 2, ((viewInsets.bottom || 0) - (viewInsets.top || 0)) / 2, width, height);
+    camera.zoom = viewInsets?.zoom ?? 1;
+    if (viewInsets) camera.setViewOffset(width, height, ((viewInsets.right || 0) - (viewInsets.left || 0)) / 2, ((viewInsets.bottom || 0) - (viewInsets.top || 0)) / 2, width, height);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     invalidate();

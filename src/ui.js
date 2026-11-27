@@ -10,6 +10,7 @@ import { createLoadingScreen, setLoadingScreenVisible, setLoadingSteps, showLoad
 import Compass from '@icon-park/svg/es/icons/CompassOne';
 import { createBrand } from './brand.js';
 import { createWristCameraPanels } from './wrist-camera-panels.js';
+import { createMobileSheet, isTeleopScene, mobileWorkspace } from './mobile-layout.js';
 import project from '../package.json';
 export { catalog, scenarios };
 
@@ -82,6 +83,8 @@ export function createUI(actions, { standalone = true } = {}) {
   let xrSession = {};
   const interaction = root.querySelector('#interaction'), detail = root.querySelector('#detail'), sceneState = root.querySelector('#scene-state');
   const rightPanels = root.querySelector('.right-panels');
+  const sheet = standalone ? null : createMobileSheet(root, rightPanels);
+  const mobile = () => !standalone && mobileWorkspace.matches;
   const releaseSidebarBottom = anchorSidebarBottom(rightPanels);
   const environmentPanels = root.querySelector('.environment-configurations');
   const leftPanels = root.querySelector('.left-panels');
@@ -530,7 +533,7 @@ export function createUI(actions, { standalone = true } = {}) {
   function morphDemo(panel, before) {
     demoAnimation?.cancel();
     const after = panel.getBoundingClientRect();
-    if (!before || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+    if (!before || mobile() || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
     const shape = (rect) => ({ left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
     const animation = panel.animate([shape(before), shape(after)], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
     demoAnimation = animation;
@@ -577,7 +580,7 @@ export function createUI(actions, { standalone = true } = {}) {
     const panel = root.querySelector('#demo-panel');
     if (!panel && !document.body.classList.contains('is-demo')) return;
     wristCameras.setDemoPanel(null);
-    if (smooth && panel) {
+    if (smooth && panel && !mobile()) {
       demoAnimation?.cancel();
       const before = panel.getBoundingClientRect(), after = demoRect();
       panel.style.cssText = `left:${after.left}px;top:${after.top}px;right:auto;bottom:auto;width:${after.width}px;height:${after.height}px`;
@@ -598,7 +601,7 @@ export function createUI(actions, { standalone = true } = {}) {
     return current.endEffectors ? `<div class="segmented eef-switch" role="group" aria-label="末端执行器">${button('hand-variant', `${icon('palm', 28)}<span>灵巧手</span>`, !grippers ? 'selected' : '', `aria-pressed="${!grippers}"`)}${button('gripper-variant', `${icon('robot', 28)}<span>夹爪</span>`, grippers ? 'selected' : '', `aria-pressed="${grippers}"`)}</div>` : '';
   }
   function renderInteraction() {
-    interaction.hidden = current.teleop === false;
+    interaction.hidden = current.teleop === false || mobile();
     if (interaction.hidden) { interaction.replaceChildren(); wristCameras.sync(); return; }
     if (method === 'phone') { actions.renderPhone(interaction, { back, animatePanel: animateInteraction, toast, wristCameras: wristCameras.controls }); wristCameras.sync(); return; }
     if (method === 'vr-setup') { actions.renderXR(interaction, { back, button, animatePanel: animateInteraction, toast, demoEntry }); return; }
@@ -690,8 +693,13 @@ export function createUI(actions, { standalone = true } = {}) {
     thumbFrame = requestAnimationFrame(continueThumb);
   }
   function renderDetail() {
+    const intro = `<div class="breadcrumb">应用场景 ${icon('right', 14)} ${String(index + 1).padStart(2, '0')} ${current.title}</div>${sceneIntroduction(definition.intro)}`;
+    if (mobile() && isTeleopScene(current)) {
+      animatePanel(detail, intro + button('demo', `${icon('ppt', 34)}<span><strong>观看遥操演示</strong><small>请在电脑上使用遥操。目前可观看演示。</small></span>${icon('arrow', 21)}`, 'mobile-demo-entry'));
+      return;
+    }
     const extras = definition.panel({ button, icon });
-    animatePanel(detail, `<div class="breadcrumb">应用场景 ${icon('right', 14)} ${String(index + 1).padStart(2, '0')} ${current.title}</div>${sceneIntroduction(definition.intro)}${featureTags(current)}<label class="solver field"><span>${icon('sum', 20)} 逆运动学求解器</span><div class="solver-choice"><span class="solver-copy"><strong id="solver-name">${state.backend}</strong><small id="solver-description">${solverDescriptions[state.backend]}</small></span>${icon('down', 18)}<select id="solver" aria-label="逆运动学求解器" aria-describedby="solver-description"><option value="Locus">Locus</option><option value="DAQP">DAQP</option></select></div></label>${resetSceneButton()}${extras}`);
+    animatePanel(detail, `${intro}${featureTags(current)}<label class="solver field"><span>${icon('sum', 20)} 逆运动学求解器</span><div class="solver-choice"><span class="solver-copy"><strong id="solver-name">${state.backend}</strong><small id="solver-description">${solverDescriptions[state.backend]}</small></span>${icon('down', 18)}<select id="solver" aria-label="逆运动学求解器" aria-describedby="solver-description"><option value="Locus">Locus</option><option value="DAQP">DAQP</option></select></div></label>${resetSceneButton()}${extras}`);
     detail.querySelector('#solver').value = state.backend;
     setReady(ready);
   }
@@ -710,6 +718,7 @@ export function createUI(actions, { standalone = true } = {}) {
     document.body.classList.toggle('is-authoring', notebook || video);
     document.body.classList.toggle('is-video-imitation', video);
     document.body.classList.toggle('is-computation', entry?.notebook?.mode === 'python');
+    document.body.classList.toggle('is-teleop-scene', isTeleopScene(entry));
     const layout = notebook ? 'authoring' : video ? 'video' : 'default';
     if (layout !== sidebarLayout) sidebar.reset();
     sidebarLayout = layout;
@@ -735,6 +744,7 @@ export function createUI(actions, { standalone = true } = {}) {
         sceneState.innerHTML = '';
         releaseSidebarBottom();
         rightPanels.scrollTop = 0;
+        sheet?.reset();
         ready = false;
         if (authoring) { interaction.hidden = false; interaction.replaceChildren(); detail.replaceChildren(); return; }
         if (!scene) {
@@ -776,7 +786,7 @@ export function createUI(actions, { standalone = true } = {}) {
       return;
     }
     const item = event.target.closest('[data-scene]');
-    if (item) { actions.select(item.dataset.scene); return; }
+    if (item) { if (!mobile()) actions.select(item.dataset.scene); return; }
     const el = event.target.closest('[data-action]');
     if (!el || el.disabled) return;
     const action = el.dataset.action;
@@ -830,7 +840,7 @@ export function createUI(actions, { standalone = true } = {}) {
     definition?.input?.(target, { state, root, command: actions.command });
   });
   window.addEventListener('keydown', (event) => {
-    if (current.teleop === false || method !== 'mouse' || !ready || rightPanels.inert || document.activeElement.closest('input,select,textarea,[role="combobox"],[contenteditable="true"]') || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (mobile() || current.teleop === false || method !== 'mouse' || !ready || rightPanels.inert || document.activeElement.closest('input,select,textarea,[role="combobox"],[contenteditable="true"]') || event.ctrlKey || event.metaKey || event.altKey) return;
     const delta = !grippers && directions[event.code];
     let action = (grippers ? { KeyQ: 'grip-0', KeyE: 'grip-1' } : { KeyQ: 'side-0', KeyE: 'side-1', Space: 'pinch', KeyF: 'wrap' })[event.code];
     if (!delta && !action && !['KeyR', 'KeyT'].includes(event.code)) return;
@@ -859,5 +869,5 @@ export function createUI(actions, { standalone = true } = {}) {
       statusPanel: definition.demoPanel?.({ id: 'demo' }),
       observe: definition.demoPanel ? (status, detail) => definition.observe?.(status, { detail }) : null,
     };
-  }, get method() { return current.teleop === false ? null : method; }, setMethod(value) { method = value; renderInteraction(); }, setGrippers(value) { grippers = value; }, focusInteraction() { rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, enterXR(device) { xrSession = device; method = 'vr'; renderInteraction(); rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, xrStatus(update) { if (Object.entries(update).every(([key, value]) => xrSession[key] === value)) return; Object.assign(xrSession, update); renderXRStatus(); } };
+  }, get method() { return mobile() || current.teleop === false ? null : method; }, setMethod(value) { method = value; renderInteraction(); }, setGrippers(value) { grippers = value; }, focusInteraction() { rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, enterXR(device) { xrSession = device; method = 'vr'; renderInteraction(); rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, xrStatus(update) { if (Object.entries(update).every(([key, value]) => xrSession[key] === value)) return; Object.assign(xrSession, update); renderXRStatus(); } };
 }

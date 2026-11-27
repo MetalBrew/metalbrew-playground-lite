@@ -11,7 +11,7 @@ export function createForceInput(stage, getVisual, send, { allows = (body) => bo
   let enabled = false, strength = 1, drag = null, captured = null, cursor = new Vector3();
   const api = { value: null, get enabled() { return enabled; }, set enabled(v) { enabled = v; if (!v) cancel(); }, set strength(value) { strength = value; update(); }, cancel, update, dispose() {
     cancel(); canvas.removeEventListener('pointerdown', down, true); canvas.removeEventListener('pointermove', hover); canvas.removeEventListener('pointerleave', leave);
-    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('blur', cancel); canvas.removeEventListener('pointercancel', cancel);
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('blur', cancel); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('lostpointercapture', up);
     slime.removeFromParent(); sphere.dispose(); cylinder.dispose(); material.dispose();
   } };
   function pointerRay(event) { const box = canvas.getBoundingClientRect(); pointer.set(2 * (event.clientX - box.left) / box.width - 1, 1 - 2 * (event.clientY - box.top) / box.height); ray.setFromCamera(pointer, stage.camera); }
@@ -27,14 +27,14 @@ export function createForceInput(stage, getVisual, send, { allows = (body) => bo
     return null;
   }
   function hover(event) {
-    if (!enabled || drag || event.buttons) return;
+    if (!enabled || drag || event.buttons || event.pointerType === 'touch') return;
     const selected = pick(event);
     if (!selected) { slime.visible = false; stage.invalidate(); return; }
     anchor.position.copy(selected.hit.point); cursorBall.visible = tether.visible = false; slime.visible = true; stage.invalidate();
   }
   function leave() { if (!drag) { slime.visible = false; stage.invalidate(); } }
   function down(event) {
-    if (!enabled || event.button !== 0 || !stage.controls.enabled) return;
+    if (!enabled || event.button !== 0 || !stage.controls.enabled || (event.pointerType === 'touch' && !event.isPrimary)) return;
     const selected = pick(event); if (!selected) return;
     event.stopImmediatePropagation(); event.preventDefault();
     const { hit, body } = selected;
@@ -45,7 +45,7 @@ export function createForceInput(stage, getVisual, send, { allows = (body) => bo
     update();
   }
   function move(event) {
-    if (!drag) return;
+    if (!drag || event.pointerId !== captured) return;
     pointerRay(event); ray.ray.intersectPlane(plane, cursor); update();
   }
   function update() {
@@ -65,15 +65,18 @@ export function createForceInput(stage, getVisual, send, { allows = (body) => bo
     if (distance > 0.0001) tether.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), delta.normalize());
     tether.visible = distance > 0.002; tether.frustumCulled = false; slime.visible = true; stage.invalidate();
   }
-  function up() { if (drag) cancel(); }
+  function up(event) { if (event.pointerId === captured) cancel(); }
   function cancel() {
     if (drag) send(null);
     drag = null; api.value = null; slime.visible = false;
-    if (captured !== null && canvas.hasPointerCapture(captured)) canvas.releasePointerCapture(captured);
-    if (captured !== null) stage.controls.enabled = true;
+    const pointerId = captured;
     captured = null; stage.invalidate();
+    if (pointerId !== null) {
+      if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+      stage.controls.enabled = true;
+    }
   }
   canvas.addEventListener('pointerdown', down, true); canvas.addEventListener('pointermove', hover); canvas.addEventListener('pointerleave', leave);
-  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('blur', cancel); canvas.addEventListener('pointercancel', cancel);
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('blur', cancel); canvas.addEventListener('pointercancel', up); canvas.addEventListener('lostpointercapture', up);
   return api;
 }

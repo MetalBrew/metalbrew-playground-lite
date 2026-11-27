@@ -69,3 +69,14 @@ final result: passed
 - Chromium 使用虚拟摄像头验证左右镜像、录制、回看、重拍、确认，以及镜像视频上的骨架绘制。桌面录制区使用鼠标遥操的空格键帽，旁边显示「录制 / 停止」，提示和录制按钮均有模糊背景。未联调物理摄像头。
 - 《溜冰场》和录制回放隐藏音量控件。《The Speech》与带 AAC 音轨的上传 MP4 在播放后均有浏览器音频解码输出。上传 MP4 验证了暂停、跳转、键盘调音量、静音及恢复音量。见 `tmp/video-imitation/playback-browser.log` 和 `tmp/video-imitation/balanced-c03-mobile-upload-audio.png`。
 - 音量滑块和静音按钮放在播放栏右上方的独立磨砂胶囊。实测桌面与窄屏间距均为 8 px，右边缘对齐。点击外部和按 Esc 均可收起。进度条和音量滑块使用 Lite 的现有滑块样式。在 5173 核对了 C03 正片、拍摄回看和遥操演示的滑轨样式一致。
+
+## Playground Lite 手机布局（2026-11-27）
+
+final result: passed
+
+- 按用户提供的三栏截图实现，并在 Chromium 按 318 × 677 CSS px、1× 密度重新截图。已打开完整对照 `tmp/mobile-workspace/comparison-full.png` 和细节对照 `tmp/mobile-workspace/comparison-panels.png`，核对字体层级、文字换行、面板间距、深色背景、遥操演示入口、图标和场景构图。
+- 已修正面板按钮的居中、按钮盖住标题、Studio 初次加载滑过介绍和动作列表的问题。展开与折叠使用 IconPark 的文本域图标，两个方向的中心偏差均为 0 px。「例程列表」点击区约 117 × 48 px，左右内边距 17 / 26 px。318 和 390 px 窄屏均检查了文字、间距和命中区域。
+- 爆米花例程使用目录中的编号 04 和实际爆米花 3D 场景。参考使用了五形拼板背景。Studio 使用产品现有动作和工具，参考中的 WBC 选择器未纳入。
+- 覆盖探索页 5 栏共 32 个例程。30 个可打开的例程检查了半屏和展开状态的顶部、中部、底部，以及折叠和重新打开。无可滚动内容的短面板保持原位。2 个无演示的遥操例程检查了卡片淡化、链接移除、点击与直链回退。已打开所有滚动状态拼图 `tmp/mobile-workspace/contact-*.jpg`。逐例程结果见同目录的 `prod-A-all`、`verified-B-all`、`prod-CDE-all` 和 `prod-E-E01`。电机摩擦辨识在内容高度变化后重新取滚动范围，复核通过。
+- Chromium 设备模拟确认从探索页进出、上拉栏吸附、单指旋转、双指平移与捏合、XR 演示播放暂停定位退出、Studio 动作详情、视频播放器返回、浅色竖屏、横屏和桌面布局。详见 `tmp/mobile-workspace/review.json`、`tmp/mobile-workspace/detail-flow.json`。外力拖拽由用户确认，浏览器脚本没有独立确认。其余通过的例程与交互检查未记录浏览器错误。
+- Ruff、149 个 Python 文件格式检查、SDK 类型检查、JavaScript 语法检查、Makers 构建和 diff 检查通过。Makers 产物最大文件为 20261954 字节。

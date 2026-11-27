@@ -1,18 +1,29 @@
 import './style.css';
 import './explore.css';
+import './mobile-workspace.css';
+import Left from '@icon-park/svg/es/icons/Left';
 import { createBrand } from './brand.js';
-import { createExplore, enterIcon } from './explore.js';
+import { createExplore, enterIcon, exploreIcon } from './explore.js';
 import { createLoadingScreen, showLoadingPhase, setLoadingScreenVisible, workspaceStep } from './loading-screen.js';
 import { sceneEntry, scenarios } from './scenes/index.js';
 import { demoFor } from './demos.js';
+import { canOpenOnMobile, isTeleopScene, mobileWorkspace } from './mobile-layout.js';
 
 const sceneView = document.querySelector('#scene-view');
+const sceneCanvas = sceneView.querySelector('#scene');
+const desktopSceneLabel = sceneCanvas.getAttribute('aria-label');
 const loadingScreen = createLoadingScreen();
 const sceneURL = (name) => `${location.pathname}?scene=${encodeURIComponent(name)}`;
 const homeURL = location.pathname;
 const firstScene = scenarios[0].id;
 const brand = createBrand(homeURL);
 brand.classList.add('site-brand');
+const brandLink = brand.querySelector('a');
+const back = document.createElement('a');
+back.className = 'mobile-explore-back';
+back.href = homeURL;
+back.dataset.exploreLink = '';
+back.innerHTML = `${exploreIcon(Left, 19)}<span>例程列表</span>`;
 const enter = document.createElement('a');
 enter.className = 'explore-enter';
 enter.dataset.enterWorkspace = '';
@@ -21,12 +32,21 @@ const pending = document.createElement('p');
 pending.className = 'workspace-pending';
 pending.setAttribute('role', 'status');
 pending.hidden = true;
-document.body.append(brand, enter, pending, loadingScreen);
+document.body.append(brand, back, enter, pending, loadingScreen);
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let gallery, workspace, opening, view, origin, lastScene = firstScene, revision = 0;
 let renderedURL;
 enter.href = sceneURL(lastScene);
+
+function syncMobileLayout() {
+  const mobile = mobileWorkspace.matches;
+  document.body.classList.toggle('mobile-workspace', mobile);
+  sceneCanvas.setAttribute('aria-label', mobile ? 'MetalBrew 三维场景，单指旋转，双指平移或捏合缩放' : desktopSceneLabel);
+  brandLink.inert = mobile && view === 'workspace';
+  back.inert = !mobile || view !== 'workspace';
+  gallery?.setMobile(mobile);
+}
 
 function setURL(scene, demo, push = false) {
   const url = new URL(location.href);
@@ -69,6 +89,7 @@ function switchView(next, animate) {
   if (controls) controls.inert = exploring;
   enter.inert = !exploring;
   gallery?.setVisible(exploring);
+  syncMobileLayout();
 }
 
 function showWorkspaceLoading() {
@@ -83,6 +104,10 @@ function resetWorkspaceLoading() {
 }
 
 async function render(scene, demo = false, trigger) {
+  if (scene && mobileWorkspace.matches && !canOpenOnMobile(scene)) {
+    setURL(null, false);
+    scene = null;
+  }
   const request = ++revision;
   const initial = !view;
   if (!scene) {
@@ -113,7 +138,7 @@ async function render(scene, demo = false, trigger) {
     else document.body.classList.add('is-loading', 'workspace-entry');
   } else if (loadWorkspace) resetWorkspaceLoading();
   switchView('workspace', !initial);
-  if (!initial) brand.querySelector('a').focus({ preventScroll: true });
+  if (!initial) (mobileWorkspace.matches ? back : brandLink).focus({ preventScroll: true });
   try {
     const app = await workspaceModule();
     const controls = document.querySelector('#playground');
@@ -149,9 +174,15 @@ document.addEventListener('click', (event) => {
     void render(null);
   } else {
     const scene = link.dataset.openScene || lastScene;
+    if (mobileWorkspace.matches && !canOpenOnMobile(scene)) return;
     setURL(scene, false, true);
     void render(scene, false, link);
   }
 });
 window.addEventListener('popstate', () => { if (location.href !== renderedURL) readRoute(); });
+mobileWorkspace.addEventListener('change', () => {
+  syncMobileLayout();
+  const params = new URLSearchParams(location.search);
+  if (view === 'workspace' && !params.has('demo') && isTeleopScene(sceneEntry(params.get('scene')))) readRoute();
+});
 readRoute();

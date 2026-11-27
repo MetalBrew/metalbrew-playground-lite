@@ -8,6 +8,7 @@ import manifest from 'virtual:scene-resources';
 import { catalog, galleryModel, highlightedScenes } from './scenes/index.js';
 import { featureTags } from './scene-features.js';
 import { observeTheme } from './theme.js';
+import { canOpenOnMobile } from './mobile-layout.js';
 
 export const exploreIcon = (symbol = Compass, size = 22) => `<span class="icon" aria-hidden="true">${symbol({ size, theme: 'outline', strokeWidth: 3, fill: 'currentColor' })}</span>`;
 const sceneAsset = (scene, file) => manifest[`scenes/${scene}/${file}`];
@@ -54,6 +55,9 @@ export function createExplore(sceneURL) {
     <p>${group.summary}</p>
     <div class="explore-grid">${group.items.map((item, i) => galleryCard(item, group, i, sceneURL)).join('')}</div>
   </section>`).join('')}</div>`;
+  const desktopOnly = [...root.querySelectorAll('[data-open-scene]')]
+    .filter((link) => !canOpenOnMobile(link.dataset.openScene));
+  let mobile;
   const headerBackdrop = document.createElement('div');
   headerBackdrop.className = 'explore-header-backdrop';
   headerBackdrop.setAttribute('aria-hidden', 'true');
@@ -234,6 +238,21 @@ export function createExplore(sceneURL) {
   return {
     root,
     prepareReveal,
+    setMobile(value) {
+      if (value === mobile) return;
+      mobile = value;
+      for (const link of desktopOnly) {
+        link.toggleAttribute('aria-disabled', mobile);
+        if (mobile) {
+          link.setAttribute('aria-disabled', 'true');
+          link.setAttribute('role', 'link');
+          link.removeAttribute('href');
+        } else {
+          link.removeAttribute('role');
+          link.href = sceneURL(link.dataset.openScene);
+        }
+      }
+    },
     setVisible(value) {
       visible = value;
       root.inert = !value;
@@ -246,7 +265,7 @@ export function createExplore(sceneURL) {
         syncPlayback();
       }
     },
-    focus(origin) { (root.contains(origin) ? origin : root.querySelector('h1')).focus({ preventScroll: true }); },
+    focus(origin) { (root.contains(origin) && origin.hasAttribute('href') ? origin : root.querySelector('h1')).focus({ preventScroll: true }); },
   };
 }
 

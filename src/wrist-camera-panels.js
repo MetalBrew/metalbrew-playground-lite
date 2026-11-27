@@ -208,7 +208,7 @@ export function createWristCameraPanels(root, controls, left, right, redraw) {
     const wasActive = active;
     const host = demoPanel ?? controls;
     const buttons = [...host.querySelectorAll('[data-wrist-camera-side]')];
-    const available = !!demoPanel || ready && !right.inert;
+    const available = !document.body.classList.contains('mobile-workspace') && (!!demoPanel || ready && !right.inert);
     active = available && buttons.length > 0;
     if (active) area.hidden = false;
     const resized = active && syncBounds();

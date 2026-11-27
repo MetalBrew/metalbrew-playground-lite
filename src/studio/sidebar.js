@@ -8,8 +8,9 @@ export function enterStudioPanel(nodes) {
 }
 
 export async function revealStudioPanel(detail, isCurrent) {
+  const enteringMobile = document.body.matches('.mobile-workspace:is(.is-loading, .is-switching)');
   await Promise.allSettled(detail.getAnimations().map((animation) => animation.finished));
-  if (isCurrent() && !detail.parentElement.classList.contains('is-bottom-anchored')) detail.scrollIntoView({ block: 'nearest', behavior: studioMotion() ? 'smooth' : 'instant' });
+  if (isCurrent() && !enteringMobile && !detail.parentElement.classList.contains('is-bottom-anchored')) detail.scrollIntoView({ block: 'nearest', behavior: studioMotion() ? 'smooth' : 'instant' });
 }
 
 export function observeStudioSidebar({ detail, interaction, library }) {

@@ -8,10 +8,13 @@ import { observeTheme } from './theme.js';
 export { loadControllers } from './xr-models.js';
 
 export function createDemoView(canvas, { body, emoji }, data, stage, visual, panel, collapse, playback, workspaceCamera) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-  renderer.setClearColor('#252525');
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  let renderer, lightTheme = false;
+  function prepareRenderer() {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    renderer.setClearColor(lightTheme ? '#e1e8e4' : '#252525');
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  }
   const scene = new THREE.Scene();
   const actors = new THREE.Group();
   actors.name = 'demo-xr-actors'; stage.scene.add(actors);
@@ -72,11 +75,13 @@ export function createDemoView(canvas, { body, emoji }, data, stage, visual, pan
   const framing = roomBounds.clone().expandByScalar(0.18).translate(actors.position).union(robotBounds);
   framing.min.y = Math.max(framing.min.y, workspace.y - .55);
   let windowMode = false;
+  const mobile = () => document.body.classList.contains('mobile-workspace');
   function fitWorld(angle = stage.camera.quaternion) {
     const target = framing.getCenter(new THREE.Vector3()).lerp(workspace, .44).lerp(robotCenter, .16), inverse = angle.clone().invert();
     const vertical = Math.tan(THREE.MathUtils.degToRad(stage.camera.fov / 2)) * 0.94;
     const catalog = document.querySelector('.catalog').getBoundingClientRect(), card = panel.getBoundingClientRect();
-    const horizontal = vertical * Math.max(240, card.left - catalog.right - 40) / stage.renderer.domElement.clientHeight;
+    const width = mobile() ? stage.renderer.domElement.clientWidth : Math.max(240, card.left - catalog.right - 40);
+    const horizontal = vertical * width / stage.renderer.domElement.clientHeight;
     let distance = 0;
     for (let i = 0; i < 8; i++) {
       point.set(i & 1 ? framing.max.x : framing.min.x, i & 2 ? framing.max.y : framing.min.y, i & 4 ? framing.max.z : framing.min.z).sub(target).applyQuaternion(inverse);
@@ -151,7 +156,7 @@ export function createDemoView(canvas, { body, emoji }, data, stage, visual, pan
       for (let i = 0; i < count; i++) bounds.expandByPoint(point.fromArray(positions, i * 3).add(actors.position));
     }
     actors.visible = !windowMode;
-    let showCollapse = actors.visible && head.visible;
+    let showCollapse = !mobile() && actors.visible && head.visible;
     if (showCollapse) {
       point.copy(head.position).add(actors.position); point.y += 0.24; point.project(stage.camera);
       const x = (point.x + 1) * stage.renderer.domElement.clientWidth / 2, y = (1 - point.y) * stage.renderer.domElement.clientHeight / 2;
@@ -252,12 +257,12 @@ export function createDemoView(canvas, { body, emoji }, data, stage, visual, pan
   const observer = new ResizeObserver(invalidate); observer.observe(stage.renderer.domElement); observer.observe(panel); observer.observe(canvas);
   stage.controls.addEventListener('change', invalidate);
   const unobserveTheme = observeTheme((theme) => {
-    const light = theme === 'light';
-    renderer.setClearColor(light ? '#e1e8e4' : '#252525');
-    room.material.uniforms.dark.value.set(light ? '#dce4df' : '#282828');
-    room.material.uniforms.light.value.set(light ? '#e5ece8' : '#303030');
+    lightTheme = theme === 'light';
+    renderer?.setClearColor(lightTheme ? '#e1e8e4' : '#252525');
+    room.material.uniforms.dark.value.set(lightTheme ? '#dce4df' : '#282828');
+    room.material.uniforms.light.value.set(lightTheme ? '#e5ece8' : '#303030');
     invalidate();
   });
   invalidate();
-  return { update, reset, scrub, setWindow(value) { windowMode = value; playback.classList.toggle('expanded', value); floating.classList.toggle('visible', value); floating.inert = !value; if (!value) fitWorld(); invalidate(); }, dispose() { unobserveTheme(); cancelAnimationFrame(renderFrame); observer.disconnect(); stage.controls.removeEventListener('change', invalidate); actors.removeFromParent(); disposeScene(actors); disposeScene(scene); renderer.dispose(); stage.invalidate(); } };
+  return { update, reset, scrub, setWindow(value) { if (value && !renderer) prepareRenderer(); windowMode = value; playback.classList.toggle('expanded', value); floating.classList.toggle('visible', value); floating.inert = !value; if (!value) fitWorld(); invalidate(); }, dispose() { unobserveTheme(); cancelAnimationFrame(renderFrame); observer.disconnect(); stage.controls.removeEventListener('change', invalidate); actors.removeFromParent(); disposeScene(actors); disposeScene(scene); renderer?.dispose(); stage.invalidate(); } };
 }
