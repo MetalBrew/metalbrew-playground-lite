@@ -20,6 +20,7 @@ function frameArrays({ poses, qpos, skins, field, status }) {
     arrays.push(jet, packets);
     if (puddle?.pixels) arrays.push(puddle.pixels);
   }
+  if (status.supermarket) arrays.push(status.supermarket.laser);
   return arrays;
 }
 const panel = document.createElement('section'); panel.className = 'record-tool glass panel';

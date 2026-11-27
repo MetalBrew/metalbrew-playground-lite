@@ -1,0 +1,15 @@
+Scanned Objects by Google Research
+Copyright 2020 Google LLC.
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Original assets:
+https://fuel.gazebosim.org/1.0/GoogleResearch/models/Nestle_Candy_19_oz_Butterfinger_Singles_116567
+https://fuel.gazebosim.org/1.0/GoogleResearch/models/3M_Vinyl_Tape_Green_1_x_36_yd
+https://fuel.gazebosim.org/1.0/GoogleResearch/models/Crayola_Crayons_24_count
+https://fuel.gazebosim.org/1.0/GoogleResearch/models/Nescafe_Tasters_Choice_Instant_Coffee_Decaf_House_Blend_Light_7_oz
+https://fuel.gazebosim.org/1.0/GoogleResearch/models/Wilton_Pearlized_Sugar_Sprinkles_525_oz_Gold
+
+Playground Lite adaptations: scaled and recentered meshes, resized material atlases,
+baked per-unit Code 128 inventory labels into the original UV maps, and cropped
+catalog thumbnails with transparent backgrounds.

@@ -1,5 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
-import { BarcodeScanner } from './scanner.js';
+import { BarcodeScanner } from '../../barcode/scanner.js';
+import { decodeScan } from './barcode.js';
 import { ScissorGrip } from './scissors.js';
 import { ScissorCut } from './scissor-cut.js';
 import { PaperContact } from './paper-contact.js';
@@ -67,7 +68,7 @@ class Workcell {
       model.actuator_biasprm[a * 10 + 2] = -.045;
       model.dof_damping[model.jnt_dofadr[model.actuator_trnid[a * 2]]] = .045;
     }
-    this.scanner = new BarcodeScanner(this.meta, model);
+    this.scanner = new BarcodeScanner(this.meta, model, decodeScan);
   }
 
   reset() {
@@ -127,7 +128,7 @@ export function snapshot(runtime, _, buffers) {
   const s = runtime.shipping, { paper, scanner } = s;
   paper.update();
   const pieces = paper.views();
-  scanner.update(runtime, pieces, paper.radius);
+  scanner.update(runtime, () => scanner.projectPaper(pieces, paper.radius));
   const revision = `${s.layout}:${paper.revision}`;
   const includeMesh = import.meta.env?.MODE === 'recorder' || buffers?.sceneRevision !== revision;
   return { shipping: {

@@ -46,17 +46,12 @@ class Kinematics {
     const {model, data, meta, poses} = this;
     this.setJoints(joints);
     mj.mj_kinematics(model, data);
-    const anchors = data.xanchor, positions = data.xpos, base = meta.base * 3;
+    const positions = data.xpos, base = meta.base * 3;
     for (let side = 0; side < meta.wrists.length; side++) {
-      const target = targets[side], [shoulder, radius] = meta.workspace[side];
-      const offset = side * 7, origin = shoulder * 3;
-      const x = target[0][3] - anchors[origin];
-      const y = target[1][3] - anchors[origin + 1];
-      const z = target[2][3] - anchors[origin + 2];
-      const distance = Math.hypot(x, y, z), scale = distance > radius ? radius / distance : 1;
-      poses[offset] = anchors[origin] + x * scale - positions[base];
-      poses[offset + 1] = anchors[origin + 1] + y * scale - positions[base + 1];
-      poses[offset + 2] = anchors[origin + 2] + z * scale - positions[base + 2];
+      const target = targets[side], offset = side * 7;
+      poses[offset] = target[0][3] - positions[base];
+      poses[offset + 1] = target[1][3] - positions[base + 1];
+      poses[offset + 2] = target[2][3] - positions[base + 2];
       this.setTargetRotation(target);
       poses.set(this.quat.GetView(), offset + 3);
     }

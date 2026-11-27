@@ -7,6 +7,7 @@ from typing import ClassVar
 import mujoco
 from PIL import Image, ImageDraw
 
+from ..barcode_scanner import add_scanner, scanner_metadata
 from ..basic_operation.scene import BasicOperationScene
 from ..worktable import add_worktable
 
@@ -15,7 +16,6 @@ TOOLBOX_X, TOOLBOX_Y = 0.467, 0.204
 TOOLBOX_TOP = 0.814
 TOOLBOX_HALF = (0.085, 0.099, 0.037)
 SCANNER_STAND = (0.468, 0.264, TOOLBOX_TOP + 0.001)
-SCANNER_HOME = (*SCANNER_STAND[:2], SCANNER_STAND[2] + 0.015)
 PAPER_CENTER = (
     TOOLBOX_X - 0.035,
     -TOOLBOX_Y - TOOLBOX_HALF[1] + 0.005,
@@ -152,10 +152,6 @@ def workcell():
       <material name="kraft" texture="carton_tape_uv" rgba="1 1 1 1" metallic="0" roughness=".86"/>
       <material name="toolbox" rgba=".45 .68 .83 1" metallic="0" roughness=".86"/>
       <material name="steel" rgba=".67 .70 .74 1" metallic=".75" roughness=".54"/>
-      <material name="shell" rgba=".15 .19 .24 1" metallic="0" roughness=".7"/>
-      <material name="rubber" rgba=".058 .072 .086 1" metallic="0" roughness=".85"/>
-      <material name="trigger" rgba=".77 .26 .13 1" metallic="0" roughness=".64"/>
-      <material name="window" rgba=".15 .24 .29 1" metallic=".1" roughness=".29"/>
     </asset>
     <default>
       <default class="box"><geom type="box" contype="128" conaffinity="511" condim="4" friction=".65 .005 .0001" solref=".006 1"/></default>
@@ -175,14 +171,6 @@ def workcell():
         </body>
         <body name="spring-visual"/>
       </body>
-      <body name="scanner-stand" pos="{" ".join(map(str, SCANNER_STAND))}" euler="0 0 90">
-        <geom name="scanner-stand" class="proxy" pos="0 -.001 .007" size=".013 .014 .007"/>
-      </body>
-      <body name="scanner" pos="{" ".join(map(str, SCANNER_HOME))}" euler="0 0 90">
-        <freejoint name="scanner"/>
-        <geom name="scanner-handle" class="proxy" pos="0 .006 .039" size=".010 .012 .036" mass=".052"/>
-        <geom name="scanner-head" class="proxy" pos="0 .002 .097" size=".021 .030 .021" mass=".054"/>
-      </body>
     </worldbody>
     </mujoco>""")
     world, assets = xml.find("worldbody"), xml.find("asset")
@@ -190,10 +178,6 @@ def workcell():
         "fixed-blade": ("scissors", "steel"),
         "moving-blade": ("scissor-jaw", "steel"),
         "spring": ("spring-visual", "steel"),
-        "scanner": ("scanner", "shell"),
-        "button": ("scanner", "trigger"),
-        "monitor": ("scanner", "window"),
-        "stand": ("scanner-stand", "rubber"),
     }
     for name, (body, material) in parts.items():
         ET.SubElement(
@@ -214,6 +198,7 @@ def workcell():
             **{"class": "visual"},
         )
     spec = mujoco.MjSpec.from_string(ET.tostring(xml, encoding="unicode"))
+    add_scanner(spec, SCANNER_STAND)
     scissor_hulls(spec)
     image = carton_texture()
     texture = spec.texture("carton_tape_uv")
@@ -288,22 +273,8 @@ class ShippingLabelScene(BasicOperationScene):
         model = self.model
         geom = lambda n: model.geom("objects/" + n).id
         body = lambda n: model.body("objects/" + n).id
-        fingers = []
-        for side in ("left", "right"):
-            fingers.append(
-                [
-                    [
-                        g
-                        for g in range(model.ngeom)
-                        if model.geom(g).name.startswith(
-                            f"{side}/dm_{side}_gripper_{finger}_finger"
-                        )
-                        and model.geom_contype[g]
-                    ]
-                    for finger in ("left", "right")
-                ]
-            )
         return {
+            **scanner_metadata(model),
             "paper": {
                 "position": PAPER_CENTER,
                 "yaw": -pi / 2,
@@ -321,9 +292,6 @@ class ShippingLabelScene(BasicOperationScene):
             ]
             + [geom(f"{part}-grip") for part in ("fixed-blade", "moving-blade")],
             "carton": geom("carton"),
-            "scanner": body("scanner"),
-            "scannerGeoms": [geom("scanner-handle"), geom("scanner-head")],
-            "scannerHome": SCANNER_HOME,
             "scissors": body("scissors"),
             "scissorHandles": [
                 geom(f"{part}-hull-{i}")
@@ -354,5 +322,4 @@ class ShippingLabelScene(BasicOperationScene):
                 ],
             ],
             "scissorSpring": [[0.0128, -0.02385, 0.0], [-0.0128, -0.02385, 0.0]],
-            "fingers": fingers,
         }

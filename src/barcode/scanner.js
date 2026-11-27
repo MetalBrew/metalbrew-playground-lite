@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
-import { decodeScan, fanCount } from './barcode.js';
+import { fanCount } from './code128.js';
 
-const minRange = .003, maxRange = .54, surfaceOffset = .00065;
+const minRange = .003, surfaceOffset = .00065;
 const rayGroups = [1, 1, 1, 1, 0, 0];
 const halfAngle = .39, angularStep = 2 * halfAngle / (fanCount - 1);
 const slopes = Array.from({ length: fanCount }, (_, i) => Math.tan(i * angularStep - halfAngle));
@@ -17,8 +17,11 @@ function crossPlane(a, b, out) {
 }
 
 export class BarcodeScanner {
-  constructor(meta, model) {
+  constructor(meta, model, decode, { maxRange = .54, confirm = true } = {}) {
     this.meta = meta;
+    this.decode = decode;
+    this.maxRange = maxRange;
+    this.confirm = confirm;
     this.fingerMask = new Uint8Array(model.ngeom);
     meta.fingers.forEach((pair, side) => pair.forEach((ids, finger) => {
       for (const id of ids) this.fingerMask[id] = 1 << (side * 2 + finger);
@@ -47,6 +50,7 @@ export class BarcodeScanner {
     this.active = false;
     this.code = null;
     this.candidate = null;
+    this.read = null;
     this.laserCount = 0;
   }
 
@@ -68,6 +72,7 @@ export class BarcodeScanner {
 
   solids(model, data) {
     const { scanner } = this.meta, p = data.xpos, q = data.xquat;
+    const { maxRange } = this;
     const i = scanner * 4;
     const rotation = this.rotation.set(q[i + 1], q[i + 2], q[i + 3], q[i]);
     this.origin.set(0, -.0335, .103).applyQuaternion(rotation).add(this.offset.fromArray(p, scanner * 3));
@@ -101,6 +106,7 @@ export class BarcodeScanner {
   }
 
   intersectFan(piece, a, b, c) {
+    const { maxRange } = this;
     if (Math.max(a.y, b.y, c.y) <= 0 || Math.min(a.y, b.y, c.y) > maxRange) return;
     if (Math.min(a.z, b.z, c.z) > 0 || Math.max(a.z, b.z, c.z) < 0) return;
     let count = 0;
@@ -157,6 +163,7 @@ export class BarcodeScanner {
   projectLine() {
     let code = null;
     const { sequence, previousHit, currentHit } = this;
+    let readableSurface = null;
     sequence.length = 0;
     for (let i = 0; i < fanCount; i++) {
       const distance = this.distances[i];
@@ -173,27 +180,32 @@ export class BarcodeScanner {
         previousHit.copy(currentHit);
       }
       if (!continuous || surface !== this.surfaces[i - 1] || !this.readable[i]) {
-        code ??= decodeScan(sequence);
+        code ??= this.decode(sequence, readableSurface);
         sequence.length = 0;
       }
-      if (this.readable[i]) sequence.push(this.samples[i]);
+      if (this.readable[i]) {
+        sequence.push(this.samples[i]);
+        readableSurface = surface;
+      }
     }
-    return code ?? decodeScan(sequence);
+    return code ?? this.decode(sequence, readableSurface);
   }
 
-  update({ model, data, hands }, pieces, radius) {
+  update(runtime, project) {
+    const { model, data, hands } = runtime;
     if (this.time === data.time) return;
     this.time = data.time;
     this.laserCount = 0;
+    this.read = null;
     this.active = this.isHeld(data, hands);
     if (!this.active) {
       this.candidate = null;
       return;
     }
     this.solids(model, data);
-    this.projectPaper(pieces, radius);
+    project(this, runtime);
     const code = this.projectLine();
-    if (code && code === this.candidate) this.code = code;
+    if (code && (!this.confirm || code === this.candidate)) this.read = this.code = code;
     this.candidate = code;
   }
 

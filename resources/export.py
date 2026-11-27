@@ -46,6 +46,9 @@ from playground_lite.scenarios.application_scenarios.roboapi.scene import (
 from playground_lite.scenarios.application_scenarios.shipping_label.scene import (
     ShippingLabelScene,
 )
+from playground_lite.scenarios.application_scenarios.supermarket.scene import (
+    SupermarketScene,
+)
 from playground_lite.scenarios.application_scenarios.surface_engraving.scene import (
     COLS,
     ROWS,
@@ -371,14 +374,16 @@ def capture_spec(spec, *args, **kwargs):
     return model
 
 
-def compact(model, path):
+def compact(model, path, ray_meshes=()):
     spec = SPECS[id(model)].copy()
     for key in dir(model.opt):
         if not key.startswith("_"):
             setattr(spec.option, key, getattr(model.opt, key))
     for geom in spec.geoms:
-        if geom.type == mujoco.mjtGeom.mjGEOM_MESH and not (
-            geom.contype or geom.conaffinity
+        if (
+            geom.type == mujoco.mjtGeom.mjGEOM_MESH
+            and not (geom.contype or geom.conaffinity)
+            and geom.meshname not in ray_meshes
         ):
             geom.type = mujoco.mjtGeom.mjGEOM_SPHERE
             geom.meshname = ""
@@ -394,6 +399,8 @@ def compact(model, path):
         geom.meshname for geom in spec.geoms if geom.type == mujoco.mjtGeom.mjGEOM_MESH
     }
     for mesh in tuple(spec.meshes):
+        if mesh.name in ray_meshes:
+            continue
         if mesh.name not in used:
             spec.delete(mesh)
             continue
@@ -813,6 +820,8 @@ def export_runtime(scene, name):
         meta["plug_insertion"] = scene.insertion_metadata()
     if name == "A09_thermos_filling":
         meta["thermos"] = scene.filling_metadata()
+    if name == "A10_supermarket":
+        meta["supermarket"] = scene.supermarket_metadata()
     if name == "A07_shipping_label":
         meta["shipping"] = scene.shipping_metadata()
     if name == "A05_engraving":
@@ -834,7 +843,7 @@ def export_runtime(scene, name):
     if name == "A04_popcorn":
         remove_particles(model, data, scene.popcorn, meta, path)
     else:
-        compact(model, path)
+        compact(model, path, getattr(scene, "ray_meshes", ()))
     save(name, meta)
     result = export_scene(scene, name)
     if name == "A03_parcel":
@@ -857,6 +866,11 @@ def export_runtime(scene, name):
             "position": [0.04, 1.69, 0.85],
             "target": [0.435, 0.87, -0.075],
         }
+    if name == "A10_supermarket":
+        result["camera"] = {
+            "position": [-0.90, 2.56, 0.207],
+            "target": [0.49, 0.85, 0.065],
+        }
     return result
 
 
@@ -868,7 +882,6 @@ def export_locus(ik):
         {
             "xml": str(semi_lv1.SCENE_XML.relative_to(ROBOT_ROOT)),
             "model_signature": ik.network.model_signature,
-            "workspace": ik.workspace.limits,
             "weights_inputs": sorted(ik.network.inputs),
             "weights": str(WEIGHTS.relative_to(ROBOT_ROOT)),
             "weights_sha256": sha256(WEIGHTS.read_bytes()).hexdigest(),
@@ -911,6 +924,7 @@ def main():
         "A07_shipping_label": ShippingLabelScene,
         "A08_plug_insertion": PlugInsertionScene,
         "A09_thermos_filling": ThermosFillingScene,
+        "A10_supermarket": SupermarketScene,
     }
     previews = {
         "shared_dual_arm": dual_arm_lv1.MODEL_XML,
@@ -972,7 +986,9 @@ def main():
             elif name == "A09_thermos_filling":
                 align_gripper_home(scene, offset=(-0.07, 0, 0.07))
             elif scene.grippers:
-                align_gripper_home(scene)
+                align_gripper_home(
+                    scene, offset=getattr(scene, "gripper_home_offset", (0, 0, 0))
+                )
             if name == "C02_roboapi":
                 set_roboapi_home(scene)
             if isinstance(scene, parcel.ParcelScene):

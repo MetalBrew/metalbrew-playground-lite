@@ -1,5 +1,6 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, DynamicDrawUsage, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three';
-import { fanCount, printLabel } from './barcode.js';
+import { BufferAttribute, BufferGeometry, CanvasTexture, DynamicDrawUsage, Matrix4, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three';
+import { scannerLaser } from '../../barcode/laser.js';
+import { printLabel } from './barcode.js';
 
 function paperGeometry(length, index) {
   const geometry = new BufferGeometry();
@@ -71,12 +72,7 @@ class PaperView {
 
 export function initialize(scene) {
   const root = scene.getObjectByName('mujoco');
-  const laser = new LineSegments(new BufferGeometry(), new LineBasicMaterial({ color: '#ff272d', toneMapped: false, depthWrite: false }));
-  const laserCoords = new Float32Array((fanCount - 1) * 6);
-  const laserBuffer = new BufferAttribute(laserCoords, 3).setUsage(DynamicDrawUsage);
-  laser.geometry.setAttribute('position', laserBuffer);
-  laser.frustumCulled = false;
-  root.add(laser);
+  const updateLaser = scannerLaser(root);
   const pieces = new Map();
   const canvas = document.createElement('canvas');
   canvas.width = 1536; canvas.height = 496;
@@ -106,10 +102,7 @@ export function initialize(scene) {
       }
     }
     if (data.revision === revision) for (const piece of data.pieces) pieces.get(piece.id)?.update(piece.positions, piece.normals);
-    laserCoords.set(data.laser);
-    laserBuffer.needsUpdate = true;
-    laser.geometry.setDrawRange(0, data.laser.length / 3);
-    laser.visible = data.laser.length > 0;
+    updateLaser(data.laser);
     if (!spring) {
       spring = scene.getObjectByName(`geom_${data.springGeom}`);
       if (spring) {

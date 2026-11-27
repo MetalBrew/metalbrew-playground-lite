@@ -503,7 +503,7 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate)
   }
   scene.updateMatrixWorld(true);
   const extension = visualExtensions[`./scenes/${key}/visual.js`];
-  const updateVisual = extension ? (await extension()).initialize(scene, invalidate) : null;
+  const updateVisual = extension ? await (await extension()).initialize(scene, invalidate) : null;
   const bodies = [];
   const skins = [];
   const groups = new Map();

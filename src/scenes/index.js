@@ -13,6 +13,7 @@ export const scenarios = [
   { id: 'A07_shipping_label', title: '制作快递标签', summary: '用双手处理面单、贴标并扫码。', highlight: 3, galleryCamera: 'worktable' },
   { id: 'A08_plug_insertion', title: '插座插接', summary: '对准插座，把插头插到位。', galleryCamera: 'worktable', limitedTorqueServo: true },
   { id: 'A09_thermos_filling', title: '保温瓶灌装', summary: '把水灌入保温瓶，再接通加热。', highlight: 1, galleryCamera: 'worktableSide', limitedTorqueServo: true },
+  { id: 'A10_supermarket', title: '超市订单配货', summary: '照单找货、扫码出库，把商品放进购物篮。', galleryCamera: 'worktable', limitedTorqueServo: true },
 ];
 export const catalog = [
   { letter: 'A', title: '应用场景', summary: '应用场景展示了机器人能做什么，部分例程允许你使用各种趁手的方式遥操。或许能带给你一些灵感。', items: scenarios },
