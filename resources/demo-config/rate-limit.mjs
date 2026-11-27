@@ -1,25 +1,11 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
 
-const reserveAttempt = `
-local time = redis.call('TIME')
-local now = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000)
-
-local function nextTime(key, interval, burst)
-  local previous = tonumber(redis.call('GET', key)) or now
-  local next = math.max(previous, now) + interval
-  return next, math.max(0, next - now - interval * burst)
-end
-
-local source, sourceWait = nextTime(KEYS[1], 180000, 5)
-local global, globalWait = nextTime(KEYS[2], 60000, 30)
-local wait = math.max(sourceWait, globalWait)
-if wait > 0 then return math.ceil(wait / 1000) end
-
-redis.call('SET', KEYS[1], source, 'PX', source - now)
-redis.call('SET', KEYS[2], global, 'PX', global - now)
-return 0
-`;
+const sourceLimit = 5, sourcePeriod = 15 * 60_000;
+const totalLimit = 30, totalPeriod = 30 * 60_000;
+const attemptRoot = 'attempts/';
+const listOptions = { paginate: false, consistency: 'strong' };
+let local, lastCleanup;
 
 function sourceNetwork(ip) {
   const version = isIP(ip || '');
@@ -39,22 +25,62 @@ function sourceNetwork(ip) {
   return groups.slice(0, 4).join(':');
 }
 
-export async function reserveDemoAttempt(env, clientId, signal) {
-  const url = new URL(env.PLAYGROUND_DEMO_REDIS_URL);
-  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/' || !env.PLAYGROUND_DEMO_REDIS_TOKEN) {
-    throw new Error('无效的演示配置限速服务');
+function retryAfter(end) {
+  return Math.max(1, Math.ceil((end - Date.now()) / 1000));
+}
+
+async function clean(store, window) {
+  if (lastCleanup === window) return;
+  lastCleanup = window;
+  try {
+    const { blobs } = await store.list({ ...listOptions, prefix: attemptRoot, limit: 64 });
+    await Promise.allSettled(blobs.filter(({ key }) => Number(key.split('/')[1]) < window - 1).map(({ key }) => store.delete(key)));
+  } catch {
+    if (lastCleanup === window) lastCleanup = undefined;
   }
+}
+
+export async function reserveDemoAttempt(storeFactory, clientId, signal) {
+  const now = Date.now();
+  const sourceWindow = Math.floor(now / sourcePeriod), totalWindow = Math.floor(now / totalPeriod);
+  const sourceEnd = (sourceWindow + 1) * sourcePeriod, totalEnd = (totalWindow + 1) * totalPeriod;
   const source = createHash('sha256').update(sourceNetwork(clientId)).digest('hex');
-  const response = await fetch(url, {
-    method: 'POST', redirect: 'error', cache: 'no-store', signal,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.PLAYGROUND_DEMO_REDIS_TOKEN}` },
-    body: JSON.stringify(['EVAL', reserveAttempt, 2, `{playground-demo-config}:source:${source}`, '{playground-demo-config}:global']),
-  });
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new Error('演示配置限速不可用');
+  if (local?.window !== sourceWindow) local = { window: sourceWindow, totalExhausted: false, exhaustedSources: new Set() };
+  const state = local;
+  if (state.totalExhausted) return retryAfter(totalEnd);
+  if (state.exhaustedSources.has(source)) return retryAfter(sourceEnd);
+
+  signal.throwIfAborted();
+  const store = storeFactory();
+  const prefix = `${attemptRoot}${totalWindow}/`, sourcePrefix = `${prefix}${sourceWindow}/${source}/`;
+  const read = async () => {
+    signal.throwIfAborted();
+    const { blobs } = await store.list({ ...listOptions, prefix, limit: totalLimit + 1 });
+    signal.throwIfAborted();
+    return blobs;
+  };
+  function retryIfExhausted(blobs, pending) {
+    if (blobs.length + pending > totalLimit) {
+      state.totalExhausted = true;
+      return retryAfter(totalEnd);
+    }
+    if (blobs.filter(({ key }) => key.startsWith(sourcePrefix)).length + pending > sourceLimit) {
+      state.exhaustedSources.add(source);
+      return retryAfter(sourceEnd);
+    }
+    return 0;
   }
-  const { result } = await response.json();
-  if (!Number.isSafeInteger(result) || result < 0) throw new Error('无效的演示配置限速结果');
-  return result;
+
+  const before = await read();
+  const blocked = retryIfExhausted(before, 1);
+  if (blocked) return blocked;
+  const key = sourcePrefix + randomUUID();
+  await store.set(key, '1', { cacheControl: 'no-store' });
+  const after = await read();
+  const retry = retryIfExhausted(after, 0);
+  if (retry) return retry;
+  if (!after.some((blob) => blob.key === key)) throw new Error('无法确认演示配置限速记录');
+  await clean(store, totalWindow);
+  signal.throwIfAborted();
+  return 0;
 }

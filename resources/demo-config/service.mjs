@@ -8,7 +8,7 @@ export const demoConfigPath = '/api/demo-config';
 const unavailable = () => json({ error: '演示配置暂时不可用，请稍后重试' }, 503, { 'Retry-After': '5' });
 let inFlight = 0;
 
-export async function demoConfigRequest({ request, env, publicOrigin = new URL(request.url).origin, clientId }) {
+export async function demoConfigRequest({ request, env, publicOrigin = new URL(request.url).origin, clientId, demoStore }) {
   const url = new URL(request.url), { headers, method } = request;
   if (url.pathname !== demoConfigPath || url.search) return json({ error: '无效的请求地址' }, 404);
   if (method !== 'POST') return json({ error: '请求方法不受支持' }, 405, { Allow: 'POST' });
@@ -40,7 +40,7 @@ export async function demoConfigRequest({ request, env, publicOrigin = new URL(r
       if (error.name === 'TimeoutError') return json({ error: '演示配置请求超时' }, 408);
       return json({ error: '无效的演示配置请求' }, 400);
     }
-    const retry = await reserveDemoAttempt(env, clientId, withTimeout(2500));
+    const retry = await reserveDemoAttempt(demoStore, clientId, withTimeout(6500));
     if (retry) return json({ error: '尝试次数过多，请稍后重试' }, 429, { 'Retry-After': String(retry) });
     if (!timingSafeEqual(Buffer.from(pin), Buffer.from(env.PLAYGROUND_DEMO_PIN))) return json({ error: 'PIN 不正确' }, 401);
     return json(config);

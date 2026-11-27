@@ -88,14 +88,12 @@ RoboAPI 浏览器请求发往 `/api/roboapi/`，Cloud Function 将模型列表�
 
 ### 演示 API 配置
 
-为启用兑换的环境在 Makers「项目设置 → 环境变量」填写以下四项，确保函数运行时可用，然后重新部署。它们只供服务端使用。Vite 开发和预览服务可从本地 `.env.local` 读取同名变量。
+为启用兑换的环境在 Makers「项目设置 → 环境变量」填写以下两项，确保函数运行时可用，然后重新部署。它们只供服务端使用。Vite 开发和预览服务可从本地 `.env.local` 读取同名变量，限速记录保存在该进程内。
 
 | 变量 | 用途 |
 | --- | --- |
 | `PLAYGROUND_DEMO_PIN` | 同一个六位数字 PIN，作为字符串保存以保留前导零。使用随机 PIN |
 | `PLAYGROUND_DEMO_API_CONFIG` | 单行 JSON，结构见下方。使用专用、有调用配额的演示 Key |
-| `PLAYGROUND_DEMO_REDIS_URL` | 单地域 Upstash Redis 的 HTTPS REST URL |
-| `PLAYGROUND_DEMO_REDIS_TOKEN` | 对应数据库具备执行读写脚本权限的 REST Token |
 
 ```json
 {"robo":{"apiKey":"ROBO_DEMO_KEY","model":"ROBO_MODEL_ID"},"llm":{"baseUrl":"https://llm.example.com/v1","apiKey":"LLM_DEMO_KEY","model":"LLM_MODEL_ID"}}
@@ -103,9 +101,11 @@ RoboAPI 浏览器请求发往 `/api/roboapi/`，Cloud Function 将模型列表�
 
 动作生成和 RoboAPI 共用 `POST /api/demo-config`。六位数字提交只用于兑换，成功时同时保存两种 API 配置，错误时显示提示。演示 Key 随成功响应交给访问者，由浏览器使用和保存。
 
-函数复用站点访问许可，要求同源 JSON POST，限制请求体为 128 字节，并兼有超时和单实例并发限制。限速使用 Redis Lua 脚本，在比对 PIN 前为所有格式有效的请求扣减跨实例共享额度。单个来源最多突发 5 次，每 3 分钟恢复 1 次。整个部署最多突发 30 次，每分钟恢复 1 次。来源使用 Makers 函数上下文的 `clientIp`，IPv6 按 /64 计，无法识别的来源使用共享桶。Redis 只保存临时计数状态和来源摘要，超限返回 429 与 `Retry-After`。服务未配置或 Redis 不可用时返回 503。兑换响应禁止缓存。
+函数复用站点访问许可，要求同源 JSON POST，限制请求体为 128 字节，并限制单实例并发。Makers 在第一次使用时自动创建 `playground-demo-config` Blob 命名空间。手机配对和灵感投票已使用项目的同一项 Blob 能力；兑换无需额外账户、服务或令牌。Blob 不可用时暂停兑换，响应禁止缓存。
 
-同一份 PIN 在不同入口域名或部署之间应共用同一 Redis 数据库。为这组部署使用专用、关闭自动逐出限速键的单地域数据库。若域名已接入 EdgeOne Web Protection，可在控制台为 `POST /api/demo-config` 加一层按客户端 IP 的精确限流，例如每 60 秒超过 20 个请求时拦截 60 秒，以减少函数和 Redis 的请求量。参见 [EdgeOne 精确限流](https://edgeone.ai/document/55943) 和 [Upstash Redis REST API](https://upstash.com/docs/redis/features/restapi)。
+格式有效的请求在校验 PIN 前写入独立的短期尝试记录。函数使用强一致列表在写入前检查剩余额度，并在写入后重新检查总量和来源计数。并发请求可能提前耗尽额度。每个来源在固定的 15 分钟窗口内最多 5 次，同一 Makers 项目的所有域名在固定的 30 分钟窗口内合计最多 30 次。来源使用 Makers 函数上下文的 `clientIp`，IPv6 按 /64 计，无法识别的来源共享额度。Blob 只保存来源摘要及尝试记录，过期记录在后续兑换时分批清理。超限返回 429 与 `Retry-After`。
+
+已接入 EdgeOne Web Protection 的域名可额外对 `POST /api/demo-config` 配置按客户端 IP 的精确限流，减少到达函数的流量。见 [Makers Blob 存储](https://pages.edgeone.ai/document/blob-storage) 和 [EdgeOne 精确限流](https://edgeone.ai/document/55943)。
 
 ## 5. 域名与 HTTPS
 
