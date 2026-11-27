@@ -1,15 +1,7 @@
+import { loadRoboConfig, observeDemoAPI, saveRoboConfig } from '../api-config.js';
 import { createModelSettings } from '../studio/api-settings.js';
 import { apiIndicator, button, pageHeading } from '../studio/panels.js';
 import { createRoboAPI } from './api.js';
-
-const storageKey = 'metalbrew.roboapi.api';
-function loadRoboConfig() {
-  try {
-    const value = JSON.parse(localStorage.getItem(storageKey));
-    if (typeof value?.apiKey === 'string') return { apiKey: value.apiKey, model: typeof value.model === 'string' ? value.model : '' };
-  } catch {}
-  return { apiKey: '', model: '' };
-}
 
 export function createSettings(onSave, onBack, onLLMChange) {
   const page = document.createElement('div');
@@ -28,13 +20,9 @@ export function createSettings(onSave, onBack, onLLMChange) {
   const llm = createModelSettings({ onChange: onLLMChange, submit: '<button type="submit" class="studio-primary" formnovalidate>保存并返回</button>' });
   page.querySelector('[data-llm-section]').after(llm.fields);
   const save = form.querySelector('[type="submit"]');
-  let saved = loadRoboConfig(), controller, verified = false;
+  let controller, verified = false;
   const read = () => ({ apiKey: roboKey.value.trim(), model: roboModel.value });
-  const clientConfig = ({ apiKey, model }) => apiKey ? { client: createRoboAPI(apiKey), model } : null;
-  function persist(value) {
-    localStorage.setItem(storageKey, JSON.stringify(value));
-    saved = value;
-  }
+  const clientConfig = ({ apiKey, model }) => apiKey ? { client: createRoboAPI(apiKey), apiKey, model } : null;
   function setModels(ids, selected) {
     roboModel.replaceChildren(...ids.map((id) => new Option(id, id, false, id === selected)));
     roboModelField.hidden = !ids.length;
@@ -68,17 +56,27 @@ export function createSettings(onSave, onBack, onLLMChange) {
     event.preventDefault();
     if (save.disabled) return;
     cancel();
-    try { persist(read()); llm.save(); }
+    try { saveRoboConfig(read()); llm.save(); }
     catch (error) { health.textContent = error.message; return; }
-    onSave(clientConfig(saved));
+    onSave();
   });
-  roboKey.value = saved.apiKey;
-  setModels(saved.model ? [saved.model] : [], saved.model);
-  refresh();
+  function restore() {
+    const saved = loadRoboConfig();
+    roboKey.value = saved.apiKey;
+    setModels(saved.model ? [saved.model] : [], saved.model);
+    verified = false; health.textContent = ''; cancel();
+  }
+  restore();
+  const unobserve = observeDemoAPI(restore);
   return {
     page, focus: roboKey, open: llm.open,
-    get config() { return clientConfig(saved); },
-    rememberModel(model) { persist({ ...saved, model }); if (roboKey.value.trim() === saved.apiKey && !roboModel.value) setModels([model], model); },
-    dispose() { cancel(); llm.dispose(); roboKey.value = ''; },
+    get config() { return clientConfig(loadRoboConfig()); },
+    rememberModel(apiKey, model) {
+      const saved = loadRoboConfig();
+      if (saved.apiKey !== apiKey || saved.model) return;
+      saveRoboConfig({ apiKey, model });
+      if (roboKey.value.trim() === apiKey && !roboModel.value) setModels([model], model);
+    },
+    dispose() { unobserve(); cancel(); llm.dispose(); roboKey.value = ''; },
   };
 }

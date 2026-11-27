@@ -1,3 +1,4 @@
+import { observeDemoAPI } from '../api-config.js';
 import { listModels, loadAPI, saveAPI, testModel } from './api.js';
 import { apiIndicator, button } from './panels.js';
 
@@ -64,7 +65,11 @@ export function createModelSettings({ onChange = () => {}, submit = '' } = {}) {
     apiKey.value = config.apiKey;
     showModels(config.model ? [config.model] : [], config.model);
   }
+  function reload() {
+    cancel(); restore(loadAPI()); verified = false; status.textContent = ''; update(); onChange();
+  }
   restore(loadAPI());
+  const unobserve = observeDemoAPI(reload);
   return {
     fields,
     save: () => persist(),
@@ -75,6 +80,6 @@ export function createModelSettings({ onChange = () => {}, submit = '' } = {}) {
       }
       if (!loading) refreshModels();
     },
-    dispose() { cancel(); apiKey.value = ''; },
+    dispose() { unobserve(); cancel(); apiKey.value = ''; },
   };
 }

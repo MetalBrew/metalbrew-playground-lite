@@ -1,9 +1,4 @@
-const storageKey = 'metalbrew.studio.api';
-export function loadAPI() {
-  try { return { baseUrl: 'https://api.openai.com/v1', apiKey: '', model: '', ...JSON.parse(localStorage.getItem(storageKey) || '{}') }; }
-  catch { return { baseUrl: 'https://api.openai.com/v1', apiKey: '', model: '' }; }
-}
-export const saveAPI = (config) => localStorage.setItem(storageKey, JSON.stringify(config));
+export { loadAPI, saveAPI } from '../api-config.js';
 
 function endpoint(config, path) {
   const url = new URL(config.baseUrl.replace(/\/+$/, '') + '/' + path);

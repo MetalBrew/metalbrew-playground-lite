@@ -1,4 +1,5 @@
 import { authorized, json, sameOrigin } from '../edgeone/access.mjs';
+import { readText, SizeLimit } from '../edgeone/http-body.mjs';
 
 export const roboapiPrefix = '/api/roboapi';
 const upstream = 'https://api.pokebot.com/v1';
@@ -9,35 +10,6 @@ const routes = {
 const requestLimit = 2 * 1024 * 1024, responseLimit = 4 * 1024 * 1024;
 const clients = new Map();
 let inFlight = 0;
-
-class SizeLimit extends Error {}
-
-async function readText(message, limit, signal) {
-  if (Number(message.headers.get('content-length')) > limit) throw new SizeLimit();
-  signal.throwIfAborted();
-  const decoder = new TextDecoder('utf-8', { fatal: true });
-  if (typeof message.body?.getReader !== 'function') {
-    const bytes = await message.arrayBuffer();
-    signal.throwIfAborted();
-    if (bytes.byteLength > limit) throw new SizeLimit();
-    return decoder.decode(bytes);
-  }
-  const reader = message.body.getReader();
-  const cancel = () => { void reader.cancel().catch(() => {}); };
-  signal.addEventListener('abort', cancel, { once: true });
-  let size = 0, text = '';
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      signal.throwIfAborted();
-      if (done) return text + decoder.decode();
-      size += value.byteLength;
-      if (size > limit) throw new SizeLimit();
-      text += decoder.decode(value, { stream: true });
-    }
-  } catch (error) { cancel(); throw error; }
-  finally { signal.removeEventListener('abort', cancel); reader.releaseLock(); }
-}
 
 export async function roboapiRequest({ request, env, publicOrigin = new URL(request.url).origin, clientId }, fetchUpstream = fetch) {
   const url = new URL(request.url), { method, headers } = request;

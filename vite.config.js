@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, copyFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
-import { roboapiDevelopment } from './resources/roboapi/dev.mjs';
+import { defineConfig, loadEnv } from 'vite';
+import { apiDevelopment } from './resources/edgeone/dev.mjs';
 import { ideasDevelopment } from './resources/ideas/dev.mjs';
 import { prepareCompression, removeRawCopies } from './resources/compression.mjs';
 
@@ -118,10 +118,10 @@ function resourceManifest() {
   };
 }
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ command, mode }) => ({
   optimizeDeps: { include: ['onnxruntime-web/wasm', 'onnxruntime-web/webgpu'] },
   resolve: { alias: [{ find: /^three$/, replacement: join(root, 'node_modules/three/src/Three.js') }] },
-  plugins: [roboapiDevelopment(), ideasDevelopment(root), resourceManifest(), mode !== 'recorder' && handposeResources(), {
+  plugins: [command === 'serve' && apiDevelopment(loadEnv(mode, root, 'PLAYGROUND_DEMO_')), ideasDevelopment(root), resourceManifest(), mode !== 'recorder' && handposeResources(), {
     name: 'xr-demo-tools',
     resolveId(id) { if (['virtual:xr-demos', 'virtual:playground-observer'].includes(id)) return `\0${id}`; },
     load(id) {

@@ -1,6 +1,6 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rolldown } from 'rolldown';
 import { parseAst } from 'rolldown/parseAst';
@@ -29,13 +29,15 @@ async function bundle(input, platform, requiredExport) {
 }
 
 const middleware = await bundle('middleware.js', 'browser', 'middleware');
-const functions = await Promise.all(['phone', 'ideas', 'roboapi'].map(async (name) => ({ name, code: await bundle(`cloud-functions/api/${name}/[[path]].js`, 'node', 'onRequest') })));
+const functionEntries = ['phone', 'ideas', 'roboapi'].map((name) => `cloud-functions/api/${name}/[[path]].js`);
+functionEntries.push('cloud-functions/api/demo-config.js');
+const functions = await Promise.all(functionEntries.map(async (path) => ({ path, code: await bundle(path, 'node', 'onRequest') })));
 cpSync(join(root, 'dist'), output, { recursive: true });
 writeFileSync(join(output, 'middleware.js'), middleware);
-for (const { name, code } of functions) {
-  const directory = join(output, 'cloud-functions/api', name);
-  mkdirSync(directory, { recursive: true });
-  writeFileSync(join(directory, '[[path]].js'), code);
+for (const { path, code } of functions) {
+  const target = join(output, path);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, code);
 }
 const config = JSON.parse(readFileSync(join(root, 'edgeone.json')));
 writeFileSync(join(output, 'edgeone.json'), JSON.stringify(Object.fromEntries(['headers', 'redirects', 'rewrites', 'cloudFunctions'].filter((key) => config[key]).map((key) => [key, config[key]])), null, 2));

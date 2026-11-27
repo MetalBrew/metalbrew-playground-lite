@@ -7,6 +7,7 @@ import Key from '@icon-park/svg/es/icons/Key';
 import Loading from '@icon-park/svg/es/icons/Loading';
 import Robot from '@icon-park/svg/es/icons/RobotOne';
 import Square from '@icon-park/svg/es/icons/Square';
+import { isDemoPIN, redeemDemoAPI } from '../demo-config.js';
 import { createForceInput } from '../force-input.js';
 import { resetSceneButton } from '../ui.js';
 import { toggleField } from '../toggle-field.js';
@@ -45,7 +46,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
   });
   let elements, library, list, sidebarLayout, newButton, work, execution, replayPage, player, settings, solver, dragHint, reset;
   let instruction, inputError, apiTab, translate, judge, submit, camera, stop, backToTask, details, progress, elapsed, calls, stopReason, englishText, originalText, conditionBox, notice, warning, runStatus, runIcon;
-  let configured, task, shown, replayed, demoLoad, currentPage, clock, flashTimer, captureBegan, viewRevision = 0, lastPreview = -Infinity;
+  let task, shown, replayed, demoLoad, currentPage, clock, flashTimer, captureBegan, viewRevision = 0, lastPreview = -Infinity;
   let ready = false, resetting = false, disposed = false, live = false, hadLLM = false, hadJudge = false;
 
   function configuredLLM() {
@@ -75,7 +76,8 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
     const dragEnabled = ready && !task && !resetting && currentPage !== replayPage;
     if (forceInput.enabled !== dragEnabled) forceInput.enabled = dragEnabled;
     dragHint.classList.toggle('is-disabled', !dragEnabled);
-    const nonEnglish = !!instruction.value.trim() && !translate.checked && !hasEnglishText(instruction.value);
+    const text = instruction.value.trim();
+    const nonEnglish = !!text && !isDemoPIN(text) && !translate.checked && !hasEnglishText(text);
     const message = nonEnglish ? instructionLanguageError : '';
     if (inputError.textContent !== message) inputError.textContent = message;
     instruction.setAttribute('aria-invalid', String(nonEnglish));
@@ -203,8 +205,18 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
     task.abort(); paintRun();
   }
   async function run() {
-    const text = instruction.value.trim(), modelConfig = configured;
+    const text = instruction.value.trim();
     if (task || !ready || resetting || !text) return;
+    if (isDemoPIN(text)) {
+      draft.preset = null;
+      draft.text = instruction.value = '';
+      refresh();
+      sidebarLayout.resizeComposer();
+      try { await redeemDemoAPI(text); }
+      catch (error) { if (!disposed) elements.ui.toast(error.message); }
+      return;
+    }
+    const modelConfig = settings.config;
     const preset = draft.preset, llm = configuredLLM(), english = hasEnglishText(text);
     const wantsTranslation = !!llm && translate.checked && !preset;
     if (!english && !wantsTranslation) {
@@ -253,7 +265,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
         if (!model) throw new Error('RoboAPI 没有可用模型');
         signal.throwIfAborted();
         modelConfig.model = model;
-        settings.rememberModel(model);
+        settings.rememberModel(modelConfig.apiKey, model);
       }
       const schema = await modelConfig.client.schema(modelConfig.model, signal);
       if (schema.session?.output?.columns !== 8 || !schema.image?.formats?.includes('JPEG')) throw new Error('此模型与当前 RoboAPI 场景协议不匹配');
@@ -376,8 +388,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
         if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); }
       });
       apiTab.addEventListener('click', () => show(settings.page, settings.focus));
-      settings = createSettings((value) => { configured = value; show(work, instruction); }, () => show(work, apiTab), refresh);
-      configured = settings.config;
+      settings = createSettings(() => show(work, instruction), () => show(work, apiTab), refresh);
       execution = page('robo-execution', pageHeading('执行动作', '返回执行新任务') + `<div class="studio-body robo-execution-body"><div class="robo-camera-frame"><span class="robo-camera-indicator" aria-hidden="true">已拍照 · 推理中</span></div>
         <section class="robo-condition" hidden><h3>完成判定条件 <small data-condition-source></small></h3><pre tabindex="0"><code></code></pre><p data-condition-warning></p></section><aside class="robo-notice" hidden><div>${glyph(Info, 36)}<span><small>提示</small><strong>任务不会自动停止。</strong></span></div><p>未生成完成判定条件。任务完成后请手动停止；${maxRoboTurns} 轮或 ${guardTime} 分钟的保护上限仍生效。</p><p data-warning></p></aside>
         <section class="robo-execution-card"><div class="robo-run-status" role="status"><span class="robo-run-icon" aria-hidden="true"></span><strong></strong></div><div class="robo-command"><p></p><small></small></div><div class="robo-metrics"><span><strong></strong> 已用时长</span><span><b></b>/${maxRoboTurns} 调用步数</span></div><div class="robo-run-controls"><div class="robo-progress" role="progressbar" aria-label="模型调用步数" aria-valuemin="0" aria-valuemax="${maxRoboTurns}">${'<span></span>'.repeat(maxRoboTurns)}</div>${sendButton(true, '', '停止动作')}</div><p class="studio-api-status" data-stop-reason></p></section></div>`);
@@ -399,7 +410,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
     dispose({ preserveUI = false } = {}) {
       disposed = true; clearFlash(); clearInterval(clock);
       document.removeEventListener('visibilitychange', onVisibility);
-      demoLoad?.abort(); sidebarLayout?.dispose(); settings?.dispose(); forceInput.dispose(); player?.close(); task?.abort(); simulation.dispose(); configured = null;
+      demoLoad?.abort(); sidebarLayout?.dispose(); settings?.dispose(); forceInput.dispose(); player?.close(); task?.abort(); simulation.dispose();
       const release = () => { library?.remove(); solver?.remove(); dragHint?.remove(); reset?.remove(); };
       if (preserveUI) return release;
       release();

@@ -4,7 +4,7 @@
 
 ## 1. 部署结构
 
-Makers 是原 EdgeOne Pages 的新名称。项目沿用 Vite 静态构建，模型、物理运行时、Python 运行时、计算库和 XR APK 都从本站提供。浏览器执行仿真与 Python；服务端负责访问许可、手机配对、灵感投票和 RoboAPI 同源转发。
+Makers 是原 EdgeOne Pages 的新名称。项目沿用 Vite 静态构建，模型、物理运行时、Python 运行时、计算库和 XR APK 都从本站提供。浏览器执行仿真与 Python；服务端负责访问许可、手机配对、灵感投票、RoboAPI 同源转发和演示配置兑换。
 
 | 文件 | 职责 |
 | --- | --- |
@@ -13,6 +13,7 @@ Makers 是原 EdgeOne Pages 的新名称。项目沿用 Vite 静态构建，模�
 | `resources/edgeone/access.mjs` | 密码验证、签名 Cookie、独立且无需外部资源的登录页 |
 | `cloud-functions/api/phone/[[path]].js` | Makers Node.js Cloud Function 的手机配对路由 |
 | `cloud-functions/api/roboapi/[[path]].js` | Makers Node.js Cloud Function 的 RoboAPI 转发路由 |
+| `cloud-functions/api/demo-config.js` | Makers Node.js Cloud Function 的演示配置兑换路由 |
 | `resources/edgeone/phone.mjs` | 有效期、双方角色凭证、Blob 信令交换及清理 |
 | `src/phone-signal.js` | 线上 HTTP 信令与本地 WebSocket 信令适配；共用 WebRTC 处理 |
 | `server.js` | 现有本地调试服务器，不在 Makers 上运行 |
@@ -58,7 +59,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 Cloud Function 的 `request.url` 可能使用回源内部 Host，与中间件看到的浏览器域名不同。手机配对函数优先使用平台提供的 `eo-pages-host` 恢复 HTTPS 外部地址，统一用于 Cookie 域名校验、Origin 校验、配对凭证和房间校验。不要直接将内部 Host 与登录凭证比较，也不要取消 API 的认证。Node 入口显式提供缺失的 Web Crypto API；加密环境初始化失败会抛出服务错误，不再被误报为登录过期。
 
-启用密码保护后的保护范围包括主页、手机页、JS/CSS、模型、WASM、Python 资源、APK、配对和 RoboAPI 接口，以及该部署的 Makers 默认域名。没有对静态目录设置免认证白名单。手机首次访问也需要输入共享密码。
+启用密码保护后的保护范围包括主页、手机页、JS/CSS、模型、WASM、Python 资源、APK、配对、RoboAPI 和演示配置接口，以及该部署的 Makers 默认域名。没有对静态目录设置免认证白名单。手机首次访问也需要输入共享密码。
 
 认证和配对响应使用 `no-store`。已经授权下载的带内容版本资源使用 **private 浏览器长缓存**；其余文件使用 `private,no-cache`。因此跨场景仍可复用浏览器缓存，同时不把授权响应当作公共缓存共享。这是临时访问许可，不会收回访问者已经下载到本机的文件。
 
@@ -85,6 +86,27 @@ RoboAPI 浏览器请求发往 `/api/roboapi/`，Cloud Function 将模型列表�
 
 转发拒绝浏览器跨源请求及预检，并限制请求/响应大小、超时与单实例并发，不设累计调用预算。公开站点的同源检查不是对命令行客户端的身份验证；如需限制非浏览器滥用，请启用站点访问密码，并在平台对该 API 路径按需配置 WAF 限流。上游 RoboAPI 自己的配额和 429 响应仍然适用。
 
+### 演示 API 配置
+
+为启用兑换的环境在 Makers「项目设置 → 环境变量」填写以下四项，确保函数运行时可用，然后重新部署。它们只供服务端使用。Vite 开发和预览服务可从本地 `.env.local` 读取同名变量。
+
+| 变量 | 用途 |
+| --- | --- |
+| `PLAYGROUND_DEMO_PIN` | 同一个六位数字 PIN，作为字符串保存以保留前导零。使用随机 PIN |
+| `PLAYGROUND_DEMO_API_CONFIG` | 单行 JSON，结构见下方。使用专用、有调用配额的演示 Key |
+| `PLAYGROUND_DEMO_REDIS_URL` | 单地域 Upstash Redis 的 HTTPS REST URL |
+| `PLAYGROUND_DEMO_REDIS_TOKEN` | 对应数据库具备执行读写脚本权限的 REST Token |
+
+```json
+{"robo":{"apiKey":"ROBO_DEMO_KEY","model":"ROBO_MODEL_ID"},"llm":{"baseUrl":"https://llm.example.com/v1","apiKey":"LLM_DEMO_KEY","model":"LLM_MODEL_ID"}}
+```
+
+动作生成和 RoboAPI 共用 `POST /api/demo-config`。六位数字提交只用于兑换，成功时同时保存两种 API 配置，错误时显示提示。演示 Key 随成功响应交给访问者，由浏览器使用和保存。
+
+函数复用站点访问许可，要求同源 JSON POST，限制请求体为 128 字节，并兼有超时和单实例并发限制。限速使用 Redis Lua 脚本，在比对 PIN 前为所有格式有效的请求扣减跨实例共享额度。单个来源最多突发 5 次，每 3 分钟恢复 1 次。整个部署最多突发 30 次，每分钟恢复 1 次。来源使用 Makers 函数上下文的 `clientIp`，IPv6 按 /64 计，无法识别的来源使用共享桶。Redis 只保存临时计数状态和来源摘要，超限返回 429 与 `Retry-After`。服务未配置或 Redis 不可用时返回 503。兑换响应禁止缓存。
+
+同一份 PIN 在不同入口域名或部署之间应共用同一 Redis 数据库。为这组部署使用专用、关闭自动逐出限速键的单地域数据库。若域名已接入 EdgeOne Web Protection，可在控制台为 `POST /api/demo-config` 加一层按客户端 IP 的精确限流，例如每 60 秒超过 20 个请求时拦截 60 秒，以减少函数和 Redis 的请求量。参见 [EdgeOne 精确限流](https://edgeone.ai/document/55943) 和 [Upstash Redis REST API](https://upstash.com/docs/redis/features/restapi)。
+
 ## 5. 域名与 HTTPS
 
 1. 部署成功后，在项目“域名管理”中添加 `playground.metalbrew.ai`，绑定 **Production** 环境，仓库的部署分支为 `main`。
@@ -103,6 +125,7 @@ RoboAPI 浏览器请求发往 `/api/roboapi/`，Cloud Function 将模型列表�
 - 刷新/退出会话后重新扫码；检查 Cloud Functions 日志没有 Blob 权限错误。Blob 数据浏览器中可看到 `playground-phone` 命名空间。
 - HTTP 自动跳转 HTTPS，HTTPS 无证书警告。
 - 从站内配置 RoboAPI Key 后，请求模型列表应返回 JSON；缺少 Key 的同源请求应返回 JSON 401，外站请求应被拒绝，不应返回 Vite 首页。
+- 启用演示配置后，从两个发送框各兑换一次，确认两种 API 被覆盖且普通会话和任务历史不出现 PIN。确认错误 PIN 有提示，持续尝试会收到 429。
 
 ## 7. 更新、资源与构建检查
 

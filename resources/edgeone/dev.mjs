@@ -1,11 +1,13 @@
 import { Readable } from 'node:stream';
-import { roboapiPrefix, roboapiRequest } from './gateway.mjs';
+import { demoConfigPath, demoConfigRequest } from '../demo-config/service.mjs';
+import { roboapiPrefix, roboapiRequest } from '../roboapi/gateway.mjs';
 
-export function roboapiDevelopment() {
+export function apiDevelopment(env) {
   function attach(server) {
     server.middlewares.use(async (incoming, outgoing, next) => {
       const pathname = incoming.url?.split('?')[0];
-      if (pathname !== roboapiPrefix && !pathname?.startsWith(`${roboapiPrefix}/`)) return next();
+      const demo = pathname === demoConfigPath;
+      if (!demo && pathname !== roboapiPrefix && !pathname?.startsWith(`${roboapiPrefix}/`)) return next();
       const controller = new AbortController();
       const cancel = () => { if (!outgoing.writableEnded) controller.abort(); };
       outgoing.on('close', cancel);
@@ -15,15 +17,16 @@ export function roboapiDevelopment() {
           method: incoming.method, headers: incoming.headers, signal: controller.signal,
           ...(!['GET', 'HEAD'].includes(incoming.method) ? { body: Readable.toWeb(incoming), duplex: 'half' } : {}),
         });
-        const response = await roboapiRequest({ request, clientId: incoming.socket.remoteAddress });
+        const clientId = incoming.socket.remoteAddress;
+        const response = demo ? await demoConfigRequest({ request, env, clientId }) : await roboapiRequest({ request, clientId });
         if (outgoing.destroyed) return;
         outgoing.writeHead(response.status, Object.fromEntries(response.headers));
         outgoing.end(new Uint8Array(await response.arrayBuffer()));
       } catch {
         if (!outgoing.headersSent && !outgoing.destroyed) outgoing.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        if (!outgoing.destroyed) outgoing.end('{"error":"无效的 RoboAPI 请求"}');
+        if (!outgoing.destroyed) outgoing.end(demo ? '{"error":"无效的演示配置请求"}' : '{"error":"无效的 RoboAPI 请求"}');
       } finally { outgoing.off('close', cancel); incoming.resume(); }
     });
   }
-  return { name: 'roboapi-development', configureServer: attach, configurePreviewServer: attach };
+  return { name: 'api-development', configureServer: attach, configurePreviewServer: attach };
 }

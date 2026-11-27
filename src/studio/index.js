@@ -16,6 +16,7 @@ import Info from '@icon-park/svg/es/icons/Info';
 import History from '@icon-park/svg/es/icons/History';
 import Refresh from '@icon-park/svg/es/icons/Refresh';
 import Down from '@icon-park/svg/es/icons/Down';
+import { isDemoPIN, redeemDemoAPI } from '../demo-config.js';
 import { updateScrollEdges } from '../ui.js';
 import { randomUUID } from '../uuid.js';
 import { button, composer, escape, glyph, heading, insertStudioLibrary, markdown, mountStudioPanels, pageHeading, sendButton } from './panels.js';
@@ -338,10 +339,19 @@ export function createStudio({ page, environment, stage, generation, resource, p
     finally { compilingAction = false; if (!disposed) setBusy(false); }
   }
   async function sendMessage() {
-    if (busy || !state.session?.draft.trim()) return;
+    const session = state.session, text = session?.draft.trim();
+    if (busy || !text) return;
+    if (isDemoPIN(text)) {
+      session.draft = '';
+      syncComposer(elements.detail.querySelector('.studio-composer'));
+      sidebarLayout.resizeComposer();
+      try { await redeemDemoAPI(text); }
+      catch (error) { if (!disposed) onError(error.message); }
+      return;
+    }
     const config = loadAPI();
     if (!config.apiKey || !config.model) { state.panel = 'settings'; renderPanel(); return; }
-    const session = state.session, text = session.draft.trim(); session.draft = '';
+    session.draft = '';
     if (!session.messages.length) { session.title = text.slice(0, 36); state.sessions.unshift(session); }
     session.messages.push({ role: 'user', content: text }); session.events.push({ type: 'user', text });
     const responseStart = session.events.length;
