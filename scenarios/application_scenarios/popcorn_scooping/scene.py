@@ -15,9 +15,13 @@ from playground_lite.scenarios.application_scenarios.basic_operation.runtime imp
 from playground_lite.scenarios.application_scenarios.basic_operation.scene import (
     BasicOperationScene,
 )
+from playground_lite.scenarios.application_scenarios.worktable import (
+    TABLE_TOP,
+    add_worktable,
+)
 
 ASSETS = Path(__file__).resolve().parent / "assets"
-TABLE_TOP = 0.74
+BASE_X = -0.08
 MACHINE_X = 0.57
 FLOOR = TABLE_TOP + 0.04175429
 SILL = TABLE_TOP + 0.2722 * 0.62
@@ -30,7 +34,7 @@ def numbers(values):
     return " ".join(map(str, np.asarray(values).ravel()))
 
 
-def popcorn_spec(seed, *, warp=False):
+def popcorn_spec(seed, *, warp=False, base_x=BASE_X):
     manifest = json.loads((ASSETS / "manifest.json").read_text())
     root = ET.fromstring("""<mujoco>
       <asset>
@@ -47,35 +51,14 @@ def popcorn_spec(seed, *, warp=False):
         <material name="lamp" rgba="1 .65 .17 1" emission=".8"/>
         <material name="popcorn" rgba=".98 .88 .63 1" specular=".08" shininess=".05"/>
         <material name="hull" rgba=".57 .29 .065 1" specular=".1"/>
-        <material name="counter" rgba=".24 .31 .33 1" specular=".2" shininess=".12"/>
       </asset>
       <worldbody>
         <light pos=".2 0 2.5" dir=".1 0 -1" diffuse=".7 .7 .7"/>
-        <geom name="tabletop" type="box" pos=".47 0 .71" size=".4 .57 .03" material="counter"/>
       </worldbody>
     </mujoco>""")
     assets, world = root[0], root[1]
     for texture in assets.findall("texture"):
         texture.set("file", str(ASSETS / texture.attrib["file"]))
-    for x in (0.14, 0.80):
-        for y in (-0.5, 0.5):
-            ET.SubElement(
-                world,
-                "geom",
-                type="box",
-                pos=f"{x} {y} .34",
-                size=".025 .025 .34",
-                rgba=".15 .18 .20 1",
-            )
-    for geom in world.findall("geom"):
-        geom.attrib.update(
-            contype="256",
-            conaffinity="1023",
-            condim="4",
-            friction=".7 .005 .0001",
-            solref=".006 1",
-        )
-
     radii = {}
     for name, item in manifest["objects"].items():
         scale = KERNEL_SCALE if name.startswith("kernel_") else 1
@@ -219,7 +202,20 @@ def popcorn_spec(seed, *, warp=False):
             solimp=".95 .95 .005",
             margin=".0001",
         )
-    return mujoco.MjSpec.from_string(ET.tostring(root, encoding="unicode"))
+    spec = mujoco.MjSpec.from_string(ET.tostring(root, encoding="unicode"))
+    add_worktable(
+        spec,
+        "light_gray",
+        offset=(base_x, 0, 0),
+        contact={
+            "contype": 256,
+            "conaffinity": 1023,
+            "condim": 4,
+            "friction": (0.7, 0.005, 0.0001),
+            "solref": (0.006, 1),
+        },
+    )
+    return spec
 
 
 class PopcornScene(BasicOperationScene):
@@ -279,6 +275,7 @@ class PopcornScene(BasicOperationScene):
         fixed_scoop=True,
         particle_physics="mujoco",
         particle_device=None,
+        base_x=BASE_X,
     ):
         self.seed = seed
         self.warp = particle_physics == "warp"
@@ -292,7 +289,8 @@ class PopcornScene(BasicOperationScene):
         self.next_drop = 0.0
         super().__init__(
             grippers=True,
-            environment=popcorn_spec(seed, warp=self.warp),
+            environment=popcorn_spec(seed, warp=self.warp, base_x=base_x),
+            base_x=base_x,
             object_names=["carton"] if fixed_scoop else ["scoop", "carton"],
             body_attachments=(
                 (
@@ -306,9 +304,6 @@ class PopcornScene(BasicOperationScene):
             if fixed_scoop
             else (),
         )
-        for model in (self.model, self.ik.model):
-            model.body_pos[model.body("base_link").id, 0] -= 0.08
-        self.head_position[0] -= 0.08
         for side in ("left", "right"):
             self.home[self.model.joint(f"{side}_shoulder_pitch_joint").qposadr] = 0
             self.home[self.model.joint(f"{side}_elbow_joint").qposadr] = 1.5

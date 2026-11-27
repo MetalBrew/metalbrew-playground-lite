@@ -73,7 +73,8 @@ function resetGrains(runtime) {
   const world = runtime.grains = new JoltWorld();
   const box = (size) => ({ type: 6, pos: [0, 0, 0], quat: identity, size });
   world.add([box([2, 2, 0.025])], [0, 0, -0.025], identity, 'fixed');
-  world.add([box([0.4, 0.57, 0.03])], [0.47, 0, 0.71], identity, 'fixed');
+  const { tabletop } = runtime.grainGeometry;
+  world.add([box(tabletop.size)], tabletop.pos, identity, 'fixed');
   for (const [label, item] of Object.entries(runtime.grainGeometry.bodies)) {
     const body = runtime.meta.external_bodies[label];
     const pos = body === undefined ? item.pos : Array.from(runtime.data.xpos.subarray(body * 3, body * 3 + 3));

@@ -3,7 +3,8 @@ from dataclasses import dataclass
 import mujoco
 import numpy as np
 
-TABLE_TOP = 0.74
+from ..worktable import TABLE_TOP
+
 WORKSPACE_BOUNDS = np.array(((0.24, -0.41), (0.64, 0.41)))
 CLEARANCE = 0.015
 EDGE_MARGIN = 0.012

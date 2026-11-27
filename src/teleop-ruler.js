@@ -62,7 +62,7 @@ export function createTeleopRuler() {
     setTheme(value) { theme = value; material.color.set(value === 'light' ? '#3f5c4d' : '#ffffff'); distance.draw('0.5m', value === 'light' ? '#3f5c4d' : '#ffffff'); setScale(scale); },
     setActive(value) { active = value; group.visible = active && surface; },
     setSurface(model) {
-      const table = model?.getObjectByName('geom_1');
+      const table = model?.getObjectsByProperty('isMesh', true).find((mesh) => mesh.userData.worktable) ?? model?.getObjectByName('geom_1');
       surface = !!table;
       if (table) {
         const edge = new Box3().setFromObject(table);

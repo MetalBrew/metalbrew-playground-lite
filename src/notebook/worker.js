@@ -216,6 +216,7 @@ const playgroundBridge = {
 async function initialize(message) {
   generation++;
   token = message.id;
+  progress('worker', 'done');
   environment = message.environment;
   const resources = notebookResources(environment);
   const engineTask = environment.mode !== 'dynamics' ? Promise.resolve() : initMujoco(downloads).then((engine) => { mj = engine; });
@@ -322,6 +323,7 @@ for name in list(sys.modules):
   token = message.id;
   if (data) reset();
   await py.runPythonAsync('playground_notebook.clear()', { globals: py.globals });
+  progress('worker', 'done');
   for (const [step, keys] of Object.entries(notebookResources(environment))) {
     for (const key of keys) send('download', { key, size: manifest[key].size, loaded: manifest[key].size, cached: true, done: true });
     progress(step, 'done');

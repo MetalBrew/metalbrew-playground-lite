@@ -135,6 +135,7 @@ async function validate(result) {
 async function request(message) {
   if (message.type === 'load') {
     token = message.id; environment = message.environment;
+    progress('worker', 'done');
     [py, backend] = await Promise.all([loadPython(environment, downloads, progress), createApplicationBackend(environment.scene, token, { poseIK: false })]);
     py.FS.mkdirTree('/home/pyodide/studio'); py.FS.writeFile('/home/pyodide/studio_motion.py', compiler);
     await py.runPythonAsync('import json\nfrom studio_motion import compile_motion, export_package, import_package, load_examples');

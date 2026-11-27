@@ -66,6 +66,9 @@
 .robo-run-controls .studio-stop:disabled{background:var(--surface-inset);color:var(--muted);opacity:1}
 .robo-execution .studio-back:disabled{background:var(--surface-inset);color:var(--muted)}
 .robo-execution .robo-condition h3{font-size:13px;margin:0 0 6px}
+.robo-condition h3 small{margin-inline-start:6px;font-size:11px;font-weight:400}
+.robo-execution .robo-condition [data-condition-warning]{margin:7px 0 0;font-size:12px;line-height:1.45;color:var(--warning)}
+.robo-condition [data-condition-warning]:empty{display:none}
 .robo-condition pre{margin:0;padding:9px 10px;max-height:128px;overflow:auto;background:var(--surface-inset);color:var(--text);border-radius:10px;font-size:11px;line-height:1.5;scrollbar-width:thin}
 .robo-notice{background:var(--warning-bg)}
 .robo-notice>div{display:flex;align-items:center;gap:8px}

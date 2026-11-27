@@ -1,5 +1,6 @@
 import { createMuJoCoDrag } from '../../mujoco-drag.js';
 import { createRoboCoordinates } from '../../roboapi/coordinates.js';
+import { compileCondition } from '../../roboapi/tasks.js';
 
 const side = 1, interval = 1 / 30, settleLimit = .35, settleDistance = .0025, settleRotation = Math.cos(Math.PI / 120);
 
@@ -27,7 +28,7 @@ export function initialize(runtime) {
   const drag = createMuJoCoDrag(mj, model, runtime.data, { planar: true });
   const actuator = meta.hand_a[side][0];
   const range = model.actuator_ctrlrange.subarray(2 * actuator, 2 * actuator + 2);
-  runtime.robo = { run: null, result: null, ids, basket, objects, supports, fingers, drag,
+  runtime.robo = { run: null, result: null, judge: null, judgeError: null, ids, basket, objects, supports, fingers, drag,
     dragOutput: new mj.DoubleBuffer(model.nv), coordinates: createRoboCoordinates(meta.roboapi.calibration, range) };
 }
 
@@ -98,21 +99,53 @@ export function reset(runtime, objectsOnly) {
   }
   robo.run = null;
   robo.result = null;
+  robo.judge = null;
+  robo.judgeError = null;
 }
 
 export function message(runtime, value) {
   const state = runtime.robo;
   if (value.type === 'robo-observe') return true;
-  if (value.type === 'robo-stop') { clearDrag(runtime); finish(runtime, 'stopped'); hold(runtime); return true; }
+  if (value.type === 'robo-judge') {
+    state.judge = null;
+    state.judgeError = null;
+    try {
+      const { update } = compileCondition(value.rule, runtime.meta.roboapi, value.initial);
+      state.judge = { update, active: false, matched: false };
+    } catch (error) { state.judgeError = error.message; }
+    return true;
+  }
+  if (value.type === 'robo-stop') {
+    state.judge = null;
+    state.judgeError = null;
+    clearDrag(runtime);
+    if (state.run) finish(runtime, 'stopped');
+    else hold(runtime);
+    return true;
+  }
   if (value.type !== 'robo-play' || state.run) return false;
   clearDrag(runtime);
+  if (state.judge?.matched) {
+    state.result = { id: value.block, executedSteps: 0, status: 'interrupted', reason: 'condition-met' };
+    return true;
+  }
+  if (state.judge) state.judge.active = true;
   state.result = null;
   state.run = { id: value.block, actions: value.actions.map(state.coordinates.toWrist), index: 0, last: null, at: runtime.data.time };
   return true;
 }
 
 export function control(runtime) {
-  const state = runtime.robo, run = state.run, time = runtime.data.time;
+  const state = runtime.robo, { run, judge } = state, time = runtime.data.time;
+  if (judge?.active && !judge.matched) {
+    self.mj.mj_kinematics(runtime.model, runtime.data);
+    if (judge.update({ entities: readEntities(runtime) }, time)) {
+      judge.matched = true;
+      if (run) finish(runtime, 'condition-met');
+      else hold(runtime);
+      return false;
+    }
+  }
   if (!run || time + 1e-8 < run.at) return false;
   if (run.index === run.actions.length) {
     self.mj.mj_kinematics(runtime.model, runtime.data);
@@ -138,10 +171,7 @@ export function control(runtime) {
   return true;
 }
 
-export function snapshot(runtime) {
-  const { data, model, meta, robo } = runtime;
-  const feedback = wrist(runtime);
-  const state = robo.coordinates.fromWrist(feedback.position, feedback.quaternion, data.qpos[meta.hand_q[side][0]]);
+function readEntities({ data, model, robo }) {
   const entities = Object.fromEntries(Array.from(robo.objects, ([body, { id, geom, center, half, originZ }]) => {
     const origin = data.xpos.subarray(body * 3, body * 3 + 3);
     const rotation = Array.from(data.xmat.subarray(body * 9, body * 9 + 9));
@@ -149,8 +179,9 @@ export function snapshot(runtime) {
     const bounds = geom === undefined ? worldBounds(origin, rotation, center, half) :
       worldBounds(data.geom_xpos.subarray(geom * 3, geom * 3 + 3), Array.from(data.geom_xmat.subarray(geom * 9, geom * 9 + 9)), center, half);
     const adr = model.body_dofadr[body];
-    const settled = Math.hypot(...data.qvel.subarray(adr, adr + 3)) < .012 && Math.hypot(...data.qvel.subarray(adr + 3, adr + 6)) < .5;
-    return [id, { position, rotation, bounds, support: [], held: false, settled }];
+    const linearSpeed = Math.hypot(...data.qvel.subarray(adr, adr + 3));
+    const angularSpeed = Math.hypot(...data.qvel.subarray(adr + 3, adr + 6));
+    return [id, { position, rotation, bounds, support: [], gripperContact: false, linearSpeed, angularSpeed }];
   }));
   const contacts = data.contact;
   try {
@@ -162,8 +193,8 @@ export function snapshot(runtime) {
         const first = robo.objects.get(model.geom_bodyid[geom1])?.id;
         const second = robo.objects.get(model.geom_bodyid[geom2])?.id;
         if (!first && !second) continue;
-        if (first && robo.fingers.has(geom2)) entities[first].held = true;
-        if (second && robo.fingers.has(geom1)) entities[second].held = true;
+        if (first && robo.fingers.has(geom2)) entities[first].gripperContact = true;
+        if (second && robo.fingers.has(geom1)) entities[second].gripperContact = true;
         const upward = contact.frame[2];
         if (contact.efc_address < 0 || Math.abs(upward) <= .95) continue;
         const ascending = upward > 0;
@@ -174,5 +205,13 @@ export function snapshot(runtime) {
       } finally { contact.delete(); }
     }
   } finally { contacts.delete(); }
-  return { roboapi: { ...feedback, state, entities, result: robo.result, block: robo.run?.id, steps: robo.run?.index ?? 0 } };
+  return entities;
+}
+
+export function snapshot(runtime) {
+  const { data, meta, robo } = runtime;
+  const feedback = wrist(runtime);
+  const state = robo.coordinates.fromWrist(feedback.position, feedback.quaternion, data.qpos[meta.hand_q[side][0]]);
+  return { roboapi: { ...feedback, state, entities: readEntities(runtime), result: robo.result, block: robo.run?.id,
+    steps: robo.run?.index ?? 0, matched: robo.judge?.matched ?? false, judgeError: robo.judgeError } };
 }

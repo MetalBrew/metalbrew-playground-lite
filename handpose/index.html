@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/brand/favicon.svg">
+  <title>单目手势遥操 · Playground Lite</title>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="../"><img src="/brand/favicon.svg" alt="" width="23" height="23"><strong>Playground</strong><span>Lite</span></a>
+      <span class="lab-label">遥操实验室</span>
+      <span class="model-label">micro-handpose <small>0.3.0</small></span>
+    </div>
+  </header>
+  <main>
+    <div class="intro">
+      <div>
+        <h1>单目手势遥操</h1>
+        <p>撮拢五指或使用键盘抓取，移动和转动手掌来操纵方块。</p>
+      </div>
+      <button id="camera-toggle" class="primary" type="button"><span class="camera-icon" aria-hidden="true"></span><span id="camera-toggle-label">开启摄像头</span></button>
+    </div>
+
+    <div class="workspace">
+      <section class="panel stage" aria-labelledby="stage-heading">
+        <header class="panel-heading">
+          <h2 id="stage-heading">6DoF 方块</h2>
+          <span id="grip-status" class="status" data-state="waiting" role="status">等待摄像头</span>
+        </header>
+        <div id="scene" class="scene" role="group" aria-label="可旋转、平移和缩放的三维视图">
+          <div class="scene-axes" aria-hidden="true"><span class="x">X</span><span class="y">Y</span><span class="z">Z</span></div>
+          <div class="view-tools">
+            <span class="mouse-help">左键旋转 · 右键平移 · 滚轮缩放</span>
+            <span class="touch-help">单指旋转 · 双指平移与缩放</span>
+            <button id="reset-view" class="secondary" type="button">重置视角</button>
+          </div>
+          <p id="render-error" hidden>无法创建 3D 视图，请检查浏览器的图形加速设置。</p>
+        </div>
+        <footer class="stage-footer">
+          <label class="pose-source">读数 <select id="pose-source" aria-label="位姿读数来源"><option value="cube">方块相对位姿</option><option value="palm">掌部相对摄像头</option></select></label>
+          <dl class="pose-readout">
+            <div><dt><span id="position-label">位移</span> <small>参考 cm</small></dt><dd id="translation">0.0 / 0.0 / 0.0</dd></div>
+            <div><dt>转角 <small>XYZ · °</small></dt><dd id="rotation">0.0 / 0.0 / 0.0</dd></div>
+          </dl>
+          <button id="reset-cube" class="secondary" type="button">方块归零</button>
+        </footer>
+        <section class="mapping" aria-labelledby="mapping-heading">
+          <label class="grip-source">抓取方式
+            <select id="grip-source"><option value="gesture">五指撮拢</option><option value="keyboard">键盘 · 按住 F</option></select>
+          </label>
+          <h3 id="mapping-heading">6DoF 轴向反转</h3>
+          <fieldset>
+            <legend>位移</legend>
+            <label><input type="checkbox" data-motion="translation" data-axis="0"> X</label>
+            <label><input type="checkbox" data-motion="translation" data-axis="1"> Y</label>
+            <label><input type="checkbox" data-motion="translation" data-axis="2"> Z</label>
+          </fieldset>
+          <fieldset>
+            <legend>转动</legend>
+            <label><input type="checkbox" data-motion="rotation" data-axis="0"> X</label>
+            <label><input type="checkbox" data-motion="rotation" data-axis="1"> Y</label>
+            <label><input type="checkbox" data-motion="rotation" data-axis="2"> Z</label>
+          </fieldset>
+        </section>
+      </section>
+
+      <aside class="side">
+        <section class="panel camera-panel" aria-labelledby="camera-heading">
+          <header class="panel-heading">
+            <h2 id="camera-heading">摄像头</h2>
+            <span id="frame-rate" class="mono muted">— FPS</span>
+          </header>
+          <div class="camera-feed" id="camera-feed">
+            <video id="video" autoplay muted playsinline aria-label="镜像摄像头画面"></video>
+            <canvas id="skeleton" aria-hidden="true"></canvas>
+            <div id="camera-idle"><span class="camera-icon" aria-hidden="true"></span><span id="camera-message" role="status">摄像头未开启</span></div>
+          </div>
+          <p class="camera-note">单目深度按参考掌宽估算。摄像头画面在本机处理。</p>
+        </section>
+
+        <section class="panel annotation-panel" aria-labelledby="annotation-heading">
+          <header class="panel-heading">
+            <h2 id="annotation-heading">手势标注</h2>
+            <output id="annotation-label" class="status" data-state="ready" hidden>未撮拢</output>
+          </header>
+          <p>录制时按住 <kbd>G</kbd> 标为撮拢，松键标为未撮拢。</p>
+          <div class="annotation-actions">
+            <button id="annotation-toggle" class="secondary" type="button" disabled>开始标注</button>
+            <button id="annotation-download" class="secondary" type="button" disabled>下载 JSON</button>
+            <output id="annotation-count" class="muted mono">0 帧</output>
+          </div>
+        </section>
+
+        <section class="panel grip-panel" aria-labelledby="grip-heading">
+          <header class="panel-heading">
+            <h2 id="grip-heading">五指撮拢</h2>
+            <output class="mono" id="closure">—</output>
+          </header>
+          <div id="grip-meter" class="grip-meter" aria-hidden="true">
+            <i class="release-mark"></i><i class="engage-mark"></i><b id="grip-pointer" hidden></b>
+          </div>
+          <div class="grip-labels" aria-hidden="true"><span>未撮拢</span><span>滞回区</span><span>撮拢</span></div>
+          <p class="finger-key">条形表示各指向尖端收束的程度，数字表示可靠度。</p>
+          <div class="finger-grid" aria-label="各指收束程度与可靠度">
+            <div><span>拇指</span><meter id="finger-0" min="0" max="1" value="0" aria-label="拇指收束程度"></meter><output id="quality-0" aria-label="拇指可靠度">—</output></div>
+            <div><span>食指</span><meter id="finger-1" min="0" max="1" value="0" aria-label="食指收束程度"></meter><output id="quality-1" aria-label="食指可靠度">—</output></div>
+            <div><span>中指</span><meter id="finger-2" min="0" max="1" value="0" aria-label="中指收束程度"></meter><output id="quality-2" aria-label="中指可靠度">—</output></div>
+            <div><span>无名</span><meter id="finger-3" min="0" max="1" value="0" aria-label="无名指收束程度"></meter><output id="quality-3" aria-label="无名指可靠度">—</output></div>
+            <div><span>小指</span><meter id="finger-4" min="0" max="1" value="0" aria-label="小指收束程度"></meter><output id="quality-4" aria-label="小指可靠度">—</output></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <script type="module" src="../src/handpose/main.js"></script>
+</body>
+</html>

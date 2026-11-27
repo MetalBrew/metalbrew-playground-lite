@@ -158,6 +158,8 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
     const changeOutcome = () => {
       conditionBox.hidden = !shown.code;
       conditionBox.querySelector('code').textContent = shown.code ?? '';
+      conditionBox.querySelector('[data-condition-source]').textContent = shown.conditionSource ?? '';
+      conditionBox.querySelector('[data-condition-warning]').textContent = shown.conditionWarning ?? '';
       notice.hidden = hideNotice;
       warning.textContent = shown.warning ?? '';
     };
@@ -222,7 +224,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
       if (wantsTranslation || wantsJudge) {
         try {
           signal.throwIfAborted();
-          if (preset && !llm) condition = compileCondition(preset.condition(config), initial);
+          if (preset && !llm) condition = compileCondition(preset.condition, config, initial);
           else {
             const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(30_000)]);
             const prepared = await prepareInstruction(llm, { text, translate: wantsTranslation, judge: wantsJudge, scene: config, initial }, requestSignal);
@@ -231,6 +233,12 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
             record.warning = prepared.warning;
           }
           record.code = condition?.code;
+          if (condition) {
+            record.conditionSource = llm ? 'LLM 生成' : '内置示例';
+            if (condition.initiallyMatches) {
+              record.conditionWarning = '初始快照已满足判定的即时约束。如果任务要求改变状态，请检查目标范围。';
+            }
+          }
         } catch (error) {
           if (signal.aborted || !english) throw error;
           record.warning = `未能生成完成判定条件：${error.message}`;
@@ -250,7 +258,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
       const schema = await modelConfig.client.schema(modelConfig.model, signal);
       if (schema.session?.output?.columns !== 8 || !schema.image?.formats?.includes('JPEG')) throw new Error('此模型与当前 RoboAPI 场景协议不匹配');
       const result = await runRoboTask({ api: modelConfig.client, model: modelConfig.model, instruction: record.english, ...simulation,
-        signal, evaluate: condition?.update, onEvent: (event) => report(record, event) });
+        signal, armJudge: condition && (() => simulation.armJudge(condition.rule, initial)), onEvent: (event) => report(record, event) });
       record.result = result.status;
       if (result.status === 'limit') record.reason = [result.reason === 'timeout' ? `已达到 ${guardTime} 分钟保护时限。` : `已达到 ${maxRoboTurns} 轮调用上限。`, record.reason].filter(Boolean).join(' ');
       if (result.status === 'interrupted') record.reason = [result.reason, record.reason].filter(Boolean).join(' · ');
@@ -371,7 +379,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
       settings = createSettings((value) => { configured = value; show(work, instruction); }, () => show(work, apiTab), refresh);
       configured = settings.config;
       execution = page('robo-execution', pageHeading('执行动作', '返回执行新任务') + `<div class="studio-body robo-execution-body"><div class="robo-camera-frame"><span class="robo-camera-indicator" aria-hidden="true">已拍照 · 推理中</span></div>
-        <section class="robo-condition" hidden><h3>完成判定条件</h3><pre tabindex="0"><code></code></pre></section><aside class="robo-notice" hidden><div>${glyph(Info, 36)}<span><small>提示</small><strong>任务不会自动停止。</strong></span></div><p>未生成完成判定条件。任务完成后请手动停止；${maxRoboTurns} 轮或 ${guardTime} 分钟的保护上限仍生效。</p><p data-warning></p></aside>
+        <section class="robo-condition" hidden><h3>完成判定条件 <small data-condition-source></small></h3><pre tabindex="0"><code></code></pre><p data-condition-warning></p></section><aside class="robo-notice" hidden><div>${glyph(Info, 36)}<span><small>提示</small><strong>任务不会自动停止。</strong></span></div><p>未生成完成判定条件。任务完成后请手动停止；${maxRoboTurns} 轮或 ${guardTime} 分钟的保护上限仍生效。</p><p data-warning></p></aside>
         <section class="robo-execution-card"><div class="robo-run-status" role="status"><span class="robo-run-icon" aria-hidden="true"></span><strong></strong></div><div class="robo-command"><p></p><small></small></div><div class="robo-metrics"><span><strong></strong> 已用时长</span><span><b></b>/${maxRoboTurns} 调用步数</span></div><div class="robo-run-controls"><div class="robo-progress" role="progressbar" aria-label="模型调用步数" aria-valuemin="0" aria-valuemax="${maxRoboTurns}">${'<span></span>'.repeat(maxRoboTurns)}</div>${sendButton(true, '', '停止动作')}</div><p class="studio-api-status" data-stop-reason></p></section></div>`);
       camera = execution.querySelector('.robo-camera-frame');
       simulation.canvas.classList.add('robo-camera'); simulation.canvas.setAttribute('role', 'img'); simulation.canvas.setAttribute('aria-label', '实时腕部相机');

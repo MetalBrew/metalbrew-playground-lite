@@ -31,6 +31,9 @@ from playground_lite.scenarios.application_scenarios.surface_engraving.toolpath 
     surface_height,
     surface_normal,
 )
+from playground_lite.scenarios.application_scenarios.worktable import (
+    add_worktable,
+)
 
 TIP = np.array((0.265, 0.023, 0.0))
 ROWS, COLS = 193, 129
@@ -44,7 +47,6 @@ def engraving_spec():
       </asset>
       <worldbody>
         <light pos=".4 -.5 1.9" dir="0 .3 -1" diffuse=".8 .8 .8"/>
-        <geom name="tabletop" type="box" pos=".43 0 .715" size=".34 .46 .025" rgba=".15 .22 .27 1" contype="256" conaffinity="511"/>
         <body name="workpiece" pos="{CENTER[0]} {CENTER[1]} {BASE}">
           <geom name="surface" type="hfield" hfield="stock" material="stock_blue" contype="256" conaffinity="511" group="0"/>
         </body>
@@ -56,16 +58,7 @@ def engraving_spec():
         </body>
       </worldbody>
     </mujoco>""")
-    for x in (0.17, 0.69):
-        for y in (-0.39, 0.39):
-            spec.worldbody.add_geom(
-                type=mujoco.mjtGeom.mjGEOM_BOX,
-                pos=(x, y, 0.345),
-                size=(0.025, 0.025, 0.345),
-                rgba=(0.19, 0.25, 0.29, 1),
-                contype=256,
-                conaffinity=511,
-            )
+    add_worktable(spec, "wood", contact={"contype": 256, "conaffinity": 511})
     return spec
 
 

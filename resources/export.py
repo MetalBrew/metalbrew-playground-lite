@@ -780,7 +780,15 @@ def export_runtime(scene, name):
                     "mass": float(model.body_mass[body]),
                 }
             )
-        save("grains", {"bodies": bodies, "grains": grains})
+        tabletop = model.geom("objects/tabletop")
+        save(
+            "grains",
+            {
+                "bodies": bodies,
+                "grains": grains,
+                "tabletop": {"pos": tabletop.pos, "size": tabletop.size},
+            },
+        )
     if name == "A06_tangram":
         layouts = []
         for _ in range(20):
@@ -897,7 +905,7 @@ def main():
         "A01_basic": lambda: BasicOperationScene(grippers=True),
         "A01_basic_hand": lambda: BasicOperationScene(grippers=False),
         "A03_parcel": lambda: parcel.ParcelScene(seed=7),
-        "A04_popcorn": lambda: PopcornScene(seed=7),
+        "A04_popcorn": lambda: PopcornScene(seed=7, base_x=-0.14),
         "A05_engraving": EngravingScene,
         "A06_tangram": lambda: TangramScene(seed=7),
         "A07_shipping_label": ShippingLabelScene,
@@ -959,12 +967,6 @@ def main():
         mujoco.MjSpec.compile = capture_spec
         scene = factories[name]()
         try:
-            if name == "A04_popcorn":
-                x = scene.model.body_pos[scene.model.body("base_link").id, 0] - 0.06
-                for model in (scene.model, scene.ik.model, scene.collision.model):
-                    model.body_pos[model.body("base_link").id, 0] = x
-                scene.head_position[0] -= 0.06
-                scene.reset()
             if name == "A07_shipping_label":
                 align_gripper_home(scene, offset=(0, 0, 0.045))
             elif name == "A09_thermos_filling":
@@ -988,6 +990,8 @@ def main():
         folder = OUTPUT / name
         (PHYSICS / f"{name}.mjb").replace(folder / "physics.mjb")
         copyfile(RESULTS / f"{name}.json", folder / "physics.json")
+        if name == "A04_popcorn":
+            copyfile(RESULTS / "grains.json", PHYSICS / "grains.json")
         if split_meshes and name != "shared_position":
             share_robot_visuals(OUTPUT, only=name)
     print(name, result, flush=True)

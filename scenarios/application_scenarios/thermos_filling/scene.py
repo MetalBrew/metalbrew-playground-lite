@@ -2,10 +2,6 @@ import mujoco
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from playground_lite.scenarios.application_scenarios.basic_operation.environment import (
-    OBJECTS,
-    tabletop_spec,
-)
 from playground_lite.scenarios.application_scenarios.basic_operation.scene import (
     BasicOperationScene,
 )
@@ -22,8 +18,14 @@ from playground_lite.scenarios.application_scenarios.thermos_filling.models impo
     imported,
     ring,
 )
+from playground_lite.scenarios.application_scenarios.worktable import (
+    TABLE_TOP,
+    TABLE_X,
+    TABLE_Y,
+    add_worktable,
+)
 
-DESK = 0.740
+DESK = TABLE_TOP
 WALL = 0.608
 MOUTH = 0.2178
 NECK = 0.0168
@@ -551,9 +553,8 @@ def tools(spec, wall, tap):
 
 
 def environment():
-    spec = tabletop_spec()
-    for name, *_ in OBJECTS:
-        spec.delete(spec.body(name))
+    spec = mujoco.MjSpec()
+    add_worktable(spec, "light_gray")
     spec.compiler.degree = False
     parts = assets(spec)
     bottle(spec, parts)
@@ -664,7 +665,7 @@ class ThermosFillingScene(BasicOperationScene):
                 ),
             },
             "heater": HEATER,
-            "desk": {"z": DESK, "x": [0.10, 0.74], "y": [-0.45, 0.45]},
+            "desk": {"z": DESK, "x": TABLE_X, "y": TABLE_Y},
             "floor": FLOOR,
             "shell": (
                 (0.035, 0.002),

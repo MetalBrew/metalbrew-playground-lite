@@ -10,6 +10,7 @@ import { createTeleopRuler } from './teleop-ruler.js';
 import { observeTheme } from './theme.js';
 import { createAmbientOcclusion } from './ambient-occlusion.js';
 import { createRenderState, emissionLayer, overlayLayer } from './render-state.js';
+import { applyWorktableMaterial } from './worktable-material.js';
 
 export function createStage(canvas, { immersive = false, beforeRender } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !immersive, stencil: true });
@@ -512,6 +513,7 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate)
     if (body) { bodies[Number(body[1])] = object; object.matrixAutoUpdate = false; }
     if (skin && object.isMesh) { skins[Number(skin[1])] = object; object.frustumCulled = false; }
     if (!object.isMesh) return;
+    applyWorktableMaterial(object);
     object.castShadow = true;
     object.receiveShadow = true;
     if (skin || object.geometry.attributes.position.count > 40000) return;

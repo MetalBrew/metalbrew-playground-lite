@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const temporary = join(root, 'tmp/previews');
+const gallery = process.argv.includes('--gallery');
+const requested = process.argv.slice(2).filter((value) => value !== '--gallery');
+const temporary = join(root, 'tmp/previews', gallery ? 'gallery' : '');
 mkdirSync(temporary, { recursive: true });
 const cache = join(homedir(), '.cache/ms-playwright');
 const browsers = existsSync(cache) ? readdirSync(cache).filter((name) => name.startsWith('chromium-')).sort().reverse().flatMap((name) => ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((path) => join(cache, name, path))) : [];
@@ -44,7 +46,7 @@ try {
   const { targetId } = await call('Target.createTarget', { url: 'about:blank' });
   ({ sessionId } = await call('Target.attachToTarget', { targetId, flatten: true }));
   await call('Page.enable');
-  await call('Emulation.setDeviceMetricsOverride', { width: 1536, height: 512, deviceScaleFactor: 1, mobile: false });
+  await call('Emulation.setDeviceMetricsOverride', { width: gallery ? 720 : 1536, height: gallery ? 480 : 512, deviceScaleFactor: 1, mobile: false });
   const loaded = new Promise((resolve) => {
     const listener = (data) => {
       const event = JSON.parse(data);
@@ -62,16 +64,18 @@ try {
     if (attempt > 200) throw new Error('预渲染页面未就绪');
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  const requested = process.argv.slice(2);
-  const names = readdirSync(join(root, 'public/scenes')).filter((name) => existsSync(join(root, 'public/scenes', name, 'scene.json')) && (!requested.length || requested.includes(name)));
+  const candidates = gallery
+    ? (await call('Runtime.evaluate', { expression: 'window.galleryTargets()', returnByValue: true })).result.value
+    : readdirSync(join(root, 'public/scenes')).filter((name) => existsSync(join(root, 'public/scenes', name, 'scene.json')));
+  const names = candidates.filter((name) => !requested.length || requested.includes(name));
   for (const name of names) for (const theme of ['dark', 'light']) {
-    const response = await call('Runtime.evaluate', { expression: `window.captureScene(${JSON.stringify(name)},${JSON.stringify(theme)})`, awaitPromise: true, returnByValue: true });
+    const response = await call('Runtime.evaluate', { expression: `window.captureScene(${JSON.stringify(name)},${JSON.stringify(theme)},${gallery})`, awaitPromise: true, returnByValue: true });
     if (response.exceptionDetails) throw new Error(JSON.stringify(response.exceptionDetails));
     for (const [layer, data] of Object.entries(response.result.value)) writeFileSync(join(temporary, `${name}-${theme}-${layer}.png`), Buffer.from(data.split(',')[1], 'base64'));
     console.log(`已渲染 ${name} ${theme}`);
   }
   await new Promise((resolve, reject) => {
-    const conversion = spawn('uv', ['run', '--project', process.env.METALBREW_OS_ROOT || '../metalbrew_os_beta', '--no-sync', 'python', 'resources/native.py', 'resources.previews', ...names], { cwd: root, stdio: 'inherit' });
+    const conversion = spawn('uv', ['run', '--project', process.env.METALBREW_OS_ROOT || '../metalbrew_os_beta', '--no-sync', 'python', 'resources/native.py', 'resources.previews', ...(gallery ? ['--gallery', ...requested] : names)], { cwd: root, stdio: 'inherit' });
     conversion.on('error', reject);
     conversion.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`WebP 生成失败：${code}`)));
   });

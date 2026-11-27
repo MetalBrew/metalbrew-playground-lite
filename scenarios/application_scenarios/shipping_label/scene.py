@@ -5,9 +5,10 @@ from pathlib import Path
 from typing import ClassVar
 
 import mujoco
-from PIL import Image, ImageDraw, ImageEnhance
+from PIL import Image, ImageDraw
 
 from ..basic_operation.scene import BasicOperationScene
+from ..worktable import add_worktable
 
 ASSETS = Path(__file__).with_name("assets")
 TOOLBOX_X, TOOLBOX_Y = 0.467, 0.204
@@ -31,7 +32,6 @@ SCISSOR_TIP = 0.13687
 SCISSOR_BLADE_START = 0.011
 SCISSOR_CLEARANCE = 0.00036
 SCISSOR_HANDLE = 512
-WOOD = ASSETS.parent.parent / "tangram/assets/wood.png"
 CARTON_ATLAS = (4, 2, 128, 4)
 
 
@@ -148,9 +148,7 @@ def workcell():
     )
     xml = ET.fromstring(f"""<mujoco>
     <asset>
-      <texture name="bench_wood" type="2d"/>
       <texture name="carton_tape_uv" type="2d"/>
-      <material name="table" texture="bench_wood" rgba=".69 .61 .52 1" metallic="0" roughness=".86"/>
       <material name="kraft" texture="carton_tape_uv" rgba="1 1 1 1" metallic="0" roughness=".86"/>
       <material name="toolbox" rgba=".45 .68 .83 1" metallic="0" roughness=".86"/>
       <material name="steel" rgba=".67 .70 .74 1" metallic=".75" roughness=".54"/>
@@ -165,11 +163,6 @@ def workcell():
       <default class="visual"><geom contype="0" conaffinity="0" mass="0" group="1"/></default>
     </default>
     <worldbody>
-      <geom name="tabletop" class="box" pos=".49 0 .715" size=".41 .625 .025" material="table"/>
-      <geom class="box" pos=".14 -.565 .36" size=".022 .022 .36" material="shell"/>
-      <geom class="box" pos=".84 -.565 .36" size=".022 .022 .36" material="shell"/>
-      <geom class="box" pos=".14 .565 .36" size=".022 .022 .36" material="shell"/>
-      <geom class="box" pos=".84 .565 .36" size=".022 .022 .36" material="shell"/>
       <body name="carton" pos=".484 0 .793">
         <freejoint name="carton"/>
         <geom name="carton" class="box" size=".105 .078 .053" mass=".32" material="kraft"/>
@@ -222,13 +215,22 @@ def workcell():
         )
     spec = mujoco.MjSpec.from_string(ET.tostring(xml, encoding="unicode"))
     scissor_hulls(spec)
-    with Image.open(WOOD) as image:
-        wood = ImageEnhance.Contrast(image).enhance(0.37)
-    for name, image in (("bench_wood", wood), ("carton_tape_uv", carton_texture())):
-        texture = spec.texture(name)
-        texture.width, texture.height = image.size
-        texture.nchannel = 3
-        texture.data = image.tobytes()
+    image = carton_texture()
+    texture = spec.texture("carton_tape_uv")
+    texture.width, texture.height = image.size
+    texture.nchannel = 3
+    texture.data = image.tobytes()
+    add_worktable(
+        spec,
+        "wood",
+        contact={
+            "contype": 128,
+            "conaffinity": 511,
+            "condim": 4,
+            "friction": (0.65, 0.005, 0.0001),
+            "solref": (0.006, 1),
+        },
+    )
     return spec
 
 

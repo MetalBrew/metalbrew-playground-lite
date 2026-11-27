@@ -5,17 +5,17 @@ import mujoco
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from playground_lite.scenarios.application_scenarios.basic_operation.environment import (
-    OBJECTS,
-    tabletop_spec,
-)
 from playground_lite.scenarios.application_scenarios.basic_operation.scene import (
     BasicOperationScene,
 )
 from playground_lite.scenarios.application_scenarios.cable import cable
+from playground_lite.scenarios.application_scenarios.worktable import (
+    TABLE_TOP,
+    add_worktable,
+)
 
 ASSETS = Path(__file__).with_name("assets")
-DESK = 0.740
+DESK = TABLE_TOP
 STRIP_POSE = (0.490, 0.015, DESK)
 BAYS = (-0.060, -0.010, 0.040, 0.090)
 FACE = 0.030
@@ -197,9 +197,8 @@ def socket_colliders(spec):
 
 
 def environment():
-    spec = tabletop_spec()
-    for name, *_ in OBJECTS:
-        spec.delete(spec.body(name))
+    spec = mujoco.MjSpec()
+    add_worktable(spec, "wood")
     spec.compiler.degree = False
     materials = json.loads((ASSETS / "parts.json").read_text())
     with np.load(ASSETS / "cad-meshes.npz") as meshes:

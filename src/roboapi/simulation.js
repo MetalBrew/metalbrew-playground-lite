@@ -61,8 +61,12 @@ export function createRoboSimulation({ send, renderer, visual, config }) {
     observe,
     preview,
     async read() { return (await request('robo-observe')).status.roboapi; },
+    async armJudge(rule, initial) {
+      const { status } = await request('robo-judge', { rule, initial });
+      if (status.roboapi.judgeError) throw new Error(status.roboapi.judgeError);
+    },
     stop,
-    async play(actions, signal, evaluate) {
+    async play(actions, signal) {
       signal.throwIfAborted();
       const block = ++serial;
       playback = { id: block, result: { executedSteps: 0, status: 'interrupted' } };
@@ -70,9 +74,8 @@ export function createRoboSimulation({ send, renderer, visual, config }) {
         let frame = await request('robo-play', { block, actions });
         while (true) {
           const sample = frame.status.roboapi;
-          const matched = !signal.aborted && evaluate?.(sample, frame.status.time);
           if (sample.result?.id === block) return { ...sample, ...sample.result };
-          if (matched || signal.aborted) return await stop() ?? playback.result;
+          if (signal.aborted) return await stop() ?? playback.result;
           await wait(60);
           if (signal.aborted) return await stop() ?? playback.result;
           frame = await request('robo-observe');

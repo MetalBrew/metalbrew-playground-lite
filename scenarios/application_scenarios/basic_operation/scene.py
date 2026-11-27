@@ -72,6 +72,7 @@ class BasicOperationScene:
         body_attachments=(),
         keep_cameras=False,
         position_servos=False,
+        base_x=0,
     ):
         self.grippers = grippers
         spec = mujoco.MjSpec.from_file(str(SCENE_XML))
@@ -92,7 +93,7 @@ class BasicOperationScene:
             if grippers:
                 spec.delete(spec.camera(f"{side}_wrist_camera"))
                 spec.delete(spec.geom(f"{side}_wrist_camera_lens"))
-        spec.body("base_link").pos = (0, 0, 0.72)
+        spec.body("base_link").pos = (base_x, 0, 0.72)
         for geom in spec.geoms:
             if geom.contype or geom.conaffinity:
                 if geom.group != 0:

@@ -5,11 +5,11 @@
 html,body{width:100%;height:100%;margin:0;overflow:hidden}
 button,input,select{font:inherit}
 button,summary,select{cursor:pointer}
-button{color:inherit;border:0;background:var(--card);border-radius:12px;padding:11px 14px;font-weight:650;transition:background .18s,transform .2s var(--ease),opacity .2s}
-button:hover:not(:disabled){background:var(--card-hover)}
-button:active:not(:disabled){transform:scale(.97)}
+:is(button,a:where(.catalog-item)){color:inherit;border:0;background:var(--card);border-radius:12px;padding:11px 14px;font-weight:650;transition:background .18s,transform .2s var(--ease),opacity .2s}
+:is(button,a:where(.catalog-item)):hover:not(:disabled){background:var(--button-hover-background,var(--card-hover))}
+:is(button,a:where(.catalog-item)):active:not(:disabled){transform:scale(.97)}
 button:disabled,select:disabled,input:disabled{cursor:default;opacity:.5}
-button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--focus);outline-offset:4px}
+button:focus-visible,a:where(.catalog-item):focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--focus);outline-offset:4px}
 button.selected{background:var(--selected);color:var(--selected-ink)}
 .icon{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;vertical-align:middle}
 .icon svg{display:block}
@@ -26,6 +26,8 @@ button.selected{background:var(--selected);color:var(--selected-ink)}
 .glass{background:var(--glass);-webkit-backdrop-filter:var(--glass-filter);backdrop-filter:var(--glass-filter);border:0;box-shadow:var(--panel-shadow)}
 .panel{border-radius:var(--panel-radius);animation:panel-enter .4s var(--ease) backwards}
 .brand{position:absolute;top:26px;left:29px;display:flex;align-items:center;gap:7px;font-size:24px;line-height:1.6;white-space:nowrap;pointer-events:none}
+.brand-wordmark{display:flex;align-items:center;gap:inherit;color:inherit;text-decoration:none;border-radius:4px}
+a.brand-wordmark{pointer-events:auto}
 .brand-logo{display:block;flex:none;height:1.5em;aspect-ratio:20.892643 / 4;background:currentColor;mask:url('/brand/metalbrew.svg') center/contain no-repeat}
 .brand-playground{font-family:"Noto Sans CJK SC",system-ui,sans-serif;font-weight:300}
 .lite{background:var(--accent);border-radius:24px;line-height:26px;padding:0 18px;font-size:19px;font-weight:550;color:var(--on-accent)}
@@ -114,7 +116,7 @@ button.selected{background:var(--selected);color:var(--selected-ink)}
 :is(.side-switch,.grip-controls) button.selected:hover:not(:disabled){background:var(--selected-hover)}
 .catalog-number{flex-shrink:0;font-variant-numeric:tabular-nums}
 .catalog-label{flex:1;min-width:0}
-.right-panels{position:absolute;right:26px;top:25px;bottom:var(--sidebar-bottom);width:332px;display:flex;flex-direction:column;gap:var(--panel-gap);overflow-y:auto;overflow-x:hidden;border-radius:var(--panel-radius);scrollbar-width:none;overscroll-behavior:contain;transition:opacity .32s var(--ease),transform .32s var(--ease)}
+.right-panels{position:absolute;right:26px;top:25px;bottom:var(--sidebar-bottom);width:332px;display:flex;flex-direction:column;gap:var(--panel-gap);overflow-y:auto;overflow-x:hidden;border-radius:var(--panel-radius);scrollbar-width:none;overscroll-behavior:contain;transition:opacity .32s var(--ease),transform .32s var(--ease),translate var(--workspace-sidebar-transition,.32s var(--ease)),var(--sidebar-width-transition,width 0s)}
 .is-loading .right-panels{opacity:0;transform:translateX(8px);pointer-events:none}
 .right-panels::-webkit-scrollbar{display:none}
 .right-panels.is-bottom-anchored{overflow-anchor:none}

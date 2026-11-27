@@ -22,10 +22,13 @@ from playground_lite.scenarios.application_scenarios.tangram.observation import 
     CameraFeed,
     configure_cameras,
 )
+from playground_lite.scenarios.application_scenarios.worktable import (
+    TABLE_TOP,
+    add_worktable,
+)
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 SHAPES = ("circle", "triangle", "square", "rectangle", "oval")
-TABLE_TOP = 0.74
 BOARD_POSITION = np.array((0.48, 0, TABLE_TOP))
 PUZZLE_SCALE = 0.85
 HEIGHT_TOLERANCE = 0.0015 * PUZZLE_SCALE
@@ -48,11 +51,9 @@ def tangram_spec(manifest):
       <asset>
         <texture name="wood" type="2d"/>
         <material name="wood" texture="wood" texrepeat="1 1" specular=".06" shininess=".08"/>
-        <material name="counter" rgba=".52 .58 .60 1" specular=".08" shininess=".04"/>
       </asset>
       <worldbody>
         <light pos=".3 0 2.5" dir=".1 0 -1" diffuse=".35 .35 .35"/>
-        <geom name="tabletop" type="box" pos=".43 0 .71" size=".39 .53 .03" material="counter"/>
       </worldbody>
     </mujoco>""")
     assets, world = root
@@ -65,24 +66,6 @@ def tangram_spec(manifest):
             rgba=numbers(manifest["objects"][name]["rgba"]),
             specular=".04",
             shininess=".08",
-        )
-    for x in (0.10, 0.76):
-        for y in (-0.47, 0.47):
-            ET.SubElement(
-                world,
-                "geom",
-                type="box",
-                pos=f"{x} {y} .34",
-                size=".025 .025 .34",
-                rgba=".19 .22 .24 1",
-            )
-    for geom in world.findall("geom"):
-        geom.attrib.update(
-            contype="256",
-            conaffinity="511",
-            condim="4",
-            friction=".7 .005 .0001",
-            solref=".006 1",
         )
     for name, item in manifest["objects"].items():
         board = name == "base_tray"
@@ -149,7 +132,19 @@ def tangram_spec(manifest):
                 solimp=".99 .995 .001",
                 margin=".0001",
             )
-    return mujoco.MjSpec.from_string(ET.tostring(root, encoding="unicode"))
+    spec = mujoco.MjSpec.from_string(ET.tostring(root, encoding="unicode"))
+    add_worktable(
+        spec,
+        "light_gray",
+        contact={
+            "contype": 256,
+            "conaffinity": 511,
+            "condim": 4,
+            "friction": (0.7, 0.005, 0.0001),
+            "solref": (0.006, 1),
+        },
+    )
+    return spec
 
 
 class TangramScene(BasicOperationScene):

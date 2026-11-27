@@ -4,6 +4,8 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
+from ..worktable import TABLE_CONTACT, TABLE_TOP, add_worktable
+
 MODEL_ROOT = Path(__file__).resolve().parent / "assets"
 OBJECTS = (
     (
@@ -22,33 +24,12 @@ OBJECTS = (
 
 
 def tabletop_spec():
-    root = ET.fromstring("""<mujoco><asset>
-      <texture name="grid" type="2d" builtin="checker" rgb1=".48 .58 .61" rgb2=".53 .63 .66" width="128" height="128"/>
-      <material name="table" texture="grid" rgba=".48 .60 .64 1" texrepeat="8 6" texuniform="true"/>
-    </asset><worldbody>
-      <geom name="tabletop" type="box" pos=".42 0 .715" size=".32 .45 .025" material="table"/>
-    </worldbody></mujoco>""")
-    assets, world = root[0], root[1]
-    for x in (0.16, 0.68):
-        for y in (-0.39, 0.39):
-            ET.SubElement(
-                world,
-                "geom",
-                type="box",
-                pos=f"{x} {y} .345",
-                size=".025 .025 .345",
-                rgba=".36 .43 .49 1",
-            )
+    root = ET.fromstring("<mujoco><asset/><worldbody/></mujoco>")
+    assets, world = root
     contact = {
-        "friction": ".8 .01 .001",
-        "condim": "4",
-        "solref": ".006 1",
-        "solimp": ".9 .95 .001 .5 2",
-        "contype": "256",
-        "conaffinity": "511",
+        key: " ".join(map(str, np.atleast_1d(value)))
+        for key, value in TABLE_CONTACT.items()
     }
-    for geom in world:
-        geom.attrib.update(contact)
     for name, position, mass, offset in OBJECTS:
         directory = MODEL_ROOT / name
         source = ET.parse(directory / "model.xml").getroot()
@@ -97,7 +78,9 @@ def tabletop_spec():
                 map(str, model.body_inertia[bid] * mass / model.body_mass[bid])
             ),
         )
-        body.set("pos", f"{position[0]} {position[1]} .742")
+        body.set("pos", f"{position[0]} {position[1]} {TABLE_TOP + 0.002}")
         assets.extend(imported)
         world.append(body)
-    return mujoco.MjSpec.from_string(ET.tostring(root, encoding="unicode"))
+    spec = mujoco.MjSpec.from_string(ET.tostring(root, encoding="unicode"))
+    add_worktable(spec, "wood")
+    return spec

@@ -6,7 +6,9 @@ import { anchorSidebarBottom, createSidebarResize } from './sidebar.js';
 import { featureTags, featureIcon } from './scene-features.js';
 import { createUIOverlays } from './ui-overlays.js';
 import { stepIndicator } from './loading-step.js';
-import { createThemeToggle } from './theme.js';
+import { createLoadingScreen, setLoadingScreenVisible, setLoadingSteps, showLoadingPhase } from './loading-screen.js';
+import Compass from '@icon-park/svg/es/icons/CompassOne';
+import { createBrand } from './brand.js';
 import { createWristCameraPanels } from './wrist-camera-panels.js';
 import project from '../package.json';
 export { catalog, scenarios };
@@ -63,16 +65,16 @@ export async function copyText(value) {
   }
 }
 
-export function createUI(actions) {
+export function createUI(actions, { standalone = true } = {}) {
   const root = document.createElement('div');
   root.id = 'playground';
-  root.innerHTML = `<header class="brand"><span class="brand-logo" role="img" aria-label="MetalBrew"></span><span class="brand-playground">Playground</span><span class="lite">Lite</span></header>
-    <aside class="left-panels" aria-label="例程与运行环境"><nav class="catalog glass panel" aria-label="例程目录"><h2>例程</h2><div class="catalog-scroll">${catalog.map((group) => `<details class="catalog-group" open><summary>${group.title}${icon('up', 16)}</summary><div class="catalog-items">${group.items.map((item, i) => `<button class="catalog-item" data-scene="${item.id}" type="button"><span class="catalog-number">${String(i + 1).padStart(2, '0')}</span><span class="catalog-label">${item.title}</span>${featureTags(item, true)}</button>`).join('')}</div></details>`).join('')}</div></nav><div class="environment-configurations">${configurationPanel('runtime', '运行配置', false)}${configurationPanel('notebook', 'Notebook', false)}</div></aside>
+  root.innerHTML = `<aside class="left-panels" aria-label="例程与运行环境"><nav class="catalog glass panel" aria-label="例程目录"><h2>例程</h2><div class="catalog-scroll">${catalog.map((group) => `<details class="catalog-group" open><summary>${group.title}${icon('up', 16)}</summary><div class="catalog-items">${group.items.map((item, i) => `<button class="catalog-item" data-scene="${item.id}" type="button"><span class="catalog-number">${String(i + 1).padStart(2, '0')}</span><span class="catalog-label">${item.title}</span>${featureTags(item, true)}</button>`).join('')}</div></details>`).join('')}</div></nav><div class="environment-configurations">${configurationPanel('runtime', '运行配置', false)}${configurationPanel('notebook', 'Notebook', false)}</div></aside>
     <aside class="right-panels" aria-label="操作与场景详情"><section id="interaction" class="glass panel"></section><section id="detail" class="glass panel"></section></aside>
-    <div id="loading-screen" class="loading-screen" aria-hidden="true"><div class="loading-progress" role="progressbar" aria-label="场景准备进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="loading-percent">0%</span></div><h1>正在准备场景…</h1><div class="loading-steps"><ol></ol></div><span class="loading-status" role="status" aria-live="polite"></span></div>
     <div id="scene-state" class="scene-state" role="status" aria-live="polite"></div><div id="toast" role="status" aria-live="polite"></div>`;
+  const loadingScreen = document.getElementById('loading-screen') || createLoadingScreen();
+  root.insertBefore(loadingScreen, root.querySelector('#scene-state'));
   document.body.append(root);
-  createThemeToggle(root.querySelector('.brand'));
+  if (standalone) root.prepend(createBrand());
   createUIOverlays(root);
   let definition, selection = 0;
   const sceneCleanups = [];
@@ -102,7 +104,6 @@ export function createUI(actions) {
   let simulationWarningTarget = false, simulationWarningTimer;
   const sidebar = createSidebarResize(root, rightPanels);
   let sidebarLayout = 'default';
-  const loadingScreen = root.querySelector('#loading-screen');
   const introductionObserver = new ResizeObserver((entries) => {
     for (const description of new Set(entries.map(({ target }) => target.closest('.description')))) {
       if (description?.isConnected) measureIntroduction(description);
@@ -137,7 +138,7 @@ export function createUI(actions) {
   }).observe(rightPanels, { childList: true, subtree: true });
   let loadingSteps = [], loadingShown = 0, displayedProgress = 0, scenePrepared = false;
   let progressTarget = 0, progressFrom = 0, progressChanged = 0;
-  let loadingResources = new Map(), progressFrame = 0, loadingOrderResolved = false;
+  let loadingResources = new Map(), progressFrame = 0;
   let displayedStep = 0, stepShown = null;
   const loadingStepMinimum = 160;
   function orderLoadingSteps(compare) {
@@ -156,24 +157,30 @@ export function createUI(actions) {
   let toastTimer;
   let demoScroll = 0, demoSource, demoAnimation;
   const layoutAnimations = new WeakMap();
-  function loading(steps) {
+  function loadingPhase(steps) {
+    loadingShown = 0;
+    cancelAnimationFrame(progressFrame);
+    progressFrame = 0;
+    document.body.classList.add('is-loading');
+    showLoadingPhase(loadingScreen, steps);
+  }
+  function loading(steps, immediate = false) {
     setReady(false);
-    loadingSteps = steps.map((step) => ({ ...step, value: 0 }));
+    loadingSteps = steps.map((step) => ({ value: 0, ...step }));
+    const size = (step) => step.resources.reduce((sum, key) => sum + manifest[key].size, 0);
     orderLoadingSteps((a, b) => {
       if (a.id === 'ready' || b.id === 'ready') return Number(a.id === 'ready') - Number(b.id === 'ready');
-      const size = (step) => step.resources.reduce((sum, key) => sum + manifest[key].size, 0);
       return size(a) - size(b);
     });
-    loadingResources = new Map(steps.flatMap((step) => step.resources).map((key) => [key, { key, size: manifest[key].size, loaded: 0, cached: null, done: false }]));
-    loadingOrderResolved = false;
+    loadingResources = new Map(steps.flatMap((step) => step.resources).map((key) => [key, { size: manifest[key].size, loaded: 0, cached: null }]));
     displayedStep = 0;
     stepShown = null;
     sceneState.innerHTML = '';
-    loadingScreen.querySelector('ol').innerHTML = loadingSteps.map((step) => `<li data-step="${step.id}">${stepIndicator()}<span>${step.label}</span></li>`).join('');
-    loadingScreen.querySelector('ol').style.visibility = 'hidden';
-    document.body.classList.remove('is-loading');
-    loadingScreen.classList.remove('visible');
-    loadingScreen.setAttribute('aria-hidden', 'true');
+    setLoadingSteps(loadingScreen, loadingSteps);
+    if (!immediate) {
+      document.body.classList.remove('is-loading');
+      setLoadingScreenVisible(loadingScreen, false);
+    }
     rightPanels.inert = true;
     loadingShown = 0;
     displayedProgress = 0;
@@ -181,16 +188,19 @@ export function createUI(actions) {
     scenePrepared = false;
     actions.loading(true);
     cancelAnimationFrame(progressFrame);
-    renderProgress();
+    if (immediate) showLoading(); else renderProgress();
   }
   function showLoading() {
     cancelAnimationFrame(progressFrame);
+    const cached = (step) => step.resources.length > 0 && step.resources.every((key) => loadingResources.get(key).cached === true);
+    const rows = new Map([...loadingScreen.querySelector('ol').children].map((row) => [row.dataset.step, row]));
+    orderLoadingSteps((a, b) => Number(cached(b)) - Number(cached(a)));
+    loadingScreen.querySelector('ol').append(...loadingSteps.map(({ id }) => rows.get(id)));
     loadingShown = performance.now();
     displayedProgress = 0;
     progressTarget = progressFrom = 0; progressChanged = loadingShown;
     document.body.classList.add('is-loading');
-    loadingScreen.classList.add('visible');
-    loadingScreen.setAttribute('aria-hidden', 'false');
+    setLoadingScreenVisible(loadingScreen, true);
     renderProgress();
   }
   async function finishLoading() {
@@ -218,18 +228,18 @@ export function createUI(actions) {
     scheduleProgress();
   }
   function scheduleProgress() {
-    if (!progressFrame) progressFrame = requestAnimationFrame(renderProgress);
+    if (loadingShown && !progressFrame) progressFrame = requestAnimationFrame(renderProgress);
   }
   function renderProgress() {
     progressFrame = 0;
-    const files = [...loadingResources.values()];
-    const classified = files.every((file) => file.cached !== null);
-    const network = files.filter((file) => file.cached === false);
-    const total = network.reduce((sum, file) => sum + file.size, 0);
-    const received = network.reduce((sum, file) => sum + file.loaded, 0);
+    if (!loadingSteps.length) return;
+    const files = [...loadingResources.values()].filter((file) => file.cached !== true);
+    const total = files.reduce((sum, file) => sum + file.size, 0);
+    const received = files.reduce((sum, file) => sum + file.loaded, 0);
     const initialized = loadingSteps.reduce((sum, step) => sum + step.value, 0) / loadingSteps.length;
     const downloadBudget = total ? 0.7 : 0;
-    const actual = classified ? (downloadBudget * (total ? received / total : 0) + (1 - downloadBudget) * initialized) * 100 : 0;
+    const prepared = scenePrepared && initialized === 1;
+    const actual = prepared ? 100 : Math.min(99, (downloadBudget * (total ? received / total : 0) + (1 - downloadBudget) * initialized) * 100);
     const now = performance.now();
     const elapsed = loadingShown ? now - loadingShown : 0;
     const fraction = Math.min(1, (now - progressChanged) / 180);
@@ -243,22 +253,14 @@ export function createUI(actions) {
     const bar = loadingScreen.querySelector('.loading-progress');
     loadingScreen.querySelector('.loading-percent').textContent = `${percentage}%`;
     bar.setAttribute('aria-valuenow', String(percentage));
-    bar.setAttribute('aria-valuetext', classified ? `已下载 ${received} / ${total} 字节，已初始化 ${loadingSteps.filter((step) => step.value === 1).length} / ${loadingSteps.length} 项` : '正在检查资源缓存');
+    bar.setAttribute('aria-valuetext', `已下载 ${received} / ${total} 字节，已初始化 ${loadingSteps.filter((step) => step.value === 1).length} / ${loadingSteps.length} 项`);
     bar.dataset.loaded = received;
     bar.dataset.total = total;
-    const cached = (step) => step.resources.length > 0 && step.resources.every((key) => loadingResources.get(key).cached === true);
-    const done = (step) => step.value === 1;
     const list = loadingScreen.querySelector('ol');
     const rows = new Map([...list.children].map((row) => [row.dataset.step, row]));
-    if (classified && !loadingOrderResolved) {
-      orderLoadingSteps((a, b) => Number(cached(b)) - Number(cached(a)));
-      loadingSteps.forEach((step) => list.append(rows.get(step.id)));
-      list.style.visibility = '';
-      loadingOrderResolved = true;
-    }
-    if (loadingShown && loadingOrderResolved && displayedStep < loadingSteps.length) {
+    if (loadingShown && displayedStep < loadingSteps.length) {
       stepShown ??= now;
-      if (done(loadingSteps[displayedStep]) && now - stepShown >= loadingStepMinimum) {
+      if (loadingSteps[displayedStep].value === 1 && now - stepShown >= loadingStepMinimum) {
         displayedStep++;
         stepShown = now;
       }
@@ -266,36 +268,58 @@ export function createUI(actions) {
     }
     const current = displayedStep < loadingSteps.length ? displayedStep : -1;
     loadingSteps.forEach((step, i) => {
-      const row = rows.get(step.id), complete = done(step);
+      const row = rows.get(step.id), complete = step.value === 1;
+      if (!row) return;
       row.classList.toggle('done', complete);
-      row.classList.toggle('active', !complete && loadingOrderResolved);
+      row.classList.toggle('active', !complete);
       if (i === current) row.setAttribute('aria-current', 'step'); else row.removeAttribute('aria-current');
     });
     list.style.transform = `translateY(-${Math.max(0, (current < 0 ? loadingSteps.length - 1 : current) - 2) * 28}px)`;
-    const pending = loadingSteps.filter((step) => !done(step));
-    loadingScreen.querySelector('.loading-status').textContent = pending.length ? `正在准备：${pending.map((step) => step.label).join('、')}` : '场景准备完成';
+    const status = loadingScreen.querySelector('.loading-status');
+    const pending = loadingSteps.filter((step) => step.value < 1);
+    const message = pending.length ? `正在准备：${pending.map((step) => step.label).join('、')}` : '场景准备完成';
+    if (status.textContent !== message) status.textContent = message;
   }
   function loaded(interactive = true) {
     loadingShown = 0;
     cancelAnimationFrame(progressFrame);
     renderProgress();
-    document.body.classList.remove('is-loading');
+    document.body.classList.remove('is-loading', 'workspace-entry');
     rightPanels.inert = false;
-    loadingScreen.classList.remove('visible');
-    loadingScreen.setAttribute('aria-hidden', 'true');
+    setLoadingScreenVisible(loadingScreen, false);
     sceneState.innerHTML = '';
     actions.loading(false);
     if (interactive) setReady(true);
+  }
+  function leave() {
+    selection++;
+    sceneCleanups.splice(0).forEach((release) => release());
+    setReady(false);
+    loaded(false);
+    document.body.classList.remove('is-switching');
+    void endDemo();
+    demoPending(false);
+    if (method === 'vr') method = 'vr-setup';
+    if (method === 'phone') method = null;
+    root.querySelectorAll('[aria-current="true"][data-scene]').forEach((item) => { item.classList.remove('active'); item.removeAttribute('aria-current'); });
+  }
+  function setExploreURL(url) {
+    const link = document.createElement('a');
+    link.className = 'catalog-item catalog-explore';
+    link.href = url;
+    link.dataset.exploreLink = '';
+    link.innerHTML = `<span class="icon" aria-hidden="true">${Compass({ size: 20, theme: 'outline', strokeWidth: 3, fill: 'currentColor' })}</span>探索`;
+    catalogueList.prepend(link);
+    scrollObserver.observe(link);
   }
   function error(text) {
     rightPanels.inert = false;
     loadingShown = 0;
     cancelAnimationFrame(progressFrame);
-    document.body.classList.remove('is-loading', 'is-switching');
+    document.body.classList.remove('is-loading', 'is-switching', 'workspace-entry');
     actions.loading(false);
     setReady(false);
-    loadingScreen.classList.remove('visible');
-    loadingScreen.setAttribute('aria-hidden', 'true');
+    setLoadingScreenVisible(loadingScreen, false);
     sceneState.innerHTML = `<div class="loading-card glass error-card">${icon('caution', 30)}<strong>场景暂时无法启动</strong><span></span>${button('retry', '重新准备', 'primary')}</div>`;
     sceneState.querySelector('span:not(.icon)')?.append(document.createTextNode(text));
   }
@@ -829,7 +853,7 @@ export function createUI(actions) {
     definition?.observe?.(status, { root, detail, state });
     observeSimulation(status);
   }
-  return { wristCameras, authoringPanels() { return { interaction, detail, rightPanels, ui: { toast, progress, configureSimulation, observeSimulation, animateLayout } }; }, select, prepareSceneLayout, configureSimulation, observeSimulation, observe, setReady, toast, state, loading, progress, resource, showLoading, finishLoading, loaded, error, beginDemo, prepareDemo, demoProgress, expandDemo, endDemo, demoPending, get demoContent() {
+  return { wristCameras, authoringPanels() { return { interaction, detail, rightPanels, ui: { toast, progress, configureSimulation, observeSimulation, animateLayout } }; }, select, leave, setExploreURL, prepareSceneLayout, configureSimulation, observeSimulation, observe, setReady, toast, state, loadingPhase, loading, progress, resource, showLoading, finishLoading, loaded, error, beginDemo, prepareDemo, demoProgress, expandDemo, endDemo, demoPending, get demoContent() {
     return {
       intro: definition.demoIntro,
       statusPanel: definition.demoPanel?.({ id: 'demo' }),

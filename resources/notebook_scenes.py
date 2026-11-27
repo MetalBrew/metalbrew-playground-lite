@@ -4,6 +4,9 @@ import numpy as np
 from playground_lite.scenarios.application_scenarios.basic_operation.scene import (
     BasicOperationScene,
 )
+from playground_lite.scenarios.application_scenarios.worktable import (
+    add_worktable,
+)
 
 
 def position_scene():
@@ -14,10 +17,14 @@ def position_scene():
 
 def visual_servo_scene(*, ruler=False):
     environment = mujoco.MjSpec.from_string("""<mujoco><worldbody>
-      <geom name="tabletop" type="box" pos=".42 -.08 .715" size=".26 .34 .025" rgba=".48 .60 .64 1" contype="256" conaffinity="511" friction="1 .01 .001"/>
       <body name="cube" pos=".57 -.15 .762"><freejoint/><geom name="red_cube" type="box" size=".015 .015 .02" mass=".05" rgba=".9 .1 .1 1" contype="256" conaffinity="511" condim="4" friction="2 .01 .001" solref=".006 1"/></body>
       <body name="tcp"><site name="grasp_tcp" pos=".115 .023 0" size=".004" rgba="0 0 0 0"/></body>
     </worldbody></mujoco>""")
+    add_worktable(
+        environment,
+        "wood" if ruler else "light_gray",
+        contact={"contype": 256, "conaffinity": 511, "friction": (1, 0.01, 0.001)},
+    )
     if ruler:
         environment.delete(environment.body("cube"))
         for millimeter in range(-200, 201, 10):

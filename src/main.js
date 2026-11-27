@@ -6,6 +6,7 @@ import { currentTheme, observeTheme } from './theme.js';
 import observer from 'virtual:playground-observer';
 import { Downloads, manifest, runtimeResources, scenes, modelResources, resourceIdentity, previewResource, loadingDelay, transitionDuration, sceneTransitionDuration } from './runtime.js';
 import { environmentIdentity, notebookResources, resourceLabels } from './notebook/environment.js';
+import { stageStep } from './loading-screen.js';
 
 const canvas = document.querySelector('#scene');
 const sceneView = document.querySelector('#scene-view');
@@ -13,12 +14,20 @@ sceneView.style.setProperty('--scene-transition-duration', `${sceneTransitionDur
 let stage, loadModel, wristCameraView, wristCamerasDirty = false;
 const idle = new Proxy({}, { get: (_, key) => key === 'scale' ? 1 : () => {} });
 let xr = idle, phone = idle;
+let workspaceActive = Boolean(observer), updateWorkspaceURL;
+function setWorkspaceURL(name, demo) {
+  if (updateWorkspaceURL) { updateWorkspaceURL(name, demo); return; }
+  const url = new URL(location.href);
+  url.searchParams.set('scene', name);
+  if (demo) url.searchParams.set('demo', '1'); else url.searchParams.delete('demo');
+  history.replaceState(history.state, '', url);
+}
 async function ensureStage() {
-  if (stage) return;
+  if (stage || !workspaceActive) return;
   const [scene, xrModule, phoneModule, { createCameraCapture }, { createWristCameraView }] = await Promise.all([
     import('./scene.js'), import('./xr.js'), import('./phone.js'), import('./notebook/camera.js'), import('./wrist-camera-view.js'),
   ]);
-  if (stage) return;
+  if (stage || !workspaceActive) return;
   stage = scene.createStage(canvas, { beforeRender: drawWristCameras });
   loadModel = (key, downloads, progress) => scene.loadModel(key, downloads, progress, stage.invalidate);
   xr = xrModule.createXR(xrOptions); phone = phoneModule.createPhone(phoneOptions);
@@ -105,9 +114,10 @@ async function revealModel(nextVisual, generation, apply) {
   }
 }
 let releaseLoading = () => {};
-let worker, notebookSession, notebookRuntime, roboSession, videoSession;
+let worker, workerStarted = false, notebookSession, notebookRuntime, roboSession, videoSession;
 function ensureWorker() {
   if (worker) return;
+  workerStarted = false;
   worker = new Worker(new URL('./physics-worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = onWorkerMessage;
   worker.onerror = onWorkerError;
@@ -206,7 +216,7 @@ const ui = createUI({
   stopPhone: () => phone.stop(),
   redrawWristCameras() { wristCamerasDirty = true; stage?.invalidate(); },
   startDemo,
-});
+}, { standalone: Boolean(observer) });
 const panels = document.querySelector('.right-panels');
 const navigation = document.querySelector('.left-panels');
 function syncViewInsets() {
@@ -221,18 +231,18 @@ layoutObserver.observe(navigation);
 function updateHandles() { stage?.setHandles(ready && sceneEntry(current)?.teleop !== false && ui.method === 'mouse', targets, moveTarget); }
 
 let selectionRequest = 0;
-async function select(name, { demo = null, demoAssets = null, playerModule = null } = {}) {
+async function select(name, { demo = null, demoAssets = null, playerModule = null, immediateLoading = false, startup = [] } = {}) {
+  const entry = sceneEntry(name);
+  if (!entry || !workspaceActive) { demoAssets?.dispose(); return; }
   const request = ++selectionRequest;
-  const crossCategory = id > 0 && sceneCategory(current) !== sceneCategory(name);
+  const needsStage = !stage && entry.notebook?.mode !== 'python';
+  if (!demo) immediateLoading ||= document.body.classList.contains('workspace-entry');
+  const crossCategory = Boolean(current && id > 0 && sceneCategory(current) !== sceneCategory(name));
   const releaseRoboUI = roboSession?.dispose({ preserveUI: true }); roboSession = null;
   const releaseNotebookUI = notebookSession?.dispose({ preserveUI: true }); notebookSession = null;
   const releaseUI = releaseRoboUI || releaseNotebookUI;
-  const entry = sceneEntry(name);
-  if (!entry) return;
   videoSession?.dispose(); videoSession = null;
   if (!demo) grippers = !entry.endEffectors || localStorage.getItem('metalbrew.eef') !== 'hand';
-  if (entry.notebook?.mode !== 'python') await ensureStage();
-  if (request !== selectionRequest) { releaseUI?.(); return; }
   const notebookEntry = entry?.notebook;
   if (!notebookEntry || notebookRuntime?.identity !== environmentIdentity(notebookEntry)) { notebookRuntime?.dispose(); notebookRuntime = null; }
   const key = demo?.model ?? (entry.preview || entry.endEffectors?.[grippers ? 'gripper' : 'hand'] || name);
@@ -248,20 +258,31 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   const generation = ++id;
   const modelProgress = (status) => { if (generation === id) ui.progress('model', status); };
   let preparing = true, loadingGate;
-  document.body.classList.remove('is-loading');
-  document.body.classList.toggle('is-switching', !demo);
+  if (!immediateLoading) document.body.classList.remove('is-loading', 'workspace-entry');
+  const switching = !demo && !immediateLoading;
+  document.body.classList.toggle('is-switching', switching);
   revealAnimation?.cancel();
-  if (!demo) {
+  if (switching) {
     captureScene();
     fadeCanvas.style.opacity = '1';
   } else fadeCanvas.style.opacity = '';
-  const transitionEntered = demo || matchMedia('(prefers-reduced-motion: reduce)').matches ? Promise.resolve() : new Promise(requestAnimationFrame).then(() => Promise.all([
+  const transitionEntered = !switching || matchMedia('(prefers-reduced-motion: reduce)').matches ? Promise.resolve() : new Promise(requestAnimationFrame).then(() => Promise.all([
     new Promise((resolve) => setTimeout(resolve, sceneTransitionDuration)),
     ...sceneView.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {})),
   ]));
+  function showPreview(available) {
+    if (!available || generation !== id || !preparing) return;
+    preview.getBoundingClientRect();
+    preview.classList.add('visible');
+  }
   function prepareView(key) {
     if (key) stage.setCamera(scenes[key].camera);
     cameraReady = Promise.resolve();
+    if (immediateLoading) {
+      ui.prepareSceneLayout(name);
+      syncViewInsets();
+      return;
+    }
     const placeholder = retainedVisual || !key ? Promise.resolve(false) : preparePreview(key, generation);
     const showLoading = async () => {
       if (generation !== id || !preparing) return;
@@ -276,22 +297,27 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     };
     if (crossCategory) {
       loadingGate = showLoading();
-      Promise.all([placeholder, loadingGate]).then(([available]) => { if (available && generation === id && preparing) preview.classList.add('visible'); });
+      Promise.all([placeholder, loadingGate]).then(([available]) => showPreview(available));
     } else {
       const delay = new Promise((resolve) => setTimeout(resolve, Math.max(0, loadingDelay - (performance.now() - loadingStarted))));
       loadingGate = Promise.all([placeholder, delay, cameraReady]).then(async ([available]) => {
         if (generation !== id || !preparing) return;
         await showLoading();
-        if (available && generation === id && preparing) preview.classList.add('visible');
+        showPreview(available);
       });
     }
   }
-  function beginLoading(key, components = []) {
+  function beginLoading(key, components = [], workerLabel) {
+    const previewKey = key && !immediateLoading && previewResource(key, currentTheme());
     ui.loading([
-      ...(key ? [{ id: 'model', label: '3D模型', resources: retainedVisual ? [] : [...modelResources(key), ...(manifest[previewResource(key, currentTheme())] ? [previewResource(key, currentTheme())] : [])] }] : []),
+      ...startup,
+      { id: 'scene', label: '例程界面', resources: [] },
+      ...(workerLabel ? [{ id: 'worker', label: workerLabel, resources: [] }] : []),
+      ...(key ? [{ id: 'model', label: '3D模型', resources: retainedVisual ? [] : [...modelResources(key), ...(manifest[previewKey] ? [previewKey] : [])] }] : []),
       ...components,
       { id: 'ready', label: '准备就绪', resources: [] },
-    ]);
+    ], immediateLoading);
+    void Promise.all([panel, authoringModule]).then(() => { if (generation === id) ui.progress('scene', 'done'); }, () => {});
     prepareView(key);
   }
   async function enterScene(nextVisual, key, commitPanel, apply = () => {}, interactive = false) {
@@ -320,6 +346,10 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   stage?.setModel(null);
   releaseLoading();
   clearPreview();
+  if (immediateLoading) {
+    document.body.classList.add('workspace-entry');
+    if (scenes[key] && !retainedVisual) void preparePreview(key, generation).then(showPreview);
+  }
   if (!retainedVisual) {
     visual?.dispose();
     visual = null;
@@ -343,20 +373,32 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     modelProgress('done');
     return model;
   }
+  if (needsStage) {
+    if (!demo && immediateLoading) ui.loadingPhase([...startup, stageStep]);
+    try { await ensureStage(); }
+    catch (error) {
+      releaseUI?.(); demoAssets?.dispose();
+      if (request === selectionRequest) failScene(error);
+      return;
+    }
+    if (request !== selectionRequest) { releaseUI?.(); demoAssets?.dispose(); return; }
+    startup = [...startup, { ...stageStep, value: 1 }];
+  }
   const panel = ui.select(name, releaseUI);
-  const url = new URL(window.location.href);
-  url.searchParams.set('scene', name);
-  if (demo) url.searchParams.set('demo', '1'); else url.searchParams.delete('demo');
-  history.replaceState(null, '', url);
+  const authoringModule = entry.studio ? import('./studio/index.js') : entry.notebook ? import('./notebook/index.js') : null;
+  setWorkspaceURL(name, Boolean(demo));
   workerWait?.reject(new DOMException('场景已切换', 'AbortError'));
   workerWait = null;
   if (entry.studio) {
     worker?.postMessage({ type: 'stop', id });
     const resources = notebookResources(entry.studio);
     const examples = `scenes/${entry.studio.scene}/examples.json`;
-    beginLoading(key, [...Object.entries(resources).map(([id, keys]) => ({ id, label: resourceLabels[id] || id, resources: keys })), { id: 'examples', label: '内置动作', resources: manifest[examples] ? [examples] : [] }]);
+    beginLoading(key, [
+      ...Object.entries(resources).map(([id, keys]) => ({ id, label: resourceLabels[id] || id, resources: keys })),
+      { id: 'examples', label: '内置动作', resources: manifest[examples] ? [examples] : [] },
+    ], '动作生成 Worker');
     try {
-      const [module, page] = await Promise.all([import('./studio/index.js'), loadScene(name)]);
+      const [module, page] = await Promise.all([authoringModule, loadScene(name)]);
       if (generation !== id) return;
       const client = module.createStudio({ page, environment: entry.studio, stage, generation, resource: downloadProgress, progress: ui.progress, onError: ui.toast });
       notebookSession = client;
@@ -378,9 +420,9 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
       const resources = notebookResources(item.notebook);
       beginLoading(key, [
         ...Object.entries(resources).map(([id, keys]) => ({ id, label: resourceLabels[id] || id, resources: keys })),
-      ]);
+      ], 'Notebook Worker');
       try {
-        const [module, page] = await Promise.all([import('./notebook/index.js'), loadScene(name)]);
+        const [module, page] = await Promise.all([authoringModule, loadScene(name)]);
         if (generation !== id) return;
         notebookRuntime ??= module.createNotebookRuntime(item.notebook);
         const client = module.createNotebook({ page, stage: key ? stage : null, generation, resource: downloadProgress, progress: ui.progress, onError: ui.toast, runtime: notebookRuntime });
@@ -401,7 +443,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   if (!entry.automation && !scenarios.some((s) => s.id === name)) {
     worker?.postMessage({ type: 'stop', id });
     const item = entry;
-    if (!item?.preview) { (await panel)(); ui.loaded(false); document.body.classList.remove('is-switching'); return; }
+    if (!item?.preview) { (await panel)(); if (generation !== id) return; clearPreview(); ui.loaded(false); document.body.classList.remove('is-switching'); return; }
     const key = item.preview;
     const poseResources = entry.videoImitation ? [{ id: 'kinematics', label: 'MuJoCo 运动学', resources: ['mujoco', `scenes/${key}/physics.mjb`, `scenes/${key}/physics.json`] }] : [];
     beginLoading(key, poseResources);
@@ -461,7 +503,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     { id: 'simulation', label: 'Mujoco 仿真环境', resources: ['mujoco', `scenes/${nextModelName}/physics.mjb`, `scenes/${nextModelName}/physics.json`] },
     { id: 'ik', label: 'Locus ONNX 模型', resources: runtimeResources.filter((key) => key !== 'mujoco') },
     ...(name === 'A04_popcorn' ? [{ id: 'grains', label: '粒子仿真环境', resources: ['jolt', 'physics/grains.json'] }] : []),
-  ]);
+  ], workerStarted ? undefined : '仿真 Worker');
   try {
     const physical = new Promise((resolve, reject) => { workerWait = { id: generation, resolve, reject }; });
     worker.postMessage({ type: 'load', id: generation, name: nextModelName });
@@ -503,9 +545,11 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   }
 }
 function onWorkerMessage({ data }) {
+  if (data.type === 'started') workerStarted = true;
   if (data.id !== id) return;
   if (data.type.startsWith('robo-')) { roboSession?.receive(data); return; }
-  if (data.type === 'download') downloadProgress(data);
+  if (data.type === 'started') ui.progress('worker', 'done');
+  else if (data.type === 'download') downloadProgress(data);
   else if (data.type === 'progress') ui.progress(data.step, data.status);
   else if (data.type === 'loaded') { workerWait?.resolve(data); workerWait = null; }
   else if (data.type === 'error') {
@@ -522,6 +566,7 @@ function onWorkerMessage({ data }) {
 };
 function onWorkerError(event) {
   const error = new Error(event.message || '解算器未能启动，请重新准备场景。');
+  worker?.terminate(); worker = null;
   if (workerWait) { workerWait.reject(error); workerWait = null; }
   else failScene(error);
 };
@@ -607,11 +652,11 @@ async function exitDemo() {
   phone.setScene(metadata, targets); xr.setScene(metadata, targets);
   updateHandles(); stage?.setTick(draw);
   worker.postMessage({ type: 'activate', id });
-  const url = new URL(location.href); url.searchParams.delete('demo'); history.replaceState(null, '', url);
+  setWorkspaceURL(current, false);
 }
 async function startDemo(name) {
   const entry = demoFor(name);
-  if (!entry || demoPlayer || demoSession) return;
+  if (!workspaceActive || !entry || demoPlayer || demoSession) return;
   demoRequest?.abort();
   const request = new AbortController();
   demoRequest = request;
@@ -651,7 +696,7 @@ async function startDemo(name) {
       const owned = assets; assets = null;
       await presentDemo(data, module, owned, generation);
       if (request.signal.aborted || generation !== id) return;
-      const url = new URL(location.href); url.searchParams.set('demo', '1'); history.replaceState(null, '', url);
+      setWorkspaceURL(name, true);
     } else {
       clearTimeout(timer);
       if (!document.querySelector('#demo-panel')) { ui.prepareDemo(); progress(); }
@@ -672,8 +717,7 @@ async function startDemo(name) {
   finally {
     clearTimeout(timer); assets?.dispose();
     if (demoRequest === request) demoRequest = null;
-    if (demoLoading === loading) demoLoading = null;
-    ui.demoPending(false);
+    if (demoLoading === loading) { demoLoading = null; ui.demoPending(false); }
   }
 }
 
@@ -683,10 +727,60 @@ function drawWristCameras(revision) {
   wristCameraView.update(visual, views, level, revision, wristCamerasDirty);
   wristCamerasDirty = false;
 }
+async function openWorkspace(name, demo, { immediateLoading = false, startup = [] } = {}) {
+  if (demo && demoFor(name)) {
+    if (workspaceActive && (!ready || current !== name || demoPlayer || demoSession || demoRequest)) leaveWorkspace();
+    workspaceActive = true;
+    await startDemo(name);
+    return;
+  }
+  if (!workspaceActive) {
+    workspaceActive = true;
+    current = null;
+  }
+  const request = selectionRequest + 1;
+  try { await select(name, { immediateLoading, startup }); }
+  catch (error) { if (workspaceActive && request === selectionRequest) failScene(error); }
+}
+
+function leaveWorkspace() {
+  if (!workspaceActive) return;
+  workspaceActive = false;
+  selectionRequest++;
+  id++;
+  ready = false;
+  framePending = false;
+  pendingInputs = {}; unsentInputs = {};
+  workerWait?.reject(new DOMException('已返回探索页', 'AbortError')); workerWait = null;
+  demoSession?.reject?.(new DOMException('已返回探索页', 'AbortError')); demoSession = null;
+  demoRequest?.abort(); demoRequest = null; demoLoading = null;
+  downloads.cancel();
+  stage?.setTick(null);
+  if (stage && visual) { captureScene(); fadeCanvas.style.opacity = '1'; }
+  revealAnimation?.cancel();
+  demoPlayer?.dispose(); demoPlayer = null;
+  roboSession?.dispose(); roboSession = null;
+  notebookSession?.dispose(); notebookSession = null;
+  notebookRuntime?.dispose(); notebookRuntime = null;
+  videoSession?.dispose(); videoSession = null;
+  worker?.terminate(); worker = null;
+  xr.stop(); xr.setScene(null, null);
+  phone.stop(); phone.setScene(null, null);
+  ui.wristCameras.setScene(null);
+  stage?.setHandles(false);
+  stage?.setModel(null);
+  releaseLoading(); releaseLoading = () => {};
+  clearPreview();
+  visual?.dispose(); visual = null;
+  current = modelName = metadata = targets = snapshot = null;
+  ui.leave();
+}
+
 const saved = localStorage.getItem('metalbrew.input');
 if (saved) ui.setMethod(saved);
-const requested = new URLSearchParams(window.location.search).get('scene') || 'A01_basic';
-if (new URLSearchParams(location.search).has('demo') && demoFor(requested)) startDemo(requested);
-else select(requested);
+if (observer) {
+  const params = new URLSearchParams(location.search);
+  void openWorkspace(sceneEntry(params.get('scene'))?.id || scenarios[0].id, params.has('demo'));
+}
 window.addEventListener('pagehide', (event) => { roboSession?.suspend(); if (!event.persisted) { layoutObserver.disconnect(); downloads.cancel(); ready = false; demoPlayer?.dispose(); demoRequest?.abort(); roboSession?.dispose(); videoSession?.dispose(); worker?.terminate(); notebookSession?.dispose(); notebookRuntime?.dispose(); xr.dispose(); phone.dispose(); visual?.dispose(); ui.wristCameras.dispose(); wristCameraView?.dispose(); stage?.captureCamera?.dispose(); stage?.dispose(); } });
-export const app = { get stage() { return stage; }, select, command, ui, get xr() { return xr; }, startDemo, get ready() { return ready; }, get scene() { return current; }, get modelName() { return modelName; }, get targets() { return targets; }, get metadata() { return metadata; }, get visual() { return visual; }, moveTarget };
+export const app = { get stage() { return stage; }, select, open: openWorkspace, leave: leaveWorkspace, navigation({ exploreURL, update }) { updateWorkspaceURL = update; ui.setExploreURL(exploreURL); }, command, ui, get xr() { return xr; }, startDemo, get ready() { return ready; }, get scene() { return current; }, get modelName() { return modelName; }, get targets() { return targets; }, get metadata() { return metadata; }, get visual() { return visual; }, moveTarget };

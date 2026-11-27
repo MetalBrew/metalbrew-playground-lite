@@ -4,51 +4,54 @@ const scientific = ['numpy', 'scipy', 'matplotlib'];
 const plotting = ['numpy', 'matplotlib'];
 const position = applicationEnvironment('shared_position', plotting);
 export const scenarios = [
-  { id: 'A01_basic', title: '基本双手桌面操作', endEffectors: { gripper: 'A01_basic', hand: 'A01_basic_hand' } },
-  { id: 'A02_visual_servo', title: '自动视觉伺服', teleop: false, preview: 'A02_visual_servo', notebook: applicationEnvironment('A02_visual_servo', ['numpy', 'pillow']) },
-  { id: 'A03_parcel', title: '快递分拣', limitedTorqueServo: true },
-  { id: 'A04_popcorn', title: '爆米花铲取', engines: ['MuJoCo', 'Jolt'] },
-  { id: 'A05_engraving', title: '曲面文字雕刻', teleop: false, preview: 'A05_engraving', notebook: applicationEnvironment('A05_engraving', plotting) },
-  { id: 'A06_tangram', title: '五形拼板' },
-  { id: 'A07_shipping_label', title: '制作快递标签' },
-  { id: 'A08_plug_insertion', title: '插座插接', limitedTorqueServo: true },
-  { id: 'A09_thermos_filling', title: '保温瓶灌装', limitedTorqueServo: true },
+  { id: 'A01_basic', title: '基本双手桌面操作', summary: '随便玩一下桌面上的物品。', galleryCamera: 'worktable', endEffectors: { gripper: 'A01_basic', hand: 'A01_basic_hand' } },
+  { id: 'A02_visual_servo', title: '自动视觉伺服', summary: '让机器人根据相机图像调整末端位姿。', galleryCamera: 'worktable', teleop: false, preview: 'A02_visual_servo', notebook: applicationEnvironment('A02_visual_servo', ['numpy', 'pillow']) },
+  { id: 'A03_parcel', title: '快递分拣', summary: '经典机器人项目之快递翻面', limitedTorqueServo: true },
+  { id: 'A04_popcorn', title: '爆米花铲取', summary: '走过路过不要错过，爆米花10块钱一斤', galleryCamera: 'worktableOblique', engines: ['MuJoCo', 'Jolt'] },
+  { id: 'A05_engraving', title: '曲面文字雕刻', summary: '今天 COSPLAY 铣床', highlight: 4, galleryCamera: 'worktable', teleop: false, preview: 'A05_engraving', notebook: applicationEnvironment('A05_engraving', plotting) },
+  { id: 'A06_tangram', title: '五形拼板', summary: '抓取并摆放五块拼板，让它们各就各位。', galleryCamera: 'worktable' },
+  { id: 'A07_shipping_label', title: '制作快递标签', summary: '用双手处理面单、贴标并扫码。', highlight: 3, galleryCamera: 'worktable' },
+  { id: 'A08_plug_insertion', title: '插座插接', summary: '对准插座，把插头插到位。', galleryCamera: 'worktable', limitedTorqueServo: true },
+  { id: 'A09_thermos_filling', title: '保温瓶灌装', summary: '把水灌入保温瓶，再接通加热。', highlight: 1, galleryCamera: 'worktableSide', limitedTorqueServo: true },
 ];
 export const catalog = [
-  { letter: 'A', title: '应用场景', items: scenarios },
-  { letter: 'B', title: '基本仿真', items: [
-    { id: 'B01_joint_position_read', title: '读取关节位置', preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B02_joint_position_control', title: '关节位置控制', preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B03_joint_velocity_control', title: '关节速度控制', preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B04_joint_torque_control', title: '关节力矩控制', preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B05_joint_feedback', title: '位置、速度与力矩观测', preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B06_qp_trajectory', title: 'QP 末端轨迹控制', preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B07_gravity_compensation', title: '重力补偿', preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B08_joint_impedance', title: '关节阻抗', preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B09_joint_admittance', title: '关节导纳', preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B10_cartesian_impedance', title: '笛卡尔阻抗', preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B11_cartesian_admittance', title: '笛卡尔导纳', preview: 'shared_dual_arm', notebook: notebookEnvironment },
+  { letter: 'A', title: '应用场景', summary: '应用场景展示了机器人能做什么，部分例程允许你使用各种趁手的方式遥操。或许能带给你一些灵感。', items: scenarios },
+  { letter: 'B', title: '基本仿真', summary: '从读取关节状态开始，用 Python 逐步探索机器人控制。', galleryCamera: 'simulation', items: [
+    { id: 'B01_joint_position_read', title: '读取关节位置', summary: '用 SDK 读取机器人各关节的位置。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
+    { id: 'B02_joint_position_control', title: '关节位置控制', summary: '为关节设定目标位置，观察跟踪过程。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
+    { id: 'B03_joint_velocity_control', title: '关节速度控制', summary: '设定关节速度并比较响应。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
+    { id: 'B04_joint_torque_control', title: '关节力矩控制', summary: '施加关节力矩，观察机器人的动力学响应。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
+    { id: 'B05_joint_feedback', title: '位置、速度与力矩观测', summary: '同时读取并对照位置、速度和力矩。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
+    { id: 'B06_qp_trajectory', title: 'QP 末端轨迹控制', summary: '用二次规划让末端跟踪目标轨迹。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
+    { id: 'B07_gravity_compensation', title: '重力补偿', summary: '计算并补偿重力产生的关节力矩。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
+    { id: 'B08_joint_impedance', title: '关节阻抗', summary: '调节关节刚度和阻尼，观察受力后的响应。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
+    { id: 'B09_joint_admittance', title: '关节导纳', summary: '根据测得的外力调整关节运动。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
+    { id: 'B10_cartesian_impedance', title: '笛卡尔阻抗', summary: '在末端坐标系中调整刚度与阻尼。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
+    { id: 'B11_cartesian_admittance', title: '笛卡尔导纳', summary: '把末端受力转换为可测量的运动。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
   ] },
-  { letter: 'C', title: '创意工坊', items: [
-    { id: 'C01_motion_generation', title: '动作生成', teleop: false, preview: 'C01_motion_generation', studio: { ...applicationEnvironment('C01_motion_generation', ['numpy']), poseIK: false } },
-    { id: 'C02_roboapi', title: 'RoboAPI', teleop: false, automation: true, limitedTorqueServo: true },
-    { id: 'C03_video_imitation', title: '视频模仿', teleop: false, preview: 'C01_motion_generation', videoImitation: true, poseModels: [
+  { letter: 'C', title: '创意工坊', summary: '用代码、自然语言或视频给机器人设计动作。', items: [
+    { id: 'C01_motion_generation', title: '动作生成', summary: '用自然语言或 Python 编写动作，在仿真里播放和验证。', highlight: 5, galleryCamera: 'articulated', teleop: false, preview: 'C01_motion_generation', studio: { ...applicationEnvironment('C01_motion_generation', ['numpy']), poseIK: false } },
+    { id: 'C02_roboapi', title: 'RoboAPI', summary: '用自然语言下达任务，观察机器人操作桌面物体。', galleryCamera: 'worktable', teleop: false, automation: true, limitedTorqueServo: true },
+    { id: 'C03_video_imitation', title: '视频模仿', summary: '从视频提取人体姿态，让机器人模仿动作。', highlight: 2, teleop: false, preview: 'C01_motion_generation', videoImitation: true, poseModels: [
       ['YOLOX-Nano', '人物检测 · 0.1.1rc0'],
       ['RTMPose-t', '2D 姿态 · 6020f8a6'],
       ['MotionAGFormer-S', '3D 姿态 · 81 帧版'],
     ] },
   ] },
-  { letter: 'D', title: '运动性能分析', items: [
-    { id: 'D01_vibration', title: '定频振动分析', preview: 'shared_dual_arm', notebook: { ...dualArmEnvironment, packages: plotting } },
-    ...[['D02_ik_analysis', '神经逆运动学频率与误差分析'], ['D03_workspace', '三维工作空间估算'], ['D04_joint_range', '关节范围与可操作性分析']].map(([id, title]) => ({ id, title, preview: 'shared_position', notebook: id === 'D03_workspace' ? { ...position, packages: scientific } : position })),
-    { id: 'D05_ruler', title: '末端位移与精度验证', preview: 'D05_ruler', notebook: applicationEnvironment('D05_ruler') },
+  { letter: 'D', title: '运动性能分析', summary: '测量机器人的运动范围、响应与末端精度。', items: [
+    { id: 'D01_vibration', title: '定频振动分析', summary: '施加固定频率的激励并观察机器人振动。', preview: 'shared_dual_arm', notebook: { ...dualArmEnvironment, packages: plotting } },
+    ...[['D02_ik_analysis', '神经逆运动学频率与误差分析', '测量神经逆运动学的求解频率与误差。'], ['D03_workspace', '三维工作空间估算', '采样空间位姿，估计机械臂的可达范围。'], ['D04_joint_range', '关节范围与可操作性分析', '分析各关节的活动范围与操作空间。']].map(([id, title, summary]) => ({ id, title, summary, preview: 'shared_position', notebook: id === 'D03_workspace' ? { ...position, packages: scientific } : position })),
+    { id: 'D05_ruler', title: '末端位移与精度验证', summary: '用标尺验证末端的实际位移和精度。', galleryCamera: 'worktable', preview: 'D05_ruler', notebook: applicationEnvironment('D05_ruler') },
   ] },
-  { letter: 'E', title: '系统辨识', items: [
-    { id: 'E01_friction', title: '电机摩擦辨识', notebook: pythonEnvironment },
-    ...[['E02_arm_com', '双臂连杆质心辨识'], ['E03_waist_com', '腰部质心辨识']].map(([id, title]) => ({ id, title, preview: 'shared_position', notebook: position })),
+  { letter: 'E', title: '系统辨识', summary: '用实验数据估计机器人的摩擦与质量参数。', items: [
+    { id: 'E01_friction', title: '电机摩擦辨识', summary: '用电机试验数据比较几种摩擦模型。', notebook: pythonEnvironment },
+    ...[['E02_arm_com', '双臂连杆质心辨识', '根据关节力矩估计双臂连杆的质心。'], ['E03_waist_com', '腰部质心辨识', '通过重力实验估计腰部质心。']].map(([id, title, summary]) => ({ id, title, summary, preview: 'shared_position', notebook: position })),
   ] },
 ];
 const pages = import.meta.glob('./*/index.js');
-export const sceneEntry = (name) => catalog.flatMap((group) => group.items).find((item) => item.id === name);
+const entries = catalog.flatMap(({ items }) => items);
+export const highlightedScenes = entries.filter(({ highlight }) => highlight).sort((a, b) => a.highlight - b.highlight);
+export const galleryModel = (entry) => entry.preview || entry.endEffectors?.gripper || entry.id;
+export const sceneEntry = (name) => entries.find((item) => item.id === name);
 export const sceneCategory = (name) => catalog.findIndex((group) => group.items.some((item) => item.id === name));
 export const loadScene = (name) => pages[`./${name}/index.js`]();
