@@ -92,14 +92,14 @@ RoboAPI 浏览器请求发往 `/api/roboapi/`，Cloud Function 将模型列表�
 
 | 变量 | 用途 |
 | --- | --- |
-| `PLAYGROUND_DEMO_PIN` | 同一个六位数字 PIN，作为字符串保存以保留前导零。使用随机 PIN |
+| `PLAYGROUND_DEMO_PIN` | 两个入口共用的 PIN，由恰好 5 个 ASCII 字符组成。使用随机 PIN |
 | `PLAYGROUND_DEMO_API_CONFIG` | 单行 JSON，结构见下方。使用专用、有调用配额的演示 Key |
 
 ```json
 {"robo":{"apiKey":"ROBO_DEMO_KEY","model":"ROBO_MODEL_ID"},"llm":{"baseUrl":"https://llm.example.com/v1","apiKey":"LLM_DEMO_KEY","model":"LLM_MODEL_ID"}}
 ```
 
-动作生成和 RoboAPI 共用 `POST /api/demo-config`。六位数字提交只用于兑换。成功时同时保存两种 API 配置，成功和失败都显示页面公共提示。演示 Key 随成功响应交给访问者，由浏览器使用和保存。
+动作生成和 RoboAPI 共用 `POST /api/demo-config`。仅当发送框原文恰好由 5 个 ASCII 字符组成时才发起兑换，区分大小写，空格也计入长度。成功时同时保存两种 API 配置，成功和失败都显示页面公共提示。演示 Key 随成功响应交给访问者，由浏览器使用和保存。
 
 函数复用站点访问许可，要求同源 JSON POST，限制请求体为 128 字节，并限制单实例并发。Makers 在第一次使用时自动创建 `playground-demo-config` Blob 命名空间。手机配对和灵感投票已使用项目的同一项 Blob 能力；兑换无需额外账户、服务或令牌。Blob 不可用时暂停兑换，响应禁止缓存。
 

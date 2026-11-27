@@ -1,4 +1,4 @@
-export const isDemoPIN = (value) => typeof value === 'string' && /^[0-9]{6}$/.test(value) && value.length === 6;
+export const isDemoPIN = (value) => typeof value === 'string' && value.length === 5 && !/[^\x00-\x7f]/.test(value);
 
 const credentials = (value) => {
   const apiKey = value?.apiKey, model = value?.model;

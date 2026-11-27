@@ -339,14 +339,17 @@ export function createStudio({ page, environment, stage, generation, resource, p
     finally { compilingAction = false; if (!disposed) setBusy(false); }
   }
   async function sendMessage() {
-    const session = state.session, text = session?.draft.trim();
-    if (busy || !text) return;
-    if (isDemoPIN(text)) {
+    const session = state.session;
+    if (busy || !session) return;
+    const input = session.draft;
+    if (isDemoPIN(input)) {
       session.draft = '';
       syncComposer(elements.detail.querySelector('.studio-composer'));
       sidebarLayout.resizeComposer();
-      return redeemDemoAPI(text, elements.ui.toast);
+      return redeemDemoAPI(input, elements.ui.toast);
     }
+    const text = input.trim();
+    if (!text) return;
     const config = loadAPI();
     if (!config.apiKey || !config.model) { state.panel = 'settings'; renderPanel(); return; }
     session.draft = '';

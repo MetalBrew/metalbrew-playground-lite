@@ -56,7 +56,8 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
   function refresh() {
     if (!elements || disposed) return;
     const inSettings = currentPage === settings.page;
-    submit.disabled = !ready || resetting || !instruction.value.trim();
+    const text = instruction.value.trim(), isPIN = isDemoPIN(instruction.value);
+    submit.disabled = !ready || resetting || (!text && !isPIN);
     newButton.disabled = !ready || !!task || resetting;
     reset.disabled = newButton.disabled || currentPage === replayPage;
     const composing = currentPage === work || inSettings;
@@ -76,8 +77,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
     const dragEnabled = ready && !task && !resetting && currentPage !== replayPage;
     if (forceInput.enabled !== dragEnabled) forceInput.enabled = dragEnabled;
     dragHint.classList.toggle('is-disabled', !dragEnabled);
-    const text = instruction.value.trim();
-    const nonEnglish = !!text && !isDemoPIN(text) && !translate.checked && !hasEnglishText(text);
+    const nonEnglish = !!text && !isPIN && !translate.checked && !hasEnglishText(text);
     const message = nonEnglish ? instructionLanguageError : '';
     if (inputError.textContent !== message) inputError.textContent = message;
     instruction.setAttribute('aria-invalid', String(nonEnglish));
@@ -205,15 +205,17 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
     task.abort(); paintRun();
   }
   async function run() {
-    const text = instruction.value.trim();
-    if (task || !ready || resetting || !text) return;
-    if (isDemoPIN(text)) {
+    if (task || !ready || resetting) return;
+    const input = instruction.value;
+    if (isDemoPIN(input)) {
       draft.preset = null;
       draft.text = instruction.value = '';
       refresh();
       sidebarLayout.resizeComposer();
-      return redeemDemoAPI(text, elements.ui.toast);
+      return redeemDemoAPI(input, elements.ui.toast);
     }
+    const text = input.trim();
+    if (!text) return;
     const modelConfig = settings.config;
     const preset = draft.preset, llm = configuredLLM(), english = hasEnglishText(text);
     const wantsTranslation = !!llm && translate.checked && !preset;
