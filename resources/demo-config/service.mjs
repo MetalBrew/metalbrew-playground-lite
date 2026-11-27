@@ -31,7 +31,6 @@ export async function demoConfigRequest({ request, env, publicOrigin = new URL(r
     const config = normalizeDemoAPIConfig(JSON.parse(env.PLAYGROUND_DEMO_API_CONFIG));
     let pin;
     try {
-      if (!request.body?.getReader) return json({ error: '无效的演示配置请求' }, 400);
       const value = JSON.parse(await readText(request, 128, withTimeout(3000)));
       if (!isDemoPIN(value?.pin) || Object.keys(value).length !== 1) return json({ error: '无效的演示配置请求' }, 400);
       pin = value.pin;
