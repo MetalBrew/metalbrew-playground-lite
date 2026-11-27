@@ -91,7 +91,8 @@ body {
 .view-transition.is-exploring :is(#scene-view, #playground) { transition: visibility 0s var(--workspace-sidebar-duration); }
 #playground > .left-panels { --sidebar-offset: -104px; transition: opacity var(--workspace-sidebar-transition), translate var(--workspace-sidebar-transition); }
 #playground > .right-panels { --sidebar-offset: 104px; }
-body:is(.is-exploring, :not(.workspace-ready)) #playground > :is(.left-panels, .right-panels), .workspace-entry.is-loading #playground > .right-panels { opacity: 0; translate: var(--sidebar-offset) 0; }
+.is-exploring #playground > .right-panels { --right-sidebar-transition: var(--workspace-sidebar-transition); }
+body:is(.is-exploring, :not(.workspace-ready)) #playground > :is(.left-panels, .right-panels) { opacity: 0; translate: var(--sidebar-offset) 0; }
 .workspace-entry.is-loading #scene-view { background: var(--page-bg); }
 .explore-content { margin-inline: var(--explore-gutter); }
 [data-explore-reveal] { opacity: 0; translate: 0 26px; transition: opacity 260ms var(--ease), translate 320ms var(--ease); }

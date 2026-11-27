@@ -108,10 +108,12 @@ async function render(scene, demo = false, trigger) {
     const focused = document.activeElement;
     origin = trigger || (focused === enter || gallery.root.contains(focused) ? focused : null);
   }
+  if (immediateLoading) {
+    if (loadWorkspace) showWorkspaceLoading();
+    else document.body.classList.add('is-loading', 'workspace-entry');
+  } else if (loadWorkspace) resetWorkspaceLoading();
   switchView('workspace', !initial);
   if (!initial) brand.querySelector('a').focus({ preventScroll: true });
-  if (loadWorkspace && immediateLoading) showWorkspaceLoading();
-  else if (loadWorkspace) resetWorkspaceLoading();
   try {
     const app = await workspaceModule();
     const controls = document.querySelector('#playground');
