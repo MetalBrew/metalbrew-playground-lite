@@ -1,5 +1,5 @@
 import { Box3, Color, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, PlaneGeometry, Quaternion, Ray, ShaderMaterial, Vector3 } from 'three';
-import { boilingTemperature } from './liquid.js';
+import { boilingTemperature } from '../../liquid/physics.js';
 
 const count = 24;
 const steamTemperature = 70;

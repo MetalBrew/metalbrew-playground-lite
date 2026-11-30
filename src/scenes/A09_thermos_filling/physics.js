@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { Liquid } from './liquid.js';
+import { Liquid } from '../../liquid/physics.js';
 
 class ThreadedLid {
   constructor(thread, flask, model, data) {

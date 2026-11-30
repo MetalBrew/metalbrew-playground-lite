@@ -21,6 +21,7 @@ from core.robots import dual_arm_lv1, semi_lv1
 from playground_lite.scenarios.application_scenarios.basic_operation.scene import (
     BasicOperationScene,
 )
+from playground_lite.scenarios.application_scenarios.coffee.scene import CoffeeScene
 from playground_lite.scenarios.application_scenarios.parcel_sorting import (
     parcel_sorting as parcel,
 )
@@ -822,6 +823,8 @@ def export_runtime(scene, name):
         meta["thermos"] = scene.filling_metadata()
     if name == "A10_supermarket":
         meta["supermarket"] = scene.supermarket_metadata()
+    if name == "A11_coffee":
+        meta["coffee"] = scene.coffee_metadata()
     if name == "A07_shipping_label":
         meta["shipping"] = scene.shipping_metadata()
     if name == "A05_engraving":
@@ -870,6 +873,11 @@ def export_runtime(scene, name):
         result["camera"] = {
             "position": [-0.90, 2.56, 0.207],
             "target": [0.49, 0.85, 0.065],
+        }
+    if name == "A11_coffee":
+        result["camera"] = {
+            "position": [-0.37, 1.64, 0.76],
+            "target": [0.46, 0.92, -0.035],
         }
     return result
 
@@ -925,6 +933,7 @@ def main():
         "A08_plug_insertion": PlugInsertionScene,
         "A09_thermos_filling": ThermosFillingScene,
         "A10_supermarket": SupermarketScene,
+        "A11_coffee": CoffeeScene,
     }
     previews = {
         "shared_dual_arm": dual_arm_lv1.MODEL_XML,

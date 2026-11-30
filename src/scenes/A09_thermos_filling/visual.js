@@ -1,36 +1,11 @@
 import {
-  CircleGeometry, DataTexture, Group, LinearFilter, Mesh, MeshPhysicalMaterial, PlaneGeometry, Quaternion, RedFormat, Vector3,
+  CircleGeometry, Group, Mesh, MeshPhysicalMaterial, Quaternion, Vector3,
 } from 'three';
 import { indicatorGlow } from '../../indicator-glow.js';
-import { puddleHeight, puddleWidth } from './puddle.js';
-import { waterFlow, waterMaterial } from './water-flow.js';
+import { puddleVisual } from '../../liquid/puddle-visual.js';
+import { waterFlow } from '../../liquid/flow-visual.js';
 import { cableVisual } from './cable-visual.js';
 import { bottleSteam } from './steam.js';
-
-function tableWater() {
-  const texture = new DataTexture(new Uint8Array(puddleWidth * puddleHeight), puddleWidth, puddleHeight, RedFormat);
-  texture.minFilter = texture.magFilter = LinearFilter;
-  const material = waterMaterial({
-    alphaMap: texture, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
-  });
-  const mesh = new Mesh(new PlaneGeometry(1, 1), material);
-  mesh.name = 'thermos_table_water';
-  mesh.visible = false;
-  let version;
-  return {
-    mesh,
-    update(puddle, desk) {
-      mesh.visible = Boolean(puddle.pixels);
-      if (!mesh.visible || puddle.version === version) return;
-      version = puddle.version;
-      const { x, y, z } = desk;
-      mesh.position.set((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, z + .0007);
-      mesh.scale.set(x[1] - x[0], y[1] - y[0], 1);
-      texture.image.data.set(puddle.pixels);
-      texture.needsUpdate = true;
-    },
-  };
-}
 
 export function initialize(scene, invalidate) {
   const root = scene.getObjectByName('mujoco');
@@ -38,7 +13,7 @@ export function initialize(scene, invalidate) {
   const effects = new Group();
   root.add(effects);
   const flow = waterFlow();
-  const table = tableWater();
+  const table = puddleVisual();
   const steam = bottleSteam(root, invalidate);
   const surface = new Mesh(
     new CircleGeometry(.030, 36),

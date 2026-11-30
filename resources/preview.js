@@ -6,6 +6,7 @@ import { catalog, galleryModel, sceneEntry } from '../src/scenes/index.js';
 const galleryCameras = {
   worktable: { position: [1.96, 1.72, 0], target: [0.49, 1.01, 0], fov: 33 },
   worktableOblique: { position: [1.5, 1.84, 1.35], target: [0.4, 0.98, 0], fov: 33 },
+  worktableOperator: { position: [-0.38, 1.67, 0.69], target: [0.47, 0.92, -0.02], fov: 39 },
   worktableSide: { position: [0.2, 1.69, 1.17], target: [0.3, 0.95, -0.06], fov: 33 },
   articulated: { frameArticulation: true, fov: 33 },
   simulation: { fov: 28, fill: 0.72 },

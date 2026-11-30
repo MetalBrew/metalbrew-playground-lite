@@ -8,20 +8,12 @@ import './recorder.css';
 document.body.classList.add('is-recorder');
 const recordable = scenarios.filter(({ id }) => canRecordScene(id));
 const assetVersion = (key) => new URL(manifest[key].url).searchParams.get('asset');
-function frameArrays({ poses, qpos, skins, field, status }) {
-  const arrays = [poses, qpos, ...skins];
-  if (field) arrays.push(field.values);
-  if (status.shipping) {
-    arrays.push(status.shipping.laser);
-    for (const piece of status.shipping.pieces) arrays.push(piece.positions, piece.normals, piece.index, piece.uv);
+function collectBuffers(value, buffers) {
+  if (ArrayBuffer.isView(value)) {
+    buffers.add(value.buffer);
+  } else if (value && typeof value === 'object') {
+    for (const child of Object.values(value)) collectBuffers(child, buffers);
   }
-  if (status.thermos) {
-    const { jet, packets, puddle } = status.thermos;
-    arrays.push(jet, packets);
-    if (puddle?.pixels) arrays.push(puddle.pixels);
-  }
-  if (status.supermarket) arrays.push(status.supermarket.laser);
-  return arrays;
 }
 const panel = document.createElement('section'); panel.className = 'record-tool glass panel';
 panel.innerHTML = `<h1>XR 演示录制</h1><p>连接头显后开始录制。按仿真时间保存全场景轨迹，导出的文件可交给开发者整合。</p><label>录制场景<select>${recordable.map((scene) => `<option value="${scene.id}">${scene.title}</option>`).join('')}</select></label><div class="record-actions"><button type="button" class="record-setup">连接头显</button><button type="button" class="record-start primary" disabled>开始录制</button><button type="button" class="record-stop" disabled>停止录制</button></div><output role="status" aria-live="polite">等待场景准备完成</output><a class="record-download" hidden download>下载录制数据</a>`;
@@ -61,8 +53,9 @@ async function finish(reason = '') {
     const blob = await new Promise((resolve, reject) => {
       worker.onerror = (event) => reject(new Error(event.message));
       worker.onmessage = ({ data }) => data.type === 'error' ? reject(new Error(data.message)) : resolve(data.blob);
-      const buffers = data.frames.flatMap((frame) => frameArrays(frame).map((array) => array.buffer));
-      worker.postMessage({ recording: data }, buffers);
+      const buffers = new Set();
+      for (const frame of data.frames) collectBuffers(frame, buffers);
+      worker.postMessage({ recording: data }, [...buffers]);
     });
     if (url) URL.revokeObjectURL(url);
     url = URL.createObjectURL(blob); download.href = url; download.download = `${data.scene}-${new Date().toISOString().replace(/[:.]/g, '-')}.mbxr`; download.hidden = false;
@@ -86,7 +79,9 @@ const unsubscribe = observer.subscribe((frame, input) => {
   const fresh = input && performance.now() - input.time < 500;
   const item = { t, poses: frame.poses.slice(), qpos: frame.qpos.slice(), skins: frame.skins.map((skin) => skin.slice()), field: frame.field ? { geom: frame.field.geom, values: frame.field.values.slice() } : null, status: structuredClone(frame.status), head: fresh ? pose(input.head) : null, controllers: [0, 1].map((side) => fresh ? pose(input.controllers?.[side]) : null), origin: fresh ? `${input.session}:${input.epoch}` : null };
   capture.frames.push(item);
-  capture.bytes += frameArrays(item).reduce((sum, array) => sum + array.buffer.byteLength, 0);
+  const buffers = new Set();
+  collectBuffers(item, buffers);
+  for (const buffer of buffers) capture.bytes += buffer.byteLength;
   if (t >= 600 || capture.bytes >= 128 * 1048576) void finish('已达到单次录制上限。');
 });
 const timer = setInterval(() => {
