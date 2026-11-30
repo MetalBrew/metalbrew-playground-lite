@@ -17,33 +17,6 @@ const runtimes = {
   jolt: 'jolt-physics/dist/jolt-physics.wasm.wasm',
 };
 const ortModules = new Set(['ort-module', 'ort-webgpu-module']);
-const handposeWeights = ['weights_f16_full.json', 'weights_f16_full.bin', 'palm_detection_weights.json', 'palm_detection_weights.bin'];
-const handposeWeightPath = 'assets/micro-handpose-0.3.0/';
-
-function handposeResources() {
-  const read = (name) => readFileSync(join(root, 'node_modules/@svenflow/micro-handpose/weights', name));
-  return {
-    name: 'handpose-resources',
-    resolveId(id) { if (id === 'virtual:handpose-weights') return '\0virtual:handpose-weights'; },
-    load(id) {
-      if (id === '\0virtual:handpose-weights') return `export default import.meta.env.BASE_URL + ${JSON.stringify(handposeWeightPath)};`;
-    },
-    configureServer(server) {
-      server.middlewares.use(`/${handposeWeightPath.slice(0, -1)}`, (request, response, next) => {
-        const name = new URL(request.url, 'http://localhost').pathname.slice(1);
-        if (!handposeWeights.includes(name)) return next();
-        const bytes = read(name);
-        response.setHeader('Content-Type', name.endsWith('.json') ? 'application/json' : 'application/octet-stream');
-        response.setHeader('Content-Length', bytes.length);
-        response.setHeader('Cache-Control', 'public,max-age=31536000,immutable');
-        response.end(request.method === 'HEAD' ? undefined : bytes);
-      });
-    },
-    generateBundle() {
-      for (const name of handposeWeights) this.emitFile({ type: 'asset', fileName: handposeWeightPath + name, source: read(name) });
-    },
-  };
-}
 
 function cacheResources(server) {
   server.middlewares.use((request, response, next) => {
@@ -121,7 +94,7 @@ function resourceManifest() {
 export default defineConfig(({ command, mode }) => ({
   optimizeDeps: { include: ['onnxruntime-web/wasm', 'onnxruntime-web/webgpu'] },
   resolve: { alias: [{ find: /^three$/, replacement: join(root, 'node_modules/three/src/Three.js') }] },
-  plugins: [command === 'serve' && apiDevelopment(loadEnv(mode, root, 'PLAYGROUND_DEMO_')), ideasDevelopment(root), resourceManifest(), mode !== 'recorder' && handposeResources(), {
+  plugins: [command === 'serve' && apiDevelopment(loadEnv(mode, root, 'PLAYGROUND_DEMO_')), ideasDevelopment(root), resourceManifest(), {
     name: 'xr-demo-tools',
     resolveId(id) { if (['virtual:xr-demos', 'virtual:playground-observer'].includes(id)) return `\0${id}`; },
     load(id) {
@@ -149,7 +122,7 @@ export default defineConfig(({ command, mode }) => ({
     },
   }],
   worker: { plugins: () => [resourceManifest()], rollupOptions: { output: { entryFileNames: (chunk) => chunk.name === 'image-worker' ? 'assets/ideas-image-worker-[hash].js' : 'assets/[name]-[hash].js' } } },
-  build: mode === 'recorder' ? { outDir: 'tmp/recorder-dist', rollupOptions: { input: join(root, 'resources/recorder/index.html') } } : { rollupOptions: { input: { main: join(root, 'index.html'), xr: join(root, 'xr.html'), ideas: join(root, 'ideas/index.html'), handpose: join(root, 'handpose/index.html') } } },
+  build: mode === 'recorder' ? { outDir: 'tmp/recorder-dist', rollupOptions: { input: join(root, 'resources/recorder/index.html') } } : { rollupOptions: { input: { main: join(root, 'index.html'), xr: join(root, 'xr.html'), ideas: join(root, 'ideas/index.html') } } },
   server: {
     watch: { ignored: ['**/tmp/**'] },
     proxy: { '/api/phone': { target: 'http://127.0.0.1:5175', ws: true } },

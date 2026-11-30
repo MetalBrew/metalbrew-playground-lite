@@ -13,7 +13,8 @@ export function createNotebookFollow(container, toolbar) {
   }
   function target(row) {
     const top = row.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
-    return Math.max(0, Math.min(top - toolbar.offsetHeight - 14, container.scrollHeight - container.clientHeight));
+    const padding = parseFloat(getComputedStyle(container).scrollPaddingTop) || 0;
+    return Math.max(0, Math.min(top - toolbar.offsetHeight - padding - 14, container.scrollHeight - container.clientHeight));
   }
   function advance(now) {
     frame = null;

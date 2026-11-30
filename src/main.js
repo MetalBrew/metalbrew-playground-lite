@@ -7,16 +7,17 @@ import observer from 'virtual:playground-observer';
 import { Downloads, manifest, runtimeResources, scenes, modelResources, resourceIdentity, previewResource, loadingDelay, transitionDuration, sceneTransitionDuration } from './runtime.js';
 import { environmentIdentity, notebookResources, resourceLabels } from './notebook/environment.js';
 import { stageStep } from './loading-screen.js';
-import { canOpenOnMobile, isTeleopScene, mobileWorkspace } from './mobile-layout.js';
+import { canOpenOnDevice, isTeleopScene, mobileDevice, mobileWorkspace, touchInput } from './mobile-layout.js';
 
 const canvas = document.querySelector('#scene');
 const sceneView = document.querySelector('#scene-view');
 sceneView.style.setProperty('--scene-transition-duration', `${sceneTransitionDuration}ms`);
 let stage, loadModel, wristCameraView, wristCamerasDirty = false;
 const idle = new Proxy({}, { get: (_, key) => key === 'scale' ? 1 : () => {} });
-let xr = idle, phone = idle;
+let xr = idle, phone = idle, gesture = idle;
 let workspaceActive = Boolean(observer), updateWorkspaceURL;
-const onMobile = () => !observer && mobileWorkspace.matches;
+const narrowWorkspace = () => !observer && mobileWorkspace.matches;
+const readOnlyDevice = !observer && mobileDevice;
 function setWorkspaceURL(name, demo) {
   if (updateWorkspaceURL) { updateWorkspaceURL(name, demo); return; }
   const url = new URL(location.href);
@@ -26,14 +27,14 @@ function setWorkspaceURL(name, demo) {
 }
 async function ensureStage() {
   if (stage || !workspaceActive) return;
-  const [scene, xrModule, phoneModule, { createCameraCapture }, { createWristCameraView }] = await Promise.all([
-    import('./scene.js'), import('./xr.js'), import('./phone.js'), import('./notebook/camera.js'), import('./wrist-camera-view.js'),
+  const [scene, xrModule, phoneModule, { createGestureDesktop }, { createCameraCapture }, { createWristCameraView }] = await Promise.all([
+    import('./scene.js'), import('./xr.js'), import('./phone.js'), import('./gesture/desktop.js'), import('./notebook/camera.js'), import('./wrist-camera-view.js'),
   ]);
   if (stage || !workspaceActive) return;
-  stage = scene.createStage(canvas, { beforeRender: drawWristCameras });
+  stage = scene.createStage(canvas, { afterRender: drawWristCameras, onResize: syncViewInsets });
   syncViewInsets();
   loadModel = (key, downloads, progress) => scene.loadModel(key, downloads, progress, stage.invalidate);
-  xr = xrModule.createXR(xrOptions); phone = phoneModule.createPhone(phoneOptions);
+  xr = xrModule.createXR(xrOptions); phone = phoneModule.createPhone(phoneOptions); gesture = createGestureDesktop(gestureOptions);
   stage.captureCamera = createCameraCapture(stage);
   wristCameraView = createWristCameraView(stage, ui.toast);
 }
@@ -143,8 +144,8 @@ function command(type, data = {}) {
   if (type === 'reset' && roboSession) { void roboSession.resetScene(); return; }
   if (type === 'reset' && notebookSession) { notebookSession.resetScene(); return; }
   if (!ready) return;
-  if ((onMobile() || sceneEntry(current)?.teleop === false) && (type === 'hands' || type === 'target')) return;
-  if (['reset', 'reset-motion', 'pause'].includes(type)) { phone.hold(); xr.hold(); pendingInputs = {}; unsentInputs = {}; }
+  if ((readOnlyDevice || sceneEntry(current)?.teleop === false) && (type === 'hands' || type === 'target')) return;
+  if (['reset', 'reset-motion', 'pause'].includes(type)) { phone.hold(); xr.hold(); gesture.hold(); pendingInputs = {}; unsentInputs = {}; }
   if (type === 'hands' || type === 'target') {
     const key = `${type}-${data.side}`;
     pendingInputs[key] = unsentInputs[key] = { type, ...data };
@@ -163,7 +164,7 @@ function command(type, data = {}) {
   worker.postMessage({ type, id, ...data });
 }
 function moveTarget(side, pose, yaw = null) {
-  if (!ready || onMobile() || sceneEntry(current)?.teleop === false) return;
+  if (!ready || readOnlyDevice || sceneEntry(current)?.teleop === false) return;
   targets[side] = pose;
   command('target', { side, pose, yaw });
 }
@@ -187,7 +188,7 @@ const xrOptions = {
   pose: observer?.pose,
   scale: (value, active) => stage.setTeleopScale(value, active),
   hand: (side, values) => command('hands', { side, values }),
-  enter(device) { ui.enterXR(device); updateHandles(); localStorage.setItem('metalbrew.input', 'vr-setup'); },
+  enter(device) { gesture.stop(); ui.enterXR(device); updateHandles(); localStorage.setItem('metalbrew.input', 'vr-setup'); },
   status(state) { ui.xrStatus(state); },
 };
 const phoneOptions = {
@@ -200,6 +201,13 @@ const phoneOptions = {
   },
   enter() { ui.focusInteraction(); },
   exit() { ui.setMethod(null); localStorage.setItem('metalbrew.input', ''); updateHandles(); },
+};
+const gestureOptions = {
+  canMove: () => ready && ui.method === 'gesture' && Boolean(metadata) && !document.hidden,
+  setActive: (value) => stage?.setPixelRatioLimit(value ? 1 : Infinity),
+  currentTarget: (side) => targets?.[side],
+  viewRotation: (result) => stage.viewRotation(result),
+  target: moveTarget,
 };
 const ui = createUI({
   select,
@@ -217,39 +225,59 @@ const ui = createUI({
   renderXRPreview: (container) => xr.mountPreview(container),
   renderPhone: (...args) => phone.render(...args),
   stopPhone: () => phone.stop(),
+  renderGesture: (...args) => gesture.render(...args),
+  stopGesture: () => gesture.stop(),
+  gestureSide: () => gesture.activeSide === 1 ? 1 : 0,
+  setGestureSide: (side) => gesture.side(side),
   redrawWristCameras() { wristCamerasDirty = true; stage?.invalidate(); },
   startDemo,
 }, { standalone: Boolean(observer) });
 const panels = document.querySelector('.right-panels');
 const navigation = document.querySelector('.left-panels');
 const workspaceRoot = panels.parentElement;
+let sheetPosition;
 function syncViewInsets() {
-  if (onMobile()) {
-    const height = canvas.clientHeight;
-    const collapsed = workspaceRoot.dataset.sheet === 'collapsed';
-    const bottom = document.body.classList.contains('is-demo') || collapsed ? 64 : height * .47;
-    const zoom = Math.min(1, canvas.clientWidth / (height * (collapsed ? .54 : .82)));
-    stage?.setViewInsets({ bottom, zoom });
+  if (narrowWorkspace()) {
     sceneView.style.setProperty('--scene-offset-x', '0px');
+    if (!stage) return;
+    const { clientWidth: width, clientHeight: height } = canvas;
+    const demo = document.body.classList.contains('is-demo');
+    const panel = demo ? workspaceRoot.querySelector('.demo-panels') : panels;
+    const playback = demo && workspaceRoot.querySelector('.demo-playback:not([inert])');
+    const panelTop = panel?.getBoundingClientRect().top ?? height * .46;
+    const visibleTop = playback ? playback.getBoundingClientRect().top : panelTop;
+    let top = visibleTop;
+    let fraction = Math.min(1, Math.max(0, (visibleTop / Math.max(1, height) - .46) / .49));
+    if (touchInput.matches && sheetPosition) {
+      const { half, collapsed } = sheetPosition;
+      top = Math.max(visibleTop, half - (panelTop - visibleTop));
+      fraction = Math.min(1, Math.max(0, (panelTop - half) / Math.max(1, collapsed - half)));
+    }
+    const bottom = Math.max(0, height - top);
+    stage.setViewInsets({ bottom, zoom: Math.min(1, width / (height * (.82 - .28 * fraction))) });
     return;
   }
+  if (demoPlayer) return;
   const panelStyle = getComputedStyle(panels), navigationStyle = getComputedStyle(navigation);
   const insets = document.body.classList.contains('is-authoring') ? { left: parseFloat(navigationStyle.left) + parseFloat(navigationStyle.width), right: parseFloat(panelStyle.right) + parseFloat(panelStyle.width) } : null;
   stage?.setViewInsets(insets);
   sceneView.style.setProperty('--scene-offset-x', `${insets ? (insets.left - insets.right) / 2 : 0}px`);
 }
-const layoutObserver = new ResizeObserver(() => { if (!onMobile()) syncViewInsets(); });
+const layoutObserver = new ResizeObserver(() => { if (!narrowWorkspace() || !touchInput.matches) syncViewInsets(); });
 layoutObserver.observe(panels);
 layoutObserver.observe(navigation);
-workspaceRoot.addEventListener('sheetchange', syncViewInsets);
+workspaceRoot.addEventListener('sheetposition', ({ detail }) => {
+  sheetPosition = detail;
+  if (narrowWorkspace()) syncViewInsets();
+});
 window.addEventListener('resize', syncViewInsets);
 function updateHandles() { stage?.setHandles(ready && sceneEntry(current)?.teleop !== false && ui.method === 'mouse', targets, moveTarget); }
 
 let selectionRequest = 0;
 async function select(name, { demo = null, demoAssets = null, playerModule = null, immediateLoading = false, startup = [] } = {}) {
   const entry = sceneEntry(name);
-  if (!entry || !workspaceActive || onMobile() && !canOpenOnMobile(name)) { demoAssets?.dispose(); return; }
-  const readOnlyTeleop = onMobile() && isTeleopScene(entry);
+  if (!entry || !workspaceActive || (!observer && !canOpenOnDevice(name))) { demoAssets?.dispose(); return; }
+  const readOnlyTeleop = readOnlyDevice && isTeleopScene(entry);
   const request = ++selectionRequest;
   const needsStage = !stage && entry.notebook?.mode !== 'python';
   if (!demo) immediateLoading ||= document.body.classList.contains('workspace-entry');
@@ -269,7 +297,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   demoPlayer?.dispose(); demoPlayer = null;
   if (!demo) { demoLoading = null; ui.endDemo(); }
   current = name;
-  if (entry?.teleop === false) { xr.stop(); phone.stop(); pendingInputs = {}; }
+  if (entry?.teleop === false) { xr.stop(); phone.stop(); gesture.stop(); pendingInputs = {}; }
   const loadingStarted = performance.now();
   const generation = ++id;
   const modelProgress = (status) => { if (generation === id) ui.progress('model', status); };
@@ -356,7 +384,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   ready = false;
   ui.wristCameras.setScene(null);
   phone.setScene(null, null);
-  xr.setScene(null, null);
+  gesture.hold(); xr.setScene(null, null);
   stage?.setTick(null);
   stage?.setHandles(false);
   stage?.setModel(null);
@@ -430,7 +458,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   }
   if (entry.notebook) {
       worker?.postMessage({ type: 'stop', id });
-      xr.stop(); phone.stop();
+      xr.stop(); phone.stop(); gesture.stop();
       const item = entry;
       const key = item.preview;
       const resources = notebookResources(item.notebook);
@@ -487,7 +515,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     return;
   }
   if (demo) {
-    xr.stop(); phone.stop();
+    xr.stop(); phone.stop(); gesture.stop();
     if (ui.method === 'vr') ui.setMethod('vr-setup');
     worker?.terminate(); worker = null;
     let nextVisual, playerAssets, failed = false;
@@ -558,7 +586,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     ui.observe(first.status);
     xr.setScene(metadata, targets);
     phone.setScene(metadata, targets);
-    phone.setPaused(first.status.paused);
+    phone.setPaused(first.status.paused); gesture.setPaused(first.status.paused);
     updateHandles();
     stage?.setTick(draw);
     worker.postMessage({ type: 'activate', id });
@@ -609,7 +637,7 @@ function failScene(error) {
   framePending = false;
   pendingInputs = {};
   worker?.postMessage({ type: 'stop', id });
-  phone.setScene(null, null);
+  phone.setScene(null, null); gesture.hold();
   xr.stop();
   stage?.setTick(null);
   stage?.setHandles(false);
@@ -642,7 +670,7 @@ function draw() {
   xr.updateFrame(frame);
   observer?.snapshot(frame);
   phone.updateTargets(targets);
-  phone.setPaused(frame.status.paused);
+  phone.setPaused(frame.status.paused); gesture.setPaused(frame.status.paused);
   updateHandles();
   ui.observe(frame.status);
   if (frame.status.paused) stage?.setTick(null);
@@ -654,10 +682,10 @@ async function presentDemo(data, module, assets, generation) {
   visual.update(data.frames[0]);
   demoLoading?.complete();
   const container = ui.beginDemo();
-  if (onMobile()) syncViewInsets();
+  if (narrowWorkspace()) syncViewInsets();
   const mounts = demoFor(data.scene)?.wristCameras;
   demoPlayer = module.createDemoPlayer({
-    data, stage, visual, container, exit: exitDemo, assets, ...ui.demoContent,
+    data, stage, visual, container, exit: exitDemo, assets, syncViewInsets, ...ui.demoContent,
     camera: scenes[data.model].camera,
     wristControls: mounts?.some(Boolean) ? ui.wristCameras.controls : '',
     refreshWristCameras() { wristCamerasDirty = true; },
@@ -680,6 +708,7 @@ async function exitDemo() {
   snapshot = session.frame; targets = snapshot.targets; framePending = false; pendingInputs = {};
   visual.update(snapshot); stage.update();
   ready = true; ui.setReady(true); ui.observe(snapshot.status);
+  if (ui.method === 'gesture') ui.setMethod('gesture');
   phone.setScene(metadata, targets); xr.setScene(metadata, targets);
   updateHandles(); stage?.setTick(draw);
   worker.postMessage({ type: 'activate', id });
@@ -711,7 +740,7 @@ async function startDemo(name) {
     let suspended = Promise.resolve();
     if (retained) {
       ready = false; stage?.setTick(null); stage?.setHandles(false);
-      xr.stop(); phone.stop(); pendingInputs = {};
+      xr.stop(); phone.stop(); gesture.stop(); pendingInputs = {};
       suspended = new Promise((resolve, reject) => { demoSession = { frame: snapshot, resolve, reject }; });
       worker.postMessage({ type: 'suspend', id });
     }
@@ -740,6 +769,7 @@ async function startDemo(name) {
       await ui.endDemo(true);
       if (demoSession?.frame) {
         snapshot = demoSession.frame; demoSession = null; ready = true;
+        if (ui.method === 'gesture') ui.setMethod('gesture');
         stage?.setTick(draw); updateHandles(); worker.postMessage({ type: 'activate', id });
       }
       if (error.name !== 'AbortError') { ui.toast(error.message); if (!visual) void select(name); }
@@ -796,7 +826,7 @@ function leaveWorkspace() {
   videoSession?.dispose(); videoSession = null;
   worker?.terminate(); worker = null;
   xr.stop(); xr.setScene(null, null);
-  phone.stop(); phone.setScene(null, null);
+  phone.stop(); phone.setScene(null, null); gesture.stop();
   ui.wristCameras.setScene(null);
   stage?.setHandles(false);
   stage?.setModel(null);
@@ -813,5 +843,6 @@ if (observer) {
   const params = new URLSearchParams(location.search);
   void openWorkspace(sceneEntry(params.get('scene'))?.id || scenarios[0].id, params.has('demo'));
 }
-window.addEventListener('pagehide', (event) => { roboSession?.suspend(); if (!event.persisted) { layoutObserver.disconnect(); downloads.cancel(); ready = false; demoPlayer?.dispose(); demoRequest?.abort(); roboSession?.dispose(); videoSession?.dispose(); worker?.terminate(); notebookSession?.dispose(); notebookRuntime?.dispose(); xr.dispose(); phone.dispose(); visual?.dispose(); ui.wristCameras.dispose(); wristCameraView?.dispose(); stage?.captureCamera?.dispose(); stage?.dispose(); } });
-export const app = { get stage() { return stage; }, select, open: openWorkspace, leave: leaveWorkspace, navigation({ exploreURL, update }) { updateWorkspaceURL = update; ui.setExploreURL(exploreURL); }, command, ui, get xr() { return xr; }, startDemo, get ready() { return ready; }, get scene() { return current; }, get modelName() { return modelName; }, get targets() { return targets; }, get metadata() { return metadata; }, get visual() { return visual; }, moveTarget };
+window.addEventListener('pageshow', (event) => { if (event.persisted && ui.method === 'gesture') ui.setMethod('gesture'); });
+window.addEventListener('pagehide', (event) => { roboSession?.suspend(); gesture.stop(); if (!event.persisted) { layoutObserver.disconnect(); downloads.cancel(); ready = false; demoPlayer?.dispose(); demoRequest?.abort(); roboSession?.dispose(); videoSession?.dispose(); worker?.terminate(); notebookSession?.dispose(); notebookRuntime?.dispose(); xr.dispose(); phone.dispose(); visual?.dispose(); ui.wristCameras.dispose(); wristCameraView?.dispose(); stage?.captureCamera?.dispose(); stage?.dispose(); } });
+export const app = { get stage() { return stage; }, select, open: openWorkspace, leave: leaveWorkspace, pauseRendering() { stage?.setTick(null); }, navigation({ exploreURL, update }) { updateWorkspaceURL = update; ui.setExploreURL(exploreURL); }, command, ui, get xr() { return xr; }, startDemo, get ready() { return ready; }, get scene() { return current; }, get modelName() { return modelName; }, get targets() { return targets; }, get metadata() { return metadata; }, get visual() { return visual; }, moveTarget };

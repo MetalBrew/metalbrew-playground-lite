@@ -1,4 +1,5 @@
-import { Matrix4, PerspectiveCamera, Quaternion, Vector2, Vector3, Vector4 } from 'three';
+import { HalfFloatType, Matrix4, PerspectiveCamera, Quaternion, UnsignedByteType, Vector3, WebGLRenderTarget } from 'three';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createAmbientOcclusion } from './ambient-occlusion.js';
 import { emissionLayer } from './render-state.js';
 import { currentTheme } from './theme.js';
@@ -12,12 +13,18 @@ export function createWristCameraView({ renderer, scene, invalidate }, reportErr
   const matrix = new Matrix4(), upright = new Matrix4();
   const localPosition = new Vector3(), localRotation = new Quaternion(), uprightRotation = new Quaternion();
   const forward = new Vector3(), lookAt = new Vector3(), worldUp = new Vector3(0, 1, 0);
-  const size = new Vector2(), viewport = new Vector4(), scissor = new Vector4();
+  const type = renderer.extensions.has('EXT_color_buffer_float') ? HalfFloatType : UnsignedByteType;
+  const color = new WebGLRenderTarget(width, height, { type });
+  const output = new WebGLRenderTarget(width, height, { depthBuffer: false });
+  const outputPass = new OutputPass();
+  const buffers = new WeakMap();
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let lastFrame = -Infinity, lastTheme, failed = false, cameraRevision = 0;
+  let lastFrame = -Infinity, lastTheme, lastRevision = -1, failed = false, cameraRevision = 0;
+  let pending = false, refresh = false, disposed = false;
   let correction = 1, from = 1, to = 1, correctionTime = 0, lastCorrectionFrame = 0;
 
-  function capture(visual, { mount, canvas }, revision, w, h) {
+  function capture(visual, view, revision) {
+    const { mount, canvas } = view;
     const body = visual.bodies[mount.body];
     if (!body) throw new Error('找不到腕部相机的安装体');
     const { position, quaternion, fov } = mount;
@@ -34,19 +41,30 @@ export function createWristCameraView({ renderer, scene, invalidate }, reportErr
       }
     }
     camera.fov = fov;
-    camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    renderer.setRenderTarget(color);
     occlusion.render({ scene: revision.scene, camera: ++cameraRevision, overlays: revision.overlays }, visual.scene);
-
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
+    outputPass.render(renderer, output, color);
+    let buffer = buffers.get(canvas);
+    if (!buffer) {
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d', { alpha: false });
+      buffer = { context, image: context.createImageData(width, height), pixels: new Uint8Array(width * height * 4) };
+      buffers.set(canvas, buffer);
     }
-    canvas.getContext('2d').drawImage(renderer.domElement, 0, size.y - h, w, h, 0, 0, w, h);
+    const { context, image, pixels } = buffer;
+    return renderer.readRenderTargetPixelsAsync(output, 0, 0, width, height, pixels).then(() => {
+      if (disposed || view.canvas !== canvas || view.mount !== mount) return;
+      const row = width * 4;
+      for (let y = 0; y < height; y++) image.data.set(pixels.subarray((height - 1 - y) * row, (height - y) * row), y * row);
+      context.putImageData(image, 0, 0);
+    });
   }
 
   return {
     update(visual, views, level, revision, force) {
+      if (disposed) return;
       const now = performance.now(), theme = currentTheme();
       const target = Number(level);
       if (!views.length || reduceMotion.matches) {
@@ -57,41 +75,42 @@ export function createWristCameraView({ renderer, scene, invalidate }, reportErr
         correctionTime = 0;
         lastCorrectionFrame = now - 12;
       }
-      if (!views.length) return;
+      if (!views.length) { lastRevision = -1; refresh = false; return; }
+      refresh ||= force;
+      if (pending) return;
       const changing = correction !== to;
-      if (!force && theme === lastTheme && (failed || (!changing && now - lastFrame < 50))) return;
+      if (!refresh && theme === lastTheme && (failed || (!changing && (revision.scene === lastRevision || now - lastFrame < 50)))) return;
       if (changing) {
         correctionTime += Math.min(45, now - lastCorrectionFrame);
         lastCorrectionFrame = now;
         const progress = Math.min(1, correctionTime / 180);
         correction = to + (from - to) * (1 - progress) ** 3;
       }
-      renderer.getDrawingBufferSize(size);
-      const w = Math.min(width, size.x, Math.floor(size.y * width / height)), h = Math.floor(w * height / width);
-      if (h < 1) return;
-      const ratio = renderer.getPixelRatio(), scissorTest = renderer.getScissorTest();
-      renderer.getViewport(viewport);
-      renderer.getScissor(scissor);
+      const previousTarget = renderer.getRenderTarget();
+      const tasks = [];
+      refresh = false;
+      pending = true;
+      lastFrame = now;
+      lastTheme = theme;
+      lastRevision = revision.scene;
       try {
-        renderer.setViewport(0, 0, w / ratio, h / ratio);
-        renderer.setScissor(0, 0, w / ratio, h / ratio);
-        renderer.setScissorTest(true);
-        occlusion.resize(w, h);
+        occlusion.resize(width, height);
         occlusion.setTheme(theme);
-        for (const view of views) capture(visual, view, revision, w, h);
-        failed = false;
+        for (const view of views) tasks.push(capture(visual, view, revision));
       } catch (error) {
-        failed = true;
-        reportError(`腕部相机画面读取失败：${error.message}`);
+        tasks.push(Promise.reject(error));
       } finally {
-        renderer.setViewport(viewport);
-        renderer.setScissor(scissor);
-        renderer.setScissorTest(scissorTest);
-        lastFrame = now;
-        lastTheme = theme;
-        if (correction !== to && !failed) invalidate();
+        renderer.setRenderTarget(previousTarget);
       }
+      void Promise.allSettled(tasks).then((results) => {
+        pending = false;
+        if (disposed) return;
+        const failure = results.find(({ status }) => status === 'rejected');
+        failed = Boolean(failure);
+        if (failure) reportError(`腕部相机画面读取失败：${failure.reason.message}`);
+        if (refresh || (correction !== to && !failed)) invalidate();
+      });
     },
-    dispose() { occlusion.dispose(); },
+    dispose() { disposed = true; color.dispose(); output.dispose(); outputPass.dispose(); occlusion.dispose(); },
   };
 }

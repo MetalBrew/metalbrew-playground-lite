@@ -1,0 +1,8 @@
+.mobile-camera{display:grid;gap:12px;padding:16px;border-radius:22px;background:var(--card)}
+.mobile-camera h1{display:flex;align-items:center;gap:8px;margin:0;font-size:20px}
+.mobile-camera h1>.icon{color:var(--accent-ink)}
+.mobile-camera .gesture-preview{--camera-radius:16px;aspect-ratio:4/3}
+.mobile-camera [hidden]{display:none}
+.mobile-camera-sources{display:flex;gap:6px;padding:5px;border-radius:16px;background:var(--surface-inset)}
+.mobile-camera-sources button{display:flex;align-items:center;justify-content:center;gap:6px;flex:1;min-height:43px;border-radius:12px;background:transparent;font-size:14px}
+.mobile-camera-sources [aria-pressed=true]{background:var(--selected);color:var(--selected-ink)}

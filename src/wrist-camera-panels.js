@@ -39,11 +39,14 @@ export function createWristCameraPanels(root, controls, left, right, redraw) {
 
   function measure() {
     const a = left.getBoundingClientRect(), b = right.getBoundingClientRect();
-    const top = Math.max(0, b.top - inset), bottom = Math.min(innerHeight, b.bottom + inset);
+    const narrow = document.body.classList.contains('mobile-workspace');
+    const playback = narrow && demoPanel && root.querySelector('.demo-playback:not([inert])');
+    const top = narrow ? document.querySelector('.mobile-explore-back')?.getBoundingClientRect().bottom ?? 0 : Math.max(0, b.top - inset);
+    const bottom = narrow ? (playback?.offsetTop ?? demoPanel?.parentElement.offsetTop ?? right.offsetTop) : Math.min(innerHeight, b.bottom + inset);
     const edge = demoPanel?.getBoundingClientRect().left ?? b.left;
-    const width = Math.max(0, edge - a.right), height = Math.max(0, bottom - top);
+    const width = narrow ? innerWidth : Math.max(0, edge - a.right), height = Math.max(0, bottom - top);
     const tileWidth = Math.max(0, Math.floor(Math.min(332, width - 2 * inset, (height - 2 * inset - gap) * aspect / 2)));
-    return { left: a.right, top, width, height, tileWidth, tileHeight: tileWidth / aspect };
+    return { left: narrow ? 0 : a.right, top, width, height, tileWidth, tileHeight: tileWidth / aspect };
   }
 
   function limit(point) {
@@ -208,7 +211,7 @@ export function createWristCameraPanels(root, controls, left, right, redraw) {
     const wasActive = active;
     const host = demoPanel ?? controls;
     const buttons = [...host.querySelectorAll('[data-wrist-camera-side]')];
-    const available = !document.body.classList.contains('mobile-workspace') && (!!demoPanel || ready && !right.inert);
+    const available = !document.body.classList.contains('mobile-device') && (!!demoPanel || ready && !right.inert);
     active = available && buttons.length > 0;
     if (active) area.hidden = false;
     const resized = active && syncBounds();

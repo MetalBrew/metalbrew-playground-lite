@@ -1,6 +1,7 @@
 import { Matrix4, AmbientLight, Color, DirectionalLight, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, OrthographicCamera, Quaternion, Scene, Shape, Vector3, WebGLRenderer, CylinderGeometry } from 'three';
 import { createPoseAxes } from './pose-axes.js';
-import qrcode from 'qrcode-generator';
+import { createPhonePairing } from './phone-pairing.js';
+import { handSidePicker, updateHandSidePicker, teleopGripControls, updateTeleopGrips } from './teleop-controls.js';
 import { disposeScene } from './scene.js';
 import { icon, statusDot, createPeer, readPose, writeTarget, STALE_MS } from './runtime.js';
 import { observeTheme } from './theme.js';
@@ -230,23 +231,9 @@ export function createPhone(actions) {
     phase = 'pairing'; detail = '正在准备二维码…'; qr = link = ''; sensor = 'waiting'; lastRequest = 0;
     draw();
     try {
-      const base = new URL('api/phone/', new URL(import.meta.env.BASE_URL, location.origin));
-      const configResponse = await fetch(new URL('config', base), { signal: request.signal });
-      if (!configResponse.ok || !configResponse.headers.get('content-type')?.includes('application/json')) throw new Error('手机配对服务不可用，请稍后重试');
-      const config = await configResponse.json();
-      const response = await fetch(new URL('rooms', base), { method: 'POST', signal: request.signal });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || '无法创建配对');
+      const pairing = await createPhonePairing(request.signal);
       if (attempt !== generation) return;
-      room = data;
-      const url = new URL(`${import.meta.env.BASE_URL}phone/`, config.origin);
-      url.searchParams.set('room', room.id);
-      url.hash = new URLSearchParams({ token: room.phoneToken }).toString();
-      link = url.href;
-      const code = qrcode(0, 'M');
-      code.addData(link);
-      code.make();
-      qr = code.createDataURL(5, 20);
+      ({ room, link, qr } = pairing);
       detail = '将手机与当前电脑接入同一局域网，扫描二维码进入遥操页面并完成配对。';
       draw();
       peer = createPeer({
@@ -286,14 +273,8 @@ export function createPhone(actions) {
     panel.querySelector('#phone-sensor').textContent = detail || (active ? '正在操控' : { ready: '松开保持 · 按住移动或转动', uncalibrated: '请在手机上完成 IMU 校准', calibrating: '正在校准 IMU，请保持手机静止 3 秒', waiting: '等待手机授权 IMU', error: '手机传感器不可用' }[sensor]);
     panel.querySelector('#phone-sensor').dataset.active = String(!!active);
     doll?.state({ side, closed: grips[side], enabled: !!active, stale: !lastPreview || performance.now() - lastPreview > STALE_MS });
-    panel.querySelectorAll('[data-phone-side]').forEach((button) => { const selected = Number(button.dataset.phoneSide) === side; button.classList.toggle('selected', selected); button.setAttribute('aria-pressed', String(selected)); });
-    panel.querySelectorAll('[data-phone-grip]').forEach((button) => {
-      const value = Number(button.dataset.phoneGrip);
-      button.classList.toggle('selected', grips[value]);
-      button.disabled = !sceneReady;
-      button.setAttribute('aria-pressed', String(grips[value]));
-      button.querySelector('small').textContent = `${value ? '右' : '左'}${metadata?.grippers ? '侧夹爪' : '手握合'}`;
-    });
+    updateHandSidePicker(panel.querySelector('[data-hand-side-picker]'), side);
+    updateTeleopGrips(panel, grips, metadata?.grippers, sceneReady);
   }
   function draw() {
     if (!panel || !actions.isActive()) return;
@@ -307,15 +288,15 @@ export function createPhone(actions) {
       update();
     };
     if (layout !== 'pairing') {
-      helpers.animatePanel(panel, `<div class="phone-session-icon">${icon('phone', 64)}</div><h1>手机遥操作</h1><p>按住手机上的操控区域，移动或转动当前手。松开保持当前位姿，再次按住从新的起点继续。</p><div id="phone-connection" class="phone-connection">${statusDot('green')}<strong>已连接</strong><span id="phone-name"></span></div><div id="phone-sensor" class="phone-sensor" role="status" aria-live="polite"></div>${layout === 'calibrated' ? '<div class="phone-doll" id="phone-doll"><span class="phone-doll-stale">等待 IMU 数据</span></div>' : ''}<aside class="notice info">${icon('tips', 48)}<div><strong>小技巧</strong><span>建议仅在移动手机时按住使能按键，静止时松开，以抑制零点漂移。</span></div></aside><div class="hint">${icon('command', 25)}<span>点击或使用 Q / E 开合双手。手机上也可操作。</span></div><div class="grip-controls">${[0, 1].map((value) => `<button type="button" data-phone-grip="${value}"><kbd><span>${value ? 'E' : 'Q'}</span></kbd><strong>开合<small></small></strong></button>`).join('')}</div><div class="segmented phone-side">${[0, 1].map((value) => `<button type="button" data-phone-side="${value}">${icon('palm', 27)}<span>${value ? '右手' : '左手'}</span></button>`).join('')}</div>${helpers.wristCameras}<button type="button" id="phone-end" class="phone-end">${icon('stop', 16)}结束遥操</button>`, populate);
+      helpers.animatePanel(panel, `<div class="phone-session-icon">${icon('phone', 64)}</div><h1>手机遥操作</h1><p>按住手机上的操控区域，移动或转动当前手。松开保持当前位姿，再次按住从新的起点继续。</p><div id="phone-connection" class="phone-connection">${statusDot('green')}<strong>已连接</strong><span id="phone-name"></span></div><div id="phone-sensor" class="phone-sensor" role="status" aria-live="polite"></div>${layout === 'calibrated' ? '<div class="phone-doll" id="phone-doll"><span class="phone-doll-stale">等待 IMU 数据</span></div>' : ''}<aside class="notice info">${icon('tips', 48)}<div><strong>小技巧</strong><span>建议仅在移动手机时按住使能按键，静止时松开，以抑制零点漂移。</span></div></aside><div class="hint">${icon('command', 25)}<span>点击或使用 Q / E 开合双手。手机上也可操作。</span></div>${teleopGripControls()}${handSidePicker()}${helpers.wristCameras}<button type="button" id="phone-end" class="phone-end">${icon('stop', 16)}结束遥操</button>`, populate);
       if (layout === 'calibrated') {
         doll = createPhoneDoll(panel.querySelector('#phone-doll'), mapping);
         doll.orientation(sample.quaternion);
         updateDollTarget(); update();
       }
       panel.querySelector('#phone-end').onclick = () => { stop(); actions.exit(); };
-      panel.querySelectorAll('[data-phone-side]').forEach((button) => { button.onclick = () => selectSide(Number(button.dataset.phoneSide)); });
-      panel.querySelectorAll('[data-phone-grip]').forEach((button) => { button.onclick = () => grip(Number(button.dataset.phoneGrip)); });
+      panel.querySelectorAll('[data-hand-side]').forEach((button) => { button.onclick = () => selectSide(Number(button.dataset.handSide)); });
+      panel.querySelectorAll('[data-teleop-grip]').forEach((button) => { button.onclick = () => grip(Number(button.dataset.teleopGrip)); });
     } else {
       helpers.animatePanel(panel, `${helpers.back()}<h1>使用手机</h1><p>将同一局域网下的手机作为遥操设备，按住使能后用 IMU 估计相对位移和朝向。</p><div class="phone-qr"></div><p class="phone-pairing-detail" role="status" aria-live="polite"></p><button type="button" id="phone-refresh" class="pill-button">${icon('refresh', 22)}刷新</button>`, populate);
       panel.querySelector('#phone-refresh').onclick = () => { void pair(); };

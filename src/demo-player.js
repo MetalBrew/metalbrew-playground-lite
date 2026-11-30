@@ -7,14 +7,15 @@ import { playbackControls, playbackTime, updatePlaybackButton } from './playback
 
 const pieces = ['圆形', '三角形', '正方形', '长方形', '椭圆形'];
 
-export function createDemoPlayer({ data, stage, visual, container, exit, assets, intro, statusPanel, observe, camera, wristControls, refreshWristCameras }) {
+export function createDemoPlayer({ data, stage, visual, container, exit, assets, intro, statusPanel, observe, camera, wristControls, refreshWristCameras, syncViewInsets }) {
   container.innerHTML = `<div class="demo-heading"><button type="button" class="demo-exit">${icon('back', 16)}退出演示</button><h1>XR 遥操演示</h1></div>${playbackControls(data.frames.at(-1).t, '演示', { playing: true })}${intro ? `<p class="demo-copy">${intro}</p>` : ''}<p class="demo-copy">这段演示由真实的 XR 头显遥操录制。<span class="demo-desktop-copy">如果你有 PICO 或 Quest，也可以完成配置，亲自试试。</span></p>${statusPanel ? `<div class="demo-scene-status" aria-label="场景状态">${statusPanel}</div>` : '<div class="demo-status" aria-label="场景状态" role="status"></div>'}${wristControls}<small class="demo-credit">Emoji：<a href="https://sketchfab.com/3d-models/emojis-pack-a52508cd240847ad9661afe34f165f10" target="_blank" rel="noopener">Roberto Domínguez</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>`;
   const floating = document.createElement('div'); floating.className = 'demo-floating';
   floating.innerHTML = `<canvas class="demo-player" aria-label="与机器人视角和比例同步的头显、手柄及运动轨迹"></canvas><button type="button" class="demo-expand" aria-label="展开到世界空间" title="展开到世界空间">${icon('expand-text-input', 22)}</button><div class="demo-ended"><button type="button" class="demo-replay" aria-label="重新播放演示">${icon('refresh', 42)}</button></div>`;
   const playback = document.createElement('aside'); playback.className = 'glass panel demo-playback'; playback.setAttribute('aria-label', '演示播放器');
   playback.append(floating, container.querySelector('.demo-controls'));
-  container.parentElement.append(playback);
-  const collapse = document.createElement('button'); collapse.type = 'button'; collapse.className = 'demo-collapse'; collapse.setAttribute('aria-label', '收缩到浮窗'); collapse.title = '收缩到浮窗'; collapse.innerHTML = icon('collapse-text-input', 22); container.parentElement.append(collapse);
+  const drawer = container.parentElement;
+  drawer.before(playback);
+  const collapse = document.createElement('button'); collapse.type = 'button'; collapse.className = 'demo-collapse'; collapse.setAttribute('aria-label', '收缩到浮窗'); collapse.title = '收缩到浮窗'; collapse.innerHTML = icon('collapse-text-input', 22); drawer.after(collapse);
   const view = createDemoView(floating.querySelector('canvas'), assets, data, stage, visual, container, collapse, playback, camera);
   floating.querySelector('.demo-expand').onclick = () => view.setWindow(false);
   collapse.onclick = () => view.setWindow(true);
@@ -63,9 +64,7 @@ export function createDemoPlayer({ data, stage, visual, container, exit, assets,
       playback.style.removeProperty('top');
       playback.style.removeProperty('width');
       if (playback.classList.contains('expanded')) view.setWindow(false);
-      const { top } = container.getBoundingClientRect();
-      const height = stage.renderer.domElement.clientHeight;
-      stage.setViewInsets({ bottom: Math.max(0, height - top), zoom: Math.min(1, stage.renderer.domElement.clientWidth / (height * .72)) });
+      syncViewInsets();
       return;
     }
     const sidebarBounds = sidebar.getBoundingClientRect(), gap = parseFloat(getComputedStyle(sidebar).rowGap);
@@ -76,10 +75,12 @@ export function createDemoPlayer({ data, stage, visual, container, exit, assets,
     playback.style.left = `${panel.left}px`; playback.style.top = `${top}px`; playback.style.width = `${panel.width}px`;
     playback.style.setProperty('--demo-playback-height', `${Math.max(78, sidebarBounds.bottom - top)}px`);
   };
-  const observer = new ResizeObserver(resize); observer.observe(container); window.addEventListener('resize', resize); resize();
+  const observer = new ResizeObserver(resize); observer.observe(container); observer.observe(drawer, { box: 'border-box' }); window.addEventListener('resize', resize); resize();
   buttons();
   return { tick, play() { started = performance.now() - position * 1000; playing = true; buttons(); stage.setTick(tick); }, dispose({ remove = true } = {}) {
-    disposed = true; stage.setTick(null); view.dispose(); playback.inert = true; collapse.remove();
+    disposed = true; stage.setTick(null); view.dispose(); collapse.remove();
+    if (document.body.classList.contains('mobile-workspace')) playback.style.bottom = getComputedStyle(playback).bottom;
+    playback.inert = true;
     const opacity = getComputedStyle(playback).opacity, transform = getComputedStyle(playback).transform;
     playback.getAnimations().forEach((animation) => animation.cancel());
     const leaving = playback.animate([{ opacity, transform }, { opacity: 0, transform: 'translateY(12px)' }], { duration: 280, fill: 'forwards', easing: 'cubic-bezier(.2,.8,.2,1)' });

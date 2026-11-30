@@ -80,3 +80,15 @@ final result: passed
 - 覆盖探索页 5 栏共 32 个例程。30 个可打开的例程检查了半屏和展开状态的顶部、中部、底部，以及折叠和重新打开。无可滚动内容的短面板保持原位。2 个无演示的遥操例程检查了卡片淡化、链接移除、点击与直链回退。已打开所有滚动状态拼图 `tmp/mobile-workspace/contact-*.jpg`。逐例程结果见同目录的 `prod-A-all`、`verified-B-all`、`prod-CDE-all` 和 `prod-E-E01`。电机摩擦辨识在内容高度变化后重新取滚动范围，复核通过。
 - Chromium 设备模拟确认从探索页进出、上拉栏吸附、单指旋转、双指平移与捏合、XR 演示播放暂停定位退出、Studio 动作详情、视频播放器返回、浅色竖屏、横屏和桌面布局。详见 `tmp/mobile-workspace/review.json`、`tmp/mobile-workspace/detail-flow.json`。外力拖拽由用户确认，浏览器脚本没有独立确认。其余通过的例程与交互检查未记录浏览器错误。
 - Ruff、149 个 Python 文件格式检查、SDK 类型检查、JavaScript 语法检查、Makers 构建和 diff 检查通过。Makers 产物最大文件为 20261954 字节。
+
+## 手势遥操引导参考图验收
+
+final result: passed
+
+- 参考图为 `/home/me/.codex/attachments/28b16e5d-cf46-400c-b922-9f96d7b35269/codex-clipboard-ff761f33-102c-4948-a45e-0cb4e8f4f5a1.png`，780 × 645 px。
+- Chromium 在 1440 × 950 CSS px、1× 密度下渲染 Lite。四个步骤的浅色卡片为 294 × 243–244 px；同宽并排对照见 `tmp/gesture-qa/guide-comparison.png`。深色步骤、相机加载、跟踪、配对及手机画面截图位于同一目录。
+- 逐步对照了字体、排版、色彩、插图与文案。Lite 保留现有主题色，匹配参考图的圆角底板、图文关系及按钮层级。使用原附 SVG 和 IconPark 图标。标题、分行、操作语句及按钮文案遵循参考图，按要求移除附注。
+- 初次对照发现步骤二距离说明折行，步骤三插图抬高卡片，部分图文列宽偏移。调整文字宽度、插图高度及各步骤列宽后复拍。步骤二保持整句单行，四步卡片高度差在 1 px 内。
+- 浏览器验证了连续切换、返回和重新打开。桌面和手机通过 WebRTC 配对，手机端只显示相机和连接控件，切换前后摄后恢复预览。录制骨骼回放验证了桌面描边、撮拢高亮及目标输入。退出方式后验证了相机轨道释放。
+- 插图轮廓复验覆盖约 113 × 124 CSS px 的浅色与深色卡片。人物、衣袖、手掌和指间线共用 27 SVG 单位的圆头描边，图外保留透明区域。
+- 紧凑版以 `/home/me/.codex/attachments/38252405-352e-469b-a7af-8d7b2c789dd7/codex-clipboard-88f2606b-43e7-4983-8b12-2274babad777.png` 的布局为参考。并排对照 `tmp/gesture-qa/compact-comparison.png` 保留参考和 Chromium 卡片的原尺寸。四步共享 212 px 高的卡片与 36 px 高的操作按钮，使用 Lite 的字体、深浅主题及现有引导原文。

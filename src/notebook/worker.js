@@ -394,7 +394,10 @@ self.onmessage = async ({ data: message }) => {
     else if (message.type === 'target') target = message.pose;
     else if (message.type === 'drag') drag?.set(message.value);
     else if (message.type === 'reset' && !executing) { clearControl(); await cancelTasks(); globals.destroy(); globals = py.toPy({ __name__: '__main__' }); await py.runPythonAsync('playground_notebook.clear()', { globals: py.globals }); send('reset'); }
-  } catch (error) { send('error', { message: error.stack || error.message }); }
+  } catch (error) {
+    console.error(error);
+    send('error', { message: error?.message || String(error) });
+  }
 };
 
 async function widgetEvent(message) {

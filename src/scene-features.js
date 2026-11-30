@@ -33,7 +33,7 @@ export function sceneFeatures(entry) {
       entry.limitedTorqueServo ? { kind: 'position', label: '有限力矩位置伺服', description: '通过带力矩上限的关节位置伺服跟踪目标，让机械臂和夹爪在接触物体时保留顺应性。', supported: true } :
       { kind: mode === 'dynamics' ? 'torque' : 'position', label: mode === 'dynamics' ? '力矩控制' : '位置控制', description: entry.studio ? '把固定轨迹作为关节位置目标，由位置控制器在仿真中跟踪。' : mode === 'dynamics' ? '通过 MIT 控制接口控制机器人关节，由 MuJoCo 执行完整的动力学仿真。' : '通过关节位置与末端位姿直接控制机器人，关注运动学模拟，并简化动力学模型。', supported: true },
     ] : []),
-    { kind: 'teleop', label: '遥操', description: teleop ? '可以通过键鼠、头显或手机，对例程中的机器人进行遥操控制，直观体验末端运动与物体交互。' : '当前例程不支持遥操控制。', supported: teleop },
+    { kind: 'teleop', label: '遥操', description: teleop ? '可以通过键鼠、头显、手机或手势，对例程中的机器人进行遥操控制，直观体验末端运动与物体交互。' : '当前例程不支持遥操控制。', supported: teleop },
     ...(studio ? [{ kind: 'studio', label: 'Studio', description: entry.automation ? '使用自然语言指令，让 RoboAPI 在仿真中执行任务。' : entry.videoImitation ? '从视频提取三维姿态并生成机器人动作。' : '通过自然语言与 AI 协作，编写 Python、生成动作并在仿真中验证。', supported: true }] : []),
     { kind: 'notebook', label: 'Notebook', description: entry.notebook ? '提供基于 Pyodide 的内建 Notebook，通过显式 Python 代码运行例程逻辑。可以直接编辑和运行代码，观察机器人或计算结果的变化。' : '当前例程不支持 Notebook。', supported: !!entry.notebook },
   ];

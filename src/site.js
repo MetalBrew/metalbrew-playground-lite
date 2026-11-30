@@ -1,13 +1,12 @@
 import './style.css';
 import './explore.css';
 import './mobile-workspace.css';
-import Left from '@icon-park/svg/es/icons/Left';
 import { createBrand } from './brand.js';
-import { createExplore, enterIcon, exploreIcon } from './explore.js';
+import { createExplore, enterIcon } from './explore.js';
 import { createLoadingScreen, showLoadingPhase, setLoadingScreenVisible, workspaceStep } from './loading-screen.js';
 import { sceneEntry, scenarios } from './scenes/index.js';
 import { demoFor } from './demos.js';
-import { canOpenOnMobile, isTeleopScene, mobileWorkspace } from './mobile-layout.js';
+import { canOpenOnDevice, mobileDevice, mobileHome, mobileWorkspace, setMobileWorkspaceScene, touchInput } from './mobile-layout.js';
 
 const sceneView = document.querySelector('#scene-view');
 const sceneCanvas = sceneView.querySelector('#scene');
@@ -23,7 +22,12 @@ const back = document.createElement('a');
 back.className = 'mobile-explore-back';
 back.href = homeURL;
 back.dataset.exploreLink = '';
-back.innerHTML = `${exploreIcon(Left, 19)}<span>例程列表</span>`;
+back.setAttribute('aria-label', '返回例程首页');
+back.innerHTML = `<span class="icon" aria-hidden="true">
+  <svg width="28" height="28" viewBox="0 0 48 48" fill="currentColor" stroke="currentColor" stroke-width="4" stroke-linejoin="round">
+    <path d="M44 44V20L24 4L4 20L4 44H16V26H32V44H44Z" />
+  </svg>
+</span>`;
 const enter = document.createElement('a');
 enter.className = 'explore-enter';
 enter.dataset.enterWorkspace = '';
@@ -33,19 +37,25 @@ pending.className = 'workspace-pending';
 pending.setAttribute('role', 'status');
 pending.hidden = true;
 document.body.append(brand, back, enter, pending, loadingScreen);
+document.body.classList.toggle('mobile-device', mobileDevice);
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let gallery, workspace, opening, view, origin, lastScene = firstScene, revision = 0;
-let renderedURL;
+let renderedURL, finishNarrowExit;
 enter.href = sceneURL(lastScene);
 
+function syncHomeLayout() {
+  document.body.classList.toggle('mobile-home', mobileHome.matches);
+}
+
 function syncMobileLayout() {
-  const mobile = mobileWorkspace.matches;
+  const mobile = Boolean(finishNarrowExit) || mobileWorkspace.matches;
+  const touch = mobile && touchInput.matches;
   document.body.classList.toggle('mobile-workspace', mobile);
-  sceneCanvas.setAttribute('aria-label', mobile ? 'MetalBrew 三维场景，单指旋转，双指平移或捏合缩放' : desktopSceneLabel);
+  document.body.classList.toggle('touch-workspace', touch);
+  sceneCanvas.setAttribute('aria-label', touch ? 'MetalBrew 三维场景，单指平移，双指旋转、缩放或调整俯仰' : desktopSceneLabel);
   brandLink.inert = mobile && view === 'workspace';
   back.inert = !mobile || view !== 'workspace';
-  gallery?.setMobile(mobile);
 }
 
 function setURL(scene, demo, push = false) {
@@ -65,7 +75,11 @@ function setURL(scene, demo, push = false) {
 
 function workspaceModule() {
   opening ??= import('./main.js').then(({ app }) => {
-    app.navigation({ exploreURL: homeURL, update: setURL });
+    app.navigation({ exploreURL: homeURL, update(scene, demo) {
+      if (view !== 'workspace') return;
+      setURL(scene, demo);
+      setMobileWorkspaceScene(scene, demo);
+    } });
     document.querySelector('#playground').getBoundingClientRect();
     document.body.classList.add('workspace-ready');
     workspace = app;
@@ -103,20 +117,49 @@ function resetWorkspaceLoading() {
   setLoadingScreenVisible(loadingScreen, false);
 }
 
+function leaveWorkspace() {
+  workspace?.leave();
+  resetWorkspaceLoading();
+}
+
 async function render(scene, demo = false, trigger) {
-  if (scene && mobileWorkspace.matches && !canOpenOnMobile(scene)) {
+  if (scene) {
+    finishNarrowExit?.();
+    setMobileWorkspaceScene(scene, demo);
+  }
+  if (scene && !canOpenOnDevice(scene)) {
     setURL(null, false);
     scene = null;
   }
   const request = ++revision;
   const initial = !view;
   if (!scene) {
-    if (view === 'workspace') {
-      workspace?.leave();
-      resetWorkspaceLoading();
+    const wasInWorkspace = view === 'workspace';
+    const controls = wasInWorkspace && document.querySelector('#playground');
+    const animateExit = controls && workspace && document.body.classList.contains('mobile-workspace') && !reduceMotion.matches;
+    if (animateExit) {
+      workspace.pauseRendering();
+      const finish = () => {
+        if (finishNarrowExit !== finish) return;
+        finishNarrowExit = null;
+        leaveWorkspace();
+        setMobileWorkspaceScene(null, false);
+        syncMobileLayout();
+      };
+      finishNarrowExit = finish;
+    } else if (wasInWorkspace) {
+      leaveWorkspace();
     }
     pending.hidden = true;
     switchView('explore', true);
+    if (animateExit) {
+      const finish = finishNarrowExit;
+      const visibility = controls.getAnimations().find((animation) => animation.transitionProperty === 'visibility');
+      if (visibility) void visibility.finished.then(finish, finish);
+      else finish();
+    } else if (!finishNarrowExit) {
+      setMobileWorkspaceScene(null, false);
+    }
     if (!initial) {
       if (origin === enter) enter.focus({ preventScroll: true });
       else gallery.focus(origin);
@@ -174,15 +217,14 @@ document.addEventListener('click', (event) => {
     void render(null);
   } else {
     const scene = link.dataset.openScene || lastScene;
-    if (mobileWorkspace.matches && !canOpenOnMobile(scene)) return;
+    if (!canOpenOnDevice(scene)) return;
     setURL(scene, false, true);
     void render(scene, false, link);
   }
 });
 window.addEventListener('popstate', () => { if (location.href !== renderedURL) readRoute(); });
-mobileWorkspace.addEventListener('change', () => {
-  syncMobileLayout();
-  const params = new URLSearchParams(location.search);
-  if (view === 'workspace' && !params.has('demo') && isTeleopScene(sceneEntry(params.get('scene')))) readRoute();
-});
+mobileWorkspace.addEventListener('change', syncMobileLayout);
+touchInput.addEventListener('change', syncMobileLayout);
+mobileHome.addEventListener('change', syncHomeLayout);
+syncHomeLayout();
 readRoute();

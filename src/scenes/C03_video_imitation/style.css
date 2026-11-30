@@ -1,5 +1,5 @@
-body.is-video-imitation .right-panels{width:400px;--sidebar-width-transition:width .32s var(--ease)}
-body.is-video-imitation .right-panels.video-imitation-playing{--video-height:64dvh;bottom:auto;max-height:calc(100dvh - 50px);width:680px;pointer-events:none}
+body.is-video-imitation .right-panels{--right-sidebar-max:400px;--sidebar-width-transition:width .32s var(--ease)}
+body.is-video-imitation .right-panels.video-imitation-playing{--video-height:64dvh;bottom:auto;max-height:calc(100dvh - 50px);--right-sidebar-max:680px;pointer-events:none}
 body.is-resizing-sidebar.is-video-imitation .right-panels{transition:none}
 .is-video-imitation .studio-intro .description{--intro-collapsed-height:132px}
 .is-video-imitation #detail>h2{margin:0 0 13px}

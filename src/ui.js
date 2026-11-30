@@ -10,7 +10,9 @@ import { createLoadingScreen, setLoadingScreenVisible, setLoadingSteps, showLoad
 import Compass from '@icon-park/svg/es/icons/CompassOne';
 import { createBrand } from './brand.js';
 import { createWristCameraPanels } from './wrist-camera-panels.js';
-import { createMobileSheet, isTeleopScene, mobileWorkspace } from './mobile-layout.js';
+import { gestureIcon } from './gesture/graphics.js';
+import { handSidePicker, updateHandSidePicker, teleopGripControls, updateTeleopGrips, key } from './teleop-controls.js';
+import { createMobileSheet, isTeleopScene, mobileDevice, mobileWorkspace } from './mobile-layout.js';
 import project from '../package.json';
 export { catalog, scenarios };
 
@@ -38,7 +40,6 @@ function sceneRuntime(entry) {
   if (entry.videoImitation) return { label: '关节轨迹回放' };
   return { label: mode === 'dynamics' ? '力矩控制' : '位置控制', physics: true };
 }
-export const key = (text) => `<kbd data-key="${text === '␣' ? 'Space' : `Key${text}`}"${text === '␣' ? ' class="space-key" aria-label="空格键"' : ''}><span>${text}</span></kbd>`;
 const thumbGrid = Array.from({ length: 81 }, (_, index) => {
   const x = index % 9 - 4, y = Math.floor(index / 9) - 4;
   return `<span class="thumb-mark${x === 0 || y === 0 ? ' axis' : ''}${x === 0 && y === 0 ? ' center' : ''}" data-x="${x / 4}" data-y="${y / 4}" style="left:${(x + 4) * 12.5}%;top:${(4 - y) * 12.5}%"></span>`;
@@ -70,7 +71,7 @@ export function createUI(actions, { standalone = true } = {}) {
   const root = document.createElement('div');
   root.id = 'playground';
   root.innerHTML = `<aside class="left-panels" aria-label="例程与运行环境"><nav class="catalog glass panel" aria-label="例程目录"><h2>例程</h2><div class="catalog-scroll">${catalog.map((group) => `<details class="catalog-group" open><summary>${group.title}${icon('up', 16)}</summary><div class="catalog-items">${group.items.map((item, i) => `<button class="catalog-item" data-scene="${item.id}" type="button"><span class="catalog-number">${String(i + 1).padStart(2, '0')}</span><span class="catalog-label">${item.title}</span>${featureTags(item, true)}</button>`).join('')}</div></details>`).join('')}</div></nav><div class="environment-configurations">${configurationPanel('runtime', '运行配置', false)}${configurationPanel('notebook', 'Notebook', false)}</div></aside>
-    <aside class="right-panels" aria-label="操作与场景详情"><section id="interaction" class="glass panel"></section><section id="detail" class="glass panel"></section></aside>
+    <aside id="workspace-panels" class="right-panels mobile-sheet-panels" aria-label="操作与场景详情"><section id="interaction" class="glass panel"></section><section id="detail" class="glass panel"></section></aside>
     <div id="scene-state" class="scene-state" role="status" aria-live="polite"></div><div id="toast" role="status" aria-live="polite"></div>`;
   const loadingScreen = document.getElementById('loading-screen') || createLoadingScreen();
   root.insertBefore(loadingScreen, root.querySelector('#scene-state'));
@@ -84,7 +85,8 @@ export function createUI(actions, { standalone = true } = {}) {
   const interaction = root.querySelector('#interaction'), detail = root.querySelector('#detail'), sceneState = root.querySelector('#scene-state');
   const rightPanels = root.querySelector('.right-panels');
   const sheet = standalone ? null : createMobileSheet(root, rightPanels);
-  const mobile = () => !standalone && mobileWorkspace.matches;
+  const narrow = () => !standalone && mobileWorkspace.matches;
+  const readOnly = !standalone && mobileDevice;
   const releaseSidebarBottom = anchorSidebarBottom(rightPanels);
   const environmentPanels = root.querySelector('.environment-configurations');
   const leftPanels = root.querySelector('.left-panels');
@@ -105,7 +107,7 @@ export function createUI(actions, { standalone = true } = {}) {
   configurationObserver.observe(leftPanels);
   let environmentEntry, runtimeEnvironment, simulationSample, simulationRate;
   let simulationWarningTarget = false, simulationWarningTimer;
-  const sidebar = createSidebarResize(root, rightPanels);
+  const sidebar = createSidebarResize(root, rightPanels, sheet?.track);
   let sidebarLayout = 'default';
   const introductionObserver = new ResizeObserver((entries) => {
     for (const description of new Set(entries.map(({ target }) => target.closest('.description')))) {
@@ -303,7 +305,7 @@ export function createUI(actions, { standalone = true } = {}) {
     void endDemo();
     demoPending(false);
     if (method === 'vr') method = 'vr-setup';
-    if (method === 'phone') method = null;
+    if (method === 'phone' || method === 'gesture') method = null;
     root.querySelectorAll('[aria-current="true"][data-scene]').forEach((item) => { item.classList.remove('active'); item.removeAttribute('aria-current'); });
   }
   function setExploreURL(url) {
@@ -356,7 +358,8 @@ export function createUI(actions, { standalone = true } = {}) {
     update();
     mount?.();
     observeIntroductions();
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    sheet?.measure();
+    if (narrow() || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     panels.forEach((panel, i) => {
       const after = panel.getBoundingClientRect();
       if (!after.height) return;
@@ -533,7 +536,7 @@ export function createUI(actions, { standalone = true } = {}) {
   function morphDemo(panel, before) {
     demoAnimation?.cancel();
     const after = panel.getBoundingClientRect();
-    if (!before || mobile() || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+    if (!before || narrow() || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
     const shape = (rect) => ({ left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
     const animation = panel.animate([shape(before), shape(after)], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
     demoAnimation = animation;
@@ -546,8 +549,13 @@ export function createUI(actions, { standalone = true } = {}) {
     panel = document.createElement('aside');
     panel.id = 'demo-panel'; panel.className = `glass panel demo-panel${loading ? ' demo-loading' : ''}`; panel.setAttribute('aria-label', loading ? '准备 XR 遥操演示' : 'XR 遥操演示');
     panel.style.setProperty('--demo-compact-width', `${rightPanels.clientWidth}px`);
+    const demoPanels = document.createElement('div');
+    demoPanels.id = 'demo-panels';
+    demoPanels.className = 'demo-panels mobile-sheet-panels';
+    demoPanels.append(panel);
     document.body.classList.add('is-demo'); rightPanels.inert = true;
-    root.append(panel);
+    root.append(demoPanels);
+    sheet?.setPanel(demoPanels);
     sidebar.setPanel(panel);
     return panel;
   }
@@ -580,7 +588,7 @@ export function createUI(actions, { standalone = true } = {}) {
     const panel = root.querySelector('#demo-panel');
     if (!panel && !document.body.classList.contains('is-demo')) return;
     wristCameras.setDemoPanel(null);
-    if (smooth && panel && !mobile()) {
+    if (smooth && panel && !narrow()) {
       demoAnimation?.cancel();
       const before = panel.getBoundingClientRect(), after = demoRect();
       panel.style.cssText = `left:${after.left}px;top:${after.top}px;right:auto;bottom:auto;width:${after.width}px;height:${after.height}px`;
@@ -588,7 +596,9 @@ export function createUI(actions, { standalone = true } = {}) {
       await morphDemo(panel, before);
     } else demoAnimation?.cancel();
     if (panel !== root.querySelector('#demo-panel')) return;
-    document.body.classList.remove('is-demo'); panel?.remove();
+    document.body.classList.remove('is-demo');
+    sheet?.setPanel(rightPanels);
+    root.querySelector('#demo-panels')?.remove();
     sidebar.setPanel(rightPanels);
     rightPanels.inert = document.body.matches('.is-loading, .is-switching'); rightPanels.scrollTop = demoScroll;
     wristCameras.sync();
@@ -601,8 +611,13 @@ export function createUI(actions, { standalone = true } = {}) {
     return current.endEffectors ? `<div class="segmented eef-switch" role="group" aria-label="末端执行器">${button('hand-variant', `${icon('palm', 28)}<span>灵巧手</span>`, !grippers ? 'selected' : '', `aria-pressed="${!grippers}"`)}${button('gripper-variant', `${icon('robot', 28)}<span>夹爪</span>`, grippers ? 'selected' : '', `aria-pressed="${grippers}"`)}</div>` : '';
   }
   function renderInteraction() {
-    interaction.hidden = current.teleop === false || mobile();
+    interaction.hidden = current.teleop === false || readOnly;
     if (interaction.hidden) { interaction.replaceChildren(); wristCameras.sync(); return; }
+    if (method === 'gesture') {
+      actions.renderGesture(interaction, { back, animatePanel: animateInteraction, keys: gestureKeys, updateKeys: updateGestureKeys, wristCameras: wristCameras.controls });
+      wristCameras.sync();
+      return;
+    }
     if (method === 'phone') { actions.renderPhone(interaction, { back, animatePanel: animateInteraction, toast, wristCameras: wristCameras.controls }); wristCameras.sync(); return; }
     if (method === 'vr-setup') { actions.renderXR(interaction, { back, button, animatePanel: animateInteraction, toast, demoEntry }); return; }
     if (method === 'vr') {
@@ -617,8 +632,8 @@ export function createUI(actions, { standalone = true } = {}) {
       return;
     }
     if (method !== 'mouse') {
-      animateInteraction(interaction, `<div class="greeting" role="img" aria-label="挥手打招呼">👋</div><h1 class="choose-heading">选择你的方式<br>来和我们的例程交互！</h1><div class="input-methods">${[['mouse', 'mouse', '立即从键鼠开始', '使用鼠标交互或播放自动程序'], ['vr-setup', 'vr', '使用头显设备', '一步步完成配置，获得完整体验'], ['phone', 'phone', '使用手机', '用手机传感器完成跟踪']].map(([action, symbol, title, subtitle]) => {
-        const card = button(action, `${icon(symbol, 38)}<span><strong>${title}</strong><small>${subtitle}</small></span>${icon('arrow', 24)}`, 'method-card');
+      animateInteraction(interaction, `<div class="greeting" role="img" aria-label="挥手打招呼">👋</div><h1 class="choose-heading">选择你的方式<br>来和我们的例程交互！</h1><div class="input-methods">${[['mouse', 'mouse', '立即从键鼠开始', '使用鼠标交互或播放自动程序'], ['vr-setup', 'vr', '使用头显设备', '一步步完成配置，获得完整体验'], ['phone', 'phone', '使用手机', '用手机传感器完成跟踪'], ['gesture', 'gesture', '使用手势', '用摄像头跟踪手掌的位姿']].map(([action, symbol, title, subtitle]) => {
+        const card = button(action, `${symbol === 'gesture' ? gestureIcon(35) : icon(symbol, 38)}<span><strong>${title}</strong><small>${subtitle}</small></span>${icon('arrow', 24)}`, 'method-card');
         return action === 'vr-setup' && demoFor(current.id) ? `<div class="xr-method-demo">${card}${button('demo', `<span class="demo-emoji" aria-hidden="true">📢</span><span>观看此场景的 XR 遥操演示！</span>${icon('arrow', 18)}`, 'demo-shortcut')}</div>` : card;
       }).join('')}</div>`);
       return;
@@ -637,6 +652,28 @@ export function createUI(actions, { standalone = true } = {}) {
       updateThumb();
     }
     updatePressed();
+  }
+  function gestureKeys() {
+    return `${teleopGripControls('gesture-grip')}${handSidePicker({ action: 'gesture-side', compact: true, shortcut: key('W') })}`;
+  }
+  function updateGestureKeys(side) {
+    const keys = interaction.querySelector('.gesture-keys');
+    if (!keys) return;
+    updateHandSidePicker(keys.querySelector('[data-hand-side-picker]'), side);
+    updateTeleopGrips(keys, grippers ? state.grips : state.wrap, grippers, ready);
+    updatePressed();
+  }
+  function gestureAction(action) {
+    if (method !== 'gesture' || !ready) return;
+    const side = Number(action.at(-1));
+    if (action.startsWith('gesture-side-')) actions.setGestureSide(side);
+    else {
+      const grip = grippers ? state.grips : state.wrap;
+      grip[side] = !grip[side];
+      state.pinch[side] = false;
+      actions.hand(side, state);
+    }
+    updateGestureKeys(actions.gestureSide());
   }
   function updateMouse() {
     const selected = { mixed: state.handle === 'mixed', translate: state.handle === 'translate', rotate: state.handle === 'rotate', 'side-0': activeSide === 0, 'side-1': activeSide === 1, 'grip-0': state.grips[0], 'grip-1': state.grips[1], pinch: state.pinch[activeSide], wrap: state.wrap[activeSide] };
@@ -694,7 +731,7 @@ export function createUI(actions, { standalone = true } = {}) {
   }
   function renderDetail() {
     const intro = `<div class="breadcrumb">应用场景 ${icon('right', 14)} ${String(index + 1).padStart(2, '0')} ${current.title}</div>${sceneIntroduction(definition.intro)}`;
-    if (mobile() && isTeleopScene(current)) {
+    if (readOnly && isTeleopScene(current)) {
       animatePanel(detail, intro + button('demo', `${icon('ppt', 34)}<span><strong>观看遥操演示</strong><small>请在电脑上使用遥操。目前可观看演示。</small></span>${icon('arrow', 21)}`, 'mobile-demo-entry'));
       return;
     }
@@ -709,6 +746,7 @@ export function createUI(actions, { standalone = true } = {}) {
     if (!value) clearPressed();
     detail.querySelectorAll('button,select,input').forEach((el) => { if (el.dataset.action !== 'expand-intro') el.disabled = !value; });
     interaction.classList.toggle('preparing', !value);
+    if (method === 'gesture') updateGestureKeys(actions.gestureSide());
   }
   function prepareSceneLayout(id) {
     const entry = sceneEntry(id), studio = !!(entry?.studio || entry?.automation);
@@ -718,7 +756,6 @@ export function createUI(actions, { standalone = true } = {}) {
     document.body.classList.toggle('is-authoring', notebook || video);
     document.body.classList.toggle('is-video-imitation', video);
     document.body.classList.toggle('is-computation', entry?.notebook?.mode === 'python');
-    document.body.classList.toggle('is-teleop-scene', isTeleopScene(entry));
     const layout = notebook ? 'authoring' : video ? 'video' : 'default';
     if (layout !== sidebarLayout) sidebar.reset();
     sidebarLayout = layout;
@@ -786,13 +823,13 @@ export function createUI(actions, { standalone = true } = {}) {
       return;
     }
     const item = event.target.closest('[data-scene]');
-    if (item) { if (!mobile()) actions.select(item.dataset.scene); return; }
+    if (item) { if (!narrow()) actions.select(item.dataset.scene); return; }
     const el = event.target.closest('[data-action]');
     if (!el || el.disabled) return;
     const action = el.dataset.action;
     if (el.hasAttribute('data-wrist-camera-side')) { wristCameras.toggle(Number(el.dataset.wristCameraSide)); return; }
-    if (action === 'phone') { clearPressed(); actions.stopXR(); method = 'phone'; actions.method(method); renderInteraction(); return; }
-    if (action === 'choose') { clearPressed(); actions.stopXR(); actions.stopPhone?.(); method = null; actions.method(null); renderInteraction(); return; }
+    if (action === 'phone' || action === 'gesture') { clearPressed(); actions.stopXR(); method = action; actions.method(method); renderInteraction(); return; }
+    if (action === 'choose') { clearPressed(); actions.stopXR(); actions.stopPhone(); actions.stopGesture(); method = null; actions.method(null); renderInteraction(); return; }
     if (action === 'demo') { actions.startDemo(current.id).catch((error) => toast(error.message)); return; }
     if (['mouse', 'vr-setup'].includes(action)) { method = action; actions.method(action); renderInteraction(); return; }
     if (action === 'xr-stop') { actions.stopXR(); method = 'vr-setup'; actions.method(method); renderInteraction(); return; }
@@ -814,6 +851,7 @@ export function createUI(actions, { standalone = true } = {}) {
     }
     if (action === 'copy-install' || action === 'copy-agent') { copyText(action === 'copy-install' ? installation : agentPrompt).then(() => toast('已复制到剪贴板')).catch(() => toast('复制失败，请手动选择文本复制')); return; }
     if (action === 'hand-variant' || action === 'gripper-variant') { actions.variant(action === 'gripper-variant'); return; }
+    if (action.startsWith('gesture-grip-') || action.startsWith('gesture-side-')) { gestureAction(action); return; }
     if (['mixed', 'translate', 'rotate'].includes(action)) { if (state.handle === action) return; state.handle = action; actions.handleMode(action); animateLayout([interaction], updateMouse); return; }
     if (action.startsWith('grip-')) { const side = Number(action.at(-1)); state.grips[side] = !state.grips[side]; actions.hand(side, state); updateMouse(); return; }
     if (action.startsWith('side-')) { clearPressed(); activeSide = Number(action.at(-1)); updateMouse(); return; }
@@ -840,7 +878,16 @@ export function createUI(actions, { standalone = true } = {}) {
     definition?.input?.(target, { state, root, command: actions.command });
   });
   window.addEventListener('keydown', (event) => {
-    if (mobile() || current.teleop === false || method !== 'mouse' || !ready || rightPanels.inert || document.activeElement.closest('input,select,textarea,[role="combobox"],[contenteditable="true"]') || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (readOnly || current.teleop === false || !['mouse', 'gesture'].includes(method) || !ready || rightPanels.inert || document.activeElement.closest('input,select,textarea,[role="combobox"],[contenteditable="true"]') || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (method === 'gesture') {
+      const action = { KeyQ: 'gesture-grip-0', KeyE: 'gesture-grip-1', KeyW: `gesture-side-${1 - actions.gestureSide()}` }[event.code];
+      if (!action) return;
+      event.preventDefault();
+      if (event.repeat || pressed.has(event.code)) return;
+      pressed.add(event.code);
+      gestureAction(action);
+      return;
+    }
     const delta = !grippers && directions[event.code];
     let action = (grippers ? { KeyQ: 'grip-0', KeyE: 'grip-1' } : { KeyQ: 'side-0', KeyE: 'side-1', Space: 'pinch', KeyF: 'wrap' })[event.code];
     if (!delta && !action && !['KeyR', 'KeyT'].includes(event.code)) return;
@@ -869,5 +916,5 @@ export function createUI(actions, { standalone = true } = {}) {
       statusPanel: definition.demoPanel?.({ id: 'demo' }),
       observe: definition.demoPanel ? (status, detail) => definition.observe?.(status, { detail }) : null,
     };
-  }, get method() { return mobile() || current.teleop === false ? null : method; }, setMethod(value) { method = value; renderInteraction(); }, setGrippers(value) { grippers = value; }, focusInteraction() { rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, enterXR(device) { xrSession = device; method = 'vr'; renderInteraction(); rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, xrStatus(update) { if (Object.entries(update).every(([key, value]) => xrSession[key] === value)) return; Object.assign(xrSession, update); renderXRStatus(); } };
+  }, get method() { return readOnly || current.teleop === false ? null : method; }, setMethod(value) { method = value; renderInteraction(); }, setGrippers(value) { grippers = value; }, focusInteraction() { rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, enterXR(device) { xrSession = device; method = 'vr'; renderInteraction(); rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, xrStatus(update) { if (Object.entries(update).every(([key, value]) => xrSession[key] === value)) return; Object.assign(xrSession, update); renderXRStatus(); } };
 }

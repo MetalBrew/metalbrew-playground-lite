@@ -285,15 +285,14 @@ async function initialize(id, poseIK = true) {
   solverReady ??= initQP(downloads).then((solver) => { qp = solver; return solver; });
   if (!poseIK) { await Promise.all([engineReady, solverReady]); return; }
   const sessionTask = (async () => {
-    await downloads.load(['ort', 'ort-module', 'physics/locus.onnx']);
+    const [wasm, weights] = await downloads.load(['ort', 'physics/locus.onnx']);
     progress('ik', 'active', id);
     self.ort = ort;
     ort.env.wasm.numThreads = 1;
-    const moduleUrl = URL.createObjectURL(new Blob([downloads.bytes('ort-module')], { type: 'text/javascript' }));
-    ort.env.wasm.wasmPaths = { mjs: moduleUrl };
-    ort.env.wasm.wasmBinary = downloads.bytes('ort').buffer;
-    try { return await ort.InferenceSession.create(downloads.bytes('physics/locus.onnx'), { executionProviders: ['wasm'] }); }
-    finally { URL.revokeObjectURL(moduleUrl); ort.env.wasm.wasmBinary = undefined; }
+    ort.env.wasm.wasmBinary = wasm.buffer;
+    try { return await ort.InferenceSession.create(weights, { executionProviders: ['wasm'] }); }
+    catch (error) { throw new Error(`Locus 推理引擎初始化失败：${error.message}`, { cause: error }); }
+    finally { ort.env.wasm.wasmBinary = undefined; }
   })();
   const modelTask = (async () => {
     await Promise.all([engineReady, downloads.load(['physics/locus.mjb', 'physics/locus.json'])]);
@@ -635,7 +634,10 @@ export async function handlePhysicsMessage({ data: message }) {
         snapshot(runtime, id, 'loaded');
       } catch (error) {
         releaseScene();
-        if (id === token) self.postMessage({ type: 'error', id, message: error.stack || error.message });
+        if (id === token) {
+          console.error(error);
+          self.postMessage({ type: 'error', id, message: error?.message || String(error) });
+        }
       }
     });
     return;

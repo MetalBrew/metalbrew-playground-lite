@@ -1,4 +1,4 @@
-.is-studio .right-panels{width:332px;min-width:0}
+.is-studio .right-panels{--right-sidebar-min:280px;--right-sidebar-max:332px;min-width:0}
 .studio-intro .description{--intro-collapsed-height:160px}
 .studio-intro .description-text>p{color:var(--text)}
 .studio-library-heading{display:flex;align-items:center;justify-content:space-between;margin:0 5px 9px}
@@ -58,8 +58,8 @@
 .studio-validation .error,.studio-error{color:var(--error-ink)}
 .studio-validation pre,.studio-tool pre{font-family:'JetBrains Mono Variable',monospace;font-size:10px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere;max-height:35dvh;overflow:auto;padding:11px;background:var(--surface-low);border-radius:9px;margin:9px 0 0}
 .studio-error{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;line-height:1.75}
-.right-panels>#detail.studio-window:is(.is-agent,.is-history){height:675px;display:flex;flex-direction:column}
-.right-panels>#detail.studio-window:is(.is-empty-chat,.is-history){height:450px}
+.right-panels>#detail.studio-window:is(.is-agent,.is-history){height:calc(675px + var(--sheet-card-inset,0px));display:flex;flex-direction:column}
+.right-panels>#detail.studio-window:is(.is-empty-chat,.is-history){height:calc(450px + var(--sheet-card-inset,0px))}
 .right-panels>#detail.studio-window.is-agent{overflow:clip;overflow-anchor:none}
 .studio-window.is-agent>.studio-heading{flex-shrink:0}
 .studio-chat{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:36px minmax(0,1fr) var(--studio-composer-height,63px);flex:1;min-height:0}

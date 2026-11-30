@@ -5,7 +5,7 @@ import Refresh from '@icon-park/svg/es/icons/Refresh';
 import { glyph } from '../../studio/panels.js';
 import { playbackControls, playbackTime, updatePlaybackButton } from '../../playback-controls.js';
 import { stepIndicator } from '../../loading-step.js';
-import { key } from '../../ui.js';
+import { key } from '../../teleop-controls.js';
 
 async function finalizeRecording(blob) {
   const { BlobSource, BufferTarget, Conversion, Input, MP4, Mp4OutputFormat, Output, WEBM, WebMOutputFormat } = await import('mediabunny');

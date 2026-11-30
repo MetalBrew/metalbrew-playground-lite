@@ -12,6 +12,7 @@ import { glyph, mountStudioPanels } from '../../studio/panels.js';
 import { playbackControls, playbackTime, updatePlaybackButton } from '../../playback-controls.js';
 import { toggleField } from '../../toggle-field.js';
 import { stepIndicator } from '../../loading-step.js';
+import { drawSkeleton, skeletonColors } from '../../skeleton-overlay.js';
 import { decodeTrack } from './track.js';
 import { projectSkeleton, skeletonWidth } from './skeleton.js';
 import intro from './intro.md?raw';
@@ -36,7 +37,6 @@ const steps = [
   { stage: 'robot', label: '生成机器人动作', weight: 5 },
 ];
 const playbackSteps = ['读取动作轨迹', '缓冲视频'];
-const colors = ['#f4f8f7', '#00e2b2', '#ffcc91'];
 const chains = [[0, 1, 2, 3], [1, 4, 5, 6], [1, 7, 8, 9]];
 const volumeToggleMarkup = '<button type="button" class="video-imitation-volume-toggle" aria-label="音量" title="音量" aria-expanded="false" aria-controls="video-imitation-volume" hidden></button>';
 const volumeControls = `<div class="video-imitation-volume" id="video-imitation-volume" role="group" aria-label="视频音量控件" inert>
@@ -72,29 +72,19 @@ function overlay(canvas, points, index, fraction) {
       points[a + 2] + (points[b + 2] - points[a + 2]) * fraction];
   });
   const size = Math.max(1.5, Math.min(canvas.width / 125, canvas.height / 92));
-  context.lineCap = 'round';
+  const bones = [], markers = [];
   chains.forEach((chain, side) => {
+    const color = skeletonColors[side];
     for (let i = 1; i < chain.length; i++) {
-      const [a, b] = [joints[chain[i - 1]], joints[chain[i]]];
-      const uncertain = chain[i - 1] === 0 || Math.min(a[2], b[2]) < .45;
-      context.globalAlpha = uncertain ? .55 : 1;
-      context.setLineDash(uncertain ? [size * 1.3, size] : []);
-      context.beginPath(); context.moveTo(a[0], a[1]); context.lineTo(b[0], b[1]);
-      context.strokeStyle = '#080b0a'; context.lineWidth = size * 1.6; context.stroke();
-      context.strokeStyle = colors[side]; context.lineWidth = size; context.stroke();
+      const a = joints[chain[i - 1]], b = joints[chain[i]];
+      bones.push({ a, b, color, uncertain: chain[i - 1] === 0 || Math.min(a[2], b[2]) < .45 });
     }
-  });
-  context.setLineDash([]);
-  chains.forEach((chain, side) => {
     for (const joint of side === 0 ? chain : chain.slice(1)) {
-      const [x, y, score] = joints[joint];
-      context.globalAlpha = joint === 0 || score < .45 ? .55 : 1;
-      context.beginPath(); context.arc(x, y, size * (joint === 6 || joint === 9 ? 1.16 : .82), 0, 2 * Math.PI);
-      context.fillStyle = colors[side]; context.fill();
-      context.strokeStyle = '#080b0a'; context.lineWidth = size * .3; context.stroke();
+      const point = joints[joint];
+      markers.push({ point, color, uncertain: joint === 0 || point[2] < .45, tip: joint === 6 || joint === 9 });
     }
   });
-  context.globalAlpha = 1;
+  drawSkeleton(context, size, bones, markers);
 }
 
 function videoCard(film, play, remove) {

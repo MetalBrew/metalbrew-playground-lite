@@ -29,43 +29,66 @@ export function anchorSidebarBottom(sidebar) {
   return () => setPinned(false);
 }
 
-export function createSidebarResize(root, sidebar) {
+export function createSidebarResize(root, sidebar, sheetTrack) {
   const handle = document.createElement('div');
   handle.className = 'sidebar-resize';
   handle.tabIndex = 0;
   handle.setAttribute('role', 'separator');
-  handle.setAttribute('aria-orientation', 'vertical');
-  handle.setAttribute('aria-label', '调整右侧栏宽度');
   handle.innerHTML = '<span class="sidebar-resize-grip"><i class="resize-arrow-left"></i><i class="resize-arrow-right"></i></span>';
   root.append(handle);
-  let panel = sidebar, defaultWidth = panel.clientWidth, drag = null, frame = null, pointerY = null;
+  let panel = sidebar, demoViewport = null, drag = null, frame = null, pointer = null;
+  const isHorizontal = () => sheetTrack && document.body.classList.contains('mobile-workspace');
+  const isUnavailable = () => panel.classList.contains('demo-loading') || sidebar.inert && panel === sidebar;
 
-  function limits() {
-    const box = panel.getBoundingClientRect(), catalog = root.querySelector('.catalog').getBoundingClientRect();
-    const minimum = Math.min(defaultWidth, document.body.classList.contains('is-authoring') ? 360 : 280);
+  function geometry() {
+    const horizontal = isHorizontal();
+    if (horizontal) {
+      const viewport = demoViewport ?? sidebar;
+      const box = viewport.getBoundingClientRect();
+      const playback = demoViewport && root.querySelector('.demo-playback:not([inert])');
+      const top = viewport.offsetTop;
+      const reserved = playback ? top - playback.offsetTop : 0;
+      const style = getComputedStyle(root);
+      const offset = parseFloat(style.getPropertyValue('--sheet-resize-offset'));
+      const maximum = window.innerHeight - sheetTrack.offsetTop + reserved;
+      const minimum = maximum - sheetTrack.offsetHeight;
+      return { horizontal, minimum, maximum, size: box.height + reserved, length: box.width,
+        left: box.left + box.width / 2 - 12, top: top - offset - box.width / 2,
+        marker: pointer ? box.right - pointer.x : box.width / 2 };
+    }
+    const box = panel.getBoundingClientRect(), base = sidebar.getBoundingClientRect();
+    const catalog = root.querySelector('.catalog').getBoundingClientRect();
+    const minimum = parseFloat(getComputedStyle(panel).getPropertyValue('--right-sidebar-min'));
     const maximum = Math.max(minimum, Math.min(760, box.right - catalog.right - 120));
-    return { minimum, maximum };
+    const length = Math.max(0, (panel === sidebar ? box.bottom : base.bottom) - box.top);
+    return { horizontal, minimum, maximum, size: box.width, length, left: box.left - 26, top: box.top,
+      marker: pointer ? pointer.y - box.top : length / 2 };
   }
   function sync() {
     frame = null;
-    const box = panel.getBoundingClientRect(), base = sidebar.getBoundingClientRect(), { minimum, maximum } = limits();
-    const height = Math.max(0, (panel === sidebar ? box.bottom : base.bottom) - box.top);
-    handle.style.left = `${box.left - 26}px`;
-    handle.style.top = `${box.top}px`;
-    handle.style.height = `${height}px`;
-    handle.style.setProperty('--resize-y', `${Math.max(12, Math.min(height - 12, pointerY === null ? height / 2 : pointerY - box.top))}px`);
-    handle.classList.toggle('at-minimum', box.width <= minimum + 1);
-    handle.classList.toggle('at-maximum', box.width >= maximum - 1);
-    handle.classList.toggle('is-unavailable', panel.classList.contains('demo-loading') || sidebar.inert && panel === sidebar);
+    const { horizontal, size, length, left, top, marker, minimum, maximum } = geometry();
+    handle.style.left = `${left}px`;
+    handle.style.top = `${top}px`;
+    handle.style.height = `${length}px`;
+    handle.style.setProperty('--resize-y', `${Math.max(12, Math.min(length - 12, marker))}px`);
+    handle.classList.toggle('at-minimum', size <= minimum + 1);
+    handle.classList.toggle('at-maximum', size >= maximum - 1);
+    handle.classList.toggle('is-unavailable', isUnavailable());
+    handle.setAttribute('aria-orientation', horizontal ? 'horizontal' : 'vertical');
+    handle.setAttribute('aria-label', horizontal ? '调整底栏高度' : '调整右侧栏宽度');
     handle.setAttribute('aria-valuemin', String(Math.round(minimum)));
     handle.setAttribute('aria-valuemax', String(Math.round(maximum)));
-    handle.setAttribute('aria-valuenow', String(Math.round(box.width)));
+    handle.setAttribute('aria-valuenow', String(Math.round(size)));
   }
   function schedule() { if (frame === null) frame = requestAnimationFrame(sync); }
-  function width(value) {
-    const { minimum, maximum } = limits();
-    panel.style.width = `${Math.max(minimum, Math.min(maximum, value))}px`;
-    panel.style.minWidth = '0';
+  function resize(value) {
+    const { horizontal, minimum, maximum } = geometry();
+    const size = `${Math.max(minimum, Math.min(maximum, value))}px`;
+    if (horizontal) root.style.setProperty('--sheet-resized-height', size);
+    else {
+      panel.style.width = size;
+      panel.style.minWidth = '0';
+    }
     schedule();
   }
   function stop() {
@@ -77,44 +100,54 @@ export function createSidebarResize(root, sidebar) {
     document.body.classList.remove('is-resizing-sidebar');
   }
   handle.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || isUnavailable()) return;
     event.preventDefault(); event.stopPropagation();
-    drag = { id: event.pointerId, x: event.clientX, width: panel.getBoundingClientRect().width };
-    pointerY = event.clientY;
+    const { horizontal, size } = geometry();
+    drag = { id: event.pointerId, size, horizontal, start: horizontal ? event.clientY : event.clientX };
+    pointer = { x: event.clientX, y: event.clientY };
     handle.setPointerCapture(event.pointerId);
     handle.classList.add('is-dragging');
     document.body.classList.add('is-resizing-sidebar');
     schedule();
   });
   handle.addEventListener('pointermove', (event) => {
-    pointerY = event.clientY;
-    if (drag) width(drag.width + drag.x - event.clientX);
+    pointer = { x: event.clientX, y: event.clientY };
+    if (drag?.id === event.pointerId) resize(drag.size + drag.start - (drag.horizontal ? event.clientY : event.clientX));
     schedule();
   });
-  handle.addEventListener('pointerenter', (event) => { pointerY = event.clientY; schedule(); });
+  handle.addEventListener('pointerenter', (event) => { pointer = { x: event.clientX, y: event.clientY }; schedule(); });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) handle.addEventListener(type, stop);
   window.addEventListener('blur', stop);
   handle.addEventListener('keydown', (event) => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    if (isUnavailable()) return;
+    const { horizontal, minimum, maximum, size } = geometry();
+    const increment = horizontal ? 'ArrowUp' : 'ArrowLeft', decrement = horizontal ? 'ArrowDown' : 'ArrowRight';
+    if (![increment, decrement, 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    const { minimum, maximum } = limits();
-    width(event.key === 'Home' ? minimum : event.key === 'End' ? maximum : panel.clientWidth + (event.key === 'ArrowLeft' ? 1 : -1) * (event.shiftKey ? 50 : 16));
+    resize(event.key === 'Home' ? minimum : event.key === 'End' ? maximum : size + (event.key === increment ? 1 : -1) * (event.shiftKey ? 50 : 16));
   });
   const observer = new ResizeObserver(schedule);
   observer.observe(panel);
+  if (sheetTrack) observer.observe(sheetTrack, { box: 'border-box' });
   window.addEventListener('resize', schedule);
-  new MutationObserver(() => { if (sidebar.inert && panel === sidebar || document.body.matches('.is-loading,.is-switching')) stop(); schedule(); }).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: false });
+  new MutationObserver(() => { if (isUnavailable() || drag && (drag.horizontal !== isHorizontal() || document.body.matches('.is-loading,.is-switching,.touch-workspace'))) stop(); schedule(); }).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: false });
   new MutationObserver(schedule).observe(sidebar, { attributes: true, attributeFilter: ['inert'] });
   schedule();
   return {
     setPanel(value) {
-      stop(); observer.unobserve(panel); panel = value; defaultWidth = panel.clientWidth; observer.observe(panel); schedule();
+      stop();
+      observer.unobserve(panel);
+      if (demoViewport) observer.unobserve(demoViewport);
+      panel = value;
+      demoViewport = panel === sidebar ? null : panel.parentElement;
+      observer.observe(panel);
+      if (demoViewport) observer.observe(demoViewport);
+      schedule();
     },
     reset() {
       stop();
       sidebar.style.removeProperty('width'); sidebar.style.removeProperty('min-width');
       if (panel !== sidebar) { panel.style.removeProperty('width'); panel.style.removeProperty('min-width'); }
-      defaultWidth = panel.clientWidth;
       schedule();
     },
     refresh: schedule,

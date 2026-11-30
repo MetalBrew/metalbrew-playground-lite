@@ -12,7 +12,95 @@ import { createAmbientOcclusion } from './ambient-occlusion.js';
 import { createRenderState, emissionLayer, overlayLayer } from './render-state.js';
 import { applyWorktableMaterial } from './worktable-material.js';
 
-export function createStage(canvas, { immersive = false, beforeRender } = {}) {
+class SceneOrbitControls extends OrbitControls {
+  touchStart = new THREE.Vector4();
+  touchEnd = new THREE.Vector4();
+  touchPivot = new THREE.Vector3();
+  touchPan = new THREE.Vector3();
+
+  _handleTouchMovePan(event) {
+    const { screenSpacePanning, panSpeed } = this;
+    this.screenSpacePanning = true;
+    this.panSpeed /= this.object.zoom;
+    super._handleTouchMovePan(event);
+    this.panSpeed = panSpeed;
+    this.screenSpacePanning = screenSpacePanning;
+  }
+
+  _handleTouchStartDollyPan(event) {
+    const { z, w } = this._readTouchPair(event, this.touchStart);
+    const angleFromHorizontal = Math.atan2(Math.abs(w), Math.abs(z));
+    this.touchGesture = this.enableRotate && Math.abs(z) >= 18 && angleFromHorizontal <= Math.PI / 3 ? null : 'navigate';
+    this.touchFirstMove = null;
+    this._panOffset.set(0, 0, 0);
+    this._sphericalDelta.set(0, 0, 0);
+  }
+
+  _handleTouchMoveDollyPan(event) {
+    const camera = this.object;
+    const start = this.touchStart, end = this._readTouchPair(event, this.touchEnd);
+    if (!this.touchGesture) {
+      this.touchGesture = this._classifyTouchGesture(start, end, event.timeStamp);
+      if (!this.touchGesture) return;
+    }
+    if (this.touchGesture === 'pitch') {
+      const angle = this.getPolarAngle();
+      const delta = THREE.MathUtils.degToRad((start.y - end.y) * .4 * this.rotateSpeed);
+      const pitch = THREE.MathUtils.clamp(angle + delta, this.minPolarAngle, this.maxPolarAngle);
+      const offset = camera.position.sub(this.target);
+      const right = this.touchPan.crossVectors(camera.up, offset).normalize();
+      offset.applyAxisAngle(right, pitch - angle).add(this.target);
+      start.copy(end);
+      return;
+    }
+    const startSpan = Math.hypot(start.z, start.w), endSpan = Math.hypot(end.z, end.w);
+    const twist = this.enableRotate && Math.min(startSpan, endSpan) >= 18
+      ? Math.atan2(start.z * end.w - start.w * end.z, start.z * end.z + start.w * end.w) * this.rotateSpeed : 0;
+    const distance = this.getDistance();
+    const scale = this.enableZoom && startSpan > 0 && endSpan > 0
+      ? this._clampDistance(distance * Math.pow(startSpan / endSpan, this.zoomSpeed)) / distance : 1;
+    const bounds = this.domElement.getBoundingClientRect();
+    const left = bounds.left + window.scrollX, top = bounds.top + window.scrollY;
+    camera.updateMatrixWorld();
+    const depth = this.touchPivot.copy(this.target).project(camera).z;
+    const pivot = this.touchPivot.set(
+      (start.x - left) / bounds.width * 2 - 1, 1 - (start.y - top) / bounds.height * 2, depth,
+    ).unproject(camera);
+    const pan = this.touchPan.set(0, 0, 0);
+    if (this.enablePan) {
+      pan.set(
+        (end.x - left) / bounds.width * 2 - 1, 1 - (end.y - top) / bounds.height * 2, depth,
+      ).unproject(camera).sub(pivot).multiplyScalar(-this.panSpeed);
+    }
+    camera.position.add(pan).sub(pivot).multiplyScalar(scale).applyAxisAngle(camera.up, twist).add(pivot);
+    this.target.add(pan).sub(pivot).multiplyScalar(scale).applyAxisAngle(camera.up, twist).add(pivot);
+    start.copy(end);
+  }
+
+  _classifyTouchGesture(start, end, time) {
+    const dx = end.x - start.x, dy = end.y - start.y;
+    const spanX = (end.z - start.z) / 2, spanY = (end.w - start.w) / 2;
+    const ax = dx + spanX, ay = dy + spanY;
+    const bx = dx - spanX, by = dy - spanY;
+    const movedA = Math.hypot(ax, ay) >= 5, movedB = Math.hypot(bx, by) >= 5;
+    if (!movedA && !movedB) return null;
+    if (movedA && Math.abs(ax) >= Math.abs(ay) || movedB && Math.abs(bx) >= Math.abs(by)) return 'navigate';
+    if (movedA && movedB) {
+      return ay * by > 0 && Math.abs(dy) >= 1.5 * Math.hypot(spanX, spanY) ? 'pitch' : 'navigate';
+    }
+    this.touchFirstMove ??= time;
+    return time - this.touchFirstMove < 65 ? null : 'navigate';
+  }
+
+  _readTouchPair(event, pair) {
+    const other = this._getSecondPointerPosition(event);
+    const dx = event.pageX - other.x, dy = event.pageY - other.y;
+    const direction = event.pointerId === this._pointers[0] ? 1 : -1;
+    return pair.set(other.x + dx / 2, other.y + dy / 2, dx * direction, dy * direction);
+  }
+}
+
+export function createStage(canvas, { immersive = false, afterRender, onResize } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !immersive, stencil: true });
   renderer.setPixelRatio(immersive ? 1 : window.devicePixelRatio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -86,7 +174,7 @@ export function createStage(canvas, { immersive = false, beforeRender } = {}) {
   }
 
   const camera = new THREE.PerspectiveCamera(38, 1, 0.03, 100);
-  const controls = new OrbitControls(camera, canvas);
+  const controls = new SceneOrbitControls(camera, canvas);
   controls.enabled = !immersive;
   controls.enableDamping = true;
   controls.dampingFactor = 0.12;
@@ -94,7 +182,7 @@ export function createStage(canvas, { immersive = false, beforeRender } = {}) {
   controls.mouseButtons = {
     LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN,
   };
-  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+  controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
   controls.minPolarAngle = 0.08;
   controls.maxPolarAngle = Math.PI / 2 - 0.05;
   controls.minDistance = 0.5;
@@ -172,6 +260,7 @@ export function createStage(canvas, { immersive = false, beforeRender } = {}) {
     });
     return { target, transforms };
   });
+  const viewBasis = new THREE.Quaternion().setFromRotationMatrix(inverseBasis);
   const projected = new THREE.Vector3();
   let handlesVisible = false;
   function refreshHandles() {
@@ -209,6 +298,7 @@ export function createStage(canvas, { immersive = false, beforeRender } = {}) {
       if (!dragged) { hovered = null; refreshHandles(); }
       return;
     }
+    cancelZoom();
     hoverHandle(event);
     if (hovered) controls.enabled = false;
   }
@@ -240,10 +330,10 @@ export function createStage(canvas, { immersive = false, beforeRender } = {}) {
     const autoUpdate = scene.matrixWorldAutoUpdate;
     scene.matrixWorldAutoUpdate = false;
     try {
-      if (!renderer.getRenderTarget()) beforeRender?.(revision);
       if (active && occlusion) occlusion.render(revision, active);
       else renderer.render(scene, camera);
       shadowRevision = revision.scene;
+      if (!renderer.getRenderTarget()) afterRender?.(revision);
     } finally { scene.matrixWorldAutoUpdate = autoUpdate; }
   }
   function invalidate() {
@@ -259,24 +349,33 @@ export function createStage(canvas, { immersive = false, beforeRender } = {}) {
   }
   controls.addEventListener('change', invalidate);
 
-  let viewportWidth = 0, viewportHeight = 0, pixelRatio = renderer.getPixelRatio();
+  let viewportWidth = 0, viewportHeight = 0, pixelRatio = renderer.getPixelRatio(), pixelRatioLimit = Infinity;
+  function applyViewInsets() {
+    if (!viewportWidth || !viewportHeight || renderer.xr.isPresenting) return;
+    camera.aspect = viewportWidth / viewportHeight;
+    camera.zoom = viewInsets?.zoom ?? 1;
+    if (viewInsets) camera.setViewOffset(viewportWidth, viewportHeight, ((viewInsets.right || 0) - (viewInsets.left || 0)) / 2, ((viewInsets.bottom || 0) - (viewInsets.top || 0)) / 2, viewportWidth, viewportHeight);
+    else camera.clearViewOffset();
+    invalidate();
+  }
+  function setViewInsets(value) {
+    if (['left', 'right', 'top', 'bottom', 'zoom'].every((key) => viewInsets?.[key] === value?.[key])) return;
+    viewInsets = value;
+    applyViewInsets();
+  }
   function resize() {
     if (renderer.xr.isPresenting) return;
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
-    const ratio = immersive ? 1 : window.devicePixelRatio;
+    const ratio = immersive ? 1 : Math.min(window.devicePixelRatio, pixelRatioLimit);
     if (ratio !== pixelRatio) { renderer.setPixelRatio(ratio); pixelRatio = ratio; }
     if (width !== viewportWidth || height !== viewportHeight) {
       renderer.setSize(width, height, false);
       viewportWidth = width; viewportHeight = height;
     }
     occlusion?.resize();
-    camera.aspect = width / height;
-    camera.zoom = viewInsets?.zoom ?? 1;
-    if (viewInsets) camera.setViewOffset(width, height, ((viewInsets.right || 0) - (viewInsets.left || 0)) / 2, ((viewInsets.bottom || 0) - (viewInsets.top || 0)) / 2, width, height);
-    else camera.clearViewOffset();
-    camera.updateProjectionMatrix();
-    invalidate();
+    applyViewInsets();
+    onResize?.();
   }
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(canvas);
@@ -382,6 +481,12 @@ export function createStage(canvas, { immersive = false, beforeRender } = {}) {
 
   function setTick(callback) { tick = callback; invalidate(); }
 
+  function setPixelRatioLimit(value) {
+    if (pixelRatioLimit === value) return;
+    pixelRatioLimit = value;
+    resize();
+  }
+
   function setLoading(value) {
     canvas.setAttribute('aria-busy', String(value));
     loading = value;
@@ -438,7 +543,7 @@ export function createStage(canvas, { immersive = false, beforeRender } = {}) {
     renderer.shadowMap.needsUpdate = true;
     invalidate();
   });
-  return { setModel, setCamera, transitionCamera, setHandles, setHandleMode, setLoading, setTick, update, invalidate, renderFrame, scene, camera, renderer, controls, dispose, setTeleopScale(value, active) { teleopRuler.setScale(value); teleopRuler.setActive(active); invalidate(); }, setViewInsets(value) { viewInsets = value; resize(); } };
+  return { setModel, setCamera, transitionCamera, setHandles, setHandleMode, setLoading, setTick, setPixelRatioLimit, update, invalidate, renderFrame, scene, camera, renderer, controls, dispose, viewRotation(result) { return result.copy(camera.quaternion).premultiply(viewBasis); }, setTeleopScale(value, active) { teleopRuler.setScale(value); teleopRuler.setActive(active); invalidate(); }, setViewInsets };
 }
 
 function createHandleStyle(handle) {
