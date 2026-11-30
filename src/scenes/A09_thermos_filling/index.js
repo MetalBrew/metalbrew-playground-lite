@@ -1,5 +1,5 @@
 import './panel.css';
-import { boilingTemperature } from './liquid.js';
+import { boilingTemperature } from '../../liquid/physics.js';
 
 export const intro = `<h1>保温瓶灌装</h1>
 <p>从打开保温瓶到灌水、加热，再把瓶盖装回去，这个场景把多种日常操作接成了一项完整的任务。机器人要转动瓶盖、拿放漏斗，还要一手把软管对准瓶口，另一手操作水龙头。</p>

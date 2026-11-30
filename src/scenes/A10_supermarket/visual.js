@@ -2,33 +2,34 @@ import {
   CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace,
 } from 'three';
 import { scannerLaser } from '../../barcode/laser.js';
+import { displayPalette } from '../display-palette.js';
 import { productImage, productKeys, productName } from './products.js';
 
 const W = 676, H = 912;
 const font = '"Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
 
 function drawOrder(ctx, order, images) {
-  ctx.fillStyle = '#f9faf8';
+  ctx.fillStyle = displayPalette.paper;
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#00c894';
+  ctx.fillStyle = displayPalette.header;
   ctx.fillRect(0, 0, W, 151);
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = displayPalette.onHeader;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `800 51px ${font}`;
   ctx.fillText('MetalBrew 无人超市', W / 2, 77);
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#101815';
+  ctx.fillStyle = displayPalette.text;
   ctx.font = `800 49px ${font}`;
   ctx.fillText('订单', 43, 220);
   ctx.font = `600 38px ${font}`;
   ctx.fillText(`No.${order.number}`, 153, 223);
-  ctx.fillStyle = '#cdd5d1';
+  ctx.fillStyle = displayPalette.line;
   ctx.fillRect(43, 260, W - 86, 3);
   order.lines.forEach(({ sku, quantity }, index) => {
     const top = 279 + index * 131;
     const image = images.get(sku);
-    ctx.fillStyle = '#e7eeea';
+    ctx.fillStyle = displayPalette.inset;
     ctx.beginPath();
     ctx.roundRect(46, top + 4, 88, 88, 15);
     ctx.fill();
@@ -37,19 +38,19 @@ function drawOrder(ctx, order, images) {
       const width = image.naturalWidth * scale, height = image.naturalHeight * scale;
       ctx.drawImage(image, 90 - width / 2, top + 48 - height / 2, width, height);
     }
-    ctx.fillStyle = '#101815';
+    ctx.fillStyle = displayPalette.text;
     ctx.font = `700 45px ${font}`;
     ctx.fillText(productName(sku), 157, top + 49);
     ctx.font = `800 48px ${font}`;
     ctx.textAlign = 'right';
     ctx.fillText(`×${quantity}`, W - 55, top + 49);
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#cdd5d1';
+    ctx.fillStyle = displayPalette.line;
     ctx.fillRect(43, top + 113, W - 86, 3);
   });
   if (order.result === 'pending') return;
   ctx.font = `700 31px ${font}`;
-  ctx.fillStyle = order.result === 'complete' ? '#168a65' : '#b03632';
+  ctx.fillStyle = order.result === 'complete' ? displayPalette.success : displayPalette.warning;
   ctx.fillText(order.result === 'complete' ? '配货完成' : '配货失败', 47, H - 63);
 }
 

@@ -1,0 +1,30 @@
+.coffee-status {
+  background: var(--card);
+  border-radius: 14px;
+  padding: 12px 13px;
+  margin: 18px 0 0;
+  font-size: 13px;
+}
+.coffee-status header, .coffee-status dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.coffee-status header > span, .coffee-status dt, .coffee-status p { color: var(--muted); }
+.coffee-status progress { width: 100%; height: 6px; margin: 10px 0 0; accent-color: var(--success); }
+.coffee-status dl {
+  margin: 10px 0 0;
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: var(--surface-inset);
+  font-variant-numeric: tabular-nums;
+}
+.coffee-status dl > div { padding: 5px 0; }
+.coffee-status dl > div[hidden] { display: none; }
+.coffee-status dl > div + div { border-top: 1px solid var(--border-soft); }
+.coffee-status dd { margin: 0; }
+.coffee-status p { margin: 8px 0 0; line-height: 1.5; }
+.coffee-status p:empty { display: none; }
+.coffee-status[data-stage=served] header > span { color: var(--success); }
+.coffee-status:is([data-stage=paused], [data-stage=empty]) header > span { color: var(--danger); }

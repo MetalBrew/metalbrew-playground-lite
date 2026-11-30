@@ -1,18 +1,18 @@
 import { Quaternion, Vector3 } from 'three';
 import { PuddleField } from './puddle.js';
+import { FreeSurface, radiusAt, sectionVolume } from './surface.js';
 
 const gravity = new Vector3(0, 0, -9.81);
 const interval = .008;
 export const splashCapacity = 320;
 export const splashStride = 7;
 const cubicMetersPerMl = 1e-6;
-const packetMl = 1;
-const maxFlow = 125;
 const room = 22;
 const inlet = 18;
 export const boilingTemperature = 100;
 const jetLifetime = .36;
 const jetSamples = Math.ceil(jetLifetime / interval) + 2;
+const emptyFlow = new Float32Array(0);
 
 class BodyFrame {
   position = new Vector3();
@@ -32,32 +32,11 @@ class BodyFrame {
 function outletSpeed(openness) { return .38 + .75 * openness; }
 function streamRadius(flow, speed) { return Math.sqrt(flow * cubicMetersPerMl / (Math.PI * speed)); }
 
-function radiusAt(profile, z) {
-  for (let i = 1; i < profile.length; i++) {
-    const [r, h] = profile[i];
-    if (z > h) continue;
-    const [r0, h0] = profile[i - 1];
-    return r0 + (r - r0) * Math.max(0, (z - h0) / (h - h0));
-  }
-  return profile.at(-1)[0];
-}
-
-function sectionVolume(profile, until) {
-  let total = 0;
-  for (let i = 1; i < profile.length; i++) {
-    const [r0, z0] = profile[i - 1];
-    if (until <= z0) break;
-    const [r, z] = profile[i];
-    const end = Math.min(z, until);
-    const r1 = r0 + (r - r0) * ((end - z0) / (z - z0));
-    total += Math.PI / 3 * (end - z0) * (r0 * r0 + r0 * r1 + r1 * r1);
-  }
-  return total;
-}
-
 export class Liquid {
-  constructor(config) {
+  constructor(config, sharedSpills) {
     this.config = config;
+    this.maxFlow = config.maxFlow ?? 125;
+    this.packetMl = config.packetMl ?? 1;
     this.frames = Object.fromEntries(Object.entries(config.bodies).map(([name, id]) => [name, new BodyFrame(id)]));
     this.bodyFrames = Object.values(this.frames);
     this.packets = Array.from({ length: splashCapacity }, () => ({
@@ -77,13 +56,27 @@ export class Liquid {
     this.axis = new Vector3();
     this.start = new Vector3();
     this.end = new Vector3();
-    this.puddle = new PuddleField(config.desk);
+    this.ownsSpillFields = !sharedSpills;
+    this.puddle = sharedSpills?.puddle ?? new PuddleField(config.desk);
+    this.surfaces = sharedSpills?.surfaces ?? (config.surfaces ?? []).map((surface) => ({ ...surface, puddle: new PuddleField(surface) }));
+    this.freeSurface = config.freeSurface ? new FreeSurface(this.waterProfile, this.scale) : null;
     this.reset();
   }
 
-  reset() {
-    this.time = 0;
+  setVessel(body, dof) {
+    this.frames.flask.body = body;
+    this.vesselDof = dof;
+    this.freeSurface?.reset();
+  }
+
+  resetDispensing() {
+    this.emitted = 0;
     this.emission = 0;
+  }
+
+  reset(time = 0) {
+    this.time = time;
+    this.resetDispensing();
     this.stored = 0;
     this.lastLevel = 0;
     this.lastVolume = -1;
@@ -99,7 +92,11 @@ export class Liquid {
     this.openness = 0;
     this.live = 0;
     this.spilled = 0;
-    this.puddle.reset();
+    if (this.ownsSpillFields) {
+      this.puddle.reset();
+      for (const { puddle } of this.surfaces) puddle.reset();
+    }
+    this.freeSurface?.reset();
     for (const packet of this.packets) packet.volume = 0;
   }
 
@@ -119,7 +116,7 @@ export class Liquid {
 
   radius(z) { return radiusAt(this.waterProfile, z); }
 
-  addPacket(position, velocity, volume = packetMl, flow = 0) {
+  addPacket(position, velocity, volume = this.packetMl, flow = 0) {
     for (let i = 0; i < splashCapacity; i++) {
       const packet = this.packets[this.cursor];
       this.cursor = (this.cursor + 1) % splashCapacity;
@@ -128,6 +125,7 @@ export class Liquid {
       packet.v.copy(velocity);
       packet.age = 0;
       packet.guided = false;
+      packet.inside = false;
       packet.jet = flow ? ++this.jetIndex : 0;
       packet.flow = flow;
       if (packet.jet) this.jetPackets[packet.jet % jetSamples] = packet;
@@ -138,20 +136,23 @@ export class Liquid {
     return false;
   }
 
-  emit(openness) {
+  emit(openness, limit) {
     const { nozzle } = this.frames;
     this.a.set(0, 0, this.config.outlet - .0015);
     nozzle.world(this.a, this.outlet);
-    const flow = maxFlow * openness;
+    const flow = this.maxFlow * openness;
     const speed = outletSpeed(openness);
-    this.emission += flow * interval;
-    while (this.emission >= packetMl) {
+    this.emission = Math.min(limit - this.emitted, this.emission + flow * interval);
+    while (this.emitted < limit) {
+      const amount = Math.min(this.packetMl, limit - this.emitted);
+      if (this.emission < amount - 1e-8) break;
       const angle = this.sequence++ * 2.399963;
       this.a.set(.0003 * Math.cos(angle), .0003 * Math.sin(angle), this.config.outlet - .0015);
       nozzle.world(this.a, this.start);
       this.end.set(.010 * Math.cos(angle), .010 * Math.sin(angle), -speed).applyQuaternion(nozzle.rotation);
-      if (!this.addPacket(this.start, this.end, packetMl, flow)) break;
-      this.emission -= packetMl;
+      if (!this.addPacket(this.start, this.end, amount, flow)) break;
+      this.emission = Math.max(0, this.emission - amount);
+      this.emitted += amount;
     }
   }
 
@@ -167,6 +168,7 @@ export class Liquid {
 
   guide(packet) {
     const profile = this.config.funnel;
+    if (!profile) return;
     const top = profile.at(-1)[1];
     const { funnel } = this.frames;
     const a = funnel.local(this.old, this.a);
@@ -212,6 +214,52 @@ export class Liquid {
     const { mouth, radius } = this.config.flask;
     const a = flask.local(this.old, this.a);
     const b = flask.local(packet.p, this.b);
+    if (this.freeSurface && !sealed && (packet.inside || a.z >= mouth && b.z < mouth)) {
+      if (!packet.inside) {
+        const t = (a.z - mouth) / (a.z - b.z);
+        packet.inside = Math.hypot(a.x + t * (b.x - a.x), a.y + t * (b.y - a.y)) < radius;
+      }
+      if (packet.inside && b.z < mouth) {
+        const { up, offset } = this.freeSurface;
+        const base = this.config.flask.base;
+        const fill = this.stored ? offset : up.z * base;
+        const da = this.stored ? up.dot(a) - fill : a.z - base;
+        const db = this.stored ? up.dot(b) - fill : b.z - base;
+        const t = db >= 0 ? 1 : Math.max(0, da / Math.max(1e-8, da - db));
+        const x = a.x + (b.x - a.x) * t;
+        const y = a.y + (b.y - a.y) * t;
+        const z = a.z + (b.z - a.z) * t;
+        if (Math.hypot(x, y) <= radiusAt(this.waterProfile, z)) {
+          if (db >= 0 && b.z > base) return false;
+          const accepted = Math.min(packet.volume, this.config.flask.capacity - this.stored);
+          if (accepted > 0) {
+            this.stored += accepted;
+            this.freeSurface.fit(this.stored);
+            this.breakJet(packet, this.c.copy(this.old).lerp(packet.p, t));
+            packet.volume -= accepted;
+            if (packet.volume <= 1e-7) return true;
+          }
+        }
+        if (this.stored >= this.config.flask.capacity) {
+          packet.inside = false;
+          this.splashFromRim(packet, b.x, b.y);
+          return false;
+        }
+        const wall = radiusAt(this.waterProfile, Math.max(base, Math.min(b.z, mouth)));
+        const r = Math.hypot(b.x, b.y);
+        if (r > wall && r > 1e-6) {
+          this.c.set(b.x / r, b.y / r, 0).applyQuaternion(flask.rotation);
+          const speed = packet.v.dot(this.c);
+          if (speed > 0) packet.v.addScaledVector(this.c, -1.2 * speed);
+          b.x *= (wall - .0003) / r;
+          b.y *= (wall - .0003) / r;
+        }
+        b.z = Math.max(base + .0003, b.z);
+        flask.world(b, packet.p);
+        return false;
+      }
+      packet.inside = false;
+    }
     if (a.z < mouth || b.z >= mouth) return false;
     const t = (a.z - mouth) / (a.z - b.z);
     const x = a.x + t * (b.x - a.x);
@@ -219,7 +267,7 @@ export class Liquid {
     const r = Math.hypot(x, y);
     if (r > this.config.shell.at(-1)[0]) return false;
     this.breakJet(packet, this.c.copy(this.old).lerp(packet.p, t));
-    if (!sealed && r < radius) {
+    if (!this.freeSurface && !sealed && r < radius) {
       const accepted = Math.min(packet.volume, this.config.flask.capacity - this.stored);
       if (accepted > 0) {
         this.temperature = (this.temperature * this.stored + inlet * accepted) / (this.stored + accepted);
@@ -228,13 +276,18 @@ export class Liquid {
         if (packet.volume <= 1e-7) return true;
       }
     }
-    const angle = r > .004 ? Math.atan2(y, x) : this.sequence++ * 2.399963;
+    this.splashFromRim(packet, x, y);
+    return false;
+  }
+
+  splashFromRim(packet, x, y) {
+    const { flask } = this.frames;
+    const angle = Math.hypot(x, y) > .004 ? Math.atan2(y, x) : this.sequence++ * 2.399963;
     const rim = this.config.shell.at(-1)[0] + .003;
-    this.a.set(rim * Math.cos(angle), rim * Math.sin(angle), mouth - .001);
+    this.a.set(rim * Math.cos(angle), rim * Math.sin(angle), this.config.flask.mouth - .001);
     flask.world(this.a, packet.p);
     packet.v.set(.22 * Math.cos(angle), .22 * Math.sin(angle), .06).applyQuaternion(flask.rotation);
     packet.guided = false;
-    return false;
   }
 
   deflectFromFlask(packet) {
@@ -262,7 +315,9 @@ export class Liquid {
 
   deposit(p, z, volume) {
     this.spilled += volume;
-    if (z === this.config.desk.z) this.puddle.deposit(p.x, p.y, volume);
+    const surface = this.surfaces.find((surface) => surface.z === z);
+    if (surface) surface.puddle.deposit(p.x, p.y, volume);
+    else if (z === this.config.desk.z) this.puddle.deposit(p.x, p.y, volume);
   }
 
   advance(sealed) {
@@ -276,14 +331,21 @@ export class Liquid {
       this.guide(packet);
       let done = this.collect(packet, sealed);
       if (!done) {
-        this.deflectFromFlask(packet);
+        if (!packet.inside) this.deflectFromFlask(packet);
         const { x, y, z } = packet.p;
         const onTable = x >= desk.x[0] && x <= desk.x[1] && y >= desk.y[0] && y <= desk.y[1];
-        const surface = onTable && this.old.z >= desk.z ? desk.z : floor;
+        let surface = onTable && this.old.z >= desk.z ? desk.z : floor;
+        for (const top of this.surfaces) {
+          if (this.old.z < top.z || z > top.z || top.z < surface) continue;
+          const t = (this.old.z - top.z) / (this.old.z - z);
+          const ix = this.old.x + (x - this.old.x) * t, iy = this.old.y + (y - this.old.y) * t;
+          if (ix >= top.x[0] && ix <= top.x[1] && iy >= top.y[0] && iy <= top.y[1]) surface = top.z;
+        }
         if (z <= surface) {
           const crossing = Math.max(0, Math.min(1, (this.old.z - surface) / Math.max(1e-6, this.old.z - z)));
-          this.breakJet(packet, this.c.copy(this.old).lerp(packet.p, crossing));
-          this.deposit(packet.p, surface, packet.volume);
+          const impact = this.c.copy(this.old).lerp(packet.p, crossing);
+          this.breakJet(packet, impact);
+          this.deposit(impact, surface, packet.volume);
           done = true;
         }
       }
@@ -291,25 +353,35 @@ export class Liquid {
     }
   }
 
+  spill(sealed) {
+    if (sealed || !this.stored) return;
+    const { flask } = this.frames;
+    const { mouth, radius, base } = this.config.flask;
+    this.axis.set(0, 0, 1).applyQuaternion(flask.rotation);
+    if (!this.freeSurface && this.axis.z >= .98) return;
+    if (this.freeSurface) this.a.copy(this.freeSurface.up).negate();
+    else this.a.set(0, 0, -1).applyQuaternion(flask.inverse);
+    const horizontal = Math.hypot(this.a.x, this.a.y);
+    const lip = Math.max(base, mouth - radius * horizontal / Math.max(.02, this.axis.z));
+    const retained = this.freeSurface
+      ? this.freeSurface.volume(this.freeSurface.rim())
+      : sectionVolume(this.waterProfile, lip) * this.scale;
+    const excess = this.stored - retained;
+    if (excess <= .1) return;
+    const amount = Math.min(excess, 170 * interval);
+    if (horizontal < 1e-6) this.a.set(radius, 0, mouth - .002);
+    else this.a.set(this.a.x * radius / horizontal, this.a.y * radius / horizontal, mouth - .002);
+    flask.world(this.a, this.start);
+    this.end.set(.12 * this.a.x / radius, .12 * this.a.y / radius, .03).applyQuaternion(flask.rotation);
+    if (this.addPacket(this.start, this.end, amount)) this.stored -= amount;
+  }
+
   heat(power, sealed) {
     const { flask, heater } = this.frames;
-    const { mouth, radius, base } = this.config.flask;
+    if (!heater) return;
+    const { radius, base } = this.config.flask;
     const surface = this.level();
-    this.axis.set(0, 0, 1).applyQuaternion(flask.rotation);
     this.wet = 0;
-    if (!sealed && this.stored > 0 && this.axis.z < .98) {
-      this.a.set(0, 0, -1).applyQuaternion(flask.inverse);
-      const horizontal = Math.hypot(this.a.x, this.a.y);
-      const lip = Math.max(base, mouth - radius * horizontal / Math.max(.02, this.axis.z));
-      const excess = this.stored - sectionVolume(this.waterProfile, lip) * this.scale;
-      if (excess > .1) {
-        const amount = Math.min(excess, 170 * interval);
-        this.a.set(this.a.x * radius / horizontal, this.a.y * radius / horizontal, mouth - .002);
-        flask.world(this.a, this.start);
-        this.end.set(.12 * this.a.x / radius, .12 * this.a.y / radius, .03).applyQuaternion(flask.rotation);
-        if (this.addPacket(this.start, this.end, amount)) this.stored -= amount;
-      }
-    }
     if (!this.stored) {
       this.temperature = room;
       this.boiling = false;
@@ -333,10 +405,10 @@ export class Liquid {
     }
   }
 
-  update(data, openness, power, sealed) {
+  update(data, openness, power, sealed, limit = Infinity) {
     this.openness = openness;
     if (!this.live && !openness && !this.stored) {
-      this.puddle.update(data.time - this.time);
+      this.updatePuddles(data.time - this.time);
       this.time = data.time;
       this.emission = 0;
       return;
@@ -344,17 +416,33 @@ export class Liquid {
     if (data.time - this.time < interval - 1e-6) return;
     this.time += interval;
     for (const frame of this.bodyFrames) frame.read(data);
-    if (openness) this.emit(openness);
+    if (this.freeSurface) {
+      this.freeSurface.orient(data, this.frames.flask, this.vesselDof, interval);
+      this.freeSurface.fit(this.stored);
+    }
+    if (openness) this.emit(openness, limit);
     if (this.live) this.advance(sealed);
+    this.spill(sealed);
     this.heat(power, sealed);
-    this.puddle.update(interval);
+    this.updatePuddles(interval);
+  }
+
+  updatePuddles(dt) {
+    if (!this.ownsSpillFields) return;
+    this.puddle.update(dt);
+    for (const { puddle } of this.surfaces) puddle.update(dt);
   }
 
   snapshot() {
+    return { puddle: this.puddle.snapshot(), ...this.flowSnapshot() };
+  }
+
+  flowSnapshot() {
+    if (!this.live && !this.openness) return { jet: emptyFlow, packets: emptyFlow };
     let count = 0, jetCount = 0, firstJet = this.jetIndex + 1;
     if (this.openness > .035) {
       this.outlet.toArray(this.jetOutput, 0);
-      this.jetOutput[3] = streamRadius(maxFlow * this.openness, outletSpeed(this.openness));
+      this.jetOutput[3] = streamRadius(this.maxFlow * this.openness, outletSpeed(this.openness));
       jetCount = 4;
     }
     for (let id = this.jetIndex; id > 0 && jetCount < this.jetOutput.length; id--) {
@@ -387,9 +475,8 @@ export class Liquid {
       count += splashStride;
     }
     return {
-      puddle: this.puddle.snapshot(),
-      jet: this.jetOutput.subarray(0, jetCount >= 8 ? jetCount : 0),
-      packets: this.output.subarray(0, count),
+      jet: jetCount >= 8 ? this.jetOutput.subarray(0, jetCount) : emptyFlow,
+      packets: count ? this.output.subarray(0, count) : emptyFlow,
     };
   }
 }

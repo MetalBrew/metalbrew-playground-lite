@@ -2,7 +2,7 @@ import {
   BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedMesh, LatheGeometry,
   Mesh, MeshPhysicalMaterial, Object3D, Vector2, Vector3,
 } from 'three';
-import { splashCapacity, splashStride } from './liquid.js';
+import { splashCapacity, splashStride } from './physics.js';
 
 const jetRings = 96;
 const maxRings = jetRings + 2 + splashCapacity * 2;
@@ -233,8 +233,8 @@ function waterSplash(material, tubes) {
   return { mesh, update };
 }
 
-export function waterFlow() {
-  const material = waterMaterial();
+export function waterFlow(options) {
+  const material = waterMaterial(options);
   const tubes = waterTubes(material);
   const splash = waterSplash(material, tubes);
   return {
