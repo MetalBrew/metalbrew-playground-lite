@@ -4,10 +4,15 @@ import { join, relative } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const cache = new Map();
-export function prepareCompression(root, runtimes) {
+export function prepareCompression(root, directories, runtimes) {
   const folder = join(root, 'public/encoded');
   mkdirSync(folder, { recursive: true });
-  const paths = readdirSync(join(root, 'public'), { recursive: true }).filter((name) => /\.(wasm|bin)$/.test(name)).map((name) => join(root, 'public', name));
+  const paths = directories.flatMap((directory) => {
+    const source = join(root, 'public', directory);
+    return readdirSync(source, { recursive: true })
+      .filter((name) => /\.(wasm|bin)$/.test(name))
+      .map((name) => join(source, name));
+  });
   paths.push(...Object.values(runtimes).filter((name) => name.endsWith('.wasm')).map((name) => join(root, 'node_modules', name)));
   const result = new Map();
   for (const path of paths) {

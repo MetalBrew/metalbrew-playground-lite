@@ -3,7 +3,7 @@ import { horizontalFov, referenceFocalLength, referenceHorizontalFov } from './c
 import { calibrateCamera } from './focal-calibration.js';
 import { cameraError } from './camera.js';
 
-const weightsUrl = `${import.meta.env.BASE_URL}assets/micro-handpose-0.3.0/`;
+const weightsUrl = `${import.meta.env.BASE_URL}assets/handpose/micro-handpose-0.3.0/`;
 
 export function createGestureVision({ video, onModelReady, onFov, onPose, onError, onFrame }) {
   const control = new RelativeHandControl();

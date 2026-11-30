@@ -8,6 +8,7 @@ import { ideasDevelopment } from './resources/ideas/dev.mjs';
 import { prepareCompression, removeRawCopies } from './resources/compression.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
+const resourceDirectories = ['scenes', 'models', 'physics', 'xr', 'notebook', 'python'];
 const runtimes = {
   mujoco: '@mujoco/mujoco/mujoco.wasm',
   ort: 'onnxruntime-web/dist/ort-wasm-simd-threaded.wasm',
@@ -32,7 +33,7 @@ function resourceManifest() {
   let serving = false, compressed;
   return {
     name: 'scene-resource-manifest',
-    configResolved(config) { serving = config.command === 'serve'; compressed = prepareCompression(root, runtimes); },
+    configResolved(config) { serving = config.command === 'serve'; compressed = prepareCompression(root, resourceDirectories, runtimes); },
     writeBundle({ dir }) { removeRawCopies(root, dir, compressed); },
     configurePreviewServer: cacheResources,
     configureServer(server) {
@@ -50,7 +51,7 @@ function resourceManifest() {
     resolveId(id) { if (id === 'virtual:scene-resources') return '\0scene-resources'; },
     load(id) {
       if (id !== '\0scene-resources') return;
-      if (serving) compressed = prepareCompression(root, runtimes);
+      if (serving) compressed = prepareCompression(root, resourceDirectories, runtimes);
       const imports = [], entries = [], scenes = {};
       const add = (key, path, url) => {
         this.addWatchFile(path);
@@ -67,7 +68,7 @@ function resourceManifest() {
         }
         entries.push(`${JSON.stringify(key)}:{size:${packed?.size ?? bytes.length},url:versioned(${url},${JSON.stringify(version)})${transport}${placeholder}}`);
       };
-      for (const directory of ['scenes', 'models', 'physics', 'xr', 'notebook', 'python']) {
+      for (const directory of resourceDirectories) {
         for (const name of readdirSync(join(root, 'public', directory), { recursive: true })) {
           if (name.endsWith('.tiny.webp')) continue;
           if (!/\.(apk|glb|gltf|bin|mp4|webm|webp|png|jpg|mjb|json|onnx|wasm|mjs|zip|whl)$/.test(name)) continue;

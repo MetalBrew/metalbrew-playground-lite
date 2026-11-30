@@ -8,6 +8,14 @@ const files = readdirSync(dist, { recursive: true }).filter((name) => statSync(j
 const oversized = files.filter((name) => statSync(join(dist, name)).size > 25 * 1024 * 1024);
 if (oversized.length) throw new Error(`超出 Makers 单文件 25 MiB 限制：${oversized.join(', ')}`);
 for (const name of ['index.html', 'ideas/index.html', 'xr.html', 'phone/index.html', 'xr/metalbrew-xr.apk']) readFileSync(join(dist, name));
+const publicAssets = join(root, 'public', 'assets');
+for (const name of readdirSync(publicAssets, { recursive: true })) {
+  const source = join(publicAssets, name);
+  if (!statSync(source).isFile()) continue;
+  if (!readFileSync(join(dist, 'assets', name)).equals(readFileSync(source))) {
+    throw new Error(`直读静态资源与源码不一致：assets/${name}`);
+  }
+}
 for (const name of files.filter((name) => name.endsWith('.css'))) {
   const css = readFileSync(join(dist, name), 'utf8');
   for (const [, selector, declarations] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
