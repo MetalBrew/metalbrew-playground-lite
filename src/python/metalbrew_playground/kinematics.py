@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ..geometry import rotation_error
+from .geometry import rotation_error
 
 
 @dataclass

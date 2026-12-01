@@ -20,18 +20,23 @@ export function createCameraCapture(stage) {
       matrix.decompose(camera.position, camera.quaternion, camera.scale); camera.fov = pose.fov; camera.updateProjectionMatrix();
       renderer.setRenderTarget(target); renderer.render(scene, camera);
       renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels);
-      camera.layers.disable(emissionLayer);
-      scene.overrideMaterial = depthMaterial; scene.background = null; renderer.toneMapping = NoToneMapping;
-      renderer.setClearColor(0xffffff); renderer.clear(); renderer.render(scene, camera);
-      renderer.readRenderTargetPixels(target, 0, 0, width, height, packed);
-      const rgb = new Uint8Array(width * height * 3), depth = new Float32Array(width * height);
+      const rgb = new Uint8Array(width * height * 3);
+      const depth = pose.depth ? new Float32Array(width * height) : null;
+      if (depth) {
+        camera.layers.disable(emissionLayer);
+        scene.overrideMaterial = depthMaterial; scene.background = null; renderer.toneMapping = NoToneMapping;
+        renderer.setClearColor(0xffffff); renderer.clear(); renderer.render(scene, camera);
+        renderer.readRenderTargetPixels(target, 0, 0, width, height, packed);
+      }
       for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
         const src = ((height - 1 - y) * width + x) * 4, dst = y * width + x;
         rgb.set(pixels.subarray(src, src + 3), dst * 3);
-        const z = packed[src] / 256 + packed[src + 1] / 65536 + packed[src + 2] / 16777216 + packed[src + 3] / 4278190080;
-        depth[dst] = z >= .999999 ? 0 : near * far / (far - z * (far - near));
+        if (depth) {
+          const z = packed[src] / 256 + packed[src + 1] / 65536 + packed[src + 2] / 16777216 + packed[src + 3] / 4278190080;
+          depth[dst] = z >= .999999 ? 0 : near * far / (far - z * (far - near));
+        }
       }
-      return { ...pose, width, height, rgb: Array.from(rgb), depth: Array.from(depth) };
+      return { ...pose, width, height, rgb: Array.from(rgb), depth: depth && Array.from(depth) };
     } finally {
       camera.layers.enable(emissionLayer);
       renderer.setClearColor(clearColor, clearAlpha); renderer.setRenderTarget(previousTarget); scene.overrideMaterial = override; scene.background = background; renderer.toneMapping = toneMapping;

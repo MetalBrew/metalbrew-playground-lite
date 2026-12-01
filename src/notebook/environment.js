@@ -2,10 +2,11 @@ import { manifest, resourceIdentity, runtimeResources } from '../runtime.js';
 import lock from 'pyodide/pyodide-lock.json';
 import project from '../../package.json';
 
-export const notebookEnvironment = { mode: 'dynamics', robot: 'dual-arm-lv1', model: 'notebook/physics.mjb', metadata: 'notebook/physics.json', packages: ['numpy'] };
+export const notebookEnvironment = { mode: 'dynamics', robot: 'dual_arm_lv1', model: 'notebook/physics.mjb', metadata: 'notebook/physics.json', packages: ['numpy'] };
 export const dualArmEnvironment = { ...notebookEnvironment, model: 'notebook/dual-arm-lv1.mjb', metadata: 'notebook/dual-arm-lv1.json' };
-export const semiEnvironment = { ...notebookEnvironment, robot: 'semi-lv1', model: 'notebook/semi-lv1.mjb', metadata: 'notebook/semi-lv1.json' };
-export const applicationEnvironment = (scene, packages = ['numpy']) => ({ mode: 'kinematic', robot: 'semi-lv1', scene, model: `scenes/${scene}/physics.mjb`, metadata: `scenes/${scene}/physics.json`, packages });
+export const semiEnvironment = { ...notebookEnvironment, robot: 'semi_lv1', model: 'notebook/semi-lv1.mjb', metadata: 'notebook/semi-lv1.json' };
+export const liftEnvironment = { ...notebookEnvironment, robot: 'semi_lv1_lift', model: 'notebook/semi-lv1-lift.mjb', metadata: 'notebook/semi-lv1-lift.json' };
+export const applicationEnvironment = (scene, packages = ['numpy']) => ({ mode: 'kinematic', robot: 'semi_lv1', scene, model: `scenes/${scene}/physics.mjb`, metadata: `scenes/${scene}/physics.json`, packages });
 export const pythonEnvironment = { mode: 'python', packages: ['numpy', 'scipy', 'matplotlib'] };
 export function packageClosure(names) {
   const result = new Set();

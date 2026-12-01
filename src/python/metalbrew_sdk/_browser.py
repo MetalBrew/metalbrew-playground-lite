@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 from _metalbrew import bridge
 from pyodide.ffi import jsnull
@@ -7,33 +9,44 @@ class BrowserBackend:
     def __init__(self, model=None):
         if bridge.meta.mode == "python":
             raise ValueError("此项目只有 Python 计算环境")
-        if model is not None and model != bridge.meta.robot:
+        if (
+            model is not None
+            and model != bridge.meta.robot
+            and model != bridge.meta.robotName
+        ):
             raise ValueError("机器人型号与当前场景不一致")
+        self._session = None
         self.generation = bridge.generation
         self.metadata = bridge.meta.to_py()
         self.capabilities = frozenset(bridge.capabilities.to_py())
 
-    @property
-    def transport(self):
+    def check(self):
         if self.generation != bridge.generation:
             raise RuntimeError("机器人对象所属的会话已结束")
+
+    @property
+    def transport(self):
+        self.check()
         return bridge
 
     @property
     def running(self):
         return bool(self.transport.running)
 
-    def start(self, dt):
-        self.transport.start(dt)
+    def start(self, dt, position_control, *, paced=True):
+        self._session = self.transport.start(dt, position_control, paced)
 
-    def stop(self):
-        self.transport.stop()
+    def stop(self, *, release=True):
+        if self._session is not None:
+            self.transport.stop(self._session, release)
+            if release:
+                self._session = None
 
     def read(self):
         value = self.transport.read().to_py()
         return {
             key: None
-            if item is jsnull
+            if item is jsnull or item is None
             else np.asarray(item, dtype=float)
             if isinstance(item, list)
             else item
@@ -49,8 +62,53 @@ class BrowserBackend:
     def command(self, q):
         self.transport.position(np.asarray(q, dtype=float).tolist())
 
-    def gripper(self, side, value):
-        self.transport.gripper(side, value)
+    def position_command(self, q, torque):
+        self.transport.positionCommand(q.tolist(), torque.tolist())
+
+    def hand(self, side, value):
+        self.transport.hand(side, np.asarray(value, dtype=float).reshape(-1).tolist())
+
+    def device_state(self, side):
+        return self.transport.deviceState(side).to_py()
+
+    def lift(self, height):
+        self.transport.lift(height)
+
+    def lift_height(self):
+        return float(self.transport.liftHeight())
+
+    def bias(self, qpos, qvel, mode, command):
+        return np.asarray(
+            self.transport.bias(
+                None if qpos is None else np.asarray(qpos).tolist(),
+                None if qvel is None else np.asarray(qvel).tolist(),
+                mode,
+                None if command is None else np.asarray(command).tolist(),
+            ).to_py()
+        )
+
+    async def wrist_ik(self, targets, previous, lift_height, previous_height):
+        payload = json.dumps(
+            {
+                "targets": targets,
+                "previous": previous,
+                "height": lift_height,
+                "previousHeight": previous_height,
+            },
+            allow_nan=False,
+        )
+        result = (await self.transport.wristIK(payload)).to_py()
+        if result["lift"] is jsnull:
+            result["lift"] = None
+        return result
+
+    async def cadence_metadata(self):
+        return (await self.transport.cadenceMetadata()).to_py()
+
+    async def cadence(self, history):
+        return np.asarray(
+            (await self.transport.cadence(history.ravel().tolist())).to_py()
+        )
 
     def gravity(self, q):
         return np.array(self.transport.gravity(np.asarray(q).tolist()).to_py())
@@ -91,5 +149,5 @@ class BrowserBackend:
             ).to_py()
         )
 
-    async def capture(self, name):
-        return (await self.transport.camera(name)).to_py()
+    async def capture(self, name, *, depth=True):
+        return (await self.transport.camera(name, depth)).to_py()

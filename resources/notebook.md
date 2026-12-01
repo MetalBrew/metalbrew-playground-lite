@@ -4,9 +4,9 @@ Notebook 是基本仿真、运动性能分析、系统辨识以及视觉伺服�
 
 Lite 的 MJB 与浏览器 MuJoCo 均使用 `4.0.1`。重新导出时须确认原生版本与 `package.json` 中的 WASM 版本一致，并同步更新模型、元数据与预览。Pyodide 使用 npm 锁定的 `314.0.8`，加载清单只选择当前版本目录。
 
-Semi-LV1 的 Locus 在 Worker 中使用单线程 ONNX Runtime WASM。它对手腕目标做肩部工作空间投影，再向与真机相同的权重传入左右手腕位姿、身体偏航和上一腰部状态。在线控制保留上一帧网络输出，独立的 Notebook IK 调用以显式 seed 或初始状态提供腰部输入。DAQP 位置求解器与位置执行的限速、碰撞处理仍各自独立。
+Locus 在 Worker 中使用单线程 ONNX Runtime WASM。在双腕目标经过工作空间投影后，网络接收 `poses[1,2,7]`；身体偏航在求解前移除，在应用关节结果时恢复。Cadence 根据完整动力学机型按需加载，原有 DAQP 与模型显式查询在 Playground 包中使用。
 
-SDK 分层、接口、状态语义和未来实机衔接见 [Lite Notebook SDK 框架](notebook-sdk.md)。当前由网页版 Lite 先行实现，仅提供浏览器仿真后端；实机端尚未完整实现这些接口与控制能力，不是已经统一发布的跨端 SDK。
+[Lite Python SDK 与 Notebook 开发规范](notebook-sdk.md)规定了 OS 同名接口及浏览器异步边界。仿真专用代码放在 `metalbrew_playground`，OS SDK 对齐代码放在 `metalbrew_sdk`。
 
 ## 目录与职责
 
@@ -15,9 +15,9 @@ SDK 分层、接口、状态语义和未来实机衔接见 [Lite Notebook SDK �
 - `src/notebook/environment.js`：声明物理模型、索引和 Python 包依赖，以配置和资源 URL 判断环境是否一致。
 - `src/notebook/runtime.js`：管理解释器 Worker 的连接、暂停、复用与释放，生命周期独立于笔记本界面。
 - `src/engine.js`、`src/qp.js`：基本仿真与应用场景共用的 MuJoCo 和 DAQP 下载、初始化入口。
-- `src/python/metalbrew/`：机器人基础 SDK 与独立高级工具；`src/python/metalbrew_playground/`：环境、Notebook 与场景模块命名空间。两个 `.pyi` 文件分别描述机器人和 Playground 桥接。
+- `src/python/metalbrew_sdk/`：与 OS 对齐的机器人接口及浏览器适配；`src/python/metalbrew_playground/`：环境、Notebook 与场景模块命名空间。两个 `.pyi` 文件分别描述机器人和 Playground 桥接。
 - `src/notebook/worker.js`：Python 命名空间、MuJoCo 物理时钟、执行器与扰动通道；不内置各实验的控制器。
-- `public/notebook/`：七自由度右臂、完整双臂与 Semi-LV1 动力学模型及索引。位置项目使用 `public/scenes/` 中的现有应用场景物理资源，不复制另一套模型；视觉网格按公共模型身份复用。
+- `public/notebook/`：七自由度右臂、完整双臂、Semi-LV1 及 Semi-LV1 Lift 动力学模型及索引。位置项目使用 `public/scenes/` 中的现有应用场景物理资源，不复制另一套模型；视觉网格按公共模型身份复用。
 - `public/python/`：按锁定版本准备的解释器、标准库、NumPy、SciPy、Matplotlib、Pillow 及其依赖，作为生成与发布输入，随独立仓库提交。
 
 ## 资源准备
@@ -60,9 +60,9 @@ Vite 启动和构建时，`resources/compression.mjs` 自动生成 `public/encod
 
 ## 执行与输入
 
-`create_backend("sim", control_hz=100)` 创建控制接口。`read()` 返回同一时刻的关节状态；`control_mit(kp, kd, position, velocity, feedforward)` 下发 MIT 形式的电机控制参数。位置、速度、力矩控制都经过真实动力学与执行器限幅。
+动力学 Notebook 通过 `Runtime.prepare()` 配置控制，以 `async with runtime.session(control)` 管理使能，`await runtime.run(control, step, duration=...)` 执行逐周期同步回调。回调从 `state.read()` 读取反馈、写入 `state.command` 或 `state.target`。应用场景的位置循环采用 `Simulation.session()`。
 
-Python 使用 `await robot.start()` 使能控制、`await robot.next_cycle()` 等待反馈周期。控制周期以仿真时间计，MuJoCo 以模型步长推进；浏览器负载较高时允许仿真减速，不跳过物理步骤。物理时钟独立于单元格运行，未使能、停止、执行结束或报错时撤去控制力矩，重力与被动阻尼继续生效。单个 Worker 承载解释器和物理计算，长时间不让出执行权的同步 Python 会暂时阻塞该 Worker；停止超时后销毁并重建 Worker，保留用户代码。
+仿真时钟使用固定模型步长；负载较高时允许仿真减速。停止时撤去动力学控制指令，重力和被动阻尼继续生效。Python 与物理计算在同一 Worker 内推进；停止超时会重建 Worker 并保留用户代码。
 
 3D 手柄只改变 `Handles.target_pose()`。IK、阻抗等代码读取该输入后自行决定控制行为。鼠标拖拽通过屏幕平面上的弹性位移产生外力，作用在选中的右臂连杆上，松手撤销；物理步内以抓取点速度计算阻尼并限制外力，辅助球与连丝不参与地面反射。Notebook 物理模型启用同臂、双臂及底座自碰撞，并排除明确的装配连接面重叠。
 
@@ -70,7 +70,7 @@ Python 使用 `await robot.start()` 使能控制、`await robot.next_cycle()` �
 
 ## 内容与编辑
 
-正文与代码交替组织，界面说明首次出现时介绍；后续例程按自身控制逻辑解释用途、SDK、公式和参数实验。代码可任意编辑，修改只保留在当前笔记本实例中，刷新或重新进入例程后恢复原始内容，不写入本地存储；不允许增删单元格或编辑正文。从头运行只重建 Python 命名空间，保留机器人的实际姿态和速度；例程通过 `await robot.motion.move_to(home)` 由动力学平滑回到工作姿态。“重置笔记本”恢复原始代码、变量、输出和控件，保留物理状态；“重置场景”停止控制并恢复机器人与物体，保留代码和变量，雕刻保留所选曲面。下载得到含修改代码、执行次数、文本和图像输出的 `.ipynb`。
+正文与代码交替组织，界面说明首次出现时介绍；后续例程按自身控制逻辑解释用途、SDK、公式和参数实验。代码可任意编辑，修改只保留在当前笔记本实例中，刷新或重新进入例程后恢复原始内容，不写入本地存储；不允许增删单元格或编辑正文。从头运行只重建 Python 命名空间，保留机器人的实际姿态和速度；例程通过 `await move_joints(runtime, control, home)` 由动力学平滑回到工作姿态。“重置笔记本”恢复原始代码、变量、输出和控件，保留物理状态；“重置场景”停止控制并恢复机器人与物体，保留代码和变量，雕刻保留所选曲面。下载得到含修改代码、执行次数、文本和图像输出的 `.ipynb`。
 
 整个右侧栏统一滚动，Notebook 标题栏吸附在顶部；长输出区域最大高度为 600px，可完整展示常规 Matplotlib 图表，可独立滚动。动力学例程通过 `metadata.metalbrew.force` 设置拖拽力度范围与默认值，滑条在默认值附近吸附。笛卡尔阻抗与导纳以 1 kHz 更新控制反馈，其余例程默认 100 Hz。
 

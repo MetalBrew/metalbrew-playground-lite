@@ -1,5 +1,5 @@
 import numpy as np
-from metalbrew import Pose
+from metalbrew_playground.geometry import Pose
 
 
 def tool_pose(point, sample, mount):

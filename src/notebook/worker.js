@@ -2,6 +2,8 @@ import { initMujoco, simulationConfiguration } from '../engine.js';
 import { Downloads, manifest } from '../runtime.js';
 import { initQP } from '../qp.js';
 import { createMuJoCoDrag } from '../mujoco-drag.js';
+import { loadCadence, loadLocus } from '../robot-inference.js';
+import { Matrix4, Quaternion } from 'three';
 import { PhysicsClock } from '../physics-clock.js';
 const pythonSources = import.meta.glob('../python/**/*.py', { query: '?raw', import: 'default', eager: true });
 import { notebookResources } from './environment.js';
@@ -16,6 +18,38 @@ let active = false, cycleWait = null, executionTask, environment;
 let application, queryModel, baseCOM, callbacks = new Map(), callbackSerial = 0;
 let commands, externalJoint, externalWrench, drag, target, interrupt;
 const toArray = (value) => Array.isArray(value) ? value : Array.from(value.toJs());
+let locusTask, cadenceTask, liftTarget = null, revision = 0, paced = false, deadline, positionMode = false;
+let owner = null, ownerSerial = 0;
+function vector(value, size) {
+  const values = toArray(value);
+  if (values.length !== size || !values.every(Number.isFinite)) throw new Error('无效的关节向量');
+  return values;
+}
+function current(result, requested) {
+  if (requested !== revision) throw new Error('仿真控制已结束');
+  return result;
+}
+function cadence() {
+  return cadenceTask ??= loadCadence(downloads, meta.robot).catch((error) => { cadenceTask = null; throw error; });
+}
+function deviceSide(side) {
+  if (!application || !meta.hand_q?.[side]?.length) throw new Error('当前模型未配置此末端执行器');
+  return meta.hand_q[side];
+}
+function setHand(side, values) {
+  vector(values, deviceSide(side).length).forEach((value, i) => {
+    const [lower, upper] = meta.hand_limits[side][i];
+    application.runtime.hands[side][i] = Math.max(lower, Math.min(upper, value));
+  });
+}
+function poseMatrix(pose) {
+  const rotation = new Matrix4().makeRotationFromQuaternion(new Quaternion(pose[4], pose[5], pose[6], pose[3])).elements;
+  return [0, 1, 2].map((i) => [rotation[i], rotation[i + 4], rotation[i + 8], pose[i]]);
+}
+function poseVector(matrix) {
+  const { w, x, y, z } = new Quaternion().setFromRotationMatrix(new Matrix4().set(...matrix.flat(), 0, 0, 0, 1));
+  return [matrix[0][3], matrix[1][3], matrix[2][3], w, x, y, z];
+}
 const send = (type, value = {}) => self.postMessage({ ...value, type, id: token });
 const progress = (step, status) => send('progress', { step, status });
 function forward(q) {
@@ -51,13 +85,25 @@ function disturbance() {
   drag.apply(buffers.force);
   return output;
 }
-function clearControl() {
+function clearControl({ devices = true } = {}) {
   running = false;
+  revision++;
+  deadline = undefined;
+  cycleWait?.resolve(); cycleWait = null;
+  if (devices) {
+    liftTarget = null;
+    for (const [request, task] of callbacks) {
+      clearTimeout(task.timer); task.reject(new Error('相机读取已结束')); callbacks.delete(request);
+    }
+  }
   if (!data) return;
   data.ctrl.fill(0);
   data.qfrc_applied.fill(0);
   externalJoint.fill(0);
-  if (application) meta.qadr.forEach((q, i) => { application.runtime.target[i] = data.qpos[q]; });
+  if (application) {
+    meta.qadr.forEach((q, i) => { application.runtime.target[i] = data.qpos[q]; });
+    if (devices) meta.hand_q.forEach((joints, side) => joints.forEach((q, i) => { application.runtime.hands[side][i] = data.qpos[q]; }));
+  }
   externalWrench = null; drag.set(null);
   application?.runtime.extension.stop?.(application.runtime);
 }
@@ -73,10 +119,13 @@ function reset() {
 function stepPhysics() {
   for (let i = 0; !application && i < meta.home.length; i++) {
     const [kp, kd, position, velocity, feedforward] = commands;
-    const torque = running ? kp[i] * (position[i] - data.qpos[meta.qadr[i]]) + kd[i] * (velocity[i] - data.qvel[meta.dofs[i]]) + feedforward[i] : 0;
+    const torque = running ? kp[i] * (position[i] - data.qpos[meta.qadr[i]]) + kd[i] * (velocity[i] - data.qvel[meta.dofs[i]]) + (positionMode ? 0 : feedforward[i]) : 0;
     data.ctrl[meta.actuators[i]] = Math.max(meta.torque_limits[i][0], Math.min(meta.torque_limits[i][1], torque));
   }
-  data.qfrc_applied.set(disturbance());
+  if (meta.lift) data.ctrl[meta.lift.actuator] = liftTarget ?? meta.lift.home;
+  const applied = disturbance();
+  if (running && positionMode && !application) meta.dofs.forEach((dof, i) => { applied[dof] += commands[4][i]; });
+  data.qfrc_applied.set(applied);
   if (application) application.step(); else mj.mj_step(model, data);
 }
 function afterSteps() {
@@ -87,40 +136,114 @@ function afterSteps() {
 }
 const clock = new PhysicsClock({
   timestep: () => meta.dt,
-  interval: () => running ? Math.min(.01, period) : .01,
+  interval: () => running ? Math.min(.01, period, cycleWait ? Math.max(meta.dt, cycleWait.time - data.time) : period) : .01,
+  canStep: () => !running || !paced || cycleWait !== null,
   step: stepPhysics,
   afterSteps,
   error(error) {
-    active = false; clearControl();
+    active = false;
     cycleWait?.reject(error); cycleWait = null;
+    clearControl();
     send('error', { message: error.message });
   },
 });
 function activate() { if (!data) return; if (!active) { active = true; clock.start(); } }
 function suspend() {
   active = false; clock.stop();
-  stopRequested = true; clearControl(); cycleWait?.resolve(); cycleWait = null;
+  stopRequested = true; clearControl();
 }
 const bridge = {
   get generation() { return generation; },
   get meta() { return meta; },
-  get capabilities() { return meta.mode === 'python' ? [] : application ? ['joint_position', 'pose_ik', 'camera', 'gripper'] : ['mit', 'velocity_ik', 'model']; },
+  get capabilities() {
+    if (meta.mode === 'python') return [];
+    const base = application ? ['joint_position', 'pose_ik'] : ['mit', 'velocity_ik'];
+    if (Object.keys(meta.cameras).length) base.push('camera');
+    if (meta.end_effector) base.push(meta.end_effector);
+    if (meta.lift) base.push('lift');
+    if (meta.cadence) base.push('cadence');
+    return [...base, 'model', 'wrist_ik'];
+  },
   get running() { return running && !stopRequested; },
-  start(dt) {
+  start(dt, positionControl, pace) {
+    if (owner !== null) throw new Error('仿真已有控制会话');
+    if (application && !positionControl) throw new Error('此项目只提供位置控制');
     if (stopRequested) throw new Error('执行已停止');
     period = dt;
+    paced = pace;
+    positionMode = positionControl;
+    deadline = data.time;
     running = true;
     commands.forEach((row) => row.fill(0));
+    owner = ++ownerSerial;
+    return owner;
   },
-  stop() { clearControl(); snapshot(); },
+  stop(session, release) {
+    if (session !== owner) throw new Error('仿真控制会话已过期');
+    clearControl({ devices: false }); snapshot();
+    if (release) owner = null;
+  },
   read() {
-    return { time: data.time, qpos: meta.qadr.map((q) => data.qpos[q]), qvel: meta.dofs.map((v) => data.qvel[v]), torque: application ? null : meta.dofs.map((v, i) => data.actuator_force[meta.actuators[i]]) };
+    return { time: data.time, qpos: Array.from(data.qpos), qvel: Array.from(data.qvel), torque: application ? null : meta.dofs.map((dof, i) => data.qfrc_actuator[dof] + (running && positionMode ? commands[4][i] : 0)) };
   },
   position(q) {
-    if (!application) throw new Error('此项目使用动力学控制，请使用 control_mit');
-    const values = toArray(q);
-    if (values.length !== meta.home.length || !values.every(Number.isFinite)) throw new Error('无效关节目标');
+    if (!running || !application) throw new Error('需要有效的位置控制会话');
+    const values = vector(q, meta.home.length);
     values.forEach((q, i) => { application.runtime.target[i] = Math.max(meta.lower[i], Math.min(meta.upper[i], q)); });
+  },
+  positionCommand(q, torque) {
+    const values = vector(q, meta.home.length);
+    if (application) {
+      if (toArray(torque).some((value) => value !== 0)) throw new Error('约束位置控制没有前馈力矩通道');
+      this.position(values); return;
+    }
+    const bounded = values.map((value, i) => Math.max(meta.lower[i], Math.min(meta.upper[i], value)));
+    this.control(meta.position_gains.map((g) => g[0]), meta.position_gains.map((g) => g[1]), bounded, bounded.map(() => 0), torque);
+  },
+  bias(qpos, qvel, mode, command) {
+    query.qpos.set(qpos == null ? data.qpos : vector(qpos, queryModel.nq));
+    if (mode === 'q') query.qvel.fill(0);
+    else query.qvel.set(qvel == null ? data.qvel : vector(qvel, queryModel.nv));
+    if (command != null) {
+      const rows = toArray(command);
+      meta.qadr.forEach((address, i) => { query.qpos[address] = rows[2][i]; });
+      if (mode === 'qd') meta.dofs.forEach((address, i) => { query.qvel[address] = rows[3][i]; });
+    }
+    mj.mj_forward(queryModel, query);
+    return Array.from(query.qfrc_bias);
+  },
+  async wristIK(json) {
+    const { targets, previous, height, previousHeight } = JSON.parse(json);
+    const requested = revision;
+    locusTask ??= loadLocus(mj, downloads, meta.robot).catch((error) => { locusTask = null; throw error; });
+    const { solver, home, meta: reference } = current(await locusTask, requested);
+    const q = reference.initial.slice();
+    let delta = 0;
+    if (height != null && (reference.lift_q == null || !Number.isFinite(height) || height < reference.lift_range[0] || height > reference.lift_range[1])) {
+      throw new Error('升降目标超出当前机器人的行程');
+    }
+    if (reference.lift_q != null) {
+      const oldHeight = previousHeight ?? reference.initial[reference.lift_q];
+      q[reference.lift_q] = height ?? oldHeight;
+      delta = q[reference.lift_q] - oldHeight;
+    }
+    const poses = targets.map((pose, side) => {
+      const last = previous[side] ?? poseVector(home[side]);
+      if (pose == null) return [last[0], last[1], last[2] + delta, ...last.slice(3)];
+      return pose.length === 3 ? [...pose, ...last.slice(3)] : pose;
+    });
+    const joints = current(await solver.solve(poses.map(poseMatrix), q), requested);
+    return {
+      targets: poses,
+      lift: reference.lift_q == null ? null : q[reference.lift_q],
+      angles: Object.fromEntries(reference.network_names.map((name, i) => [name, joints[reference.network_joints[i]]])),
+    };
+  },
+  async cadenceMetadata() { return (await cadence()).meta; },
+  async cadence(history) {
+    const requested = revision;
+    const model = current(await cadence(), requested);
+    return current(await model.solve(vector(history, 2 * model.meta.history * model.meta.joint_names.length)), requested);
   },
   async solve(site, pose, q, backend, precision = false) {
     if (!application) throw new Error('双逆运动学求解器位置接口仅用于位置控制项目');
@@ -134,29 +257,43 @@ const bridge = {
     else { const value = targetForSite(query, meta, site, values); targets[value.side] = value.matrix; }
     return await application.solve(targets, seed, backend, { precision });
   },
-  gripper(side, value) { if (!application) throw new Error('当前模型未配置夹爪'); application.runtime.hands[side].fill(Math.max(0, Math.min(.9, value))); },
+  hand(side, values) { setHand(side, toArray(values).map((value) => meta.grippers ? value * .9 / 1.05 : value)); },
+  deviceState(side) {
+    const joints = deviceSide(side);
+    return [joints.map((q) => data.qpos[q] * (meta.grippers ? 1.05 / .9 : 1)), meta.hand_a[side].map((id) => data.actuator_force[id])];
+  },
+  liftHeight() {
+    if (!meta.lift) throw new Error('当前模型未配置升降柱');
+    return data.qpos[meta.lift.qadr];
+  },
+  lift(height) {
+    if (!meta.lift) throw new Error('当前模型未配置升降柱');
+    if (height != null && (!Number.isFinite(height) || height < meta.lift.range[0] || height > meta.lift.range[1])) throw new Error('升降目标超出行程');
+    liftTarget = height ?? this.liftHeight();
+  },
   com() { return Array.from(baseCOM); },
   gravityModel(q, com) {
     queryModel.body_ipos.set(toArray(com));
     try { forward(toArray(q)); return meta.dofs.map((v) => query.qfrc_bias[v]); }
     finally { queryModel.body_ipos.set(baseCOM); }
   },
-  camera(name) {
+  camera(name, depth) {
     if (callbacks.size) throw new Error('相机已有待处理请求');
     const camera = meta.cameras?.[name]; if (!camera) throw new Error(`模型中不存在相机 ${name}`);
     snapshot(); mj.mj_camlight(model, data);
     const request = ++callbackSerial;
-    send('camera', { request, camera: { ...camera, name, time: data.time, position: Array.from(data.cam_xpos.slice(camera.id * 3, camera.id * 3 + 3)), rotation: Array.from(data.cam_xmat.slice(camera.id * 9, camera.id * 9 + 9)) } });
+    send('camera', { request, camera: { ...camera, name, depth, time: data.time, position: Array.from(data.cam_xpos.slice(camera.id * 3, camera.id * 3 + 3)), rotation: Array.from(data.cam_xmat.slice(camera.id * 9, camera.id * 9 + 9)) } });
     return new Promise((resolve, reject) => { const timer = setTimeout(() => { callbacks.delete(request); reject(new Error('虚拟相机读取超时')); }, 5000); callbacks.set(request, { resolve, reject, timer }); });
   },
   control(kp, kd, position, velocity, feedforward) {
-    if (application) throw new Error('位置控制项目不接受力矩控制指令');
-    commands = [kp, kd, position, velocity, feedforward].map(toArray);
-    if (commands.some((row) => row.length !== meta.home.length || row.some((v) => !Number.isFinite(v)))) throw new Error('无效的控制指令');
+    if (!running || application) throw new Error('需要有效的动力学控制会话');
+    commands = [kp, kd, position, velocity, feedforward].map((row) => vector(row, meta.home.length));
   },
   async cycle() {
     if (stopRequested || !running) throw new Error('执行已停止');
-    await new Promise((resolve, reject) => { cycleWait = { resolve, reject, time: data.time + period }; });
+    if (cycleWait) throw new Error('仿真已有控制循环');
+    deadline = paced ? deadline + period : data.time + period;
+    await new Promise((resolve, reject) => { cycleWait = { resolve, reject, time: deadline }; });
     if (stopRequested) throw new Error('执行已停止');
   },
   gravity(q) { forward(toArray(q)); return meta.dofs.map((v) => query.qfrc_bias[v]); },
@@ -177,6 +314,10 @@ const bridge = {
 const playgroundBridge = {
   get generation() { return generation; },
   reset,
+  gripper(side, value) {
+    if (!meta.grippers) throw new Error('当前模型未配置夹爪');
+    setHand(side, [value]);
+  },
   contacts() {
     const result = [], contacts = data.contact, force = new mj.DoubleBuffer(6);
     try {
@@ -185,7 +326,7 @@ const playgroundBridge = {
     return result;
   },
   target(site) {
-    if (site !== 'right_hand_site' && site !== 'right_wrist') throw new Error('当前手柄仅提供右手目标');
+    if (meta.sites[site] !== defaultTargetSite(meta)) throw new Error('当前手柄仅提供默认末端站点');
     return target;
   },
   externalTorque() { const force = disturbance(); return meta.dofs.map((v) => force[v]); },
@@ -241,7 +382,10 @@ async function initialize(message) {
     mj.FS.unlink('/notebook.mjb'); vfs.delete();
     query = new mj.MjData(queryModel); baseCOM = queryModel.body_ipos.slice();
     const n = meta.home.length;
-    meta.mode = environment.mode; meta.robot = environment.robot;
+    meta.mode = environment.mode;
+    meta.robot = environment.robot;
+    meta.nv = model.nv;
+    meta.nq = model.nq;
     meta.simulation = simulationConfiguration(model, meta);
     if (application) { meta.sites.left_wrist = -1; meta.sites.right_wrist = -2; }
     meta.qadr ??= Array.from({ length: n }, (_, i) => i); meta.dofs ??= meta.qadr;
@@ -362,7 +506,7 @@ async function execute(message) {
     send('cell', { cell, state: stopRequested ? 'stopped' : 'error' });
   } finally {
     executing = false;
-    clearControl(); snapshot();
+    clearControl(); owner = null; snapshot();
     send('finished', { success, stopped: stopRequested });
   }
 }
@@ -377,7 +521,7 @@ self.onmessage = async ({ data: message }) => {
       return;
     }
     if (message.type === 'reset-scene') {
-      stopRequested = true; clearControl(); cycleWait?.resolve(); cycleWait = null;
+      stopRequested = true; clearControl();
       await executionTask;
       await cancelTasks();
       if (data) reset();
@@ -390,7 +534,7 @@ self.onmessage = async ({ data: message }) => {
     }
     if (message.type === 'activate') activate();
     else if (message.type === 'suspend') suspend();
-    else if (message.type === 'stop') { stopRequested = true; clearControl(); cycleWait?.resolve(); cycleWait = null; if (!executing) send('finished', { stopped: true }); }
+    else if (message.type === 'stop') { stopRequested = true; clearControl(); if (!executing) send('finished', { stopped: true }); }
     else if (message.type === 'target') target = message.pose;
     else if (message.type === 'drag') drag?.set(message.value);
     else if (message.type === 'reset' && !executing) { clearControl(); await cancelTasks(); globals.destroy(); globals = py.toPy({ __name__: '__main__' }); await py.runPythonAsync('playground_notebook.clear()', { globals: py.globals }); send('reset'); }
@@ -409,7 +553,7 @@ async function widgetEvent(message) {
   try { await py.runPythonAsync('from metalbrew_playground import notebook as playground_notebook\nawait playground_notebook.dispatch(event)', { globals: args }); send('cell', { cell, state: 'done' }); }
   catch (error) { success = false; if (!stopRequested) send('output', { cell, name: 'stderr', text: error.message }); send('cell', { cell, state: stopRequested ? 'stopped' : 'error' }); }
   finally {
-    args.destroy(); executing = widgetRunning = false; clearControl();
+    args.destroy(); executing = widgetRunning = false; clearControl(); owner = null;
     const next = queuedRun; queuedRun = null;
     if (next && success && !stopRequested) await execute(next);
     else send('finished', { success, stopped: stopRequested });

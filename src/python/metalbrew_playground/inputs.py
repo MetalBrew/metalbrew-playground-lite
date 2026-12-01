@@ -1,7 +1,13 @@
+from typing import Protocol
+
 import numpy as np
-from metalbrew import Pose
 
 from ._session import Session
+from .geometry import Pose
+
+
+class PoseInput(Protocol):
+    def target_pose(self, site: str = "right_hand_site") -> Pose: ...
 
 
 class Handles(Session):

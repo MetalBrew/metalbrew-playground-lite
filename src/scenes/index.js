@@ -1,4 +1,4 @@
-import { notebookEnvironment, dualArmEnvironment, applicationEnvironment, pythonEnvironment } from '../notebook/environment.js';
+import { notebookEnvironment, dualArmEnvironment, liftEnvironment, applicationEnvironment, pythonEnvironment } from '../notebook/environment.js';
 
 const scientific = ['numpy', 'scipy', 'matplotlib'];
 const plotting = ['numpy', 'matplotlib'];
@@ -19,8 +19,8 @@ export const scenarios = [
 export const catalog = [
   { letter: 'A', title: '应用场景', summary: '应用场景展示了机器人能做什么，部分例程允许你使用各种趁手的方式遥操。或许能带给你一些灵感。', items: scenarios },
   { letter: 'B', title: '基本仿真', summary: '从读取关节状态开始，用 Python 逐步探索机器人控制。', galleryCamera: 'simulation', items: [
-    { id: 'B01_joint_position_read', title: '读取关节位置', summary: '用 SDK 读取机器人各关节的位置。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B02_joint_position_control', title: '关节位置控制', summary: '为关节设定目标位置，观察跟踪过程。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
+    { id: 'B01_joint_position_read', title: '读取关节位置', summary: '用 SDK 读取机器人各关节的位置。', preview: 'shared_dual_arm', notebook: dualArmEnvironment },
+    { id: 'B02_joint_position_control', title: '关节位置控制', summary: '为关节设定目标位置，观察跟踪过程。', preview: 'shared_dual_arm', notebook: dualArmEnvironment },
     { id: 'B03_joint_velocity_control', title: '关节速度控制', summary: '设定关节速度并比较响应。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
     { id: 'B04_joint_torque_control', title: '关节力矩控制', summary: '施加关节力矩，观察机器人的动力学响应。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
     { id: 'B05_joint_feedback', title: '位置、速度与力矩观测', summary: '同时读取并对照位置、速度和力矩。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
@@ -42,7 +42,7 @@ export const catalog = [
   ] },
   { letter: 'D', title: '运动性能分析', summary: '测量机器人的运动范围、响应与末端精度。', items: [
     { id: 'D01_vibration', title: '定频振动分析', summary: '施加固定频率的激励并观察机器人振动。', preview: 'shared_dual_arm', notebook: { ...dualArmEnvironment, packages: plotting } },
-    ...[['D02_ik_analysis', '神经逆运动学频率与误差分析', '测量神经逆运动学的求解频率与误差。'], ['D03_workspace', '三维工作空间估算', '采样空间位姿，估计机械臂的可达范围。'], ['D04_joint_range', '关节范围与可操作性分析', '分析各关节的活动范围与操作空间。']].map(([id, title, summary]) => ({ id, title, summary, preview: 'shared_position', notebook: id === 'D03_workspace' ? { ...position, packages: scientific } : position })),
+    ...[['D02_ik_analysis', '神经逆运动学频率与误差分析', '测量神经逆运动学的求解频率与误差。'], ['D03_workspace', '三维工作空间估算', '采样空间位姿，估计机械臂的可达范围。'], ['D04_joint_range', '关节范围与可操作性分析', '分析各关节的活动范围与操作空间。']].map(([id, title, summary]) => ({ id, title, summary, preview: id === 'D04_joint_range' ? 'shared_lift' : 'shared_position', notebook: id === 'D03_workspace' ? { ...position, packages: scientific } : id === 'D04_joint_range' ? { ...liftEnvironment, packages: plotting } : position })),
     { id: 'D05_ruler', title: '末端位移与精度验证', summary: '用标尺验证末端的实际位移和精度。', galleryCamera: 'worktable', preview: 'D05_ruler', notebook: applicationEnvironment('D05_ruler') },
   ] },
   { letter: 'E', title: '系统辨识', summary: '用实验数据估计机器人的摩擦与质量参数。', items: [
