@@ -1,5 +1,6 @@
 import Camera from '@icon-park/svg/es/icons/Camera';
 import { stepIndicator } from '../loading-step.js';
+import { bindCameraMedia } from './camera-media.js';
 import { gestureGlyph } from './graphics.js';
 import './camera-preview.css';
 
@@ -12,10 +13,10 @@ const trackingSteps = [
 export function cameraPreview({ label, retry = false, overlay = false, remote = false }) {
   const placeholder = `${gestureGlyph(Camera, 40)}<strong>需要相机及其权限</strong>`;
   const tracking = overlay || remote;
-  const media = remote ? `${gestureGlyph(Camera, 36)}<strong>${label}</strong>`
-    : `<video autoplay playsinline muted aria-label="${label}"></video>${overlay ? '<canvas aria-hidden="true"></canvas>' : ''}`;
+  const media = remote ? `<div class="gesture-remote-status">${gestureGlyph(Camera, 36)}<strong>${label}</strong></div>`
+    : `<canvas data-camera-fill hidden aria-hidden="true"></canvas><video autoplay playsinline muted aria-label="${label}"></video><canvas data-camera-frame hidden aria-hidden="true"></canvas>`;
   return `<div class="gesture-preview${tracking ? ' gesture-tracking-preview' : ''}${remote ? ' gesture-remote-preview' : ''}" data-state="loading">
-    <div class="gesture-preview-media">${media}</div>
+    <div class="gesture-preview-media">${media}${tracking ? '<canvas data-camera-overlay aria-hidden="true"></canvas>' : ''}</div>
     ${retry ? `<button type="button" class="gesture-preview-placeholder" data-gesture-start>${placeholder}</button>` : `<div class="gesture-preview-placeholder">${placeholder}</div>`}
     <div class="gesture-preview-loading">
       <strong role="progressbar" aria-label="正在准备相机"${tracking ? ' aria-valuenow="0"' : ''}>${tracking ? '0%' : '正在准备相机…'}</strong>
@@ -26,8 +27,7 @@ export function cameraPreview({ label, retry = false, overlay = false, remote = 
 }
 
 export function bindCameraPreview(frame) {
-  const media = frame.querySelector('.gesture-preview-media');
-  const video = media.querySelector('video');
+  const media = bindCameraMedia(frame.querySelector('.gesture-preview-media'));
   const loading = frame.querySelector('.gesture-preview-loading');
   const progress = loading.querySelector('[role=progressbar]');
   const placeholder = frame.querySelector('.gesture-preview-placeholder');
@@ -48,10 +48,11 @@ export function bindCameraPreview(frame) {
   }
 
   return {
-    video,
-    mirror(value) { media.classList.toggle('mirrored', value); },
-    state(value, label = '正在准备相机') {
+    ...media,
+    state(value, label = value === 'missing' ? '需要相机及其权限' : '正在准备相机') {
       frame.dataset.state = value;
+      if (value !== 'live') media.clear();
+      if (value === 'missing') placeholder.querySelector('strong').textContent = label;
       progress.setAttribute('aria-label', label);
       if (!steps.length) progress.textContent = `${label}…`;
       else if (value === 'loading') {

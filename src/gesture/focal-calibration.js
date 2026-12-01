@@ -26,7 +26,7 @@ export function fuseFocalSamples(samples) {
   return { focalLength: Math.exp(mean), inliers: inliers.length };
 }
 
-export function calibrateCamera(video, width, height, onStatus) {
+export function calibrateCamera(width, height, onStatus) {
   const worker = new Worker(new URL('./focal-worker.js', import.meta.url), { type: 'module' });
   const canvas = document.createElement('canvas');
   const scale = Math.min(1, 360 / Math.max(width, height));
@@ -35,11 +35,10 @@ export function calibrateCamera(video, width, height, onStatus) {
   const context = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
   const samples = [];
   const started = performance.now();
-  let attempted = 0, busy = false, lastTime = NaN, stopped = false;
+  let attempted = 0, busy = false, lastSample = -Infinity, stopped = false;
 
   function stop() {
     stopped = true;
-    clearInterval(interval);
     clearTimeout(target);
     clearTimeout(deadline);
     worker.terminate();
@@ -60,11 +59,11 @@ export function calibrateCamera(video, width, height, onStatus) {
     if (performance.now() - started >= targetDuration) settle();
   };
   worker.onerror = (event) => { console.error('相机视场角校准失败', event.message); finish(null); };
-  function sample() {
-    if (busy || document.hidden || video.readyState < 2 || video.videoWidth !== width || video.videoHeight !== height || video.currentTime === lastTime) return;
+  function sample(source, now) {
+    if (busy || stopped || now - lastSample < sampleInterval) return;
     try {
-      lastTime = video.currentTime;
-      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      lastSample = now;
+      context.drawImage(source, 0, 0, canvas.width, canvas.height);
       const frame = context.getImageData(0, 0, canvas.width, canvas.height);
       busy = true;
       attempted++;
@@ -75,9 +74,7 @@ export function calibrateCamera(video, width, height, onStatus) {
       finish(null);
     }
   }
-  const interval = setInterval(sample, sampleInterval);
   const target = setTimeout(settle, targetDuration);
   const deadline = setTimeout(() => finish(fuseFocalSamples(samples)), calibrationTimeout);
-  sample();
-  return stop;
+  return { sample, stop };
 }

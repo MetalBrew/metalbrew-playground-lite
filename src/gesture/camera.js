@@ -12,6 +12,6 @@ export function cameraError(error) {
   if (error.name === 'NotAllowedError') return '摄像头权限被拒绝，请在浏览器中允许访问';
   if (error.name === 'NotFoundError' || error.name === 'OverconstrainedError') return '找不到所选摄像头';
   if (error.name === 'NotReadableError') return '无法读取摄像头，请检查是否被其他应用占用';
-  if (/WebGPU|GPU adapter/i.test(error.message)) return '手势模型需要 WebGPU，请检查电脑浏览器的硬件加速';
+  if (/WebGPU|GPU adapter/i.test(error.message)) return '手势模型需要支持 WebGPU 的浏览器';
   return error.message || '无法启动摄像头';
 }

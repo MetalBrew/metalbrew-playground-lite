@@ -293,14 +293,6 @@ progress{width:100%;accent-color:#00d5a3;height:6px}
 .loading-steps li{height:28px;display:flex;align-items:center;gap:9px;font-size:14px;line-height:20px;font-weight:550;color:var(--loading-idle);transition:color .24s}
 .loading-steps li.active{color:var(--loading-active)}
 .loading-steps li.done{color:var(--ink)}
-.step-indicator{width:17px;height:17px;flex:none;display:grid;place-items:center;opacity:0;transition:opacity .24s}
-.step-indicator>.icon{grid-area:1/1}
-.step-indicator>.icon:last-child{display:none}
-.active .step-indicator,.done .step-indicator{opacity:1}
-.active .step-indicator>.icon:first-child{animation:spin 1s linear infinite}
-.done .step-indicator{color:var(--success)}
-.done .step-indicator>.icon:first-child{display:none}
-.done .step-indicator>.icon:last-child{display:inline-flex}
 .toggle-field{display:flex;align-items:center;flex:1 1 0;min-width:0;gap:5px;position:relative;padding:6px 7px;background:var(--card);color:var(--text);border-radius:15px;font-size:12px;font-weight:650;cursor:pointer;transition:background .22s var(--ease),color .22s var(--ease)}
 .toggle-field>.icon{display:inline-flex;flex:none}
 .toggle-field:has(:checked){background:var(--feature-accent-bg);color:var(--ink)}
@@ -442,8 +434,6 @@ progress{width:100%;accent-color:#00d5a3;height:6px}
 .preparing .grip-controls,.preparing .side-switch,.preparing .handle-mode,.preparing .thumb-control{pointer-events:none;opacity:.5}
 @keyframes panel-enter{from{opacity:0;transform:translateY(12px)}
 to{opacity:1;transform:none}
-}
-@keyframes spin{to{transform:rotate(360deg)}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
