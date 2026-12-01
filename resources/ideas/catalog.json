@@ -1376,6 +1376,51 @@
     }
   },
   {
+    "id": "A06_tangram",
+    "title": "五形拼板",
+    "description": "抓取不同形状的拼块，将它们放到对应轮廓。",
+    "category": "现有 Playground",
+    "origin": "现有 Playground",
+    "image": "/ideas/media/existing-A06_tangram.webp",
+    "imageKind": "screenshot",
+    "videos": [],
+    "sources": [
+      {
+        "label": "打开现有 Playground",
+        "url": "/?scene=A06_tangram"
+      }
+    ],
+    "status": "implemented",
+    "playgroundUrl": "/?scene=A06_tangram",
+    "createdAt": "2026-11-20T00:00:00.000Z",
+    "details": {
+      "scenario": "圆形、三角形、正方形、长方形和椭圆拼板散落在木质托盘两侧。用双夹爪逐块抓起、旋转或翻面，再放回对应轮廓的槽位。",
+      "implementation": [
+        "MuJoCo 计算拼板、夹爪与托盘接触，浏览器内逆运动学控制机器人。",
+        "同步展示双腕相机与五种形状放置状态，网页支持切换已生成布局。"
+      ],
+      "assets": [
+        "五种几何拼板、木质带槽托盘、双夹爪、双腕相机。"
+      ],
+      "logic": [
+        "圆形可先练习，其他形状需要对齐方向和正反。",
+        "放置状态结合入槽位置、槽底贴合与静止情况确认。"
+      ],
+      "steps": [
+        "选择一块拼板",
+        "抓取并抬高",
+        "确认正反与朝向",
+        "在槽位上方对齐",
+        "下降并等待稳定"
+      ],
+      "success": "五种拼板分别进入对应槽位并稳定放置。",
+      "reference": {
+        "summary": "根据当前 Playground 场景介绍与实现整理。",
+        "embodiment": "本站现有可体验场景"
+      }
+    }
+  },
+  {
     "id": "C01_infi_tangram",
     "title": "无限五形拼板",
     "description": "用头部双目相机识别五块拼板，循环取出并归位。",

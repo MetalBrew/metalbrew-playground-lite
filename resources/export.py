@@ -38,6 +38,7 @@ from playground_lite.scenarios.application_scenarios.plug_insertion.scene import
 from playground_lite.scenarios.application_scenarios.popcorn_scooping.scene import (
     PopcornScene,
 )
+from playground_lite.scenarios.application_scenarios.printing.scene import PrintingScene
 from playground_lite.scenarios.application_scenarios.roboapi.scene import (
     roboapi_scene,
 )
@@ -807,7 +808,7 @@ def export_runtime(scene, name):
                 "tabletop": {"pos": tabletop.pos, "size": tabletop.size},
             },
         )
-    if name == "C01_infi_tangram":
+    if isinstance(scene, TangramScene):
         meta.update(
             board=scene.board,
             board_mocap=scene.board_mocap,
@@ -820,6 +821,11 @@ def export_runtime(scene, name):
             plate_geoms=sorted(scene.plate_geoms),
             body_geoms=model.geom_bodyid,
         )
+        if not scene.sampler.assembled:
+            meta["layouts"] = [
+                {"board": layout.board, "pieces": layout.pieces, "index": layout.index}
+                for layout in (scene.sampler.sample() for _ in range(20))
+            ]
     if name == "A08_plug_insertion":
         meta["plug_insertion"] = scene.insertion_metadata()
     if name == "A09_thermos_filling":
@@ -828,6 +834,8 @@ def export_runtime(scene, name):
         meta["supermarket"] = scene.supermarket_metadata()
     if name == "A11_coffee":
         meta["coffee"] = scene.coffee_metadata()
+    if name == "A12_printing":
+        meta["printing"] = scene.printing_metadata()
     if name == "A07_shipping_label":
         meta["shipping"] = scene.shipping_metadata()
     if name == "A05_engraving":
@@ -881,6 +889,11 @@ def export_runtime(scene, name):
         result["camera"] = {
             "position": [-0.37, 1.64, 0.76],
             "target": [0.46, 0.92, -0.035],
+        }
+    if name == "A12_printing":
+        result["camera"] = {
+            "position": [-0.52, 1.78, 0.83],
+            "target": [0.44, 1.035, 0.015],
         }
     return result
 
@@ -1004,12 +1017,14 @@ def main():
         "A03_parcel": lambda: parcel.ParcelScene(seed=7),
         "A04_popcorn": lambda: PopcornScene(seed=7, base_x=-0.14),
         "A05_engraving": EngravingScene,
-        "C01_infi_tangram": lambda: TangramScene(assembled=True, tagged=True),
+        "A06_tangram": lambda: TangramScene(seed=7),
         "A07_shipping_label": ShippingLabelScene,
         "A08_plug_insertion": PlugInsertionScene,
         "A09_thermos_filling": ThermosFillingScene,
         "A10_supermarket": SupermarketScene,
         "A11_coffee": CoffeeScene,
+        "A12_printing": PrintingScene,
+        "C01_infi_tangram": lambda: TangramScene(assembled=True, tagged=True),
     }
     previews = {
         "shared_dual_arm": dual_arm_lv1.MODEL_XML,

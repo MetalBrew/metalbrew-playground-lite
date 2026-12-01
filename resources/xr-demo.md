@@ -35,7 +35,7 @@ npm run integrate:demo -- /录制文件的绝对路径/演示.mbxr --scene A03_p
 
 需要裁掉开头和结尾时，追加 `--trim-start 2 --trim-end 2`，单位为秒。裁剪边界按播放器相同的规则插值，保留片段的播放时间从 0 开始。
 
-支持 `A01_basic`、`A03_parcel`、`A04_popcorn`、`A05_engraving`、`A07_shipping_label`、`A09_thermos_filling`、`A10_supermarket`、`A11_coffee`，其中 `A01_basic` 同时支持夹爪和灵巧手。工具校验录制的模型版本、物体/关节/形变结构、时间轴及追踪数据；状态数值保存六位小数，时间轴保留原精度，再使用 gzip 最高压缩级别生成对应场景下的 `xr-demo.mbxr` 和 `demo.json`。重新启动开发服务器或重新构建后，该场景的两个入口会自动出现；没有数据的场景不显示入口。
+支持 `A01_basic`、`A03_parcel`、`A04_popcorn`、`A05_engraving`、`A06_tangram`、`A07_shipping_label`、`A09_thermos_filling`、`A10_supermarket`、`A11_coffee`、`A12_printing`，其中 `A01_basic` 同时支持夹爪和灵巧手。工具校验录制的模型版本、物体/关节/形变结构、时间轴及追踪数据；状态数值保存六位小数，时间轴保留原精度，再使用 gzip 最高压缩级别生成对应场景下的 `xr-demo.mbxr` 和 `demo.json`。重新启动开发服务器或重新构建后，该场景的两个入口会自动出现；没有数据的场景不显示入口。
 
 模型版本绑定当前场景 `scene.gltf` 的 SHA-256 前 16 位。模型更新后，逐项核对刚体、关节和形变布局，并验证迁移后工具与物体的接触。无法保持演示效果时，用当前模型重新录制。
 

@@ -9,11 +9,13 @@ export const scenarios = [
   { id: 'A03_parcel', title: '快递分拣', summary: '经典机器人项目之快递翻面', limitedTorqueServo: true },
   { id: 'A04_popcorn', title: '爆米花铲取', summary: '走过路过不要错过，爆米花10块钱一斤', galleryCamera: 'worktableOblique', engines: ['MuJoCo', 'Jolt'] },
   { id: 'A05_engraving', title: '曲面文字雕刻', summary: '今天 COSPLAY 铣床', highlight: 4, galleryCamera: 'worktable', teleop: false, preview: 'A05_engraving', notebook: applicationEnvironment('A05_engraving', plotting) },
+  { id: 'A06_tangram', title: '五形拼板', summary: '抓取并摆放五块拼板，让它们各就各位。', galleryCamera: 'worktable' },
   { id: 'A07_shipping_label', title: '制作快递标签', summary: '用双手处理面单、贴标并扫码。', highlight: 3, galleryCamera: 'worktable' },
   { id: 'A08_plug_insertion', title: '插座插接', summary: '对准插座，把插头插到位。', galleryCamera: 'worktable', limitedTorqueServo: true },
   { id: 'A09_thermos_filling', title: '保温瓶灌装', summary: '把水灌入保温瓶，再接通加热。', highlight: 1, galleryCamera: 'worktableSide', limitedTorqueServo: true },
   { id: 'A10_supermarket', title: '超市订单配货', summary: '照单找货、扫码出库，把商品放进购物篮。', galleryCamera: 'worktable', limitedTorqueServo: true },
   { id: 'A11_coffee', title: '自助咖啡机', summary: '取杯、选择饮品，把做好的咖啡稳稳送到托盘。', galleryCamera: 'worktableOperator', limitedTorqueServo: true },
+  { id: 'A12_printing', title: '3D 打印上下料', summary: '掀起磁吸打印板，更换 AMS 料卷，关闭门盖。', galleryCamera: 'worktableFront', limitedTorqueServo: true },
 ];
 export const catalog = [
   { letter: 'A', title: '应用场景', summary: '应用场景展示了机器人能做什么，部分例程允许你使用各种趁手的方式遥操。或许能带给你一些灵感。', items: scenarios },

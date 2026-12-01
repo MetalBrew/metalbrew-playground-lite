@@ -8,6 +8,7 @@ const galleryCameras = {
   worktableOblique: { position: [1.5, 1.84, 1.35], target: [0.4, 0.98, 0], fov: 33 },
   worktableOperator: { position: [-0.38, 1.67, 0.69], target: [0.47, 0.92, -0.02], fov: 39 },
   worktableSide: { position: [0.2, 1.69, 1.17], target: [0.3, 0.95, -0.06], fov: 33 },
+  worktableFront: { position: [-0.58, 1.82, 0.48], target: [0.40, 1.06, -0.015], fov: 39 },
   articulated: { frameArticulation: true, fov: 33 },
   simulation: { fov: 28, fill: 0.72 },
 };

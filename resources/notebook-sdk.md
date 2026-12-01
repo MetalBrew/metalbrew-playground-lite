@@ -160,7 +160,7 @@ Notebook 面向机器人使用者和 SDK 开发者。正文讲清任务意义、
 
 | 分组 | 当前例程 ID |
 | --- | --- |
-| A 应用场景 | A01_basic、A02_visual_servo、A03_parcel、A04_popcorn、A05_engraving、A07_shipping_label、A08_plug_insertion、A09_thermos_filling、A10_supermarket、A11_coffee |
+| A 应用场景 | A01_basic、A02_visual_servo、A03_parcel、A04_popcorn、A05_engraving、A06_tangram、A07_shipping_label、A08_plug_insertion、A09_thermos_filling、A10_supermarket、A11_coffee、A12_printing |
 | B 基本仿真 | B01_joint_position_read、B02_joint_position_control、B03_joint_velocity_control、B04_joint_torque_control、B05_joint_feedback、B06_qp_trajectory、B07_gravity_compensation、B08_joint_impedance、B09_joint_admittance、B10_cartesian_impedance、B11_cartesian_admittance |
 | C Sim2Real | C01_infi_tangram（无限五形拼板） |
 | D 创意工坊 | D01_motion_generation（动作生成）、D02_roboapi、D03_video_imitation（视频模仿） |
