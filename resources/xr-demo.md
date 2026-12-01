@@ -83,7 +83,7 @@ python3 resources/prepare_emoji.py /原始模型的绝对路径/emojis_pack.glb
 
 录制工具保留每帧的 Float32 快照，停止后将缓冲所有权转移给同一轨迹 Worker，在后台完成校验、六位小数序列化和压缩。
 
-场景资源同步使用 `uv run --project ../metalbrew_os_beta --no-sync python resources/native.py resources.export`，默认保留已部署的 ONNX 与配套 IK 模型、元数据。训练结束并准备更新权重时，显式添加 `--weights`，从仓库 `wbc` 同步完整 IK 资源；当前已同步训练完成的权重、IK 模型与元数据。可视网格仅简化无纹理的大网格，不修改碰撞几何。
+场景资源同步使用 `uv run --project ../metalbrew_os_beta --no-sync python resources/native.py resources.export`，默认保留已部署的 ONNX 与配套 IK 模型、元数据。训练结束并准备更新权重时，显式添加 `--weights`，从 OS `wbc` 同步完整 IK 资源及权重摘要。当前 Locus 只输入双腕 `poses`，遥操的腰部偏航在网络外完成。可视网格仅简化无纹理的大网格，不修改碰撞几何。
 
 ## 实时相对映射与模型复用
 

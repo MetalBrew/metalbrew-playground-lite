@@ -2,6 +2,7 @@ import mink
 import mujoco
 import numpy as np
 
+from core.motion_safety import ArmWorkspace
 from wbc.locus.deploy import Locus
 from wbc.robots import semi_lv1
 
@@ -26,16 +27,13 @@ class ArmKinematics:
         self.wrists = [model.body(name).id for name in self.network.frames]
         self.base = model.body("base_link").id
         self.yaw_q = int(model.joint("waist_yaw_joint").qposadr[0])
-        self.waist_q = [
-            int(model.joint(name).qposadr[0])
-            for name in self.network.joint_names
-            if name.startswith("waist_")
-        ]
+        self.yaw_joint = model.joint("waist_yaw_joint").id
+        self.workspace = ArmWorkspace(model, self.wrists)
         self.task_weights = np.tile((1, 1, 1, 0.3, 0.3, 0.3), 2)
         self.quaternion = np.empty(4)
 
-    def reset_history(self, joints):
-        self.network.reset(joints[self.waist_q])
+    def reset_history(self):
+        self.network.reset()
 
     def set_backend(self, backend):
         if backend == "mink" and self.mink is None:
@@ -48,13 +46,26 @@ class ArmKinematics:
             mujoco.mj_kinematics(self.model, self.data)
             return self.data.qpos
         self.data.qpos[:] = joints
+        yaw = joints[self.yaw_q]
+        self.data.qpos[self.yaw_q] = self.model.qpos0[self.yaw_q]
         mujoco.mj_kinematics(self.model, self.data)
-        origin = self.data.xpos[self.base]
-        for pose, target in zip(self.network.poses, targets, strict=True):
-            pose[:3] = target[:3, 3] - origin
+        base = self.data.xpos[self.base]
+        anchor = self.data.xanchor[self.yaw_joint]
+        angle = (self.model.qpos0[self.yaw_q] - yaw) * 0.5
+        inverse_yaw = np.array((np.cos(angle), 0, 0, np.sin(angle)))
+        for side, (pose, target) in enumerate(
+            zip(self.network.poses, targets, strict=True)
+        ):
+            position = np.empty(3)
+            mujoco.mju_rotVecQuat(position, target[:3, 3] - anchor, inverse_yaw)
+            position += anchor
+            self.workspace.project(self.data, side, position)
+            pose[:3] = position - base
             mujoco.mju_mat2Quat(self.quaternion, target[:3, :3].ravel())
-            pose[3:] = self.quaternion
-        angles = self.network.solve(joints[self.yaw_q])
+            mujoco.mju_mulQuat(pose_quat := np.empty(4), inverse_yaw, self.quaternion)
+            pose[3:] = pose_quat
+        angles = self.network.solve()
+        self.data.qpos[self.yaw_q] = yaw
         if not np.isfinite(angles).all():
             raise RuntimeError("Locus 返回无效关节位置")
         indices = self.network_joints

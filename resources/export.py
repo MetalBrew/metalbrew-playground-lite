@@ -17,7 +17,7 @@ from trimesh.visual import TextureVisuals
 from trimesh.visual.material import PBRMaterial
 
 from core.process import ROBOT_ROOT
-from core.robots import dual_arm_lv1, semi_lv1
+from core.robots import dual_arm_lv1, semi_lv1, semi_lv1_lift
 from playground_lite.scenarios.application_scenarios.basic_operation.scene import (
     BasicOperationScene,
 )
@@ -59,6 +59,8 @@ from playground_lite.scenarios.application_scenarios.tangram.scene import Tangra
 from playground_lite.scenarios.application_scenarios.thermos_filling.scene import (
     ThermosFillingScene,
 )
+from wbc.compensation.cadence import CadenceModel
+from wbc.locus.deploy import LocusIK
 from wbc.robots.semi_lv1 import WEIGHTS
 
 from .notebook_scenes import position_scene, visual_servo_scene
@@ -513,8 +515,7 @@ def clean(value):
     return value
 
 
-def save(name, value):
-    target = PHYSICS if name == "locus" else RESULTS
+def save(name, value, *, target=RESULTS):
     (target / f"{name}.json").write_text(
         json.dumps(clean(value), ensure_ascii=False, separators=(",", ":")) + "\n"
     )
@@ -683,6 +684,10 @@ def export_runtime(scene, name):
             gripper = model.body(f"{label}/dm_{label}_gripper_base").id
             for offsets in scene.wrist_offsets.values():
                 offsets[side, :3, 3] = -offsets[side, :3, :3] @ model.body_pos[gripper]
+    controlled = [
+        int(np.flatnonzero(model.jnt_qposadr == address)[0])
+        for address in scene.controlled_q
+    ]
     meta = {
         "name": name,
         "grippers": scene.grippers,
@@ -692,6 +697,11 @@ def export_runtime(scene, name):
             for key in ("qpos", "qvel", "mocap_pos", "mocap_quat")
         },
         "controlled_q": scene.controlled_q,
+        "robotName": semi_lv1.NAME,
+        "gains": [semi_lv1.JOINT_KPKD[model.joint(i).name] for i in controlled],
+        "joint_targets": [
+            semi_lv1.JOINT_TARGET[model.joint(i).name] for i in controlled
+        ],
         "driven_q": scene.driven_q,
         "driven_v": scene.driven_v,
         "arm_speed": scene.arm_speed,
@@ -882,36 +892,109 @@ def export_runtime(scene, name):
     return result
 
 
+def locus_metadata(model, network, workspace, wrists, *, base, yaw):
+    yaw_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, yaw)
+    yaw_joint = model.joint(yaw_id) if yaw_id >= 0 else None
+    return {
+        "home": model.qpos0,
+        "wrists": wrists,
+        "base": base,
+        "yaw_joint": None if yaw_joint is None else yaw_joint.id,
+        "yaw_q": None if yaw_joint is None else int(yaw_joint.qposadr[0]),
+        "shoulders": [joint for joint, _ in workspace.limits],
+        "reach": [radius for _, radius in workspace.limits],
+        "network_names": network.joint_names,
+        "network_joints": [
+            int(model.joint(name).qposadr[0]) for name in network.joint_names
+        ],
+        "model_signature": network.model_signature,
+        "weights_inputs": ["poses"],
+        "mujoco": mujoco.__version__,
+    }
+
+
 def export_locus(ik):
     compact(ik.model, PHYSICS / "locus.mjb")
     copyfile(WEIGHTS, PHYSICS / "locus.onnx")
     save(
         "locus",
         {
+            **locus_metadata(
+                ik.model,
+                ik.network,
+                ik.workspace,
+                ik.wrists,
+                base=ik.base,
+                yaw="waist_yaw_joint",
+            ),
             "xml": str(semi_lv1.SCENE_XML.relative_to(ROBOT_ROOT)),
-            "model_signature": ik.network.model_signature,
-            "weights_inputs": sorted(ik.network.inputs),
             "weights": str(WEIGHTS.relative_to(ROBOT_ROOT)),
             "weights_sha256": sha256(WEIGHTS.read_bytes()).hexdigest(),
-            "mujoco": mujoco.__version__,
             **{
                 key: getattr(ik, key)
-                for key in (
-                    "home",
-                    "lower",
-                    "upper",
-                    "joints",
-                    "dofs",
-                    "wrists",
-                    "base",
-                    "yaw_q",
-                    "waist_q",
-                    "network_joints",
-                    "task_weights",
-                )
+                for key in ("lower", "upper", "joints", "dofs", "task_weights")
             },
         },
+        target=PHYSICS,
     )
+    for name, robot in (
+        ("semi_lv1", semi_lv1),
+        ("dual_arm_lv1", dual_arm_lv1),
+        ("semi_lv1_lift", semi_lv1_lift),
+    ):
+        solver = LocusIK(robot)
+        asset = f"locus-{name}"
+        weights = (
+            WEIGHTS
+            if robot is not dual_arm_lv1
+            else (ROBOT_ROOT / "wbc/locus" / robot.NAME / "locus.onnx")
+        )
+        weight_name = "locus.onnx" if weights == WEIGHTS else f"{asset}.onnx"
+        if weights != WEIGHTS:
+            copyfile(weights, PHYSICS / weight_name)
+        compact(solver.model, PHYSICS / f"{asset}.mjb")
+        lift = solver.model.joint(robot.LIFT_JOINT) if robot is semi_lv1_lift else None
+        save(
+            asset,
+            {
+                **locus_metadata(
+                    solver.model,
+                    solver.network,
+                    solver.workspace,
+                    solver._wrist_bodies,
+                    base=solver._upper_base if lift is not None else None,
+                    yaw="waist_yaw_joint",
+                ),
+                "initial": solver.data.qpos,
+                "lift_q": solver.lift_qadr,
+                "lift_range": None if lift is None else lift.range,
+                "weights": f"physics/{weight_name}",
+                "weights_sha256": sha256(weights.read_bytes()).hexdigest(),
+                "xml": str(robot.SCENE_XML.relative_to(ROBOT_ROOT)),
+            },
+            target=PHYSICS,
+        )
+    for name, robot in (("semi_lv1", semi_lv1), ("dual_arm_lv1", dual_arm_lv1)):
+        comp = CadenceModel(robot)
+        predictor = comp.predictor
+        meta = predictor.session.get_modelmeta().custom_metadata_map
+        asset = f"cadence-{name}"
+        weights = ROBOT_ROOT / "wbc/compensation" / robot.NAME / "cadence.onnx"
+        copyfile(weights, PHYSICS / f"{asset}.onnx")
+        save(
+            asset,
+            {
+                "joint_names": predictor.joint_names,
+                "dt": predictor.dt,
+                "history": json.loads(meta["history"]),
+                "config": json.loads(meta["config"]),
+                "limits": predictor.limits,
+                "damping": comp.m.dof_damping[comp.act_dofs],
+                "frictionloss": comp.m.dof_frictionloss[comp.act_dofs],
+                "weights_sha256": sha256(weights.read_bytes()).hexdigest(),
+            },
+            target=PHYSICS,
+        )
 
 
 def main():
@@ -938,7 +1021,7 @@ def main():
     previews = {
         "shared_dual_arm": dual_arm_lv1.MODEL_XML,
         "shared_semi_lv1": semi_lv1.MODEL_XML,
-        "shared_lift": semi_lv1.CHASSIS_XML,
+        "shared_lift": semi_lv1_lift.MODEL_XML,
     }
     parser = argparse.ArgumentParser()
     parser.add_argument("scene", nargs="?", choices=(*factories, *previews))

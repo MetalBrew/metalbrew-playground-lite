@@ -345,7 +345,7 @@ class BasicOperationScene:
         self.data.qpos[:] = self.home
         self.target[:] = self.home[self.controlled_q]
         self.ik.home[:] = self.target
-        self.ik.reset_history(self.target)
+        self.ik.reset_history()
         self.ik.data.qpos[:] = self.target
         mujoco.mj_kinematics(self.ik.model, self.ik.data)
         for side, body in enumerate(self.ik.wrists):

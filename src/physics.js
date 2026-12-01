@@ -2,7 +2,7 @@ import { wristCameraMounts } from './wrist-camera-mounts.js';
 import { initQP } from './qp.js';
 import { initMujoco, simulationConfiguration } from './engine.js';
 import { PhysicsClock } from './physics-clock.js';
-import * as ort from 'onnxruntime-web/wasm';
+import { loadInference, Locus } from './robot-inference.js';
 import { Matrix as M, pseudoInverse } from 'ml-matrix';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { Downloads, runtimeResources, sceneResources, resourceIdentity } from './runtime.js';
@@ -21,15 +21,7 @@ class Kinematics {
     this.targetRotation=Array(9).fill(0);
     this.identity=Float64Array.from(M.eye(meta.joints.length).to1DArray());
     this.sense = new Int32Array(meta.joints.length);
-    this.poses = new Float32Array(meta.wrists.length * 7);
-    this.yaw = new Float32Array(1);
-    this.previousWaist = new Float32Array(meta.waist_q.length);
-    this.waistOutputs = meta.waist_q.map((q) => meta.network_joints.indexOf(q));
-    this.feeds = {
-      poses: new ort.Tensor('float32', this.poses, [1, meta.wrists.length, 7]),
-      body_yaw: new ort.Tensor('float32', this.yaw, [1, 1]),
-      previous_waist: new ort.Tensor('float32', this.previousWaist, [1, meta.waist_q.length]),
-    };
+    this.locus = new Locus(mj, model, this.data, meta, session);
     this.ptr=[6,36,7,7].map(n=>qp.mod._malloc(n*8));
   }
   setTargetRotation(target) {
@@ -41,31 +33,14 @@ class Kinematics {
     data.qpos.set(joints);
     for (const j of meta.joints) data.qpos[j] = clamp(data.qpos[j], meta.lower[j], meta.upper[j]);
   }
-  async solve(targets, joints, previousWaist, yaw) {
+  async solve(targets, joints, yaw) {
     this.needsRefinement = false;
-    const {model, data, meta, poses} = this;
+    const { meta } = this;
     this.setJoints(joints);
-    mj.mj_kinematics(model, data);
-    const positions = data.xpos, base = meta.base * 3;
-    for (let side = 0; side < meta.wrists.length; side++) {
-      const target = targets[side], offset = side * 7;
-      poses[offset] = target[0][3] - positions[base];
-      poses[offset + 1] = target[1][3] - positions[base + 1];
-      poses[offset + 2] = target[2][3] - positions[base + 2];
-      this.setTargetRotation(target);
-      poses.set(this.quat.GetView(), offset + 3);
-    }
-    this.yaw[0] = Number.isFinite(yaw) ? clamp(yaw, meta.lower[meta.yaw_q], meta.upper[meta.yaw_q]) : data.qpos[meta.yaw_q];
-    meta.waist_q.forEach((q, i) => { this.previousWaist[i] = previousWaist?.[i] ?? data.qpos[q]; });
-    const result = await this.session.run(this.feeds);
-    const angles = result.joint_angles.data;
-    if (!angles.every(Number.isFinite)) throw new Error('Locus 返回无效关节位置');
-    angles.forEach((value, i) => {
-      const q = meta.network_joints[i];
-      data.qpos[q] = clamp(value, meta.lower[q], meta.upper[q]);
-    });
-    this.waistOutputs.forEach((index, i) => { this.previousWaist[i] = angles[index]; });
-    return data.qpos;
+    const targetYaw = Number.isFinite(yaw) ? clamp(yaw, meta.lower[meta.yaw_q], meta.upper[meta.yaw_q]) : undefined;
+    const result = await this.locus.solve(targets, this.data.qpos.slice(), targetYaw);
+    for (const q of meta.network_joints) result[q] = clamp(result[q], meta.lower[q], meta.upper[q]);
+    return result;
   }
   update(){mj.mj_kinematics(this.model,this.data);mj.mj_comPos(this.model,this.data);}
   frameTerms(target,side){
@@ -284,16 +259,8 @@ async function initialize(id, poseIK = true) {
   engineReady ??= initMujoco(downloads).then((engine) => { self.mj = engine; });
   solverReady ??= initQP(downloads).then((solver) => { qp = solver; return solver; });
   if (!poseIK) { await Promise.all([engineReady, solverReady]); return; }
-  const sessionTask = (async () => {
-    const [wasm, weights] = await downloads.load(['ort', 'physics/locus.onnx']);
-    progress('ik', 'active', id);
-    self.ort = ort;
-    ort.env.wasm.numThreads = 1;
-    ort.env.wasm.wasmBinary = wasm.buffer;
-    try { return await ort.InferenceSession.create(weights, { executionProviders: ['wasm'] }); }
-    catch (error) { throw new Error(`Locus 推理引擎初始化失败：${error.message}`, { cause: error }); }
-    finally { ort.env.wasm.wasmBinary = undefined; }
-  })();
+  progress('ik', 'active', id);
+  const sessionTask = loadInference(downloads, 'physics/locus.onnx');
   const modelTask = (async () => {
     await Promise.all([engineReady, downloads.load(['physics/locus.mjb', 'physics/locus.json'])]);
     metadata = { locus: downloads.json('physics/locus.json') };
@@ -386,7 +353,6 @@ function reset(runtime, objectsOnly = false, initial = false) {
     meta.object_q.forEach((index) => { data.qpos[index] = meta.initial.qpos[index]; });
     meta.object_v.forEach((index) => { data.qvel[index] = 0; });
   } else {
-    runtime.locusWaist = undefined;
     runtime.bodyYaw = null;
     mj.mj_resetData(model, data);
     Object.entries(meta.initial).forEach(([key, value]) => data[key].set(value.flat()));
@@ -402,7 +368,6 @@ function reset(runtime, objectsOnly = false, initial = false) {
 }
 
 function resetMotion(runtime) {
-  runtime.locusWaist = undefined;
   runtime.bodyYaw = null;
   runtime.revision++;
   const { model, data, meta } = runtime;
@@ -525,13 +490,9 @@ function solveTargets() {
   current.meta.controlled_q.forEach((j, i) => { current.joints[i] = current.data.qpos[j]; });
   current.dirty = false;
   ikTask = Promise.resolve().then(async () => {
-    const result = requestedBackend === 'DAQP' ? ik.solveDaqp(targets, current.joints, !!current.extension.precisionIK, .15) : await ik.solve(targets, current.joints, current.locusWaist, current.bodyYaw);
+    const result = requestedBackend === 'DAQP' ? ik.solveDaqp(targets, current.joints, !!current.extension.precisionIK, .15) : await ik.solve(targets, current.joints, current.bodyYaw);
     if (id === token && running && revision === current.revision) {
       const refine = ik.needsRefinement && result.some((q, i) => Math.abs(q - current.target[i]) > 1e-5);
-      if (requestedBackend === 'Locus') {
-        current.locusWaist ??= new Float32Array(metadata.locus.waist_q.length);
-        current.locusWaist.set(ik.previousWaist);
-      }
       current.target.set(result); current.dirty ||= refine;
     }
   }).catch((error) => { if (id === token && running) failPhysics(error); }).finally(() => { ikTask = null; });
@@ -672,7 +633,7 @@ export async function handlePhysicsMessage({ data: message }) {
   }
   else if (message.type === 'reset') { reset(current, message.objectsOnly); clock.stop(); startClock(); }
   else if (message.type === 'reset-motion') { resetMotion(current); clock.stop(); startClock(); }
-  else if (message.type === 'backend') { requestedBackend = message.value; current.locusWaist = undefined; current.revision++; current.dirty = true; }
+  else if (message.type === 'backend') { requestedBackend = message.value; current.revision++; current.dirty = true; }
   else if (current.extension.message?.(current, message)) { snapshot(current, token, message.type); return; }
   if (!running || current.paused) snapshot(current, token);
 }
