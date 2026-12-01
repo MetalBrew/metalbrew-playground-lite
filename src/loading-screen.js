@@ -1,4 +1,4 @@
-import { stepIndicator } from './loading-step.js';
+import { stepIndicator, updateLoadingStep } from './loading-step.js';
 
 export const workspaceStep = { id: 'workspace', label: 'Playground 工作区', resources: [] };
 export const stageStep = { id: 'stage', label: '3D 渲染环境', resources: [] };
@@ -20,7 +20,9 @@ export function setLoadingScreenVisible(screen, visible) {
 export function setLoadingSteps(screen, steps) {
   const list = screen.querySelector('ol');
   list.style.transform = '';
-  list.innerHTML = steps.map(({ id, label, value }) => `<li data-step="${id}" class="${value === 1 ? 'done' : 'active'}">${stepIndicator()}<span>${label}</span></li>`).join('');
+  list.innerHTML = steps.map(({ id, label }) => `<li data-step="${id}" >${stepIndicator()}<span>${label}</span></li>`).join('');
+  const current = steps.findIndex(({ value }) => value !== 1);
+  steps.forEach(({ value }, i) => updateLoadingStep(list.children[i], { done: value === 1, current: i === current, active: value !== 1 }));
 }
 
 export function showLoadingPhase(screen, steps) {

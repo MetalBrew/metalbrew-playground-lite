@@ -29,7 +29,7 @@ export function createGestureGuide() {
   guide.setAttribute('aria-label', '手势操作引导');
   guide.innerHTML = `<div class="gesture-guide-top"><strong>引导 <span data-guide-index></span></strong><button type="button" data-guide-close aria-label="关闭引导">${icon('close', 17)}</button></div>
     <div class="gesture-guide-content" aria-live="polite"></div>
-    <div class="gesture-guide-actions"><button type="button" data-guide-prev>上一条</button><button type="button" class="gesture-primary" data-guide-next></button></div>`;
+    <div class="gesture-guide-actions"><button type="button" data-guide-prev>上一条</button><button type="button" class="primary" data-guide-next></button></div>`;
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const content = guide.querySelector('.gesture-guide-content');

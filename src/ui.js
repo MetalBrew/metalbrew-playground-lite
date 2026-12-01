@@ -5,7 +5,7 @@ import { environmentVersions } from './notebook/environment.js';
 import { anchorSidebarBottom, createSidebarResize } from './sidebar.js';
 import { featureTags, featureIcon } from './scene-features.js';
 import { createUIOverlays } from './ui-overlays.js';
-import { stepIndicator } from './loading-step.js';
+import { stepIndicator, updateLoadingStep } from './loading-step.js';
 import { createLoadingScreen, setLoadingScreenVisible, setLoadingSteps, showLoadingPhase } from './loading-screen.js';
 import Compass from '@icon-park/svg/es/icons/CompassOne';
 import { createBrand } from './brand.js';
@@ -14,11 +14,13 @@ import { gestureIcon } from './gesture/graphics.js';
 import { handSidePicker, updateHandSidePicker, teleopGripControls, updateTeleopGrips, key } from './teleop-controls.js';
 import { createMobileSheet, isTeleopScene, mobileDevice, mobileWorkspace } from './mobile-layout.js';
 import project from '../package.json';
+import { motion } from './lite-motion.js';
 export { catalog, scenarios };
 
 import { icon, statusDot, manifest, loadingMinimum } from './runtime.js';
 
 const button = (action, text, cls = '', extra = '') => `<button type="button" data-action="${action}" class="${cls}" ${extra}>${text}</button>`;
+const scaleSlider = (id, value) => `<label class="teleop-scale" for="${id}"><span>映射比例 <output id="${id}-value" for="${id}">${scaleText(value)}</output></span><input id="${id}" class="range-detents" type="range" min="0.5" max="1.5" step="0.01" value="${value}" aria-label="映射比例" aria-valuetext="${scaleText(value)}" title="调整手部位移比例，默认 1x"></label>`;
 export const resetSceneButton = () => button('reset', `${icon('refresh', 23)}重置场景`, 'primary reset-scene');
 export const sceneIntroduction = (content, id = 'scene-introduction') => `<div class="description"><article id="${id}" class="description-text">${content}</article>${button('expand-intro', `展开 ${icon('down', 14)}`, 'expand-intro', `hidden aria-expanded="false" aria-controls="${id}"`)}</div>`;
 export function updateScrollEdges(list) {
@@ -162,6 +164,7 @@ export function createUI(actions, { standalone = true } = {}) {
   let toastTimer;
   let demoScroll = 0, demoSource, demoAnimation;
   const layoutAnimations = new WeakMap();
+  const measuringLayout = new Set();
   function loadingPhase(steps) {
     loadingShown = 0;
     cancelAnimationFrame(progressFrame);
@@ -275,9 +278,7 @@ export function createUI(actions, { standalone = true } = {}) {
     loadingSteps.forEach((step, i) => {
       const row = rows.get(step.id), complete = step.value === 1;
       if (!row) return;
-      row.classList.toggle('done', complete);
-      row.classList.toggle('active', !complete);
-      if (i === current) row.setAttribute('aria-current', 'step'); else row.removeAttribute('aria-current');
+      updateLoadingStep(row, { done: complete, current: i === current, active: !complete });
     });
     list.style.transform = `translateY(-${Math.max(0, (current < 0 ? loadingSteps.length - 1 : current) - 2) * 28}px)`;
     const status = loadingScreen.querySelector('.loading-status');
@@ -325,7 +326,7 @@ export function createUI(actions, { standalone = true } = {}) {
     actions.loading(false);
     setReady(false);
     setLoadingScreenVisible(loadingScreen, false);
-    sceneState.innerHTML = `<div class="loading-card glass error-card">${icon('caution', 30)}<strong>场景暂时无法启动</strong><span></span>${button('retry', '重新准备', 'primary')}</div>`;
+    sceneState.innerHTML = `<div class="loading-card glass error-card">${icon('caution', 30)}<strong>遇到了一个错误</strong><span></span>${button('retry', '重试', 'primary')}</div>`;
     sceneState.querySelector('span:not(.icon)')?.append(document.createTextNode(text));
   }
   function toast(message) {
@@ -334,22 +335,33 @@ export function createUI(actions, { standalone = true } = {}) {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => root.querySelector('#toast').classList.remove('visible'), 4000);
   }
-  function animateHeight(element, before, after, finish = () => {}) {
-    if (!before || Math.abs(before - after) < 0.5 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { finish(); return; }
-    const animation = element.animate([{ height: `${before}px` }, { height: `${after}px` }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  function animateHeight(element, before, after) {
+    if (!before || Math.abs(before - after) < 0.5 || motion.reduced()) return;
+    const animation = element.animate([{ height: `${before}px` }, { height: `${after}px` }], motion.resize);
     layoutAnimations.set(element, animation);
-    animation.onfinish = () => { layoutAnimations.delete(element); finish(); };
+    animation.onfinish = () => {
+      if (layoutAnimations.get(element) === animation) layoutAnimations.delete(element);
+    };
   }
   function animateLayout(elements, update) {
-    const before = elements.map((element) => element.getBoundingClientRect().height);
-    elements.forEach((element) => {
+    const changing = elements.filter((element) => !measuringLayout.has(element));
+    if (!changing.length) { update(); return; }
+    const scroll = changing.some((element) => rightPanels.contains(element)) ? rightPanels.scrollTop : undefined;
+    const before = changing.map((element) => element.getBoundingClientRect().height);
+    changing.forEach((element) => {
+      measuringLayout.add(element);
       layoutAnimations.get(element)?.cancel();
       layoutAnimations.delete(element);
     });
-    update();
-    observeIntroductions();
-    const after = elements.map((element) => element.getBoundingClientRect().height);
-    elements.forEach((element, i) => animateHeight(element, before[i], after[i]));
+    try {
+      update();
+      observeIntroductions();
+      const after = changing.map((element) => element.getBoundingClientRect().height);
+      changing.forEach((element, i) => animateHeight(element, before[i], after[i]));
+      if (scroll !== undefined && scroll !== rightPanels.scrollTop) rightPanels.scrollTop = scroll;
+    } finally {
+      changing.forEach((element) => measuringLayout.delete(element));
+    }
   }
   function changeScenePanel(update, mount) {
     const panels = [...rightPanels.children];
@@ -359,12 +371,12 @@ export function createUI(actions, { standalone = true } = {}) {
     mount?.();
     observeIntroductions();
     sheet?.measure();
-    if (narrow() || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (narrow() || motion.reduced()) return;
     panels.forEach((panel, i) => {
       const after = panel.getBoundingClientRect();
       if (!after.height) return;
       if (!layoutAnimations.has(panel)) animateHeight(panel, before[i].height, after.height);
-      const options = { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' };
+      const options = motion.panel;
       if (!before[i].height) panel.animate([{ opacity: 0 }, { opacity: 1 }], options);
       else if (Math.abs(before[i].top - after.top) > 0.5) panel.animate([{ translate: `0 ${before[i].top - after.top}px` }, { translate: '0 0' }], options);
     });
@@ -386,11 +398,11 @@ export function createUI(actions, { standalone = true } = {}) {
     list.replaceChildren(...next.values());
     updateScrollEdges(list);
     configurationRows.set(panel, next);
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (motion.reduced()) return;
     for (const row of next.values()) {
       row.getAnimations().forEach((animation) => animation.cancel());
       const top = offsets.get(row);
-      row.animate([{ opacity: top === undefined ? 0 : 1, translate: `0 ${top === undefined ? 6 : top - row.offsetTop}px` }, { opacity: 1, translate: '0 0' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      row.animate([{ opacity: top === undefined ? 0 : 1, translate: `0 ${top === undefined ? 6 : top - row.offsetTop}px` }, { opacity: 1, translate: '0 0' }], motion.panel);
     }
   }
   function setConfigurationExpanded(panel, expanded) {
@@ -500,14 +512,46 @@ export function createUI(actions, { standalone = true } = {}) {
     }
   }
   function animateInteraction(element, content, update = () => {}) {
+    const focused = element.contains(document.activeElement);
     animatePanel(element, content, () => {
       element.classList.toggle('xr-session', method === 'vr');
       if (method !== 'phone') element.classList.remove('phone-session', 'phone-pairing');
       update();
       wristCameras.sync();
     });
+    if (focused && !measuringLayout.has(element) && !element.contains(document.activeElement)) focusMethod();
   }
-  const back = () => button('choose', `${icon('back', 16)}选择其他交互`, 'back-button');
+  function focusMethod(previous) {
+    const target = (previous && !method && interaction.querySelector(`.method-card[data-action="${previous}"]`))
+      || interaction.querySelector('h1, h2') || interaction.querySelector('button');
+    if (!target) return;
+    if (target.matches('h1, h2')) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    const reveal = () => {
+      if (document.activeElement === target) target.scrollIntoView({ block: 'nearest', behavior: motion.reduced() ? 'instant' : 'smooth' });
+    };
+    const animation = layoutAnimations.get(interaction);
+    if (animation) void animation.finished.then(reveal, () => {});
+    else reveal();
+  }
+  function chooseMethod(value) {
+    const previous = method;
+    animateLayout([interaction], () => {
+      if (!value || value === 'phone' || value === 'gesture') {
+        clearPressed();
+        actions.stopXR();
+      }
+      if (!value) {
+        actions.stopPhone();
+        actions.stopGesture();
+      }
+      method = value;
+      actions.method(value);
+      renderInteraction();
+    });
+    focusMethod(previous);
+  }
+  const back = () => button('choose', `${icon('back', 22)}选择其他交互`, 'back-button');
   function renderXRStatus() {
     const status = root.querySelector('#xr-status');
     if (!status) return;
@@ -536,9 +580,9 @@ export function createUI(actions, { standalone = true } = {}) {
   function morphDemo(panel, before) {
     demoAnimation?.cancel();
     const after = panel.getBoundingClientRect();
-    if (!before || narrow() || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+    if (!before || narrow() || motion.reduced()) return Promise.resolve();
     const shape = (rect) => ({ left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
-    const animation = panel.animate([shape(before), shape(after)], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    const animation = panel.animate([shape(before), shape(after)], motion.layout);
     demoAnimation = animation;
     return animation.finished.catch(() => {});
   }
@@ -569,7 +613,8 @@ export function createUI(actions, { standalone = true } = {}) {
     if (!panel) return;
     const output = panel.querySelector('[role=progressbar]');
     output.textContent = `${Math.floor(percent)}%`; output.setAttribute('aria-valuenow', String(Math.floor(percent)));
-    panel.querySelectorAll('li').forEach((row, i) => row.classList.toggle('done', steps[i]));
+    const current = steps.findIndex((done) => !done);
+    panel.querySelectorAll('li').forEach((row, i) => updateLoadingStep(row, { done: !!steps[i], current: i === current }));
   }
   function beginDemo() {
     const panel = demoPanel();
@@ -581,14 +626,14 @@ export function createUI(actions, { standalone = true } = {}) {
   async function expandDemo() {
     const panel = root.querySelector('#demo-panel');
     if (!panel) return;
-    [...panel.children].forEach((child) => child.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: 90, fill: 'backwards' }));
+    if (!motion.reduced()) [...panel.children].forEach((child) => child.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: 90, fill: 'backwards' }));
     await morphDemo(panel, demoSource);
   }
   async function endDemo(smooth = false) {
     const panel = root.querySelector('#demo-panel');
     if (!panel && !document.body.classList.contains('is-demo')) return;
     wristCameras.setDemoPanel(null);
-    if (smooth && panel && !narrow()) {
+    if (smooth && panel && !narrow() && !motion.reduced()) {
       demoAnimation?.cancel();
       const before = panel.getBoundingClientRect(), after = demoRect();
       panel.style.cssText = `left:${after.left}px;top:${after.top}px;right:auto;bottom:auto;width:${after.width}px;height:${after.height}px`;
@@ -608,23 +653,23 @@ export function createUI(actions, { standalone = true } = {}) {
     root.querySelectorAll('[data-action="demo"]').forEach((button) => { button.disabled = value; button.setAttribute('aria-busy', String(value)); });
   }
   function endEffectorSwitch() {
-    return current.endEffectors ? `<div class="segmented eef-switch" role="group" aria-label="末端执行器">${button('hand-variant', `${icon('palm', 28)}<span>灵巧手</span>`, !grippers ? 'selected' : '', `aria-pressed="${!grippers}"`)}${button('gripper-variant', `${icon('robot', 28)}<span>夹爪</span>`, grippers ? 'selected' : '', `aria-pressed="${grippers}"`)}</div>` : '';
+    return current.endEffectors ? `<div class="segmented choice-group eef-switch" role="group" aria-label="末端执行器">${button('hand-variant', `${icon('palm', 28)}<span>灵巧手</span>`, !grippers ? 'selected' : '', `aria-pressed="${!grippers}"`)}${button('gripper-variant', `${icon('robot', 28)}<span>夹爪</span>`, grippers ? 'selected' : '', `aria-pressed="${grippers}"`)}</div>` : '';
   }
   function renderInteraction() {
     interaction.hidden = current.teleop === false || readOnly;
     if (interaction.hidden) { interaction.replaceChildren(); wristCameras.sync(); return; }
     if (method === 'gesture') {
-      actions.renderGesture(interaction, { back, animatePanel: animateInteraction, keys: gestureKeys, updateKeys: updateGestureKeys, wristCameras: wristCameras.controls });
+      actions.renderGesture(interaction, { back, animatePanel: animateInteraction, keys: gestureKeys, scaleSlider: () => scaleSlider('gesture-scale', actions.gestureScale()), updateKeys: updateGestureKeys, wristCameras: wristCameras.controls });
       wristCameras.sync();
       return;
     }
     if (method === 'phone') { actions.renderPhone(interaction, { back, animatePanel: animateInteraction, toast, wristCameras: wristCameras.controls }); wristCameras.sync(); return; }
-    if (method === 'vr-setup') { actions.renderXR(interaction, { back, button, animatePanel: animateInteraction, toast, demoEntry }); return; }
+    if (method === 'vr-setup') { actions.renderXR(interaction, { back, animatePanel: animateInteraction, toast, demoEntry }); return; }
     if (method === 'vr') {
       const mapping = actions.xrMapping(), relative = mapping === 'relative';
       const modes = `<h3 class="xr-mapping-title">遥操映射</h3><div class="segmented xr-mapping" role="group" aria-label="遥操映射模式">${[['relative', 'cones', '相对'], ['absolute', 'coordinate-system', '绝对']].map(([value, symbol, label]) => button(`xr-mapping-${value}`, `${icon(symbol, 30)}<span>${label}</span>`, mapping === value ? 'selected' : '', `aria-pressed="${mapping === value}"`)).join('')}</div>`;
       const previews = grippers ? `<div class="xr-pose-previews" id="xr-pose-previews">${['L', 'R'].map((label, side) => `<div class="xr-pose-preview" data-xr-side="${side}" data-tracked="false" data-enabled="false"><strong>${label}</strong><span class="xr-pose-state"><span class="xr-pose-position" title="头显原始追踪坐标"></span></span></div>`).join('')}</div>` : '';
-      const controls = relative ? `${previews}<div class="hint xr-relative-hint">${icon('command', 25)}<span>${grippers ? '在头显端按住侧扳机移动，松开保持。<br>在头显端关闭追踪，末端回到初始位姿。' : '手柄按住侧扳机移动，松开保持。<br>手势跟随手腕。App 未发送原始手柄姿态。'}</span></div>` : `<label class="xr-scale" for="xr-scale"><span>映射比例 <output id="xr-scale-value" for="xr-scale">${scaleText(actions.xrScale())}</output></span><input id="xr-scale" class="range-detents" type="range" min="0.5" max="1.5" step="0.01" value="${actions.xrScale()}" aria-valuetext="${scaleText(actions.xrScale())}" title="调整手部位移比例，默认 1x"></label>`;
+      const controls = relative ? `${previews}<div class="hint xr-relative-hint">${icon('command', 25)}<span>${grippers ? '在头显端按住侧扳机移动，松开保持。<br>在头显端关闭追踪，末端回到初始位姿。' : '手柄按住侧扳机移动，松开保持。<br>手势跟随手腕。App 未发送原始手柄姿态。'}</span></div>` : scaleSlider('xr-scale', actions.xrScale());
       animateInteraction(interaction, `<div class="xr-session-icon">${icon('headset', 64)}</div><h1>头显遥操作</h1><p>在头显中启用追踪后，用双手或手柄控制机器人。遥操期间保持 USB 连接。</p>${endEffectorSwitch()}<div class="xr-session-device"><div class="xr-session-name"><strong id="xr-session-name"></strong><small id="xr-session-serial"></small></div><div id="xr-status" role="status" aria-live="polite"></div></div>${wristCameras.controls}${modes}${controls}<div class="xr-session-actions">${relative ? '' : button('xr-reference', `${icon('refresh', 19)}重置零点`, 'xr-reference', 'title="以胸部为参考重新对齐追踪"')}${button('xr-stop', `${icon('stop', 17)}结束遥操`, 'xr-stop')}</div>`, () => {
         renderXRStatus();
         actions.renderXRPreview(interaction.querySelector('#xr-pose-previews'));
@@ -632,16 +677,16 @@ export function createUI(actions, { standalone = true } = {}) {
       return;
     }
     if (method !== 'mouse') {
-      animateInteraction(interaction, `<div class="greeting" role="img" aria-label="挥手打招呼">👋</div><h1 class="choose-heading">选择你的方式<br>来和我们的例程交互！</h1><div class="input-methods">${[['mouse', 'mouse', '立即从键鼠开始', '使用鼠标交互或播放自动程序'], ['vr-setup', 'vr', '使用头显设备', '一步步完成配置，获得完整体验'], ['phone', 'phone', '使用手机', '用手机传感器完成跟踪'], ['gesture', 'gesture', '使用手势', '用摄像头跟踪手掌的位姿']].map(([action, symbol, title, subtitle]) => {
-        const card = button(action, `${symbol === 'gesture' ? gestureIcon(35) : icon(symbol, 38)}<span><strong>${title}</strong><small>${subtitle}</small></span>${icon('arrow', 24)}`, 'method-card');
+      animateInteraction(interaction, `<div class="greeting" role="img" aria-label="挥手打招呼">👋</div><h1 class="choose-heading">选一种遥操方式<br>来和我们的例程交互！</h1><div class="input-methods">${[['mouse', 'mouse', '立即从键鼠开始', '用三维手柄和快捷键控制末端位姿。'], ['vr-setup', 'vr', '使用头显设备', '一分钟完成配置，使用XR手柄跟踪。'], ['phone', 'phone', '使用手机 IMU', '移动或转动手机，使用IMU跟踪。'], ['gesture', 'gesture', '使用手势', '通过摄像头跟踪位姿']].map(([action, symbol, title, subtitle]) => {
+        const card = button(action, `${symbol === 'gesture' ? gestureIcon(Math.round(38 * .9), 2.5) : icon(symbol, 38)}<span><strong>${title}</strong><small>${subtitle}</small></span>${icon('arrow', 24)}`, 'method-card');
         return action === 'vr-setup' && demoFor(current.id) ? `<div class="xr-method-demo">${card}${button('demo', `<span class="demo-emoji" aria-hidden="true">📢</span><span>观看此场景的 XR 遥操演示！</span>${icon('arrow', 18)}`, 'demo-shortcut')}</div>` : card;
       }).join('')}</div>`);
       return;
     }
     const variant = endEffectorSwitch();
-    const handles = `<div class="hint">${icon('mouse', 25)}<span id="handle-hint"></span></div><div class="segmented handle-mode" aria-label="三维手柄模式">${[['mixed', '混合', 'R + T'], ['translate', '移动', 'T'], ['rotate', '旋转', 'R']].map(([mode, label, shortcut]) => button(mode, `<strong>${label}</strong><small>${shortcut}</small>`, state.handle === mode ? 'selected' : '', `aria-pressed="${state.handle === mode}"`)).join('')}</div><div class="hint">${icon('command', 25)}<span>使用下面的快捷键或点击<br>来执行操作。</span></div>`;
-    const grips = `<div class="grip-controls">${[0, 1].map((side) => button(`grip-${side}`, `${key(side ? 'E' : 'Q')}<strong>${side ? '右手' : '左手'}<br><small>夹爪开合</small></strong>`, `grip-card ${state.grips[side] ? 'selected' : ''}`)).join('')}</div>`;
-    const fingers = `<div class="segmented side-switch">${[0, 1].map((side) => button(`side-${side}`, `${key(side ? 'E' : 'Q')}<span class="side-label">${icon('palm', 24)}<strong>${side ? '右手' : '左手'}</strong></span>`, activeSide === side ? 'selected' : '')).join('')}</div><div class="grip-controls finger-controls">${button('pinch', `${key('␣')}<strong>双指捏合</strong>`, state.pinch[activeSide] ? 'selected' : '')}${button('wrap', `${key('F')}<strong>四指包络</strong>`, state.wrap[activeSide] ? 'selected' : '')}</div><div class="thumb-control"><div><div class="wasd">${key('W')}<div>${key('A')}${key('S')}${key('D')}</div></div><strong>拇指位置</strong></div><div class="joystick" role="slider" tabindex="0" aria-label="拇指位置，使用 W A S D 调整" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div class="thumb-field" aria-hidden="true">${thumbGrid}</div><span class="thumb-dot" aria-hidden="true"></span></div></div>`;
+    const handles = `<div class="hint">${icon('mouse', 25)}<span id="handle-hint"></span></div><div class="segmented choice-group handle-mode" aria-label="三维手柄模式">${[['mixed', '混合', 'R + T'], ['translate', '移动', 'T'], ['rotate', '旋转', 'R']].map(([mode, label, shortcut]) => button(mode, `<strong>${label}</strong><small>${shortcut}</small>`, state.handle === mode ? 'selected' : '', `aria-pressed="${state.handle === mode}"`)).join('')}</div><div class="hint">${icon('command', 25)}<span>使用下面的快捷键或点击<br>来执行操作。</span></div>`;
+    const grips = teleopGripControls('grip');
+    const fingers = `<div class="segmented choice-group side-switch">${[0, 1].map((side) => button(`side-${side}`, `${key(side ? 'E' : 'Q')}<span class="side-label">${icon('palm', 24)}<strong>${side ? '右手' : '左手'}</strong></span>`, activeSide === side ? 'selected' : '')).join('')}</div><div class="grip-controls finger-controls">${button('pinch', `${key('␣')}<strong>双指捏合</strong>`, state.pinch[activeSide] ? 'selected' : '')}${button('wrap', `${key('F')}<strong>四指包络</strong>`, state.wrap[activeSide] ? 'selected' : '')}</div><div class="thumb-control"><div><div class="wasd">${key('W')}<div>${key('A')}${key('S')}${key('D')}</div></div><strong>拇指位置</strong></div><div class="joystick" role="slider" tabindex="0" aria-label="拇指位置，使用 W A S D 调整" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div class="thumb-field" aria-hidden="true">${thumbGrid}</div><span class="thumb-dot" aria-hidden="true"></span></div></div>`;
     animateInteraction(interaction, `${back()}<h1>使用键鼠</h1>${variant}${handles}${grippers ? grips : fingers}${wristCameras.controls}`, updateMouse);
     const joystick = interaction.querySelector('.joystick');
     if (joystick) {
@@ -676,7 +721,8 @@ export function createUI(actions, { standalone = true } = {}) {
     updateGestureKeys(actions.gestureSide());
   }
   function updateMouse() {
-    const selected = { mixed: state.handle === 'mixed', translate: state.handle === 'translate', rotate: state.handle === 'rotate', 'side-0': activeSide === 0, 'side-1': activeSide === 1, 'grip-0': state.grips[0], 'grip-1': state.grips[1], pinch: state.pinch[activeSide], wrap: state.wrap[activeSide] };
+    updateTeleopGrips(interaction, state.grips, true, ready);
+    const selected = { mixed: state.handle === 'mixed', translate: state.handle === 'translate', rotate: state.handle === 'rotate', 'side-0': activeSide === 0, 'side-1': activeSide === 1, pinch: state.pinch[activeSide], wrap: state.wrap[activeSide] };
     interaction.querySelectorAll('[data-action]').forEach((element) => {
       if (!(element.dataset.action in selected)) return;
       element.classList.toggle('selected', selected[element.dataset.action]);
@@ -747,6 +793,7 @@ export function createUI(actions, { standalone = true } = {}) {
     detail.querySelectorAll('button,select,input').forEach((el) => { if (el.dataset.action !== 'expand-intro') el.disabled = !value; });
     interaction.classList.toggle('preparing', !value);
     if (method === 'gesture') updateGestureKeys(actions.gestureSide());
+    if (method === 'mouse') updateTeleopGrips(interaction, state.grips, true, ready);
   }
   function prepareSceneLayout(id) {
     const entry = sceneEntry(id), studio = !!(entry?.studio || entry?.automation);
@@ -828,10 +875,11 @@ export function createUI(actions, { standalone = true } = {}) {
     if (!el || el.disabled) return;
     const action = el.dataset.action;
     if (el.hasAttribute('data-wrist-camera-side')) { wristCameras.toggle(Number(el.dataset.wristCameraSide)); return; }
-    if (action === 'phone' || action === 'gesture') { clearPressed(); actions.stopXR(); method = action; actions.method(method); renderInteraction(); return; }
-    if (action === 'choose') { clearPressed(); actions.stopXR(); actions.stopPhone(); actions.stopGesture(); method = null; actions.method(null); renderInteraction(); return; }
+    if (['choose', 'mouse', 'vr-setup', 'phone', 'gesture'].includes(action)) {
+      chooseMethod(action === 'choose' ? null : action);
+      return;
+    }
     if (action === 'demo') { actions.startDemo(current.id).catch((error) => toast(error.message)); return; }
-    if (['mouse', 'vr-setup'].includes(action)) { method = action; actions.method(action); renderInteraction(); return; }
     if (action === 'xr-stop') { actions.stopXR(); method = 'vr-setup'; actions.method(method); renderInteraction(); return; }
     if (action === 'xr-reference') { actions.reference(); toast('已请求重置零点，等待有效追踪后平滑接入'); return; }
     if (action.startsWith('xr-mapping-')) {
@@ -868,17 +916,19 @@ export function createUI(actions, { standalone = true } = {}) {
     if (target.id === 'solver') { state.backend = target.value; detail.querySelector('#solver-name').textContent = target.value; detail.querySelector('#solver-description').textContent = solverDescriptions[target.value]; actions.command('backend', { value: target.value }); }
   });
   root.addEventListener('input', ({ target }) => {
-    if (target.id === 'xr-scale') {
-      const value = actions.xrScale(Number(target.value));
+    if (target.id === 'xr-scale' || target.id === 'gesture-scale') {
+      const setScale = target.id === 'xr-scale' ? actions.xrScale : actions.gestureScale;
+      const value = setScale(Number(target.value));
+      const text = scaleText(value);
       target.value = value;
-      target.setAttribute('aria-valuetext', scaleText(value));
-      root.querySelector('#xr-scale-value').textContent = scaleText(value);
+      target.setAttribute('aria-valuetext', text);
+      root.querySelector(`#${target.id}-value`).textContent = text;
       return;
     }
     definition?.input?.(target, { state, root, command: actions.command });
   });
   window.addEventListener('keydown', (event) => {
-    if (readOnly || current.teleop === false || !['mouse', 'gesture'].includes(method) || !ready || rightPanels.inert || document.activeElement.closest('input,select,textarea,[role="combobox"],[contenteditable="true"]') || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.defaultPrevented || readOnly || current.teleop === false || !['mouse', 'gesture'].includes(method) || !ready || rightPanels.inert || document.activeElement.closest('input,select,textarea,[role="combobox"],[contenteditable="true"]') || event.ctrlKey || event.metaKey || event.altKey) return;
     if (method === 'gesture') {
       const action = { KeyQ: 'gesture-grip-0', KeyE: 'gesture-grip-1', KeyW: `gesture-side-${1 - actions.gestureSide()}` }[event.code];
       if (!action) return;
@@ -888,6 +938,7 @@ export function createUI(actions, { standalone = true } = {}) {
       gestureAction(action);
       return;
     }
+    if (event.code === 'Space' && document.activeElement.closest('button,a,summary,dialog')) return;
     const delta = !grippers && directions[event.code];
     let action = (grippers ? { KeyQ: 'grip-0', KeyE: 'grip-1' } : { KeyQ: 'side-0', KeyE: 'side-1', Space: 'pinch', KeyF: 'wrap' })[event.code];
     if (!delta && !action && !['KeyR', 'KeyT'].includes(event.code)) return;
@@ -916,5 +967,11 @@ export function createUI(actions, { standalone = true } = {}) {
       statusPanel: definition.demoPanel?.({ id: 'demo' }),
       observe: definition.demoPanel ? (status, detail) => definition.observe?.(status, { detail }) : null,
     };
-  }, get method() { return readOnly || current.teleop === false ? null : method; }, setMethod(value) { method = value; renderInteraction(); }, setGrippers(value) { grippers = value; }, focusInteraction() { rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, enterXR(device) { xrSession = device; method = 'vr'; renderInteraction(); rightPanels.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }, xrStatus(update) { if (Object.entries(update).every(([key, value]) => xrSession[key] === value)) return; Object.assign(xrSession, update); renderXRStatus(); } };
+  }, get method() { return readOnly || current.teleop === false ? null : method; }, setMethod(value) {
+    const previous = method;
+    const focused = interaction.contains(document.activeElement);
+    method = value;
+    renderInteraction();
+    if (focused && !value && previous) focusMethod(previous);
+  }, setGrippers(value) { grippers = value; }, focusInteraction() { rightPanels.scrollTo({ top: 0, behavior: motion.reduced() ? 'instant' : 'smooth' }); }, enterXR(device) { xrSession = device; method = 'vr'; renderInteraction(); rightPanels.scrollTo({ top: 0, behavior: motion.reduced() ? 'instant' : 'smooth' }); }, xrStatus(update) { if (Object.entries(update).every(([key, value]) => xrSession[key] === value)) return; Object.assign(xrSession, update); renderXRStatus(); } };
 }

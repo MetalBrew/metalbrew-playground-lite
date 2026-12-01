@@ -1,4 +1,5 @@
 import '../notebook/style.css';
+import { motion } from '../lite-motion.js';
 import Check from '@icon-park/svg/es/icons/CheckOne';
 import Code from '@icon-park/svg/es/icons/FileCode';
 import Motion from '@icon-park/svg/es/icons/AssemblyLine';
@@ -43,7 +44,7 @@ const toolNames = { list_files: '查看工作环境', read_file: '读取文件',
 const toolIcons = { write_file: Code, copy_file: Code, run_python: Terminal, deliver_motion: Check, deliver_direct_motion: Database, write_direct_frames: Code };
 function toolStatus(call, symbol = toolIcons[call.name] || Code) {
   const label = call.delivered ? '完成' : toolNames[call.name] || call.name, running = call.state === 'running';
-  return `${glyph(running ? Refresh : call.delivered ? Check : symbol, 14)}<span class="studio-tool-label"${running ? ` aria-label="${escape(label)}"` : ''}>${running ? [...label].map((char, index) => `<span aria-hidden="true" style="--wave-delay:${index * 75}ms">${escape(char)}</span>`).join('') : escape(label)}</span>`;
+  return `${glyph(running ? Refresh : call.delivered ? Check : symbol, 14)}<span class="studio-tool-label">${escape(label)}</span>`;
 }
 const modes = [
   ['script', '脚本', '模型编写 Python 脚本，Studio 运行脚本生成动作。'],
@@ -56,7 +57,7 @@ export function createStudio({ page, environment, stage, generation, resource, p
   let elements, visual, latestFrame, robot, simulation, disposed = false, busy = false, controller, editor, observer, sidebarLayout;
   let previews = [], visiblePanel, chatSession, revealPanel = false, renderVersion = 0;
   const chatItems = new Map(), actionRows = new Map();
-  const apiSettings = createModelSettings({ submit: '<button type="submit" class="studio-primary">保存并返回</button>' });
+  const apiSettings = createModelSettings({ submit: '<button type="submit" class="primary">保存并返回</button>' });
   let playback = { time: 0, playing: false }, compileError = '', validation = null, streaming = '', compilingAction = false;
   const runtime = createStudioRuntime(environment, generation, { message(data) {
     if (disposed) return;
@@ -105,7 +106,7 @@ export function createStudio({ page, environment, stage, generation, resource, p
   function setBusy(value) {
     busy = value;
     syncComposer(elements?.detail.querySelector('.studio-composer'));
-    renderList(); void renderPanel();
+    renderList(); renderPanel();
   }
   function syncComposer(composer) {
     if (!composer) return;
@@ -142,11 +143,11 @@ export function createStudio({ page, environment, stage, generation, resource, p
     sidebarLayout.updateLibraryMask();
     const create = elements.library.querySelector('[data-studio="new"]'), active = ['chat', 'settings', 'history'].includes(state.panel);
     create.classList.toggle('active', active); create.setAttribute('aria-pressed', String(active));
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!motion.reduced()) {
       for (const [id, row] of actionRows) {
         const top = offsets.get(id);
         if (top !== undefined && top === row.offsetTop) continue;
-        row.animate([{ opacity: top === undefined ? 0 : 1, translate: `0 ${top === undefined ? 6 : top - row.offsetTop}px` }, { opacity: 1, translate: '0 0' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        row.animate([{ opacity: top === undefined ? 0 : 1, translate: `0 ${top === undefined ? 6 : top - row.offsetTop}px` }, { opacity: 1, translate: '0 0' }], motion.panel);
       }
     }
     elements.library.querySelector('[data-studio="import"]').disabled = busy;
@@ -180,13 +181,13 @@ export function createStudio({ page, environment, stage, generation, resource, p
     }
     const lastUser = items.findLastIndex((item) => item.type === 'user');
     const activeTools = busy ? items.slice(lastUser + 1).findLast((item) => item.type === 'tools') : null;
-    const navigation = button('history', '会话', History, 'studio-tab studio-history-tab', busy) + button('settings', 'API', Key, 'studio-tab', busy) + (events.length ? button('new-session', '新会话', Plus, 'studio-tab studio-new-session', busy) : '');
+    const navigation = button('history', '会话', History, 'studio-tab studio-history-tab', busy) + button('settings', '配置 API', Key, 'studio-tab', busy) + (events.length ? button('new-session', '新会话', Plus, 'studio-tab studio-new-session', busy) : '');
     elements.detail.innerHTML = (events.length ? heading('生成新动作', navigation) : `<header class="studio-heading studio-welcome-heading"><div class="studio-heading-actions">${navigation}</div></header>`) + `<div class="studio-chat${events.length ? '' : ' is-empty'}"><div class="studio-messages" aria-live="polite">${events.length ? items.map((event) => {
       if (event.type === 'user') return `<article class="studio-message user" data-chat-item="${event.key}"><div>${escape(event.text)}</div></article>`;
       if (event.type === 'assistant') return `<article class="studio-message assistant" data-chat-item="${event.key}"><div class="notebook-markdown">${rich(event.text)}</div></article>`;
       if (event.type === 'delivery') {
         const action = state.actions.find((a) => a.id === event.id);
-        return `<section class="studio-delivery" data-chat-item="${event.key}">${action ? motionTitle(action, event.version, event.mode) : `<div class="studio-motion-info"><span class="studio-motion-label">${glyph(Motion, 15)} 动作</span><h2>${escape(event.name)} ${motionBadges(event.mode, `v${event.version}`)}</h2><small>动作已删除</small></div>`}<div class="studio-delivery-controls"><button type="button" data-motion="${escape(event.id)}" class="studio-icon studio-details" aria-label="动作详情" title="动作详情" ${action ? '' : 'disabled'}>${glyph(Menu, 22)}</button><button type="button" data-play-motion="${escape(event.id)}" class="studio-play" aria-label="播放动作" title="播放动作" ${!action || !playbackAvailable() ? 'disabled' : ''}>${glyph(Play, 22)}</button></div></section>`;
+        return `<section class="studio-delivery" data-chat-item="${event.key}">${action ? motionTitle(action, event.version, event.mode) : `<div class="studio-motion-info"><span class="studio-motion-label">${glyph(Motion, 15)} 动作</span><h2>${escape(event.name)} ${motionBadges(event.mode, `v${event.version}`)}</h2><small>动作已删除</small></div>`}<div class="studio-delivery-controls"><button type="button" data-motion="${escape(event.id)}" class="studio-icon studio-details" aria-label="动作详情" title="动作详情" ${action ? '' : 'disabled'}>${glyph(Menu, 22)}</button><button type="button" data-play-motion="${escape(event.id)}" class="studio-play primary" aria-label="播放动作" title="播放动作" ${!action || !playbackAvailable() ? 'disabled' : ''}>${glyph(Play, 22)}</button></div></section>`;
       }
       if (event.type === 'error') return `<p class="studio-error" data-chat-item="${event.key}">${escape(event.text)}</p>`;
       const calls = event.events, current = calls.at(-1), source = calls.findLast((call) => call.source);
@@ -214,7 +215,7 @@ export function createStudio({ page, environment, stage, generation, resource, p
     }
     for (const group of elements.detail.querySelectorAll('[data-tool-group]')) {
       const previous = toolHeights.get(group.dataset.toolGroup);
-      if (previous && previous.open !== group.open && !matchMedia('(prefers-reduced-motion: reduce)').matches) group.animate([{ height: `${previous.height}px` }, { height: `${group.getBoundingClientRect().height}px` }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      if (previous && previous.open !== group.open && !motion.reduced()) group.animate([{ height: `${previous.height}px` }, { height: `${group.getBoundingClientRect().height}px` }], motion.panel);
     }
     for (const row of elements.detail.querySelectorAll('[data-tool-source]')) {
       const event = events.find((e) => e.id === row.dataset.toolSource);
@@ -234,20 +235,20 @@ export function createStudio({ page, environment, stage, generation, resource, p
       const key = item.dataset.chatItem ? `chat-${item.dataset.chatItem}` : item.dataset.callGroup ? `call-${item.dataset.callGroup}` : item.dataset.chatAsset;
       const previous = chatItems.get(key), signature = item.dataset.progress || 'message';
       const count = item.dataset.toolCount, entered = previous?.signature === signature ? previous.entered : now;
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!motion.reduced()) {
         const badge = item.querySelector(':scope>summary>.studio-tool-count,:scope>.studio-tool>summary>.studio-tool-count');
         if (badge && previous?.count !== count) badge.animate([{ maxWidth: '0px', opacity: 0, scale: '.8' }, { maxWidth: '32px', opacity: 1, scale: '1' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
       }
-      if (now - entered < 280 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (now - entered < motion.panel.duration && !motion.reduced()) {
         const target = item.querySelector(':scope > details > summary') || item;
-        target.animate([{ opacity: 0, translate: '0 5px' }, { opacity: 1, translate: '0 0' }], { duration: 280, delay: entered - now, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        target.animate([{ opacity: 0, translate: '0 5px' }, { opacity: 1, translate: '0 0' }], { ...motion.panel, delay: entered - now });
       }
       chatItems.set(key, { signature, count, entered });
     }
     const messages = elements.detail.querySelector('.studio-messages'); if (events.length) messages.scrollTop = messages.scrollHeight;
   }
   function renderSettings() {
-    elements.detail.innerHTML = pageHeading('配置API') + '<form class="studio-body studio-settings"></form>';
+    elements.detail.innerHTML = pageHeading('配置 API') + '<form class="studio-body studio-settings"></form>';
     elements.detail.lastElementChild.append(apiSettings.fields);
     if (visiblePanel !== 'settings') apiSettings.open();
   }
@@ -257,17 +258,12 @@ export function createStudio({ page, environment, stage, generation, resource, p
     list.onscroll = () => updateScrollEdges(list);
     updateScrollEdges(list);
   }
-  async function renderPanel() {
+  function renderPanel() {
     if (!elements || disposed) return;
     const changed = visiblePanel !== state.panel || (state.panel === 'chat' && chatSession !== state.session?.id), version = ++renderVersion;
     if (changed) revealPanel = true;
     const messages = elements.detail.querySelector('.studio-messages');
     const starting = state.panel === 'chat' && messages?.querySelector('.studio-welcome') && state.session?.events.length;
-    if ((changed || starting) && !elements.detail.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const outgoing = starting ? [messages] : [...elements.detail.children];
-      await Promise.allSettled(outgoing.map((child) => child.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 -4px' }], { duration: 110, easing: 'ease-out' }).finished));
-      if (disposed || version !== renderVersion) return;
-    }
     const update = () => {
       destroyEditor();
       elements.detail.classList.toggle('is-agent', state.panel === 'chat');
@@ -298,7 +294,7 @@ export function createStudio({ page, environment, stage, generation, resource, p
     if ((force && busy) || (!force && state.panel === 'chat')) return;
     runtime.send('pause');
     if (force || !state.session) state.session = { id: randomUUID(), title: '', createdAt: new Date().toISOString(), messages: [], events: [], draft: '' };
-    state.panel = 'chat'; renderList(); void renderPanel().then(() => elements?.detail.querySelector('textarea')?.focus());
+    state.panel = 'chat'; renderList(); renderPanel(); elements?.detail.querySelector('textarea')?.focus({ preventScroll: true });
   }
   function openAction(id) { const draft = state.drafts.get(id), action = state.actions.find((a) => a.id === id); if (draft?.version && draft.version !== action?.metadata.version) state.drafts.delete(id); runtime.send('pause'); state.selected = id; state.panel = 'action'; compileError = ''; validation = null; renderList(); renderPanel(); }
   function updatePlayback() {
@@ -445,8 +441,18 @@ export function createStudio({ page, environment, stage, generation, resource, p
       if (!action) return;
       if (action === 'new') openNew();
       else if (action === 'new-session') openNew(true);
-      else if ((action === 'settings' || action === 'history') && !busy) { state.panel = action; renderPanel(); }
-      else if (action === 'back') { if (state.panel === 'settings') apiSettings.save(); state.panel = state.session ? 'chat' : 'none'; renderPanel(); }
+      else if ((action === 'settings' || action === 'history') && !busy) {
+        state.panel = action;
+        renderPanel();
+        elements?.detail.querySelector(action === 'settings' ? '[name="baseUrl"]' : '[data-studio="back"]')?.focus({ preventScroll: true });
+      }
+      else if (action === 'back') {
+        const previous = state.panel;
+        if (previous === 'settings') apiSettings.save();
+        state.panel = state.session ? 'chat' : 'none';
+        renderPanel();
+        if (state.panel === 'chat') elements?.detail.querySelector(`[data-studio="${previous}"]`)?.focus({ preventScroll: true });
+      }
       else if (action === 'stop') stop();
       else if (action === 'regenerate') await compileAction();
       else if (action === 'fold-tool') { const id = event.target.closest('[data-tool-source]').dataset.toolSource; const preview = previews.find((p) => p.event.id === id); if (preview) { preview.event.folded = !(preview.event.folded ?? true); preview.fold(); } }

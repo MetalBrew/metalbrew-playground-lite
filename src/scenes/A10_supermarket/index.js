@@ -6,11 +6,11 @@ export const intro = `<h1>超市订单配货</h1>
 <h2>可以试试</h2>
 <ul><li>用一只夹爪握住扫码枪的手柄，从底座竖直提起，激光会自动开启。</li><li>用另一只夹爪把商品提离货架，让激光照到条码标签，确认右侧面板已登记扫码。</li><li>商品在篮内放稳后计入配货。扫到订单以外的商品或超量时，可以重置场景领取新订单。</li></ul>`;
 
-export const panel = () => `<section class="picking-order" aria-label="配货订单">
-  <header><strong data-picking-number>订单</strong><span data-picking-state role="status">等待订单</span></header>
+export const panel = () => `<section class="scene-status-card picking-order" aria-label="配货订单">
+  <header class="scene-status-row"><strong data-picking-number>订单</strong><span data-picking-state role="status">等待订单</span></header>
   <ul data-picking-lines></ul>
   <div class="picking-order-note" data-picking-note aria-live="polite"></div>
-  <div class="picking-order-scanner"><span><i></i><span data-picking-scanner>扫码枪待拿起</span></span><span data-picking-last></span></div>
+  <div class="scene-status-row picking-order-scanner"><span data-active="false"><i class="scene-status-dot" aria-hidden="true"></i><span data-picking-scanner>扫码枪待拿起</span></span><span data-picking-last></span></div>
 </section>`;
 
 export const demoPanel = panel;
@@ -49,7 +49,7 @@ export function observe(status, { detail }) {
     : result === 'complete' ? '订单商品已全部入篮。' : unscanned ? `篮中有 ${unscanned} 件未扫码商品，请取出后扫码。` : '';
   setText(card.querySelector('[data-picking-note]'), note);
   const scanner = card.querySelector('[data-picking-scanner]');
-  if (scanner.dataset.active !== String(active)) scanner.dataset.active = String(active);
+  if (scanner.parentElement.dataset.active !== String(active)) scanner.parentElement.dataset.active = String(active);
   setText(scanner, active ? '扫码枪已开启' : '扫码枪待拿起');
   setText(card.querySelector('[data-picking-last]'), last ? `最近读码 ${last.serial}` : '');
 }

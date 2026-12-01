@@ -1,16 +1,14 @@
+import { motion } from '../lite-motion.js';
 import { updateScrollEdges } from '../ui.js';
 
-const studioMotion = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
-const enterTiming = { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' };
-
 export function enterStudioPanel(nodes) {
-  if (studioMotion()) for (const node of nodes) node.animate([{ opacity: 0, translate: '0 5px' }, { opacity: 1, translate: '0 0' }], enterTiming);
+  if (!motion.reduced()) for (const node of nodes) node.animate([{ opacity: 0, translate: '0 5px' }, { opacity: 1, translate: '0 0' }], motion.panel);
 }
 
 export async function revealStudioPanel(detail, isCurrent) {
   const enteringMobile = document.body.matches('.mobile-workspace:is(.is-loading, .is-switching)');
   await Promise.allSettled(detail.getAnimations().map((animation) => animation.finished));
-  if (isCurrent() && !enteringMobile && !detail.parentElement.classList.contains('is-bottom-anchored')) detail.scrollIntoView({ block: 'nearest', behavior: studioMotion() ? 'smooth' : 'instant' });
+  if (isCurrent() && !enteringMobile && !detail.parentElement.classList.contains('is-bottom-anchored')) detail.scrollIntoView({ block: 'nearest', behavior: motion.reduced() ? 'instant' : 'smooth' });
 }
 
 export function observeStudioSidebar({ detail, interaction, library }) {

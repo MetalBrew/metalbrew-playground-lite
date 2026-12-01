@@ -1,4 +1,4 @@
-.video-imitation-camera{--camera-aspect:1.2;--camera-margin:32px;--camera-glass:#181c1f66;--camera-blur:blur(18px) saturate(1.25);container-type:inline-size;position:fixed;inset:0;width:min(730px,calc(100vw - var(--camera-margin)),calc((100dvh - var(--camera-margin)) * var(--camera-aspect)));height:auto;aspect-ratio:var(--camera-aspect);max-width:none;max-height:none;padding:0;border:0;border-radius:clamp(20px,3vw,34px);overflow:hidden;isolation:isolate;background:#333637;color:#fff;box-shadow:0 25px 90px #0007;opacity:0;scale:.97;translate:0 10px;transition:opacity .26s var(--ease),scale .3s var(--ease),translate .3s var(--ease),display .3s allow-discrete,overlay .3s allow-discrete;user-select:none}
+.video-imitation-camera{--camera-aspect:1.2;--camera-margin:32px;--camera-blur:blur(18px) saturate(1.25);container-type:inline-size;position:fixed;inset:0;width:min(730px,calc(100vw - var(--camera-margin)),calc((100dvh - var(--camera-margin)) * var(--camera-aspect)));height:auto;aspect-ratio:var(--camera-aspect);max-width:none;max-height:none;padding:0;border:0;border-radius:clamp(20px,3vw,34px);overflow:hidden;isolation:isolate;background:#333637;color:#fff;box-shadow:0 25px 90px #0007;opacity:0;scale:.97;translate:0 10px;transition:opacity .26s var(--ease),scale .3s var(--ease),translate .3s var(--ease),display .3s allow-discrete,overlay .3s allow-discrete;user-select:none}
 .video-imitation-camera>*{--camera-inset:clamp(14px,3.6cqw,26px);--camera-button:clamp(44px,6.2cqw,46px);--record-size:clamp(62px,11cqw,80px)}
 .video-imitation-camera[open]{opacity:1;scale:1;translate:0}
 .video-imitation-camera::backdrop{background:#070908ba;opacity:0;transition:opacity .28s var(--ease),display .3s allow-discrete,overlay .3s allow-discrete}
@@ -11,29 +11,30 @@
 .video-imitation-camera:is([data-state=live],[data-state=recording],[data-state=processing])>.video-imitation-camera-live,.video-imitation-camera[data-state=review]>.video-imitation-camera-review{opacity:1}
 .video-imitation-camera>header{position:absolute;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:var(--camera-inset);isolation:isolate}
 .video-imitation-camera>header::before{content:'';position:absolute;inset:0 0 calc(-1 * clamp(12px,4cqw,28px));z-index:-1;background:linear-gradient(#000a,transparent);pointer-events:none}
-.video-imitation-camera h2{margin:0;font-size:clamp(20px,3.7cqw,27px);line-height:1.15}
-.video-imitation-camera .video-imitation-camera-close{position:static;width:var(--camera-button);height:var(--camera-button);background:var(--camera-glass);color:#fff}
+.video-imitation-camera h2{margin:0;font-size:clamp(var(--text-panel-title),3.7cqw,var(--text-title));line-height:1.15}
+.video-imitation-camera .video-imitation-camera-close{position:static;width:var(--camera-button);height:var(--camera-button);background:var(--media-control-bg);color:var(--media-control-ink)}
 .video-imitation-camera-actions{display:flex;align-items:center;gap:9px;animation:video-imitation-enter .24s var(--ease) both}
-.video-imitation-camera-actions button,.video-imitation-camera-record,.video-imitation-camera-shortcut,.video-imitation-camera-status{background:var(--camera-glass);-webkit-backdrop-filter:var(--camera-blur);backdrop-filter:var(--camera-blur);color:#fff}
+.video-imitation-camera-actions button,.video-imitation-camera-record,.video-imitation-camera-shortcut,.video-imitation-camera-status{background:var(--media-control-bg);-webkit-backdrop-filter:var(--camera-blur);backdrop-filter:var(--camera-blur);color:#fff}
 .video-imitation-camera-actions button{display:flex;align-items:center;justify-content:center;gap:7px;width:var(--camera-button);height:var(--camera-button);padding:0;border-radius:999px}
-.video-imitation-camera-actions .video-imitation-camera-confirm{width:auto;padding-inline:clamp(12px,2.2cqw,17px);background:#08775de6;color:#caffec;font-size:clamp(13px,2.2cqw,16px)}
+.video-imitation-camera-actions .video-imitation-camera-confirm{width:auto;padding-inline:clamp(12px,2.2cqw,17px);background:var(--action-bg);color:var(--action-ink);font-size:var(--text-body)}
 .video-imitation-camera-actions .icon svg,.video-imitation-camera-close .icon svg{width:clamp(17px,3cqw,21px);height:clamp(17px,3cqw,21px)}
-.video-imitation-camera :is(.video-imitation-camera-close,.video-imitation-camera-actions button):hover:not(:disabled){background:#272d32cc}
-.video-imitation-camera-actions .video-imitation-camera-confirm:hover:not(:disabled){background:#08775df0}
-.video-imitation-camera-status{position:absolute;inset:50% auto auto 50%;translate:-50% -50%;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 32px);padding:12px 16px;border-radius:16px;font-size:14px;text-align:center}
+.video-imitation-camera :is(.video-imitation-camera-close,.video-imitation-camera-actions button):hover:not(:disabled){background:var(--media-control-hover)}
+.video-imitation-camera-actions .video-imitation-camera-confirm:hover:not(:disabled){background:var(--action-hover)}
+.video-imitation-camera-status{position:absolute;inset:50% auto auto 50%;translate:-50% -50%;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 32px);padding:12px 16px;border-radius:16px;font-size:var(--text-body);text-align:center}
 .video-imitation-camera-status:not(.active) .step-indicator{display:none}
 .video-imitation-camera-recording,.video-imitation-camera-controls{position:absolute;bottom:var(--camera-inset);left:var(--camera-inset);right:var(--camera-inset)}
 .video-imitation-camera-recording{display:grid;justify-items:center;align-items:center;min-height:var(--record-size);pointer-events:none}
 .video-imitation-camera-record{grid-area:1/1;display:flex;align-items:center;justify-content:center;gap:0;padding:7px;border-radius:999px;pointer-events:auto;transition:gap .26s var(--ease),padding .26s var(--ease),background .24s var(--ease),transform .2s var(--ease)}
 .video-imitation-camera-record:hover:not(:disabled){background:#26292ab0}
 .video-imitation-camera-record i{width:calc(var(--record-size) - 14px);aspect-ratio:1;border-radius:50%;background:#ff7575;transition:width .26s var(--ease),border-radius .26s var(--ease)}
-.video-imitation-camera-record span{display:flex;align-items:center;gap:6px;width:0;opacity:0;overflow:hidden;white-space:nowrap;font-size:clamp(13px,2.2cqw,16px);font-variant-numeric:tabular-nums;transition:width .26s var(--ease),opacity .22s var(--ease)}
+.video-imitation-camera-record span{display:flex;align-items:center;gap:6px;width:0;opacity:0;overflow:hidden;white-space:nowrap;font-size:var(--text-body);font-variant-numeric:tabular-nums;transition:width .26s var(--ease),opacity .22s var(--ease)}
 .video-imitation-camera-record span::before{content:'';width:8px;height:8px;flex:none;border-radius:50%;background:#ff7575}
 .video-imitation-camera[data-state=recording] .video-imitation-camera-record{gap:10px;padding:8px 12px}
 .video-imitation-camera[data-state=recording] .video-imitation-camera-record i{width:clamp(26px,4.7cqw,34px);border-radius:8px}
 .video-imitation-camera[data-state=recording] .video-imitation-camera-record span{width:6ch;opacity:1}
-.video-imitation-camera-shortcut{grid-area:1/1;justify-self:end;align-self:end;display:flex;align-items:center;gap:8px;height:34px;padding:0 11px;border-radius:10px;font-size:clamp(12px,2cqw,14px);font-weight:650;white-space:nowrap;pointer-events:auto}
-.video-imitation-camera-shortcut .space-key{width:35px;min-width:35px;height:17px;padding:0;border-radius:4px;font-size:16px}
+.video-imitation-camera-shortcut{grid-area:1/1;justify-self:end;align-self:end;display:flex;align-items:center;gap:8px;height:34px;padding:0 11px;border-radius:10px;font-size:var(--text-caption);font-weight:var(--weight-control);white-space:nowrap;pointer-events:auto}
+.video-imitation-camera-shortcut .space-key{width:35px;min-width:35px;height:17px;padding:0;border-radius:4px;font-size:var(--text-section)}
 .video-imitation-camera-shortcut .space-key>span{transform:translateY(-3px)}
 @media(pointer:coarse){.video-imitation-camera-shortcut{display:none}}
 @media(prefers-reduced-motion:reduce){.video-imitation-camera,.video-imitation-camera::backdrop,.video-imitation-camera *{transition:none!important;animation:none!important}}
+.video-imitation-camera-retry{position:absolute;bottom:var(--camera-inset);left:50%;translate:-50% 0;display:flex;gap:6px;align-items:center;min-height:44px;white-space:nowrap}

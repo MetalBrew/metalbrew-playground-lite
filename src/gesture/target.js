@@ -10,7 +10,7 @@ export function createGestureTarget(actions) {
   return {
     get side() { return side; },
     setSide(value) { side = value; },
-    update(control, mirrored) {
+    update(control, mirrored, positionScale) {
       const target = actions.currentTarget(side);
       if (!target || !actions.canMove()) { control.anchor = null; return; }
       if (!control.anchor) {
@@ -32,7 +32,7 @@ export function createGestureTarget(actions) {
       translation.z *= -1;
       rotation.x *= -1;
       rotation.y *= -1;
-      translation.applyQuaternion(mapping).add(startPosition);
+      translation.multiplyScalar(positionScale).applyQuaternion(mapping).add(startPosition);
       rotation.premultiply(mapping).multiply(inverseMapping).multiply(startRotation).normalize();
       matrix.compose(translation, rotation, scale);
       actions.target(side, writeTarget(matrix, target.map((row) => row.slice())));

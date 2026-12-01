@@ -1,9 +1,8 @@
 import Cool from '@icon-park/svg/es/icons/Cool';
-import Redo from '@icon-park/svg/es/icons/Redo';
+import { renderGlyph } from '../lite-icons.js';
 
 export function gestureGlyph(render, size, strokeWidth = 3) {
-  return `<span class="icon" aria-hidden="true">${render({ size, theme: 'outline', strokeWidth, fill: 'currentColor' }).replace(/^<\?xml[^>]*\?>/, '')}</span>`;
+  return `<span class="icon" aria-hidden="true">${renderGlyph(render, size, { strokeWidth })}</span>`;
 }
 
-export const gestureIcon = (size) => gestureGlyph(Cool, size, 3.4);
-export const gestureRefreshIcon = (size) => gestureGlyph(Redo, size, 4);
+export const gestureIcon = (size, strokeWidth = 3.4) => gestureGlyph(Cool, size, strokeWidth);

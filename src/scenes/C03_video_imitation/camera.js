@@ -1,11 +1,11 @@
 import './camera.css';
-import Close from '@icon-park/svg/es/icons/Close';
+import { icon } from '../../runtime.js';
 import Check from '@icon-park/svg/es/icons/Check';
-import Refresh from '@icon-park/svg/es/icons/Refresh';
 import { glyph } from '../../studio/panels.js';
 import { playbackControls, playbackTime, updatePlaybackButton } from '../../playback-controls.js';
-import { stepIndicator } from '../../loading-step.js';
+import { stepIndicator, updateLoadingStep } from '../../loading-step.js';
 import { key } from '../../teleop-controls.js';
+import { cameraAccessError } from '../../camera-access.js';
 
 async function finalizeRecording(blob) {
   const { BlobSource, BufferTarget, Conversion, Input, MP4, Mp4OutputFormat, Output, WEBM, WebMOutputFormat } = await import('mediabunny');
@@ -31,14 +31,15 @@ export function createVideoCamera(onConfirm, onClose) {
     <video class="video-imitation-camera-live" autoplay muted playsinline aria-label="相机画面"></video>
     <video class="video-imitation-camera-review" playsinline preload="auto" aria-label="录制预览"></video>
     <header>
-      <h2 id="video-imitation-camera-title">拍视频</h2>
-      <button type="button" class="demo-collapse visible video-imitation-camera-close" aria-label="关闭相机" title="关闭相机" autofocus>${glyph(Close, 22)}</button>
+      <h2 id="video-imitation-camera-title">录制视频</h2>
+      <button type="button" class="demo-collapse visible video-imitation-camera-close" aria-label="关闭相机" title="关闭相机" autofocus>${icon('close', 22)}</button>
       <div class="video-imitation-camera-actions" hidden>
-        <button type="button" aria-label="重新拍摄" title="重新拍摄">${glyph(Refresh, 21)}</button>
-        <button type="button" class="video-imitation-camera-confirm">确认${glyph(Check, 21)}</button>
+        <button type="button" aria-label="重新录制" title="重新录制">${icon('refresh', 22)}</button>
+        <button type="button" class="video-imitation-camera-confirm primary">确认${glyph(Check, 21)}</button>
       </div>
     </header>
     <div class="video-imitation-camera-status" role="status"></div>
+    <button type="button" class="video-imitation-camera-retry primary" hidden>${icon('refresh', 22)}重试</button>
     <div class="video-imitation-camera-recording" hidden>
       <button type="button" class="video-imitation-camera-record" aria-label="开始录制"><span></span><i aria-hidden="true"></i></button>
       <span class="video-imitation-camera-shortcut">${key('␣')}<span>录制 / 停止</span></span>
@@ -55,6 +56,7 @@ export function createVideoCamera(onConfirm, onClose) {
   const record = recording.querySelector('button');
   const clock = record.querySelector('span');
   const status = dialog.querySelector('.video-imitation-camera-status');
+  const retry = dialog.querySelector('.video-imitation-camera-retry');
   let request = 0, stream, recorder, timer, video, url;
 
   function fitCameraFrame(media) {
@@ -70,7 +72,8 @@ export function createVideoCamera(onConfirm, onClose) {
     actions.hidden = controls.hidden = !reviewing;
     recording.hidden = !canRecord;
     status.hidden = !message;
-    status.classList.toggle('active', state === 'opening' || state === 'processing');
+    retry.hidden = state !== 'error' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined';
+    updateLoadingStep(status, { active: state === 'opening' || state === 'processing' });
     status.innerHTML = message ? `${stepIndicator()}<span></span>` : '';
     if (message) status.lastElementChild.textContent = message;
     record.setAttribute('aria-label', state === 'recording' ? '停止录制' : '开始录制');
@@ -123,8 +126,8 @@ export function createVideoCamera(onConfirm, onClose) {
     } catch (error) {
       if (current !== request) return;
       stopCamera();
-      setState('error', error.name === 'NotAllowedError' ? '相机权限未开启，请允许访问相机后重试。' : '无法打开相机，请检查设备是否可用。');
-      closeButton.focus();
+      setState('error', cameraAccessError(error));
+      retry.focus();
     }
   }
 
@@ -177,6 +180,7 @@ export function createVideoCamera(onConfirm, onClose) {
   }
 
   closeButton.onclick = close;
+  retry.onclick = () => { closeButton.focus(); void startCamera(); };
   retake.onclick = () => { closeButton.hidden = false; closeButton.focus({ preventScroll: true }); void startCamera(); };
   confirm.onclick = () => { const file = video; if (file) { close(); onConfirm(file); } };
   record.onclick = toggleRecording;

@@ -9,8 +9,8 @@ export const intro = `<h1>保温瓶灌装</h1>
 
 export const demoIntro = '留意双臂怎样轮流拧盖、放漏斗和扶水管。灌水时可以看着面板里的水量，放入加热棒后再跟着水温变化，看操作者何时关水和断电。';
 
-export const panel = ({ id = 'scene' } = {}) => `<div class="thermos-status">
-  <div class="thermos-status-header"><strong>保温瓶</strong><span data-thermos-seal>外盖已盖合</span></div>
+export const panel = ({ id = 'scene' } = {}) => `<div class="scene-status-card thermos-status">
+  <div class="scene-status-row thermos-status-header"><strong>保温瓶</strong><span data-thermos-seal>外盖已盖合</span></div>
   <div class="thermos-status-content">
     <svg viewBox="0 0 52 84" aria-hidden="true">
       <defs><clipPath id="thermos-water-clip-${id}"><path d="M20 10h12v9c0 3 2 5 5 8s5 6 5 11v35a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6V38c0-5 2-8 5-11s5-5 5-8Z"/></clipPath></defs>
@@ -20,9 +20,9 @@ export const panel = ({ id = 'scene' } = {}) => `<div class="thermos-status">
     </svg>
     <dl><div><dt>水量</dt><dd data-thermos-volume>0 / 580 mL</dd></div><div><dt>水温</dt><dd data-thermos-temp>—</dd></div></dl>
   </div>
-  <div class="thermos-status-footer">
-    <span data-thermos-flow data-active="false"><i></i><span>已关水</span></span>
-    <span data-thermos-power data-active="false"><i></i><span>已断电</span></span>
+  <div class="scene-status-row thermos-status-footer">
+    <span data-thermos-flow data-active="false"><i class="scene-status-dot" aria-hidden="true"></i><span>已关水</span></span>
+    <span data-thermos-power data-active="false"><i class="scene-status-dot" aria-hidden="true"></i><span>已断电</span></span>
   </div>
 </div>`;
 export const demoPanel = panel;

@@ -11,9 +11,9 @@ const glyph = `<svg viewBox="0 0 28 24" aria-hidden="true" fill="none" stroke="c
   <path data-pins="lower" d="M14 5v5m-6 5 3 4m9-4-3 4"/>
 </svg>`;
 
-export const panel = () => `<div class="plug-strip">
-  <div class="plug-strip-header"><strong>插排</strong><span data-strip-power data-active="false"><i></i><span>电源关闭</span></span></div>
-  <div class="plug-strip-housing">${[1, 2, 3, 4].map((slot) => `<span class="plug-strip-outlet" data-slot="${slot}" data-plug="-1" data-active="false" aria-label="${slot} 号插座，空闲">${glyph}<i></i></span>`).join('')}</div>
+export const panel = () => `<div class="scene-status-card plug-strip">
+  <div class="scene-status-row plug-strip-header"><strong>插排</strong><span data-strip-power data-active="false"><i class="scene-status-dot" aria-hidden="true"></i><span>电源关闭</span></span></div>
+  <div class="plug-strip-housing">${[1, 2, 3, 4].map((slot) => `<span class="plug-strip-outlet" data-slot="${slot}" data-plug="-1" data-active="false" aria-label="${slot} 号插座，空闲">${glyph}<i class="scene-status-dot" aria-hidden="true"></i></span>`).join('')}</div>
 </div>`;
 
 export function observe(status, { detail }) {

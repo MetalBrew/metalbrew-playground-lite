@@ -44,7 +44,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
   const forceInput = createForceInput(stage, () => visual, (value) => send('inputs', { inputs: [{ type: 'drag', value }] }), {
     allows: (body) => allowed.has(body.userData.mujoco_body), planar: true,
   });
-  let elements, library, list, sidebarLayout, newButton, work, execution, replayPage, player, settings, solver, dragHint, reset;
+  let elements, library, list, sidebarLayout, newButton, work, execution, replayPage, player, settings, dragHint, reset;
   let instruction, inputError, apiTab, translate, judge, submit, camera, stop, backToTask, details, progress, elapsed, calls, stopReason, englishText, originalText, conditionBox, notice, warning, runStatus, runIcon;
   let task, shown, replayed, demoLoad, currentPage, clock, flashTimer, captureBegan, viewRevision = 0, lastPreview = -Infinity;
   let ready = false, resetting = false, disposed = false, live = false, hadLLM = false, hadJudge = false;
@@ -320,8 +320,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
       elements = panels;
       const { interaction, detail } = elements;
       mountStudioPanels(elements, id, intro);
-      interaction.insertAdjacentHTML('beforeend', `<div class="solver field robo-solver"><span>求解器</span><div class="solver-choice"><span class="solver-copy"><strong>DAQP</strong><small>约束逆运动学</small></span></div></div><aside class="robo-drag-hint">${glyph(Drag, 28)}<div><strong>外力拖拽</strong><small>可用鼠标轻拖桌面上的物体和篮筐，松手即撤去外力。</small></div></aside>${resetSceneButton()}`);
-      solver = interaction.querySelector('.robo-solver');
+      interaction.insertAdjacentHTML('beforeend', `<aside class="robo-drag-hint">${glyph(Drag, 28)}<div><strong>外力拖拽</strong><small>可用鼠标轻拖桌面上的物体和篮筐，松手即撤去外力。</small></div></aside>${resetSceneButton()}`);
       dragHint = interaction.querySelector('.robo-drag-hint');
       reset = interaction.querySelector('.reset-scene');
       library = insertStudioLibrary(interaction, '示例与执行历史', '<div class="catalog-items studio-actions scroll-edge-fade robo-history"></div>');
@@ -360,7 +359,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
         } catch (error) { if (!request.signal.aborted) elements.ui.toast(error.message); }
         finally { if (demoLoad === request) demoLoad = null; }
       });
-      work = page('robo-work', `<header class="studio-heading studio-welcome-heading"><div class="studio-heading-actions">${button('settings', 'API', Key, 'studio-tab')}</div></header><div class="studio-chat is-empty"><div class="studio-messages"><div class="studio-welcome robo-suggestions"><h2>描述任务目标</h2><div class="studio-suggestions">${presets.map(({ id, text }) => `<button type="button" data-demo="${id}"><span>${escape(text)}</span>${glyph(Arrow, 20)}</button>`).join('')}</div></div></div>${composer('<textarea rows="1" aria-label="任务指令" aria-describedby="robo-language-warning" placeholder="描述动作…" maxlength="4096"></textarea>', sendButton(false, '发送任务'), `<p class="robo-language-warning" id="robo-language-warning" role="status"></p><div class="robo-options">${toggle('translate', '启用翻译')}${toggle('judge', '结束判定')}</div>`)}</div>`);
+      work = page('robo-work', `<header class="studio-heading studio-welcome-heading"><div class="studio-heading-actions">${button('settings', '配置 API', Key, 'studio-tab')}</div></header><div class="studio-chat is-empty"><div class="studio-messages"><div class="studio-welcome robo-suggestions"><h2>描述任务目标</h2><div class="studio-suggestions">${presets.map(({ id, text }) => `<button type="button" data-demo="${id}"><span>${escape(text)}</span>${glyph(Arrow, 20)}</button>`).join('')}</div></div></div>${composer('<textarea rows="1" aria-label="任务指令" aria-describedby="robo-language-warning" placeholder="描述动作…" maxlength="4096"></textarea>', sendButton(false, '发送任务'), `<p class="robo-language-warning" id="robo-language-warning" role="status"></p><div class="robo-options">${toggle('translate', '启用翻译')}${toggle('judge', '结束判定')}</div>`)}</div>`);
       instruction = work.querySelector('textarea'); instruction.value = draft.text; submit = work.querySelector('[type="submit"]');
       inputError = work.querySelector('.robo-language-warning'); apiTab = work.querySelector('[data-studio="settings"]');
       translate = work.querySelector('[name="translate"]'); judge = work.querySelector('[name="judge"]');
@@ -411,7 +410,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
       disposed = true; clearFlash(); clearInterval(clock);
       document.removeEventListener('visibilitychange', onVisibility);
       demoLoad?.abort(); sidebarLayout?.dispose(); settings?.dispose(); forceInput.dispose(); player?.close(); task?.abort(); simulation.dispose();
-      const release = () => { library?.remove(); solver?.remove(); dragHint?.remove(); reset?.remove(); };
+      const release = () => { library?.remove(); dragHint?.remove(); reset?.remove(); };
       if (preserveUI) return release;
       release();
     },

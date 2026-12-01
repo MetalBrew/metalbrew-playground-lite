@@ -16,7 +16,7 @@ createMobileShell(root, `${mobileConnection}${mobileEnded}
   <section class="mobile-camera" aria-label="手机相机">
     <h1>${icon('phone', 26)}手机相机</h1>
     ${cameraPreview({ label: '手机相机画面', overlay: true })}
-    <div class="mobile-camera-sources" role="group" aria-label="切换摄像头">
+    <div class="choice-group mobile-camera-sources" role="group" aria-label="切换摄像头">
       <button type="button" data-facing="user" aria-pressed="true">${gestureGlyph(FlipCamera, 20)}前置摄像头</button>
       <button type="button" data-facing="environment" aria-pressed="false">${gestureGlyph(Camera, 19)}后置摄像头</button>
     </div>${cameraFeedback}
@@ -156,8 +156,8 @@ async function selectCamera(value) {
       },
       onError(reason) { failCamera(attempt, reason); },
     });
-  } catch {
-    failCamera(attempt, '');
+  } catch (error) {
+    failCamera(attempt, cameraError(error));
   } finally {
     if (stream !== next) stopStream(next);
     if (sequence === attempt) updateConnection();
@@ -185,7 +185,7 @@ window.addEventListener('pagehide', () => {
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void keepAwake(); });
 updateConnection();
-if (!room || !token) finish('请在电脑上选择“使用手势”，打开手机相机配对后扫码。');
+if (!room || !token) finish('请在在电脑上打开手势遥操，再扫描手机相机二维码。');
 else {
   try {
     peer = createPeer({

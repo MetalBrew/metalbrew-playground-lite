@@ -1,23 +1,21 @@
 import { Quaternion, Vector3 } from 'three';
 import { createPeer, icon, POSE_BYTES, readPose, STALE_MS, statusDot } from '../runtime.js';
 import { createPhonePairing } from '../phone-pairing.js';
+import { pairingView, updatePairingView } from '../phone-pairing-view.js';
 import { stopStream, openGestureCamera } from './camera.js';
 import { createGestureGuide } from './guide.js';
-import { gestureIcon, gestureRefreshIcon } from './graphics.js';
+import { gestureIcon } from './graphics.js';
 import { cameraPreview, bindCameraPreview } from './camera-preview.js';
 import { handPreviewBytes, readHandPreview } from './hand-preview-packet.js';
 import { createGestureTarget } from './target.js';
+import { teleopScale } from '../teleop-ruler.js';
 import { createGestureVision } from './vision.js';
 import { cameraFeedback, bindCameraFeedback } from './status.js';
 import './style.css';
 
 const reveal = (name, contents = '') => `<div class="gesture-reveal ${name}"><div><div>${contents}</div></div></div>`;
 const cameraPanel = (label, retry = false) => cameraPreview({ label, retry, overlay: true }) + cameraFeedback;
-const phonePanel = () => reveal('gesture-phone-pairing', `
-  <p>将同一局域网下的手机作为相机。</p>
-  <div class="phone-qr"><span></span><img alt="扫描二维码连接手机相机"></div>
-  <p class="phone-pairing-detail" role="status"></p>
-  <button type="button" class="pill-button" data-gesture-refresh>${gestureRefreshIcon(20)}刷新</button>`)
+const phonePanel = () => reveal('gesture-phone-pairing', pairingView('手机相机配对二维码'))
   + reveal('gesture-phone-connected', `
   <div class="phone-connection">${statusDot('green')}<strong>已连接</strong><span data-gesture-phone-name></span></div>
   ${cameraPreview({ label: '手机相机已就绪', remote: true })}${cameraFeedback}`);
@@ -41,7 +39,7 @@ export function createGestureDesktop(actions) {
   const remoteInput = { pose: { position: new Vector3(), quaternion: new Quaternion() }, anchor: null };
   let panel, layout, phoneButton, phoneClose, config, local, phone;
   let run, phoneMode = false, request, peer, expiry, connection, hasShownGuide = false, remoteTimer, remoteHandTimer;
-  let paused = false;
+  let paused = false, scale = 1;
 
   function clearRun() {
     const current = run;
@@ -84,7 +82,7 @@ export function createGestureDesktop(actions) {
       onPreviewFrame: preview.showFrame,
       onPose(control, changed, landmarks, _observedAt, width, height) {
         if (current !== run) return;
-        if (changed && !paused) target.update(control, current.mirrored);
+        if (changed && !paused) target.update(control, current.mirrored, scale);
         const active = !paused && Boolean(control.pinched && control.pose) && actions.canMove();
         const points = landmarks ?? (control.pose ? undefined : null);
         showTracking(current, active, points, width, height);
@@ -114,24 +112,12 @@ export function createGestureDesktop(actions) {
   }
 
   function renderPhone() {
-    const { phase, detail, qr, name } = connection;
+    const { phase, name } = connection;
     const connected = phase === 'connected';
     setVisible(phone.pairing, !connected);
     setVisible(phone.node, connected);
     if (connected) phone.node.querySelector('[data-gesture-phone-name]').textContent = name || '手机';
-    else {
-      const place = phone.pairing.querySelector('.phone-qr');
-      const image = place.querySelector('img');
-      const ready = Boolean(qr);
-      const marker = phase === 'error' ? 'caution' : 'loading';
-      if (ready && image.getAttribute('src') !== qr) image.src = qr;
-      if (place.dataset.icon !== marker) {
-        place.dataset.icon = marker;
-        place.querySelector(':scope > span').innerHTML = icon(marker, 34);
-      }
-      place.dataset.ready = String(ready);
-      phone.pairing.querySelector('.phone-pairing-detail').textContent = detail;
-    }
+    else updatePairingView(phone.pairing, connection);
   }
 
   function closePairing() {
@@ -187,7 +173,7 @@ export function createGestureDesktop(actions) {
       remoteInput.epoch = value.epoch;
       phone.preview.active(true);
     }
-    target.update(remoteInput, connection.mirrored);
+    target.update(remoteInput, connection.mirrored, scale);
     clearTimeout(remoteTimer);
     remoteTimer = setTimeout(stopRemote, STALE_MS);
   }
@@ -234,7 +220,7 @@ export function createGestureDesktop(actions) {
     const controller = new AbortController();
     request = controller;
     const matching = () => request === controller && phoneMode;
-    connection = { phase: 'pairing', detail: '正在准备二维码…', qr: '', sequence: 0, lastPose: 0, lastHand: 0, released: 0 };
+    connection = { phase: 'pairing', detail: '', qr: '', sequence: 0, lastPose: 0, lastHand: 0, released: 0 };
     renderPhone();
     function failed(reason) {
       if (!matching()) return;
@@ -246,7 +232,6 @@ export function createGestureDesktop(actions) {
       const { room, qr } = await createPhonePairing(controller.signal, 'camera');
       if (!matching()) return;
       connection.qr = qr;
-      connection.detail = '将手机与当前电脑接入同一个局域网，扫描二维码进入遥操页面并完成配对。';
       renderPhone();
       peer = createPeer({
         role: 'desktop', room: room.id, token: room.ownerToken,
@@ -291,33 +276,37 @@ export function createGestureDesktop(actions) {
       phone?.preview.dispose();
       panel = container;
       actions.setActive(true);
-      helpers.animatePanel(panel, `${helpers.back()}<div class="gesture-heading">${gestureIcon(46)}<h1>使用手势遥操</h1><button type="button" class="gesture-guide-trigger">${icon('tips', 17)}引导</button></div>
-        ${reveal('gesture-guide-slot')}${cameraLayout()}<div class="gesture-keys">${helpers.keys()}</div>${helpers.wristCameras}`);
-      layout = panel.querySelector('.gesture-io');
-      config = layout.querySelector('.gesture-phone-config');
-      config.id = 'gesture-phone-config';
-      phoneButton = layout.querySelector('[data-gesture-phone]');
-      phoneClose = layout.querySelector('[data-gesture-phone-close]');
-      const bindView = (node) => ({ node, preview: bindCameraPreview(node.querySelector('.gesture-preview')), feedback: bindCameraFeedback(node.querySelector('.gesture-status')) });
-      local = bindView(layout.querySelector('.gesture-camera-zone'));
-      phone = bindView(config.querySelector('.gesture-phone-connected'));
-      phone.pairing = config.querySelector('.gesture-phone-pairing');
-      setVisible(config, false);
-      setVisible(phone.node, false);
-      setVisible(phone.pairing, false);
-      setVisible(local.node, true);
-      guide.mount(panel.querySelector('.gesture-guide-slot'), panel.querySelector('.gesture-guide-trigger'));
-      if (!hasShownGuide) { guide.open(false); hasShownGuide = true; }
-      layout.onclick = ({ target }) => {
-        if (target.closest('[data-gesture-phone]')) setPhone(true);
-        if (target.closest('[data-gesture-phone-close]')) setPhone(false);
-        if (target.closest('[data-gesture-refresh]')) void pair();
-        if (target.closest('[data-gesture-start]')) void startLocal();
-        if (target.closest('[data-gesture-calibrate]')) {
-          if (phoneMode) peer?.send({ type: 'recalibrate', sequence: connection.sequence });
-          else run?.vision?.calibrate();
-        }
-      };
+      helpers.animatePanel(panel, `${helpers.back()}<div class="gesture-heading">${gestureIcon(46)}<h1>使用手势</h1><button type="button" class="gesture-guide-trigger">${icon('tips', 17)}引导</button></div>
+        ${reveal('gesture-guide-slot')}${cameraLayout()}<div class="gesture-keys">${helpers.keys()}</div>${helpers.scaleSlider()}${helpers.wristCameras}`, () => {
+        panel.classList.add('gesture-mounting');
+        layout = panel.querySelector('.gesture-io');
+        config = layout.querySelector('.gesture-phone-config');
+        config.id = 'gesture-phone-config';
+        phoneButton = layout.querySelector('[data-gesture-phone]');
+        phoneClose = layout.querySelector('[data-gesture-phone-close]');
+        const bindView = (node) => ({ node, preview: bindCameraPreview(node.querySelector('.gesture-preview')), feedback: bindCameraFeedback(node.querySelector('.gesture-status')) });
+        local = bindView(layout.querySelector('.gesture-camera-zone'));
+        phone = bindView(config.querySelector('.gesture-phone-connected'));
+        phone.pairing = config.querySelector('.gesture-phone-pairing');
+        setVisible(config, false);
+        setVisible(phone.node, false);
+        setVisible(phone.pairing, false);
+        setVisible(local.node, true);
+        guide.mount(panel.querySelector('.gesture-guide-slot'), panel.querySelector('.gesture-guide-trigger'));
+        if (!hasShownGuide) { guide.open(false); hasShownGuide = true; }
+        panel.getBoundingClientRect();
+        panel.classList.remove('gesture-mounting');
+        layout.onclick = ({ target }) => {
+          if (target.closest('[data-gesture-phone]')) setPhone(true);
+          if (target.closest('[data-gesture-phone-close]')) setPhone(false);
+          if (target.closest('[data-phone-refresh]')) void pair();
+          if (target.closest('[data-gesture-start]')) void startLocal();
+          if (target.closest('[data-gesture-calibrate]')) {
+            if (phoneMode) peer?.send({ type: 'recalibrate', sequence: connection.sequence });
+            else run?.vision?.calibrate();
+          }
+        };
+      });
       void startLocal();
     }
     helpers.updateKeys(target.side);
@@ -347,6 +336,12 @@ export function createGestureDesktop(actions) {
     render, stop,
     side(value) { if (target.side !== value) { target.setSide(value); hold(); } },
     get activeSide() { return target.side; },
+    get scale() { return scale; },
+    setScale(value) {
+      const next = teleopScale(value);
+      if (next !== scale) { scale = next; hold(); }
+      return scale;
+    },
     hold,
     setPaused(value) {
       if (paused === Boolean(value)) return;

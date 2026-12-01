@@ -374,12 +374,6 @@ body.mobile-workspace:is(.is-loading, .is-switching, :not(.workspace-ready)) :is
   margin-bottom: 26px;
 }
 
-.mobile-workspace .right-panels .description-text {
-  --intro-title: 28px;
-  line-height: 1.36;
-  font-weight: 550;
-}
-
 .mobile-workspace .right-panels .description-text h1 {
   margin-bottom: 10px;
 }
@@ -421,12 +415,12 @@ body.mobile-workspace:is(.is-loading, .is-switching, :not(.workspace-ready)) :is
 }
 
 .mobile-demo-entry strong {
-  font-size: 17px;
-  font-weight: 800;
+  font-size: var(--text-section);
+  font-weight: var(--weight-heading);
 }
 
 .mobile-demo-entry small {
-  font-size: 10px;
+  font-size: var(--text-caption);
   line-height: 1.45;
   color: color-mix(in srgb, var(--demo-ink), var(--muted) 24%);
 }
@@ -438,14 +432,6 @@ body.mobile-workspace:is(.is-loading, .is-switching, :not(.workspace-ready)) :is
 
 .mobile-workspace .right-panels .notebook-markdown h3 {
   margin: 11px 0 8px;
-  font-size: 18px;
-  line-height: 1.35;
-  font-weight: 800;
-}
-
-.mobile-workspace .right-panels .notebook-markdown p {
-  font-size: 14px;
-  line-height: 1.5;
 }
 
 .mobile-workspace :is(.loading-screen, .scene-state) {
@@ -490,7 +476,7 @@ body.mobile-workspace:is(.is-loading, .is-switching, :not(.workspace-ready)) :is
 }
 
 .mobile-workspace .demo-heading h1 {
-  font-size: clamp(15px, 5vw, 21px);
+  font-size: clamp(var(--text-section), 5vw, var(--text-panel-title));
 }
 
 .mobile-workspace .demo-exit {

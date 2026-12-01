@@ -9,7 +9,7 @@
 .gesture-preview-media [data-camera-overlay]{position:absolute;inset:0;width:100%;height:100%;font-size:.15625rem}
 .gesture-preview-media.mirrored :is(video,canvas){transform:scaleX(-1)}
 .gesture-preview-media canvas[hidden]{display:none}
-.gesture-preview :is(.gesture-preview-placeholder,.gesture-preview-loading){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px;background:transparent;font-size:13px}
+.gesture-preview :is(.gesture-preview-placeholder,.gesture-preview-loading){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px;background:transparent;font-size:var(--text-compact)}
 .gesture-preview-placeholder:hover:not(:disabled){--button-hover-background:var(--surface-hover)}
 .gesture-preview-placeholder .icon{color:var(--muted)}
 .gesture-preview-loading{color:var(--muted);pointer-events:none}
@@ -23,21 +23,21 @@
 .gesture-preview[data-state=loading]::after{border-color:var(--border)}
 @media(prefers-reduced-motion:reduce){.gesture-preview,.gesture-preview::after,.gesture-preview-media,.gesture-preview-placeholder,.gesture-preview-loading{transition:none}.gesture-preview:not(.gesture-tracking-preview)[data-state=loading] .gesture-preview-loading>svg>rect{animation:none}}
 .gesture-tracking-preview{--camera-radius:18px;width:100%;aspect-ratio:368/214;min-height:136px}
-.gesture-remote-preview .gesture-preview-media{background:transparent;color:var(--ink);font-size:13px}
+.gesture-remote-preview .gesture-preview-media{background:transparent;color:var(--ink);font-size:var(--text-compact)}
 .gesture-remote-status{display:grid;justify-items:center;gap:6px;transition:opacity .2s var(--ease,ease)}
 .tracking-hand .gesture-remote-status{opacity:0}
 .gesture-tracking-preview[data-state=loading]::after{border:4px solid var(--switch-track)}
 .gesture-tracking-preview .gesture-preview-loading{align-items:flex-start;gap:5px;padding:0 8%;color:var(--ink)}
-.gesture-tracking-preview .gesture-preview-loading>strong{color:var(--accent-ink);font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums;font-weight:800}
+.gesture-tracking-preview .gesture-preview-loading>strong{color:var(--accent-ink);font-size:var(--text-title);line-height:1.1;font-variant-numeric:tabular-nums;font-weight:var(--weight-display)}
 .gesture-tracking-preview .gesture-preview-loading>ol{display:grid;gap:4px;list-style:none;padding:0;margin:0}
-.gesture-tracking-preview .gesture-preview-loading li{display:flex;align-items:center;gap:8px;min-height:20px;font-size:14px;font-weight:650;line-height:1.25}
+.gesture-tracking-preview .gesture-preview-loading li{display:flex;align-items:center;gap:8px;min-height:20px;font-size:var(--text-body);font-weight:var(--weight-control);line-height:1.25}
 .gesture-tracking-preview .gesture-preview-loading .step-indicator{width:18px;height:18px;opacity:1;color:var(--faint-ink)}
 .gesture-tracking-preview .gesture-preview-loading .active .step-indicator{color:var(--ink)}
 .gesture-tracking-preview .gesture-preview-loading .done .step-indicator{color:var(--accent-ink)}
 .gesture-tracking-preview .gesture-preview-loading>svg>rect{x:2px;y:2px;width:calc(100% - 4px);height:calc(100% - 4px);rx:calc(var(--camera-radius) - 2px);stroke-width:4px;stroke-linecap:butt;stroke-dasharray:var(--tracking-progress,0) calc(100 - var(--tracking-progress,0));stroke-dashoffset:calc(var(--tracking-progress,0) - 14);transition:stroke-dasharray .3s var(--ease),stroke-dashoffset .3s var(--ease)}
 .gesture-status:not(:has(>div:not([hidden]))){display:none}
 .gesture-status{margin-top:11px}
-.gesture-status>div{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:40px;padding:0 8px 0 12px;border-radius:15px;background:var(--card);color:var(--ink);font-size:14px;font-weight:650}
+.gesture-status>div{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:40px;padding:0 8px 0 12px;border-radius:15px;background:var(--card);color:var(--ink);font-size:var(--text-body);font-weight:var(--weight-control)}
 .gesture-status>div+div:not([hidden]){margin-top:8px}
 .gesture-status>div[hidden]+div{margin-top:0}
 .gesture-status :is([data-state=failed],[data-camera-error]){background:var(--warning-bg)}

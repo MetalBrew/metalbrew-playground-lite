@@ -227,6 +227,7 @@ const ui = createUI({
   stopPhone: () => phone.stop(),
   renderGesture: (...args) => gesture.render(...args),
   stopGesture: () => gesture.stop(),
+  gestureScale: (value) => value === undefined ? gesture.scale : gesture.setScale(value),
   gestureSide: () => gesture.activeSide === 1 ? 1 : 0,
   setGestureSide: (side) => gesture.side(side),
   redrawWristCameras() { wristCamerasDirty = true; stage?.invalidate(); },

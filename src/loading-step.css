@@ -6,3 +6,7 @@
 .done .step-indicator{color:var(--success)}
 .done .step-indicator>.icon:first-child{display:none}
 .done .step-indicator>.icon:last-child{display:inline-flex}
+@media(prefers-reduced-motion:reduce){
+  .step-indicator{transition:none}
+  .active .step-indicator>.icon:first-child{animation:none}
+}

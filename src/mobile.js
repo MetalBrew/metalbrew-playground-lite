@@ -3,7 +3,7 @@ import { InertialTracker } from './imu/tracker.js';
 import { icon, statusDot, createPeer, POSE_BYTES, STALE_MS, writePose } from './runtime.js';
 import { createMobileShell, mobileConnection, mobileEnded } from './mobile-shell.js';
 import { readPhonePairing, phoneDeviceName } from './phone-pairing.js';
-
+import { gripTarget } from './teleop-controls.js';
 
 const screenEvents = screen.orientation || window;
 const screenEvent = screen.orientation ? 'change' : 'orientationchange';
@@ -122,7 +122,7 @@ class MotionTracker {
 
 const root = document.querySelector('#phone-app');
 const noticeIcon = icon('notice', 40);
-createMobileShell(root, `${mobileEnded}<section id="sensor-permission" class="mobile-permission"><h1>${noticeIcon}<span>需要 IMU 访问权限</span></h1><p id="sensor-description">允许访问运动传感器，用于估计手机相对位移和朝向。</p><button type="button" id="enable-sensors">请求访问</button></section><section id="sensor-calibration" class="mobile-calibration"><h1>${noticeIcon}<span>请完成校准</span></h1><ol><li>屏幕朝上平放在桌面上</li><li>手机顶部朝向您的正前方</li></ol><p id="calibration-description" hidden></p><button type="button" id="calibrate-sensors">校准</button></section>${mobileConnection}<div class="mobile-side" role="group" aria-label="选择控制的手">${[0, 1].map((side) => `<button type="button" data-side="${side}" aria-pressed="${side === 0}" class="${side === 0 ? 'selected' : ''}">${icon('palm', 32)}<span>${side ? '右手' : '左手'}</span></button>`).join('')}</div><button type="button" id="mobile-grip" class="mobile-grip"></button><button type="button" id="hold-control" class="mobile-hold" aria-pressed="false"><span class="hold-grip hold-grip-left" aria-hidden="true">${icon('drag', 28)}${icon('drag', 28)}${icon('drag', 28)}</span><span class="hold-content">${icon('tap', 78)}<strong id="hold-title">按住</strong><span id="hold-label">使能位姿跟踪</span></span><span class="hold-grip hold-grip-right" aria-hidden="true">${icon('drag', 28)}${icon('drag', 28)}${icon('drag', 28)}</span></button><button type="button" id="recalibrate-sensors" class="mobile-recalibrate" hidden>重新校准</button><p id="mobile-message" class="mobile-message" role="status" aria-live="polite">正在与电脑建立局域网连接…</p>`);
+createMobileShell(root, `${mobileEnded}<section id="sensor-permission" class="mobile-permission"><h1>${noticeIcon}<span>需要 IMU 访问权限</span></h1><p id="sensor-description">允许访问运动传感器，用于估计手机相对位移和朝向。</p><button type="button" id="enable-sensors">请求访问</button></section><section id="sensor-calibration" class="mobile-calibration"><h1>${noticeIcon}<span>请完成校准</span></h1><ol><li>屏幕朝上平放在桌面上</li><li>手机顶部朝向您的正前方</li></ol><p id="calibration-description" hidden></p><button type="button" id="calibrate-sensors">校准</button></section>${mobileConnection}<div class="choice-group mobile-side" role="group" aria-label="选择控制的手">${[0, 1].map((side) => `<button type="button" data-side="${side}" aria-pressed="${side === 0}">${icon('palm', 32)}<span>${side ? '右手' : '左手'}</span></button>`).join('')}</div><button type="button" id="mobile-grip" class="mobile-grip primary"></button><button type="button" id="hold-control" class="mobile-hold" aria-pressed="false"><span class="hold-grip hold-grip-left" aria-hidden="true">${icon('drag', 28)}${icon('drag', 28)}${icon('drag', 28)}</span><span class="hold-content">${icon('tap', 78)}<strong id="hold-title">按住</strong><span id="hold-label">使能位姿跟踪</span></span><span class="hold-grip hold-grip-right" aria-hidden="true">${icon('drag', 28)}${icon('drag', 28)}${icon('drag', 28)}</span></button><button type="button" id="recalibrate-sensors" class="mobile-recalibrate" hidden>重新校准</button><p id="mobile-message" class="mobile-message" role="status" aria-live="polite">正在与电脑建立局域网连接…</p>`);
 const elements = Object.fromEntries([...root.querySelectorAll('[id]')].map((element) => [element.id, element]));
 const get = (id) => elements[id];
 const sideButtons = root.querySelectorAll('[data-side]');
@@ -178,7 +178,6 @@ function update() {
   get('recalibrate-sensors').disabled = ended;
   sideButtons.forEach((button) => {
     const selected = Number(button.dataset.side) === side;
-    button.classList.toggle('selected', selected);
     button.setAttribute('aria-pressed', String(selected));
     button.disabled = ended || !connected;
   });
@@ -186,7 +185,7 @@ function update() {
   grip.disabled = ended || !connected || !ready;
   grip.classList.toggle('closed', grips[side]);
   grip.setAttribute('aria-pressed', String(grips[side]));
-  const label = `${grips[side] ? '释放' : '闭合'} <span>${side ? '右' : '左'}${grippers ? '侧夹爪' : '手'}</span>`;
+  const label = `${grips[side] ? '张开' : '闭合'} <span>${gripTarget(side, grippers)}</span>`;
   if (grip.innerHTML !== label) grip.innerHTML = label;
   get('hold-control').disabled = ended || !connected || !ready || sensorState !== 'ready' || clockOffset === null;
   get('hold-control').classList.toggle('tracking', enabled);

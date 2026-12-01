@@ -1,5 +1,4 @@
 import './style.css';
-import Close from '@icon-park/svg/es/icons/Close';
 import Plus from '@icon-park/svg/es/icons/Plus';
 import Play from '@icon-park/svg/es/icons/PlayOne';
 import Delete from '@icon-park/svg/es/icons/Delete';
@@ -7,11 +6,11 @@ import Camera from '@icon-park/svg/es/icons/CameraOne';
 import Download from '@icon-park/svg/es/icons/Download';
 import Volume from '@icon-park/svg/es/icons/VolumeNotice';
 import VolumeMute from '@icon-park/svg/es/icons/VolumeMute';
-import { Downloads, manifest } from '../../runtime.js';
+import { Downloads, icon, manifest } from '../../runtime.js';
 import { glyph, mountStudioPanels } from '../../studio/panels.js';
 import { playbackControls, playbackTime, updatePlaybackButton } from '../../playback-controls.js';
 import { toggleField } from '../../toggle-field.js';
-import { stepIndicator } from '../../loading-step.js';
+import { stepIndicator, updateLoadingStep } from '../../loading-step.js';
 import { drawSkeleton, skeletonColors } from '../../skeleton-overlay.js';
 import { decodeTrack } from './track.js';
 import { projectSkeleton, skeletonWidth } from './skeleton.js';
@@ -47,7 +46,7 @@ const volumeControls = `<div class="video-imitation-volume" id="video-imitation-
 const entryMarkup = `<div class="video-imitation-entry" data-state="add">
   <button type="button" class="video-imitation-add" aria-label="添加视频" aria-expanded="false" aria-controls="video-imitation-choices">${glyph(Plus, 48)}</button>
   <div class="video-imitation-choices" id="video-imitation-choices" inert>
-    <button type="button">${glyph(Camera, 43)}<span>拍一段</span></button>
+    <button type="button">${glyph(Camera, 43)}<span>录制视频</span></button>
     <button type="button">${glyph(Download, 43)}<span>导入视频</span></button>
   </div>
   <input type="file" accept="video/*,.mp4,.mov,.m4v,.webm,.ogv,.mkv" hidden>
@@ -56,7 +55,7 @@ const entryMarkup = `<div class="video-imitation-entry" data-state="add">
     <header><span class="video-imitation-percent" role="progressbar" aria-label="视频处理进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></span><div class="video-imitation-file-name"><strong></strong><span></span></div></header>
     <div class="loading-steps video-imitation-progress"><ol>${steps.map(({ label, compute }) => `<li>${stepIndicator()}<span>${label}</span>${compute ? '<small></small>' : ''}</li>`).join('')}</ol></div>
     <p class="video-imitation-error" role="status" hidden></p>
-    <button type="button" class="video-imitation-cancel">${glyph(Close, 16)}<span>取消</span></button>
+    <button type="button" class="video-imitation-cancel">${icon('close', 18)}<span>取消</span></button>
   </section>
 </div>`;
 
@@ -181,12 +180,12 @@ export function createVideoImitation({ stage, visual, robot, onError }) {
   function loadStatus(error = '') {
     if (!selection) return;
     const done = [!!selection.track, media.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA];
-    loading.querySelector('strong').textContent = error || '正在准备播放';
+    const status = loading.querySelector('strong');
+    const message = error || '正在准备播放';
+    if (status.textContent !== message) status.textContent = message;
     loading.querySelector('ol').hidden = !!error;
-    loading.querySelectorAll('li').forEach((item, i) => {
-      item.classList.toggle('done', done[i]);
-      item.classList.toggle('active', !done[i]);
-    });
+    const pending = done.indexOf(false);
+    loading.querySelectorAll('li').forEach((item, i) => updateLoadingStep(item, { done: done[i], current: i === pending }));
     if (error) {
       selection.failed = true;
       selection.ready = false;
@@ -302,9 +301,7 @@ export function createVideoImitation({ stage, visual, robot, onError }) {
       lastStage = active; lastBackend = backend;
       uploadSteps.forEach((step, i) => {
         const current = steps[i].stage === active;
-        step.classList.toggle('active', current);
-        step.classList.toggle('done', i < index && !current);
-        if (i === index) step.setAttribute('aria-current', 'step'); else step.removeAttribute('aria-current');
+        updateLoadingStep(step, { done: i < index && !current, current });
         if (steps[i].compute) step.querySelector('small').textContent = backend || '';
       });
       list.style.setProperty('--steps-offset', Math.max(0, index - 2));
@@ -412,7 +409,7 @@ export function createVideoImitation({ stage, visual, robot, onError }) {
 
       player = document.createElement('section'); player.className = 'glass panel video-imitation-player'; player.hidden = true;
       player.setAttribute('aria-label', '视频播放器');
-      player.innerHTML = `<div class="video-imitation-surface"><div class="video-imitation-media"><video playsinline preload="auto" aria-label="原始视频"></video><canvas aria-hidden="true"></canvas></div><div class="video-imitation-actions"><button type="button" class="demo-collapse visible" aria-label="关闭视频" title="关闭视频">${glyph(Close, 22)}</button>${toggleField('show-skeleton', '显示骨架', { checked: true })}</div><div class="video-imitation-loading" role="status" hidden><strong></strong><ol>${playbackSteps.map((step) => `<li>${stepIndicator()}${step}</li>`).join('')}</ol></div><div class="video-imitation-controls video-imitation-playback" hidden></div></div>`;
+      player.innerHTML = `<div class="video-imitation-surface"><div class="video-imitation-media"><video playsinline preload="auto" aria-label="原始视频"></video><canvas aria-hidden="true"></canvas></div><div class="video-imitation-actions"><button type="button" class="demo-collapse visible" aria-label="关闭视频" title="关闭视频">${icon('close', 22)}</button>${toggleField('show-skeleton', '显示骨架', { checked: true })}</div><div class="video-imitation-loading" role="status" hidden><strong></strong><ol>${playbackSteps.map((step) => `<li>${stepIndicator()}${step}</li>`).join('')}</ol></div><div class="video-imitation-controls video-imitation-playback" hidden></div></div>`;
       about = document.createElement('section'); about.className = 'glass panel video-imitation-about'; about.hidden = true;
       about.innerHTML = '<header><h2></h2><small></small></header><p></p>';
       detail.after(player, about);
