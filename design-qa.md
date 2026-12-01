@@ -8,7 +8,7 @@ final result: passed
 - 紧凑列表与互斥面板来源：`/home/me/.codex/attachments/955d9527-ebd4-4ec6-9e2f-657033794282/codex-clipboard-07b62a46-adc9-4890-a66b-7f4fd0de8716.png`，595 × 657 px。
 - 介绍与列表来源：`/home/me/.codex/attachments/1125c8b6-380b-4595-b989-dfde108b3215/codex-clipboard-6e761df3-ee39-4f92-88da-fc7192595bcb.png`，594 × 437 px。
 - 全局概念来源：`/home/me/.codex/attachments/cab1b1b6-81d5-4579-a1aa-b1f96883719a/codex-clipboard-f9b25908-9640-4b96-806d-c61017d5093d.png`，1273 × 718 px。
-- 实现：`http://localhost:5196/?scene=C01_motion_generation` 的生产构建，在本机 Chromium 中通过 CDP 实际交互、捕获；当前环境未提供可控制的内建浏览器。无 Playwright CLI 调用。
+- 实现：`http://localhost:5196/?scene=D01_motion_generation` 的生产构建，在本机 Chromium 中通过 CDP 实际交互、捕获；当前环境未提供可控制的内建浏览器。无 Playwright CLI 调用。
 - 主验收视口 1273 × 900 CSS px，deviceScaleFactor=1，截图同尺寸；另检查 390 × 844、768 × 1024、1273 × 718、1440 × 900。补充会话顶部截图为 1440 × 1100。
 - `tmp/studio/comparison-panels-final.png` 将参考全图与实现同状态面板置于同一画布。实现面板原宽 332 CSS px，等比例归一化至参考的 267 px 宽，无拉伸；固定会话高度与实际源码导致的内部滚动按用户后续要求验收。
 - `tmp/studio/comparison-full-final.png` 保留参考与实现原始宽度 1273 px，比较整体层级和内容。参考的并排功能示意按用户要求整合为一个右侧栏，场景介绍、动作列表和工作面板顺序排列。

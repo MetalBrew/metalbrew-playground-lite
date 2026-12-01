@@ -24,8 +24,10 @@ class RobotModel:
     def site_jacobian(self, site, qpos):
         return self._backend.jacobian(self.sites[site], qpos).reshape(6, self.n)
 
-    def gravity(self, qpos):
-        return self._backend.gravity(qpos)
+    def fit_pose(self, site, pose, q, *, precision=False):
+        if "fit_pose" not in self._backend.capabilities:
+            raise ValueError("当前场景不提供工具位姿拟合")
+        return self._backend.fit_pose(self.sites[site], pose, q, precision)
 
     def copy(self):
         return ParameterModel(self._backend)

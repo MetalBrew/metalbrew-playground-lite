@@ -4,7 +4,7 @@ import { commitMotion, studioState as state } from '../../src/studio/store.js';
 import { sceneEntry, loadScene } from '../../src/scenes/index.js';
 
 export async function evaluate(config, notify = () => {}) {
-  const entry = sceneEntry('C01_motion_generation'), page = await loadScene(entry.id);
+  const entry = sceneEntry('D01_motion_generation'), page = await loadScene(entry.id);
   let loads = 0;
   const runtime = createStudioRuntime(entry.studio, 1, { message(data) { if (data.type === 'loaded') loads++; }, error(error) { notify({ error: error.message }); } });
   const results = [], sessions = [];

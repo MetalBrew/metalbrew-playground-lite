@@ -1,15 +1,15 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import loadMujoco from '@mujoco/mujoco';
-import { loadRobotMotion } from '../../src/scenes/C03_video_imitation/motion.js';
-import { encodeTrack } from '../../src/scenes/C03_video_imitation/track.js';
-import { projectSkeleton } from '../../src/scenes/C03_video_imitation/skeleton.js';
+import { loadRobotMotion } from '../../src/scenes/D03_video_imitation/motion.js';
+import { encodeTrack } from '../../src/scenes/D03_video_imitation/track.js';
+import { projectSkeleton } from '../../src/scenes/D03_video_imitation/skeleton.js';
 
 const [imagePoints, estimatedPose, rate, aspect, destination] = process.argv.slice(2);
 const [fps, widthOverHeight] = [rate, aspect].map(Number);
 if (!destination || ![fps, widthOverHeight].every((value) => Number.isFinite(value) && value > 0)) {
   throw new Error('用法：node resources/video-imitation/pack.mjs <2D float32> <3D float32> <帧率> <视频宽高比> <输出 .bin>');
 }
-const model = new URL('../../public/scenes/C01_motion_generation/', import.meta.url);
+const model = new URL('../../public/scenes/D01_motion_generation/', import.meta.url);
 const mj = await loadMujoco();
 const robot = loadRobotMotion(mj, readFileSync(new URL('physics.mjb', model)), JSON.parse(readFileSync(new URL('physics.json', model), 'utf8')));
 try {

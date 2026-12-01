@@ -17,7 +17,7 @@ function include(name) {
   if (!packages[name]) throw new Error(`Unknown Python package: ${name}`);
   packages[name].depends.forEach(include); required.add(name);
 }
-['numpy', 'scipy', 'matplotlib', 'pillow'].forEach(include);
+['numpy', 'scipy', 'matplotlib', 'pillow', 'opencv-python'].forEach(include);
 await Promise.all([...required].map(async (name) => {
   const item = packages[name], wheel = new URL(item.file_name, target);
   if (existsSync(wheel) && createHash('sha256').update(readFileSync(wheel)).digest('hex') === item.sha256) return;

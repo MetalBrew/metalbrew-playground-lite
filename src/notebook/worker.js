@@ -9,6 +9,7 @@ const pythonSources = import.meta.glob('../python/**/*.py', { query: '?raw', imp
 import { notebookResources } from './environment.js';
 import { loadPython } from '../python/runtime.js';
 import { applicationMetadata, defaultTargetSite, targetForSite } from './model.js';
+import { headCamera } from './head-camera.js';
 
 const downloads = new Downloads((file) => send('download', file));
 let generation = 0, sceneModules = [], token = 0, mj, py, qp, model, data, query, meta, buffers, globals, running = false;
@@ -18,8 +19,31 @@ let active = false, cycleWait = null, executionTask, environment;
 let application, queryModel, baseCOM, callbacks = new Map(), callbackSerial = 0;
 let commands, externalJoint, externalWrench, drag, target, interrupt;
 const toArray = (value) => Array.isArray(value) ? value : Array.from(value.toJs());
-let locusTask, cadenceTask, liftTarget = null, revision = 0, paced = false, deadline, positionMode = false;
+let locusTask, cadenceTask, liftTarget = null, revision = 0, deadline, positionMode = false;
 let owner = null, ownerSerial = 0;
+let optics = {};
+
+function requestCamera(names, depth, jpeg = false) {
+  if (callbacks.size) throw new Error('相机已有待处理请求');
+  const cameras = names.map((name) => {
+    const camera = meta.cameras?.[name];
+    if (!camera) throw new Error(`模型中不存在相机 ${name}`);
+    return { ...camera, name };
+  });
+  snapshot(); mj.mj_camlight(model, data);
+  const poses = cameras.map(({ id, name, fov }) => ({
+    name, fov, depth, time: data.time,
+    position: Array.from(data.cam_xpos.slice(id * 3, id * 3 + 3)),
+    rotation: Array.from(data.cam_xmat.slice(id * 9, id * 9 + 9)),
+    ...(jpeg && /^head_(left|right)_camera$/.test(name) ? { profile: { ...headCamera, ...optics } } : {}),
+  }));
+  const request = ++callbackSerial;
+  send('camera', { request, ...(jpeg ? { cameras: poses } : { camera: poses[0] }) });
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { callbacks.delete(request); reject(new Error('虚拟相机读取超时')); }, 5000);
+    callbacks.set(request, { resolve, reject, timer });
+  });
+}
 function vector(value, size) {
   const values = toArray(value);
   if (values.length !== size || !values.every(Number.isFinite)) throw new Error('无效的关节向量');
@@ -137,7 +161,7 @@ function afterSteps() {
 const clock = new PhysicsClock({
   timestep: () => meta.dt,
   interval: () => running ? Math.min(.01, period, cycleWait ? Math.max(meta.dt, cycleWait.time - data.time) : period) : .01,
-  canStep: () => !running || !paced || cycleWait !== null,
+  canStep: () => !running || cycleWait !== null,
   step: stepPhysics,
   afterSteps,
   error(error) {
@@ -157,7 +181,8 @@ const bridge = {
   get meta() { return meta; },
   get capabilities() {
     if (meta.mode === 'python') return [];
-    const base = application ? ['joint_position', 'pose_ik'] : ['mit', 'velocity_ik'];
+    const base = application ? ['joint_position'] : ['mit'];
+    if (application && environment.poseIK !== false) base.push('fit_pose');
     if (Object.keys(meta.cameras).length) base.push('camera');
     if (meta.end_effector) base.push(meta.end_effector);
     if (meta.lift) base.push('lift');
@@ -165,12 +190,11 @@ const bridge = {
     return [...base, 'model', 'wrist_ik'];
   },
   get running() { return running && !stopRequested; },
-  start(dt, positionControl, pace) {
+  start(dt, positionControl) {
     if (owner !== null) throw new Error('仿真已有控制会话');
     if (application && !positionControl) throw new Error('此项目只提供位置控制');
     if (stopRequested) throw new Error('执行已停止');
     period = dt;
-    paced = pace;
     positionMode = positionControl;
     deadline = data.time;
     running = true;
@@ -186,19 +210,15 @@ const bridge = {
   read() {
     return { time: data.time, qpos: Array.from(data.qpos), qvel: Array.from(data.qvel), torque: application ? null : meta.dofs.map((dof, i) => data.qfrc_actuator[dof] + (running && positionMode ? commands[4][i] : 0)) };
   },
-  position(q) {
-    if (!running || !application) throw new Error('需要有效的位置控制会话');
-    const values = vector(q, meta.home.length);
-    values.forEach((q, i) => { application.runtime.target[i] = Math.max(meta.lower[i], Math.min(meta.upper[i], q)); });
-  },
   positionCommand(q, torque) {
-    const values = vector(q, meta.home.length);
+    if (!running || !positionMode) throw new Error('需要有效的位置控制会话');
+    const bounded = vector(q, meta.home.length).map((value, i) => Math.max(meta.lower[i], Math.min(meta.upper[i], value)));
     if (application) {
-      if (toArray(torque).some((value) => value !== 0)) throw new Error('约束位置控制没有前馈力矩通道');
-      this.position(values); return;
+      if (torque != null && toArray(torque).some((value) => value !== 0)) throw new Error('约束位置控制没有前馈力矩通道');
+      application.runtime.target.set(bounded); return;
     }
-    const bounded = values.map((value, i) => Math.max(meta.lower[i], Math.min(meta.upper[i], value)));
-    this.control(meta.position_gains.map((g) => g[0]), meta.position_gains.map((g) => g[1]), bounded, bounded.map(() => 0), torque);
+    const zero = bounded.map(() => 0);
+    this.control(meta.position_gains.map((g) => g[0]), meta.position_gains.map((g) => g[1]), bounded, zero, torque ?? zero);
   },
   bias(qpos, qvel, mode, command) {
     query.qpos.set(qpos == null ? data.qpos : vector(qpos, queryModel.nq));
@@ -214,6 +234,33 @@ const bridge = {
   },
   async wristIK(json) {
     const { targets, previous, height, previousHeight } = JSON.parse(json);
+    if (application && environment.poseIK !== false) {
+      if (height != null) throw new Error('当前机器人没有升降轴');
+      const seed = meta.qadr.map((q) => data.qpos[q]);
+      const poses = targets.map((pose, side) => {
+        const [x, y, z, ...rotation] = sitePose(data, -side - 1);
+        const currentPose = poseVector([x, y, z].map((value, i) => [...rotation.slice(i * 3, i * 3 + 3), value]));
+        if (pose == null) return currentPose;
+        return pose.length === 3 ? [...pose, ...(previous[side] ?? currentPose).slice(-4)] : pose;
+      });
+      const sides = targets.flatMap((pose, side) => pose == null ? [] : [side]);
+      const arm = sides.length === 1 ? meta.groups[`${['left', 'right'][sides[0]]}_arm`] : null;
+      const trials = arm?.length ? [new Set(arm.map((i) => meta.qadr[i])), undefined] : [undefined];
+      const goalMatrices = poses.map(poseMatrix);
+      for (const movable of trials) {
+        const angles = application.fitPose(goalMatrices, seed, true, movable);
+        forward(angles);
+        const reached = sides.every((side) => {
+          const [x, y, z, ...rotation] = sitePose(query, -side - 1);
+          const actual = poseVector([x, y, z].map((value, i) => [...rotation.slice(i * 3, i * 3 + 3), value]));
+          const goal = poses[side];
+          const alignment = Math.abs(actual.slice(3).reduce((dot, q, i) => dot + q * goal[3 + i], 0));
+          return Math.hypot(...actual.slice(0, 3).map((q, i) => q - goal[i])) <= .003 && alignment >= Math.cos(Math.PI / 120);
+        });
+        if (reached) return { targets: poses, lift: null, angles: Object.fromEntries(meta.joints.map((name, i) => [name, angles[i]])) };
+      }
+      return { unreachable: true };
+    }
     const requested = revision;
     locusTask ??= loadLocus(mj, downloads, meta.robot).catch((error) => { locusTask = null; throw error; });
     const { solver, home, meta: reference } = current(await locusTask, requested);
@@ -245,17 +292,16 @@ const bridge = {
     const model = current(await cadence(), requested);
     return current(await model.solve(vector(history, 2 * model.meta.history * model.meta.joint_names.length)), requested);
   },
-  async solve(site, pose, q, backend, precision = false) {
-    if (!application) throw new Error('双逆运动学求解器位置接口仅用于位置控制项目');
-    const seed = toArray(q);
-    if (seed.length !== meta.home.length || !seed.every(Number.isFinite)) throw new Error('IK 初始状态无效');
+  fitPose(site, pose, q, precision) {
+    if (!application) throw new Error('工具位姿拟合仅用于位置控制项目');
+    const seed = vector(q, meta.home.length);
     forward(seed);
     const targets = meta.wrists.map((body) => [0, 1, 2].map((i) => [...query.xmat.slice(body * 9 + i * 3, body * 9 + i * 3 + 3), query.xpos[body * 3 + i]]).concat([[0, 0, 0, 1]]));
     const values = toArray(pose);
     if (values.length !== 12 || !values.every(Number.isFinite)) throw new Error('IK 目标位姿无效');
     if (site < 0) targets[-site - 1] = [0, 1, 2].map((i) => [...values.slice(3 + i * 3, 6 + i * 3), values[i]]).concat([[0, 0, 0, 1]]);
     else { const value = targetForSite(query, meta, site, values); targets[value.side] = value.matrix; }
-    return await application.solve(targets, seed, backend, { precision });
+    return application.fitPose(targets, seed, precision);
   },
   hand(side, values) { setHand(side, toArray(values).map((value) => meta.grippers ? value * .9 / 1.05 : value)); },
   deviceState(side) {
@@ -278,25 +324,21 @@ const bridge = {
     finally { queryModel.body_ipos.set(baseCOM); }
   },
   camera(name, depth) {
-    if (callbacks.size) throw new Error('相机已有待处理请求');
-    const camera = meta.cameras?.[name]; if (!camera) throw new Error(`模型中不存在相机 ${name}`);
-    snapshot(); mj.mj_camlight(model, data);
-    const request = ++callbackSerial;
-    send('camera', { request, camera: { ...camera, name, depth, time: data.time, position: Array.from(data.cam_xpos.slice(camera.id * 3, camera.id * 3 + 3)), rotation: Array.from(data.cam_xmat.slice(camera.id * 9, camera.id * 9 + 9)) } });
-    return new Promise((resolve, reject) => { const timer = setTimeout(() => { callbacks.delete(request); reject(new Error('虚拟相机读取超时')); }, 5000); callbacks.set(request, { resolve, reject, timer }); });
+    return requestCamera([name], depth);
   },
+  cameraJpeg(names) { return requestCamera(toArray(names), false, true); },
   control(kp, kd, position, velocity, feedforward) {
     if (!running || application) throw new Error('需要有效的动力学控制会话');
     commands = [kp, kd, position, velocity, feedforward].map((row) => vector(row, meta.home.length));
   },
-  async cycle() {
+  async cycle(requireComplete) {
     if (stopRequested || !running) throw new Error('执行已停止');
     if (cycleWait) throw new Error('仿真已有控制循环');
-    deadline = paced ? deadline + period : data.time + period;
+    const requested = revision;
+    deadline += period;
     await new Promise((resolve, reject) => { cycleWait = { resolve, reject, time: deadline }; });
-    if (stopRequested) throw new Error('执行已停止');
+    if (stopRequested || (requireComplete && requested !== revision)) throw new Error('执行已停止');
   },
-  gravity(q) { forward(toArray(q)); return meta.dofs.map((v) => query.qfrc_bias[v]); },
   pose(site, q) { forward(toArray(q)); return sitePose(query, site); },
   jacobian(site, q) {
     forward(toArray(q));
@@ -314,9 +356,16 @@ const bridge = {
 const playgroundBridge = {
   get generation() { return generation; },
   reset,
-  gripper(side, value) {
-    if (!meta.grippers) throw new Error('当前模型未配置夹爪');
-    setHand(side, [value]);
+  cameraOptics(focalLength, focusDistance) {
+    if (!meta.cameras?.head_left_camera || !meta.cameras?.head_right_camera) throw new Error('当前场景没有头部双目相机');
+    const next = { ...headCamera, ...optics };
+    if (focalLength != null) {
+      if (!Number.isFinite(focalLength) || focalLength <= 0) throw new Error('焦距必须为正数（mm）');
+      next.focalLength = focalLength;
+    }
+    if (focusDistance != null) next.focusDistance = focusDistance;
+    if (!Number.isFinite(next.focusDistance) || next.focusDistance <= Math.max(next.near, next.focalLength / 1000)) throw new Error('对焦距离必须大于近裁剪面和焦距（m）');
+    optics = { focalLength: next.focalLength, focusDistance: next.focusDistance };
   },
   contacts() {
     const result = [], contacts = data.contact, force = new mj.DoubleBuffer(6);
@@ -326,7 +375,7 @@ const playgroundBridge = {
     return result;
   },
   target(site) {
-    if (meta.sites[site] !== defaultTargetSite(meta)) throw new Error('当前手柄仅提供默认末端站点');
+    if (site != null && meta.sites[site] !== defaultTargetSite(meta)) throw new Error('当前手柄仅提供默认末端站点');
     return target;
   },
   externalTorque() { const force = disturbance(); return meta.dofs.map((v) => force[v]); },
@@ -355,6 +404,7 @@ const playgroundBridge = {
   },
 };
 async function initialize(message) {
+  optics = {};
   generation++;
   token = message.id;
   progress('worker', 'done');
@@ -366,7 +416,7 @@ async function initialize(message) {
     if (environment.mode === 'python') { meta = { mode: 'python' }; return; }
     if (environment.mode === 'kinematic') {
       const { createApplicationBackend } = await import('../physics.js');
-      application = await createApplicationBackend(environment.scene, token);
+      application = await createApplicationBackend(environment.scene, token, { poseIK: environment.poseIK !== false });
       mj = application.mj; qp = application.qp;
       ({ model, data } = application.runtime);
       meta = applicationMetadata(mj, application.runtime);
@@ -449,6 +499,7 @@ if tasks:
   } finally { context.destroy(); }
 }
 async function reuse(message) {
+  optics = {};
   suspend();
   await executionTask;
   if (interrupt) interrupt[0] = 0;
@@ -564,7 +615,8 @@ function installModules(modules = {}) {
   for (const file of sceneModules) py.FS.unlink(file);
   sceneModules = [];
   for (const [name, source] of Object.entries(modules)) {
-    if (!/^metalbrew_playground\.scenes\.[A-D]\d{2}_[a-z_]+\.(io|geometry)$/.test(name) || source.length > 200000) throw new Error('无效的项目 Python 模块');
+    const match = /^metalbrew_playground\.scenes\.([A-Z]\d{2}_[a-z_]+)\.[a-z][a-z_]*$/.exec(name);
+    if (!match || match[1] !== environment.scene || source.length > 200000) throw new Error('无效的项目 Python 模块');
     const file = `/home/pyodide/${name.replaceAll('.', '/')}.py`;
     py.FS.mkdirTree(file.slice(0, file.lastIndexOf('/')));
     py.FS.writeFile(file, source); sceneModules.push(file);

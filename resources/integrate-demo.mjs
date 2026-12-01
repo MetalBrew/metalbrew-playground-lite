@@ -8,7 +8,7 @@ import { demoCameraMounts } from './demo-camera-mounts.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const file = process.argv[2];
-if (!file) throw new Error('用法：npm run integrate:demo -- 录制文件.mbxr [--scene A06_tangram] [--trim-start 2] [--trim-end 2]');
+if (!file) throw new Error('用法：npm run integrate:demo -- 录制文件.mbxr [--scene A03_parcel] [--trim-start 2] [--trim-end 2]');
 const bytes = await readFile(resolve(file));
 const data = validateRecording(JSON.parse(gunzipSync(bytes, { maxOutputLength: 1024 * 1048576 }).toString()));
 const expected = process.argv.indexOf('--scene');

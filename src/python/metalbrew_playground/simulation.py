@@ -1,3 +1,4 @@
+import math
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
@@ -5,9 +6,9 @@ import numpy as np
 from metalbrew_sdk._browser import BrowserBackend
 
 from ._session import Session
-from .camera import Cameras
+from .camera import CameraFrame
+from .geometry import Pose, rotation_error, rotation_vector
 from .model import RobotModel
-from .motion import Motion
 
 
 @dataclass
@@ -25,9 +26,17 @@ class Simulation(Session):
         self.model = RobotModel(self._backend)
         metadata = self._backend.metadata
         self._qadr, self._dofs = metadata["qadr"], metadata["dofs"]
-        self.camera = Cameras(self._backend)
-        self.motion = Motion(self)
+        self.camera_names = tuple(metadata["cameras"])
         self.dt = 0.01
+        self._in_session = False
+        self._stepping = False
+        self._moving = False
+
+    def reset(self):
+        self.transport.reset()
+
+    def camera_optics(self, *, focal_length=None, focus_distance=None):
+        self.transport.cameraOptics(focal_length, focus_distance)
 
     def snapshot(self):
         state = self._backend.read()
@@ -48,15 +57,93 @@ class Simulation(Session):
             raise ValueError("Dynamics sessions use metalbrew_sdk.robot.Runtime")
         if not 10 <= control_hz <= 1000:
             raise ValueError("Control frequency must be within [10, 1000] Hz")
-        self.dt = 1 / control_hz
-        self._backend.start(self.dt, True, paced=False)
+        dt = 1 / control_hz
+        self._backend.start(dt, True)
+        self.dt = dt
+        self._in_session = True
         try:
             yield self
         finally:
+            self._in_session = False
             self._backend.stop()
 
-    async def next_cycle(self):
-        await self._backend.cycle()
+    async def step(self, q=None):
+        if self._moving:
+            raise RuntimeError("场景正在执行移动")
+        await self._step(q)
+
+    async def _step(self, q):
+        if not self._in_session or not self.running:
+            raise RuntimeError("需要有效的位置控制会话")
+        if self._stepping:
+            raise RuntimeError("仿真已有控制循环")
+        self._stepping = True
+        try:
+            if q is not None:
+                self._backend.position_command(q)
+            await self._backend.cycle(require_complete=True)
+        finally:
+            self._stepping = False
+
+    async def move(
+        self, site, target, *, duration=1.5, tolerance=0.003, precision=False
+    ):
+        if not math.isfinite(duration) or duration <= 0:
+            raise ValueError("运动时长必须为有限正数")
+        if not math.isfinite(tolerance) or tolerance <= 0:
+            raise ValueError("位置容差必须为有限正数")
+        if self._moving or self._stepping:
+            raise RuntimeError("仿真已有控制循环")
+        if self._in_session:
+            await self._move(site, target, duration, tolerance, precision)
+        else:
+            async with self.session():
+                await self._move(site, target, duration, tolerance, precision)
+
+    async def _move(self, site, target, duration, tolerance, precision):
+        start = state = self.snapshot()
+        initial = actual = self.model.site_pose(site, state.qpos)
+        goal = target if isinstance(target, Pose) else Pose(target, initial.rotation)
+        if goal.position.shape != (3,) or not np.isfinite(goal.position).all():
+            raise ValueError("运动目标须包含三个有限的世界坐标")
+        if not np.isfinite(goal.rotation).all():
+            raise ValueError("目标朝向必须为有限旋转矩阵")
+        angle = rotation_error(initial.rotation, goal.rotation)
+        self._moving = True
+        try:
+            while True:
+                elapsed = state.time - start.time
+                if elapsed >= duration:
+                    if (
+                        np.linalg.norm(actual.position - goal.position) <= tolerance
+                        and np.linalg.norm(
+                            rotation_error(actual.rotation, goal.rotation)
+                        )
+                        <= 0.04
+                    ):
+                        return
+                    if elapsed > duration + 8:
+                        raise RuntimeError("目标未能在时限内到达，请检查工作空间和碰撞")
+                u = min(elapsed / duration, 1)
+                blend = u * u * (3 - 2 * u)
+                desired = Pose(
+                    initial.position + blend * (goal.position - initial.position),
+                    rotation_vector(blend * angle) @ initial.rotation,
+                )
+                q = self.model.fit_pose(site, desired, state.qpos, precision=precision)
+                await self._step(q)
+                state = self.snapshot()
+                if state.time - start.time >= duration:
+                    actual = self.model.site_pose(site, state.qpos)
+        finally:
+            self._moving = False
+
+    def target(self, site=None):
+        values = np.asarray(self.transport.target(site).to_py())
+        return Pose(values[:3], values[3:])
+
+    async def capture(self, name):
+        return CameraFrame(await self._backend.capture(name))
 
     def apply_joint_torque(self, torque):
         self.transport.externalJoint(np.asarray(torque, dtype=float).tolist())

@@ -21,7 +21,7 @@ class Kinematics {
     this.targetRotation=Array(9).fill(0);
     this.identity=Float64Array.from(M.eye(meta.joints.length).to1DArray());
     this.sense = new Int32Array(meta.joints.length);
-    this.locus = new Locus(mj, model, this.data, meta, session);
+    this.locus = session ? new Locus(mj, model, this.data, meta, session) : null;
     this.ptr=[6,36,7,7].map(n=>qp.mod._malloc(n*8));
   }
   setTargetRotation(target) {
@@ -57,7 +57,7 @@ class Kinematics {
     const J=map.mmul(mat([...this.jp.GetView(),...this.jr.GetView()],6,this.model.nv));
     return {error,J};
   }
-  objective(targets,initial,radius){
+  objective(targets,initial,radius,movable){
     const {meta,data}=this,n=meta.joints.length,H=M.zeros(n,n),f=Array(n).fill(0);
     let cost=0,positionError=0,rotationError=0;
     for(let side=0;side<2;side++){
@@ -78,15 +78,16 @@ class Kinematics {
       const j=meta.joints[i],change=data.qpos[j]-initial[j];
       H.set(i,i,H.get(i,i)+damping+continuity);
       f[i]+=continuity*change;cost+=continuity*change*change;
-      upper.push(Math.min(.15,meta.upper[j]-data.qpos[j],initial[j]+radius-data.qpos[j]));
-      lower.push(Math.max(-.15,meta.lower[j]-data.qpos[j],initial[j]-radius-data.qpos[j]));
+      const enabled = !movable || movable.has(j);
+      upper.push(enabled ? Math.min(.15,meta.upper[j]-data.qpos[j],initial[j]+radius-data.qpos[j]) : 0);
+      lower.push(enabled ? Math.max(-.15,meta.lower[j]-data.qpos[j],initial[j]-radius-data.qpos[j]) : 0);
     }
     return {H:H.to1DArray(),f,upper,lower,cost,positionError,rotationError};
   }
-  solveDaqp(targets,joints,precision=false,radius=Infinity){
+  solveDaqp(targets,joints,precision=false,radius=Infinity,movable){
     this.setJoints(joints);this.update();
     const initial=this.data.qpos.slice(),tolerance=precision?1e-5:1e-4;
-    let terms=this.objective(targets,initial,radius),improved=false,stalled=false;
+    let terms=this.objective(targets,initial,radius,movable),improved=false,stalled=false;
     const converged=()=>terms.positionError<tolerance&&terms.rotationError<tolerance*5;
     for(let iteration=0;iteration<(precision?32:16)&&!converged();iteration++){
       const {H,f,upper,lower}=terms,position=this.data.qpos.slice();
@@ -95,7 +96,7 @@ class Kinematics {
       for(let backtrack=0;backtrack<8;backtrack++,scale*=.5){
         this.meta.joints.forEach((j,i)=>{this.data.qpos[j]=clamp(position[j]+scale*correction[i],this.meta.lower[j],this.meta.upper[j]);});
         this.update();
-        const trial=this.objective(targets,initial,radius);
+        const trial=this.objective(targets,initial,radius,movable);
         if(trial.cost<terms.cost-1e-14){terms=trial;accepted=true;improved=true;break;}
       }
       if(!accepted){this.data.qpos.set(position);this.update();stalled=true;break;}
@@ -255,12 +256,12 @@ const p = new Vector3(), q = new Quaternion(), unit = new Vector3(1, 1, 1);
 const downloads = new Downloads((file) => self.postMessage({ type: 'download', id: token, ...file }));
 const progress = (step, status, id = token) => { if (id === token) self.postMessage({ type: 'progress', id, step, status }); };
 
-async function initialize(id, poseIK = true) {
+async function initialize(id, solver = 'Locus') {
   engineReady ??= initMujoco(downloads).then((engine) => { self.mj = engine; });
   solverReady ??= initQP(downloads).then((solver) => { qp = solver; return solver; });
-  if (!poseIK) { await Promise.all([engineReady, solverReady]); return; }
+  if (!solver) { await Promise.all([engineReady, solverReady]); return; }
   progress('ik', 'active', id);
-  const sessionTask = loadInference(downloads, 'physics/locus.onnx');
+  const sessionTask = solver === 'Locus' ? loadInference(downloads, 'physics/locus.onnx') : Promise.resolve(null);
   const modelTask = (async () => {
     await Promise.all([engineReady, downloads.load(['physics/locus.mjb', 'physics/locus.json'])]);
     metadata = { locus: downloads.json('physics/locus.json') };
@@ -276,13 +277,13 @@ async function initialize(id, poseIK = true) {
   const results = await Promise.allSettled(tasks.map((task) => task.catch((error) => { downloads.cancel(); throw error; })));
   const failed = results.find((result) => result.status === 'rejected');
   if (failed) {
-    if (results[1].status === 'fulfilled') await results[1].value.release();
+    if (results[1].status === 'fulfilled') await results[1].value?.release();
     if (results[2].status === 'fulfilled') results[2].value.delete();
     throw failed.reason;
   }
   const session = results[1].value;
   const expectedInputs = metadata.locus.weights_inputs;
-  if (session.inputNames.length !== expectedInputs.length || !expectedInputs.every((name) => session.inputNames.includes(name))) {
+  if (session && (session.inputNames.length !== expectedInputs.length || !expectedInputs.every((name) => session.inputNames.includes(name)))) {
     await session.release();
     results[2].value.delete();
     throw new Error('Locus 权重与部署元数据的输入不匹配');
@@ -640,7 +641,7 @@ export async function handlePhysicsMessage({ data: message }) {
 
 export async function createApplicationBackend(name, id, { poseIK = true } = {}) {
   token = id;
-  const ready = poseIK ? (initialization ??= initialize(id)) : initialize(id, false);
+  const ready = poseIK ? (initialization ??= initialize(id, 'DAQP')) : initialize(id, null);
   await Promise.all([ready, downloads.load([`scenes/${name}/physics.mjb`, `scenes/${name}/physics.json`])]);
   const runtime = await prepare(name, id);
   if (poseIK) {
@@ -653,10 +654,9 @@ export async function createApplicationBackend(name, id, { poseIK = true } = {})
     step() { step(runtime); },
     reset() { reset(runtime); },
     snapshot(id) { snapshot(runtime, id); },
-    async solve(targets, joints, backend = 'Locus', { precision = false } = {}) {
+    fitPose(targets, joints, precision, movable) {
       if (!poseIK) throw new Error('当前环境未加载逆运动学工具');
-      if (!['Locus', 'DAQP'].includes(backend)) throw new Error('逆运动学求解器应为 Locus 或 DAQP');
-      return Array.from(backend === 'DAQP' ? ik.solveDaqp(targets, joints, precision) : await ik.solve(targets, joints));
+      return Array.from(ik.solveDaqp(targets, joints, precision, Infinity, movable));
     },
     message(value) { runtime.extension.message?.(runtime, value); },
     dispose: releaseScene,

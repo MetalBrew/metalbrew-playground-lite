@@ -44,7 +44,10 @@ class Cameras:
             for name, candidates in _CAMERA_NAMES.items()
             if name in self.names
         }
-        if self.names != self._cameras.keys() or not all(self._cameras.values()):
+        if self.names != self._cameras.keys() or any(
+            len(cameras) != len(_CAMERA_NAMES[name])
+            for name, cameras in self._cameras.items()
+        ):
             raise ValueError("Requested camera is unavailable in this environment")
         self._timeout = timeout
         self._frames = {}
@@ -75,23 +78,10 @@ class Cameras:
             await asyncio.gather(task, return_exceptions=True)
 
     async def _record(self):
-        from PIL import Image
-
         while not self._closed:
             for name, cameras in self._cameras.items():
-                frames = [
-                    await self._backend.capture(camera, depth=False)
-                    for camera in cameras
-                ]
-                images = [
-                    np.asarray(frame["rgb"], dtype=np.uint8).reshape(
-                        frame["height"], frame["width"], 3
-                    )
-                    for frame in frames
-                ]
-                packet = BytesIO()
-                Image.fromarray(np.concatenate(images, axis=1)).save(packet, "JPEG")
-                self._frames[name] = packet.getvalue(), perf_counter()
+                packet = await self._backend.camera_jpeg(cameras)
+                self._frames[name] = packet, perf_counter()
                 self._sequence[name] += 1
                 self._notify()
             await asyncio.sleep(1 / 30)

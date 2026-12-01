@@ -33,8 +33,8 @@ class BrowserBackend:
     def running(self):
         return bool(self.transport.running)
 
-    def start(self, dt, position_control, *, paced=True):
-        self._session = self.transport.start(dt, position_control, paced)
+    def start(self, dt, position_control):
+        self._session = self.transport.start(dt, position_control)
 
     def stop(self, *, release=True):
         if self._session is not None:
@@ -53,17 +53,17 @@ class BrowserBackend:
             for key, item in value.items()
         }
 
-    async def cycle(self):
-        await self.transport.cycle()
+    async def cycle(self, *, require_complete=False):
+        await self.transport.cycle(require_complete)
 
     def control_mit(self, *command):
         self.transport.control(*(np.asarray(row).tolist() for row in command))
 
-    def command(self, q):
-        self.transport.position(np.asarray(q, dtype=float).tolist())
-
-    def position_command(self, q, torque):
-        self.transport.positionCommand(q.tolist(), torque.tolist())
+    def position_command(self, q, torque=None):
+        self.transport.positionCommand(
+            np.asarray(q, dtype=float).tolist(),
+            None if torque is None else torque.tolist(),
+        )
 
     def hand(self, side, value):
         self.transport.hand(side, np.asarray(value, dtype=float).reshape(-1).tolist())
@@ -98,6 +98,8 @@ class BrowserBackend:
             allow_nan=False,
         )
         result = (await self.transport.wristIK(payload)).to_py()
+        if result.get("unreachable"):
+            raise ValueError("Wrist target is outside the reachable workspace")
         if result["lift"] is jsnull:
             result["lift"] = None
         return result
@@ -109,9 +111,6 @@ class BrowserBackend:
         return np.asarray(
             (await self.transport.cadence(history.ravel().tolist())).to_py()
         )
-
-    def gravity(self, q):
-        return np.array(self.transport.gravity(np.asarray(q).tolist()).to_py())
 
     def pose(self, site, q):
         return np.array(self.transport.pose(site, np.asarray(q).tolist()).to_py())
@@ -129,12 +128,11 @@ class BrowserBackend:
             ).to_py()
         )
 
-    async def solve(self, site, pose, seed, solver, precision):
-        result = await self.transport.solve(
+    def fit_pose(self, site, pose, q, precision):
+        result = self.transport.fitPose(
             site,
             np.r_[pose.position, pose.rotation.ravel()].tolist(),
-            np.asarray(seed).tolist(),
-            solver,
+            np.asarray(q).tolist(),
             precision,
         )
         return np.array(result.to_py())
@@ -151,3 +149,6 @@ class BrowserBackend:
 
     async def capture(self, name, *, depth=True):
         return (await self.transport.camera(name, depth)).to_py()
+
+    async def camera_jpeg(self, names):
+        return bytes((await self.transport.cameraJpeg(list(names))).to_py())

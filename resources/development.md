@@ -54,4 +54,4 @@ git diff --check
 
 ## Studio 调试
 
-动作生成 Studio 的开发目录为 `src/studio/`、`src/scenes/C01_motion_generation/` 与 `resources/studio/`，规范及评估命令见 [SDK 与 Notebook 规范](notebook-sdk.md#12-studio-动作生成)。模型 API 由用户在网页显式配置，浏览器直接调用；不新增服务器代理，不将测试凭据写入源码、提示词、场景资源或 QA 记录。调试应运行产品同一 Harness 并检查生成源码、验证报告和实际播放，不能仅以聊天宣称完成或构建通过作为验收。
+动作生成 Studio 的开发目录为 `src/studio/`、`src/scenes/D01_motion_generation/` 与 `resources/studio/`，规范及评估命令见 [SDK 与 Notebook 规范](notebook-sdk.md#12-studio-动作生成)。模型 API 由用户在网页显式配置，浏览器直接调用；不新增服务器代理，不将测试凭据写入源码、提示词、场景资源或 QA 记录。调试应运行产品同一 Harness 并检查生成源码、验证报告和实际播放，不能仅以聊天宣称完成或构建通过作为验收。

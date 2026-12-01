@@ -740,7 +740,7 @@ def export_runtime(scene, name):
     }
     if scene.servo_velocity_feedforward != 1:
         meta["servo_velocity_feedforward"] = scene.servo_velocity_feedforward
-    if name == "C02_roboapi":
+    if name == "D02_roboapi":
         meta["roboapi"] = scene.roboapi
     if name == "A03_parcel":
         meta.update(
@@ -807,13 +807,7 @@ def export_runtime(scene, name):
                 "tabletop": {"pos": tabletop.pos, "size": tabletop.size},
             },
         )
-    if name == "A06_tangram":
-        layouts = []
-        for _ in range(20):
-            layout = scene.sampler.sample()
-            layouts.append(
-                {"board": layout.board, "pieces": layout.pieces, "index": layout.index}
-            )
+    if name == "C01_infi_tangram":
         meta.update(
             board=scene.board,
             board_mocap=scene.board_mocap,
@@ -825,7 +819,6 @@ def export_runtime(scene, name):
             floor_geom=scene.floor_geom,
             plate_geoms=sorted(scene.plate_geoms),
             body_geoms=model.geom_bodyid,
-            layouts=layouts,
         )
     if name == "A08_plug_insertion":
         meta["plug_insertion"] = scene.insertion_metadata()
@@ -1004,14 +997,14 @@ def main():
     factories = {
         "shared_position": position_scene,
         "A02_visual_servo": visual_servo_scene,
-        "C02_roboapi": roboapi_scene,
-        "D05_ruler": lambda: visual_servo_scene(ruler=True),
+        "D02_roboapi": roboapi_scene,
+        "E05_ruler": lambda: visual_servo_scene(ruler=True),
         "A01_basic": lambda: BasicOperationScene(grippers=True),
         "A01_basic_hand": lambda: BasicOperationScene(grippers=False),
         "A03_parcel": lambda: parcel.ParcelScene(seed=7),
         "A04_popcorn": lambda: PopcornScene(seed=7, base_x=-0.14),
         "A05_engraving": EngravingScene,
-        "A06_tangram": lambda: TangramScene(seed=7),
+        "C01_infi_tangram": lambda: TangramScene(assembled=True, tagged=True),
         "A07_shipping_label": ShippingLabelScene,
         "A08_plug_insertion": PlugInsertionScene,
         "A09_thermos_filling": ThermosFillingScene,
@@ -1081,7 +1074,7 @@ def main():
                 align_gripper_home(
                     scene, offset=getattr(scene, "gripper_home_offset", (0, 0, 0))
                 )
-            if name == "C02_roboapi":
+            if name == "D02_roboapi":
                 set_roboapi_home(scene)
             if isinstance(scene, parcel.ParcelScene):
                 scene.reset_parcels()
@@ -1093,7 +1086,7 @@ def main():
             mujoco.MjSpec.compile = COMPILE
     (RESULTS / f"scene-{name}.json").write_text(json.dumps(result))
     if args.publish:
-        split_meshes = name != "C02_roboapi"
+        split_meshes = name != "D02_roboapi"
         pack_scenes(RESULTS, OUTPUT, {name: result}, split_meshes=split_meshes)
         folder = OUTPUT / name
         (PHYSICS / f"{name}.mjb").replace(folder / "physics.mjb")

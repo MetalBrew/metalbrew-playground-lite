@@ -1,4 +1,4 @@
-import { manifest, resourceIdentity, runtimeResources } from '../runtime.js';
+import { manifest, resourceIdentity } from '../runtime.js';
 import lock from 'pyodide/pyodide-lock.json';
 import project from '../../package.json';
 
@@ -28,19 +28,19 @@ export function notebookResources(environment) {
   })]));
   return {
     ...(environment.mode === 'python' ? {} : { simulation: ['mujoco', environment.model, environment.metadata, 'physics/daqp.mjs', 'physics/daqp.wasm'] }),
-    ...(environment.mode === 'kinematic' && environment.poseIK !== false ? { ik: runtimeResources.filter((key) => key !== 'mujoco') } : {}),
+    ...(environment.mode === 'kinematic' && environment.poseIK !== false ? { ik: ['physics/locus.mjb', 'physics/locus.json'] } : {}),
     python: python.filter((key) => !key.endsWith('.whl')),
     ...groups,
   };
 }
 export const environmentIdentity = (environment) => JSON.stringify([environment, resourceIdentity(Object.values(notebookResources(environment)).flat())]);
 
-export const resourceLabels = { simulation: 'Mujoco 仿真环境', ik: 'Locus / DAQP 逆运动学求解器', python: 'Pyodide 运行时', numpy: 'Numpy 计算库', scipy: 'Scipy 科学计算库', matplotlib: 'Matplotlib 图表库', pillow: 'Pillow 图像库' };
+export const resourceLabels = { simulation: 'Mujoco 仿真环境', ik: 'DAQP 位姿拟合', python: 'Pyodide 运行时', numpy: 'Numpy 计算库', scipy: 'Scipy 科学计算库', matplotlib: 'Matplotlib 图表库', pillow: 'Pillow 图像库', 'opencv-python': 'OpenCV 视觉库' };
 
 export function environmentVersions(environment) {
   if (!environment) return [];
   const result = [['Python', lock.info.python, 'https://www.python.org/'], ['Pyodide', project.dependencies.pyodide, 'https://pyodide.org/']];
-  const sites = { numpy: ['NumPy', 'https://numpy.org/'], scipy: ['SciPy', 'https://scipy.org/'], matplotlib: ['Matplotlib', 'https://matplotlib.org/'], pillow: ['Pillow', 'https://python-pillow.org/'] };
+  const sites = { numpy: ['NumPy', 'https://numpy.org/'], scipy: ['SciPy', 'https://scipy.org/'], matplotlib: ['Matplotlib', 'https://matplotlib.org/'], pillow: ['Pillow', 'https://python-pillow.org/'], 'opencv-python': ['OpenCV', 'https://opencv.org/'] };
   for (const name of packageClosure(environment.packages)) if (sites[name]) result.push([sites[name][0], lock.packages[name].version, sites[name][1]]);
   return result;
 }

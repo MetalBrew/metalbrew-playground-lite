@@ -15,7 +15,7 @@ def notebook_preview(root, temporary, theme):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    path = root / "src/scenes/E01_friction/notebook.ipynb"
+    path = root / "src/scenes/F01_friction/notebook.ipynb"
     cells = json.loads(path.read_text())["cells"]
     with plt.style.context("dark_background" if theme == "dark" else "default"):
         plt.rcParams.update({"figure.figsize": (7.2, 4.8), "figure.dpi": 100})
@@ -84,15 +84,15 @@ def main():
         target = root / "public/scenes" / name / filename
         Image.fromarray(rgba).save(target, quality=35, method=6, alpha_quality=75)
         print(name, theme, target.stat().st_size, flush=True)
-    if gallery and (not names or "E01_friction" in names):
-        folder = root / "public/scenes/E01_friction"
+    if gallery and (not names or "F01_friction" in names):
+        folder = root / "public/scenes/F01_friction"
         folder.mkdir(parents=True, exist_ok=True)
         for theme, suffix in (("dark", ""), ("light", "-light")):
             target = folder / f"gallery{suffix}.webp"
             image = notebook_preview(root, temporary, theme)
             image.save(target, quality=85, method=6)
             save_placeholder(image, target)
-            print("E01_friction", theme, target.stat().st_size, flush=True)
+            print("F01_friction", theme, target.stat().st_size, flush=True)
     if gallery:
         for target in (root / "public/scenes").glob("*/highlight.webp"):
             if not names or target.parent.name in names:

@@ -21,7 +21,7 @@ from visualization.runtime import load_model
 
 def main():
     root = Path(__file__).resolve().parents[2]
-    name = "C01_motion_generation"
+    name = "D01_motion_generation"
     target = root / "public/scenes" / name
     target.mkdir(parents=True, exist_ok=True)
     RESULTS.mkdir(parents=True, exist_ok=True)

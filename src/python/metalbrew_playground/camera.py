@@ -24,12 +24,3 @@ class CameraFrame:
             -z,
         ]
         return local @ self.rotation.T + self.position
-
-
-class Cameras:
-    def __init__(self, backend):
-        self._backend = backend
-        self.names = list(backend.metadata["cameras"])
-
-    async def capture(self, name):
-        return CameraFrame(await self._backend.capture(name))

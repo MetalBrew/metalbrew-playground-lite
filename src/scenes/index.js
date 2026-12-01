@@ -1,15 +1,14 @@
-import { notebookEnvironment, dualArmEnvironment, liftEnvironment, applicationEnvironment, pythonEnvironment } from '../notebook/environment.js';
+import { notebookEnvironment, dualArmEnvironment, semiEnvironment, liftEnvironment, applicationEnvironment, pythonEnvironment } from '../notebook/environment.js';
 
 const scientific = ['numpy', 'scipy', 'matplotlib'];
 const plotting = ['numpy', 'matplotlib'];
-const position = applicationEnvironment('shared_position', plotting);
+const position = { ...applicationEnvironment('shared_position', plotting), poseIK: false };
 export const scenarios = [
   { id: 'A01_basic', title: '基本双手桌面操作', summary: '随便玩一下桌面上的物品。', galleryCamera: 'worktable', endEffectors: { gripper: 'A01_basic', hand: 'A01_basic_hand' } },
   { id: 'A02_visual_servo', title: '自动视觉伺服', summary: '让机器人根据相机图像调整末端位姿。', galleryCamera: 'worktable', teleop: false, preview: 'A02_visual_servo', notebook: applicationEnvironment('A02_visual_servo', ['numpy', 'pillow']) },
   { id: 'A03_parcel', title: '快递分拣', summary: '经典机器人项目之快递翻面', limitedTorqueServo: true },
   { id: 'A04_popcorn', title: '爆米花铲取', summary: '走过路过不要错过，爆米花10块钱一斤', galleryCamera: 'worktableOblique', engines: ['MuJoCo', 'Jolt'] },
   { id: 'A05_engraving', title: '曲面文字雕刻', summary: '今天 COSPLAY 铣床', highlight: 4, galleryCamera: 'worktable', teleop: false, preview: 'A05_engraving', notebook: applicationEnvironment('A05_engraving', plotting) },
-  { id: 'A06_tangram', title: '五形拼板', summary: '抓取并摆放五块拼板，让它们各就各位。', galleryCamera: 'worktable' },
   { id: 'A07_shipping_label', title: '制作快递标签', summary: '用双手处理面单、贴标并扫码。', highlight: 3, galleryCamera: 'worktable' },
   { id: 'A08_plug_insertion', title: '插座插接', summary: '对准插座，把插头插到位。', galleryCamera: 'worktable', limitedTorqueServo: true },
   { id: 'A09_thermos_filling', title: '保温瓶灌装', summary: '把水灌入保温瓶，再接通加热。', highlight: 1, galleryCamera: 'worktableSide', limitedTorqueServo: true },
@@ -31,23 +30,28 @@ export const catalog = [
     { id: 'B10_cartesian_impedance', title: '笛卡尔阻抗', summary: '在末端坐标系中调整刚度与阻尼。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
     { id: 'B11_cartesian_admittance', title: '笛卡尔导纳', summary: '把末端受力转换为可测量的运动。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
   ] },
-  { letter: 'C', title: '创意工坊', summary: '用代码、自然语言或视频给机器人设计动作。', items: [
-    { id: 'C01_motion_generation', title: '动作生成', summary: '用自然语言或 Python 编写动作，在仿真里播放和验证。', highlight: 5, galleryCamera: 'articulated', teleop: false, preview: 'C01_motion_generation', studio: { ...applicationEnvironment('C01_motion_generation', ['numpy']), poseIK: false } },
-    { id: 'C02_roboapi', title: 'RoboAPI', summary: '用自然语言下达任务，观察机器人操作桌面物体。', galleryCamera: 'worktable', teleop: false, automation: true, limitedTorqueServo: true },
-    { id: 'C03_video_imitation', title: '视频模仿', summary: '从视频提取人体姿态，让机器人模仿动作。', highlight: 2, teleop: false, preview: 'C01_motion_generation', videoImitation: true, poseModels: [
+  { letter: 'C', title: 'Sim2Real', summary: '在仿真中用相机和公共 SDK 编写可迁移到真机的任务。', items: [
+    { id: 'C01_infi_tangram', title: '无限五形拼板', summary: '用头部双目识别拼板和凹槽，循环取出并归位。', galleryCamera: 'worktable', preview: 'C01_infi_tangram', teleop: false, notebook: applicationEnvironment('C01_infi_tangram', ['numpy', 'pillow', 'opencv-python']) },
+  ] },
+  { letter: 'D', title: '创意工坊', summary: '用代码、自然语言或视频给机器人设计动作。', items: [
+    { id: 'D01_motion_generation', title: '动作生成', summary: '用自然语言或 Python 编写动作，在仿真里播放和验证。', highlight: 5, galleryCamera: 'articulated', teleop: false, preview: 'D01_motion_generation', studio: { ...applicationEnvironment('D01_motion_generation', ['numpy']), poseIK: false } },
+    { id: 'D02_roboapi', title: 'RoboAPI', summary: '用自然语言下达任务，观察机器人操作桌面物体。', galleryCamera: 'worktable', teleop: false, automation: true, limitedTorqueServo: true },
+    { id: 'D03_video_imitation', title: '视频模仿', summary: '从视频提取人体姿态，让机器人模仿动作。', highlight: 2, teleop: false, preview: 'D01_motion_generation', videoImitation: true, poseModels: [
       ['YOLOX-Nano', '人物检测 · 0.1.1rc0'],
       ['RTMPose-t', '2D 姿态 · 6020f8a6'],
       ['MotionAGFormer-S', '3D 姿态 · 81 帧版'],
     ] },
   ] },
-  { letter: 'D', title: '运动性能分析', summary: '测量机器人的运动范围、响应与末端精度。', items: [
-    { id: 'D01_vibration', title: '定频振动分析', summary: '施加固定频率的激励并观察机器人振动。', preview: 'shared_dual_arm', notebook: { ...dualArmEnvironment, packages: plotting } },
-    ...[['D02_ik_analysis', '神经逆运动学频率与误差分析', '测量神经逆运动学的求解频率与误差。'], ['D03_workspace', '三维工作空间估算', '采样空间位姿，估计机械臂的可达范围。'], ['D04_joint_range', '关节范围与可操作性分析', '分析各关节的活动范围与操作空间。']].map(([id, title, summary]) => ({ id, title, summary, preview: id === 'D04_joint_range' ? 'shared_lift' : 'shared_position', notebook: id === 'D03_workspace' ? { ...position, packages: scientific } : id === 'D04_joint_range' ? { ...liftEnvironment, packages: plotting } : position })),
-    { id: 'D05_ruler', title: '末端位移与精度验证', summary: '用标尺验证末端的实际位移和精度。', galleryCamera: 'worktable', preview: 'D05_ruler', notebook: applicationEnvironment('D05_ruler') },
+  { letter: 'E', title: '运动性能分析', summary: '测量机器人的运动范围、响应与末端精度。', items: [
+    { id: 'E01_vibration', title: '定频振动分析', summary: '施加固定频率的激励并观察机器人振动。', preview: 'shared_dual_arm', notebook: { ...dualArmEnvironment, packages: plotting } },
+    { id: 'E02_ik_analysis', title: '神经逆运动学频率与误差分析', summary: '测量神经逆运动学的求解频率与误差。', preview: 'shared_position', notebook: { ...semiEnvironment, packages: scientific } },
+    { id: 'E03_workspace', title: '三维工作空间估算', summary: '采样空间位姿，估计机械臂的可达范围。', preview: 'shared_position', notebook: { ...position, packages: scientific } },
+    { id: 'E04_joint_range', title: '关节范围与可操作性分析', summary: '分析各关节的活动范围与操作空间。', preview: 'shared_lift', notebook: { ...liftEnvironment, packages: plotting } },
+    { id: 'E05_ruler', title: '末端位移与精度验证', summary: '用标尺验证末端的实际位移和精度。', galleryCamera: 'worktable', preview: 'E05_ruler', notebook: applicationEnvironment('E05_ruler') },
   ] },
-  { letter: 'E', title: '系统辨识', summary: '用实验数据估计机器人的摩擦与质量参数。', items: [
-    { id: 'E01_friction', title: '电机摩擦辨识', summary: '用电机试验数据比较几种摩擦模型。', notebook: pythonEnvironment },
-    ...[['E02_arm_com', '双臂连杆质心辨识', '根据关节力矩估计双臂连杆的质心。'], ['E03_waist_com', '腰部质心辨识', '通过重力实验估计腰部质心。']].map(([id, title, summary]) => ({ id, title, summary, preview: 'shared_position', notebook: position })),
+  { letter: 'F', title: '系统辨识', summary: '用实验数据估计机器人的摩擦与质量参数。', items: [
+    { id: 'F01_friction', title: '电机摩擦辨识', summary: '用电机试验数据比较几种摩擦模型。', notebook: pythonEnvironment },
+    ...[['F02_arm_com', '双臂连杆质心辨识', '根据关节力矩估计双臂连杆的质心。'], ['F03_waist_com', '腰部质心辨识', '通过重力实验估计腰部质心。']].map(([id, title, summary]) => ({ id, title, summary, preview: 'shared_position', notebook: position })),
   ] },
 ];
 const pages = import.meta.glob('./*/index.js');

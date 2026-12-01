@@ -4,7 +4,7 @@ import { escape, pageHeading } from '../studio/panels.js';
 
 const sampleInterval = 1 / 30;
 const frameLimit = 5401;
-const demoRoot = `${import.meta.env.BASE_URL}scenes/C02_roboapi/recordings/`;
+const demoRoot = `${import.meta.env.BASE_URL}scenes/D02_roboapi/recordings/`;
 const label = '任务回放';
 
 export const roboRunStatus = { success: '执行完成', stopped: '已停止执行', interrupted: '仿真已中断', error: '执行失败', limit: '已达执行上限' };

@@ -1,6 +1,7 @@
 import argparse
 import json
 import xml.etree.ElementTree as ET
+from functools import partial
 from pathlib import Path
 
 import mujoco
@@ -33,10 +34,86 @@ BOARD_POSITION = np.array((0.48, 0, TABLE_TOP))
 PUZZLE_SCALE = 0.85
 HEIGHT_TOLERANCE = 0.0015 * PUZZLE_SCALE
 SETTLE_TIME = 0.3
+TAG_EDGE = 0.024
+TRAY_MARGIN = 0.018
+TRAY_TAGS = ((-0.114, -0.173), (-0.114, 0.173), (0.114, -0.173), (0.114, 0.173))
+CAP_BLEND_HEIGHT = 0.012
+
+
+def add_tag(assets, body, tag_id, center):
+    from cv2 import aruco
+
+    name = f"april_tag_{tag_id}"
+    bitmap = np.pad(
+        aruco.generateImageMarker(
+            aruco.getPredefinedDictionary(aruco.DICT_APRILTAG_16h5), tag_id, 64
+        ),
+        8,
+        constant_values=255,
+    )
+    marked = np.repeat(bitmap[:, :, None], 3, axis=2)
+    ET.SubElement(assets, "texture", name=name, type="2d", width="80", height="80")
+    ET.SubElement(
+        assets, "material", name=name, texture=name, specular="0", shininess="0"
+    )
+    ET.SubElement(
+        body,
+        "geom",
+        name=name,
+        type="box",
+        group="1",
+        material=name,
+        size=numbers((TAG_EDGE * 0.625, TAG_EDGE * 0.625, 0.0001)),
+        pos=numbers(np.asarray(center) + (0, 0, 0.00015)),
+        mass="0",
+        contype="0",
+        conaffinity="0",
+    )
+    return name, marked
 
 
 def numbers(values):
     return " ".join(map(str, np.asarray(values).ravel()))
+
+
+def widen_cap(vertices, height):
+    vertices = np.asarray(vertices).copy()
+    cap = np.clip(1 - (height - vertices[:, 2]) / CAP_BLEND_HEIGHT, 0, 1)
+    radius = np.linalg.norm(vertices[:, :2], axis=1)
+    scale = np.minimum(1 + 0.64 * cap, 0.0238 / np.maximum(radius, 1e-9))
+    vertices[:, :2] *= np.where(cap > 0, scale, 1)[:, None]
+    return vertices
+
+
+def reshape_visual(mesh, path, transform):
+    vertices, uv, faces = [], [], []
+    for line in path.read_text().splitlines():
+        kind, *values = line.split() or ("",)
+        if kind == "v":
+            vertices.append(list(map(float, values)))
+        elif kind == "vt":
+            uv.append(list(map(float, values)))
+        elif kind == "f":
+            faces.extend(tuple(map(int, corner.split("/"))) for corner in values)
+    vertices = np.asarray(vertices)
+    transformed = transform(vertices)
+    if np.array_equal(vertices, transformed):
+        return
+    indices = np.asarray(faces) - 1
+    mesh.file = ""
+    mesh.uservert = transformed.ravel()
+    mesh.userface = indices[:, 0]
+    mesh.usertexcoord = np.asarray(uv).ravel()
+    mesh.userfacetexcoord = indices[:, 1]
+
+
+def expand_tray(vertices, half_size):
+    vertices = np.asarray(vertices).copy()
+    xy = vertices[:, :2]
+    rim_width = np.array((0.012, 0.016))
+    rim = np.clip(1 - (half_size - np.abs(xy)) / rim_width, 0, 1)
+    xy += np.sign(xy) * rim * TRAY_MARGIN
+    return vertices
 
 
 def contains(points, polygon, tolerance=0.0002 * PUZZLE_SCALE):
@@ -46,7 +123,7 @@ def contains(points, polygon, tolerance=0.0002 * PUZZLE_SCALE):
     return bool(np.all(cross >= -tolerance * np.linalg.norm(edges, axis=1)))
 
 
-def tangram_spec(manifest):
+def tangram_spec(manifest, *, tags=False):
     root = ET.fromstring("""<mujoco>
       <asset>
         <texture name="wood" type="2d"/>
@@ -57,6 +134,7 @@ def tangram_spec(manifest):
       </worldbody>
     </mujoco>""")
     assets, world = root
+    tag_pixels = {}
     assets[0].set("file", str(ASSETS / "wood.png"))
     for name in SHAPES:
         ET.SubElement(
@@ -76,6 +154,8 @@ def tangram_spec(manifest):
         if board:
             body.set("mocap", "true")
             half_size = np.asarray(manifest["board_size_m"]) / 2
+            if tags:
+                half_size[:2] += TRAY_MARGIN
             half_size[2] = manifest["floor_height_m"] / 2
             ET.SubElement(
                 body,
@@ -93,6 +173,29 @@ def tangram_spec(manifest):
             )
         else:
             ET.SubElement(body, "freejoint", name=name)
+        if tags:
+            if board:
+                for i, xy in enumerate(TRAY_TAGS, start=20):
+                    tag_pixels.update(
+                        [add_tag(assets, body, i, (*xy, manifest["board_size_m"][2]))]
+                    )
+                for i, shape in enumerate(SHAPES):
+                    xy = manifest["objects"][shape]["target_position_m"][:2]
+                    tag_pixels.update(
+                        [
+                            add_tag(
+                                assets, body, i + 10, (*xy, manifest["floor_height_m"])
+                            )
+                        ]
+                    )
+            else:
+                tag_pixels.update(
+                    [
+                        add_tag(
+                            assets, body, SHAPES.index(name), (0, 0, item["height_m"])
+                        )
+                    ]
+                )
         for i, visual in enumerate(item["visuals"]):
             mesh = f"{name}_visual_{i}"
             ET.SubElement(
@@ -133,6 +236,24 @@ def tangram_spec(manifest):
                 margin=".0001",
             )
     spec = mujoco.MjSpec.from_string(ET.tostring(root, encoding="unicode"))
+    for name, pixels in tag_pixels.items():
+        spec.texture(name).data = pixels.tobytes()
+    if tags:
+        half_size = np.asarray(manifest["board_size_m"][:2]) / 2
+        for name, item in manifest["objects"].items():
+            transform = (
+                partial(expand_tray, half_size=half_size)
+                if name == "base_tray"
+                else partial(widen_cap, height=item["height_m"])
+            )
+            for i, visual in enumerate(item["visuals"]):
+                mesh = spec.mesh(f"{name}_visual_{i}")
+                reshape_visual(mesh, ASSETS / visual["file"], transform)
+            start = item.get("plate_collision_count", 0)
+            for i, vertices in enumerate(item["collisions"][start:], start=start):
+                spec.mesh(f"{name}_collision_{i}").uservert = transform(
+                    vertices
+                ).ravel()
     add_worktable(
         spec,
         "light_gray",
@@ -156,11 +277,23 @@ class TangramScene(BasicOperationScene):
     )
     logistics_steps = 25
 
-    def __init__(self, *, assembled=False, seed=None, orientation="mixed"):
+    def configure_spec(self, spec):
+        if self.tagged:
+            angle = np.deg2rad(34)
+            for side, y in (("left", 0.007), ("right", -0.053)):
+                body = spec.body(f"head_{side}_camera_link")
+                camera = spec.camera(f"head_{side}_camera")
+                camera.alt.xyaxes = (0, -1, 0, np.sin(angle), 0, np.cos(angle))
+                camera.pos[1] += y - body.pos[1]
+
+    def __init__(
+        self, *, assembled=False, seed=None, orientation="mixed", tagged=False
+    ):
+        self.tagged = tagged
         self.manifest = json.loads((ASSETS / "manifest.json").read_text())
         super().__init__(
             grippers=True,
-            environment=tangram_spec(self.manifest),
+            environment=tangram_spec(self.manifest, tags=tagged),
             object_names=SHAPES,
             keep_cameras=True,
         )

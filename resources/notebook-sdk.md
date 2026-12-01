@@ -11,7 +11,7 @@ Playground Lite 的 Python 控制接口以 OS Beta 的 `metalbrew_sdk` 为准。
 | `metalbrew_sdk.robot` | `Runtime`、`RobotState`、关节 MIT 控制、双腕 IK、补偿和末端会话 |
 | `metalbrew_sdk.camera.camera` | 使用 OS 相机主题名、JPEG、接收时间与帧序号 |
 | `metalbrew_sdk.eef.gripper`、`metalbrew_sdk.eef.wuji_hand2`、`metalbrew_sdk.lift.lift` | 已装入模型的仿真末端和升降控制 |
-| `metalbrew_playground` | Playground 模型查询、运动和教学算法、RGB-D、外力与接触、3D 手柄及场景重置 |
+| `metalbrew_playground` | `Simulation` 和 `Pose`，提供场景控制、模型查询、RGB-D、外力与接触及 3D 手柄 |
 | `metalbrew_playground.notebook` | widgets、富输出与 Matplotlib 后端 |
 | `metalbrew_playground.scenes.<编号名称>` | 场景专属 IO 与无状态几何 |
 | `notebook.ipynb` | 可编辑的任务代码、公式、参数和实验流程 |
@@ -32,11 +32,7 @@ src/python/
     model.py
     geometry.py
     kinematics.py
-    motion.py
     camera.py
-    force.py
-    inputs.py
-    scene.py
     notebook/
     scenes/
   _metalbrew.pyi
@@ -59,8 +55,8 @@ src/scenes/A05_engraving/
 ```python
 from metalbrew_sdk.robot import Runtime
 
-runtime = Runtime(robot="dual_arm_lv1", backend="sim", state_machine=False)
-control = runtime.prepare(position_control=False, compensation_source="feedback")
+runtime = Runtime(state_machine=False)
+control = runtime.prepare(position_control=False)
 
 
 def step(state):
@@ -71,8 +67,7 @@ def step(state):
 
 
 async with runtime.session(control):
-    control.hold()
-    await runtime.run(control, step, duration=1.0)
+    await runtime.run(control, step, duration=1)
 ```
 
 原生 Python 使用同一个 `step` 函数与同样的状态、指令和关节名。原生会话写成 `with runtime.session(control)`，调用 `runtime.run(control, step, duration=1.0)`。在上位机上需要指定 `backend="real"`、现场机型和连接参数，并按 OS 文档配置自检与使能。代码以普通同步函数实现 `step`；浏览器只在循环、模型推理和相机 I/O 的边界等待。单次按名称控制用 `control_mit(duration=..., **joints)`，双腕求解用 `ik(left=..., right=..., lift_height=...)`，两者在 Lite 中通过 `await` 调用。
@@ -87,9 +82,13 @@ async with runtime.session(control):
 
 `Runtime.ik()` 使用世界系腕原点，以 m 和 `wxyz` 表示位置与姿态；三元组复用该侧上次目标朝向，首次取 HOME。可分别更新两侧，输出取模型关节名和弧度值。调用者可将结果送给 `control_mit` 或用于计算，求解本身只返回目标。升降版显式 `lift_height` 会从腕目标中移除上身高度后进入 Semi-LV1 网络。
 
-`metalbrew_playground.kinematics.IKSolver(model, solver="Locus")` 供应用场景按模型站点和显式 seed 求解。它支持 TCP 与世界系腕位姿互转、DAQP、FK 残差；`solve_velocity_ik()` 则提供带限速和关节范围的局部 QP。模型 `site_pose/site_jacobian/gravity` 需要显式的受控关节状态，`model.copy()` 返回独立的可辨识质心参数。六维雅可比和力向量按世界系的平移、旋转排列。
+Lite 的位置控制环境使用同一接口调用 DAQP，并核验解算后的腕位姿。首次省略朝向时读取当前腕部朝向，指定一侧时优先只动该侧关节。OS 真机后端使用 Locus，部署精密装配任务前需要验证真实腕部到位误差和夹爪工具偏置。
 
-`Simulation.motion.move_pose(..., ik=..., duration=...)` 将场景 IK 和位置执行组合起来并检查到达误差。位置约束场景的 `async with simulation.session()` 沿用场景的限速和碰撞处理，动力学实验使用 `Runtime.run()`。两者共享现有物理时钟。DAQP 位姿求解使用阻尼最小二乘和关节位置约束。遥操的每次迭代另限制相对当前姿态的累计修正；离线 Notebook 求解允许对较远目标多次迭代。
+`sim.model.fit_pose(site, pose, q, *, precision=False)` 在约束位置场景用 DAQP 拟合腕部或工具站点的世界位姿，返回场景受控关节顺序下的关节角。它用 `q` 作为初值，并处理工具到腕部的坐标变换。模型的 `site_pose/site_jacobian` 查询指定关节状态下的几何信息，`model.copy()` 提供可独立修改的质心参数。六维雅可比与力向量均使用世界系，前三项为平移或力，后三项为旋转或力矩。
+
+约束位置场景可直接调用 `await sim.move("grasp_tcp", (x, y, z))`。三元组保持当前朝向，传 `Pose` 可同时指定朝向。该方法平滑插值且按实测位姿检查到达。需要持续更新目标时，在 `async with sim.session():` 中调用 `await sim.step(q)`，每次提交位置目标并推进一个控制周期。省略 `q` 时沿用上一目标。两种调用复用场景的限速与碰撞处理。
+
+动力学实验使用 `Runtime.run()`。`Simulation(runtime)` 可共享浏览器后端，同一 Worker 只允许一个控制会话。控制用的重力补偿以 SDK 为准。常规补偿用 `prepare(mode="q", compensation_source="feedback")`，显式组合力矩的例程用 `runtime.comp().tau(state.feedback[0], mode="q", out=state.command[4])` 计算受控关节的重力项。质心辨识用仿真参数模型比较不同质心对应的重力矩。
 
 ## 5. 项目运行、设备与资产
 
@@ -100,7 +99,8 @@ async with runtime.session(control):
 | `kinematic` | 关节位置目标、场景限速/碰撞、物理推进，例如 A02、A05、D05 |
 
 - `Cameras(*names)` 与 OS 使用相同主题和帧结构。在 Lite 用 `async with` 打开，`await cameras.next_frame(name, after_sequence, timeout)` 返回 `(sequence, jpeg)`，`snapshot()` 给出各主题最新的 `(jpeg, monotonic_time)`。 `decode_jpeg` 返回 BGR。使用 JPEG 的 Notebook 声明 Pillow 依赖。
-- `metalbrew_playground.camera` 的帧独立提供 RGB、深度、仿真时间、世界外参与反投影，A02 的 RGB-D 算法使用这一扩展。
+- `await sim.capture(name)` 提供 RGB、深度、仿真时间、世界外参与反投影。相机名通过 `sim.camera_names` 查询，A02 的 RGB-D 算法使用这一扩展。
+- `sim.camera_optics(focal_length=…, focus_distance=…)` 设置仿真的头部相机焦距（毫米）与对焦距离（米）。默认值分别为 2.02 mm 和 0.65 m。修改焦距后，视觉代码应同步更新以像素为单位的相机内参。
 - `Runtime.end_effector(runtime.eef_specs[...], runtime.robot())` 绑定已经装入场景的夹爪或 Wuji Hand 2；按关节顺序提供位置和力矩反馈，夹爪按 OS 的 0–1.05 rad 约定换算到网页行程。力矩命令取决于执行器能力。升降柱通过 `LiftControl` 独立使能和控制高度，仿真范围 0–0.30 m。硬件枚举、零位校准与故障码由实体设备服务提供。
 - 资产上游为 OS Beta `d6b2abef0835da8665b84d3aab787e156f2d860c`。`resources.export --weights` 同步 Locus 与 Cadence 的 ONNX/模型元数据，元数据保存权重 SHA-256。 `resources.notebook_model` 生成七轴教学、十四轴双臂、十九轴 Semi-LV1 与带独立升降轴的模型；`resources.studio.model` 更新 Studio 的机器人。Locus 输入统一为两个腕部位姿，腰部 yaw 由明确的关节映射处理。
 - 资源导出与部署见 [开发与仓库边界](development.md)。更新刚体、关节或形变布局时重新核对录制和模型的版本绑定。
@@ -108,8 +108,8 @@ async with runtime.session(control):
 ## 6. Playground 扩展
 
 - `Simulation.snapshot()` 读取独立的受控轴快照。 `Simulation.apply_joint_torque/apply_wrench` 与 `external_torque()` 访问仿真扰动，`constraint_reaction()` 单独读取约束反力，`contacts()` 给出接触对及法向力。
-- `Handles.target_pose(site)` 只提供 Playground 3D 手柄输入。使用固定参考、合成轨迹或其他传感器时替换输入层即可。 `estimate_wrench(J, torque)` 返回基于雅可比的末端等效六维力。
-- `scene.reset()` 恢复环境，`Stock` 管理 A05 曲面、刀具装配和材料去除。 `tool_pose(point, sample, mount)` 只根据形状采样和装配求工具位姿。
+- `Simulation.target(site=None)` 读取网页 3D 手柄，省略站点时使用当前场景提供的手柄站点。
+- `Simulation.reset()` 恢复环境，`Stock` 管理 A05 曲面、刀具装配和材料去除。`tool_pose(point, sample, mount)` 根据形状采样和装配求工具位姿。
 - 浏览器对象持有所属环境代次。切换环境后，旧机器人、模型和场景 IO 拒绝访问；纯数组和已导出的数值副本可以继续使用。
 
 ## 7. Notebook 的教学与注释规范
@@ -118,7 +118,7 @@ Notebook 面向机器人使用者和 SDK 开发者。正文讲清任务意义、
 
 必须展示并允许编辑本例的核心实现，尤其是数学：QP 目标与约束、雅可比映射、阻抗/导纳方程、有限差分、SVD、工作空间采样、视觉检测/反投影、刀路规划和控制循环。不要为了缩短 Notebook 把这些变成 `experiments.xxx()` 等黑盒。
 
-辅助函数在本例重要时，可以在 Notebook 定义并教学；在其他例程不重要时可调用同名封装。仿真与教学数学工具归 `metalbrew_playground.geometry/kinematics/force`，场景无关的 Notebook 工具归 Notebook 层，场景专属计算归编号场景目录。只有繁杂且不关注的能力才外置。
+辅助函数在本例重要时，可以在 Notebook 定义并教学。可复用的几何与数值求解工具归 Playground，回位等场景无关的准备代码归 Notebook 内部，场景专属计算归编号场景目录。使用 API 默认值且学习者无需调整时，省略该参数。
 
 注释使用简短中文，合并说明一段代码的目的或关键数学步骤，不逐行翻译、不写长段注释。同样的连接、回位、周期说明在首次充分介绍，后续简略或省略。核心与专属实现都应有必要的关键注释。
 
@@ -160,11 +160,12 @@ Notebook 面向机器人使用者和 SDK 开发者。正文讲清任务意义、
 
 | 分组 | 当前例程 ID |
 | --- | --- |
-| A 应用场景 | A01_basic、A02_visual_servo、A03_parcel、A04_popcorn、A05_engraving、A06_tangram |
+| A 应用场景 | A01_basic、A02_visual_servo、A03_parcel、A04_popcorn、A05_engraving、A07_shipping_label、A08_plug_insertion、A09_thermos_filling、A10_supermarket、A11_coffee |
 | B 基本仿真 | B01_joint_position_read、B02_joint_position_control、B03_joint_velocity_control、B04_joint_torque_control、B05_joint_feedback、B06_qp_trajectory、B07_gravity_compensation、B08_joint_impedance、B09_joint_admittance、B10_cartesian_impedance、B11_cartesian_admittance |
-| C 创意工坊 | C01_motion_generation（动作生成）、C02_roboapi、C03_video_imitation（视频模仿） |
-| D 运动性能分析 | D01_vibration、D02_ik_analysis、D03_workspace、D04_joint_range、D05_ruler |
-| E 系统辨识 | E01_friction、E02_arm_com、E03_waist_com |
+| C Sim2Real | C01_infi_tangram（无限五形拼板） |
+| D 创意工坊 | D01_motion_generation（动作生成）、D02_roboapi、D03_video_imitation（视频模仿） |
+| E 运动性能分析 | E01_vibration、E02_ik_analysis、E03_workspace、E04_joint_range、E05_ruler |
+| F 系统辨识 | F01_friction、F02_arm_com、F03_waist_com |
 
 共享环境/视觉资源不是例程，使用 `shared_position/shared_dual_arm/shared_semi_lv1/shared_lift`，不占教学编号。A01 的灵巧手变体使用 `A01_basic_hand`。机器人型号 `semi-lv1/dual-arm-lv1`、物理对象名与业务字段不因例程重命名而改变。
 
@@ -201,11 +202,11 @@ uv run --project ../metalbrew_os_beta --no-sync ty check --extra-search-path src
 
 ## 12. Studio 动作生成
 
-Studio 是与遥操、Notebook 并列的交互形式，catalog 使用 `studio` 环境声明。`src/studio/` 负责会话、API、Agent 工具、动作编译与播放器；`src/scenes/C01_motion_generation/` 提供场景介绍、机器人使用资料、完整工作流和标准源码。公共 Pyodide 加载、Worker 生命周期与 Python 编辑器放在 `src/python/`，由 Notebook 和 Studio 共用；加载、缓存、过渡、侧栏、主题与位置物理执行继续使用现有公共实现。Studio 不加载未使用的末端 IK 资源。
+Studio 是与遥操、Notebook 并列的交互形式，catalog 使用 `studio` 环境声明。`src/studio/` 负责会话、API、Agent 工具、动作编译与播放器；`src/scenes/D01_motion_generation/` 提供场景介绍、机器人使用资料、完整工作流和标准源码。公共 Pyodide 加载、Worker 生命周期与 Python 编辑器放在 `src/python/`，由 Notebook 和 Studio 共用；加载、缓存、过渡、侧栏、主题与位置物理执行继续使用现有公共实现。Studio 不加载未使用的末端 IK 资源。
 
-C01 使用固定基座的完整 Semi-LV1，共 19 个转动关节。机器人结构、名称顺序、轴、父子变换、零位与限位来自 `resources/studio/model.py` 导出的同一物理模型；`robot.md` 解释方向与驱动关系，完整示例必须实际通过验证。新增关节、模型或接口时同步资料、范例、资源、验证器和格式版本。首版面向非接触的上半身表达动作。
+D01 使用固定基座的完整 Semi-LV1，共 19 个转动关节。机器人结构、名称顺序、轴、父子变换、零位与限位来自 `resources/studio/model.py` 导出的同一物理模型；`robot.md` 解释方向与驱动关系，完整示例必须实际通过验证。新增关节、模型或接口时同步资料、范例、资源、验证器和格式版本。首版面向非接触的上半身表达动作。
 
-九个内置动作使用当前模型的机器人描述和技能资料，在 Studio 中生成并通过浏览器物理验证。关节巡检根据模型零位和限位逐关节计算扫描范围，起身回正演示固定基座上的上半身动作。`--prepare` 在完整评估通过后输出 `public/scenes/C01_motion_generation/examples.json`，其中的源码、编译后的 NPZ 及验证报告绑定当前物理资源哈希。修改源码、编译器、验证器或模型后，重新运行准备命令并提交生成的资源。浏览器在预编译包缺失或与当前资源不匹配时，按同一流程编译和验证当前源码并报告进度。
+九个内置动作使用当前模型的机器人描述和技能资料，在 Studio 中生成并通过浏览器物理验证。关节巡检根据模型零位和限位逐关节计算扫描范围，起身回正演示固定基座上的上半身动作。`--prepare` 在完整评估通过后输出 `public/scenes/D01_motion_generation/examples.json`，其中的源码、编译后的 NPZ 及验证报告绑定当前物理资源哈希。修改源码、编译器、验证器或模型后，重新运行准备命令并提交生成的资源。浏览器在预编译包缺失或与当前资源不匹配时，按同一流程编译和验证当前源码并报告进度。
 
 生成脚本定义 `generate(robot, fps=100)`，返回 `joint_pos`（T×19、rad）及可选布尔 `loop`。NumPy 和 `studio_motion.keyframes/smoothstep` 负责确定性轨迹计算，可信编译器负责 NPZ 打包。NPZ 包含 `joint_pos`、`joint_names`、`fps`、`loop`、`robot`、`source`。常规 Agent 流程让模型输出算法源码，不输出二进制、Base64 或逐帧数据。播放经公共限速与碰撞 QP、位置等式约束和 MuJoCo 步进执行，不通过改渲染骨骼或直接设置 qpos 播放。
 

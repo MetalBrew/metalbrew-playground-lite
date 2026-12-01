@@ -5,8 +5,6 @@ import { icon } from './runtime.js';
 
 import { playbackControls, playbackTime, updatePlaybackButton } from './playback-controls.js';
 
-const pieces = ['圆形', '三角形', '正方形', '长方形', '椭圆形'];
-
 export function createDemoPlayer({ data, stage, visual, container, exit, assets, intro, statusPanel, observe, camera, wristControls, refreshWristCameras, syncViewInsets }) {
   container.innerHTML = `<div class="demo-heading"><button type="button" class="demo-exit">${icon('back', 16)}退出演示</button><h1>XR 遥操演示</h1></div>${playbackControls(data.frames.at(-1).t, '演示', { playing: true })}${intro ? `<p class="demo-copy">${intro}</p>` : ''}<p class="demo-copy">这段演示由真实的 XR 头显遥操录制。<span class="demo-desktop-copy">如果你有 PICO 或 Quest，也可以完成配置，亲自试试。</span></p>${statusPanel ? `<div class="demo-scene-status" aria-label="场景状态">${statusPanel}</div>` : '<div class="demo-status" aria-label="场景状态" role="status"></div>'}${wristControls}<small class="demo-credit">Emoji：<a href="https://sketchfab.com/3d-models/emojis-pack-a52508cd240847ad9661afe34f165f10" target="_blank" rel="noopener">Roberto Domínguez</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>`;
   const floating = document.createElement('div'); floating.className = 'demo-floating';
@@ -22,7 +20,7 @@ export function createDemoPlayer({ data, stage, visual, container, exit, assets,
   const sampler = createSampler(data);
   let playing = false, position = 0, started = performance.now(), disposed = false;
   const toggle = playback.querySelector('.demo-toggle'), seek = playback.querySelector('.demo-seek'), time = playback.querySelector('.demo-time'), status = container.querySelector('.demo-status, .demo-scene-status');
-  const rows = data.scene === 'A06_tangram' ? [0, 4, 2, 3, 1].map((i) => [pieces[i], i]) : data.scene === 'A04_popcorn' ? [['装入的爆米花', 'filled']] : data.scene === 'A05_engraving' ? [['雕刻进度', 'engraving']] : data.scene === 'A03_parcel' ? [['传送带速度', 'beltSpeed']] : [];
+  const rows = data.scene === 'A04_popcorn' ? [['装入的爆米花', 'filled']] : data.scene === 'A05_engraving' ? [['雕刻进度', 'engraving']] : data.scene === 'A03_parcel' ? [['传送带速度', 'beltSpeed']] : [];
   status.hidden = !statusPanel && rows.length === 0;
   const outputs = rows.map(([name]) => {
     const row = document.createElement('div'), label = document.createElement('span'), value = document.createElement('small');
@@ -38,10 +36,10 @@ export function createDemoPlayer({ data, stage, visual, container, exit, assets,
     stage.renderer.shadowMap.needsUpdate = true;
     seek.value = String(position); time.textContent = playbackTime(position);
     rows.forEach(([, key], i) => {
-      const value = data.scene === 'A06_tangram' ? frame.status.pieces?.[key] || '盘外' : key === 'filled' ? `${frame.status.filled ?? 0} / 10` : key === 'engraving' ? `${frame.status.engraving || '准备雕刻'} · ${Math.round((frame.status.progress || 0) * 100)}%` : `${(frame.status.beltSpeed || 0).toFixed(2)} m/s`;
-      const complete = value === '已归位' || key === 'filled' && frame.status.filled >= 10;
+      const value = key === 'filled' ? `${frame.status.filled ?? 0} / 10` : key === 'engraving' ? `${frame.status.engraving || '准备雕刻'} · ${Math.round((frame.status.progress || 0) * 100)}%` : `${(frame.status.beltSpeed || 0).toFixed(2)} m/s`;
+      const complete = key === 'filled' && frame.status.filled >= 10;
       if (outputs[i].dataset.value !== value) {
-        outputs[i].dataset.value = value; outputs[i].textContent = value === '已归位' ? '已完成' : value;
+        outputs[i].dataset.value = value; outputs[i].textContent = value;
         if (complete) outputs[i].insertAdjacentHTML('beforeend', icon('check', 16));
         outputs[i].classList.toggle('complete', complete);
       }

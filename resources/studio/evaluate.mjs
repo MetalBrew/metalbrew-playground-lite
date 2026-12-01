@@ -59,16 +59,16 @@ try {
     const response = await call('Runtime.evaluate', { expression: 'window.studioEvaluation.result', returnByValue: true });
     const result = response.result.value;
     if (args.includes('--prepare') && result.passed) {
-      const page = await call('Runtime.evaluate', { expression: `(async()=>{const page=await import('/src/scenes/C01_motion_generation/index.js');return page.examples.map(({id,source,mode})=>({id,source,mode}));})()`, awaitPromise: true, returnByValue: true });
+      const page = await call('Runtime.evaluate', { expression: `(async()=>{const page=await import('/src/scenes/D01_motion_generation/index.js');return page.examples.map(({id,source,mode})=>({id,source,mode}));})()`, awaitPromise: true, returnByValue: true });
       const physics = Object.fromEntries(['physics.mjb', 'physics.json'].map((name) => {
-        const key = `scenes/C01_motion_generation/${name}`;
+        const key = `scenes/D01_motion_generation/${name}`;
         return [key, createHash('sha256').update(readFileSync(join(root, 'public', key))).digest('hex').slice(0, 16)];
       }));
       const examples = page.result.value.map(({ id, source, mode }) => {
         const action = result.actions.find((action) => action.source === source);
         return { id, source, mode, result: { report: action.report, npz: action.npz } };
       });
-      writeFileSync(join(root, 'public/scenes/C01_motion_generation/examples.json'), JSON.stringify({ physics, examples }));
+      writeFileSync(join(root, 'public/scenes/D01_motion_generation/examples.json'), JSON.stringify({ physics, examples }));
     }
     for (const [i, action] of (result.actions || []).entries()) {
       writeFileSync(join(output, `motion-${i + 1}.${action.metadata.mode === 'direct' ? 'json' : 'py'}`), action.source);

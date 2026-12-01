@@ -392,7 +392,7 @@ export function createStudio({ page, environment, stage, generation, resource, p
   }
   function mount(panels) {
     elements = panels; elements.ui.configureSimulation(simulation);
-    mountStudioPanels(elements, 'C01_motion_generation', page.intro);
+    mountStudioPanels(elements, 'D01_motion_generation', page.intro);
     elements.library = insertStudioLibrary(elements.interaction, '动作列表',
       `${button('new', '新动作', Plus, 'catalog-item studio-new')}<div class="catalog-items studio-actions scroll-edge-fade"></div><input type="file" class="studio-import" accept=".zip" hidden>`,
       button('import', '导入', Import, 'studio-import-button'));

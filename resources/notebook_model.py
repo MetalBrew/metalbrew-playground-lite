@@ -52,7 +52,9 @@ def export(robot, name, prefix, preview):
             actuator.ctrllimited = 1
         captured.append(spec.copy())
 
-    model = load_model(robot.SCENE_XML, joint_prefix=prefix, configure=configure)
+    model = load_model(
+        robot.SCENE_XML, joint_prefix=prefix, configure=configure, floor_collision=True
+    )
     actuator_ids = np.array(
         [i for i in range(model.nu) if model.actuator(i).name != lift_name]
     )

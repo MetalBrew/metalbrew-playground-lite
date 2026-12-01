@@ -119,7 +119,8 @@ export function createNotebook({ page, stage, generation, resource, progress, on
         if (data.state === 'running') { setBusy(true); follow?.visit(row); }
         if (row) setCellState(data.cell, data.state);
       } else if (data.type === 'camera') {
-        stage.captureCamera(data.camera).then((frame) => send('camera-result', { request: data.request, frame }), (error) => send('camera-result', { request: data.request, error: error.message }));
+        const photo = data.cameras ? stage.captureCamera.jpeg(data.cameras) : stage.captureCamera(data.camera);
+        photo.then((frame) => send('camera-result', { request: data.request, frame }), (error) => send('camera-result', { request: data.request, error: error.message }));
       } else if (data.type === 'display') {
         if (data.bundle.data) appendDisplay(data); else widgetUI?.update(data.bundle, data.cell);
       } else if (data.type === 'scene-reset') {

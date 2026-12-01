@@ -64,13 +64,17 @@ class LayoutSampler:
         self.index = 0
 
     def sample(self):
-        board = np.r_[
-            self.rng.uniform((0.436, -0.004), (0.444, 0.004)),
-            TABLE_TOP,
-            yaw_quaternion(
-                self.rng.uniform(-0.04, 0.04) + self.rng.integers(2) * np.pi
-            ),
-        ]
+        board = (
+            np.array((0.44, 0, TABLE_TOP, 1, 0, 0, 0))
+            if self.assembled
+            else np.r_[
+                self.rng.uniform((0.436, -0.004), (0.444, 0.004)),
+                TABLE_TOP,
+                yaw_quaternion(
+                    self.rng.uniform(-0.04, 0.04) + self.rng.integers(2) * np.pi
+                ),
+            ]
+        )
         pieces = np.zeros((len(self.vertices), 7))
         if self.assembled:
             pieces[:, :3] = self.targets @ rotation(board[3:]).T + board[:3]
