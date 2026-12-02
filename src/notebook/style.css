@@ -33,6 +33,10 @@
 .is-running .notebook-execution>.green,.is-running .notebook-window-actions>.notebook-traffic{max-width:0;padding-inline:0;margin:0;gap:0;opacity:0;pointer-events:none}
 .is-running .notebook-running{max-width:280px;padding:5px 6px 5px 12px;gap:12px;opacity:1;transform:none}
 .notebook-status{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.notebook-scene-reset{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows var(--motion-panel) var(--ease),opacity var(--motion-feedback) var(--ease)}
+.notebook-scene-reset[inert]{grid-template-rows:0fr;opacity:0}
+.notebook-scene-reset>div{min-height:0;overflow:clip;overflow-clip-margin:3px}
+@media(prefers-reduced-motion:reduce){.notebook-scene-reset{transition:none}}
 .notebook-document{flex:0 0 auto;min-height:0;padding:4px 15px 20px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
 .notebook-markdown{line-height:1.75}
 .notebook-markdown h3{font-size:var(--text-section);margin:19px 0 8px;color:var(--ink)}

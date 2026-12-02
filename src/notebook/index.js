@@ -74,8 +74,8 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     notice.classList.toggle('is-visible', real && remoteNotice && !!remote);
     notice.inert = !(real && remoteNotice && remote);
     notice.querySelector('[data-real-id]').textContent = remote?.info.id || '';
-    const reset = interaction.querySelector('[data-action=reset]');
-    if (reset) reset.hidden = real;
+    const reset = interaction.querySelector('.notebook-scene-reset');
+    if (reset) reset.inert = real;
     if (real) { forceInput?.cancel(); stage?.setHandles(false); }
   }
   function setBackend(next, force = false) {
@@ -394,7 +394,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     interaction.innerHTML = `<div class="breadcrumb">${escape(category.title)} <span>›</span> ${ordinal} ${escape(info.title)}</div>${sceneIntroduction(renderMarkdown(page.intro), 'notebook-introduction')}${featureTags(sceneEntry(info.id))}<div class="notebook-inputs">${(hasSceneInputs ? [
       ...(latestMeta.mode === 'dynamics' ? [['external_force', '外力拖拽', '直接拖动右臂施加外力，松开即撤去。']] : []),
       ['tcp_target', '3D 手柄', '设置目标位姿，由 Python 读取并执行。'],
-    ] : []).map(([key, title, description]) => `<div class="notebook-input-group"><label class="notebook-input"><span><strong>${title}</strong><small>${description}</small></span><input type="checkbox" role="switch" data-input="${key}" ${inputEnabled[key] ? 'checked' : ''} aria-label="${title}"></label>${key === 'external_force' ? `<label class="notebook-force" ${inputEnabled.external_force ? '' : 'hidden'}><span>拖拽力度 <output>${forceStrength.toFixed(2)}×</output></span><input type="range" class="range-detents" data-force min="${forceConfig.min}" max="${forceConfig.max}" step="0.01" value="${forceStrength}" aria-label="拖拽力度" title="默认 ${forceConfig.default.toFixed(2)}×" style="--range-default:calc(9px + (100% - 18px) * ${(forceConfig.default - forceConfig.min) / (forceConfig.max - forceConfig.min)})"></label>` : ''}</div>`).join('')}</div>${stage ? `${resetSceneButton()}` : ''}`;
+    ] : []).map(([key, title, description]) => `<div class="notebook-input-group"><label class="notebook-input"><span><strong>${title}</strong><small>${description}</small></span><input type="checkbox" role="switch" data-input="${key}" ${inputEnabled[key] ? 'checked' : ''} aria-label="${title}"></label>${key === 'external_force' ? `<label class="notebook-force" ${inputEnabled.external_force ? '' : 'hidden'}><span>拖拽力度 <output>${forceStrength.toFixed(2)}×</output></span><input type="range" class="range-detents" data-force min="${forceConfig.min}" max="${forceConfig.max}" step="0.01" value="${forceStrength}" aria-label="拖拽力度" title="默认 ${forceConfig.default.toFixed(2)}×" style="--range-default:calc(9px + (100% - 18px) * ${(forceConfig.default - forceConfig.min) / (forceConfig.max - forceConfig.min)})"></label>` : ''}</div>`).join('')}</div>${stage ? `<div class="notebook-scene-reset"><div>${resetSceneButton()}</div></div>` : ''}`;
     const modeToggle = sim2real ? '<div class="notebook-environment" role="group" aria-label="Notebook 运行环境"><button type="button" data-nb="sim" aria-pressed="true">SIM</button><button type="button" data-nb="real" aria-pressed="false" disabled>REAL</button></div>' : '';
     const realNotice = sim2real ? `<div class="notebook-real-notice" inert><div><div><span class="icon">${glyph(Info, 17)}</span><span>Notebook 将在 <strong data-real-id></strong> 上运行，请确认操作环境。</span><button type="button" data-nb="dismiss-real">OK</button></div></div></div>` : '';
     const parameterNotice = `<div class="cell-parameter-notice" inert><div><div class="cell-parameter-notice-body">
