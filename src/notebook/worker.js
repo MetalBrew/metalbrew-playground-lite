@@ -314,6 +314,7 @@ const bridge = {
   cameraFrame(name, after) { return remote.camera(name, after); },
   deviceInfo() { return remote.info; },
   deviceSnapshot() { return remote.deviceSnapshot(); },
+  motorFeedback() { return remote.motorFeedback(); },
   control(kp, kd, position, velocity, feedforward) {
     if (!remote && (!running || application)) throw new Error('需要有效的动力学控制会话');
     commands = [kp, kd, position, velocity, feedforward].map((row) => vector(row, meta.home.length));

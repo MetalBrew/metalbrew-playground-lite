@@ -129,6 +129,7 @@ export function createRemote(send, info, meta) {
       await new Promise((resolve) => setTimeout(resolve, dt * 1000));
       status();
     },
+    motorFeedback() { return request('motor-feedback'); },
     camera(name, after) { return request('camera', { name, after }); },
   };
 }
