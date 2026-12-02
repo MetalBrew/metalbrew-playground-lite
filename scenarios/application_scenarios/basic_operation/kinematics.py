@@ -33,7 +33,7 @@ class ArmKinematics:
         self.quaternion = np.empty(4)
 
     def reset_history(self):
-        self.network.reset()
+        self.network.reset(self.home[self.network_joints])
 
     def set_backend(self, backend):
         if backend == "mink" and self.mink is None:

@@ -1,6 +1,8 @@
 import { ideasGate, isIdeasPath, privateHeaders, hasShareAccess, botRequest } from './resources/ideas/access.mjs';
 import { authorized, json, login, loginPage } from './resources/edgeone/access.mjs';
 
+const robotDeviceSignal = /^\/api\/sim2real\/(register|poll|answer|close)$/;
+
 export async function middleware({ request, next, env }) {
   const url = new URL(request.url);
   if (url.protocol !== 'https:') {
@@ -17,7 +19,7 @@ export async function middleware({ request, next, env }) {
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   }
   if (env?.PLAYGROUND_PASSWORD && url.pathname === '/__access' && request.method === 'POST') return login(request, env);
-  if (!await authorized(request, env)) {
+  if (!robotDeviceSignal.test(url.pathname) && !await authorized(request, env)) {
     if (request.method === 'GET' && (url.pathname === '/__access' || request.headers.get('accept')?.includes('text/html'))) {
       return new Response(loginPage, { status: 401, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' } });
     }

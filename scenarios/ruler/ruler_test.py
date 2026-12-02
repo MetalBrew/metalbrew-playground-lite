@@ -5,12 +5,12 @@ from time import monotonic
 
 import mujoco
 import numpy as np
+from metalbrew_sdk.robot import LocusTracking
 
 from core.process import GracefulExit
 from playground_lite.scenarios.visual_servo.scene import SCENE_XML, configure
 from visualization.runtime import load_model
 from visualization.web import simulation_viewer
-from wbc.locus.deploy import Locus
 from wbc.robots import semi_lv1
 
 DT = 0.02
@@ -39,22 +39,23 @@ def ruler_scene(spec):
 
 class RulerServo:
     def __init__(self, model, data):
-        self.m, self.d, self.ik = model, data, Locus(semi_lv1.WEIGHTS, robot=semi_lv1)
-        self.frames = np.array([model.body(name).id for name in self.ik.frames])
-        self.row = self.ik.frames.index("right_wrist_pitch_link")
+        self.m, self.d, self.ik = model, data, LocusTracking(semi_lv1, dt=DT)
+        self.left = model.body("left_wrist_pitch_link").id
+        self.right = model.body("right_wrist_pitch_link").id
         self.yaw = int(model.joint("waist_yaw_joint").qposadr[0])
         self.site = model.site("grasp_tcp").id
         names = tuple(model.actuator(i).name for i in range(model.nu))
-        self.act = np.array([names.index(n) for n in self.ik.joint_names if n in names])
-        self.nn = np.array([i for i, n in enumerate(self.ik.joint_names) if n in names])
+        controlled = [name for name in self.ik.network.joint_names if name in names]
+        self.act = np.array([names.index(name) for name in controlled])
+        self.nn = np.array([self.ik.names.index(name) for name in controlled])
         joints = model.actuator_trnid[self.act, 0]
         self.qids, self.vids = model.jnt_qposadr[joints], model.jnt_dofadr[joints]
-        self.poses, self.work = np.empty((len(self.frames), 7)), np.empty(len(self.act))
+        self.work = np.empty(len(self.act))
         self.steps = max(1, round(DT / model.opt.timestep))
         self.reset()
 
     def reset(self):
-        self.ik.reset()
+        self.ik.network.reset()
         self.d.ctrl[:] = self.d.qpos[self.m.jnt_qposadr[self.m.actuator_trnid[:, 0]]]
         self.goal = self.d.ctrl[self.act].copy()
 
@@ -78,14 +79,8 @@ class RulerServo:
     def measure(self, xyz_mm, viewer=None, pending=()):
         start = self.d.site_xpos[self.site].copy()
         delta = self.d.site_xmat[self.site].reshape(3, 3) @ (np.asarray(xyz_mm) / 1000)
-        self.poses[:, :3] = self.d.xpos[self.frames]
-        self.poses[:, 3:] = self.d.xquat[self.frames]
-        self.poses[self.row, :3] += delta
-        self.ik.poses[:] = self.poses
-        self.goal[:] = self.ik.solve(self.d.qpos[self.yaw])[self.nn]
-        if not np.isfinite(self.goal).all():
-            raise RuntimeError("ONNX 输出非有限关节目标")
-        np.clip(self.goal, *self.m.actuator_ctrlrange[self.act].T, out=self.goal)
+        wrist_position = self.d.xpos[self.right] + delta
+        wrist_rotation = self.d.xquat[self.right].copy()
         if viewer is not None:
             viewer.clear_lines()
             viewer.add_line(start, start + delta, (0.95, 0.85, 0.2), width=0.001)
@@ -93,6 +88,14 @@ class RulerServo:
             if pending or (viewer is not None and not viewer.is_running()):
                 self.goal[:] = self.d.qpos[self.qids]
                 return False
+            self.goal[:] = self.ik.solve(
+                left_pos=self.d.xpos[self.left],
+                left_quat=self.d.xquat[self.left],
+                right_pos=wrist_position,
+                right_quat=wrist_rotation,
+                body_yaw=self.d.qpos[self.yaw],
+            )[self.nn]
+            np.clip(self.goal, *self.m.actuator_ctrlrange[self.act].T, out=self.goal)
             self.advance(viewer)
             if (
                 i > 30

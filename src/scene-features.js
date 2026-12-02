@@ -1,3 +1,5 @@
+import Connect from '@icon-park/svg/es/icons/Connect';
+import './sim2real/style.css';
 import Magic from '@icon-park/svg/es/icons/Magic';
 import Setting from '@icon-park/svg/es/icons/Setting';
 import Experiment from '@icon-park/svg/es/icons/Experiment';
@@ -8,7 +10,7 @@ import Lightning from '@icon-park/svg/es/icons/Lightning';
 import Caution from '@icon-park/svg/es/icons/Caution';
 import mujoco from './mujoco.svg?raw';
 
-const glyphs = { studio: Magic, particles: Cube, position: Setting, torque: Lightning, notebook: Experiment, teleop: GameHandle, caution: Caution, close: Close };
+const glyphs = { sim2real: Connect, studio: Magic, particles: Cube, position: Setting, torque: Lightning, notebook: Experiment, teleop: GameHandle, caution: Caution, close: Close };
 let iconId = 0;
 function filledIcon(name, size, badge) {
   const id = `feature-icon-${++iconId}`;
@@ -35,6 +37,7 @@ export function sceneFeatures(entry) {
     ] : []),
     { kind: 'teleop', label: '遥操', description: teleop ? '可以通过键鼠、头显、手机或手势，对例程中的机器人进行遥操控制，直观体验末端运动与物体交互。' : '当前例程不支持遥操控制。', supported: teleop },
     ...(studio ? [{ kind: 'studio', label: 'Studio', description: entry.automation ? '使用自然语言指令，让 RoboAPI 在仿真中执行任务。' : entry.videoImitation ? '从视频提取三维姿态并生成机器人动作。' : '通过自然语言与 AI 协作，编写 Python、生成动作并在仿真中验证。', supported: true }] : []),
+    ...(entry.sim2real ? [{ kind: 'sim2real', label: '真机控制', description: '连接局域网机器人，运行当前 Notebook。', supported: true }] : []),
     { kind: 'notebook', label: 'Notebook', description: entry.notebook ? '提供基于 Pyodide 的内建 Notebook，通过显式 Python 代码运行例程逻辑。可以直接编辑和运行代码，观察机器人或计算结果的变化。' : '当前例程不支持 Notebook。', supported: !!entry.notebook },
   ];
   return studio ? features.filter((item) => item.supported) : features;

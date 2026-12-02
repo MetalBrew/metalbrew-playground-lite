@@ -99,6 +99,7 @@ export const notebook = {
     if (!Array.isArray(xy) || xy.length !== 2 || !xy.every(Number.isFinite)) throw new Error('几何查询需要二维坐标');
     return { height: height(...xy, runtime.engraving.surface), normal: normal(...xy, runtime.engraving.surface).toArray() };
   },
+  reset: resetAfter,
   cutting(runtime, enabled) { runtime.engraving.running = !!enabled; },
 };
 export function checkpoint(runtime) { return { stock: Array.from(runtime.engraving.stock), surface: runtime.engraving.surface }; }

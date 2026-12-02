@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from ._browser import BrowserBackend
-from ._compensation import Cadence, Compensation
+from ._compensation import Compensation
 from .eef import EEF_SPECS, EndEffector
 
 DEFAULT_MODE = "qd"
@@ -15,7 +15,17 @@ TRANSITION_TIME = 5.0
 
 class RobotState:
     def __init__(
-        self, runtime, backend, *, dt, mode, position_control, gains, comp, source
+        self,
+        runtime,
+        backend,
+        *,
+        dt,
+        mode,
+        position_control,
+        gains,
+        comp,
+        source,
+        use_command_gains,
     ):
         self._runtime = runtime
         self._backend = backend
@@ -48,12 +58,15 @@ class RobotState:
         self.position_control = position_control
         self._lower = np.asarray(backend.metadata["lower"])
         self._upper = np.asarray(backend.metadata["upper"])
-        self._position_gains = np.asarray(backend.metadata.get("position_gains", [])).T
+        self._default_gains = np.asarray(
+            [self.robot.JOINT_KPKD[name] for name in self.names]
+        ).T
         self._position_command = np.empty_like(self.command)
         self.feedback: tuple[np.ndarray, np.ndarray, np.ndarray | None] | None = None
         self._source = source
+        self._use_command_gains = use_command_gains
         self.online = frozenset()
-        self.simulation = True
+        self.simulation = backend.environment == "sim"
         self.transitioning = False
         self.transition_target = None
         self.gain = 0.0
@@ -107,11 +120,12 @@ class Runtime:
         idle_motion=None,
         *,
         robot=None,
-        backend="sim",
+        backend=None,
         state_machine=True,
     ):
-        if backend != "sim":
-            raise ValueError("Lite only provides the simulation backend")
+        if backend not in (None, "sim", "real"):
+            raise ValueError("Choose the sim or real backend")
+        self._environment = backend
         if idle_motion is not None:
             raise ValueError("Custom OS idle motion is unavailable in Lite")
         self.application = application
@@ -125,6 +139,7 @@ class Runtime:
         self._shutdown = False
         self._ik_targets = [None, None]
         self._ik_height = None
+        self._ik_policy = None
         self._ik_busy = False
         self._eef = None
         self.eef_specs = EEF_SPECS
@@ -134,12 +149,33 @@ class Runtime:
     def _connect(self):
         if self._backend is None:
             self._backend = BrowserBackend(self._robot_name)
+            if (
+                self._environment is not None
+                and self._environment != self._backend.environment
+            ):
+                raise ValueError(
+                    "SDK backend does not match the active Notebook environment"
+                )
         self._backend.check()
         return self._backend
 
     def robot(self, name=None):
         backend = self._connect()
         metadata = backend.metadata
+        if backend.environment == "real":
+            info = backend.device_info()
+            if name is not None and name not in (info["robot"], info["model"]):
+                raise ValueError("Robot model does not match the current service")
+            return SimpleNamespace(
+                NAME=info["robot"],
+                JOINT_KPKD=dict(zip(info["joints"], info["gains"], strict=True)),
+                JOINT_TARGET=dict(
+                    zip(metadata["joints"], metadata["joint_targets"], strict=True)
+                ),
+                BUSES=info["buses"],
+                ROBOT_CONFIG=info["robot_config"],
+                LIFT_BUS=info["lift_bus"],
+            )
         if (
             name is not None
             and name != metadata["robot"]
@@ -169,8 +205,11 @@ class Runtime:
             raise RuntimeError("Cannot prepare during a control session")
         if args is not None:
             options = vars(args) | options
-        if options.pop("backend", "sim") != "sim":
-            raise ValueError("Lite only provides the simulation backend")
+        backend = self._connect()
+        if options.pop("backend", backend.environment) != backend.environment:
+            raise ValueError(
+                "SDK backend does not match the active Notebook environment"
+            )
         if isinstance(robot, str):
             self.robot(robot)
         elif robot is not None and robot.NAME != self.robot().NAME:
@@ -181,29 +220,30 @@ class Runtime:
         name = options.pop("robot", None)
         if name is not None:
             self.robot(name)
-        mode = options.pop("mode", self.settings.default_mode)
+        supports_mit = "mit" in backend.capabilities
+        mode = options.pop(
+            "mode", self.settings.default_mode if supports_mit else "none"
+        )
         if not options.pop("comp", True):
             mode = "none"
-        if mode not in ("q", "qd", "none", "cadence"):
+        if mode not in ("q", "qd", "none"):
             raise ValueError(f"Unknown compensation mode: {mode}")
-        position_control = options.pop("position_control", True)
+        position_control = (
+            options.pop("position_control", True) and backend.environment == "sim"
+        )
         hz = options.pop("control_hz", self.settings.control_hz)
         if not 10 <= hz <= 1000:
             raise ValueError("Control frequency must be within [10, 1000] Hz")
         source = options.pop("compensation_source", "command")
         if source not in ("command", "feedback"):
             raise ValueError(f"Unknown compensation source: {source}")
+        use_command_gains = options.pop("use_command_gains", False) or gains is not None
         if options or torque_actuator is not None:
             raise ValueError("Unsupported Lite runtime configuration")
-        backend = self._connect()
-        if "mit" not in backend.capabilities and (
-            not position_control or mode != "none"
-        ):
+        if not supports_mit and (not position_control or mode != "none"):
             raise ValueError(
                 "This environment only supports constraint position control with mode='none'"
             )
-        if mode == "cadence" and "cadence" not in backend.capabilities:
-            raise ValueError("Cadence requires a full supported dynamics model")
         defaults = self.robot().JOINT_KPKD
         control = RobotState(
             self,
@@ -212,8 +252,9 @@ class Runtime:
             mode=mode,
             position_control=position_control,
             gains=defaults if gains is None else defaults | gains,
-            comp=self.comp(cadence=mode == "cadence"),
+            comp=self.comp(),
             source=source,
+            use_command_gains=use_command_gains,
         )
         self._control = control
         return control
@@ -238,7 +279,7 @@ class Runtime:
             raise ValueError("Use the Playground model for custom simulation filters")
         if before_enable is not None:
             before_enable()
-        backend.start(control.dt, control.position_control)
+        await backend.start(control.dt, control.position_control, self._eef is not None)
         self._active = True
         self._observe, self._enabled = observe, running
         try:
@@ -251,8 +292,6 @@ class Runtime:
             control.applied[3:] = 0
             control.online = frozenset(control.names)
             control.comp.reset()
-            if isinstance(control.comp, Cadence):
-                control.comp.set_period(control.dt)
             control.phase = "idle"
             control.gain = float(not self.state_machine_enabled)
             if self._eef is not None:
@@ -331,7 +370,7 @@ class Runtime:
                     if ramp
                     else control.command
                 )
-                await self._write(control, command)
+                self._write(control, command)
                 if not control._backend.running:
                     break
                 await control._backend.cycle()
@@ -355,36 +394,30 @@ class Runtime:
         while control._backend.running and not self.stopped():
             elapsed = control._read() - started
             blend = self._blend(elapsed / TRANSITION_TIME)
-            await self._write(control, origin + blend * (target - origin))
+            self._write(control, origin + blend * (target - origin))
             if blend >= 1 or not control._backend.running:
                 break
             await control._backend.cycle()
 
-    async def _write(self, control, command):
+    def _write(self, control, command):
         if not np.isfinite(command).all() or (command[:2] < 0).any():
             raise ValueError("MIT targets must be finite and gains nonnegative")
-        if control.position_control:
+        real = not control.simulation
+        if control.position_control or real:
             np.copyto(control._position_command, command)
             command = control._position_command
             np.clip(command[2], control._lower, control._upper, out=command[2])
             command[3].fill(0.0)
+        if real and not control._use_command_gains:
+            command[:2] = control._default_gains
         if control.mode is None:
             torque = command[4]
         else:
             compensation = control.comp
             desired = command if control._source == "command" else None
-            if control.mode == "cadence":
-                torque = await compensation.tau(
-                    mode="cadence",
-                    command=desired,
-                    gains=control._position_gains
-                    if control.position_control
-                    else command[:2],
-                )
-            else:
-                torque = compensation.tau(
-                    mode=control.mode, command=desired, out=compensation.control_torque
-                )
+            torque = compensation.tau(
+                mode=control.mode, command=desired, out=compensation.control_torque
+            )
         if not control._backend.running:
             return
         if self._eef is not None:
@@ -403,6 +436,12 @@ class Runtime:
     ):
         if not joints or not math.isfinite(duration) or duration <= 0:
             raise ValueError("Supply joint targets and a finite positive duration")
+        if self._connect().environment == "real" and (
+            np.any(dq) or (tau is not None and np.any(tau))
+        ):
+            raise ValueError(
+                "Explicit nonzero velocity and feedforward are simulation only"
+            )
         if tau is not None and mode not in (None, "none"):
             raise ValueError("Explicit feedforward requires compensation to be off")
         defaults = np.array([self.robot().JOINT_KPKD[name] for name in joints]).T
@@ -461,17 +500,17 @@ class Runtime:
         self._ik_busy = True
         try:
             result = await self._connect().wrist_ik(
-                targets, self._ik_targets, lift_height, self._ik_height
+                targets, self._ik_targets, lift_height, self._ik_height, self._ik_policy
             )
             self._ik_height = result["lift"]
             self._ik_targets = result["targets"]
+            self._ik_policy = result.get("policy")
             return result["angles"]
         finally:
             self._ik_busy = False
 
-    def comp(self, *, cadence=False):
-        backend = self._connect()
-        return Cadence(backend) if cadence else Compensation(backend)
+    def comp(self):
+        return Compensation(self._connect())
 
     def end_effector(self, spec, robot):
         if self._active:

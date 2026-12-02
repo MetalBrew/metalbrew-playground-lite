@@ -93,7 +93,11 @@ function resourceManifest() {
 }
 
 export default defineConfig(({ command, mode }) => ({
-  optimizeDeps: { include: ['onnxruntime-web/wasm', 'onnxruntime-web/webgpu'] },
+  optimizeDeps: { include: [
+    'onnxruntime-web/wasm', 'onnxruntime-web/webgpu',
+    '@jupyter-widgets/base', '@jupyter-widgets/base-manager', '@jupyter-widgets/controls',
+    '@jupyter-widgets/output', '@lumino/widgets',
+  ] },
   resolve: { alias: [{ find: /^three$/, replacement: join(root, 'node_modules/three/src/Three.js') }] },
   plugins: [command === 'serve' && apiDevelopment(loadEnv(mode, root, 'PLAYGROUND_DEMO_')), ideasDevelopment(root), resourceManifest(), {
     name: 'xr-demo-tools',

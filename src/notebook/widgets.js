@@ -1,61 +1,180 @@
-const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function tree(widget) {
-  const { id, kind, description, value, disabled } = widget;
-  const attrs = `data-widget="${escape(id)}" ${disabled ? 'disabled' : ''}`;
-  let content;
-  if (kind === 'VBox' || kind === 'HBox') content = widget.children.map(tree).join('');
-  else if (kind === 'Button') content = `<button type="button" ${attrs}>${escape(description || value || '执行')}</button>`;
-  else if (kind === 'Dropdown') content = `<label>${escape(description)}<select ${attrs}>${widget.options.map((option) => `<option ${option === value ? 'selected' : ''}>${escape(option)}</option>`).join('')}</select></label>`;
-  else if (kind === 'Checkbox') content = `<label class="widget-checkbox"><span>${escape(description)}</span><input type="checkbox" role="switch" ${attrs} ${value ? 'checked' : ''}></label>`;
-  else if (kind === 'Text') content = `<label>${escape(description)}<input type="text" value="${escape(value)}" ${attrs}></label>`;
-  else if (kind.endsWith('Slider')) content = `<label>${escape(description)} <output>${escape(value)}</output><input type="range" min="${widget.min}" max="${widget.max}" step="${widget.step}" value="${value}" ${attrs}></label>`;
-  else content = `<${kind === 'Output' ? 'pre' : 'span'}>${escape(description)}${escape(value)}</${kind === 'Output' ? 'pre' : 'span'}>`;
-  return `<div class="python-widget widget-${kind}" data-widget-root="${escape(id)}">${content}</div>`;
-}
-export function createWidgets({ detail, send, busy }) {
-  function event(event) {
-    const element = event.target.closest('[data-widget]');
-    if (!element || element.disabled) return;
-    if (element.tagName === 'BUTTON' ? event.type !== 'click' : event.type !== 'change') return;
-    if (busy()) return;
-    const owner = element.closest('[data-widget-cell]');
-    const value = element.type === 'checkbox' ? element.checked : element.type === 'range' ? Number(element.value) : element.value;
-    send('widget', { widget: element.dataset.widget, cell: owner.dataset.widgetCell, event: element.tagName === 'BUTTON' ? 'click' : 'change', value });
+import * as base from '@jupyter-widgets/base';
+import * as controls from '@jupyter-widgets/controls';
+import { ManagerBase } from '@jupyter-widgets/base-manager';
+import * as output from '@jupyter-widgets/output';
+import { Widget } from '@lumino/widgets';
+import '@jupyter-widgets/controls/css/widgets.built.css';
+import { notebookOutput, renderBundle, renderTextOutput, widgetViewMime } from './output.js';
+
+class OutputModel extends output.OutputModel {
+  defaults() {
+    return { ...super.defaults(), msg_id: '', outputs: [] };
   }
-  detail.addEventListener('click', event); detail.addEventListener('change', event);
-  return {
-    update(bundle, cell) {
-      if (bundle.clear_widgets) { detail.querySelectorAll('[data-widget-cell]').forEach((el) => el.remove()); return; }
-      if (bundle.remove_cell_widgets) { detail.querySelectorAll('[data-widget-cell]').forEach((el) => { if (el.dataset.widgetCell === bundle.remove_cell_widgets) el.remove(); }); return; }
-      const widget = bundle.widget || bundle.update_widget;
-      if (!widget) return;
-      const existing = [...detail.querySelectorAll('[data-widget-root]')].find((el) => el.dataset.widgetRoot === widget.id);
-      if (existing) { existing.outerHTML = tree(widget); return; }
-      if (!bundle.widget) return;
-      const output = detail.querySelector(`[data-cell="${cell}"] .cell-output`);
-      if (!output) return;
-      output.hidden = false;
-      const wrapper = document.createElement('div'); wrapper.dataset.widgetCell = cell; wrapper.innerHTML = tree(widget); output.append(wrapper);
-    },
-    dispose() { detail.removeEventListener('click', event); detail.removeEventListener('change', event); },
-  };
-}
-export function renderBundle(data) {
-  const wrapper = document.createElement('div'); wrapper.className = 'notebook-rich-output';
-  const image = data['image/png'] || data['image/jpeg'];
-  if (image) {
-    const img = document.createElement('img'); img.alt = 'Python 输出图像'; img.src = `data:${data['image/png'] ? 'image/png' : 'image/jpeg'};base64,${image}`; wrapper.append(img);
-  } else if (data['text/html']) {
-    const source = new DOMParser().parseFromString(data['text/html'], 'text/html');
-    const allowed = new Set(['TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH', 'CAPTION', 'P', 'SPAN', 'STRONG', 'EM', 'CODE', 'PRE', 'BR']);
-    function copy(node, target) {
-      if (node.nodeType === Node.TEXT_NODE) { target.append(document.createTextNode(node.textContent)); return; }
-      if (node.nodeType !== Node.ELEMENT_NODE || ['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT'].includes(node.tagName)) return;
-      const next = allowed.has(node.tagName) ? document.createElement(node.tagName.toLowerCase()) : target;
-      if (next !== target) target.append(next);
-      node.childNodes.forEach((child) => copy(child, next));
+  capture(message) {
+    if (message.kind === 'clear_output') {
+      this.clearOnOutput = message.content.wait;
+      if (!this.clearOnOutput) this.set('outputs', []);
+      return true;
     }
-    source.body.childNodes.forEach((node) => copy(node, wrapper));
-  } else { const text = document.createElement('pre'); text.textContent = data['text/plain'] ?? ''; wrapper.append(text); }
-  return wrapper;
+    const item = notebookOutput(message);
+    if (!item) return false;
+    const previous = this.clearOnOutput ? [] : this.get('outputs');
+    this.clearOnOutput = false;
+    const id = message.content.transient?.display_id;
+    if (id) item.transient = { display_id: id };
+    let next;
+    if (message.kind === 'update_display_data') next = previous.map((entry) => id && entry.transient?.display_id === id ? item : entry);
+    else {
+      const last = previous.at(-1);
+      next = item.output_type === 'stream' && last?.output_type === 'stream' && last.name === item.name
+        ? [...previous.slice(0, -1), { ...item, text: (last.text + item.text).slice(-24000) }]
+        : [...previous.slice(-99), item];
+    }
+    this.set('outputs', next);
+    return true;
+  }
 }
+
+class OutputView extends output.OutputView {
+  render() {
+    this.el.classList.add('jupyter-widgets', 'widget-output');
+    this.listenTo(this.model, 'change:outputs', this.update);
+    this.update();
+  }
+  update() {
+    const manager = this.model.widget_manager;
+    manager.release(this.el);
+    this.el.replaceChildren(...this.model.get('outputs').map((item) => {
+      if (!item.data) return renderTextOutput(item);
+      const widget = item.data[widgetViewMime];
+      return widget ? manager.render(widget, item.data) : renderBundle(item.data);
+    }));
+  }
+  remove() {
+    this.model.widget_manager.release(this.el);
+    return super.remove();
+  }
+}
+
+const modules = {
+  '@jupyter-widgets/base': base,
+  '@jupyter-widgets/controls': controls,
+  '@jupyter-widgets/output': { OutputModel, OutputView },
+};
+
+function fromBase64(value) {
+  return Uint8Array.from(atob(value), (char) => char.charCodeAt(0)).buffer;
+}
+
+function toBase64(value) {
+  const bytes = ArrayBuffer.isView(value) ? new Uint8Array(value.buffer, value.byteOffset, value.byteLength) : new Uint8Array(value);
+  let raw = '';
+  for (let i = 0; i < bytes.length; i += 8192) raw += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(raw);
+}
+
+class NotebookWidgets extends ManagerBase {
+  constructor(send) {
+    super();
+    this.send = send;
+    this.comms = new Map();
+    this.pending = new Map();
+    this.views = new Map();
+    this.sequence = 0;
+  }
+  async loadClass(name, module) {
+    const constructor = modules[module]?.[name];
+    if (typeof constructor !== 'function') throw new Error(`不支持的 Notebook 控件 ${module}/${name}`);
+    return constructor;
+  }
+  _get_comm_info() {
+    return Promise.resolve(Object.fromEntries([...this.comms].map(([id, comm]) => [id, { target_name: comm.target_name }])));
+  }
+  async _create_comm(target, id = `playground-widget-${++this.sequence}`, data, metadata, buffers) {
+    const comm = this.makeComm(target, id, null);
+    if (data !== undefined) comm.open(data, undefined, metadata, buffers);
+    return comm;
+  }
+  makeComm(target, id, cell) {
+    const post = (kind, data = {}, callbacks, metadata = {}, buffers = []) => {
+      const request = `widget-request-${++this.sequence}`;
+      if (!this.comms.has(id)) return request;
+      if (callbacks?.iopub?.status) this.pending.set(request, callbacks.iopub.status);
+      this.send('comm', { cell, request, message: { kind, content: { comm_id: id, target_name: target, data }, metadata, buffers: buffers.map(toBase64) } });
+      return request;
+    };
+    const comm = {
+      comm_id: id, target_name: target, captures: '',
+      open: (...args) => post('comm_open', ...args),
+      send: (...args) => post('comm_msg', ...args),
+      close: (...args) => post('comm_close', ...args),
+      on_msg(callback) { this.message = callback; },
+      on_close(callback) { this.closed = callback; },
+    };
+    this.comms.set(id, comm);
+    return comm;
+  }
+  acknowledge(request) {
+    const callback = this.pending.get(request);
+    this.pending.delete(request);
+    callback?.({ content: { execution_state: 'idle' } });
+  }
+  async receive({ kind, cell, content, metadata, buffers, parent }) {
+    const id = content.comm_id;
+    const message = { content, metadata, buffers: buffers.map(fromBase64), parent_header: { msg_id: parent } };
+    if (kind === 'comm_open' && content.target_name === this.comm_target_name) {
+      const comm = this.makeComm(content.target_name, id, cell);
+      await this.handle_comm_open(comm, message);
+      comm.captures = content.data.state.msg_id || '';
+    } else if (kind === 'comm_msg') {
+      const comm = this.comms.get(id);
+      const captures = content.data?.state?.msg_id;
+      if (comm && typeof captures === 'string') comm.captures = captures;
+      await comm?.message?.(message);
+    } else if (kind === 'comm_close') {
+      const comm = this.comms.get(id);
+      this.comms.delete(id);
+      comm?.closed?.(message);
+    }
+  }
+  async capture(message) {
+    if (!message.parent) return false;
+    const comm = [...this.comms.values()].reverse().find((item) => item.captures === message.parent);
+    if (!comm) return false;
+    const model = await this.get_model(comm.comm_id);
+    return model instanceof OutputModel && model.capture(message);
+  }
+  render({ model_id: id }, fallback) {
+    const node = document.createElement('div');
+    node.className = 'notebook-widget';
+    const entry = {};
+    this.views.set(node, entry);
+    (async () => {
+      const model = await this.get_model(id);
+      if (!this.views.has(node)) return;
+      const view = await this.create_view(model);
+      if (!this.views.has(node)) view.remove();
+      else { entry.view = view; Widget.attach(view.luminoWidget, node); }
+    })().catch(() => {
+      if (this.views.has(node)) { node.replaceChildren(renderBundle(fallback)); node.title = '无法显示控件'; }
+    });
+    return node;
+  }
+  release(root) {
+    for (const [node, { view }] of this.views) {
+      if (!root || root.contains(node)) {
+        this.views.delete(node);
+        view?.remove();
+      }
+    }
+  }
+  dispose() {
+    this.release();
+    this.comms.clear();
+    this.pending.clear();
+    this.disconnect();
+    this.clear_state().catch(() => {});
+  }
+}
+
+export const createWidgets = (send) => new NotebookWidgets(send);

@@ -112,6 +112,7 @@ a.brand-wordmark{pointer-events:auto}
 .catalog-item.active .feature-position{--feature-color:#ae8c68}
 .catalog-item.active .feature-torque{--feature-color:#7e9ab2}
 .catalog-item.active :is(.feature-teleop,.feature-studio){--feature-color:#a08bb2}
+.catalog-item.active .feature-tag.feature-sim2real{--feature-color:oklch(from #a08bb2 l c 275)}
 .catalog-item.active .feature-icons .icon,.catalog-item.active .feature-icons .icon svg{width:100%;height:100%}
 .catalog-item.active .feature-glyph{display:none}
 .catalog-item.active .feature-disc{display:block}
@@ -197,7 +198,7 @@ kbd.space-key>span{transform:translateY(-7px)}
 .description-text strong{font-weight:var(--weight-heading);color:var(--ink)}
 .description-text pre{margin:12px 0;padding:10px 12px;max-width:100%;overflow-x:auto;white-space:pre;background:var(--surface-inset);border-radius:9px}
 .description-text pre code{padding:0;background:none;overflow-wrap:normal}
-.description-text table{max-width:100%}
+.description-text table{display:block;max-width:100%;overflow-x:auto}
 .description-text :is(th,td){border:1px solid var(--border)}
 .description-text hr{border:0;border-top:1px solid var(--border);margin:20px 0}
 .description-text img{display:block;max-width:100%;height:auto;border-radius:8px;margin:12px 0}
@@ -401,9 +402,8 @@ progress{width:100%;accent-color:#00d5a3;height:6px}
 .xr-pose-preview[data-tracked=true] .xr-pose-state::after{content:'松开保持'}
 .xr-pose-preview[data-enabled=true] .xr-pose-state::after{content:'正在操控';color:var(--success)}
 .xr-relative-hint{margin:16px 3px 0;align-items:center;font-size:13px}
-.xr-session-actions>button{display:flex;flex:1;min-width:0;align-items:center;justify-content:center;gap:7px;border-radius:30px;padding:9px 6px;font-size:14px;line-height:1.4;white-space:nowrap}
-.xr-reference{background:var(--card-hover)}
-.xr-stop{background:#ff5c63}
+.xr-session-actions>button{flex:1;min-width:0}
+.xr-reference{display:flex;align-items:center;justify-content:center;gap:7px;border-radius:30px;padding:9px 6px;font-size:var(--text-body);line-height:1.4;white-space:nowrap;background:var(--card-hover)}
 .right-panels .phone-pairing>p{font-size:var(--text-body);line-height:1.55}
 .phone-qr{display:grid;place-items:center;width:min(100%,174px);aspect-ratio:1;margin:20px auto 14px;background:#fff;color:#555;border-radius:10px;overflow:hidden}
 .phone-qr img{display:block;width:100%;height:100%;image-rendering:pixelated}
@@ -426,8 +426,7 @@ progress{width:100%;accent-color:#00d5a3;height:6px}
 .teleop-grip-controls strong{display:flex;flex-direction:column;font-weight:var(--weight-control)}
 .phone-side{margin:14px 0 20px;padding:6px;border-radius:18px}
 .phone-side button{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:var(--text-body);line-height:1.2;padding:10px 6px;border-radius:13px}
-.phone-end{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;margin:0 auto 2px;padding:8px 15px;font-size:var(--text-body);line-height:1.4}
-.xr-stop:hover:not(:disabled){background:#ff7278}
+.phone-session .session-end{display:flex;margin:0 auto 2px}
 .preparing .grip-controls,.preparing .side-switch,.preparing .handle-mode,.preparing .thumb-control{pointer-events:none;opacity:.5}
 @keyframes panel-enter{from{opacity:0;transform:translateY(12px)}
 to{opacity:1;transform:none}
@@ -509,7 +508,7 @@ to{opacity:1;transform:none}
 .right-panels{scroll-padding-block:8px}
 #interaction h1[tabindex="-1"]:focus-visible{outline-offset:2px}
 @media(pointer:coarse){
-  .back-button,.pill-button,.phone-end{min-height:44px}
+  .back-button,.pill-button,.session-end{min-height:44px}
   .gesture-phone-header [data-gesture-phone-close]{min-width:44px;min-height:44px}
   .theme-toggle{min-width:44px;min-height:44px}
 }
@@ -519,7 +518,7 @@ to{opacity:1;transform:none}
 :is(.description-text,.notebook-markdown) a{color:var(--link);text-underline-offset:3px}
 :is(.description-text,.notebook-markdown) code{font-family:"JetBrains Mono Variable",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.9em;background:var(--surface-low);padding:1px 4px;border-radius:4px}
 :is(.description-text,.notebook-markdown) blockquote{margin:12px 0;padding:4px 12px;border-inline-start:2px solid var(--focus);background:var(--surface-low);color:var(--text)}
-:is(.description-text,.notebook-markdown) table{display:block;overflow-x:auto;border-collapse:collapse;font-size:.92em;margin:12px 0}
+:is(.description-text,.notebook-markdown) table{border-collapse:collapse;font-size:.92em;margin:12px 0}
 :is(.description-text,.notebook-markdown) :is(th,td){padding:7px 8px;text-align:start}
 
 .scene-status-card{background:var(--card);border-radius:var(--radius-card);padding:12px 13px;margin:18px 0 0;font-size:var(--text-compact);font-variant-numeric:tabular-nums}

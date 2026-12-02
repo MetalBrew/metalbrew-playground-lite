@@ -15,6 +15,18 @@ def position_scene():
     )
 
 
+def real_read_scene():
+    environment = mujoco.MjSpec()
+    add_worktable(environment, "light_gray")
+    return BasicOperationScene(
+        grippers=True,
+        environment=environment,
+        object_names=[],
+        keep_cameras=True,
+        head_camera_pitch=34,
+    )
+
+
 def visual_servo_scene(*, ruler=False):
     environment = mujoco.MjSpec.from_string("""<mujoco><worldbody>
       <body name="cube" pos=".57 -.15 .762"><freejoint/><geom name="red_cube" type="box" size=".015 .015 .02" mass=".05" rgba=".9 .1 .1 1" contype="256" conaffinity="511" condim="4" friction="2 .01 .001" solref=".006 1"/></body>

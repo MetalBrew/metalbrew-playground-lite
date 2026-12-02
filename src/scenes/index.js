@@ -33,7 +33,8 @@ export const catalog = [
     { id: 'B11_cartesian_admittance', title: '笛卡尔导纳', summary: '把末端受力转换为可测量的运动。', preview: 'shared_dual_arm', notebook: notebookEnvironment },
   ] },
   { letter: 'C', title: 'Sim2Real', summary: '在仿真中用相机和公共 SDK 编写可迁移到真机的任务。', items: [
-    { id: 'C01_infi_tangram', title: '无限五形拼板', summary: '用头部双目识别拼板和凹槽，循环取出并归位。', galleryCamera: 'worktable', preview: 'C01_infi_tangram', teleop: false, notebook: applicationEnvironment('C01_infi_tangram', ['numpy', 'pillow', 'opencv-python']) },
+    { id: 'C01_real_read', title: '真机读取', summary: '读取机器人反馈、末端状态及相机画面。', galleryCamera: 'worktable', preview: 'C01_real_read', teleop: false, sim2real: true, notebook: { ...applicationEnvironment('C01_real_read', ['numpy', 'pillow']), poseIK: false } },
+    { id: 'C02_infi_tangram', title: '无限五形拼板', summary: '用头部双目识别拼板和凹槽，循环取出并归位。', galleryCamera: 'worktable', preview: 'C02_infi_tangram', teleop: false, sim2real: true, notebook: { ...applicationEnvironment('C02_infi_tangram', ['numpy', 'pillow', 'opencv-python']), poseIK: false } },
   ] },
   { letter: 'D', title: '创意工坊', summary: '用代码、自然语言或视频给机器人设计动作。', items: [
     { id: 'D01_motion_generation', title: '动作生成', summary: '用自然语言或 Python 编写动作，在仿真里播放和验证。', highlight: 5, galleryCamera: 'articulated', teleop: false, preview: 'D01_motion_generation', studio: { ...applicationEnvironment('D01_motion_generation', ['numpy']), poseIK: false } },
@@ -60,6 +61,7 @@ const pages = import.meta.glob('./*/index.js');
 const entries = catalog.flatMap(({ items }) => items);
 export const highlightedScenes = entries.filter(({ highlight }) => highlight).sort((a, b) => a.highlight - b.highlight);
 export const galleryModel = (entry) => entry.preview || entry.endEffectors?.gripper || entry.id;
-export const sceneEntry = (name) => entries.find((item) => item.id === name);
+export const sceneAlias = (name) => name === 'C01_infi_tangram' ? 'C02_infi_tangram' : name;
+export const sceneEntry = (name) => entries.find((item) => item.id === sceneAlias(name));
 export const sceneCategory = (name) => catalog.findIndex((group) => group.items.some((item) => item.id === name));
 export const loadScene = (name) => pages[`./${name}/index.js`]();

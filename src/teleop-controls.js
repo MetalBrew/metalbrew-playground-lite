@@ -1,5 +1,7 @@
 import { icon } from './runtime.js';
 
+export const sessionEndButton = (label, attributes = '') => `<button type="button" class="session-end danger-action" ${attributes}>${icon('stop', 16)}<span>${label}</span></button>`;
+
 export function handSidePicker({ action, compact = false, shortcut = '' } = {}) {
   const label = shortcut ? '选择控制的手，快捷键 W' : '选择控制的手';
   const sides = [0, 1].map((side) => `<button type="button" data-hand-side="${side}"${action ? ` data-action="${action}-${side}"` : ''}>${icon('palm', compact ? 21 : 27)}<span>${side ? '右手' : '左手'}</span></button>`).join('');

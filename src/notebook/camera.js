@@ -59,7 +59,7 @@ export function createCameraCapture(stage) {
   }
 
   capture.jpeg = async (poses) => {
-    const blob = run(() => {
+    const { profile, w, h, frames } = run(() => {
       const { renderer, scene } = stage;
       const profile = poses[0].profile;
       const { width: w, height: h, near: n, far: f } = profile ?? { width, height, near, far };
@@ -72,35 +72,37 @@ export function createCameraCapture(stage) {
         sensor.begin(performance.now() / 1000);
         output = sensorTarget;
       }
-      canvas ??= document.createElement('canvas');
-      canvas.width = w * poses.length; canvas.height = h;
-      const context = canvas.getContext('2d', { alpha: false });
-      const eye = context.createImageData(w, h);
-      const raw = new Uint8Array(eye.data.buffer);
-      const rowSize = w * 4;
-      let luminance = 0, samples = 0;
-      for (const [i, pose] of poses.entries()) {
+      const frames = poses.map((pose, i) => {
         project(pose, w, h, n, f);
         renderer.setRenderTarget(profile ? opticalTarget : output);
         renderer.render(scene, camera);
         if (profile) sensor.render(renderer, opticalTarget, sensorTarget, pose.profile, i);
-        renderer.readRenderTargetPixels(output, 0, 0, w, h, raw);
-        for (let y = 0; y < Math.floor(h / 2); y++) {
-          const top = y * rowSize, bottom = (h - 1 - y) * rowSize;
-          const row = raw.slice(top, top + rowSize);
-          raw.copyWithin(top, bottom, bottom + rowSize);
-          raw.set(row, bottom);
-        }
-        if (profile) for (let y = h * .25; y < h * .75; y += 32) for (let x = w * .2; x < w * .8; x += 32) {
-          const index = (Math.floor(y) * w + Math.floor(x)) * 4;
-          luminance += .2126 * raw[index] + .7152 * raw[index + 1] + .0722 * raw[index + 2]; samples++;
-        }
-        context.putImageData(eye, i * w, 0);
-      }
-      if (profile && samples) sensor.meter(luminance / (255 * samples));
-      return new Promise((resolve, reject) => canvas.toBlob((image) => image ? resolve(image) : reject(new Error('无法编码虚拟相机 JPEG')), 'image/jpeg', .91));
+        const pixels = new Uint8Array(w * h * 4);
+        return renderer.readRenderTargetPixelsAsync(output, 0, 0, w, h, pixels).then(() => pixels);
+      });
+      return { profile, w, h, frames };
     });
-    return new Uint8Array(await (await blob).arrayBuffer());
+    const images = await Promise.all(frames);
+    canvas ??= document.createElement('canvas');
+    if (canvas.width !== w * poses.length) canvas.width = w * poses.length;
+    if (canvas.height !== h) canvas.height = h;
+    const context = canvas.getContext('2d', { alpha: false });
+    const eye = context.createImageData(w, h), rowSize = w * 4;
+    let luminance = 0, samples = 0;
+    for (const [i, raw] of images.entries()) {
+      for (let y = 0; y < h; y++) {
+        const start = (h - 1 - y) * rowSize;
+        eye.data.set(raw.subarray(start, start + rowSize), y * rowSize);
+      }
+      if (profile) for (let y = h * .25; y < h * .75; y += 32) for (let x = w * .2; x < w * .8; x += 32) {
+        const index = (Math.floor(y) * w + Math.floor(x)) * 4;
+        luminance += .2126 * raw[index] + .7152 * raw[index + 1] + .0722 * raw[index + 2]; samples++;
+      }
+      context.putImageData(eye, i * w, 0);
+    }
+    if (profile && samples) sensor.meter(luminance / (255 * samples));
+    const image = await new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('无法编码虚拟相机 JPEG')), 'image/jpeg', .91));
+    return new Uint8Array(await image.arrayBuffer());
   };
   capture.dispose = () => { target.dispose(); depthMaterial.dispose(); opticalTarget?.depthTexture.dispose(); opticalTarget?.dispose(); sensorTarget?.dispose(); sensor?.dispose(); };
   return capture;

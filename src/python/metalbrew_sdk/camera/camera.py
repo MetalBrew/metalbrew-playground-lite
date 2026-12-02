@@ -30,7 +30,7 @@ def decode_jpeg(data: bytes):
 class Cameras:
     def __init__(self, *names, address=None, timeout=3.0):
         if address is not None:
-            raise ValueError("Lite cameras use the current simulator")
+            raise ValueError("Lite cameras use the active Notebook environment")
         self._backend = BrowserBackend()
         self.names = frozenset(names or _CAMERA_NAMES)
         available = {
@@ -44,7 +44,11 @@ class Cameras:
             for name, candidates in _CAMERA_NAMES.items()
             if name in self.names
         }
-        if self.names != self._cameras.keys() or any(
+        if self._backend.environment == "real":
+            available_names = self._backend.transport.deviceInfo().to_py()["cameras"]
+            if not self.names.issubset(available_names):
+                raise ValueError("Requested camera is unavailable in this environment")
+        elif self.names != self._cameras.keys() or any(
             len(cameras) != len(_CAMERA_NAMES[name])
             for name, cameras in self._cameras.items()
         ):
@@ -80,9 +84,15 @@ class Cameras:
     async def _record(self):
         while not self._closed:
             for name, cameras in self._cameras.items():
-                packet = await self._backend.camera_jpeg(cameras)
+                if self._backend.environment == "real":
+                    sequence, packet = await self._backend.camera_frame(
+                        name, self._sequence[name]
+                    )
+                    self._sequence[name] = sequence
+                else:
+                    packet = await self._backend.camera_jpeg(cameras)
+                    self._sequence[name] += 1
                 self._frames[name] = packet, perf_counter()
-                self._sequence[name] += 1
                 self._notify()
             await asyncio.sleep(1 / 30)
 

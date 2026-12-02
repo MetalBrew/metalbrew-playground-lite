@@ -614,6 +614,7 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate)
   const bodies = [];
   const skins = [];
   const groups = new Map();
+  const environmentMeshes = new Set();
   scene.traverse((object) => {
     const body = /^body_(\d+)$/.exec(object.name);
     const skin = /^skin_(\d+)$/.exec(object.name);
@@ -623,8 +624,10 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate)
     applyWorktableMaterial(object);
     object.castShadow = true;
     object.receiveShadow = true;
+    const scenery = object.parent?.userData.robot === false;
+    if (scenery) environmentMeshes.add(object);
     if (skin || object.geometry.attributes.position.count > 40000) return;
-    const key = `${object.geometry.uuid}:${object.material.uuid}`;
+    const key = `${object.geometry.uuid}:${object.material.uuid}:${scenery}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(object);
   });
@@ -639,6 +642,7 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate)
     instances.receiveShadow = true;
     instances.frustumCulled = false;
     root.add(instances);
+    if (environmentMeshes.has(meshes[0])) environmentMeshes.add(instances);
     for (const mesh of meshes) mesh.visible = false;
     batches.push({ instances, meshes, hidden: [] });
   }
@@ -698,8 +702,36 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate)
       batch.instances.instanceMatrix.needsUpdate = true;
     }
   }
+  const ghostMaterials = new Map();
+  let ghosted = false;
+  function setEnvironmentGhosted(value) {
+    if (ghosted === value) return;
+    ghosted = value;
+    for (const mesh of environmentMeshes) {
+      let materials = ghostMaterials.get(mesh.material);
+      if (!materials) {
+        const original = mesh.material;
+        const ghost = original.clone();
+        ghost.onBeforeCompile = original.onBeforeCompile;
+        ghost.customProgramCacheKey = original.customProgramCacheKey;
+        ghost.transparent = true;
+        ghost.opacity *= .28;
+        ghost.depthWrite = false;
+        materials = { original, ghost };
+        ghostMaterials.set(original, materials);
+        ghostMaterials.set(ghost, materials);
+      }
+      mesh.material = value ? materials.ghost : materials.original;
+      mesh.castShadow = !value;
+    }
+    invalidate?.();
+  }
   progress('done');
-  return { scene, update, bodies, skins, setBodyVisibility, reset: () => update({ poses: initial }), dispose: () => disposeScene(scene) };
+  return { scene, update, bodies, skins, setBodyVisibility, setEnvironmentGhosted, reset: () => update({ poses: initial }), dispose() {
+    setEnvironmentGhosted(false);
+    for (const [material, { ghost }] of ghostMaterials) if (material === ghost) ghost.dispose();
+    disposeScene(scene);
+  } };
 
 }
 

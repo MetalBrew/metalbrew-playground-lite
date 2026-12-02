@@ -82,7 +82,6 @@ def export(robot, name, prefix, preview):
         "dt": model.opt.timestep,
         "home": data.qpos[qadr].tolist(),
         "robotName": robot.NAME,
-        "cadence": set(names) == set(robot.JOINT_KPKD),
         "position_gains": [position_gains[name] for name in names],
         "joint_targets": [robot.JOINT_TARGET[name] for name in names],
         "joints": names,

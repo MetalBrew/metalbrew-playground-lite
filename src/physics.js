@@ -33,12 +33,12 @@ class Kinematics {
     data.qpos.set(joints);
     for (const j of meta.joints) data.qpos[j] = clamp(data.qpos[j], meta.lower[j], meta.upper[j]);
   }
-  async solve(targets, joints, yaw) {
-    this.needsRefinement = false;
+  async solve(targets, joints, policy, yaw) {
     const { meta } = this;
     this.setJoints(joints);
+    policy.previous ??= meta.network_joints.map((joint) => this.data.qpos[joint]);
     const targetYaw = Number.isFinite(yaw) ? clamp(yaw, meta.lower[meta.yaw_q], meta.upper[meta.yaw_q]) : undefined;
-    const result = await this.locus.solve(targets, this.data.qpos.slice(), targetYaw);
+    const result = await this.locus.solve(targets, this.data.qpos.slice(), policy, targetYaw);
     for (const q of meta.network_joints) result[q] = clamp(result[q], meta.lower[q], meta.upper[q]);
     return result;
   }
@@ -250,7 +250,7 @@ let token = 0;
 let running = false;
 let ikTask;
 let requestedBackend = 'Locus';
-let qp, ik, metadata;
+let qp, ik;
 const matrix = new Matrix4(), inverse = new Matrix4();
 const p = new Vector3(), q = new Quaternion(), unit = new Vector3(1, 1, 1);
 const downloads = new Downloads((file) => self.postMessage({ type: 'download', id: token, ...file }));
@@ -261,10 +261,10 @@ async function initialize(id, solver = 'Locus') {
   solverReady ??= initQP(downloads).then((solver) => { qp = solver; return solver; });
   if (!solver) { await Promise.all([engineReady, solverReady]); return; }
   progress('ik', 'active', id);
-  const sessionTask = solver === 'Locus' ? loadInference(downloads, 'physics/locus.onnx') : Promise.resolve(null);
+  const metadataTask = downloads.load(['physics/locus.json']).then(() => downloads.json('physics/locus.json'));
+  const sessionTask = solver === 'Locus' ? metadataTask.then((meta) => loadInference(downloads, meta.weights)) : Promise.resolve(null);
   const modelTask = (async () => {
     await Promise.all([engineReady, downloads.load(['physics/locus.mjb', 'physics/locus.json'])]);
-    metadata = { locus: downloads.json('physics/locus.json') };
     mj.FS.writeFile('/locus.mjb', downloads.bytes('physics/locus.mjb'));
     const vfs = new mj.MjVFS();
     const model = mj.MjModel.mj_loadModel('/locus.mjb', vfs);
@@ -273,7 +273,7 @@ async function initialize(id, solver = 'Locus') {
     if (!model) throw new Error('MuJoCo 无法载入 Locus 本体模型');
     return model;
   })();
-  const tasks = [solverReady, sessionTask, modelTask];
+  const tasks = [solverReady, sessionTask, modelTask, metadataTask];
   const results = await Promise.allSettled(tasks.map((task) => task.catch((error) => { downloads.cancel(); throw error; })));
   const failed = results.find((result) => result.status === 'rejected');
   if (failed) {
@@ -281,14 +281,7 @@ async function initialize(id, solver = 'Locus') {
     if (results[2].status === 'fulfilled') results[2].value.delete();
     throw failed.reason;
   }
-  const session = results[1].value;
-  const expectedInputs = metadata.locus.weights_inputs;
-  if (session && (session.inputNames.length !== expectedInputs.length || !expectedInputs.every((name) => session.inputNames.includes(name)))) {
-    await session.release();
-    results[2].value.delete();
-    throw new Error('Locus 权重与部署元数据的输入不匹配');
-  }
-  ik = new Kinematics(results[2].value, metadata.locus, session, qp);
+  ik = new Kinematics(results[2].value, results[3].value, results[1].value, qp);
   downloads.release(runtimeResources);
 }
 
@@ -355,6 +348,8 @@ function reset(runtime, objectsOnly = false, initial = false) {
     meta.object_v.forEach((index) => { data.qvel[index] = 0; });
   } else {
     runtime.bodyYaw = null;
+    runtime.locusPolicy = null;
+    runtime.lastLocusStep = -Infinity;
     mj.mj_resetData(model, data);
     Object.entries(meta.initial).forEach(([key, value]) => data[key].set(value.flat()));
     runtime.targets = structuredClone(meta.targets);
@@ -370,6 +365,8 @@ function reset(runtime, objectsOnly = false, initial = false) {
 
 function resetMotion(runtime) {
   runtime.bodyYaw = null;
+  runtime.locusPolicy = null;
+  runtime.lastLocusStep = -Infinity;
   runtime.revision++;
   const { model, data, meta } = runtime;
   data.qpos.set(meta.initial.qpos.slice(0, meta.object_q[0]));
@@ -488,15 +485,20 @@ function solveTargets() {
   if (ikTask || !running || !active || active.paused || !active.dirty) return;
   const current = active, id = token;
   const revision = current.revision, targets = structuredClone(current.targets);
+  const tracking = requestedBackend === 'Locus', yaw = current.bodyYaw;
+  if (tracking && current.data.time + 1e-9 < current.lastLocusStep + .01) return;
+  const policy = tracking ? { ...current.locusPolicy } : null;
+  if (tracking) current.lastLocusStep = current.data.time;
   current.meta.controlled_q.forEach((j, i) => { current.joints[i] = current.data.qpos[j]; });
   current.dirty = false;
   ikTask = Promise.resolve().then(async () => {
-    const result = requestedBackend === 'DAQP' ? ik.solveDaqp(targets, current.joints, !!current.extension.precisionIK, .15) : await ik.solve(targets, current.joints, current.bodyYaw);
+    const result = tracking ? await ik.solve(targets, current.joints, policy, yaw) : ik.solveDaqp(targets, current.joints, !!current.extension.precisionIK, .15);
     if (id === token && running && revision === current.revision) {
-      const refine = ik.needsRefinement && result.some((q, i) => Math.abs(q - current.target[i]) > 1e-5);
+      if (tracking) current.locusPolicy = policy;
+      const refine = (tracking || ik.needsRefinement) && result.some((q, i) => Math.abs(q - current.target[i]) > (tracking ? 1e-4 : 1e-5));
       current.target.set(result); current.dirty ||= refine;
     }
-  }).catch((error) => { if (id === token && running) failPhysics(error); }).finally(() => { ikTask = null; });
+  }).catch((error) => { if (id === token && running && revision === current.revision) failPhysics(error); }).finally(() => { ikTask = null; });
 }
 
 const clock = new PhysicsClock({
@@ -634,7 +636,13 @@ export async function handlePhysicsMessage({ data: message }) {
   }
   else if (message.type === 'reset') { reset(current, message.objectsOnly); clock.stop(); startClock(); }
   else if (message.type === 'reset-motion') { resetMotion(current); clock.stop(); startClock(); }
-  else if (message.type === 'backend') { requestedBackend = message.value; current.revision++; current.dirty = true; }
+  else if (message.type === 'backend' && requestedBackend !== message.value) {
+    requestedBackend = message.value;
+    current.revision++;
+    current.locusPolicy = null;
+    current.lastLocusStep = -Infinity;
+    current.dirty = true;
+  }
   else if (current.extension.message?.(current, message)) { snapshot(current, token, message.type); return; }
   if (!running || current.paused) snapshot(current, token);
 }

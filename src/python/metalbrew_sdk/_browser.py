@@ -16,6 +16,7 @@ class BrowserBackend:
         ):
             raise ValueError("机器人型号与当前场景不一致")
         self._session = None
+        self.environment = str(bridge.environment)
         self.generation = bridge.generation
         self.metadata = bridge.meta.to_py()
         self.capabilities = frozenset(bridge.capabilities.to_py())
@@ -33,8 +34,8 @@ class BrowserBackend:
     def running(self):
         return bool(self.transport.running)
 
-    def start(self, dt, position_control):
-        self._session = self.transport.start(dt, position_control)
+    async def start(self, dt, position_control, grippers=False):
+        self._session = await self.transport.start(dt, position_control, grippers)
 
     def stop(self, *, release=True):
         if self._session is not None:
@@ -71,6 +72,15 @@ class BrowserBackend:
     def device_state(self, side):
         return self.transport.deviceState(side).to_py()
 
+    def device_info(self):
+        if self.environment != "real":
+            raise ValueError("Device services require the real backend")
+        return self.transport.deviceInfo().to_py()
+
+    def device_snapshot(self):
+        value = self.transport.deviceSnapshot()
+        return {} if value is None or value is jsnull else value.to_py()
+
     def lift(self, height):
         self.transport.lift(height)
 
@@ -87,13 +97,14 @@ class BrowserBackend:
             ).to_py()
         )
 
-    async def wrist_ik(self, targets, previous, lift_height, previous_height):
+    async def wrist_ik(self, targets, previous, lift_height, previous_height, policy):
         payload = json.dumps(
             {
                 "targets": targets,
                 "previous": previous,
                 "height": lift_height,
                 "previousHeight": previous_height,
+                "policy": policy,
             },
             allow_nan=False,
         )
@@ -103,14 +114,6 @@ class BrowserBackend:
         if result["lift"] is jsnull:
             result["lift"] = None
         return result
-
-    async def cadence_metadata(self):
-        return (await self.transport.cadenceMetadata()).to_py()
-
-    async def cadence(self, history):
-        return np.asarray(
-            (await self.transport.cadence(history.ravel().tolist())).to_py()
-        )
 
     def pose(self, site, q):
         return np.array(self.transport.pose(site, np.asarray(q).tolist()).to_py())
@@ -149,6 +152,10 @@ class BrowserBackend:
 
     async def capture(self, name, *, depth=True):
         return (await self.transport.camera(name, depth)).to_py()
+
+    async def camera_frame(self, name, after):
+        frame = await self.transport.cameraFrame(name, after)
+        return int(frame.sequence), bytes(frame.jpeg.to_py())
 
     async def camera_jpeg(self, names):
         return bytes((await self.transport.cameraJpeg(list(names))).to_py())

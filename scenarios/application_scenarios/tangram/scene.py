@@ -279,11 +279,9 @@ class TangramScene(BasicOperationScene):
 
     def configure_spec(self, spec):
         if self.tagged:
-            angle = np.deg2rad(34)
             for side, y in (("left", 0.007), ("right", -0.053)):
                 body = spec.body(f"head_{side}_camera_link")
                 camera = spec.camera(f"head_{side}_camera")
-                camera.alt.xyaxes = (0, -1, 0, np.sin(angle), 0, np.cos(angle))
                 camera.pos[1] += y - body.pos[1]
 
     def __init__(
@@ -296,6 +294,7 @@ class TangramScene(BasicOperationScene):
             environment=tangram_spec(self.manifest, tags=tagged),
             object_names=SHAPES,
             keep_cameras=True,
+            head_camera_pitch=34 if tagged else None,
         )
         self.board = self.model.body("objects/base_tray").id
         self.board_mocap = int(self.model.body_mocapid[self.board])

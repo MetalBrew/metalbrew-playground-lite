@@ -30,8 +30,14 @@
     "@codemirror/view": "6.43.15",
     "@edgeone/pages-blob": "0.0.19",
     "@fontsource-variable/jetbrains-mono": "5.3.0",
+    "@fontsource-variable/noto-sans-sc": "5.3.1",
     "@icon-park/svg": "1.4.2",
+    "@jupyter-widgets/base": "6.0.12",
+    "@jupyter-widgets/base-manager": "1.0.13",
+    "@jupyter-widgets/controls": "5.0.13",
+    "@jupyter-widgets/output": "6.0.12",
     "@lezer/highlight": "1.2.5",
+    "@lumino/widgets": "2.11.0",
     "@mujoco/mujoco": "4.0.1",
     "@svenflow/micro-handpose": "0.3.0",
     "@yume-chan/adb": "2.6.4",
@@ -39,7 +45,9 @@
     "@yume-chan/adb-daemon-webusb": "2.3.2",
     "@yume-chan/android-bin": "2.1.0",
     "@yume-chan/stream-extra": "2.6.1",
+    "dompurify": "3.5.0",
     "jolt-physics": "1.1.1",
+    "json5": "2.2.3",
     "katex": "0.18.11",
     "marked": "18.2.0",
     "marked-katex-extension": "5.1.13",
@@ -53,6 +61,7 @@
     "ws": "8.23.0"
   },
   "devDependencies": {
+    "@jupyterlite/pyodide-kernel": "0.8.7",
     "vite": "8.3.8"
   },
   "xr": {

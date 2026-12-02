@@ -2,6 +2,8 @@ import { Readable } from 'node:stream';
 import { demoConfigPath, demoConfigRequest } from '../demo-config/service.mjs';
 import { roboapiPrefix, roboapiRequest } from '../roboapi/gateway.mjs';
 
+import { robotPrefix, robotSignal } from './sim2real.mjs';
+
 export function apiDevelopment(env) {
   const attempts = new Set();
   const store = {
@@ -11,11 +13,21 @@ export function apiDevelopment(env) {
     },
     async delete(key) { attempts.delete(key); },
   };
+  const rooms = new Map();
+  const robotStore = {
+    async get(key) { return rooms.get(key); },
+    async setJSON(key, value) { rooms.set(key, value); },
+    async delete(key) { rooms.delete(key); },
+    async list({ prefix, limit }) {
+      return { blobs: [...rooms.keys()].filter((key) => key.startsWith(prefix)).slice(0, limit).map((key) => ({ key })) };
+    },
+  };
   function attach(server) {
     server.middlewares.use(async (incoming, outgoing, next) => {
       const pathname = incoming.url?.split('?')[0];
       const demo = pathname === demoConfigPath;
-      if (!demo && pathname !== roboapiPrefix && !pathname?.startsWith(`${roboapiPrefix}/`)) return next();
+      const robot = pathname?.startsWith(robotPrefix + '/');
+      if (!demo && !robot && pathname !== roboapiPrefix && !pathname?.startsWith(`${roboapiPrefix}/`)) return next();
       const controller = new AbortController();
       const cancel = () => { if (!outgoing.writableEnded) controller.abort(); };
       outgoing.on('close', cancel);
@@ -26,7 +38,7 @@ export function apiDevelopment(env) {
           ...(!['GET', 'HEAD'].includes(incoming.method) ? { body: Readable.toWeb(incoming), duplex: 'half' } : {}),
         });
         const clientId = incoming.socket.remoteAddress;
-        const response = demo ? await demoConfigRequest({ request, env, clientId, demoStore: () => store }) : await roboapiRequest({ request, clientId });
+        const response = demo ? await demoConfigRequest({ request, env, clientId, demoStore: () => store }) : robot ? await robotSignal({ request, clientId, storeFactory: () => robotStore }) : await roboapiRequest({ request, clientId });
         if (outgoing.destroyed) return;
         outgoing.writeHead(response.status, Object.fromEntries(response.headers));
         outgoing.end(new Uint8Array(await response.arrayBuffer()));

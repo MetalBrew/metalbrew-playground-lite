@@ -5,6 +5,7 @@ from time import monotonic
 
 import mujoco
 import numpy as np
+from metalbrew_sdk.robot import LocusTracking
 
 from core.process import GracefulExit
 from playground_lite.scenarios.visual_servo.scene import (
@@ -18,7 +19,6 @@ from playground_lite.scenarios.visual_servo.scene import (
     setup,
 )
 from visualization.web import simulation_viewer
-from wbc.locus.deploy import Locus
 from wbc.robots import semi_lv1
 
 DT = 0.02
@@ -30,18 +30,19 @@ class TargetLost(RuntimeError):
 
 class ArmServo:
     def __init__(self, model, data):
-        self.m, self.d, self.ik = model, data, Locus(semi_lv1.WEIGHTS, robot=semi_lv1)
+        self.m, self.d, self.ik = model, data, LocusTracking(semi_lv1, dt=DT)
         self.frames = np.array([model.body(name).id for name in self.ik.frames])
         self.row = self.ik.frames.index("right_wrist_pitch_link")
         self.yaw = int(model.joint("waist_yaw_joint").qposadr[0])
         self.site, self.wrist = model.site("grasp_tcp").id, self.frames[self.row]
         names = tuple(model.actuator(i).name for i in range(model.nu))
-        self.act = np.array([names.index(n) for n in self.ik.joint_names if n in names])
-        self.nn = np.array([i for i, n in enumerate(self.ik.joint_names) if n in names])
+        controlled = [name for name in self.ik.names if name in names]
+        self.act = np.array([names.index(name) for name in controlled])
+        self.nn = np.array([self.ik.names.index(name) for name in controlled])
         joints = model.actuator_trnid[self.act, 0]
         self.qids, self.vids = model.jnt_qposadr[joints], model.jnt_dofadr[joints]
         self.low, self.high = model.actuator_ctrlrange[self.act].T
-        self.poses, self.matrix = np.empty((len(self.frames), 7)), np.empty(9)
+        self.matrix = np.empty(9)
         self.quat, self.current, self.wrist_quat = np.empty((3, 4))
         mujoco.mju_mat2Quat(self.current, data.site_xmat[self.site])
         self.offset = data.xmat[self.wrist].reshape(3, 3).T @ (
@@ -72,7 +73,7 @@ class ArmServo:
         return self.d.site_xpos[self.site]
 
     def reset(self):
-        self.ik.reset()
+        self.ik.network.reset()
         self.d.ctrl[:] = self.d.qpos[self.m.jnt_qposadr[self.m.actuator_trnid[:, 0]]]
         self.command[:] = self.goal[:] = self.d.ctrl[self.act]
         self.position = self.tcp().copy()
@@ -82,18 +83,18 @@ class ArmServo:
 
     def target(self, position, quaternion):
         self.position[:], self.quat[:] = position, quaternion
-        self.poses[:, :3] = self.d.xpos[self.frames]
-        self.poses[:, 3:] = self.d.xquat[self.frames]
+
+    def track(self):
         mujoco.mju_mulQuat(self.wrist_quat, self.quat, self.conjugate)
         mujoco.mju_quat2Mat(self.matrix, self.wrist_quat)
-        self.poses[self.row, :3] = (
-            self.position - self.matrix.reshape(3, 3) @ self.offset
-        )
-        self.poses[self.row, 3:] = self.wrist_quat
-        self.ik.poses[:] = self.poses
-        self.goal[:] = self.ik.solve(self.d.qpos[self.yaw])[self.nn]
-        if not np.isfinite(self.goal).all():
-            raise RuntimeError("ONNX 输出非有限关节目标")
+        left = self.frames[self.ik.frames.index("left_wrist_pitch_link")]
+        self.goal[:] = self.ik.solve(
+            left_pos=self.d.xpos[left],
+            left_quat=self.d.xquat[left],
+            right_pos=self.position - self.matrix.reshape(3, 3) @ self.offset,
+            right_quat=self.wrist_quat,
+            body_yaw=self.d.qpos[self.yaw],
+        )[self.nn]
         np.clip(self.goal, self.low, self.high, out=self.goal)
 
     def check(self, data):
@@ -124,6 +125,7 @@ class ArmServo:
 
     def tick(self, viewer=None):
         started = monotonic()
+        self.track()
         np.subtract(self.goal, self.command, out=self.work)
         self.work *= min(
             1.0, 0.5 * self.speed * DT / max(np.max(np.abs(self.work)), 1e-12)

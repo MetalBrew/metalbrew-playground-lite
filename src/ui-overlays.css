@@ -10,7 +10,7 @@
 .tooltip-description{display:block;white-space:normal;overflow-wrap:anywhere}
 .select-control{position:relative;display:block;width:100%;min-width:0}
 select.select-source{display:none!important}
-.select-trigger,.python-widget .select-trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0;text-align:left;padding:10px 12px;border:0;border-radius:9px;background:var(--card);color:var(--ink);font-size:var(--text-compact);line-height:1.5;font-weight:var(--weight-control)}
+.select-trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0;text-align:left;padding:10px 12px;border:0;border-radius:9px;background:var(--card);color:var(--ink);font-size:var(--text-compact);line-height:1.5;font-weight:var(--weight-control)}
 .select-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .select-trigger>.icon{transition:transform .2s var(--ease);color:var(--muted)}
 .select-trigger[aria-expanded=true]>.icon{transform:rotate(180deg)}

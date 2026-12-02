@@ -1,7 +1,7 @@
 import { catalog, scenarios, loadScene, sceneEntry } from './scenes/index.js';
 import { demoFor } from './demos.js';
 import { scaleText } from './runtime.js';
-import { environmentVersions } from './notebook/environment.js';
+import { environmentVersions, notebookRuntimeEnvironment } from './notebook/environment.js';
 import { anchorSidebarBottom, createSidebarResize } from './sidebar.js';
 import { featureTags, featureIcon } from './scene-features.js';
 import { createUIOverlays } from './ui-overlays.js';
@@ -11,7 +11,7 @@ import Compass from '@icon-park/svg/es/icons/CompassOne';
 import { createBrand } from './brand.js';
 import { createWristCameraPanels } from './wrist-camera-panels.js';
 import { gestureIcon } from './gesture/graphics.js';
-import { handSidePicker, updateHandSidePicker, teleopGripControls, updateTeleopGrips, key } from './teleop-controls.js';
+import { handSidePicker, updateHandSidePicker, teleopGripControls, updateTeleopGrips, sessionEndButton, key } from './teleop-controls.js';
 import { createMobileSheet, isTeleopScene, mobileDevice, mobileWorkspace } from './mobile-layout.js';
 import project from '../package.json';
 import { motion } from './lite-motion.js';
@@ -460,7 +460,7 @@ export function createUI(actions, { standalone = true } = {}) {
     environmentEntry = entry;
     runtimeEnvironment = sceneRuntime(entry);
     const physics = runtimeEnvironment?.physics;
-    const versions = entry.poseModels || environmentVersions(entry.notebook || entry.studio);
+    const versions = entry.poseModels || environmentVersions(entry.notebook ? notebookRuntimeEnvironment(entry.notebook) : entry.studio);
     simulationSample = null; simulationRate = null;
     animateLayout([environmentPanels], () => {
       runtimePanel.hidden = !runtimeEnvironment;
@@ -670,7 +670,7 @@ export function createUI(actions, { standalone = true } = {}) {
       const modes = `<h3 class="xr-mapping-title">遥操映射</h3><div class="segmented xr-mapping" role="group" aria-label="遥操映射模式">${[['relative', 'cones', '相对'], ['absolute', 'coordinate-system', '绝对']].map(([value, symbol, label]) => button(`xr-mapping-${value}`, `${icon(symbol, 30)}<span>${label}</span>`, mapping === value ? 'selected' : '', `aria-pressed="${mapping === value}"`)).join('')}</div>`;
       const previews = grippers ? `<div class="xr-pose-previews" id="xr-pose-previews">${['L', 'R'].map((label, side) => `<div class="xr-pose-preview" data-xr-side="${side}" data-tracked="false" data-enabled="false"><strong>${label}</strong><span class="xr-pose-state"><span class="xr-pose-position" title="头显原始追踪坐标"></span></span></div>`).join('')}</div>` : '';
       const controls = relative ? `${previews}<div class="hint xr-relative-hint">${icon('command', 25)}<span>${grippers ? '在头显端按住侧扳机移动，松开保持。<br>在头显端关闭追踪，末端回到初始位姿。' : '手柄按住侧扳机移动，松开保持。<br>手势跟随手腕。App 未发送原始手柄姿态。'}</span></div>` : scaleSlider('xr-scale', actions.xrScale());
-      animateInteraction(interaction, `<div class="xr-session-icon">${icon('headset', 64)}</div><h1>头显遥操作</h1><p>在头显中启用追踪后，用双手或手柄控制机器人。遥操期间保持 USB 连接。</p>${endEffectorSwitch()}<div class="xr-session-device"><div class="xr-session-name"><strong id="xr-session-name"></strong><small id="xr-session-serial"></small></div><div id="xr-status" role="status" aria-live="polite"></div></div>${wristCameras.controls}${modes}${controls}<div class="xr-session-actions">${relative ? '' : button('xr-reference', `${icon('refresh', 19)}重置零点`, 'xr-reference', 'title="以胸部为参考重新对齐追踪"')}${button('xr-stop', `${icon('stop', 17)}结束遥操`, 'xr-stop')}</div>`, () => {
+      animateInteraction(interaction, `<div class="xr-session-icon">${icon('headset', 64)}</div><h1>头显遥操作</h1><p>在头显中启用追踪后，用双手或手柄控制机器人。遥操期间保持 USB 连接。</p>${endEffectorSwitch()}<div class="xr-session-device"><div class="xr-session-name"><strong id="xr-session-name"></strong><small id="xr-session-serial"></small></div><div id="xr-status" role="status" aria-live="polite"></div></div>${wristCameras.controls}${modes}${controls}<div class="xr-session-actions">${relative ? '' : button('xr-reference', `${icon('refresh', 19)}重置零点`, 'xr-reference', 'title="以胸部为参考重新对齐追踪"')}${sessionEndButton('结束遥操', 'data-action="xr-stop"')}</div>`, () => {
         renderXRStatus();
         actions.renderXRPreview(interaction.querySelector('#xr-pose-previews'));
       });

@@ -2,7 +2,7 @@ import { environmentIdentity } from '../notebook/environment.js';
 
 export function createPythonRuntime(environment, createWorker) {
   let worker, interrupt, connection, current, loaded = false, healthy = true, reuseTimer, modules = {}, checkpoint;
-  function send(type, value = {}) { worker?.postMessage({ type, id: current, ...value }); }
+  function send(type, value = {}, transfer = []) { worker?.postMessage({ type, id: current, ...value }, transfer); }
   function stop(type = 'stop') {
     if (interrupt) interrupt[0] = 2;
     send(type);

@@ -29,7 +29,7 @@ async function bundle(input, platform, requiredExport) {
 }
 
 const middleware = await bundle('middleware.js', 'browser', 'middleware');
-const functionEntries = ['phone', 'ideas', 'roboapi'].map((name) => `cloud-functions/api/${name}/[[path]].js`);
+const functionEntries = ['phone', 'ideas', 'roboapi', 'sim2real'].map((name) => `cloud-functions/api/${name}/[[path]].js`);
 functionEntries.push('cloud-functions/api/demo-config.js');
 const functions = await Promise.all(functionEntries.map(async (path) => ({ path, code: await bundle(path, 'node', 'onRequest') })));
 cpSync(join(root, 'dist'), output, { recursive: true });

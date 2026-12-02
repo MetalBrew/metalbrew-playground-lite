@@ -2,7 +2,7 @@ import { Matrix4, AmbientLight, Color, DirectionalLight, ExtrudeGeometry, Group,
 import { createPoseAxes } from './pose-axes.js';
 import { createPhonePairing } from './phone-pairing.js';
 import { pairingView, updatePairingView } from './phone-pairing-view.js';
-import { handSidePicker, updateHandSidePicker, teleopGripControls, updateTeleopGrips } from './teleop-controls.js';
+import { handSidePicker, updateHandSidePicker, teleopGripControls, updateTeleopGrips, sessionEndButton } from './teleop-controls.js';
 import { disposeScene } from './scene.js';
 import { icon, statusDot, createPeer, readPose, writeTarget, STALE_MS } from './runtime.js';
 import { observeTheme } from './theme.js';
@@ -279,7 +279,7 @@ export function createPhone(actions) {
       update();
     };
     if (layout !== 'pairing') {
-      helpers.animatePanel(panel, `<div class="phone-session-icon">${icon('phone', 64)}</div><h1>手机遥操（IMU）</h1><p>按住手机上的操控区域，移动或转动当前手。松开保持当前位姿，再次按住从新的起点继续。</p><div id="phone-connection" class="phone-connection">${statusDot('green')}<strong>已连接</strong><span id="phone-name"></span></div><div id="phone-sensor" class="phone-sensor" role="status" aria-live="polite"></div>${layout === 'calibrated' ? '<div class="phone-doll" id="phone-doll"><span class="phone-doll-stale">等待 IMU 数据</span></div>' : ''}<aside class="notice info">${icon('tips', 48)}<div><strong>小技巧</strong><span>建议仅在移动手机时按住使能按键，静止时松开，以抑制零点漂移。</span></div></aside><div class="hint">${icon('command', 25)}<span>点击或使用 Q / E 开合双手。手机上也可操作。</span></div>${teleopGripControls()}${handSidePicker()}${helpers.wristCameras}<button type="button" id="phone-end" class="phone-end danger-action">${icon('stop', 16)}结束遥操</button>`, populate);
+      helpers.animatePanel(panel, `<div class="phone-session-icon">${icon('phone', 64)}</div><h1>手机遥操（IMU）</h1><p>按住手机上的操控区域，移动或转动当前手。松开保持当前位姿，再次按住从新的起点继续。</p><div id="phone-connection" class="phone-connection">${statusDot('green')}<strong>已连接</strong><span id="phone-name"></span></div><div id="phone-sensor" class="phone-sensor" role="status" aria-live="polite"></div>${layout === 'calibrated' ? '<div class="phone-doll" id="phone-doll"><span class="phone-doll-stale">等待 IMU 数据</span></div>' : ''}<aside class="notice info">${icon('tips', 48)}<div><strong>小技巧</strong><span>建议仅在移动手机时按住使能按键，静止时松开，以抑制零点漂移。</span></div></aside><div class="hint">${icon('command', 25)}<span>点击或使用 Q / E 开合双手。手机上也可操作。</span></div>${teleopGripControls()}${handSidePicker()}${helpers.wristCameras}${sessionEndButton('结束遥操', 'id="phone-end"')}`, populate);
       if (layout === 'calibrated') {
         doll = createPhoneDoll(panel.querySelector('#phone-doll'), mapping);
         doll.orientation(sample.quaternion);

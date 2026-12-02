@@ -12,7 +12,7 @@ Playground Lite 的 Python 控制接口以 OS Beta 的 `metalbrew_sdk` 为准。
 | `metalbrew_sdk.camera.camera` | 使用 OS 相机主题名、JPEG、接收时间与帧序号 |
 | `metalbrew_sdk.eef.gripper`、`metalbrew_sdk.eef.wuji_hand2`、`metalbrew_sdk.lift.lift` | 已装入模型的仿真末端和升降控制 |
 | `metalbrew_playground` | `Simulation` 和 `Pose`，提供场景控制、模型查询、RGB-D、外力与接触及 3D 手柄 |
-| `metalbrew_playground.notebook` | widgets、富输出与 Matplotlib 后端 |
+| `IPython.display`、`ipywidgets` | 标准富输出与 Python 交互控件 |
 | `metalbrew_playground.scenes.<编号名称>` | 场景专属 IO 与无状态几何 |
 | `notebook.ipynb` | 可编辑的任务代码、公式、参数和实验流程 |
 
@@ -72,9 +72,9 @@ async with runtime.session(control):
 
 原生 Python 使用同一个 `step` 函数与同样的状态、指令和关节名。原生会话写成 `with runtime.session(control)`，调用 `runtime.run(control, step, duration=1.0)`。在上位机上需要指定 `backend="real"`、现场机型和连接参数，并按 OS 文档配置自检与使能。代码以普通同步函数实现 `step`；浏览器只在循环、模型推理和相机 I/O 的边界等待。单次按名称控制用 `control_mit(duration=..., **joints)`，双腕求解用 `ik(left=..., right=..., lift_height=...)`，两者在 Lite 中通过 `await` 调用。
 
-- `state.command` 按顺序为 `kp/kd/q/dq/tau` 五行，`state.target` 引用第 3 行。模式 `q/qd/cadence` 由控制器计算补偿，`"none"` 零补偿，`None` 使用显式前馈。速度和纯力矩实验使用动力学环境。
+- `state.command` 按顺序为 `kp/kd/q/dq/tau` 五行，`state.target` 引用第 3 行。模式 `q/qd` 由控制器计算补偿，`"none"` 零补偿，`None` 使用显式前馈。速度和纯力矩实验使用动力学环境。
 - `state.read()` 或 `state.read(group)` 返回复用的三行缓冲，分别为 rad、rad/s、N·m。跨周期保存请复制。按关节名读取标量三元组。模型用独立的 `qadr/dofs/actuators` 映射，升降轴在完整模型反馈里，在 `command` 和按组反馈里只包含上身受控轴。仅提供约束位置控制的环境用 `Simulation.snapshot()` 读取位置和速度，其执行器力矩为空。
-- `Runtime.comp().tau(qpos, qvel)` 使用解析补偿，Cadence 使用 `await runtime.comp(cadence=True).tau(..., mode="cadence")`。Cadence 模型为全轴机型按需下载，使用 100 Hz、五帧历史、权重内的轴顺序、自由关节摩擦修正和力矩限幅。适合高于 100 Hz 的循环复用最近一次推理结果。
+- `Runtime.comp().tau(qpos, qvel)` 使用解析补偿。
 - 浏览器控制频率为 10–1000 Hz，`elapsed/active_elapsed` 以仿真时间计。工作负载过高时，墙钟用时会增加。停止、异常和页面切换都释放会话。同一个仿真 Worker 只接受一个控制会话。
 - Lite 默认提供仿真渐入和退出保持，可用 `state_machine=False` 直接运行教学控制。OS 原生待机动作、硬件自检、网络发现、CAN/Zenoh、屏幕与实体传感器故障状态由 OS 处理。
 
@@ -82,7 +82,7 @@ async with runtime.session(control):
 
 `Runtime.ik()` 使用世界系腕原点，以 m 和 `wxyz` 表示位置与姿态；三元组复用该侧上次目标朝向，首次取 HOME。可分别更新两侧，输出取模型关节名和弧度值。调用者可将结果送给 `control_mit` 或用于计算，求解本身只返回目标。升降版显式 `lift_height` 会从腕目标中移除上身高度后进入 Semi-LV1 网络。
 
-Lite 的位置控制环境使用同一接口调用 DAQP，并核验解算后的腕位姿。首次省略朝向时读取当前腕部朝向，指定一侧时优先只动该侧关节。OS 真机后端使用 Locus，部署精密装配任务前需要验证真实腕部到位误差和夹爪工具偏置。
+Lite 和 OS 的 `Runtime.ik()` 共用 Locus 运动策略。每次调用沿用上一步的关节目标与变化量，输出朝目标推进一步。对相距较远的位姿可以连续调用；部署精密装配任务前需要验证真实腕部到位误差和夹爪工具偏置。
 
 `sim.model.fit_pose(site, pose, q, *, precision=False)` 在约束位置场景用 DAQP 拟合腕部或工具站点的世界位姿，返回场景受控关节顺序下的关节角。它用 `q` 作为初值，并处理工具到腕部的坐标变换。模型的 `site_pose/site_jacobian` 查询指定关节状态下的几何信息，`model.copy()` 提供可独立修改的质心参数。六维雅可比与力向量均使用世界系，前三项为平移或力，后三项为旋转或力矩。
 
@@ -102,7 +102,7 @@ Lite 的位置控制环境使用同一接口调用 DAQP，并核验解算后的�
 - `await sim.capture(name)` 提供 RGB、深度、仿真时间、世界外参与反投影。相机名通过 `sim.camera_names` 查询，A02 的 RGB-D 算法使用这一扩展。
 - `sim.camera_optics(focal_length=…, focus_distance=…)` 设置仿真的头部相机焦距（毫米）与对焦距离（米）。默认值分别为 2.02 mm 和 0.65 m。修改焦距后，视觉代码应同步更新以像素为单位的相机内参。
 - `Runtime.end_effector(runtime.eef_specs[...], runtime.robot())` 绑定已经装入场景的夹爪或 Wuji Hand 2；按关节顺序提供位置和力矩反馈，夹爪按 OS 的 0–1.05 rad 约定换算到网页行程。力矩命令取决于执行器能力。升降柱通过 `LiftControl` 独立使能和控制高度，仿真范围 0–0.30 m。硬件枚举、零位校准与故障码由实体设备服务提供。
-- 资产上游为 OS Beta `d6b2abef0835da8665b84d3aab787e156f2d860c`。`resources.export --weights` 同步 Locus 与 Cadence 的 ONNX/模型元数据，元数据保存权重 SHA-256。 `resources.notebook_model` 生成七轴教学、十四轴双臂、十九轴 Semi-LV1 与带独立升降轴的模型；`resources.studio.model` 更新 Studio 的机器人。Locus 输入统一为两个腕部位姿，腰部 yaw 由明确的关节映射处理。
+- Locus 权重上游为 OS Beta `5263676fc2c7cfb1d832997099933e120d58ca28`。`resources.export --weights` 同步 Locus 的 ONNX、MuJoCo 模型和元数据，元数据保存权重 SHA-256。 `resources.notebook_model` 生成七轴教学、十四轴双臂、十九轴 Semi-LV1 与带独立升降轴的模型；`resources.studio.model` 更新 Studio 的机器人。Locus 接收腕部位姿、上一步关节目标和关节变化量，腰部 yaw 由明确的关节映射处理。
 - 资源导出与部署见 [开发与仓库边界](development.md)。更新刚体、关节或形变布局时重新核对录制和模型的版本绑定。
 
 ## 6. Playground 扩展
@@ -120,6 +120,8 @@ Notebook 面向机器人使用者和 SDK 开发者。正文讲清任务意义、
 
 辅助函数在本例重要时，可以在 Notebook 定义并教学。可复用的几何与数值求解工具归 Playground，回位等场景无关的准备代码归 Notebook 内部，场景专属计算归编号场景目录。使用 API 默认值且学习者无需调整时，省略该参数。
 
+代码优先展示读者会用到的流程。由示例输入、表单或 SDK 契约保证的条件无需重复检查，SDK 能报告的故障直接交给 SDK。保留由观测数据、搜索结果和控制状态决定的分支，例如遮挡时更新观测、筛选可达姿态，以及停止时退出控制。
+
 注释使用简短中文，合并说明一段代码的目的或关键数学步骤，不逐行翻译、不写长段注释。同样的连接、回位、周期说明在首次充分介绍，后续简略或省略。核心与专属实现都应有必要的关键注释。
 
 ### 单元格折叠
@@ -136,23 +138,49 @@ Notebook 面向机器人使用者和 SDK 开发者。正文讲清任务意义、
 - 本例次要但保留在 Notebook 的配置、数据准备、辅助上层函数和绘图样式，可拆成独立折叠单元格；外部 Markdown 简述用途即可。不要默认折叠当前例程要教学的算法。
 - 折叠状态只随当前文档与下载的 ipynb 保存；重置恢复默认。代码和状态不写入 localStorage，页面刷新或重新进入例程恢复源文档。
 
-## 8. Notebook 控件与输出
+## 8. Notebook 参数、执行环境与输出
 
-`from metalbrew_playground.notebook import display, widgets` 使用本站轻量组件，不依赖 Jupyter 服务和 ipywidgets 通信协议。提供 Text、Dropdown、FloatSlider、IntSlider、Checkbox、Button、Label、Output、HBox、VBox，支持 `.value/.disabled/.observe/.on_click`，回调可异步。
+### 源码表单
 
-控件在创建它的 Python 输出区呈现，控件与代码使用同一个对象，不在场景 HTML 硬编码一份选项表。手动重新运行创建控件的单元格会替换旧控件与回调。
-
-执行设置写成 Python 代码单元格开头的指令注释，可直接在代码编辑器中查看、增加或删除。每条单独一行，写在第一行 Python 语句之前；前面可以有空行或普通注释。Notebook 在安排执行时读取当前源码；Python 将它们当作普通注释。
+把可调参数写成顶层变量，再在同一行加 Colab 风格的 `# @param`。Notebook 打开时从源码生成表单，并显示在单元格输出区，修改表单会改写赋值，运行该格后才应用新值。给适合读者探索的目标、速度、样本数等加表单，控制回路内部的常量和中间变量仍直接写在代码里。
 
 ```python
-# notebook: run_on_startup
-# notebook: skip_run_all
+# @title 循环参数
+# @markdown 采样频率以 Hz 为单位。
+frequency = 30  # @param {type:"slider", min:10, max:60, step:5, label:"采样频率 / Hz"}
+side = "right"  # @param {choices:["left", "right"], label:"机械臂"}
+show_preview = True  # @param {type:"boolean", label:"显示预览"}
 ```
 
-- `run_on_startup`：初始化或重置 Python 会话时运行这一格。仅用于可见的轻量初始化，不自动开始运动。
-- `skip_run_all`：点击「从头运行」时跳过这一格，保留其输出。只要存在这样的代码单元格，从头运行就沿用当前 Python 会话，使后续单元格能读取已创建的控件和值。仍可单独手动运行该格。
+`# @title` 在 **Python** 标识后显示单元格标题，`# @markdown` 可在表单上方显示 Markdown。参数可用字符串、日期、布尔值、数字、整数、滑杆和同类型字面量组成的选项列表。例程为每个参数提供简洁的中文 `label`，有单位时一并标明。选项列表可直接用数组，也可用含 `choices` 和 `label` 的对象。表单由编辑器读取，显示表单无需运行 Python。
 
-`display()` 支持文本、受限 HTML 表格、Pillow 图像、Matplotlib MIME 输出和 `display_id` 更新。Matplotlib Agg 后端由 Notebook 包安装；输出不执行 HTML 脚本。单次富输出最多 8 MB，前端保留有界输出，输出区最大 600px 并可内部滚动。下载 ipynb 包含用户代码、执行次数和文本/图像；本站控件不宣称在 Jupyter 中继续交互。
+### 单元格执行
+
+执行指令单独写一行，放在第一条 Python 语句之前。两条指令可独立使用。
+
+- `# @run_on_startup` 在仿真 Notebook 打开或 Python 会话重置后执行这一格。仅用于轻量初始化，避免在打开例程时开始运动。
+- `# @skip_run_all` 从「从头运行」的执行序列中跳过这一格，保留它的输出。如果批量执行跳过了任何单元格，沿用当前 Python 会话，以便继续使用先前的实验结果。可以手动运行被跳过的单元格。
+
+### 仿真与真机
+
+Python 会话会初始化互斥的 `__SIM__` 和 `__REAL__`。当前所有例程默认使用仿真环境，没有真机切换入口。用普通 Python 条件表达环境差异。编辑器识别直接使用这两个标志的 `if` 与 `elif`，并淡化当前环境下不可达的分支。完整源码交给 Python 执行。
+
+```python
+if __SIM__:
+    from metalbrew_playground import Simulation
+
+    Simulation().reset()
+elif __REAL__:
+    runtime = Runtime(backend="real")
+```
+
+仅接入真机后端的例程才需要展示环境切换。含环境分支的下载文件会加入一个普通 Python 初始化单元格，在 Jupyter 中从 `METALBREW_BACKEND` 读取 `sim` 或 `real`，默认为 `sim`。需在外部环境安装例程所用的 SDK 和 Python 依赖。
+
+### 富输出与控件
+
+使用 `IPython.display` 导入 `display`、`Markdown`、`Pretty`、`HTML` 和 `clear_output`。Pillow 和 Matplotlib 可直接显示图像，重复更新状态或画面时可用 `display_id=True` 返回的句柄更新原输出。单次富输出上限为 8 MB，单元格输出超过 600px 时在输出区内滚动。
+
+需要控件在已运行的内核中实时回调时，用 `ipywidgets` 的 `.observe()` 或 `.on_click()`。控件在 Python 输出区显示，下载文件会保存标准控件状态，重新运行对应单元格即可恢复 Python 回调。适用于浏览器运行环境的 IPython 行和单元格魔法沿用 Python 原有的写法，如 `%timeit` 和 `%%timeit`。系统命令和 `%pip` 安装不在当前运行环境的支持范围内。
 
 ## 9. 命名、编号、资源与 URL
 
@@ -162,7 +190,7 @@ Notebook 面向机器人使用者和 SDK 开发者。正文讲清任务意义、
 | --- | --- |
 | A 应用场景 | A01_basic、A02_visual_servo、A03_parcel、A04_popcorn、A05_engraving、A06_tangram、A07_shipping_label、A08_plug_insertion、A09_thermos_filling、A10_supermarket、A11_coffee、A12_printing |
 | B 基本仿真 | B01_joint_position_read、B02_joint_position_control、B03_joint_velocity_control、B04_joint_torque_control、B05_joint_feedback、B06_qp_trajectory、B07_gravity_compensation、B08_joint_impedance、B09_joint_admittance、B10_cartesian_impedance、B11_cartesian_admittance |
-| C Sim2Real | C01_infi_tangram（无限五形拼板） |
+| C Sim2Real | C02_infi_tangram（无限五形拼板） |
 | D 创意工坊 | D01_motion_generation（动作生成）、D02_roboapi、D03_video_imitation（视频模仿） |
 | E 运动性能分析 | E01_vibration、E02_ik_analysis、E03_workspace、E04_joint_range、E05_ruler |
 | F 系统辨识 | F01_friction、F02_arm_com、F03_waist_com |

@@ -34,7 +34,7 @@ export const mobileDevice = Boolean(navigator.userAgentData?.mobile || /Android|
 export const isTeleopScene = (entry) => scenarios.includes(entry) && entry.teleop !== false;
 export function canOpenOnDevice(name) {
   const entry = sceneEntry(name);
-  return !!entry && (!mobileDevice || !isTeleopScene(entry) || !!demoFor(name));
+  return !!entry && (!mobileDevice || (!entry.sim2real && (!isTeleopScene(entry) || !!demoFor(name))));
 }
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');

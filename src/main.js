@@ -1,11 +1,11 @@
 import './style.css';
 import { createUI } from './ui.js';
-import { loadScene, sceneEntry, sceneCategory, scenarios } from './scenes/index.js';
+import { loadScene, sceneAlias, sceneEntry, sceneCategory, scenarios } from './scenes/index.js';
 import { loadDemo, demoFor, controllerResources } from './demos.js';
 import { currentTheme, observeTheme } from './theme.js';
 import observer from 'virtual:playground-observer';
 import { Downloads, manifest, runtimeResources, scenes, modelResources, resourceIdentity, previewResource, loadingDelay, transitionDuration, sceneTransitionDuration } from './runtime.js';
-import { environmentIdentity, notebookResources, resourceLabels } from './notebook/environment.js';
+import { environmentIdentity, notebookResources, notebookRuntimeEnvironment, resourceLabels } from './notebook/environment.js';
 import { stageStep } from './loading-screen.js';
 import { canOpenOnDevice, isTeleopScene, mobileDevice, mobileWorkspace, touchInput } from './mobile-layout.js';
 
@@ -276,6 +276,7 @@ function updateHandles() { stage?.setHandles(ready && sceneEntry(current)?.teleo
 
 let selectionRequest = 0;
 async function select(name, { demo = null, demoAssets = null, playerModule = null, immediateLoading = false, startup = [] } = {}) {
+  name = sceneAlias(name);
   const entry = sceneEntry(name);
   if (!entry || !workspaceActive || (!observer && !canOpenOnDevice(name))) { demoAssets?.dispose(); return; }
   const readOnlyTeleop = readOnlyDevice && isTeleopScene(entry);
@@ -289,7 +290,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   videoSession?.dispose(); videoSession = null;
   if (!demo) grippers = !entry.endEffectors || localStorage.getItem('metalbrew.eef') !== 'hand';
   const notebookEntry = entry?.notebook;
-  if (!notebookEntry || notebookRuntime?.identity !== environmentIdentity(notebookEntry)) { notebookRuntime?.dispose(); notebookRuntime = null; }
+  if (!notebookEntry || notebookRuntime?.identity !== environmentIdentity(notebookRuntimeEnvironment(notebookEntry))) { notebookRuntime?.dispose(); notebookRuntime = null; }
   const key = demo?.model ?? (entry.preview || entry.endEffectors?.[grippers ? 'gripper' : 'hand'] || name);
   const retainedVisual = visual && modelName && scenes[key] && resourceIdentity(modelResources(modelName)) === resourceIdentity(modelResources(key)) ? visual : null;
   downloads.cancel();
@@ -462,7 +463,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
       xr.stop(); phone.stop(); gesture.stop();
       const item = entry;
       const key = item.preview;
-      const resources = notebookResources(item.notebook);
+      const resources = notebookResources(notebookRuntimeEnvironment(item.notebook));
       beginLoading(key, [
         ...Object.entries(resources).map(([id, keys]) => ({ id, label: resourceLabels[id] || id, resources: keys })),
       ], 'Notebook Worker');
@@ -470,7 +471,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
         const [module, page] = await Promise.all([authoringModule, loadScene(name)]);
         if (generation !== id) return;
         notebookRuntime ??= module.createNotebookRuntime(item.notebook);
-        const client = module.createNotebook({ page, stage: key ? stage : null, generation, resource: downloadProgress, progress: ui.progress, onError: ui.toast, runtime: notebookRuntime });
+        const client = module.createNotebook({ page, stage: key ? stage : null, generation, resource: downloadProgress, progress: ui.progress, onError: ui.toast, runtime: notebookRuntime, sim2real: observer ? null : item.sim2real });
         notebookSession = client;
         const modelTask = key ? prepareVisual(key) : Promise.resolve(null);
         const [nextVisual, , commitPanel] = await Promise.all([modelTask, client.ready, panel, cameraReady]);

@@ -71,6 +71,7 @@ class BasicOperationScene:
         contact_pairs=(),
         body_attachments=(),
         keep_cameras=False,
+        head_camera_pitch=None,
         position_servos=False,
         base_x=0,
         base_z=0.72,
@@ -78,6 +79,17 @@ class BasicOperationScene:
         self.grippers = grippers
         spec = mujoco.MjSpec.from_file(str(SCENE_XML))
         spec.meshdir = str((SCENE_XML.parent / spec.meshdir).resolve())
+        if head_camera_pitch is not None:
+            angle = np.deg2rad(head_camera_pitch)
+            for side in SIDES:
+                spec.camera(f"head_{side}_camera").alt.xyaxes = (
+                    0,
+                    -1,
+                    0,
+                    np.sin(angle),
+                    0,
+                    np.cos(angle),
+                )
         for actuator in tuple(spec.actuators):
             if not position_servos or actuator.target.startswith("head_"):
                 spec.delete(actuator)

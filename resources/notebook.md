@@ -4,7 +4,7 @@ Notebook 是基本仿真、运动性能分析、系统辨识以及视觉伺服�
 
 Lite 的 MJB 与浏览器 MuJoCo 均使用 `4.0.1`。重新导出时须确认原生版本与 `package.json` 中的 WASM 版本一致，并同步更新模型、元数据与预览。Pyodide 使用 npm 锁定的 `314.0.8`，加载清单只选择当前版本目录。
 
-Locus 在 Worker 中使用单线程 ONNX Runtime WASM。在双腕目标经过工作空间投影后，网络接收 `poses[1,2,7]`；身体偏航在求解前移除，在应用关节结果时恢复。Cadence 根据完整动力学机型按需加载，原有 DAQP 与模型显式查询在 Playground 包中使用。
+Locus 在 Worker 中使用单线程 ONNX Runtime WASM。网络接收经过工作空间投影的双腕目标 `poses[1,2,7]`、上一步关节目标 `previous[1,N]` 和上一步关节变化量 `velocity[1,N]`。身体偏航在求解前移除，在应用关节结果时恢复。Playground 包提供独立的 DAQP 位姿拟合与显式模型查询。
 
 [Lite Python SDK 与 Notebook 开发规范](notebook-sdk.md)规定了 OS 同名接口及浏览器异步边界。仿真专用代码放在 `metalbrew_playground`，OS SDK 对齐代码放在 `metalbrew_sdk`。
 

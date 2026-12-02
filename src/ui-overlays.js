@@ -148,7 +148,11 @@ export function createUIOverlays(root) {
     for (const option of menu.children) option.classList.toggle('is-active', Number(option.dataset.index) === index);
     const option = menu.querySelector(`[data-index="${index}"]`);
     opened.button.setAttribute('aria-activedescendant', option?.id || '');
-    option?.scrollIntoView({ block: 'nearest' });
+    if (option) {
+      const top = option.offsetTop, bottom = top + option.offsetHeight;
+      if (top < menu.scrollTop) menu.scrollTop = top;
+      else if (bottom > menu.scrollTop + menu.clientHeight) menu.scrollTop = bottom - menu.clientHeight;
+    }
   }
   function closeMenu() {
     if (!opened) return;
@@ -159,6 +163,18 @@ export function createUIOverlays(root) {
     menu.setAttribute('aria-hidden', 'true');
     menu.inert = true;
     search = '';
+  }
+  function positionMenu(button) {
+    const bounds = button.getBoundingClientRect();
+    const width = Math.min(Math.max(bounds.width, 180), window.innerWidth - 24);
+    menu.style.width = `${width}px`;
+    const below = window.innerHeight - bounds.bottom - 18, above = bounds.top - 18;
+    const upward = below < Math.min(menu.scrollHeight, 220) && above > below;
+    menu.style.maxHeight = `${Math.max(0, Math.min(320, upward ? above : below))}px`;
+    const height = menu.offsetHeight;
+    menu.style.left = `${clamp(bounds.left, 12, window.innerWidth - width - 12)}px`;
+    menu.style.top = `${clamp(upward ? bounds.top - height - 6 : bounds.bottom + 6, 12, window.innerHeight - height - 12)}px`;
+    menu.style.transformOrigin = upward ? 'bottom center' : 'top center';
   }
   function openMenu(control) {
     closeMenu();
@@ -183,16 +199,7 @@ export function createUIOverlays(root) {
       return row;
     }));
     menu.setAttribute('aria-label', button.getAttribute('aria-label'));
-    const bounds = button.getBoundingClientRect();
-    const width = Math.min(Math.max(bounds.width, 180), window.innerWidth - 24);
-    menu.style.width = `${width}px`;
-    const below = window.innerHeight - bounds.bottom - 18, above = bounds.top - 18;
-    const upward = below < Math.min(menu.scrollHeight, 220) && above > below;
-    menu.style.maxHeight = `${Math.max(0, Math.min(320, upward ? above : below))}px`;
-    const height = menu.offsetHeight;
-    menu.style.left = `${clamp(bounds.left, 12, window.innerWidth - width - 12)}px`;
-    menu.style.top = `${clamp(upward ? bounds.top - height - 6 : bounds.bottom + 6, 12, window.innerHeight - height - 12)}px`;
-    menu.style.transformOrigin = upward ? 'bottom center' : 'top center';
+    positionMenu(button);
     menu.inert = false;
     menu.setAttribute('aria-hidden', 'false');
     menu.classList.add('is-visible');
@@ -281,7 +288,11 @@ export function createUIOverlays(root) {
   root.addEventListener('scroll', (event) => {
     if (menu.contains(event.target)) return;
     hideTooltip();
-    closeMenu();
+    if (!opened || !event.target.contains(opened.button)) return;
+    const anchor = opened.button.getBoundingClientRect();
+    const scroller = event.target.getBoundingClientRect();
+    if (anchor.bottom <= Math.max(0, scroller.top) || anchor.top >= Math.min(window.innerHeight, scroller.bottom)) closeMenu();
+    else positionMenu(opened.button);
   }, true);
   window.addEventListener('resize', () => { hideTooltip(); closeMenu(); });
   window.addEventListener('blur', () => { hideTooltip(); closeMenu(); });

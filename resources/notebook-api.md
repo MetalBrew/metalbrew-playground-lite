@@ -37,7 +37,7 @@
 | 参数 | 含义 |
 | --- | --- |
 | `position_control=True` | 使用模型内置的位置增益。传 `False` 可直接控制 MIT 的增益、速度和力矩。A02 等约束位置例程使用 `position_control=True, mode="none"`，也可用 [`Simulation.session()`](#仿真状态与受力)。 |
-| `mode="qd"` | `"q"` 算重力，`"qd"` 加上与速度有关的动力学项，`"cadence"` 使用模型推理，`"none"` 给零补偿。使用自己写入的前馈力矩时，准备完成后设 `control.mode = None`（Python 空值）。 |
+| `mode="qd"` | `"q"` 算重力，`"qd"` 加上与速度有关的动力学项，`"none"` 给零补偿。使用自己写入的前馈力矩时，准备完成后设 `control.mode = None`（Python 空值）。 |
 | `control_hz=100` | 控制频率，可设 10–1000 Hz。浏览器负载高时，同一段仿真可能需要更多实际时间。 |
 | `compensation_source="command"` | 默认按目标状态算补偿。传 `"feedback"` 改用实测关节状态。 |
 | `comp=False` | 关闭自动补偿，等同于 `mode="none"`。 |
@@ -100,13 +100,10 @@ async with runtime.session(control):
 
 | 调用 | 作用 | 输入 | 输出 |
 | --- | --- | --- | --- |
-| `await runtime.ik(*, left=None, right=None, lift_height=None)` | 用 Locus 求双腕目标对应的关节角。只给位置时沿用该侧上次朝向，第一次用模型初始朝向。 | 至少一个世界系腕部目标 `(x, y, z)` 或 `(x, y, z, w, qx, qy, qz)`。位置单位为米，四元数实部在前。`lift_height` 为升降机型可选的求解高度（米）。 | `{关节名: 角度}`，角度单位 rad。只有求解结果，发送运动指令需另行调用。 |
-| `runtime.comp(cadence=False)` | 创建独立补偿计算器，供读数、实验或编写控制器使用。 | 默认用解析模型。支持 Cadence 的完整动力学模型可传 `cadence=True`。 | 解析计算器 `comp` 或 Cadence 计算器 `cadence`。 |
+| `await runtime.ik(*, left=None, right=None, lift_height=None)` | 用 Locus 从上一组关节目标向双腕目标推进一步。只给位置时沿用该侧上次朝向，第一次用模型初始朝向。 | 至少一个世界系腕部目标 `(x, y, z)` 或 `(x, y, z, w, qx, qy, qz)`。位置单位为米，四元数实部在前。`lift_height` 为升降机型可选的求解高度（米）。 | `{关节名: 角度}`，角度单位 rad。计算结果可交给关节控制指令。 |
+| `runtime.comp()` | 创建独立补偿计算器，供读数、实验或编写控制器使用。 | 无。 | 解析补偿计算器。 |
 | `comp.tau(qpos=None, qvel=None, mode="qd", out=None, *, command=None)` | 计算解析补偿力矩。 | `qpos/qvel` 为完整模型状态，省略时读当前状态。`mode` 可为 `"q"`、`"qd"` 或 `"none"`。`command` 可提供五行 MIT 指令，以其中的目标位置和速度计算。 | 默认返回完整模型的复用力矩数组（N·m）。传 `out` 时把受控关节力矩写入并返回该数组。 |
 | `comp.reset()` | 清零解析计算器的内部力矩缓冲。 | 无。 | `None`。 |
-| `await cadence.tau(qpos=None, qvel=None, mode="qd", out=None, *, command=None, gains=None)` | 用近几帧状态估计补偿力矩。 | 用神经模型时传 `mode="cadence"`。`qpos/qvel` 或 `command` 与解析计算器相同。`gains` 可传两行 `kp/kd`，用于零增益关节的摩擦修正。 | `"cadence"` 模式下返回受控关节力矩（N·m）。给 `out` 时填入并返回该数组。 |
-| `cadence.set_period(dt)` | 告诉计算器两次调用相隔多久，用来安排模型推理频率。 | 调用周期 `dt`，单位秒。 | `None`。 |
-| `cadence.reset()` | 清空补偿历史，让下一次计算从新状态开始。 | 无。 | `None`。 |
 
 在控制周期中，可用 `comp.tau(state.feedback[0], mode="q", out=state.command[4])` 将实测姿态对应的重力补偿写入力矩行。`state.feedback[0]` 是完整模型向量。计算器的 `act_names` 是受控关节顺序。`act_qadr` 和 `act_dofs` 分别是它们在完整位置、速度向量中的索引。
 

@@ -11,6 +11,10 @@ export async function loadInference(downloads, key) {
   const session = await ort.InferenceSession.create(weights, { executionProviders: ['wasm'] });
   downloads.release([key]);
   ort.env.wasm.wasmBinary = undefined;
+  if (session.inputNames.join(',') !== 'poses,previous,velocity' || session.outputNames.join(',') !== 'joint_angles') {
+    await session.release();
+    throw new Error('Locus 权重必须使用新版运动策略接口');
+  }
   return session;
 }
 
@@ -22,7 +26,14 @@ export class Locus {
     this.meta = meta;
     this.session = session;
     this.poses = new Float32Array(14);
-    this.feeds = { poses: new ort.Tensor('float32', this.poses, [1, 2, 7]) };
+    const count = meta.network_joints.length;
+    this.previous = new Float32Array(count);
+    this.velocity = new Float32Array(count);
+    this.feeds = {
+      poses: new ort.Tensor('float32', this.poses, [1, 2, 7]),
+      previous: new ort.Tensor('float32', this.previous, [1, count]),
+      velocity: new ort.Tensor('float32', this.velocity, [1, count]),
+    };
     this.rotation = new mj.DoubleBuffer(4);
     this.inverse = new Quaternion();
     this.quaternion = new Quaternion();
@@ -36,13 +47,13 @@ export class Locus {
     this.tail = Promise.resolve();
   }
 
-  solve(targets, joints, yaw, translation) {
-    const operation = this.tail.then(() => this.infer(targets, joints, yaw, translation));
+  solve(targets, joints, policy, yaw) {
+    const operation = this.tail.then(() => this.infer(targets, joints, policy, yaw));
     this.tail = operation.catch(() => {});
     return operation;
   }
 
-  async infer(targets, joints, yaw, translation) {
+  async infer(targets, joints, policy, yaw) {
     const { mj, model, data, meta, position, inverse, anchor, base, shoulder, offset } = this;
     data.qpos.set(joints);
     if (meta.yaw_q !== null) {
@@ -62,11 +73,11 @@ export class Locus {
     for (let side = 0; side < targets.length; side++) {
       const target = targets[side], index = side * 7;
       position.set(target[0][3], target[1][3], target[2][3]);
-      if (translation) position.add(translation);
       position.sub(anchor).applyQuaternion(inverse).add(anchor);
       shoulder.fromArray(data.xanchor, meta.shoulders[side] * 3);
       offset.copy(position).sub(shoulder);
       if (offset.lengthSq() > meta.reach[side] ** 2) position.copy(shoulder).add(offset.setLength(meta.reach[side]));
+      if (policy.positions) policy.positions[side] = position.toArray();
       position.sub(base).toArray(this.poses, index);
       for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) this.matrix[3 * i + j] = target[i][j];
       mj.mju_mat2Quat(this.rotation, this.matrix);
@@ -74,12 +85,17 @@ export class Locus {
       const rotation = this.quaternion.set(x, y, z, w).premultiply(inverse).normalize();
       this.poses.set([rotation.w, rotation.x, rotation.y, rotation.z], index + 3);
     }
+    this.previous.set(policy.previous ?? meta.network_home);
+    this.velocity.fill(0);
+    if (policy.velocity) this.velocity.set(policy.velocity);
     const { joint_angles: result } = await this.session.run(this.feeds);
     try {
       if (result.data.length !== meta.network_joints.length || !result.data.every(Number.isFinite)) {
         throw new Error('Locus 返回无效关节位置');
       }
       result.data.forEach((value, i) => { data.qpos[meta.network_joints[i]] = value; });
+      policy.previous = Array.from(result.data);
+      policy.velocity = Array.from(result.data, (value, i) => Math.fround(value - this.previous[i]));
       if (meta.yaw_q !== null) data.qpos[meta.yaw_q] = yaw;
       return data.qpos.slice();
     } finally { result.dispose(); }
@@ -96,7 +112,6 @@ export function loadLocus(mj, downloads, robot) {
     mj.FS.writeFile(filename, bytes);
     const vfs = new mj.MjVFS();
     try {
-      if (session.inputNames.length !== 1 || session.inputNames[0] !== 'poses') throw new Error('Locus 权重输入与模型不匹配');
       const model = mj.MjModel.mj_loadModel(filename, vfs);
       if (!model) throw new Error('无法加载 Locus 模型');
       const data = new mj.MjData(model);
@@ -115,23 +130,4 @@ export function loadLocus(mj, downloads, robot) {
       downloads.release([`${root}.mjb`, `${root}.json`]);
     }
   })();
-}
-
-export async function loadCadence(downloads, robot) {
-  const root = `physics/cadence-${robot === 'semi_lv1_lift' ? 'semi_lv1' : robot}`;
-  await downloads.load([`${root}.json`]);
-  const meta = downloads.json(`${root}.json`);
-  const session = await loadInference(downloads, `${root}.onnx`);
-  downloads.release([`${root}.json`]);
-  return {
-    meta,
-    async solve(history) {
-      const states = new ort.Tensor('float32', Float32Array.from(history), [1, meta.history, 2 * meta.joint_names.length]);
-      try {
-        const { tau } = await session.run({ states });
-        try { return Array.from(tau.data); }
-        finally { tau.dispose(); }
-      } finally { states.dispose(); }
-    },
-  };
 }

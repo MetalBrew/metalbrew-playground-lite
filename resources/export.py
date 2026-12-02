@@ -60,11 +60,8 @@ from playground_lite.scenarios.application_scenarios.tangram.scene import Tangra
 from playground_lite.scenarios.application_scenarios.thermos_filling.scene import (
     ThermosFillingScene,
 )
-from wbc.compensation.cadence import CadenceModel
-from wbc.locus.deploy import LocusIK
-from wbc.robots.semi_lv1 import WEIGHTS
 
-from .notebook_scenes import position_scene, visual_servo_scene
+from .notebook_scenes import position_scene, real_read_scene, visual_servo_scene
 from .pack import pack_scenes
 from .robot_visuals import share_robot_visuals
 
@@ -264,12 +261,22 @@ def export_scene(scene, name):
     for body in range(1, model.nbody):
         if model.body_parentid[body] in hidden_bodies:
             hidden_bodies.add(body)
+    robot_root = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "base_link")
+    while robot_root > 0 and model.body_parentid[robot_root]:
+        robot_root = int(model.body_parentid[robot_root])
+    robot_bodies = set()
     for body in range(model.nbody):
+        if body == robot_root or int(model.body_parentid[body]) in robot_bodies:
+            robot_bodies.add(body)
         output.graph.update(
             frame_to=f"body_{body}",
             frame_from="mujoco",
             matrix=transform(data.xpos[body], data.xmat[body]),
-            metadata={"mujoco_body": body, "name": model.body(body).name},
+            metadata={
+                "mujoco_body": body,
+                "name": model.body(body).name,
+                "robot": body in robot_bodies,
+            },
         )
     for geom in range(model.ngeom):
         kind = model.geom_type[geom]
@@ -898,8 +905,8 @@ def export_runtime(scene, name):
     return result
 
 
-def locus_metadata(model, network, workspace, wrists, *, base, yaw):
-    yaw_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, yaw)
+def locus_metadata(model, network, workspace, wrists, *, base, weights):
+    yaw_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "waist_yaw_joint")
     yaw_joint = model.joint(yaw_id) if yaw_id >= 0 else None
     return {
         "home": model.qpos0,
@@ -914,52 +921,39 @@ def locus_metadata(model, network, workspace, wrists, *, base, yaw):
             int(model.joint(name).qposadr[0]) for name in network.joint_names
         ],
         "model_signature": network.model_signature,
-        "weights_inputs": ["poses"],
+        "network_home": network.home,
+        "weights_inputs": [node.name for node in network.session.get_inputs()],
+        "weights": f"physics/{weights.name}",
+        "weights_sha256": sha256(weights.read_bytes()).hexdigest(),
         "mujoco": mujoco.__version__,
     }
 
 
-def export_locus(ik):
-    compact(ik.model, PHYSICS / "locus.mjb")
-    copyfile(WEIGHTS, PHYSICS / "locus.onnx")
-    save(
-        "locus",
-        {
-            **locus_metadata(
-                ik.model,
-                ik.network,
-                ik.workspace,
-                ik.wrists,
-                base=ik.base,
-                yaw="waist_yaw_joint",
-            ),
-            "xml": str(semi_lv1.SCENE_XML.relative_to(ROBOT_ROOT)),
-            "weights": str(WEIGHTS.relative_to(ROBOT_ROOT)),
-            "weights_sha256": sha256(WEIGHTS.read_bytes()).hexdigest(),
-            **{
-                key: getattr(ik, key)
-                for key in ("lower", "upper", "joints", "dofs", "task_weights")
-            },
-        },
-        target=PHYSICS,
-    )
+def export_locus():
+    from metalbrew_sdk.robot import LOCUS_ROBOTS, LocusTracking
+
+    weight_assets = {}
     for name, robot in (
         ("semi_lv1", semi_lv1),
         ("dual_arm_lv1", dual_arm_lv1),
         ("semi_lv1_lift", semi_lv1_lift),
     ):
-        solver = LocusIK(robot)
+        mujoco.MjSpec.compile = capture_spec
+        try:
+            solver = LocusTracking(robot)
+        finally:
+            mujoco.MjSpec.compile = COMPILE
+        source = LOCUS_ROBOTS[robot.NAME].WEIGHTS
         asset = f"locus-{name}"
-        weights = (
-            WEIGHTS
-            if robot is not dual_arm_lv1
-            else (ROBOT_ROOT / "wbc/locus" / robot.NAME / "locus.onnx")
-        )
-        weight_name = "locus.onnx" if weights == WEIGHTS else f"{asset}.onnx"
-        if weights != WEIGHTS:
-            copyfile(weights, PHYSICS / weight_name)
+        if source not in weight_assets:
+            weight_assets[source] = PHYSICS / f"{asset}.onnx"
+            copyfile(source, weight_assets[source])
         compact(solver.model, PHYSICS / f"{asset}.mjb")
-        lift = solver.model.joint(robot.LIFT_JOINT) if robot is semi_lv1_lift else None
+        lift = (
+            solver.model.joint(robot.LIFT_JOINT)
+            if solver.lift_qadr is not None
+            else None
+        )
         save(
             asset,
             {
@@ -967,40 +961,47 @@ def export_locus(ik):
                     solver.model,
                     solver.network,
                     solver.workspace,
-                    solver._wrist_bodies,
+                    [body for _, body in solver._wrists],
                     base=solver._upper_base if lift is not None else None,
-                    yaw="waist_yaw_joint",
+                    weights=weight_assets[source],
                 ),
                 "initial": solver.data.qpos,
                 "lift_q": solver.lift_qadr,
                 "lift_range": None if lift is None else lift.range,
-                "weights": f"physics/{weight_name}",
-                "weights_sha256": sha256(weights.read_bytes()).hexdigest(),
                 "xml": str(robot.SCENE_XML.relative_to(ROBOT_ROOT)),
             },
             target=PHYSICS,
         )
-    for name, robot in (("semi_lv1", semi_lv1), ("dual_arm_lv1", dual_arm_lv1)):
-        comp = CadenceModel(robot)
-        predictor = comp.predictor
-        meta = predictor.session.get_modelmeta().custom_metadata_map
-        asset = f"cadence-{name}"
-        weights = ROBOT_ROOT / "wbc/compensation" / robot.NAME / "cadence.onnx"
-        copyfile(weights, PHYSICS / f"{asset}.onnx")
+
+    mujoco.MjSpec.compile = capture_spec
+    try:
+        scene = BasicOperationScene(grippers=True)
+    finally:
+        mujoco.MjSpec.compile = COMPILE
+    try:
+        ik = scene.ik
+        compact(ik.model, PHYSICS / "locus.mjb")
         save(
-            asset,
+            "locus",
             {
-                "joint_names": predictor.joint_names,
-                "dt": predictor.dt,
-                "history": json.loads(meta["history"]),
-                "config": json.loads(meta["config"]),
-                "limits": predictor.limits,
-                "damping": comp.m.dof_damping[comp.act_dofs],
-                "frictionloss": comp.m.dof_frictionloss[comp.act_dofs],
-                "weights_sha256": sha256(weights.read_bytes()).hexdigest(),
+                **locus_metadata(
+                    ik.model,
+                    ik.network,
+                    ik.workspace,
+                    ik.wrists,
+                    base=ik.base,
+                    weights=weight_assets[LOCUS_ROBOTS[semi_lv1.NAME].WEIGHTS],
+                ),
+                "xml": str(semi_lv1.SCENE_XML.relative_to(ROBOT_ROOT)),
+                **{
+                    key: getattr(ik, key)
+                    for key in ("lower", "upper", "joints", "dofs", "task_weights")
+                },
             },
             target=PHYSICS,
         )
+    finally:
+        scene.close()
 
 
 def main():
@@ -1024,7 +1025,8 @@ def main():
         "A10_supermarket": SupermarketScene,
         "A11_coffee": CoffeeScene,
         "A12_printing": PrintingScene,
-        "C01_infi_tangram": lambda: TangramScene(assembled=True, tagged=True),
+        "C01_real_read": real_read_scene,
+        "C02_infi_tangram": lambda: TangramScene(assembled=True, tagged=True),
     }
     previews = {
         "shared_dual_arm": dual_arm_lv1.MODEL_XML,
@@ -1042,7 +1044,11 @@ def main():
     args = parser.parse_args()
     if args.publish and args.scene not in factories:
         parser.error("--publish 需要指定一个可仿真的场景")
+    if args.weights:
+        export_locus()
     if args.scene is None:
+        if args.weights:
+            return
         manifest = {}
         for name in (*factories, *previews):
             subprocess.run(
@@ -1051,7 +1057,6 @@ def main():
                     str(Path(__file__).with_name("native.py")),
                     "resources.export",
                     name,
-                    *(["--weights"] if args.weights and name == "A01_basic" else []),
                 ],
                 check=True,
             )
@@ -1093,8 +1098,6 @@ def main():
                 set_roboapi_home(scene)
             if isinstance(scene, parcel.ParcelScene):
                 scene.reset_parcels()
-            if name == "A01_basic" and args.weights:
-                export_locus(scene.ik)
             result = export_runtime(scene, name)
         finally:
             scene.close()

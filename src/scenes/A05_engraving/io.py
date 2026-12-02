@@ -26,5 +26,8 @@ class Stock(Session):
     def sample(self, xy):
         return self._call("sample", np.asarray(xy, dtype=float).tolist())
 
+    def reset(self):
+        self._call("reset")
+
     def cutting(self, enabled):
         self._call("cutting", bool(enabled))
