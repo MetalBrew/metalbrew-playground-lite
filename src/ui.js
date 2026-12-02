@@ -7,6 +7,7 @@ import { featureTags, featureIcon } from './scene-features.js';
 import { createUIOverlays } from './ui-overlays.js';
 import { stepIndicator, updateLoadingStep } from './loading-step.js';
 import { createLoadingScreen, setLoadingScreenVisible, setLoadingSteps, showLoadingPhase } from './loading-screen.js';
+import { loadingProgress, loadingProgressMarkup } from './loading-progress.js';
 import Compass from '@icon-park/svg/es/icons/CompassOne';
 import { createBrand } from './brand.js';
 import { createWristCameraPanels } from './wrist-camera-panels.js';
@@ -143,8 +144,9 @@ export function createUI(actions, { standalone = true } = {}) {
   new MutationObserver((records) => {
     if (records.some(({ target, addedNodes, removedNodes }) => target.closest('.description') || [...addedNodes, ...removedNodes].some((node) => node.nodeType === 1 && (node.matches('.description') || node.querySelector('.description'))))) observeIntroductions();
   }).observe(rightPanels, { childList: true, subtree: true });
-  let loadingSteps = [], loadingShown = 0, displayedProgress = 0, scenePrepared = false;
-  let progressTarget = 0, progressFrom = 0, progressChanged = 0;
+  const progressBar = loadingScreen.querySelector('.loading-progress');
+  const progressRoll = loadingProgress(progressBar);
+  let loadingSteps = [], loadingShown = 0, scenePrepared = false;
   let loadingResources = new Map(), progressFrame = 0;
   let displayedStep = 0, stepShown = null;
   const loadingStepMinimum = 160;
@@ -191,8 +193,7 @@ export function createUI(actions, { standalone = true } = {}) {
     }
     rightPanels.inert = true;
     loadingShown = 0;
-    displayedProgress = 0;
-    progressTarget = progressFrom = progressChanged = 0;
+    progressRoll.reset();
     scenePrepared = false;
     actions.loading(true);
     cancelAnimationFrame(progressFrame);
@@ -205,8 +206,6 @@ export function createUI(actions, { standalone = true } = {}) {
     orderLoadingSteps((a, b) => Number(cached(b)) - Number(cached(a)));
     loadingScreen.querySelector('ol').append(...loadingSteps.map(({ id }) => rows.get(id)));
     loadingShown = performance.now();
-    displayedProgress = 0;
-    progressTarget = progressFrom = 0; progressChanged = loadingShown;
     document.body.classList.add('is-loading');
     setLoadingScreenVisible(loadingScreen, true);
     renderProgress();
@@ -215,12 +214,11 @@ export function createUI(actions, { standalone = true } = {}) {
     if (!loadingShown) return;
     const generation = selection;
     await new Promise((resolve) => setTimeout(resolve, Math.max(0, loadingMinimum - (performance.now() - loadingShown))));
-    if (generation !== selection) return;
+    if (generation !== selection || !loadingShown) return;
     scenePrepared = true;
     progress('ready', 'done');
-    while (generation === selection && loadingShown && (displayedStep < loadingSteps.length || displayedProgress < 100)) await new Promise(requestAnimationFrame);
-    if (generation !== selection || !loadingShown) return;
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    cancelAnimationFrame(progressFrame);
+    renderProgress();
   }
   function progress(id, status) {
     const step = loadingSteps.find((entry) => entry.id === id);
@@ -249,24 +247,14 @@ export function createUI(actions, { standalone = true } = {}) {
     const prepared = scenePrepared && initialized === 1;
     const actual = prepared ? 100 : Math.min(99, (downloadBudget * (total ? received / total : 0) + (1 - downloadBudget) * initialized) * 100);
     const now = performance.now();
-    const elapsed = loadingShown ? now - loadingShown : 0;
-    const fraction = Math.min(1, (now - progressChanged) / 180);
-    displayedProgress = progressFrom + (progressTarget - progressFrom) * (1 - (1 - fraction) ** 2);
-    const nextTarget = actual * Math.min(1, elapsed / loadingMinimum);
-    if (nextTarget > progressTarget) {
-      progressFrom = displayedProgress; progressTarget = nextTarget; progressChanged = now;
-    }
-    const percentage = Math.floor(displayedProgress);
-    if (loadingShown && (elapsed < loadingMinimum || displayedProgress < progressTarget)) scheduleProgress();
-    const bar = loadingScreen.querySelector('.loading-progress');
-    loadingScreen.querySelector('.loading-percent').textContent = `${percentage}%`;
-    bar.setAttribute('aria-valuenow', String(percentage));
-    bar.setAttribute('aria-valuetext', `已下载 ${received} / ${total} 字节，已初始化 ${loadingSteps.filter((step) => step.value === 1).length} / ${loadingSteps.length} 项`);
-    bar.dataset.loaded = received;
-    bar.dataset.total = total;
+    if (loadingShown) progressRoll.set(actual);
+    progressBar.setAttribute('aria-valuetext', `已下载 ${received} / ${total} 字节，已初始化 ${loadingSteps.filter((step) => step.value === 1).length} / ${loadingSteps.length} 项`);
+    progressBar.dataset.loaded = received;
+    progressBar.dataset.total = total;
     const list = loadingScreen.querySelector('ol');
     const rows = new Map([...list.children].map((row) => [row.dataset.step, row]));
-    if (loadingShown && displayedStep < loadingSteps.length) {
+    if (prepared) displayedStep = loadingSteps.length;
+    else if (loadingShown && displayedStep < loadingSteps.length) {
       stepShown ??= now;
       if (loadingSteps[displayedStep].value === 1 && now - stepShown >= loadingStepMinimum) {
         displayedStep++;
@@ -605,14 +593,13 @@ export function createUI(actions, { standalone = true } = {}) {
   }
   function prepareDemo() {
     const panel = demoPanel(true);
-    panel.innerHTML = `<div class="demo-loading-percent" role="progressbar" aria-label="演示加载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">0%</div><h1>正在准备演示…</h1><ol>${['演示录制数据', '演示模型', '准备就绪'].map((label, i) => `<li data-demo-step="${i}">${stepIndicator()}${label}</li>`).join('')}</ol>`;
+    panel.innerHTML = `${loadingProgressMarkup('演示加载进度')}<h1>正在准备演示…</h1><ol>${['演示录制数据', '演示模型', '准备就绪'].map((label, i) => `<li data-demo-step="${i}">${stepIndicator()}${label}</li>`).join('')}</ol>`;
     void morphDemo(panel, demoSource);
   }
   function demoProgress(percent, steps) {
     const panel = root.querySelector('.demo-loading');
     if (!panel) return;
-    const output = panel.querySelector('[role=progressbar]');
-    output.textContent = `${Math.floor(percent)}%`; output.setAttribute('aria-valuenow', String(Math.floor(percent)));
+    loadingProgress(panel.querySelector('.loading-progress')).set(percent);
     const current = steps.findIndex((done) => !done);
     panel.querySelectorAll('li').forEach((row, i) => updateLoadingStep(row, { done: !!steps[i], current: i === current }));
   }

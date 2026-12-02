@@ -1,4 +1,5 @@
 import { createThemeToggle } from './theme.js';
+import logo from './brand-logo.svg?raw';
 
 export function createBrand(exploreURL) {
   const header = document.createElement('header');
@@ -10,7 +11,7 @@ export function createBrand(exploreURL) {
     wordmark.dataset.exploreLink = '';
     wordmark.setAttribute('aria-label', 'MetalBrew Playground Lite · 探索');
   }
-  wordmark.innerHTML = '<span class="brand-logo" role="img" aria-label="MetalBrew"></span><span class="brand-playground">Playground</span><span class="lite">Lite</span>';
+  wordmark.innerHTML = `<span class="brand-logo" role="img" aria-label="MetalBrew">${logo}<span class="brand-name"></span></span><span class="brand-playground">Playground</span><span class="lite">Lite</span>`;
   header.append(wordmark);
   createThemeToggle(header);
   return header;

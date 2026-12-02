@@ -51,15 +51,15 @@
   min-height: 38px;
 }
 
-.mobile-workspace:not(.is-exploring) .site-brand :is(.brand-playground, .lite, .theme-toggle) {
+.mobile-workspace:not(.is-exploring) .site-brand :is(.brand-name, .brand-playground, .lite, .theme-toggle) {
   display: none;
 }
 
 .mobile-workspace:not(.is-exploring) .site-brand .brand-logo {
+  display: block;
   width: 32px;
   height: 32px;
   aspect-ratio: 1;
-  mask-image: url('/brand/favicon.svg');
 }
 
 .mobile-workspace:not(.is-exploring) .mobile-explore-back {
