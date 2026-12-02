@@ -24,7 +24,7 @@
   --feature-background: var(--sim2real-tint);
 }
 
-.right-panels > .sim2real-panel {
+.right-panels > .panel.sim2real-panel {
   position: relative;
   padding: 0;
   background: var(--sim2real-panel-color);
