@@ -137,9 +137,9 @@
 .sim2real-ip{width:100%;min-height:42px;padding:9px 12px;background:var(--surface-low);color:var(--ink);border:1px solid var(--border);border-radius:var(--control-radius,8px);font-size:var(--text-body);font-weight:var(--weight-body)}
 .sim2real-ip:focus{outline:2px solid var(--sim2real-accent);outline-offset:0}
 .sim2real-link,.notebook-real-notice button{justify-self:center;color:var(--sim2real-accent);background:transparent;padding:4px 9px;font-size:var(--text-body);text-decoration:underline;text-underline-offset:3px;--button-hover-background:var(--surface-hover)}
-.sim2real-submit{min-width:96px;padding:8px 24px;border-radius:999px;background:var(--sim2real-accent);color:#101733;--button-hover-background:color-mix(in srgb,var(--sim2real-accent) 83%,white)}
+.sim2real-submit{min-width:96px;padding:8px 24px;border-radius:999px;--action-bg:var(--sim2real-accent);--action-ink:#101733;--action-hover:color-mix(in srgb,var(--sim2real-accent) 83%,white)}
 .sim2real-submit:disabled{opacity:.65}
-:root[data-theme=light] .sim2real-submit{color:white;--button-hover-background:color-mix(in srgb,var(--sim2real-accent) 87%,black)}
+:root[data-theme=light] .sim2real-submit{--action-ink:white;--action-hover:color-mix(in srgb,var(--sim2real-accent) 87%,black)}
 .sim2real-end{margin-top:16px}
 .sim2real-error{padding-top:10px;color:var(--danger);font-size:var(--text-compact)}
 
