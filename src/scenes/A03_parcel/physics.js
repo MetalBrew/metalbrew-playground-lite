@@ -1,7 +1,7 @@
-import { Matrix4, Quaternion, Vector3 } from 'three';
-const matrix = new Matrix4(), p = new Vector3(), q = new Quaternion(), frame = new Quaternion(), yawRotation = new Quaternion();
-const half = Math.SQRT1_2;
-const parcelFaces = [[0, 0, 0, 1], [1, 0, 0, 0], [half, 0, 0, half], [-half, 0, 0, half], [0, half, 0, half], [0, -half, 0, half]];
+import { Matrix4, Quaternion } from 'three';
+import { parcelCenter, randomParcelOrientation, setParcelPose } from '../parcel-pose.js';
+
+const matrix = new Matrix4(), q = new Quaternion(), frame = new Quaternion();
 
 function pathFrame(meta, distance) {
   const frames = meta.belt_path.frames;
@@ -14,43 +14,16 @@ function pathFrame(meta, distance) {
 }
 
 function placeParcel(runtime, index, distance) {
-  const { meta, data } = runtime;
+  const { meta } = runtime;
   const pose = pathFrame(meta, distance), lateral = (Math.random() - .5) * .18;
-  q.fromArray(parcelFaces[Math.floor(Math.random() * (meta.soft[index] ? 2 : 6))]);
-  const yaw = Math.random() * Math.PI * 2;
-  q.premultiply(yawRotation.set(0, 0, Math.sin(yaw / 2), Math.cos(yaw / 2)));
+  randomParcelOrientation(meta.soft[index], q);
   const r = matrix.makeRotationFromQuaternion(q).elements, size = meta.dimensions[index];
   const height = (Math.abs(r[2]) * size[0] + Math.abs(r[6]) * size[1] + Math.abs(r[10]) * size[2]) / 2 + .008;
   const x = pose[1] + pose[5] * lateral + pose[6] * height;
   const y = pose[2] + pose[8] * lateral + pose[9] * height;
   const z = pose[3] + pose[11] * lateral + pose[12] * height;
   q.premultiply(frame);
-  const joints = meta.parcel_q[index];
-  if (meta.soft[index]) {
-    meta.parcel_local[index].forEach((point, node) => {
-      p.fromArray(point).applyQuaternion(q);
-      const rest = meta.parcel_rest[index][node];
-      data.qpos[joints[node * 3]] = p.x + x - rest[0];
-      data.qpos[joints[node * 3 + 1]] = p.y + y - rest[1];
-      data.qpos[joints[node * 3 + 2]] = p.z + z - rest[2];
-    });
-  } else {
-    const position = [x, y, z, q.w, q.x, q.y, q.z];
-    joints.forEach((joint, i) => { data.qpos[joint] = position[i]; });
-  }
-  meta.parcel_v[index].forEach((v) => { data.qvel[v] = 0; data.qacc[v] = 0; data.qacc_warmstart[v] = 0; data.qfrc_applied[v] = 0; });
-  meta.parcel_bodies[index].forEach((body) => data.xfrc_applied.fill(0, body * 6, body * 6 + 6));
-}
-
-function parcelCenter(runtime, index, position) {
-  const { data, meta } = runtime;
-  if (!meta.soft[index]) {
-    for (let axis = 0; axis < 3; axis++) position[axis] = data.xpos[meta.objects[index] * 3 + axis];
-    return;
-  }
-  const [start, count] = meta.parcel_vertices[index];
-  position.fill(0);
-  for (let vertex = start; vertex < start + count; vertex++) for (let axis = 0; axis < 3; axis++) position[axis] += data.flexvert_xpos[vertex * 3 + axis] / count;
+  setParcelPose(runtime, index, x, y, z, q);
 }
 
 function setBelt(runtime, running) {

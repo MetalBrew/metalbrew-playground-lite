@@ -18,7 +18,7 @@ button.selected{background:var(--selected);color:var(--selected-ink)}
 #scene-view{position:absolute;inset:0;overflow:hidden;filter:none;transition:filter var(--scene-transition-duration,.2s) ease-in-out}
 #scene-fade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0}
 #scene{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}
-#scene-preview{position:absolute;top:0;left:calc(50% + var(--scene-offset-x,0px));height:100%;width:auto;max-width:none;transform:translateX(-50%);pointer-events:none;opacity:0;transition:opacity .28s var(--ease)}
+#scene-preview{position:absolute;top:50%;left:calc(50% + var(--scene-offset-x,0px));height:var(--scene-preview-height,100%);width:auto;max-width:none;transform:translate(-50%,-50%);pointer-events:none;opacity:0;transition:opacity .28s var(--ease)}
 #scene-preview.visible{opacity:1}
 #scene-view::after{content:"";position:absolute;inset:-24px;background:var(--scene-scrim);opacity:0;pointer-events:none;transition:opacity var(--scene-transition-duration,.2s) ease-in-out}
 :is(.is-loading,.is-switching) #scene-view{pointer-events:none}

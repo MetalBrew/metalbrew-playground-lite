@@ -152,10 +152,10 @@ def _camera_axes(position, target):
     return " ".join(map(str, (*right, *camera_up)))
 
 
-def conveyor_spec(dimensions, masses, soft):
+def parcel_spec(dimensions, masses, soft, layout, parking_y):
     root = ET.fromstring(f"""<mujoco><worldbody>
       <light pos="0 0 3" dir="0 0 -1" diffuse=".7 .7 .7"/>
-      <geom name="parking" type="box" pos="3.4 2 -.025" size="1.4 .12 .025" rgba=".4 .4 .4 1"/>
+      <geom name="parking" type="box" pos="3.4 {parking_y} -.025" size="1.4 .12 .025" rgba=".4 .4 .4 1"/>
       <camera name="auto_sort_camera" pos="0.75 0 2.0" xyaxes="{_camera_axes((0.75, 0, 2.0), (0.5, 0, 0.80))}" fovy="50" resolution="640 480"/>
     </worldbody></mujoco>""")
     world = root[0]
@@ -209,7 +209,7 @@ def conveyor_spec(dimensions, masses, soft):
             world,
             "body",
             name=f"parcel_{i:02}",
-            pos=f"{2.1 + i * 0.2} 2 {size[2] / 2 + 0.001}",
+            pos=f"{2.1 + i * 0.2} {parking_y} {size[2] / 2 + 0.001}",
         )
         if soft[i]:
             add_bag(body, f"bag_{i:02}", size, mass)
@@ -249,40 +249,15 @@ def conveyor_spec(dimensions, masses, soft):
     )
     for i in np.flatnonzero(soft):
         shape_bag(spec, f"bag_{i:02}", dimensions[i])
-    add_conveyor(spec)
+    layout(spec)
     return spec
 
 
-class ParcelScene(BasicOperationScene):
-    title = "Parcel sorting | simulation only"
-    action_labels: ClassVar[dict[int, str]] = {66: "启动 / 停止传送带"}
-    instructions = (
-        "Drag wrist targets | J/K: left/right grip | Space: pause | H: open\n"
-        "A: auto / manual | B: belt | O: parcels | Backspace: reset | Q: quit"
-    )
-
-    def configure_viewer(self, viewer):
-        viewer.cam.lookat[:] = (0.35, 0, 0.85)
-        viewer.cam.distance, viewer.cam.azimuth, viewer.cam.elevation = 2.7, 135, -25
-
-    def viewer_keys(self, viewer):
-        return {
-            66: lambda: self.set_belt(not self.transporting),
-            79: self.reset_parcels,
-        }
-
-    def viewer_text(self):
-        return (
-            f"Belt: {self.transporting} | Spawned: {self.generated} | Recycled: {self.recycled}\n"
-            f"L: {self.hands[0].command[0]:.2f} | R: {self.hands[1].command[0]:.2f}"
-        )
-
-    def __init__(self, *, seed=None, belt_speed=0.06):
-        if not math.isfinite(belt_speed) or not 0 < belt_speed <= 0.2:
-            raise ValueError("皮带速度必须在 (0, 0.2] m/s 内")
+class ParcelWorkstation(BasicOperationScene):
+    def __init__(self, *, seed, layout, parking_y):
         if seed is None:
             seed = int(np.random.SeedSequence().generate_state(1)[0])
-        self.seed, self.belt_speed = seed, belt_speed
+        self.seed = seed
         rng = np.random.default_rng(seed)
         self.dimensions = rng.uniform(
             (0.08, 0.105, 0.135), (0.10, 0.125, 0.16), (POOL_SIZE, 3)
@@ -299,7 +274,9 @@ class ParcelScene(BasicOperationScene):
         super().__init__(
             grippers=True,
             position_servos=True,
-            environment=conveyor_spec(self.dimensions, self.masses, self.soft),
+            environment=parcel_spec(
+                self.dimensions, self.masses, self.soft, layout, parking_y
+            ),
             object_names=[f"parcel_{i:02}" for i in np.flatnonzero(~self.soft)],
         )
         self.tune_position_servos()
@@ -358,6 +335,49 @@ class ParcelScene(BasicOperationScene):
         self._pose = np.zeros(7)
         self._rotation = np.zeros((3, 3))
         self._euler = np.zeros(3)
+
+    def _place(self, index, pose):
+        if self.soft[index]:
+            mujoco.mju_quat2Mat(self._rotation.ravel(), pose[3:])
+            points = self.placed_points[index]
+            np.matmul(self.local_points[index], self._rotation.T, out=points)
+            points += pose[:3]
+            points -= self.rest_points[index]
+            pose = points.ravel()
+        self.place(
+            self.parcel_bodies[index], self.parcel_q[index], self.parcel_v[index], pose
+        )
+
+
+class ParcelScene(ParcelWorkstation):
+    title = "Parcel sorting | simulation only"
+    action_labels: ClassVar[dict[int, str]] = {66: "启动 / 停止传送带"}
+    instructions = (
+        "Drag wrist targets | J/K: left/right grip | Space: pause | H: open\n"
+        "A: auto / manual | B: belt | O: parcels | Backspace: reset | Q: quit"
+    )
+
+    def configure_viewer(self, viewer):
+        viewer.cam.lookat[:] = (0.35, 0, 0.85)
+        viewer.cam.distance, viewer.cam.azimuth, viewer.cam.elevation = 2.7, 135, -25
+
+    def viewer_keys(self, viewer):
+        return {
+            66: lambda: self.set_belt(not self.transporting),
+            79: self.reset_parcels,
+        }
+
+    def viewer_text(self):
+        return (
+            f"Belt: {self.transporting} | Spawned: {self.generated} | Recycled: {self.recycled}\n"
+            f"L: {self.hands[0].command[0]:.2f} | R: {self.hands[1].command[0]:.2f}"
+        )
+
+    def __init__(self, *, seed=None, belt_speed=0.06):
+        if not math.isfinite(belt_speed) or not 0 < belt_speed <= 0.2:
+            raise ValueError("皮带速度必须在 (0, 0.2] m/s 内")
+        self.belt_speed = belt_speed
+        super().__init__(seed=seed, layout=add_conveyor, parking_y=2)
         self.belt = self.model.geom("objects/belt").id
         names = [
             self.model.geom(i).name
@@ -431,18 +451,6 @@ class ParcelScene(BasicOperationScene):
         self._pose[:3] = origin + rotation[:, 2] * (height + 0.008)
         mujoco.mju_mat2Quat(self._pose[3:], (rotation @ local).ravel())
         self._place(index, self._pose)
-
-    def _place(self, index, pose):
-        if self.soft[index]:
-            mujoco.mju_quat2Mat(self._rotation.ravel(), pose[3:])
-            points = self.placed_points[index]
-            np.matmul(self.local_points[index], self._rotation.T, out=points)
-            points += pose[:3]
-            points -= self.rest_points[index]
-            pose = points.ravel()
-        self.place(
-            self.parcel_bodies[index], self.parcel_q[index], self.parcel_v[index], pose
-        )
 
     def logistics(self):
         positions = self.positions

@@ -5,7 +5,7 @@ import Right from '@icon-park/svg/es/icons/Right';
 import Play from '@icon-park/svg/es/icons/PlayOne';
 import Pause from '@icon-park/svg/es/icons/Pause';
 import manifest from 'virtual:scene-resources';
-import { catalog, galleryModel, highlightedScenes } from './scenes/index.js';
+import { catalog, galleryModel, highlightedScenes, sceneNumber } from './scenes/index.js';
 import { featureTags } from './scene-features.js';
 import { observeTheme } from './theme.js';
 import { canOpenOnDevice } from './mobile-layout.js';
@@ -28,10 +28,10 @@ function featuredCard(entry, index, sceneURL) {
   </article>`;
 }
 
-function galleryCard(entry, group, index, sceneURL) {
+function galleryCard(entry, group, sceneURL) {
   return `<div class="explore-card-slot"><a class="explore-card" href="${sceneURL(entry.id)}" data-open-scene="${entry.id}">
     <span class="explore-card-visual"><span class="explore-card-image preview-placeholder"><img class="explore-thumbnail" data-model="${galleryModel(entry)}" alt="" width="720" height="480" loading="lazy" decoding="async"></span></span>
-    <div class="explore-card-copy"><span class="explore-card-category">${group.title} ${String(index + 1).padStart(2, '0')}</span><h3>${entry.title}</h3><p>${entry.summary}</p>${featureTags(entry, true)}</div>
+    <div class="explore-card-copy"><span class="explore-card-category">${group.title} ${sceneNumber(entry)}</span><h3>${entry.title}</h3><p>${entry.summary}</p>${featureTags(entry, true)}</div>
   </a></div>`;
 }
 
@@ -53,7 +53,7 @@ export function createExplore(sceneURL) {
   <div class="explore-collection explore-content">${catalog.map((group) => `<section class="explore-group" aria-labelledby="explore-group-${group.letter}">
     <h2 id="explore-group-${group.letter}">${group.title} <span class="explore-count">${group.items.length}</span></h2>
     <p>${group.summary}</p>
-    <div class="explore-grid">${group.items.map((item, i) => galleryCard(item, group, i, sceneURL)).join('')}</div>
+    <div class="explore-grid">${group.items.map((item) => galleryCard(item, group, sceneURL)).join('')}</div>
   </section>`).join('')}</div>`;
   for (const link of root.querySelectorAll('[data-open-scene]')) {
     if (canOpenOnDevice(link.dataset.openScene)) continue;

@@ -1,4 +1,4 @@
-import { catalog, scenarios, loadScene, sceneEntry } from './scenes/index.js';
+import { catalog, scenarios, loadScene, sceneEntry, sceneNumber } from './scenes/index.js';
 import { demoFor } from './demos.js';
 import { scaleText } from './runtime.js';
 import { environmentVersions, notebookRuntimeEnvironment } from './notebook/environment.js';
@@ -73,7 +73,7 @@ export async function copyText(value) {
 export function createUI(actions, { standalone = true } = {}) {
   const root = document.createElement('div');
   root.id = 'playground';
-  root.innerHTML = `<aside class="left-panels" aria-label="例程与运行环境"><nav class="catalog glass panel" aria-label="例程目录"><h2>例程</h2><div class="catalog-scroll">${catalog.map((group) => `<details class="catalog-group" open><summary>${group.title}${icon('up', 16)}</summary><div class="catalog-items">${group.items.map((item, i) => `<button class="catalog-item" data-scene="${item.id}" type="button"><span class="catalog-number">${String(i + 1).padStart(2, '0')}</span><span class="catalog-label">${item.title}</span>${featureTags(item, true)}</button>`).join('')}</div></details>`).join('')}</div></nav><div class="environment-configurations">${configurationPanel('runtime', '运行配置', false)}${configurationPanel('notebook', 'Notebook', false)}</div></aside>
+  root.innerHTML = `<aside class="left-panels" aria-label="例程与运行环境"><nav class="catalog glass panel" aria-label="例程目录"><h2>例程</h2><div class="catalog-scroll">${catalog.map((group) => `<details class="catalog-group" open><summary>${group.title}${icon('up', 16)}</summary><div class="catalog-items">${group.items.map((item) => `<button class="catalog-item" data-scene="${item.id}" type="button"><span class="catalog-number">${sceneNumber(item)}</span><span class="catalog-label">${item.title}</span>${featureTags(item, true)}</button>`).join('')}</div></details>`).join('')}</div></nav><div class="environment-configurations">${configurationPanel('runtime', '运行配置', false)}${configurationPanel('notebook', 'Notebook', false)}</div></aside>
     <aside id="workspace-panels" class="right-panels mobile-sheet-panels" aria-label="操作与场景详情"><section id="interaction" class="glass panel"></section><section id="detail" class="glass panel"></section></aside>
     <div id="scene-state" class="scene-state" role="status" aria-live="polite"></div><div id="toast" role="status" aria-live="polite"></div>`;
   const loadingScreen = document.getElementById('loading-screen') || createLoadingScreen();
@@ -83,7 +83,7 @@ export function createUI(actions, { standalone = true } = {}) {
   createUIOverlays(root);
   let definition, selection = 0;
   const sceneCleanups = [];
-  let current = scenarios[0], index = 0, method = null, grippers = true, ready = false, activeSide = 0;
+  let current = scenarios[0], method = null, grippers = true, ready = false, activeSide = 0;
   let xrSession = {};
   const interaction = root.querySelector('#interaction'), detail = root.querySelector('#detail'), sceneState = root.querySelector('#scene-state');
   const rightPanels = root.querySelector('.right-panels');
@@ -763,7 +763,7 @@ export function createUI(actions, { standalone = true } = {}) {
     thumbFrame = requestAnimationFrame(continueThumb);
   }
   function renderDetail() {
-    const intro = `<div class="breadcrumb">应用场景 ${icon('right', 14)} ${String(index + 1).padStart(2, '0')} ${current.title}</div>${sceneIntroduction(definition.intro)}`;
+    const intro = `<div class="breadcrumb">应用场景 ${icon('right', 14)} ${sceneNumber(current)} ${current.title}</div>${sceneIntroduction(definition.intro)}`;
     if (readOnly && isTeleopScene(current)) {
       animatePanel(detail, intro + button('demo', `${icon('ppt', 34)}<span><strong>观看遥操演示</strong><small>请在电脑上使用遥操。目前可观看演示。</small></span>${icon('arrow', 21)}`, 'mobile-demo-entry'));
       return;
@@ -824,7 +824,6 @@ export function createUI(actions, { standalone = true } = {}) {
           return;
         }
         current = scene;
-        index = scenarios.indexOf(scene);
         interaction.hidden = false;
         state.grips = [false, false]; state.pinch = [false, false]; state.wrap = [false, false]; state.thumbs = [[0, 0], [0, 0]];
         renderInteraction(); renderDetail();

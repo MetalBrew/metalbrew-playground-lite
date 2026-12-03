@@ -11,7 +11,7 @@ import { glyph } from '../lite-icons.js';
 import { icon } from '../runtime.js';
 
 export { glyph };
-import { catalog, sceneCategory, sceneEntry } from '../scenes/index.js';
+import { catalog, sceneCategory, sceneEntry, sceneNumber } from '../scenes/index.js';
 
 export const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const markdown = new Marked({ renderer: { html: (token) => escape(token.text) } });
@@ -35,7 +35,7 @@ export const composer = (input, submit, controls = '') => `<form class="studio-c
 export function mountStudioPanels({ interaction, detail }, id, intro) {
   const entry = sceneEntry(id), category = catalog[sceneCategory(id)];
   interaction.classList.add('studio-intro'); detail.classList.add('studio-window');
-  interaction.innerHTML = `<div class="breadcrumb">${category.title} <span>›</span> ${id.slice(1, 3)} ${entry.title}</div>${sceneIntroduction(markdown.parse(intro), 'studio-introduction')}${featureTags(entry)}`;
+  interaction.innerHTML = `<div class="breadcrumb">${category.title} <span>›</span> ${sceneNumber(entry)} ${entry.title}</div>${sceneIntroduction(markdown.parse(intro), 'studio-introduction')}${featureTags(entry)}`;
 }
 
 export function insertStudioLibrary(interaction, title, items, actions = '') {

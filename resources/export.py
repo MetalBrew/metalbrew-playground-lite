@@ -22,6 +22,9 @@ from playground_lite.scenarios.application_scenarios.basic_operation.scene impor
     BasicOperationScene,
 )
 from playground_lite.scenarios.application_scenarios.coffee.scene import CoffeeScene
+from playground_lite.scenarios.application_scenarios.parcel_ramps.scene import (
+    ParcelRampScene,
+)
 from playground_lite.scenarios.application_scenarios.parcel_sorting import (
     parcel_sorting as parcel,
 )
@@ -766,6 +769,9 @@ def export_runtime(scene, name):
             belt_speed=scene.belt_speed,
             belt_repeat=STRIPE_REPEAT,
             belt_radius=TURNTABLE_RADIUS,
+        )
+    if isinstance(scene, parcel.ParcelWorkstation):
+        meta.update(
             soft=scene.soft,
             dimensions=scene.dimensions,
             parcel_bodies=scene.parcel_bodies,
@@ -778,6 +784,8 @@ def export_runtime(scene, name):
             parcel_local=scene.local_points,
             parcel_rest=scene.rest_points,
         )
+    if isinstance(scene, ParcelRampScene):
+        meta["parcel_feed"] = scene.parcel_feed
     if name == "A04_popcorn":
         meta.update(
             particle_bodies=scene.popcorn,
@@ -871,6 +879,11 @@ def export_runtime(scene, name):
         result["camera"] = {
             "position": [-3.2, 3.7, 3.7],
             "target": [1.1, 0.73, -0.1],
+        }
+    if isinstance(scene, ParcelRampScene):
+        result["camera"] = {
+            "position": [-1.45, 2.50, 0.75],
+            "target": [0.46, 0.68, 0.14],
         }
     if name == "A07_shipping_label":
         result["camera"] = {
@@ -1016,6 +1029,7 @@ def main():
         "A01_basic": lambda: BasicOperationScene(grippers=True),
         "A01_basic_hand": lambda: BasicOperationScene(grippers=False),
         "A03_parcel": lambda: parcel.ParcelScene(seed=7),
+        "A13_parcel_ramps": ParcelRampScene,
         "A04_popcorn": lambda: PopcornScene(seed=7, base_x=-0.14),
         "A05_engraving": EngravingScene,
         "A06_tangram": lambda: TangramScene(seed=7),
@@ -1096,7 +1110,7 @@ def main():
                 )
             if name == "D02_roboapi":
                 set_roboapi_home(scene)
-            if isinstance(scene, parcel.ParcelScene):
+            if isinstance(scene, parcel.ParcelWorkstation):
                 scene.reset_parcels()
             result = export_runtime(scene, name)
         finally:

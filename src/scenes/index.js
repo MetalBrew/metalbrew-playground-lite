@@ -7,6 +7,7 @@ export const scenarios = [
   { id: 'A01_basic', title: '基本双手桌面操作', summary: '随便玩一下桌面上的物品。', galleryCamera: 'worktable', endEffectors: { gripper: 'A01_basic', hand: 'A01_basic_hand' } },
   { id: 'A02_visual_servo', title: '自动视觉伺服', summary: '让机器人根据相机图像调整末端位姿。', galleryCamera: 'worktable', teleop: false, preview: 'A02_visual_servo', notebook: applicationEnvironment('A02_visual_servo', ['numpy', 'pillow']) },
   { id: 'A03_parcel', title: '快递分拣', summary: '经典机器人项目之快递翻面', limitedTorqueServo: true },
+  { id: 'A13_parcel_ramps', number: '3.1', title: '斜坡快递分拣', summary: '把左坡送来的纸箱和软包移到右坡，让它们滑进购物筐。', galleryCamera: 'wideWorkstation', minViewAspect: 1.45, limitedTorqueServo: true },
   { id: 'A04_popcorn', title: '爆米花铲取', summary: '走过路过不要错过，爆米花10块钱一斤', galleryCamera: 'worktableOblique', engines: ['MuJoCo', 'Jolt'] },
   { id: 'A05_engraving', title: '曲面文字雕刻', summary: '今天 COSPLAY 铣床', highlight: 4, galleryCamera: 'worktable', teleop: false, preview: 'A05_engraving', notebook: applicationEnvironment('A05_engraving', plotting) },
   { id: 'A06_tangram', title: '五形拼板', summary: '抓取并摆放五块拼板，让它们各就各位。', galleryCamera: 'worktable' },
@@ -60,6 +61,7 @@ export const catalog = [
 const pages = import.meta.glob('./*/index.js');
 const entries = catalog.flatMap(({ items }) => items);
 export const highlightedScenes = entries.filter(({ highlight }) => highlight).sort((a, b) => a.highlight - b.highlight);
+export const sceneNumber = (entry) => entry.number ?? entry.id.slice(1, 3);
 export const galleryModel = (entry) => entry.preview || entry.endEffectors?.gripper || entry.id;
 export const sceneAlias = (name) => name === 'C01_infi_tangram' ? 'C02_infi_tangram' : name;
 export const sceneEntry = (name) => entries.find((item) => item.id === sceneAlias(name));

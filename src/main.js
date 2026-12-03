@@ -80,11 +80,11 @@ function captureScene() {
   stage.renderFrame();
   fadeContext.drawImage(canvas, 0, 0);
   if (preview.classList.contains('visible') && preview.naturalWidth) {
-    const width = fadeCanvas.height * preview.naturalWidth / preview.naturalHeight;
+    const imageBounds = preview.getBoundingClientRect(), canvasBounds = canvas.getBoundingClientRect();
+    const ratio = fadeCanvas.width / canvasBounds.width;
     fadeContext.globalAlpha = Number(getComputedStyle(preview).opacity);
-    const offset = (preview.getBoundingClientRect().left - canvas.getBoundingClientRect().left) * fadeCanvas.width / canvas.clientWidth;
     fadeContext.filter = getComputedStyle(preview).filter;
-    fadeContext.drawImage(preview, offset, 0, width, fadeCanvas.height);
+    fadeContext.drawImage(preview, (imageBounds.left - canvasBounds.left) * ratio, (imageBounds.top - canvasBounds.top) * ratio, imageBounds.width * ratio, imageBounds.height * ratio);
     fadeContext.filter = 'none';
     fadeContext.globalAlpha = 1;
   }
@@ -240,6 +240,7 @@ let sheetPosition;
 function syncViewInsets() {
   if (narrowWorkspace()) {
     sceneView.style.setProperty('--scene-offset-x', '0px');
+    sceneView.style.removeProperty('--scene-preview-height');
     if (!stage) return;
     const { clientWidth: width, clientHeight: height } = canvas;
     const demo = document.body.classList.contains('is-demo');
@@ -260,8 +261,14 @@ function syncViewInsets() {
   }
   if (demoPlayer) return;
   const panelStyle = getComputedStyle(panels), navigationStyle = getComputedStyle(navigation);
-  const insets = document.body.classList.contains('is-authoring') ? { left: parseFloat(navigationStyle.left) + parseFloat(navigationStyle.width), right: parseFloat(panelStyle.right) + parseFloat(panelStyle.width) } : null;
+  const minAspect = sceneEntry(current)?.minViewAspect;
+  const insets = minAspect || document.body.classList.contains('is-authoring') ? { left: parseFloat(navigationStyle.left) + parseFloat(navigationStyle.width), right: parseFloat(panelStyle.right) + parseFloat(panelStyle.width) } : null;
+  if (minAspect && canvas.clientHeight) {
+    const availableWidth = Math.max(1, canvas.clientWidth - insets.left - insets.right);
+    insets.zoom = Math.min(1, availableWidth / (canvas.clientHeight * minAspect));
+  }
   stage?.setViewInsets(insets);
+  sceneView.style.setProperty('--scene-preview-height', `${100 * (insets?.zoom ?? 1)}%`);
   sceneView.style.setProperty('--scene-offset-x', `${insets ? (insets.left - insets.right) / 2 : 0}px`);
 }
 const layoutObserver = new ResizeObserver(() => { if (!narrowWorkspace() || !touchInput.matches) syncViewInsets(); });

@@ -16,7 +16,7 @@ import { environmentHighlight, notebookBackend, notebookCompletion, notebookDire
 import { renderSourceForm } from './form.js';
 import { notebookOutput, renderBundle, renderMarkdown, renderTextOutput, widgetViewMime } from './output.js';
 import { createImagePreview } from './image-preview.js';
-import { sceneCategory, sceneEntry, catalog } from '../scenes/index.js';
+import { sceneCategory, sceneEntry, sceneNumber, catalog } from '../scenes/index.js';
 export { createNotebookRuntime } from './runtime.js';
 
 const widgetStateMime = 'application/vnd.jupyter.widget-state+json';
@@ -390,8 +390,8 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     interaction.classList.add('notebook-intro'); detail.classList.add('notebook-window');
     const info = notebook.metadata.metalbrew;
     const category = catalog[sceneCategory(info.id)];
-    const ordinal = String(category.items.findIndex((item) => item.id === info.id) + 1).padStart(2, '0');
-    interaction.innerHTML = `<div class="breadcrumb">${escape(category.title)} <span>›</span> ${ordinal} ${escape(info.title)}</div>${sceneIntroduction(renderMarkdown(page.intro), 'notebook-introduction')}${featureTags(sceneEntry(info.id))}<div class="notebook-inputs">${(hasSceneInputs ? [
+    const entry = sceneEntry(info.id);
+    interaction.innerHTML = `<div class="breadcrumb">${escape(category.title)} <span>›</span> ${sceneNumber(entry)} ${escape(info.title)}</div>${sceneIntroduction(renderMarkdown(page.intro), 'notebook-introduction')}${featureTags(entry)}<div class="notebook-inputs">${(hasSceneInputs ? [
       ...(latestMeta.mode === 'dynamics' ? [['external_force', '外力拖拽', '直接拖动右臂施加外力，松开即撤去。']] : []),
       ['tcp_target', '3D 手柄', '设置目标位姿，由 Python 读取并执行。'],
     ] : []).map(([key, title, description]) => `<div class="notebook-input-group"><label class="notebook-input"><span><strong>${title}</strong><small>${description}</small></span><input type="checkbox" role="switch" data-input="${key}" ${inputEnabled[key] ? 'checked' : ''} aria-label="${title}"></label>${key === 'external_force' ? `<label class="notebook-force" ${inputEnabled.external_force ? '' : 'hidden'}><span>拖拽力度 <output>${forceStrength.toFixed(2)}×</output></span><input type="range" class="range-detents" data-force min="${forceConfig.min}" max="${forceConfig.max}" step="0.01" value="${forceStrength}" aria-label="拖拽力度" title="默认 ${forceConfig.default.toFixed(2)}×" style="--range-default:calc(9px + (100% - 18px) * ${(forceConfig.default - forceConfig.min) / (forceConfig.max - forceConfig.min)})"></label>` : ''}</div>`).join('')}</div>${stage ? `<div class="notebook-scene-reset"><div>${resetSceneButton()}</div></div>` : ''}`;
