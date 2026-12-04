@@ -127,7 +127,7 @@ export default defineConfig(({ command, mode }) => ({
     },
   }],
   worker: { plugins: () => [resourceManifest()], rollupOptions: { output: { entryFileNames: (chunk) => chunk.name === 'image-worker' ? 'assets/ideas-image-worker-[hash].js' : 'assets/[name]-[hash].js' } } },
-  build: mode === 'recorder' ? { outDir: 'tmp/recorder-dist', rollupOptions: { input: join(root, 'resources/recorder/index.html') } } : { rollupOptions: { input: { main: join(root, 'index.html'), xr: join(root, 'xr.html'), ideas: join(root, 'ideas/index.html') } } },
+  build: mode === 'recorder' ? { outDir: 'tmp/recorder-dist', rollupOptions: { input: join(root, 'resources/recorder/index.html') } } : { rollupOptions: { input: { main: join(root, 'index.html'), xr: join(root, 'xr.html'), ideas: join(root, 'ideas/index.html'), 'os-demo': join(root, 'os-demo/index.html') } } },
   server: {
     watch: { ignored: ['**/tmp/**'] },
     proxy: { '/api/phone': { target: 'http://127.0.0.1:5175', ws: true } },
