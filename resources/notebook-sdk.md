@@ -37,7 +37,7 @@ src/python/
     scenes/
   _metalbrew.pyi
   _metalbrew_playground.pyi
-src/scenes/A05_engraving/
+src/scenes/A06_engraving/
   index.js
   intro.md
   notebook.ipynb
@@ -46,7 +46,7 @@ src/scenes/A05_engraving/
   physics.js
 ```
 
-`metalbrew_sdk` 与 Playground 包的依赖方向是单向的。浏览器的数据转换在 `_browser.py`；纯数学模块使用 NumPy 类型。Notebook 在项目目录的 `index.js` 用 `pythonModules` 声明编号模块，如 `metalbrew_playground.scenes.A05_engraving.io`。Worker 根据当前场景将 `call(scene, method, value)` 分发到物理扩展注册的处理器，场景状态通过 `checkpoint/restore/field/stop` 钩子管理。
+`metalbrew_sdk` 与 Playground 包的依赖方向是单向的。浏览器的数据转换在 `_browser.py`；纯数学模块使用 NumPy 类型。Notebook 在项目目录的 `index.js` 用 `pythonModules` 声明编号模块，如 `metalbrew_playground.scenes.A06_engraving.io`。Worker 根据当前场景将 `call(scene, method, value)` 分发到物理扩展注册的处理器，场景状态通过 `checkpoint/restore/field/stop` 钩子管理。
 
 ## 3. 整机接口与可移植控制
 
@@ -96,14 +96,14 @@ Lite 和 OS 的 `Runtime.ik()` 共用 Locus 运动策略。每次调用沿用上
 | --- | --- |
 | `python` | Pyodide 和声明的科学计算包，例如 E01 |
 | `dynamics` | 仿真关节控制、执行器限幅、MuJoCo 动力学，例如 B 组、D01、D04 |
-| `kinematic` | 关节位置目标、场景限速/碰撞、物理推进，例如 A02、A05、D05 |
+| `kinematic` | 关节位置目标、场景限速/碰撞、物理推进，例如 A02、A06、D05 |
 
 - `Cameras(*names)` 与 OS 使用相同主题和帧结构。在 Lite 用 `async with` 打开，`await cameras.next_frame(name, after_sequence, timeout)` 返回 `(sequence, jpeg)`，`snapshot()` 给出各主题最新的 `(jpeg, monotonic_time)`。 `decode_jpeg` 返回 BGR。使用 JPEG 的 Notebook 声明 Pillow 依赖。
 - `await sim.capture(name)` 提供 RGB、深度、仿真时间、世界外参与反投影。相机名通过 `sim.camera_names` 查询，A02 的 RGB-D 算法使用这一扩展。
 - `sim.camera_optics(focal_length=…, focus_distance=…)` 设置仿真的头部相机焦距（毫米）与对焦距离（米）。默认值分别为 2.02 mm 和 0.65 m。修改焦距后，视觉代码应同步更新以像素为单位的相机内参。
 - `Runtime.end_effector(runtime.eef_specs[...], runtime.robot())` 绑定已经装入场景的夹爪或 Wuji Hand 2；按关节顺序提供位置和力矩反馈，夹爪按 OS 的 0–1.05 rad 约定换算到网页行程。力矩命令取决于执行器能力。升降柱通过 `LiftControl` 独立使能和控制高度，仿真范围 0–0.30 m。硬件枚举、零位校准与故障码由实体设备服务提供。
 - C03 提供 Wuji Hand 2 的 SIM 和 REAL 入口。先调用 `Runtime.end_effector(runtime.eef_specs["wuji_hand2"], runtime.robot())`，再在控制会话内通过 `eef.hand("left")` 使用 `control_pos`、`feedback` 和 `get_status`。REAL 通过网关调用 OS Wuji SDK。`hands={"left": {"control": True}, "right": {"control": False}}` 可按手配置是否发送位置命令，也接受 OS 的 `serial_number`、`effort_limit`、`kp`、`kd` 和 `disabled_joint`。网关随控制会话释放手的占用。
-- `metalbrew_playground.skills.WujiHandSkill` 封装 `open()`、`pinch(amount=1)`、`wrap(amount=1)` 和 `thumb(x, y)`。动作强度为 0–1，拇指输入为 −1–1，输出与桌面遥操共用同一组关节目标和限位。
+- `metalbrew_playground.skills.WujiHandSkill` 封装 `open()`、`pinch(amount=1)`、`wrap(amount=1)` 和 `thumb(x, y)`。动作强度为 0–1，拇指输入为 −1–1，每个方法只更新对应的通道，`set(pinch=…, wrap=…, thumb=(x, y))` 一次发送组合目标，`open()` 将各通道归零。键鼠、XR 手柄和 SDK 共用目标计算和关节限位。
 - `resources.export --weights` 同步 OS 的 Locus ONNX、MuJoCo 模型和元数据。`resources.supersonic_lite` 导出 OS 的 SuperSonicLite VR ONNX 与分块校验信息。Web 遥操使用历史位置、速度和上步动作，在 50 Hz 仿真时间间隔上跟踪固定头部和双腕目标。应用场景保留固定头部的关节布局。Notebook 的 `Runtime.ik()` 使用 Locus。
 - `resources.notebook_model` 生成七轴教学、十四轴双臂、十九轴 Semi-LV1 与带独立升降轴的模型。`resources.studio.model` 更新 Studio 的机器人。
 - 资源导出与部署见 [开发与仓库边界](development.md)。更新刚体、关节或形变布局时重新核对录制和模型的版本绑定。
@@ -112,7 +112,7 @@ Lite 和 OS 的 `Runtime.ik()` 共用 Locus 运动策略。每次调用沿用上
 
 - `Simulation.snapshot()` 读取独立的受控轴快照。 `Simulation.apply_joint_torque/apply_wrench` 与 `external_torque()` 访问仿真扰动，`constraint_reaction()` 单独读取约束反力，`contacts()` 给出接触对及法向力。
 - `Simulation.target(site=None)` 读取网页 3D 手柄，省略站点时使用当前场景提供的手柄站点。
-- `Simulation.reset()` 恢复环境，`Stock` 管理 A05 曲面、刀具装配和材料去除。`tool_pose(point, sample, mount)` 根据形状采样和装配求工具位姿。
+- `Simulation.reset()` 恢复环境，`Stock` 管理 A06 曲面、刀具装配和材料去除。`tool_pose(point, sample, mount)` 根据形状采样和装配求工具位姿。
 - 浏览器对象持有所属环境代次。切换环境后，旧机器人、模型和场景 IO 拒绝访问；纯数组和已导出的数值副本可以继续使用。
 
 ## 7. Notebook 的教学与注释规范
@@ -191,7 +191,7 @@ elif __REAL__:
 
 | 分组 | 当前例程 ID |
 | --- | --- |
-| A 应用场景 | A01_basic、A02_visual_servo、A03_parcel、A13_parcel_ramps（展示编号 3.1）、A04_popcorn、A05_engraving、A06_tangram、A07_shipping_label、A08_plug_insertion、A09_thermos_filling、A10_supermarket、A11_coffee、A12_printing |
+| A 应用场景 | A01_basic、A02_visual_servo、A03_parcel、A04_parcel_ramps、A05_popcorn、A06_engraving、A07_tangram、A08_shipping_label、A09_plug_insertion、A10_thermos_filling、A11_supermarket、A12_coffee、A13_printing |
 | B 基本仿真 | B01_joint_position_read、B02_joint_position_control、B03_joint_velocity_control、B04_joint_torque_control、B05_joint_feedback、B06_qp_trajectory、B07_gravity_compensation、B08_joint_impedance、B09_joint_admittance、B10_cartesian_impedance、B11_cartesian_admittance |
 | C Sim2Real | C02_infi_tangram（无限五形拼板） |
 | D 创意工坊 | D01_motion_generation（动作生成）、D02_roboapi、D03_video_imitation（视频模仿） |
@@ -200,13 +200,13 @@ elif __REAL__:
 
 共享环境/视觉资源不是例程，使用 `shared_position/shared_dual_arm/shared_semi_lv1/shared_lift`，不占教学编号。A01 的灵巧手变体使用 `A01_basic_hand`。机器人型号 `semi-lv1/dual-arm-lv1`、物理对象名与业务字段不因例程重命名而改变。
 
-新入口例如 `?scene=A05_engraving`。重命名时同步 `.mbxr` 的 scene/model/modelVersion，保持帧与时间数据不变；资源内容哈希按新路径内容更新，不为旧场景 ID 建立另一套长期实现。
+新入口例如 `?scene=A06_engraving`。重命名时同步 `.mbxr` 的 scene/model/modelVersion，保持帧与时间数据不变；资源内容哈希按新路径内容更新，不为旧场景 ID 建立另一套长期实现。
 
 ## 10. 资源与生命周期规范
 
 公共源代码、解释器、计算库、物理资源、机器人模型按真实身份复用，场景仅维护自己的增量。运行时不从 CDN 或仓库外路径加载代码/模型。Studio 用户显式配置的模型 API 是外部推理服务，不作为代码或模型资源来源。资源准备、缓存、加载清单、进度、黑场/模糊过渡、面板和物理执行必须复用公共实现，不为 Notebook 或新分组另建第二套。
 
-A04 爆米花颗粒只由 Jolt 模拟，导出时删除 MuJoCo 中对应的刚体、关节和几何。`render_bodies/render_initial` 描述当前渲染模型的姿态布局，Jolt 写入颗粒显示槽。录制包含完整渲染姿态及当前 MuJoCo 的关节数组。
+A05 爆米花颗粒只由 Jolt 模拟，导出时删除 MuJoCo 中对应的刚体、关节和几何。`render_bodies/render_initial` 描述当前渲染模型的姿态布局，Jolt 写入颗粒显示槽。录制包含完整渲染姿态及当前 MuJoCo 的关节数组。
 
 | 操作 | Notebook | 场景 |
 | --- | --- | --- |
@@ -226,7 +226,7 @@ A04 爆米花颗粒只由 Jolt 模拟，导出时删除 MuJoCo 中对应的刚�
 ```bash
 uv run --project ../metalbrew_os_beta --no-sync ruff check .
 uv run --project ../metalbrew_os_beta --no-sync ruff format --check .
-uv run --project ../metalbrew_os_beta --no-sync ty check --extra-search-path src/python src/python src/scenes/A05_engraving/io.py src/scenes/A05_engraving/geometry.py
+uv run --project ../metalbrew_os_beta --no-sync ty check --extra-search-path src/python src/python src/scenes/A06_engraving/io.py src/scenes/A06_engraving/geometry.py
 ```
 
 调整模块、ID 或公共接口时同步 Notebook 调用、源码加载器、资源清单、导出工具、文档、类型与录制兼容校验。检查真实 Python 语法、模块可加载和代表性调用，不通过放宽类型规则、伪造反馈、吞掉异常或保留两套旧接口掩盖迁移遗漏。构建和按需验证遵循仓库约定，临时产物放 `tmp/`。
@@ -235,11 +235,11 @@ uv run --project ../metalbrew_os_beta --no-sync ty check --extra-search-path src
 
 Studio 是与遥操、Notebook 并列的交互形式，catalog 使用 `studio` 环境声明。`src/studio/` 负责会话、API、Agent 工具、动作编译与播放器；`src/scenes/D01_motion_generation/` 提供场景介绍、机器人使用资料、完整工作流和标准源码。公共 Pyodide 加载、Worker 生命周期与 Python 编辑器放在 `src/python/`，由 Notebook 和 Studio 共用；加载、缓存、过渡、侧栏、主题与位置物理执行继续使用现有公共实现。Studio 不加载未使用的末端 IK 资源。
 
-D01 使用固定基座的完整 Semi-LV1，共 19 个转动关节。机器人结构、名称顺序、轴、父子变换、零位与限位来自 `resources/studio/model.py` 导出的同一物理模型；`robot.md` 解释方向与驱动关系，完整示例必须实际通过验证。新增关节、模型或接口时同步资料、范例、资源、验证器和格式版本。首版面向非接触的上半身表达动作。
+D01 使用固定基座的 Semi-LV1 和两只 Wuji Hand 2，共 59 个转动关节。机器人结构、名称顺序、轴、父子变换、零位与限位来自 `resources/studio/model.py` 导出的同一物理模型；`robot.md` 解释方向与驱动关系，完整示例必须实际通过验证。新增关节、模型或接口时同步资料、范例、资源、验证器和格式版本。首版面向非接触的上半身表达动作。
 
-九个内置动作使用当前模型的机器人描述和技能资料，在 Studio 中生成并通过浏览器物理验证。关节巡检根据模型零位和限位逐关节计算扫描范围，起身回正演示固定基座上的上半身动作。`--prepare` 在完整评估通过后输出 `public/scenes/D01_motion_generation/examples.json`，其中的源码、编译后的 NPZ 及验证报告绑定当前物理资源哈希。修改源码、编译器、验证器或模型后，重新运行准备命令并提交生成的资源。浏览器在预编译包缺失或与当前资源不匹配时，按同一流程编译和验证当前源码并报告进度。
+九个内置动作使用当前模型的机器人描述和技能资料，在 Studio 中生成并通过浏览器物理验证。关节巡检根据模型初始姿态和限位计算扫描范围，先巡检腰、头和双臂，再并行巡检左右手的对应关节，起身回正演示固定基座上的上半身动作。`--prepare` 在完整评估通过后输出 `public/scenes/D01_motion_generation/examples.json`，其中的源码、编译后的 NPZ 及验证报告绑定当前物理资源哈希。修改源码、编译器、验证器或模型后，重新运行准备命令并提交生成的资源。浏览器在预编译包缺失或与当前资源不匹配时，按同一流程编译和验证当前源码并报告进度。
 
-生成脚本定义 `generate(robot, fps=100)`，返回 `joint_pos`（T×19、rad）及可选布尔 `loop`。NumPy 和 `studio_motion.keyframes/smoothstep` 负责确定性轨迹计算，可信编译器负责 NPZ 打包。NPZ 包含 `joint_pos`、`joint_names`、`fps`、`loop`、`robot`、`source`。常规 Agent 流程让模型输出算法源码，不输出二进制、Base64 或逐帧数据。播放经公共限速与碰撞 QP、位置等式约束和 MuJoCo 步进执行，不通过改渲染骨骼或直接设置 qpos 播放。
+生成脚本定义 `generate(robot, fps=100)`，返回 `joint_pos`（T×59、rad）及可选布尔 `loop`。NumPy 和 `studio_motion.keyframes/smoothstep` 负责确定性轨迹计算，可信编译器负责 NPZ 打包。NPZ 包含 `joint_pos`、`joint_names`、`fps`、`loop`、`robot`、`source`。常规 Agent 流程让模型输出算法源码，不输出二进制、Base64 或逐帧数据。播放经公共限速与碰撞 QP、位置等式约束和 MuJoCo 步进执行，不通过改渲染骨骼或直接设置 qpos 播放。
 
 「捧腹大笑」提供脚本与直写两种 Demo。直写源文件 `motion.json` 包含 `duration`、`loop` 和 `tracks`，轨道用完整关节名及覆盖完整动作的 `[秒, 弧度]` 时间序列，每个采样对保存为一行。活动关节须明确提供起止与各阶段的角度，未指定关节保持 home。保形三次插值仅用于补齐采样间隙，输出为 100 Hz。直写数据不执行模型编写的代码；两者使用相同的 NPZ 字段、验证器和播放器，`source` 字段分别为 `studio-python` 和 `studio-direct`。
 
@@ -253,7 +253,7 @@ D01 使用固定基座的完整 Semi-LV1，共 19 个转动关节。机器人结
 
 右侧面板通常按内容决定高度；空白会话和会话历史固定为 450px，已有会话固定为 675px。切换时保留内容过渡动画。聊天面板被侧栏截断且仍有操作空间时，输入区与渐变使用 CSS 吸附于可见区域底部，右栏滚动不改变消息区高度或滚动位置；消息和历史列表超高时内部滚动。发送后立即显示“正在思考”总状态；执行期间不同工具按顺序展开堆叠，连续同类调用合并，超过一次显示带数量的胶囊。当前工具文字逐字波浪起伏，左侧显示旋转加载图标，完成后恢复工具图标；动作编译与验证的状态使用同一行式样和动画。整轮结束自动折叠，新增记录、计数和执行阶段变化使用公共动画节奏，切换页面与开始对话均有退出/进入过渡。API 获取与测试状态使用测试按钮旁的加载图标和绿色勾，不显示获取数量。
 
-动作 ZIP 包含 `metadata.json`、`motion.npz` 和一种可编辑源文件（`mode: script` 为 `motion.py`，`mode: direct` 为 `motion.json`），批量包按动作目录组织，不包含 API 配置或会话。导入只接受完整动作包，以当前环境重跑源码、验证，并与 NPZ 逐值核对，整批检查后才加入动作列表；导入为独立新动作。直接导入单个 NPZ 无法保留可编辑生成链路，不予支持。
+动作 ZIP 包含 `metadata.json`、`motion.npz` 和一种可编辑源文件（`mode: script` 为 `motion.py`，`mode: direct` 为 `motion.json`），批量包按动作目录组织，不包含 API 配置或会话。导入只接受完整动作包，以当前环境重跑源码、验证，并与 NPZ 逐值核对，整批检查后才加入动作列表；导入为独立新动作。模型版本 1 的旧动作需要用当前模型重新编译和验证。
 
 离线模型导出与真实浏览器评估：
 

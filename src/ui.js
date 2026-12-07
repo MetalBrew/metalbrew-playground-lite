@@ -47,7 +47,7 @@ const thumbGrid = Array.from({ length: 81 }, (_, index) => {
   const x = index % 9 - 4, y = Math.floor(index / 9) - 4;
   return `<span class="thumb-mark${x === 0 || y === 0 ? ' axis' : ''}${x === 0 && y === 0 ? ' center' : ''}" data-x="${x / 4}" data-y="${y / 4}" style="left:${(x + 4) * 12.5}%;top:${(4 - y) * 12.5}%"></span>`;
 }).join('');
-const solverDescriptions = { Locus: '轻量神经网络 IK', DAQP: '约束逆运动学', SuperSonicLite: 'OS 稀疏关键点策略' };
+const solverDescriptions = { Locus: '使用神经网络求解', SuperSonicLite: '使用动作跟踪策略求解', DAQP: '使用约束优化求解' };
 const installerUrl = 'https://raw.githubusercontent.com/MetalBrew/metalbrew_os_beta/master/install.sh';
 const installation = `installer=$(curl -fsSL ${installerUrl}) && bash -c "$installer" --`;
 const agentPrompt = `帮我从 ${installerUrl} 安装 MetalBrew OS，检查并安装所有需要的依赖，完成后验证是否可以正常运行。`;
@@ -673,7 +673,7 @@ export function createUI(actions, { standalone = true } = {}) {
     const variant = endEffectorSwitch();
     const handles = `<div class="hint">${icon('mouse', 25)}<span id="handle-hint"></span></div><div class="segmented choice-group handle-mode" aria-label="三维手柄模式">${[['mixed', '混合', 'R + T'], ['translate', '移动', 'T'], ['rotate', '旋转', 'R']].map(([mode, label, shortcut]) => button(mode, `<strong>${label}</strong><small>${shortcut}</small>`, state.handle === mode ? 'selected' : '', `aria-pressed="${state.handle === mode}"`)).join('')}</div><div class="hint">${icon('command', 25)}<span>使用下面的快捷键或点击<br>来执行操作。</span></div>`;
     const grips = teleopGripControls('grip');
-    const fingers = `<div class="segmented choice-group side-switch">${[0, 1].map((side) => button(`side-${side}`, `${key(side ? 'E' : 'Q')}<span class="side-label">${icon('palm', 24)}<strong>${side ? '右手' : '左手'}</strong></span>`, activeSide === side ? 'selected' : '')).join('')}</div><div class="grip-controls finger-controls">${button('pinch', `${key('␣')}<strong>双指捏合</strong>`, state.pinch[activeSide] ? 'selected' : '')}${button('wrap', `${key('F')}<strong>四指包络</strong>`, state.wrap[activeSide] ? 'selected' : '')}</div><div class="thumb-control"><div><div class="wasd">${key('W')}<div>${key('A')}${key('S')}${key('D')}</div></div><strong>拇指位置</strong></div><div class="joystick" role="slider" tabindex="0" aria-label="拇指位置，使用 W A S D 调整" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div class="thumb-field" aria-hidden="true">${thumbGrid}</div><span class="thumb-dot" aria-hidden="true"></span></div></div>`;
+    const fingers = `<div class="segmented choice-group side-switch">${[0, 1].map((side) => button(`side-${side}`, `${key(side ? 'E' : 'Q')}<span class="side-label">${icon('palm', 24)}<strong>${side ? '右手' : '左手'}</strong></span>`, activeSide === side ? 'selected' : '')).join('')}</div><div class="grip-controls finger-controls">${button('pinch', `${key('␣')}<strong>双指捏合</strong>`, state.pinch[activeSide] ? 'selected' : '')}${button('wrap', `${key('F')}<strong>四指包握</strong>`, state.wrap[activeSide] ? 'selected' : '')}</div><div class="thumb-control"><div><div class="wasd">${key('W')}<div>${key('A')}${key('S')}${key('D')}</div></div><strong>拇指位置</strong></div><div class="joystick" role="slider" tabindex="0" aria-label="拇指位置，使用 W A S D 调整" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div class="thumb-field" aria-hidden="true">${thumbGrid}</div><span class="thumb-dot" aria-hidden="true"></span></div></div>`;
     animateInteraction(interaction, `${back()}<h1>使用键鼠</h1>${variant}${handles}${grippers ? grips : fingers}${wristCameras.controls}`, updateMouse);
     const joystick = interaction.querySelector('.joystick');
     if (joystick) {
@@ -702,7 +702,6 @@ export function createUI(actions, { standalone = true } = {}) {
     else {
       const grip = grippers ? state.grips : state.wrap;
       grip[side] = !grip[side];
-      state.pinch[side] = false;
       actions.hand(side, state);
     }
     updateGestureKeys(actions.gestureSide());

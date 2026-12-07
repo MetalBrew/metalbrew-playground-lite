@@ -15,7 +15,7 @@ export function handSkill(side, { pinch = 0, wrap = 0, thumb = [0, 0] }, limits)
   fingers.forEach((joints, finger) => {
     joints.forEach((value, i) => {
       const index = 4 + finger * 4 + i;
-      values[index] += (value - values[index]) * wrap;
+      values[index] += value * wrap * (finger === 0 ? 1 - pinch : 1);
     });
   });
   return limits ? values.map((value, i) => Math.max(limits[i][0], Math.min(limits[i][1], value))) : values;

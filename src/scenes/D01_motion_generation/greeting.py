@@ -50,4 +50,9 @@ def generate(robot, fps=100):
     ):
         positions[:, index[name]] += amplitude * envelope * np.sin(phase - lag)
 
+    fingers = _hold(time, 0.20, 0.95, 1.22, 2.06) + _hold(time, 5.16, 5.68, 5.92, 6.86)
+    for name in ("index_finger", "middle_finger", "ring_finger", "pinky"):
+        positions[:, index[f"right/r_{name}_mcp_flex"]] += 0.25 * fingers
+        positions[:, index[f"right/r_{name}_pip"]] += 0.20 * fingers
+
     return {"joint_pos": positions, "loop": False}

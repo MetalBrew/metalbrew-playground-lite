@@ -45,7 +45,7 @@ Python 工具使用 `uv run --project ../metalbrew_os_beta --no-sync` 调用现�
 ```bash
 uv run --project ../metalbrew_os_beta --no-sync ruff check .
 uv run --project ../metalbrew_os_beta --no-sync ruff format --check .
-uv run --project ../metalbrew_os_beta --no-sync ty check --extra-search-path src/python src/python src/scenes/A05_engraving/io.py src/scenes/A05_engraving/geometry.py
+uv run --project ../metalbrew_os_beta --no-sync ty check --extra-search-path src/python src/python src/scenes/A06_engraving/io.py src/scenes/A06_engraving/geometry.py
 npm run build:edgeone
 git diff --check
 ```

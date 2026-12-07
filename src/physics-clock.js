@@ -26,7 +26,7 @@ export class PhysicsClock {
       const interval = this.interval();
       const batch = Math.max(1, Math.floor(interval / dt));
       const count = this.catchUp() && this.remaining >= interval + dt ? batch * 2 : batch;
-      while (this.remaining + 1e-10 >= dt && steps < count) {
+      while (this.remaining + 1e-10 >= dt && steps < count && this.canStep()) {
         this.step();
         this.remaining = Math.max(0, this.remaining - dt);
         steps++;

@@ -29,7 +29,7 @@ start.onclick = () => {
   if (!app.ready || !canRecordScene(app.scene) || !app.xr.connected || !tracking || performance.now() - tracking.time > 500) return;
   const key = modelResources(app.modelName)[0];
   capture = { version: 1, scene: app.scene, model: app.modelName, modelVersion: assetVersion(key), coordinates: 'teleop-z-up-wxyz', frames: [], bytes: 0, start: null };
-  if (capture.scene === 'A07_shipping_label') {
+  if (capture.scene === 'A08_shipping_label') {
     const root = `scenes/${capture.model}`;
     const mode = app.xr.mapping;
     capture.sceneParameters = {

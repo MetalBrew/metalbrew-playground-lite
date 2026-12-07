@@ -1,3 +1,4 @@
+import { handSkill } from './hand-skills.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { Downloads, icon, manifest, statusDot as dot, writeTarget } from './runtime.js';
 import config from '../package.json';
@@ -24,7 +25,7 @@ function joint(view, offset, result) {
   }
   return result;
 }
-const FOCUSED = 1, ENABLED = 2, HAND_TRACKING = 4, RAW_CONTROLLERS = 8, GESTURE_MODE = 16;
+const FOCUSED = 1, ENABLED = 2, HAND_TRACKING = 4, RAW_CONTROLLERS = 8, GESTURE_MODE = 16, HAND_SKILL = 32;
 const VALID_POSE = 3, TRACKED_POSE = 0x4f, HELD = 0x80;
 const skeletonOffset = [157, 851];
 const appHome = [[.2306, .167, .1483753], [.2306, -.167, .1483753]];
@@ -361,7 +362,7 @@ export function createXR(actions) {
         target.compose(targetPosition.copy(reference.position).lerp(position, t), targetRotation.copy(reference.rotation).slerp(rotation, t), unit);
       }
       actions.target(side, writeTarget(target, inputTargets[side]), yaw);
-      updateHand(view, side, control);
+      updateHand(view, side, control, !!(flags & HAND_SKILL));
     }
     actions.status({ tracking: count ? 'enabled' : 'waiting', detail: count ? (appRelative ? (gesture ? '头显手势追踪中 · 固定 1x' : '头显相对遥操中 · 固定 1x') : '胸部绝对映射中') : '追踪已启用，等待有效双手输入' });
   }
@@ -375,7 +376,7 @@ export function createXR(actions) {
       preview.input(side, inputPose, valid && enabled && !!(nodes[side + 1].flags & HELD), valid, raw.position);
     }
   }
-  function updateHand(view, side, control) {
+  function updateHand(view, side, control, skillOutput) {
     if (meta.grippers) {
       if (!(control.axesSupported & 2)) return;
       gripTargets[side][0] = Math.max(0, Math.min(1, control.axes[2])) * .9;
@@ -389,7 +390,11 @@ export function createXR(actions) {
       joint(view, start + i * 26, points[i]);
       if ((points[i].flags & 138) !== 10) return;
     }
-    actions.hand(side, retarget(points, side, meta.hand_limits[side], handTargets[side]));
+    const limits = meta.hand_limits[side];
+    if (skillOutput) {
+      const [x, y, pinch, wrap] = control.axes;
+      actions.hand(side, handSkill(side, { pinch, wrap, thumb: [x, y] }, limits));
+    } else actions.hand(side, retarget(points, side, limits, handTargets[side]));
   }
   function retarget(nodes, side, limits, result) {
     const q = nodes[1].quaternionWXYZ, mirror = side ? 1 : -1;

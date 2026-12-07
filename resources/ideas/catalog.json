@@ -1286,22 +1286,22 @@
     }
   },
   {
-    "id": "A04_popcorn",
+    "id": "A05_popcorn",
     "title": "爆米花铲取",
     "description": "控制铲具进入颗粒堆，舀取爆米花并倾倒。",
     "category": "现有 Playground",
     "origin": "现有 Playground",
-    "image": "/ideas/media/existing-A04_popcorn.webp",
+    "image": "/ideas/media/existing-A05_popcorn.webp",
     "imageKind": "screenshot",
     "videos": [],
     "sources": [
       {
         "label": "打开现有 Playground",
-        "url": "/?scene=A04_popcorn"
+        "url": "/?scene=A05_popcorn"
       }
     ],
     "status": "implemented",
-    "playgroundUrl": "/?scene=A04_popcorn",
+    "playgroundUrl": "/?scene=A05_popcorn",
     "createdAt": "2026-11-20T00:00:00.000Z",
     "details": {
       "scenario": "将铲子伸进爆米花料斗，舀起颗粒并移到纸盒上方慢慢倾倒。改变铲入深度、倾角和倾倒高度，可以直观看到装入量与洒落量的变化。",
@@ -1331,22 +1331,22 @@
     }
   },
   {
-    "id": "A05_engraving",
+    "id": "A06_engraving",
     "title": "曲面文字雕刻",
     "description": "沿曲面规划轨迹，控制工具完成文字雕刻。",
     "category": "现有 Playground",
     "origin": "现有 Playground",
-    "image": "/ideas/media/existing-A05_engraving.webp",
+    "image": "/ideas/media/existing-A06_engraving.webp",
     "imageKind": "screenshot",
     "videos": [],
     "sources": [
       {
         "label": "打开现有 Playground",
-        "url": "/?scene=A05_engraving"
+        "url": "/?scene=A06_engraving"
       }
     ],
     "status": "implemented",
-    "playgroundUrl": "/?scene=A05_engraving",
+    "playgroundUrl": "/?scene=A06_engraving",
     "createdAt": "2026-11-20T00:00:00.000Z",
     "details": {
       "scenario": "在起伏曲面上用雕刻棒写字。配套 Notebook 将二维字形转换为轮廓与填充刀路，按曲面法线调整工具朝向，实际刀尖经过后才更新工件凹槽。",
@@ -1376,22 +1376,22 @@
     }
   },
   {
-    "id": "A06_tangram",
+    "id": "A07_tangram",
     "title": "五形拼板",
     "description": "抓取不同形状的拼块，将它们放到对应轮廓。",
     "category": "现有 Playground",
     "origin": "现有 Playground",
-    "image": "/ideas/media/existing-A06_tangram.webp",
+    "image": "/ideas/media/existing-A07_tangram.webp",
     "imageKind": "screenshot",
     "videos": [],
     "sources": [
       {
         "label": "打开现有 Playground",
-        "url": "/?scene=A06_tangram"
+        "url": "/?scene=A07_tangram"
       }
     ],
     "status": "implemented",
-    "playgroundUrl": "/?scene=A06_tangram",
+    "playgroundUrl": "/?scene=A07_tangram",
     "createdAt": "2026-11-20T00:00:00.000Z",
     "details": {
       "scenario": "圆形、三角形、正方形、长方形和椭圆拼板散落在木质托盘两侧。用双夹爪逐块抓起、旋转或翻面，再放回对应轮廓的槽位。",

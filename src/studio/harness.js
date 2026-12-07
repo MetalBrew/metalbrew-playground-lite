@@ -26,7 +26,8 @@ export function createHarness({ robot, skills, robotGuide, examples, actions, co
     for (const example of examples) result.set(`/examples/${example.id}.${example.mode === 'direct' ? 'json' : 'py'}`, example.source);
     for (const action of actions()) {
       result.set(`/actions/${action.id}/${sourceFile(action.metadata.mode)}`, action.source);
-      result.set(`/actions/${action.id}/motion.npz`, JSON.stringify({ fields: { joint_pos: [action.positions.length / 19, 19], joint_names: currentRobot().joint_names, fps: 100 }, loop: action.loop, validation: action.report }));
+      const { joint_names } = currentRobot();
+      result.set(`/actions/${action.id}/motion.npz`, JSON.stringify({ fields: { joint_pos: [action.positions.length / joint_names.length, joint_names.length], joint_names, fps: 100 }, loop: action.loop, validation: action.report }));
       result.set(`/actions/${action.id}/metadata.json`, JSON.stringify(action.metadata));
     }
     for (const [path, content] of work) result.set(path, content);

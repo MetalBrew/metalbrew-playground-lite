@@ -7,16 +7,16 @@ export const scenarios = [
   { id: 'A01_basic', title: '基本双手桌面操作', summary: '随便玩一下桌面上的物品。', galleryCamera: 'worktable' },
   { id: 'A02_visual_servo', title: '自动视觉伺服', summary: '让机器人根据相机图像调整末端位姿。', galleryCamera: 'worktable', teleop: false, preview: 'A02_visual_servo', notebook: applicationEnvironment('A02_visual_servo', ['numpy', 'pillow']) },
   { id: 'A03_parcel', title: '快递分拣', summary: '经典机器人项目之快递翻面', limitedTorqueServo: true },
-  { id: 'A13_parcel_ramps', number: '3.1', title: '斜坡快递分拣', summary: '把左坡送来的纸箱和软包移到右坡，让它们滑进购物筐。', galleryCamera: 'wideWorkstation', minViewAspect: 1.45, limitedTorqueServo: true },
-  { id: 'A04_popcorn', title: '爆米花铲取', summary: '走过路过不要错过，爆米花10块钱一斤', galleryCamera: 'worktableOblique', engines: ['MuJoCo', 'Jolt'] },
-  { id: 'A05_engraving', title: '曲面文字雕刻', summary: '今天 COSPLAY 铣床', highlight: 4, galleryCamera: 'worktable', teleop: false, preview: 'A05_engraving', notebook: applicationEnvironment('A05_engraving', plotting) },
-  { id: 'A06_tangram', title: '五形拼板', summary: '抓取并摆放五块拼板，让它们各就各位。', galleryCamera: 'worktable' },
-  { id: 'A07_shipping_label', title: '制作快递标签', summary: '用双手处理面单、贴标并扫码。', highlight: 3, galleryCamera: 'worktable' },
-  { id: 'A08_plug_insertion', title: '插座插接', summary: '对准插座，把插头插到位。', galleryCamera: 'worktable', limitedTorqueServo: true },
-  { id: 'A09_thermos_filling', title: '保温瓶灌装', summary: '把水灌入保温瓶，再接通加热。', highlight: 1, galleryCamera: 'worktableSide', limitedTorqueServo: true },
-  { id: 'A10_supermarket', title: '超市订单配货', summary: '照单找货、扫码出库，把商品放进购物篮。', galleryCamera: 'worktable', limitedTorqueServo: true },
-  { id: 'A11_coffee', title: '自助咖啡机', summary: '取杯、选择饮品，把做好的咖啡稳稳送到托盘。', galleryCamera: 'worktableOperator', limitedTorqueServo: true },
-  { id: 'A12_printing', title: '3D 打印上下料', summary: '掀起磁吸打印板，更换 AMS 料卷，关闭门盖。', galleryCamera: 'worktableFront', limitedTorqueServo: true },
+  { id: 'A04_parcel_ramps', title: '斜坡快递分拣', summary: '把左坡送来的纸箱和软包移到右坡，让它们滑进购物筐。', galleryCamera: 'wideWorkstation', minViewAspect: 1.45, limitedTorqueServo: true },
+  { id: 'A05_popcorn', title: '爆米花铲取', summary: '走过路过不要错过，爆米花10块钱一斤', galleryCamera: 'worktableOblique', engines: ['MuJoCo', 'Jolt'] },
+  { id: 'A06_engraving', title: '曲面文字雕刻', summary: '今天 COSPLAY 铣床', highlight: 4, galleryCamera: 'worktable', teleop: false, preview: 'A06_engraving', notebook: applicationEnvironment('A06_engraving', plotting) },
+  { id: 'A07_tangram', title: '五形拼板', summary: '抓取并摆放五块拼板，让它们各就各位。', galleryCamera: 'worktable' },
+  { id: 'A08_shipping_label', title: '制作快递标签', summary: '用双手处理面单、贴标并扫码。', highlight: 3, galleryCamera: 'worktable' },
+  { id: 'A09_plug_insertion', title: '插座插接', summary: '对准插座，把插头插到位。', galleryCamera: 'worktable', limitedTorqueServo: true },
+  { id: 'A10_thermos_filling', title: '保温瓶灌装', summary: '把水灌入保温瓶，再接通加热。', highlight: 1, galleryCamera: 'worktableSide', limitedTorqueServo: true },
+  { id: 'A11_supermarket', title: '超市订单配货', summary: '照单找货、扫码出库，把商品放进购物篮。', galleryCamera: 'worktable', limitedTorqueServo: true },
+  { id: 'A12_coffee', title: '自助咖啡机', summary: '取杯、选择饮品，把做好的咖啡稳稳送到托盘。', galleryCamera: 'worktableOperator', limitedTorqueServo: true },
+  { id: 'A13_printing', title: '3D 打印上下料', summary: '掀起磁吸打印板，更换 AMS 料卷，关闭门盖。', galleryCamera: 'worktableFront', limitedTorqueServo: true },
 ].map((entry) => entry.teleop === false ? entry : {
   ...entry, endEffectors: { gripper: entry.id, hand: `${entry.id}_hand` },
 });
@@ -64,9 +64,22 @@ export const catalog = [
 const pages = import.meta.glob('./*/index.js');
 const entries = catalog.flatMap(({ items }) => items);
 export const highlightedScenes = entries.filter(({ highlight }) => highlight).sort((a, b) => a.highlight - b.highlight);
-export const sceneNumber = (entry) => entry.number ?? entry.id.slice(1, 3);
+export const sceneNumber = (entry) => entry.id.slice(1, 3);
 export const galleryModel = (entry) => entry.preview || entry.endEffectors?.gripper || entry.id;
-export const sceneAlias = (name) => name === 'C01_infi_tangram' ? 'C02_infi_tangram' : name;
+const previousSceneIds = new Map([
+  ['C01_infi_tangram', 'C02_infi_tangram'],
+  ['A13_parcel_ramps', 'A04_parcel_ramps'],
+  ['A04_popcorn', 'A05_popcorn'],
+  ['A05_engraving', 'A06_engraving'],
+  ['A06_tangram', 'A07_tangram'],
+  ['A07_shipping_label', 'A08_shipping_label'],
+  ['A08_plug_insertion', 'A09_plug_insertion'],
+  ['A09_thermos_filling', 'A10_thermos_filling'],
+  ['A10_supermarket', 'A11_supermarket'],
+  ['A11_coffee', 'A12_coffee'],
+  ['A12_printing', 'A13_printing'],
+]);
+export const sceneAlias = (name) => previousSceneIds.get(name) ?? name;
 export const sceneEntry = (name) => entries.find((item) => item.id === sceneAlias(name));
 export const sceneCategory = (name) => catalog.findIndex((group) => group.items.some((item) => item.id === name));
 export const loadScene = (name) => pages[`./${name}/index.js`]();

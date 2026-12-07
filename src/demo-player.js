@@ -20,7 +20,7 @@ export function createDemoPlayer({ data, stage, visual, container, exit, assets,
   const sampler = createSampler(data);
   let playing = false, position = 0, started = performance.now(), disposed = false;
   const toggle = playback.querySelector('.demo-toggle'), seek = playback.querySelector('.demo-seek'), time = playback.querySelector('.demo-time'), status = container.querySelector('.demo-status, .demo-scene-status');
-  const rows = data.scene === 'A04_popcorn' ? [['装入的爆米花', 'filled']] : data.scene === 'A05_engraving' ? [['雕刻进度', 'engraving']] : data.scene === 'A03_parcel' ? [['传送带速度', 'beltSpeed']] : [];
+  const rows = data.scene === 'A05_popcorn' ? [['装入的爆米花', 'filled']] : data.scene === 'A06_engraving' ? [['雕刻进度', 'engraving']] : data.scene === 'A03_parcel' ? [['传送带速度', 'beltSpeed']] : [];
   status.hidden = !statusPanel && rows.length === 0;
   const outputs = rows.map(([name]) => {
     const row = document.createElement('div'), label = document.createElement('span'), value = document.createElement('small');

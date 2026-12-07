@@ -57,7 +57,7 @@ export const modelResources = (name) => scenes[name].resources;
 export const resourceIdentity = (keys) => JSON.stringify(keys.map((key) => manifest[key].url).sort());
 export const runtimeResources = ['mujoco', 'ort', 'physics/daqp.mjs', 'physics/daqp.wasm', 'physics/locus.mjb', 'physics/locus.json', 'physics/locus-semi_lv1.onnx'];
 export const scenarioName = (name) => name.replace(/_hand$/, '');
-export const grainResource = (name) => scenarioName(name) === 'A04_popcorn'
+export const grainResource = (name) => scenarioName(name) === 'A05_popcorn'
   ? `physics/grains${name.endsWith('_hand') ? '_hand' : ''}.json` : null;
 export const sceneResources = (name) => [...runtimeResources, `scenes/${name}/physics.mjb`, `scenes/${name}/physics.json`, ...(grainResource(name) ? ['jolt', grainResource(name)] : [])];
 

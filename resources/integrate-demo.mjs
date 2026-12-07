@@ -23,7 +23,7 @@ const bodies = Math.max(...gltf.nodes.map((node) => Number(/^body_(\d+)$/.exec(n
 const metadata = await readFile(join(modelDir, 'physics.json'));
 const physics = JSON.parse(metadata);
 const physicsModel = await readFile(join(modelDir, 'physics.mjb'));
-if (data.scene === 'A07_shipping_label') {
+if (data.scene === 'A08_shipping_label') {
   const { metadataVersion, physicsVersion } = data.sceneParameters;
   if (metadataVersion !== assetVersion(metadata) || physicsVersion !== assetVersion(physicsModel)) throw new Error('制作快递标签的场景参数或物理模型版本已变化，请重新录制。');
 }

@@ -72,6 +72,7 @@ export function createMapping(send) {
       body.compose(position.set(view.position.x, view.position.y - .35, view.position.z), humanYaw, unit).invert();
       for (let side = 0; side < 2; side++) {
         const state = sides[side], source = sources[side];
+        const trigger = Math.max(0, Math.min(1, source.gamepad.buttons[0].value));
         grip.fromArray(source.pose.transform.matrix);
         input.copy(robot).multiply(trackingBasis).multiply(mode === 'relative' ? fixedBody : body).multiply(grip).multiply(inverseTrackingBasis);
         if (mode === 'relative') {
@@ -81,7 +82,7 @@ export function createMapping(send) {
             state.reference = input.clone(); actual(side, state.origin);
             state.inverse.setFromRotationMatrix(input).invert(); state.active = true;
           }
-          if (!state.active) { send(side, null, Math.max(0, Math.min(1, source.gamepad.buttons[0].value)) * .9); continue; }
+          if (!state.active) { send(side, null, trigger); continue; }
           position.setFromMatrixPosition(input).sub(initialPosition.setFromMatrixPosition(state.reference)).add(initialPosition.setFromMatrixPosition(state.origin));
           rotation.setFromRotationMatrix(input).multiply(state.inverse).multiply(initialRotation.setFromRotationMatrix(state.origin));
         } else {
@@ -92,7 +93,7 @@ export function createMapping(send) {
           rotation.setFromRotationMatrix(state.origin).slerp(initialRotation.setFromRotationMatrix(input), smooth);
         }
         result.compose(position, rotation.normalize(), unit);
-        send(side, writeTarget(result, state.output), Math.max(0, Math.min(1, source.gamepad.buttons[0].value)) * .9);
+        send(side, writeTarget(result, state.output), trigger);
       }
     },
   };

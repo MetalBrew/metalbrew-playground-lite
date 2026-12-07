@@ -790,7 +790,7 @@ def export_runtime(scene, asset):
         )
     if isinstance(scene, ParcelRampScene):
         meta["parcel_feed"] = scene.parcel_feed
-    if name == "A04_popcorn":
+    if name == "A05_popcorn":
         meta.update(
             particle_bodies=scene.popcorn,
             external_bodies={
@@ -845,19 +845,19 @@ def export_runtime(scene, asset):
                 {"board": layout.board, "pieces": layout.pieces, "index": layout.index}
                 for layout in (scene.sampler.sample() for _ in range(20))
             ]
-    if name == "A08_plug_insertion":
+    if name == "A09_plug_insertion":
         meta["plug_insertion"] = scene.insertion_metadata()
-    if name == "A09_thermos_filling":
+    if name == "A10_thermos_filling":
         meta["thermos"] = scene.filling_metadata()
-    if name == "A10_supermarket":
+    if name == "A11_supermarket":
         meta["supermarket"] = scene.supermarket_metadata()
-    if name == "A11_coffee":
+    if name == "A12_coffee":
         meta["coffee"] = scene.coffee_metadata()
-    if name == "A12_printing":
+    if name == "A13_printing":
         meta["printing"] = scene.printing_metadata()
-    if name == "A07_shipping_label":
+    if name == "A08_shipping_label":
         meta["shipping"] = scene.shipping_metadata()
-    if name == "A05_engraving":
+    if name == "A06_engraving":
         meta.update(
             field={
                 "rows": ROWS,
@@ -873,7 +873,7 @@ def export_runtime(scene, asset):
             },
         )
     path = PHYSICS / f"{asset}.mjb"
-    if name == "A04_popcorn":
+    if name == "A05_popcorn":
         remove_particles(model, data, scene.popcorn, meta, path)
     else:
         compact(model, path, getattr(scene, "ray_meshes", ()))
@@ -889,32 +889,32 @@ def export_runtime(scene, asset):
             "position": [-1.45, 2.50, 0.75],
             "target": [0.46, 0.68, 0.14],
         }
-    if name == "A07_shipping_label":
+    if name == "A08_shipping_label":
         result["camera"] = {
             "position": [1.26, 1.72, 1.16],
             "target": [0.40, 0.88, 0.02],
         }
-    if name == "A08_plug_insertion":
+    if name == "A09_plug_insertion":
         result["camera"] = {
             "position": [1.14, 1.63, 1.01],
             "target": [0.37, 0.83, 0.01],
         }
-    if name == "A09_thermos_filling":
+    if name == "A10_thermos_filling":
         result["camera"] = {
             "position": [0.04, 1.69, 0.85],
             "target": [0.435, 0.87, -0.075],
         }
-    if name == "A10_supermarket":
+    if name == "A11_supermarket":
         result["camera"] = {
             "position": [-0.90, 2.56, 0.207],
             "target": [0.49, 0.85, 0.065],
         }
-    if name == "A11_coffee":
+    if name == "A12_coffee":
         result["camera"] = {
             "position": [-0.37, 1.64, 0.76],
             "target": [0.46, 0.92, -0.035],
         }
-    if name == "A12_printing":
+    if name == "A13_printing":
         result["camera"] = {
             "position": [-0.52, 1.78, 0.83],
             "target": [0.44, 1.035, 0.015],
@@ -1033,20 +1033,20 @@ def main():
     teleop = {
         "A01_basic": BasicOperationScene,
         "A03_parcel": partial(parcel.ParcelScene, seed=7),
-        "A13_parcel_ramps": ParcelRampScene,
-        "A04_popcorn": partial(PopcornScene, seed=7, base_x=-0.14),
-        "A06_tangram": partial(TangramScene, seed=7),
-        "A07_shipping_label": ShippingLabelScene,
-        "A08_plug_insertion": PlugInsertionScene,
-        "A09_thermos_filling": ThermosFillingScene,
-        "A10_supermarket": SupermarketScene,
-        "A11_coffee": CoffeeScene,
-        "A12_printing": PrintingScene,
+        "A04_parcel_ramps": ParcelRampScene,
+        "A05_popcorn": partial(PopcornScene, seed=7, base_x=-0.14),
+        "A07_tangram": partial(TangramScene, seed=7),
+        "A08_shipping_label": ShippingLabelScene,
+        "A09_plug_insertion": PlugInsertionScene,
+        "A10_thermos_filling": ThermosFillingScene,
+        "A11_supermarket": SupermarketScene,
+        "A12_coffee": CoffeeScene,
+        "A13_printing": PrintingScene,
     }
     factories = {
         "shared_position": position_scene,
         "A02_visual_servo": visual_servo_scene,
-        "A05_engraving": EngravingScene,
+        "A06_engraving": EngravingScene,
         "D02_roboapi": roboapi_scene,
         "E05_ruler": lambda: visual_servo_scene(ruler=True),
         **{name: partial(factory, grippers=True) for name, factory in teleop.items()},
@@ -1137,7 +1137,7 @@ def main():
         folder = OUTPUT / name
         (PHYSICS / f"{name}.mjb").replace(folder / "physics.mjb")
         copyfile(RESULTS / f"{name}.json", folder / "physics.json")
-        if name.removesuffix("_hand") == "A04_popcorn":
+        if name.removesuffix("_hand") == "A05_popcorn":
             grains = "grains_hand.json" if name.endswith("_hand") else "grains.json"
             copyfile(RESULTS / grains, PHYSICS / grains)
         if split_meshes and name != "shared_position":

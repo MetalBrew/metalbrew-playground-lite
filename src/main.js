@@ -190,7 +190,7 @@ const phoneOptions = {
   target: moveTarget,
   grip(side, closed) {
     if (grippers) ui.state.grips[side] = closed;
-    else { ui.state.wrap[side] = closed; ui.state.pinch[side] = false; }
+    else ui.state.wrap[side] = closed;
     command('hands', { side, values: handValues(side, ui.state) });
   },
   enter() { ui.focusInteraction(); },

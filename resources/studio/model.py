@@ -7,6 +7,7 @@ import numpy as np
 
 from core.motion_safety import Collision
 from core.robots import semi_lv1
+from core.robots.eef import EEF_SPECS
 from playground_lite.resources.export import (
     RESULTS,
     SPECS,
@@ -16,6 +17,10 @@ from playground_lite.resources.export import (
     export_scene,
 )
 from playground_lite.resources.pack import pack_scenes
+from playground_lite.scenarios.application_scenarios.basic_operation.end_effectors import (
+    attach_end_effector,
+    prepare_end_effector,
+)
 from visualization.runtime import load_model
 
 
@@ -26,6 +31,7 @@ def main():
     target.mkdir(parents=True, exist_ok=True)
     RESULTS.mkdir(parents=True, exist_ok=True)
     captured = []
+    hand = EEF_SPECS["wuji_hand2"]
     names = list(semi_lv1.JOINT_TARGET)
 
     def configure(spec):
@@ -33,6 +39,25 @@ def main():
         spec.body("base_link").pos[2] = 0.72
         for side in ("left", "right"):
             spec.delete(spec.body(f"{side}_hand_target"))
+            mount, asset = prepare_end_effector(spec, hand.type, side)
+            quaternion = np.empty(4)
+            mujoco.mju_mat2Quat(quaternion, mount[:3, :3].ravel())
+            attach_end_effector(
+                spec,
+                hand.type,
+                side,
+                asset,
+                quaternion=quaternion,
+                position=mount[:3, 3],
+            )
+        finger_names = [
+            joint.name
+            for joint in spec.joints
+            if joint.name.startswith(("left/", "right/"))
+        ]
+        if len(finger_names) != hand.dof:
+            raise ValueError("Studio Wuji Hand 2 joint count differs from the SDK")
+        names.extend(finger_names)
         spec.worldbody.add_geom(
             name="studio_pedestal",
             type=mujoco.mjtGeom.mjGEOM_CYLINDER,
@@ -62,10 +87,20 @@ def main():
         configure=configure,
     )
     data = mujoco.MjData(model)
+    for side, roll in (("left", 0.18), ("right", -0.18)):
+        data.joint(f"{side}_shoulder_roll_joint").qpos[0] = roll
     mujoco.mj_forward(model, data)
     joints = np.array([model.joint(joint).id for joint in names])
     qadr, dofs = model.jnt_qposadr[joints], model.jnt_dofadr[joints]
-    collision = Collision(model, dofs, model.opt.timestep)
+    hands = [
+        [
+            g
+            for g in range(model.ngeom)
+            if model.body(model.geom_bodyid[g]).name.startswith(f"{side}/")
+        ]
+        for side in ("left", "right")
+    ]
+    collision = Collision(model, dofs, model.opt.timestep, eef_groups=hands)
     SPECS[id(model)] = captured[0]
     compact(model, target / "physics.mjb")
     meta = {
@@ -108,7 +143,8 @@ def main():
         },
         "robot": {
             "id": "semi-lv1",
-            "version": 1,
+            "version": 2,
+            "end_effector": hand.type,
             "units": {"angle": "rad", "time": "s", "length": "m"},
             "coordinates": {"forward": "+X", "left": "+Y", "up": "+Z"},
             "drive": "generate 返回关节参考角度；每列按 joint_names 映射，经限速与碰撞 QP 后更新关节位置等式，再由 MuJoCo 步进。不是电机编号、PWM、力矩或直接修改渲染骨骼。",
@@ -138,6 +174,8 @@ def main():
                     ("left_arm", "left_"),
                     ("waist", "waist_"),
                     ("head", "head_"),
+                    ("left_hand", "left/"),
+                    ("right_hand", "right/"),
                 )
             },
         },

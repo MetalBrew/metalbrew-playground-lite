@@ -9,21 +9,21 @@ EXCURSION_CAPS = {
     "head_yaw_joint": (0.72, 0.72),
     "head_pitch_joint": (0.44, 0.44),
     "right_shoulder_pitch_joint": (0.75, 0.40),
-    "right_shoulder_roll_joint": (0.55, 0.10),
+    "right_shoulder_roll_joint": (0.55, 0.05),
     "right_shoulder_yaw_joint": (0.40, 0.40),
     "right_elbow_joint": (0.55, 0.55),
     "right_wrist_roll_joint": (0.65, 0.65),
     "right_wrist_yaw_joint": (0.33, 0.33),
     "right_wrist_pitch_joint": (0.48, 0.48),
     "left_shoulder_pitch_joint": (0.75, 0.40),
-    "left_shoulder_roll_joint": (0.10, 0.55),
+    "left_shoulder_roll_joint": (0.05, 0.55),
     "left_shoulder_yaw_joint": (0.40, 0.40),
     "left_elbow_joint": (0.55, 0.55),
     "left_wrist_roll_joint": (0.65, 0.65),
     "left_wrist_yaw_joint": (0.33, 0.33),
     "left_wrist_pitch_joint": (0.48, 0.48),
 }
-GROUP_ORDER = ("waist_", "head_", "right_", "left_")
+GROUP_ORDER = ("waist", "head", "right_arm", "left_arm", "right_hand", "left_hand")
 LIMIT_FRACTION = 0.70
 
 
@@ -40,14 +40,7 @@ def generate(robot, fps=100):
     home = np.asarray(robot["home"], dtype=float)
     lower = np.asarray(robot["lower"], dtype=float)
     upper = np.asarray(robot["upper"], dtype=float)
-    order = [
-        index
-        for prefix in GROUP_ORDER
-        for index, name in enumerate(names)
-        if name.startswith(prefix)
-    ]
-    if len(order) != len(names) or set(names) != set(EXCURSION_CAPS):
-        raise ValueError("Every model joint must have an inspection profile.")
+    order = [index for group in GROUP_ORDER for index in robot["groups"][group]]
 
     peak_hold = round(0.08 * fps)
     home_hold = round(0.12 * fps)
@@ -55,7 +48,7 @@ def generate(robot, fps=100):
     plans = []
     for index in order:
         name = names[index]
-        negative_cap, positive_cap = EXCURSION_CAPS[name]
+        negative_cap, positive_cap = EXCURSION_CAPS.get(name, (0.12, 0.18))
         negative = min(negative_cap, LIMIT_FRACTION * (home[index] - lower[index]))
         positive = min(positive_cap, LIMIT_FRACTION * (upper[index] - home[index]))
         central = name.startswith(("waist_", "head_"))
@@ -63,18 +56,31 @@ def generate(robot, fps=100):
         accel = 8.0 if central else 28.0
         for offset in (-negative, positive):
             seconds = max(
-                0.42,
+                0.42 if name in EXCURSION_CAPS else 0.34,
                 1.875 * abs(offset) / speed,
                 np.sqrt(5.78 * abs(offset) / accel),
             )
             rise = int(np.ceil(seconds * fps))
             plans.append((index, offset, _lobe(rise, peak_hold)))
 
-    frames = 2 * bookend + sum(len(lobe) - 1 + home_hold for _, _, lobe in plans) + 1
+    arm_plans = [plan for plan in plans if names[plan[0]] in EXCURSION_CAPS]
+    hand_plans = [
+        [plan for plan in plans if plan[0] in robot["groups"][f"{side}_hand"]]
+        for side in ("right", "left")
+    ]
+    schedule = [
+        *((plan,) for plan in arm_plans),
+        *zip(*hand_plans, strict=True),
+    ]
+    durations = [
+        max(len(lobe) for _, _, lobe in group) - 1 + home_hold for group in schedule
+    ]
+    frames = 2 * bookend + sum(durations) + 1
     positions = np.broadcast_to(home, (frames, len(names))).copy()
     start = bookend
-    for index, offset, lobe in plans:
-        positions[start : start + len(lobe), index] += offset * lobe
-        start += len(lobe) - 1 + home_hold
+    for group, duration in zip(schedule, durations, strict=True):
+        for index, offset, lobe in group:
+            positions[start : start + len(lobe), index] += offset * lobe
+        start += duration
 
     return {"joint_pos": positions, "loop": False}

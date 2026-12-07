@@ -26,7 +26,7 @@ export async function evaluate(config, notify = () => {}) {
       ['interface', 'x = 1', 'interface'],
       ['runtime', 'def generate(robot, fps=100):\n    return missing_name', 'python_runtime'],
       ['shape', 'def generate(robot, fps=100):\n    return {"joint_pos": [[0]*18]*2}', 'shape'],
-      ['limit', 'def generate(robot, fps=100):\n    return {"joint_pos": [[100.0]*19]*2}', 'joint_limit'],
+      ['limit', 'def generate(robot, fps=100):\n    return {"joint_pos": [[100.0]*len(robot["joint_names"])]*2}', 'joint_limit'],
       ['collision', `import numpy as np\nfrom studio_motion import keyframes\ndef generate(robot, fps=100):\n    home = np.array(robot['home'], dtype=float)\n    pose = home.copy()\n    pose[robot['joint_names'].index('right_shoulder_roll_joint')] = 1.5\n    return {'joint_pos': keyframes([0, 3, 6], [home, pose, home], fps)}`, 'collision'],
       ['acceleration', `import numpy as np\ndef generate(robot, fps=100):\n    q = np.tile(np.array(robot['home'], dtype=float), (101, 1))\n    q[50, 0] += 0.5\n    return {'joint_pos': q}`, 'acceleration'],
     ];
@@ -83,7 +83,7 @@ export async function evaluate(config, notify = () => {}) {
       check('agent:updates-original', wave?.metadata.version === 2 && wave.report.metrics.duration === 10);
       check('agent:creates-independent-motion', bow?.metadata.version === 1 && bow.report.passed);
       const head = robot.joint_names.indexOf('head_pitch_joint');
-      check('agent:removed-nod', wave.positions.every((q, i) => i % 19 !== head || Math.abs(q - robot.home[head]) < 1e-8));
+      check('agent:removed-nod', wave.positions.every((q, i) => i % robot.joint_names.length !== head || Math.abs(q - robot.home[head]) < 1e-8));
     }
     return { passed: true, results, sessions, actions: state.actions.map((a) => ({ metadata: a.metadata, source: a.source, npz: Array.from(a.npz), report: a.report })) };
   } catch (error) { return { passed: false, error: config?.apiKey ? error.message.replaceAll(config.apiKey, '[key]') : error.message, results, sessions }; }

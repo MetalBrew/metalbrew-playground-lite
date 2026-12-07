@@ -14,7 +14,16 @@ export function createStudioRuntime(environment, generation, handlers) {
       pending.delete(data.request); clearTimeout(item.timer); executing = false;
       if (data.error) item.reject(Object.assign(new Error(data.error), { output: data.output })); else item.resolve(data.value);
     } else if (data.type === 'error') { rejectReady(new Error(data.message)); fail(new Error(data.message)); handlers.error(new Error(data.message)); }
-    else handlers.message(data);
+    else {
+      if (data.type === 'validation-progress') {
+        for (const item of pending.values()) {
+          if (item.method !== 'compile') continue;
+          clearTimeout(item.timer);
+          item.timer = setTimeout(cancel, 30000);
+        }
+      }
+      handlers.message(data);
+    }
   }, error(error) { rejectReady(error); fail(error); handlers.error(error); } });
   function fail(error) {
     for (const item of pending.values()) { clearTimeout(item.timer); item.reject(error); }
@@ -36,7 +45,7 @@ export function createStudioRuntime(environment, generation, handlers) {
       const request = ++sequence;
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => { cancel(); }, method === 'compile' ? 30000 : 120000);
-        pending.set(request, { resolve, reject, timer }); runtime.send('call', { request, method, value });
+        pending.set(request, { resolve, reject, timer, method }); runtime.send('call', { request, method, value });
       });
     },
     cancel,

@@ -2,7 +2,7 @@ import { handSkill } from '../hand-skills.js';
 import './style.css';
 import { Box3, BufferGeometry, Float32BufferAttribute, Group, Line, LineBasicMaterial, Matrix4, Mesh, MeshStandardMaterial, BoxGeometry, Quaternion, Vector3 } from 'three';
 import { createStage, loadModel } from '../scene.js';
-import { scenarios } from '../scenes/index.js';
+import { scenarios, sceneAlias } from '../scenes/index.js';
 import { Downloads, manifest, modelResources, sceneResources, scenes } from '../runtime.js';
 import { controllerResource, loadControllerModels } from '../xr-models.js';
 import { createMapping } from './mapping.js';
@@ -27,9 +27,11 @@ const inputs = new Map();
 let previousCamera;
 const eye = new Vector3(), headPosition = new Vector3(), orientation = new Quaternion(), worldOrientation = new Quaternion(), matrix = new Matrix4();
 const downloads = new Downloads(reportDownload);
-const mapping = createMapping((side, pose, grip) => {
+const mapping = createMapping((side, pose, trigger) => {
   if (pose) inputs.set(`target-${side}`, { type: 'target', side, pose });
-  inputs.set(`hands-${side}`, { type: 'hands', side, values: metadata.grippers ? [grip] : handSkill(side, { wrap: grip }, metadata.hand_limits[side]) });
+  const { wrap, thumbPosition } = controllers[side];
+  const values = metadata.grippers ? [trigger * .9] : handSkill(side, { pinch: trigger, wrap, thumb: thumbPosition }, metadata.hand_limits[side]);
+  inputs.set(`hands-${side}`, { type: 'hands', side, values });
 });
 const panels = createPanels(action); scene.add(panels.group); panels.group.visible = false;
 const controllers = [0, 1].map(() => {
@@ -39,11 +41,14 @@ const controllers = [0, 1].map(() => {
   const geometry = new BufferGeometry(); geometry.setAttribute('position', new Float32BufferAttribute([0, 0, 0, 0, 0, -1], 3));
   const ray = new Line(geometry, new LineBasicMaterial({ color: '#54dfbd', transparent: true, opacity: .75, depthTest: false }));
   ray.renderOrder = 110; scene.add(ray); ray.visible = false;
-  return { root, model, fallback, ray, source: null, pose: null, gamepad: null, thumb: false, face: false, trigger: false, clickTime: -Infinity, pressed: null };
+  return { root, model, fallback, ray, source: null, pose: null, gamepad: null, thumb: false, face: false, wrapPressed: false, wrap: 0, thumbPosition: [0, 0], trigger: false, clickTime: -Infinity, pressed: null };
 });
 
 function post(type, data = {}) { worker.postMessage({ type, id: generation, ...data }); }
 function refresh() { lastUI = -Infinity; }
+function resetHands() {
+  controllers.forEach(controller => { controller.wrap = 0; controller.thumbPosition.fill(0); });
+}
 function hold(detail = '已释放手柄，可以操作两侧面板') {
   mapping.stop(); inputs.clear();
   controllers.forEach((controller) => { controller.pressed = null; controller.clickTime = -Infinity; });
@@ -61,6 +66,7 @@ async function select(name) {
   const asset = entry?.endEffectors[endEffectorChoice.value];
   if (!asset || currentAsset === asset && (ready || pendingLoad)) return;
   hold('正在切换例程'); ready = false; tracking = false; failure = ''; framePending = false; snapshot = null; resetPhase = '';
+  resetHands();
   pendingLoad?.reject(new DOMException('场景切换', 'AbortError')); pendingLoad = null;
   generation++; const id = generation; current = name; currentAsset = asset; choice.value = name;
   downloads.cancel(); files.clear(); steps.clear();
@@ -107,7 +113,7 @@ worker.onmessage = ({ data }) => {
   else if (data.type === 'snapshot' || data.type === 'suspended') {
     snapshot = data; framePending = false;
     if (data.type === 'suspended' && resetPhase === 'suspending') { resetPhase = 'resetting'; post('reset'); }
-    else if (data.type === 'snapshot' && resetPhase === 'resetting') { resetPhase = ''; calibrationRequested = true; if (session?.visibilityState === 'visible') resume(); }
+    else if (data.type === 'snapshot' && resetPhase === 'resetting') { resetHands(); resetPhase = ''; calibrationRequested = true; if (session?.visibilityState === 'visible') resume(); }
   }
   else if (data.type === 'error') { if (pendingLoad) pendingLoad.reject(new Error(data.message)); else fail(new Error(data.message)); }
 };
@@ -154,12 +160,13 @@ function renderUI(time) {
       { label: '遥操映射', buttons: [{ id: 'mapping', text: mapping.mode === 'absolute' ? '绝对 · 点击切换相对' : '相对 · 点击切换绝对' }] },
       { label: `位移比例 ${mapping.scale.toFixed(1)}×${mapping.mode === 'relative' ? '（相对模式固定）' : ''}`, buttons: [{ id: 'scale-down', text: '− 0.1×', disabled: mapping.mode === 'relative' || mapping.scale <= .5 }, { id: 'scale-up', text: '+ 0.1×', disabled: mapping.mode === 'relative' || mapping.scale >= 1.5 }] },
       { label: '末端执行器', buttons: [{ id: 'eef', text: endEffectorChoice.value === 'hand' ? '灵巧手 · 切换夹爪' : '夹爪 · 切换灵巧手' }] },
-      { label: '逆运动学求解器', buttons: [{ id: 'solver', text: `${backend} · 点击切换` }] },
+      { label: '逆运动学求解器', buttons: [{ id: 'solver', text: backend }] },
       { buttons: [{ id: 'reference', text: '重新对齐', disabled: !!resetPhase }, { id: 'reset', text: '重置场景', disabled: !!resetPhase }] },
       { buttons: [{ id: 'exit', text: '退出 WebXR' }] },
     ], message];
   }
-  panels.set(left, right, [`${mapping.mode === 'absolute' ? '绝对' : '相对'}遥操 · ${mapping.scale.toFixed(1)}×`, [{ text: `${mapping.mode === 'relative' ? '侧扳机按住移动；' : ''}扳机控制${endEffectorChoice.value === 'hand' ? '包握' : '夹爪'}\n${controllers.some(modeShortcut) ? 'A / X 切换映射 · ' : ''}双击摇杆返回面板\n渲染 ${fps || '—'} FPS · 仿真 ${rate.toFixed(2)}×` }]]);
+  const handControls = endEffectorChoice.value === 'hand' ? '扳机捏合，Y / B 切换包握，摇杆调整拇指' : '扳机开合夹爪';
+  panels.set(left, right, [`${mapping.mode === 'absolute' ? '绝对' : '相对'}遥操 ${mapping.scale.toFixed(1)}×`, [{ text: `${mapping.mode === 'relative' ? '侧扳机按住移动；' : ''}${handControls}\n${controllers.some(modeShortcut) ? 'A / X 切换映射，' : ''}双击摇杆返回面板\n渲染 ${fps || '—'} FPS · 仿真 ${rate.toFixed(2)}×` }]]);
 }
 
 function collectSources(frame, reference) {
@@ -169,14 +176,14 @@ function collectSources(frame, reference) {
     if (side < 0 || source.hand || source.targetRayMode !== 'tracked-pointer' || !source.gripSpace) continue;
     const controller = controllers[side];
     if (controller.source !== source) {
-      Object.assign(controller, { source, thumb: false, face: false, trigger: false, clickTime: -Infinity, pressed: null });
+      Object.assign(controller, { source, thumb: false, face: false, wrapPressed: true, trigger: false, clickTime: -Infinity, pressed: null });
     }
     controller.pose = frame.getPose(source.gripSpace, reference);
     controller.gamepad = source.gamepad;
   }
   tracking = controllers.every(({ pose, gamepad }) => pose && !pose.emulatedPosition && gamepad?.mapping === 'xr-standard' && gamepad.buttons.length >= 4 && gamepad.axes.length >= 4);
 }
-function buttons(time) {
+function buttons(time, delta) {
   for (const controller of controllers) {
     const gamepad = controller.gamepad;
     if (!gamepad) continue;
@@ -189,6 +196,15 @@ function buttons(time) {
     const face = modeShortcut(controller) && !!gamepad.buttons[4]?.pressed;
     if (face && !controller.face && mapping.enabled) action('mapping');
     controller.face = face;
+    const wrap = !!gamepad.buttons[5]?.pressed;
+    if (mapping.enabled && metadata && !metadata.grippers) {
+      if (wrap && !controller.wrapPressed) controller.wrap = 1 - controller.wrap;
+      [gamepad.axes[2], -gamepad.axes[3]].forEach((value, axis) => {
+        if (Math.abs(value) < .15) return;
+        controller.thumbPosition[axis] = Math.max(-1, Math.min(1, controller.thumbPosition[axis] + value * delta * 2));
+      });
+    }
+    controller.wrapPressed = wrap;
   }
 }
 function interact(frame, reference) {
@@ -238,7 +254,7 @@ function render(time, frame) {
     collectSources(frame, reference);
     if (ready && (!mapping.calibrated || calibrationRequested)) { mapping.calibrate(viewer.transform); calibrationRequested = false; panels.reset(); }
     if (mapping.enabled && (!tracking || session.visibilityState !== 'visible')) hold('追踪中断或会话失焦，请重新开始遥操');
-    buttons(time);
+    buttons(time, delta);
     if (ready && tracking) mapping.update(viewer.transform, controllers, time);
     rig.quaternion.copy(mapping.rotation);
     headPosition.set(viewer.transform.position.x, viewer.transform.position.y, viewer.transform.position.z).applyQuaternion(rig.quaternion);
@@ -299,7 +315,8 @@ async function detectSupport() {
   supportChecked = true; refresh();
 }
 void detectSupport();
-void select(entries.find((entry) => entry.id === new URL(location.href).searchParams.get('scene'))?.id || entries[0].id);
+const initialScene = sceneAlias(new URL(location.href).searchParams.get('scene'));
+void select(entries.find((entry) => entry.id === initialScene)?.id || entries[0].id);
 const controllerDownloads = new Downloads(() => {});
 void loadControllerModels(controllerDownloads, [controllerResource]).then(([asset]) => {
   const bounds = new Box3().setFromObject(asset.scene), center = bounds.getCenter(new Vector3()), size = .16 / bounds.getSize(new Vector3()).length();

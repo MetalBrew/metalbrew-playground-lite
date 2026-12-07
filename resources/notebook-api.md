@@ -13,7 +13,7 @@
 | 查询末端位姿、做运动规划或跟踪 3D 手柄 | [模型和运动工具](#模型几何与运动) |
 | 获取 RGB-D，反投影到世界坐标 | [`sim.capture()`](#rgb-d-相机) |
 | 输出图像、画图、加按钮或滑块 | [Notebook 输出与控件](#notebook-输出与控件) |
-| 读取曲面或控制刻刀 | [A05 雕刻接口](#a05-雕刻) |
+| 读取曲面或控制刻刀 | [A06 雕刻接口](#a06-雕刻) |
 
 ## `metalbrew_sdk`
 
@@ -178,7 +178,7 @@ async with Cameras(name) as cameras:
 
 ### 仿真状态与受力
 
-`Simulation` 提供现场状态、外部扰动和接触信息。A02、A05 等约束位置场景可用它开启位置控制。B 组动力学场景用 `Runtime.session()` 开启控制，也可以同时用 `Simulation` 读取状态或施加扰动。
+`Simulation` 提供现场状态、外部扰动和接触信息。A02、A06 等约束位置场景可用它开启位置控制。B 组动力学场景用 `Runtime.session()` 开启控制，也可以同时用 `Simulation` 读取状态或施加扰动。
 
 | 调用 | 作用 | 输入 | 输出 |
 | --- | --- | --- | --- |
@@ -213,7 +213,7 @@ async with Cameras(name) as cameras:
 
 #### 运动与 3D 手柄
 
-在 A02、A05、D05 这类约束位置场景，使用 `sim.move()` 发起一次平滑移动，或在位置会话里用 `sim.step()` 逐周期发指令。动力学实验通过 `Runtime` 发送关节或力矩指令。按腕部位姿求关节角可用 SDK 的 `runtime.ik()`。
+在 A02、A06、D05 这类约束位置场景，使用 `sim.move()` 发起一次平滑移动，或在位置会话里用 `sim.step()` 逐周期发指令。动力学实验通过 `Runtime` 发送关节或力矩指令。按腕部位姿求关节角可用 SDK 的 `runtime.ik()`。
 
 | 调用 | 作用 | 输入 | 输出 |
 | --- | --- | --- | --- |
@@ -299,20 +299,20 @@ Notebook 宿主还调用下列函数管理控件和图表。编写普通例程�
 | `widget.tree()` | 取得可发给网页渲染的控件状态。 | 无。 | 字典，容器还包含子控件列表。 |
 | `widget.refresh()` | 将当前控件状态发给网页更新。 | 无。 | `None`。 |
 
-### A05 雕刻
+### A06 雕刻
 
-曲面采样和工具装配都来自 A05「曲面文字雕刻」。
+曲面采样和工具装配都来自 A06「曲面文字雕刻」。
 
 | 调用 | 作用 | 输入 | 输出 |
 | --- | --- | --- | --- |
-| `Stock()` | 取得当前雕刻工件的操作入口。从 `metalbrew_playground.scenes.A05_engraving.io` 导入。 | 无。 | `Stock` 对象。 |
+| `Stock()` | 取得当前雕刻工件的操作入口。从 `metalbrew_playground.scenes.A06_engraving.io` 导入。 | 无。 | `Stock` 对象。 |
 | `stock.surface` | 查看选中的工件曲面。 | 读取时无输入。 | 当前曲面名称。 |
 | `stock.surface = name` | 切换曲面并重置工件。 | `stock.surfaces` 中的一个曲面名。 | 无返回值，场景工件更新。 |
 | `stock.surfaces` | 查看可供选择的曲面。 | 无。 | 曲面名称列表。 |
 | `stock.mount` | 查询刀具在腕部的安装信息。 | 无。 | 含 `tip`（刀尖位置）和 `inverse`（装配逆变换矩阵）的字典。 |
 | `stock.sample((x, y))` | 查询曲面上指定位置的几何信息。 | 世界坐标系中的二维位置，单位米。 | 包含 `height`（米）和 `normal`（三维法线）的字典。 |
 | `stock.cutting(enabled)` | 开关仿真的材料去除。 | 布尔值，`True` 开启。 | `None`。 |
-| `tool_pose(point, sample, mount)` | 根据曲面法线和工具装配求腕部位姿。从 `metalbrew_playground.scenes.A05_engraving.geometry` 导入。 | `point=(x, y, 沿法线偏移)`、`stock.sample()` 返回的采样、`stock.mount` 提供的装配参数。 | 腕部 `Pose`，可继续交给 IK。 |
+| `tool_pose(point, sample, mount)` | 根据曲面法线和工具装配求腕部位姿。从 `metalbrew_playground.scenes.A06_engraving.geometry` 导入。 | `point=(x, y, 沿法线偏移)`、`stock.sample()` 返回的采样、`stock.mount` 提供的装配参数。 | 腕部 `Pose`，可继续交给 IK。 |
 
 ## 将 Notebook 控制代码移到原生 SDK
 

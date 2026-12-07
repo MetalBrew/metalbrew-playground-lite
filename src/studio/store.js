@@ -10,7 +10,7 @@ export function commitMotion({ source, result, name, actionId = '', baseVersion 
   if (studioState.actions.some((a) => a.id !== actionId && a.metadata.name === name)) throw new Error('动作名称已存在，请使用其他名称');
   if (!result.report.passed) throw new Error('动作验证未通过');
   const now = new Date().toISOString(), id = previous?.id || randomUUID();
-  const action = { id, source, positions: Float64Array.from(result.positions), npz: Uint8Array.from(result.npz), loop: result.loop, report: result.report, metadata: { id, name, version: previous ? previous.metadata.version + 1 : 1, createdAt: previous?.metadata.createdAt || now, updatedAt: now, mode: result.mode || 'script', robot: 'semi-lv1', modelVersion: 1, interfaceVersion: 1, validation: result.report } };
+  const action = { id, source, positions: Float64Array.from(result.positions), npz: Uint8Array.from(result.npz), loop: result.loop, report: result.report, metadata: { id, name, version: previous ? previous.metadata.version + 1 : 1, createdAt: previous?.metadata.createdAt || now, updatedAt: now, mode: result.mode || 'script', robot: result.robot ?? result.metadata?.robot, modelVersion: result.modelVersion ?? result.metadata?.modelVersion, interfaceVersion: 1, validation: result.report } };
   if (previous) studioState.actions.splice(studioState.actions.indexOf(previous), 1, action); else studioState.actions.unshift(action);
   return action;
 }

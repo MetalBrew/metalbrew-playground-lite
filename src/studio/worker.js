@@ -21,7 +21,7 @@ const clock = new PhysicsClock({
       if (x === 1) transition = null;
     } else if (playback?.playing) {
       playback.time += dt;
-      const duration = (playback.positions.length / 19 - 1) / 100;
+      const duration = motionDuration(playback.positions);
       if (playback.time >= duration) {
         if (playback.loop) playback.time %= duration;
         else { playback.time = duration; playback.playing = false; }
@@ -43,9 +43,14 @@ function frame() {
   send('playback', { track: playback?.track, time: playback?.time || 0, playing: !!playback?.playing });
 }
 
+function motionDuration(positions) {
+  return (positions.length / runtime().target.length - 1) / 100;
+}
+
 function sample(positions, time, target) {
-  const frame = Math.min(time * 100, positions.length / 19 - 1), a = Math.floor(frame), b = Math.min(a + 1, positions.length / 19 - 1), u = frame - a;
-  for (let j = 0; j < 19; j++) target[j] = positions[a * 19 + j] * (1 - u) + positions[b * 19 + j] * u;
+  const width = target.length, last = positions.length / width - 1;
+  const frame = Math.min(time * 100, last), a = Math.floor(frame), b = Math.min(a + 1, last), u = frame - a;
+  for (let j = 0; j < width; j++) target[j] = positions[a * width + j] * (1 - u) + positions[b * width + j] * u;
 }
 
 function moveTo(to) {
@@ -84,23 +89,24 @@ async function validate(result) {
   result.report.checks = { numeric: result.report.passed ? 'passed' : 'failed', reference_collision: 'skipped', simulation_collision: 'skipped', tracking: 'skipped' };
   if (!result.report.passed) return result;
   const { positions, report } = result, r = runtime(), { model, data, meta } = r;
-  if (positions.length < 38 || positions.length > 12001 * 19 || positions.length % 19 || !positions.every(Number.isFinite)) throw new Error('编译器返回无效轨迹');
+  const width = meta.controlled_q.length;
+  if (positions.length < 2 * width || positions.length > 12001 * width || positions.length % width || !positions.every(Number.isFinite)) throw new Error('编译器返回无效轨迹');
   const saved = {};
   for (const key of ['qpos', 'qvel', 'qacc_warmstart', 'ctrl', 'mocap_pos', 'mocap_quat', 'eq_active']) saved[key] = data[key].slice();
   const savedTime = data.time, savedEq = model.eq_data.slice(), savedTarget = r.target.slice(), savedPosition = r.position.slice();
   const query = r.collision.data, queryModel = r.collision.model;
-  const q = new Float64Array(19), start = performance.now();
+  const q = new Float64Array(width), start = performance.now();
   let maxError = 0, maxAt = 0, maxJoint = 0, lastYield = start;
   try {
     backend.reset();
-    const duration = (positions.length / 19 - 1) / 100;
+    const duration = motionDuration(positions);
     const from = Array.from(meta.controlled_q, (j) => data.qpos[j]);
     const steps = Math.ceil((duration + 2) / meta.dt);
     for (let i = 0; i <= steps; i++) {
       const t = i * meta.dt - 1.5;
       if (t < 0) {
         const x = Math.min(1, (t + 1.5) / 1.5), u = x * x * x * (10 + x * (-15 + 6 * x));
-        for (let j = 0; j < 19; j++) q[j] = from[j] + u * (positions[j] - from[j]);
+        for (let j = 0; j < width; j++) q[j] = from[j] + u * (positions[j] - from[j]);
       } else sample(positions, Math.min(t, duration), q);
       query.qpos.set(data.qpos);
       meta.controlled_q.forEach((index, j) => { query.qpos[index] = q[j]; });
@@ -150,7 +156,7 @@ async function request(message) {
     if (manifest[key]) {
       progress('examples', 'loading');
       const [bytes] = await downloads.load([key]), bundle = JSON.parse(new TextDecoder().decode(bytes));
-      if (Object.entries(bundle.physics).every(([key, hash]) => new URL(manifest[key].url).searchParams.get('asset') === hash)) examples = await pythonCall('load_examples', { records: bundle.examples });
+      if (Object.entries(bundle.physics).every(([key, hash]) => new URL(manifest[key].url).searchParams.get('asset') === hash)) examples = await pythonCall('load_examples', { records: bundle.examples, robot: runtime().meta.robot });
     }
     send('loaded', { robot: runtime().meta.robot, simulation: runtime().meta.simulation, examples }); frame(); return;
   }
@@ -160,9 +166,9 @@ async function request(message) {
     if (compiling) return;
     const positions = message.positions || (playback?.track === message.track && playback?.positions);
     if (!positions) return;
-    const duration = (positions.length / 19 - 1) / 100;
+    const duration = motionDuration(positions);
     playback = { positions, track: message.track, loop: message.loop, playing: message.type === 'play', time: Math.max(0, Math.min(duration, message.time)) };
-    const q = new Float64Array(19); sample(positions, playback.time, q); moveTo(q);
+    const q = new Float64Array(runtime().target.length); sample(positions, playback.time, q); moveTo(q);
     frame(); return;
   }
   if (message.type === 'reset') { clock.stop(); transition = playback = null; backend.reset(); frame(); return; }
@@ -179,7 +185,8 @@ async function request(message) {
       const records = await pythonCall('import_package', { content: message.value });
       value = [];
       for (const record of records) {
-        if (record.robot !== runtime().meta.robot.id || record.metadata.robot !== 'semi-lv1' || record.metadata.modelVersion !== 1 || record.metadata.interfaceVersion !== 1 || JSON.stringify(record.names) !== JSON.stringify(runtime().meta.robot.joint_names) || record.fps !== 100) throw new Error('动作包的机器人、关节顺序或生成接口不匹配');
+        const robot = runtime().meta.robot;
+        if (record.robot !== robot.id || record.metadata.robot !== robot.id || record.metadata.modelVersion !== robot.version || record.metadata.interfaceVersion !== 1 || JSON.stringify(record.names) !== JSON.stringify(robot.joint_names) || record.fps !== 100) throw new Error('动作包的机器人、关节顺序或生成接口不匹配');
         const compiled = await validate(await pythonCall('compile_motion', { source: record.source, mode: record.metadata.mode ?? 'script', robot: runtime().meta.robot }));
         const flat = record.positions.flat();
         if (!compiled.report.passed || compiled.loop !== record.loop || flat.length !== compiled.positions.length || flat.some((q, i) => !Number.isFinite(q) || Math.abs(q - compiled.positions[i]) > 1e-9)) throw new Error(`动作 ${record.metadata.name} 的源码、NPZ 不一致或验证未通过`);

@@ -10,7 +10,7 @@ from scipy.ndimage import binary_propagation
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 ASSETS = HERE / "assets"
-OUTPUT = ROOT / "public" / "scenes" / "A10_supermarket"
+OUTPUT = ROOT / "public" / "scenes" / "A11_supermarket"
 TEXTURE_SIZE = 1024
 LABEL_BAND = (0.025, 0.06, 0.975, 0.94)
 LABEL_OFFSET = 0.00025

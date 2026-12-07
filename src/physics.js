@@ -344,7 +344,25 @@ async function prepare(name, id) {
 function resetSuperSonic(runtime) {
   const solver = runtime.superSonic;
   runtime.superSonic = undefined;
+  setSuperSonicActuation(runtime, false);
   if (solver) void Promise.resolve(ikTask).then(() => solver.dispose());
+}
+
+function setSuperSonicActuation(runtime, enabled) {
+  const { model, data, meta, superSonicServos } = runtime;
+  if (enabled === !!superSonicServos) return;
+  meta.motion_eq.forEach(eq => { data.eq_active[eq] = enabled ? 0 : model.eq_active0[eq]; });
+  if (enabled) {
+    runtime.superSonicServos = meta.servo_a.map(a => [model.actuator_gainprm[a * 10], model.actuator_biasprm[a * 10 + 1], model.actuator_biasprm[a * 10 + 2]]);
+    meta.servo_a.forEach(a => { model.actuator_gainprm[a * 10] = model.actuator_biasprm[a * 10 + 1] = model.actuator_biasprm[a * 10 + 2] = 0; });
+    return;
+  }
+  meta.servo_a.forEach((a, i) => {
+    [model.actuator_gainprm[a * 10], model.actuator_biasprm[a * 10 + 1], model.actuator_biasprm[a * 10 + 2]] = superSonicServos[i];
+  });
+  runtime.superSonicServos = undefined;
+  meta.controlled_q.forEach((q, i) => { runtime.target[i] = data.qpos[q]; data.qfrc_applied[meta.driven_v[i]] = 0; });
+  resetActuation(runtime);
 }
 
 function reset(runtime, objectsOnly = false, initial = false) {
@@ -417,16 +435,21 @@ function applyServos(runtime, reset = false) {
 function step(runtime) {
   const { data, model, meta } = runtime, dt = meta.dt;
   const positions = runtime.position, qpos=data.qpos;
-  for(let i=0;i<meta.controlled_q.length;i++){
-    const error=meta.arm_speed[i]*dt;
-    positions[i]=clamp(positions[i],qpos[meta.controlled_q[i]]-error,qpos[meta.controlled_q[i]]+error);
+  const sonic = !!runtime.superSonicServos;
+  if (!sonic) {
+    for (let i = 0; i < meta.controlled_q.length; i++) {
+      const error = meta.arm_speed[i] * dt;
+      positions[i] = clamp(positions[i], qpos[meta.controlled_q[i]] - error, qpos[meta.controlled_q[i]] + error);
+    }
   }
   let velocity = runtime.velocity, scale = dt;
   runtime.target.forEach((value, i) => {
     velocity[i] = value - positions[i];
-    scale = Math.max(scale, Math.abs(velocity[i]) / meta.arm_speed[i]);
+    if (!sonic) scale = Math.max(scale, Math.abs(velocity[i]) / meta.arm_speed[i]);
   });
-  for (let i = 0; i < runtime.target.length; i++) velocity[i] /= scale;
+  for (let i = 0; i < runtime.target.length; i++) {
+    velocity[i] = sonic ? clamp(velocity[i] / dt, -meta.arm_speed[i], meta.arm_speed[i]) : velocity[i] / scale;
+  }
   let offset = runtime.target.length;
   runtime.hands.forEach((hand, side) => {
     hand.forEach((value, i) => { velocity[offset + i] = clamp((value - positions[offset + i]) / dt, -meta.hand_speeds[side], meta.hand_speeds[side]); });
@@ -437,7 +460,13 @@ function step(runtime) {
   for (let i = 0; i < positions.length; i++) positions[i] += velocity[i] * dt;
   const stride = model.eq_data.length / model.neq;
   meta.motion_eq.forEach((eq, i) => { model.eq_data[eq * stride] = positions[i] - model.qpos0[meta.controlled_q[i]]; });
-  applyServos(runtime);
+  if (sonic) {
+    runtime.superSonicActuators.forEach(({ kp, kd, force }, i) => {
+      const dof = meta.driven_v[i];
+      const torque = kp * (positions[i] - qpos[meta.controlled_q[i]]) - kd * data.qvel[dof];
+      data.qfrc_applied[dof] = clamp(torque, force[0], force[1]);
+    });
+  } else applyServos(runtime);
   offset = meta.controlled_q.length;
   meta.hand_a.forEach((actuators) => {
     actuators.forEach((a, i) => { data.ctrl[a] = positions[offset + i]; });
@@ -508,26 +537,28 @@ async function solveSuperSonic(runtime, targets, isCurrent) {
     runtime.superSonic = new SuperSonicLite(asset, slots);
     runtime.superSonicOrder = runtime.meta.controlled_q.map(q => slots.findIndex(slot => slot.q === q));
     runtime.superSonicBase = mj.mj_name2id(runtime.model, mj.mjtObj.mjOBJ_BODY.value, 'base_link');
-    runtime.superSonicHead = mj.mj_name2id(runtime.model, mj.mjtObj.mjOBJ_BODY.value, 'head_pitch_link');
+    if (runtime.superSonicOrder.includes(-1)) throw new Error('SuperSonicLite 关节映射不完整');
+    runtime.superSonicActuators = runtime.superSonicOrder.map(index => {
+      const [kp, kd] = asset.config.gains[index];
+      return { kp, kd, force: asset.config.force[index] };
+    });
     runtime.superSonicShoulders = ['left', 'right'].map(side => mj.mj_name2id(runtime.model, mj.mjtObj.mjOBJ_JOINT.value, `${side}_shoulder_pitch_joint`));
   }
-  const { model, data, superSonicHead: head, superSonicBase: base } = runtime;
+  const { model, data, superSonicBase: base } = runtime;
   mj.mj_kinematics(model, data);
-  const headPose = [...data.xpos.slice(head * 3, head * 3 + 3), ...data.xquat.slice(head * 4, head * 4 + 4)];
   const wrists = targets.map((target, side) => {
     ik.setTargetRotation(target);
     const position = new Vector3(...target.slice(0, 3).map(row => row[3]));
     const anchor = new Vector3().fromArray(data.xanchor, runtime.superSonicShoulders[side] * 3);
     position.sub(anchor);
-    if (position.lengthSq() > ik.meta.reach[side] ** 2) position.setLength(ik.meta.reach[side]);
+    if (position.lengthSq() > asset.config.reach[side] ** 2) position.setLength(asset.config.reach[side]);
     return [...position.add(anchor).toArray(), ...ik.quat.GetView()];
   });
-  const joints = await runtime.superSonic.solve(data, [headPose, ...wrists], data.xpos.slice(base * 3, base * 3 + 3));
-  return runtime.superSonicOrder.map((index, i) => {
-    if (index < 0) throw new Error('SuperSonicLite 关节映射不完整');
-    return clamp(joints[index], ik.meta.lower[i], ik.meta.upper[i]);
-  });
+  const joints = await runtime.superSonic.solve(data, wrists, data.xpos.subarray(base * 3, base * 3 + 3));
+  return runtime.superSonicOrder.map(index => joints[index]);
 }
+
+const superSonicDue = runtime => runtime.data.time + 1e-9 >= runtime.lastLocusStep + (runtime.superSonic?.config.dt ?? .02);
 
 function solveTargets() {
   if (ikTask || !running || !active || active.paused || (!active.dirty && requestedBackend !== 'SuperSonicLite')) return;
@@ -535,8 +566,7 @@ function solveTargets() {
   const revision = current.revision, targets = structuredClone(current.targets);
   const isCurrent = () => id === token && running && revision === current.revision;
   const tracking = requestedBackend === 'Locus', sonic = requestedBackend === 'SuperSonicLite', yaw = current.bodyYaw;
-  const interval = sonic ? (current.superSonic?.config.dt ?? .02) : .01;
-  if ((tracking || sonic) && current.data.time + 1e-9 < current.lastLocusStep + interval) return;
+  if (sonic ? !superSonicDue(current) : tracking && current.data.time + 1e-9 < current.lastLocusStep + .01) return;
   const policy = tracking ? { ...current.locusPolicy } : null;
   if (tracking || sonic) current.lastLocusStep = current.data.time;
   current.meta.controlled_q.forEach((j, i) => { current.joints[i] = current.data.qpos[j]; });
@@ -544,15 +574,23 @@ function solveTargets() {
   ikTask = Promise.resolve().then(async () => {
     const result = sonic ? await solveSuperSonic(current, targets, isCurrent) : tracking ? await ik.solve(targets, current.joints, policy, yaw) : ik.solveDaqp(targets, current.joints, !!current.extension.precisionIK, .15);
     if (result && isCurrent()) {
+      if (sonic) setSuperSonicActuation(current, true);
       if (tracking) current.locusPolicy = policy;
       const refine = (tracking || ik.needsRefinement) && result.some((q, i) => Math.abs(q - current.target[i]) > (tracking ? 1e-4 : 1e-5));
       current.target.set(result); current.dirty ||= refine;
     }
-  }).catch((error) => { if (isCurrent()) failPhysics(error); }).finally(() => { ikTask = null; });
+  }).catch((error) => { if (isCurrent()) failPhysics(error); }).finally(() => {
+    ikTask = null;
+    if (!isCurrent() && requestedBackend === 'SuperSonicLite') {
+      if (current === active && revision === current.revision) current.lastLocusStep = -Infinity;
+      solveTargets();
+    }
+  });
 }
 
 const clock = new PhysicsClock({
   catchUp: () => active.extension.catchUp === true,
+  canStep: () => requestedBackend !== 'SuperSonicLite' || (!ikTask && !superSonicDue(active)),
   timestep: () => active.meta.dt,
   step: () => step(active),
   afterSteps(elapsed) {
@@ -626,7 +664,7 @@ export async function handlePhysicsMessage({ data: message }) {
         const grains = grainResource(message.name);
         const sceneTask = downloads.load(keys.filter((key) => !runtimeResources.includes(key) && key !== 'jolt' && key !== grains));
         const grainsTask = grains ? (async () => {
-          const [extension] = await Promise.all([extensions['./scenes/A04_popcorn/physics.js'](), downloads.load(keys.filter((key) => key === 'jolt' || key === grains))]);
+          const [extension] = await Promise.all([extensions['./scenes/A05_popcorn/physics.js'](), downloads.load(keys.filter((key) => key === 'jolt' || key === grains))]);
           progress('grains', 'active', id);
           await extension.preload(downloads);
           engines.add('jolt');
@@ -683,7 +721,12 @@ export async function handlePhysicsMessage({ data: message }) {
   }
   else if (message.type === 'pause') {
     current.paused = !current.paused;
-    if (current.paused) { clock.stop(); current.revision++; current.dirty = true; current.rate = 0; }
+    if (current.paused) {
+      clock.stop();
+      if (requestedBackend !== 'SuperSonicLite') current.revision++;
+      current.dirty = true;
+      current.rate = 0;
+    }
     else startClock();
   }
   else if (message.type === 'reset') { reset(current, message.objectsOnly); clock.stop(); startClock(); }
@@ -695,6 +738,7 @@ export async function handlePhysicsMessage({ data: message }) {
     resetSuperSonic(current);
     current.lastLocusStep = -Infinity;
     current.dirty = true;
+    solveTargets();
   }
   else if (current.extension.message?.(current, message)) { snapshot(current, token, message.type); return; }
   if (!running || current.paused) snapshot(current, token);

@@ -226,7 +226,11 @@ def pack_motion(q, loop, robot, mode):
             report["passed"] = False
 
     if q.ndim != 2 or q.shape[1] != len(robot["joint_names"]):
-        issue("shape", "joint_pos 必须是 T × 19 数组", actual=list(q.shape))
+        issue(
+            "shape",
+            f"joint_pos 必须是 T × {len(robot['joint_names'])} 数组",
+            actual=list(q.shape),
+        )
         return {"report": report}
     if not 2 <= len(q) <= 12001:
         issue("duration", "动作需包含 2–12001 帧，对应最长 120 秒", frames=len(q))
@@ -352,16 +356,20 @@ def pack_motion(q, loop, robot, mode):
         "npz": list(output.getvalue()),
         "loop": loop,
         "mode": mode,
+        "robot": robot["id"],
+        "modelVersion": robot["version"],
     }
 
 
-def load_examples(records):
+def load_examples(records, robot):
     for record in records:
         result = record["result"]
         result["mode"] = record.get("mode", "script")
         with np.load(io.BytesIO(bytes(result["npz"])), allow_pickle=False) as clip:
             result["positions"] = clip["joint_pos"].ravel().tolist()
             result["loop"] = bool(clip["loop"])
+            result["robot"] = robot["id"]
+            result["modelVersion"] = robot["version"]
     return records
 
 

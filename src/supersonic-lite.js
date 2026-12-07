@@ -35,13 +35,14 @@ export class SuperSonicLite {
     this.width = 3 * this.action.length;
     this.history = new Float32Array(config.history * this.width);
     this.reference = new Float32Array((config.horizon + 1) * 21);
+    this.rotation = new Float32Array(8);
     this.inputs = {
       proprio: new Tensor('float32', this.history, [config.history, this.width]),
       ref_kp: new Tensor('float32', this.reference, [config.horizon + 1, 3, 7]),
     };
   }
 
-  async solve(data, poses, origin) {
+  async solve(data, wrists, origin) {
     const { config, slots, action, history, width, reference } = this;
     const last = history.length - width;
     history.copyWithin(0, width);
@@ -54,9 +55,14 @@ export class SuperSonicLite {
       for (let i = 0; i < last; i += width) history.copyWithin(i, last);
       this.started = true;
     }
-    poses.forEach((pose, i) => {
-      reference.set(pose, i * 7);
-      for (let j = 0; j < 3; j++) reference[i * 7 + j] -= origin[j];
+    reference.set(config.head);
+    wrists.forEach((pose, side) => {
+      const i = side + 1;
+      for (let j = 0; j < 3; j++) reference[i * 7 + j] = pose[j] - origin[j];
+      let dot = 0;
+      for (let j = 0; j < 4; j++) dot += this.rotation[side * 4 + j] * pose[j + 3];
+      const sign = dot < 0 || (dot === 0 && pose[3] < 0) ? -1 : 1;
+      for (let j = 0; j < 4; j++) reference[i * 7 + 3 + j] = this.rotation[side * 4 + j] = sign * pose[j + 3];
     });
     for (let i = 21; i < reference.length; i += 21) reference.copyWithin(i, 0, 21);
     const result = await this.session.run(this.inputs);
