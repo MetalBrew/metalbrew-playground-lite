@@ -77,8 +77,8 @@ class ParcelRampScene(ParcelWorkstation):
     parcel_feed = FEED
     gripper_home_offset = (-0.06, 0, 0.15)
 
-    def __init__(self, *, seed=7):
-        super().__init__(seed=seed, layout=add_station, parking_y=6)
+    def __init__(self, *, seed=7, grippers=True):
+        super().__init__(seed=seed, layout=add_station, parking_y=6, grippers=grippers)
         self.rng = np.random.default_rng(self.seed)
         self.last_release = np.empty(len(self.objects))
         self.reset_parcels()

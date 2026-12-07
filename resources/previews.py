@@ -57,6 +57,8 @@ def main():
         suffix = "" if theme == "dark" else "-light"
         if gallery:
             target = root / "public/scenes" / name / f"gallery{suffix}.webp"
+            if not names and not target.parent.is_dir():
+                continue
             with Image.open(path) as source:
                 image = source.convert("RGB")
                 if not image.getbbox():

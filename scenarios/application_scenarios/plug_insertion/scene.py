@@ -377,10 +377,10 @@ def environment():
 class PlugInsertionScene(BasicOperationScene):
     title = "Plug insertion | simulation"
 
-    def __init__(self):
+    def __init__(self, *, grippers=True):
         spec, names = environment()
         super().__init__(
-            grippers=True,
+            grippers=grippers,
             position_servos=True,
             environment=spec,
             object_names=["strip", *(name for name, *_ in PLUGS)],

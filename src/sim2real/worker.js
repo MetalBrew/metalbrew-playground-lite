@@ -2,7 +2,8 @@ export function createRemote(send, info, meta) {
   const sources = meta.joints.map((name) => info.joints.indexOf(name));
   const available = Object.fromEntries(meta.joints.flatMap((name, i) => sources[i] >= 0 ? [[name, sources[i]]] : []));
   const pending = new Map();
-  const jaws = {};
+  const sides = ['left', 'right'];
+  let jaws = {}, hands = {}, endEffector = null;
   let sample, serial = 0, sequence = 0, interval, lease, activating = false, latest, lastUpdate = 0, lastCommand = 0;
 
   function request(op, args) {
@@ -18,11 +19,11 @@ export function createRemote(send, info, meta) {
     return sample;
   }
 
-  async function freshFeedback(grippers) {
+  async function freshFeedback(ready) {
     const deadline = performance.now() + 750;
     while (performance.now() < deadline) {
       if (sample && performance.now() - lastUpdate <= 150 && sample.joints.every(Boolean)
-        && (!grippers || ['left', 'right'].every((side) => sample.grippers[side]))) return sample;
+        && ready(sample)) return sample;
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
     throw new Error('未收到完整的真机关节与末端反馈');
@@ -45,7 +46,7 @@ export function createRemote(send, info, meta) {
 
   function sendCommand(rows, feedback = status()) {
     lastCommand = performance.now();
-    send('remote-command', { at: performance.timeOrigin + lastCommand, value: { lease, feedback: feedback.t, seq: ++sequence, rows, jaws: { ...jaws } } });
+    send('remote-command', { at: performance.timeOrigin + lastCommand, value: { lease, feedback: feedback.t, seq: ++sequence, rows, jaws, hands } });
   }
 
   function hold() {
@@ -71,6 +72,9 @@ export function createRemote(send, info, meta) {
     lease = null;
     activating = false;
     latest = null;
+    endEffector = null;
+    jaws = {};
+    hands = {};
     if (owned) send('remote-release');
     for (const task of pending.values()) task.reject(new Error('真机会话已结束'));
     pending.clear();
@@ -85,17 +89,26 @@ export function createRemote(send, info, meta) {
       pending.delete(request);
       if (error) task?.reject(new Error(error)); else task?.resolve(result);
     },
-    async start(grippers) {
+    async start(kind, options = {}) {
       if (Object.keys(available).length !== meta.joints.length) throw new Error('真机与当前模型的关节不匹配');
+      const grippers = kind === 'gripper', wuji = kind === 'wuji_hand2';
+      if (grippers && !sides.every((side) => info.grippers?.includes(side))) throw new Error('夹爪不可用');
+      if (wuji && !Object.keys(options).every((side) => info.wuji_hand2?.includes(side))) throw new Error('Wuji Hand 2 不可用');
       activating = true;
       try {
-        const feedback = await freshFeedback(grippers);
+        let feedback = await freshFeedback((state) => !grippers || sides.every((side) => state.grippers[side]));
         if (!activating) throw new Error('真机会话已结束');
-        for (const key of Object.keys(jaws)) delete jaws[key];
-        if (grippers) for (const side of ['left', 'right']) jaws[side] = feedback.grippers[side][0];
-        const token = await request('acquire', { grippers });
+        if (grippers) jaws = Object.fromEntries(sides.map((side) => [side, feedback.grippers[side][0]]));
+        const beforeAcquire = feedback.t;
+        const token = await request('acquire', { grippers, hands: wuji ? options : {} });
+        if (wuji) {
+          const connected = Object.keys(options);
+          feedback = await freshFeedback((state) => state.t > beforeAcquire && connected.every((side) => state.hands?.[side]?.[0].length === 20 && !state.hands[side][2]));
+          hands = Object.fromEntries(connected.filter((side) => options[side].control !== false).map((side) => [side, feedback.hands[side][0]]));
+        }
         if (!activating) throw new Error('真机会话已结束');
         lease = token;
+        endEffector = kind;
         latest = info.joints.map((name, index) => {
           const i = meta.joints.indexOf(name);
           return [...(i >= 0 ? meta.gains[i] : info.gains[index]), feedback.joints[index][0], 0, 0];
@@ -116,12 +129,21 @@ export function createRemote(send, info, meta) {
       sendCommand(latest);
     },
     hand(side, value) {
-      const key = ['left', 'right'][side];
-      if (!Object.hasOwn(jaws, key)) throw new Error('当前会话未启用夹爪');
-      jaws[key] = Number(value[0]);
+      const key = sides[side];
+      if (Object.hasOwn(hands, key) && value.length === 20 && value.every(Number.isFinite)) hands[key] = value;
+      else if (Object.hasOwn(jaws, key) && value.length === 1 && Number.isFinite(value[0])) jaws[key] = value[0];
+      else throw new Error('末端目标与当前真机会话不匹配');
     },
-    deviceState(side) {
-      const values = status().grippers[['left', 'right'][side]];
+    handFeedback(side) {
+      return this.deviceSnapshot()?.hands?.[sides[side]] ?? [[], [], ''];
+    },
+    deviceState(side, kind) {
+      if ((kind ?? endEffector) === 'wuji_hand2') {
+        const row = this.handFeedback(side);
+        if (!row || row[2] || row[0].length !== 20) throw new Error(row?.[2] || 'Wuji Hand 2 反馈不可用');
+        return row.slice(0, 2);
+      }
+      const values = status().grippers[sides[side]];
       if (!values) throw new Error('夹爪反馈不可用');
       return [[values[0]], [values[2]]];
     },

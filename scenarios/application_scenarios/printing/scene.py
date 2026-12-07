@@ -49,11 +49,11 @@ def workcell():
 
 
 class PrintingScene(BasicOperationScene):
-    gripper_home_offset = (-0.245, 0, 0.105)
+    wrist_home_offset = (-0.245, 0, 0.105)
 
-    def __init__(self):
+    def __init__(self, *, grippers=True):
         super().__init__(
-            grippers=True,
+            grippers=grippers,
             position_servos=True,
             base_z=0.90,
             environment=workcell(),

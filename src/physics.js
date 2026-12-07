@@ -1,3 +1,4 @@
+import { loadSuperSonicLite, SuperSonicLite } from './supersonic-lite.js';
 import { wristCameraMounts } from './wrist-camera-mounts.js';
 import { initQP } from './qp.js';
 import { initMujoco, simulationConfiguration } from './engine.js';
@@ -5,7 +6,7 @@ import { PhysicsClock } from './physics-clock.js';
 import { loadInference, Locus } from './robot-inference.js';
 import { Matrix as M, pseudoInverse } from 'ml-matrix';
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import { Downloads, runtimeResources, sceneResources, resourceIdentity } from './runtime.js';
+import { Downloads, runtimeResources, sceneResources, scenarioName, grainResource, resourceIdentity } from './runtime.js';
 
 const mat = (a,r,c) => M.from1DArray(r,c,Array.from(a));
 const arr = a => Array.from(a);
@@ -332,12 +333,18 @@ async function prepare(name, id) {
       return { ...bone, local };
     }),
   }));
-  const extension = extensions[`./scenes/${name}/physics.js`];
+  const extension = extensions[`./scenes/${scenarioName(name)}/physics.js`];
   runtime.extension = extension ? await extension() : {};
   await runtime.extension.initialize?.(runtime, downloads);
   reset(runtime, false, true);
-  downloads.release([`scenes/${name}/physics.mjb`, `scenes/${name}/physics.json`, ...(name === 'A04_popcorn' ? ['jolt', 'physics/grains.json'] : [])]);
+  downloads.release([`scenes/${name}/physics.mjb`, `scenes/${name}/physics.json`, ...(grainResource(name) ? ['jolt', grainResource(name)] : [])]);
   return runtime;
+}
+
+function resetSuperSonic(runtime) {
+  const solver = runtime.superSonic;
+  runtime.superSonic = undefined;
+  if (solver) void Promise.resolve(ikTask).then(() => solver.dispose());
 }
 
 function reset(runtime, objectsOnly = false, initial = false) {
@@ -349,6 +356,7 @@ function reset(runtime, objectsOnly = false, initial = false) {
   } else {
     runtime.bodyYaw = null;
     runtime.locusPolicy = null;
+    resetSuperSonic(runtime);
     runtime.lastLocusStep = -Infinity;
     mj.mj_resetData(model, data);
     Object.entries(meta.initial).forEach(([key, value]) => data[key].set(value.flat()));
@@ -366,6 +374,7 @@ function reset(runtime, objectsOnly = false, initial = false) {
 function resetMotion(runtime) {
   runtime.bodyYaw = null;
   runtime.locusPolicy = null;
+  resetSuperSonic(runtime);
   runtime.lastLocusStep = -Infinity;
   runtime.revision++;
   const { model, data, meta } = runtime;
@@ -481,24 +490,65 @@ function failPhysics(error) {
   self.postMessage({ type: 'error', id: token, message: `仿真已停止：${error.message}` });
 }
 
+let superSonicAsset;
+function prepareSuperSonic() {
+  superSonicAsset ??= loadSuperSonicLite(downloads).catch((error) => { superSonicAsset = undefined; throw error; });
+  return superSonicAsset;
+}
+
+async function solveSuperSonic(runtime, targets, isCurrent) {
+  const asset = await prepareSuperSonic();
+  if (!isCurrent()) return null;
+  if (!runtime.superSonic) {
+    const slots = asset.config.joints.map(name => {
+      const j = mj.mj_name2id(runtime.model, mj.mjtObj.mjOBJ_JOINT.value, name);
+      if (j < 0 && !name.startsWith('head_')) throw new Error(`SuperSonicLite 缺少关节 ${name}`);
+      return { q: j < 0 ? -1 : runtime.model.jnt_qposadr[j], v: j < 0 ? -1 : runtime.model.jnt_dofadr[j] };
+    });
+    runtime.superSonic = new SuperSonicLite(asset, slots);
+    runtime.superSonicOrder = runtime.meta.controlled_q.map(q => slots.findIndex(slot => slot.q === q));
+    runtime.superSonicBase = mj.mj_name2id(runtime.model, mj.mjtObj.mjOBJ_BODY.value, 'base_link');
+    runtime.superSonicHead = mj.mj_name2id(runtime.model, mj.mjtObj.mjOBJ_BODY.value, 'head_pitch_link');
+    runtime.superSonicShoulders = ['left', 'right'].map(side => mj.mj_name2id(runtime.model, mj.mjtObj.mjOBJ_JOINT.value, `${side}_shoulder_pitch_joint`));
+  }
+  const { model, data, superSonicHead: head, superSonicBase: base } = runtime;
+  mj.mj_kinematics(model, data);
+  const headPose = [...data.xpos.slice(head * 3, head * 3 + 3), ...data.xquat.slice(head * 4, head * 4 + 4)];
+  const wrists = targets.map((target, side) => {
+    ik.setTargetRotation(target);
+    const position = new Vector3(...target.slice(0, 3).map(row => row[3]));
+    const anchor = new Vector3().fromArray(data.xanchor, runtime.superSonicShoulders[side] * 3);
+    position.sub(anchor);
+    if (position.lengthSq() > ik.meta.reach[side] ** 2) position.setLength(ik.meta.reach[side]);
+    return [...position.add(anchor).toArray(), ...ik.quat.GetView()];
+  });
+  const joints = await runtime.superSonic.solve(data, [headPose, ...wrists], data.xpos.slice(base * 3, base * 3 + 3));
+  return runtime.superSonicOrder.map((index, i) => {
+    if (index < 0) throw new Error('SuperSonicLite 关节映射不完整');
+    return clamp(joints[index], ik.meta.lower[i], ik.meta.upper[i]);
+  });
+}
+
 function solveTargets() {
-  if (ikTask || !running || !active || active.paused || !active.dirty) return;
+  if (ikTask || !running || !active || active.paused || (!active.dirty && requestedBackend !== 'SuperSonicLite')) return;
   const current = active, id = token;
   const revision = current.revision, targets = structuredClone(current.targets);
-  const tracking = requestedBackend === 'Locus', yaw = current.bodyYaw;
-  if (tracking && current.data.time + 1e-9 < current.lastLocusStep + .01) return;
+  const isCurrent = () => id === token && running && revision === current.revision;
+  const tracking = requestedBackend === 'Locus', sonic = requestedBackend === 'SuperSonicLite', yaw = current.bodyYaw;
+  const interval = sonic ? (current.superSonic?.config.dt ?? .02) : .01;
+  if ((tracking || sonic) && current.data.time + 1e-9 < current.lastLocusStep + interval) return;
   const policy = tracking ? { ...current.locusPolicy } : null;
-  if (tracking) current.lastLocusStep = current.data.time;
+  if (tracking || sonic) current.lastLocusStep = current.data.time;
   current.meta.controlled_q.forEach((j, i) => { current.joints[i] = current.data.qpos[j]; });
   current.dirty = false;
   ikTask = Promise.resolve().then(async () => {
-    const result = tracking ? await ik.solve(targets, current.joints, policy, yaw) : ik.solveDaqp(targets, current.joints, !!current.extension.precisionIK, .15);
-    if (id === token && running && revision === current.revision) {
+    const result = sonic ? await solveSuperSonic(current, targets, isCurrent) : tracking ? await ik.solve(targets, current.joints, policy, yaw) : ik.solveDaqp(targets, current.joints, !!current.extension.precisionIK, .15);
+    if (result && isCurrent()) {
       if (tracking) current.locusPolicy = policy;
       const refine = (tracking || ik.needsRefinement) && result.some((q, i) => Math.abs(q - current.target[i]) > (tracking ? 1e-4 : 1e-5));
       current.target.set(result); current.dirty ||= refine;
     }
-  }).catch((error) => { if (id === token && running && revision === current.revision) failPhysics(error); }).finally(() => { ikTask = null; });
+  }).catch((error) => { if (isCurrent()) failPhysics(error); }).finally(() => { ikTask = null; });
 }
 
 const clock = new PhysicsClock({
@@ -530,6 +580,7 @@ function startClock() {
 function releaseScene() {
   if (!selected) return;
   selected.extension?.dispose?.(selected);
+  resetSuperSonic(selected);
   selected.grains?.close();
   selected.collision.dispose();
   selected.data.delete();
@@ -545,7 +596,7 @@ export async function handlePhysicsMessage({ data: message }) {
     downloads.cancel();
     loadTask = loadTask.then(async () => {
       await ikTask;
-      const environment = message.type === 'load' ? resourceIdentity(sceneResources(message.name)) + String(extensions[`./scenes/${message.name}/physics.js`] || '') : null;
+      const environment = message.type === 'load' ? resourceIdentity(sceneResources(message.name)) + String(extensions[`./scenes/${scenarioName(message.name)}/physics.js`] || '') : null;
       let runtime;
       try {
         if (message.type === 'load' && id === token && selected?.environment === environment) {
@@ -572,9 +623,10 @@ export async function handlePhysicsMessage({ data: message }) {
           }
           return true;
         });
-        const sceneTask = downloads.load(keys.filter((key) => !runtimeResources.includes(key) && key !== 'jolt' && key !== 'physics/grains.json'));
-        const grainsTask = message.name === 'A04_popcorn' ? (async () => {
-          const [extension] = await Promise.all([extensions['./scenes/A04_popcorn/physics.js'](), downloads.load(keys.filter((key) => key === 'jolt' || key === 'physics/grains.json'))]);
+        const grains = grainResource(message.name);
+        const sceneTask = downloads.load(keys.filter((key) => !runtimeResources.includes(key) && key !== 'jolt' && key !== grains));
+        const grainsTask = grains ? (async () => {
+          const [extension] = await Promise.all([extensions['./scenes/A04_popcorn/physics.js'](), downloads.load(keys.filter((key) => key === 'jolt' || key === grains))]);
           progress('grains', 'active', id);
           await extension.preload(downloads);
           engines.add('jolt');
@@ -586,7 +638,7 @@ export async function handlePhysicsMessage({ data: message }) {
           progress('simulation', 'active', id);
           runtime = await prepare(message.name, id);
           progress('simulation', 'done', id);
-          if (message.name === 'A04_popcorn') progress('grains', 'done', id);
+          if (grains) progress('grains', 'done', id);
         })();
         const results = await Promise.allSettled([initialization.then(() => progress('ik', 'done', id)), prepareTask, sceneTask, grainsTask].map((task) => task.catch((error) => { downloads.cancel(); throw error; })));
         const failed = results.find((result) => result.status === 'rejected');
@@ -636,10 +688,11 @@ export async function handlePhysicsMessage({ data: message }) {
   }
   else if (message.type === 'reset') { reset(current, message.objectsOnly); clock.stop(); startClock(); }
   else if (message.type === 'reset-motion') { resetMotion(current); clock.stop(); startClock(); }
-  else if (message.type === 'backend' && requestedBackend !== message.value) {
+  else if (message.type === 'backend' && ['Locus', 'DAQP', 'SuperSonicLite'].includes(message.value) && requestedBackend !== message.value) {
     requestedBackend = message.value;
     current.revision++;
     current.locusPolicy = null;
+    resetSuperSonic(current);
     current.lastLocusStep = -Infinity;
     current.dirty = true;
   }

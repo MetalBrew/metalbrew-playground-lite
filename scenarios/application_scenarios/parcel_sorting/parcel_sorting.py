@@ -254,7 +254,7 @@ def parcel_spec(dimensions, masses, soft, layout, parking_y):
 
 
 class ParcelWorkstation(BasicOperationScene):
-    def __init__(self, *, seed, layout, parking_y):
+    def __init__(self, *, seed, layout, parking_y, grippers=True):
         if seed is None:
             seed = int(np.random.SeedSequence().generate_state(1)[0])
         self.seed = seed
@@ -272,7 +272,7 @@ class ParcelWorkstation(BasicOperationScene):
         self.masses = self.dimensions.prod(axis=1) * rng.uniform(600, 800, POOL_SIZE)
         self.masses[self.soft] = rng.uniform(0.45, 0.6, self.soft.sum())
         super().__init__(
-            grippers=True,
+            grippers=grippers,
             position_servos=True,
             environment=parcel_spec(
                 self.dimensions, self.masses, self.soft, layout, parking_y
@@ -373,11 +373,11 @@ class ParcelScene(ParcelWorkstation):
             f"L: {self.hands[0].command[0]:.2f} | R: {self.hands[1].command[0]:.2f}"
         )
 
-    def __init__(self, *, seed=None, belt_speed=0.06):
+    def __init__(self, *, seed=None, belt_speed=0.06, grippers=True):
         if not math.isfinite(belt_speed) or not 0 < belt_speed <= 0.2:
             raise ValueError("皮带速度必须在 (0, 0.2] m/s 内")
         self.belt_speed = belt_speed
-        super().__init__(seed=seed, layout=add_conveyor, parking_y=2)
+        super().__init__(seed=seed, layout=add_conveyor, parking_y=2, grippers=grippers)
         self.belt = self.model.geom("objects/belt").id
         names = [
             self.model.geom(i).name

@@ -38,7 +38,7 @@
     "@jupyter-widgets/output": "6.0.12",
     "@lezer/highlight": "1.2.5",
     "@lumino/widgets": "2.11.0",
-    "@mujoco/mujoco": "4.0.1",
+    "@mujoco/mujoco": "4.1.0",
     "@phosphor-icons/react": "2.1.10",
     "@svenflow/micro-handpose": "0.3.0",
     "@yume-chan/adb": "2.6.4",

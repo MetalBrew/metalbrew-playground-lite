@@ -18,7 +18,7 @@ def body_nodes(document):
     }
 
 
-def validate_robot(reference, target, names):
+def validate_robot(reference, target, names, *, articulated=None):
     for name in names:
         a, b = reference.body(name).id, target.body(name).id
         if (
@@ -36,13 +36,17 @@ def validate_robot(reference, target, names):
         joints = lambda model, body: {
             model.joint(j).name: j for j in np.flatnonzero(model.jnt_bodyid == body)
         }
+        source_model = reference
         source_joints, target_joints = joints(reference, a), joints(target, b)
+        if not source_joints and target_joints and articulated is not None:
+            source_model = articulated
+            source_joints = joints(articulated, articulated.body(name).id)
         if source_joints.keys() != target_joints.keys():
             raise ValueError(f"{name}: joints differ")
         for joint, index in source_joints.items():
             for key in ("jnt_type", "jnt_pos", "jnt_axis", "jnt_range"):
                 if not np.allclose(
-                    getattr(reference, key)[index],
+                    getattr(source_model, key)[index],
                     getattr(target, key)[target_joints[joint]],
                     atol=1e-9,
                     rtol=0,
@@ -138,6 +142,11 @@ def share_robot_visuals(destination, only=None):
     )
     robot = mujoco.MjModel.from_xml_path(str(semi_lv1.MODEL_XML))
     names = {robot.body(i).name for i in range(1, robot.nbody)}
+    shared = names - {
+        f"{side}_wrist_{part}_link"
+        for side in ("left", "right")
+        for part in ("pitch", "camera")
+    }
     updates, versions = {}, {}
     paths = (
         [destination / only / "scene.gltf"]
@@ -155,8 +164,8 @@ def share_robot_visuals(destination, only=None):
         if not physics.exists():
             continue
         target = mujoco.MjModel.from_binary_path(str(physics))
-        validate_robot(reference, target, names)
-        replace_visuals(document, source, names)
+        validate_robot(reference, target, names, articulated=robot)
+        replace_visuals(document, source, shared)
         packed = json.dumps(document, separators=(",", ":")).encode()
         config_path = path.with_name("scene.json")
         config = json.loads(config_path.read_bytes())

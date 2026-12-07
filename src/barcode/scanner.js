@@ -1,3 +1,4 @@
+import { handClosure } from '../hand-skills.js';
 import { Quaternion, Vector3 } from 'three';
 import { fanCount } from './code128.js';
 
@@ -67,7 +68,7 @@ export class BarcodeScanner {
       contact.delete();
     }
     contacts.delete();
-    return ((mask & 3) === 3 && hands[0][0] > .25) || ((mask & 12) === 12 && hands[1][0] > .25);
+    return ((mask & 3) === 3 && handClosure(hands[0]) > .25) || ((mask & 12) === 12 && handClosure(hands[1]) > .25);
   }
 
   solids(model, data) {

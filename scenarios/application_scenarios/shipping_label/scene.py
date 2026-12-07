@@ -220,6 +220,9 @@ def workcell():
 
 
 class ShippingLabelScene(BasicOperationScene):
+    gripper_home_offset = (0, 0, 0.045)
+    hand_home_offset = (-0.05, 0, 0.08)
+
     box_texture_atlases: ClassVar = {"objects/carton": CARTON_ATLAS}
 
     def configure_spec(self, spec):
@@ -235,6 +238,14 @@ class ShippingLabelScene(BasicOperationScene):
                 solimp=(0.86, 0.96, 0.002, 0.5, 2),
                 data=(0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0.035, 1),
             )
+            if not self.grippers:
+                for geom in spec.geoms:
+                    if geom.contype and geom.parent.name in (
+                        f"{side}/{side[0]}_thumb_tip_sensor_frame",
+                        f"{side}/{side[0]}_index_finger_tip_sensor_frame",
+                    ):
+                        geom.conaffinity |= SCISSOR_HANDLE
+                continue
             for finger in ("left", "right"):
                 sign = 1 if side != finger else -1
                 name = f"{side}/dm_{side}_gripper_{finger}_finger"
@@ -253,9 +264,9 @@ class ShippingLabelScene(BasicOperationScene):
                     solref=(0.004, 1),
                 )
 
-    def __init__(self):
+    def __init__(self, *, grippers=True):
         super().__init__(
-            grippers=True,
+            grippers=grippers,
             environment=workcell(),
             object_names=("carton", "scissors", "scanner"),
         )
@@ -273,8 +284,9 @@ class ShippingLabelScene(BasicOperationScene):
         model = self.model
         geom = lambda n: model.geom("objects/" + n).id
         body = lambda n: model.body("objects/" + n).id
+        scanner = scanner_metadata(model, grippers=self.grippers)
         return {
-            **scanner_metadata(model),
+            **scanner,
             "paper": {
                 "position": PAPER_CENTER,
                 "yaw": -pi / 2,
@@ -309,7 +321,9 @@ class ShippingLabelScene(BasicOperationScene):
                     for finger in ("left", "right")
                 ]
                 for side in ("left", "right")
-            ],
+            ]
+            if self.grippers
+            else [[ids[-1] for ids in pair] for pair in scanner["fingers"]],
             "scissorAngles": [SCISSOR_READY, SCISSOR_CARRY],
             "scissorEdges": [
                 [

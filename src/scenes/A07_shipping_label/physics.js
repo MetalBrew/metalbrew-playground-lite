@@ -1,3 +1,4 @@
+import { handClosure } from '../../hand-skills.js';
 import { Quaternion, Vector3 } from 'three';
 import { BarcodeScanner } from '../../barcode/scanner.js';
 import { decodeScan } from './barcode.js';
@@ -62,7 +63,7 @@ class Workcell {
       worldPoint(meta.scissors, bodyOrigin, runtime, scissorsOrigin);
       this.scissorCut.step(paper, runtime.data.qpos[meta.hinge], scissorsOrigin, orientation);
     };
-    for (const [a] of runtime.meta.hand_a) {
+    if (runtime.meta.grippers) for (const [a] of runtime.meta.hand_a) {
       model.actuator_gainprm[a * 10] = 2.4;
       model.actuator_biasprm[a * 10 + 1] = -2.4;
       model.actuator_biasprm[a * 10 + 2] = -.045;
@@ -92,7 +93,7 @@ class Workcell {
   }
 
   stepScissors() {
-    if (!this.scissorGrip.grip && this.runtime.hands.every(([value]) => value < .14)) {
+    if (!this.scissorGrip.grip && this.runtime.hands.every((values) => handClosure(values) < .14)) {
       this.scissorGrip.relax();
       return;
     }

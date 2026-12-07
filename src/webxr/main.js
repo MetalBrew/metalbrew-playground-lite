@@ -1,3 +1,4 @@
+import { handSkill } from '../hand-skills.js';
 import './style.css';
 import { Box3, BufferGeometry, Float32BufferAttribute, Group, Line, LineBasicMaterial, Matrix4, Mesh, MeshStandardMaterial, BoxGeometry, Quaternion, Vector3 } from 'three';
 import { createStage, loadModel } from '../scene.js';
@@ -9,6 +10,8 @@ import { createPanels } from './panels.js';
 
 const entries = scenarios.filter((entry) => !entry.notebook && entry.teleop !== false);
 const launcher = document.querySelector('#xr-launcher'), enter = document.querySelector('#xr-enter'), choice = document.querySelector('#xr-scene-choice');
+const endEffectorChoice = document.querySelector('#xr-eef-choice');
+endEffectorChoice.value = new URL(location.href).searchParams.get('eef') === 'hand' ? 'hand' : 'gripper';
 const status = document.querySelector('#xr-status'), progress = document.querySelector('#xr-progress');
 for (const entry of entries) choice.add(new Option(`${entry.id.slice(0, 3)} · ${entry.title}`, entry.id));
 const stage = createStage(document.querySelector('#xr-scene'), { immersive: true });
@@ -17,7 +20,7 @@ renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local'); renderer
 const rig = new Group(); scene.add(rig);
 const worker = new Worker(new URL('../physics-worker.js', import.meta.url), { type: 'module' });
 const files = new Map(), steps = new Map();
-let generation = 0, current, visual, metadata, snapshot, pendingLoad, framePending = false, ready = false;
+let generation = 0, current, currentAsset, visual, metadata, snapshot, pendingLoad, framePending = false, ready = false;
 let session, supported = false, supportChecked = false, entering = false, tracking = false, failure = '', message = '正在准备场景', resetPhase = '';
 let backend = 'Locus', lastUI = 0, lastTime = 0, renderFrames = 0, rateStarted = 0, fps = 0, rate = 1, simulationTime = 0;
 const inputs = new Map();
@@ -26,7 +29,7 @@ const eye = new Vector3(), headPosition = new Vector3(), orientation = new Quate
 const downloads = new Downloads(reportDownload);
 const mapping = createMapping((side, pose, grip) => {
   if (pose) inputs.set(`target-${side}`, { type: 'target', side, pose });
-  inputs.set(`hands-${side}`, { type: 'hands', side, values: [grip] });
+  inputs.set(`hands-${side}`, { type: 'hands', side, values: metadata.grippers ? [grip] : handSkill(side, { wrap: grip }, metadata.hand_limits[side]) });
 });
 const panels = createPanels(action); scene.add(panels.group); panels.group.visible = false;
 const controllers = [0, 1].map(() => {
@@ -54,21 +57,23 @@ function updateProgress() {
   return ready ? 100 : Math.min(99, Math.round(80 * (total ? loaded / total : 0) + 20 * [...steps.values()].filter((value) => value === 'done').length / Math.max(1, steps.size)));
 }
 async function select(name) {
-  if (!entries.some((entry) => entry.id === name) || current === name && (ready || pendingLoad)) return;
+  const entry = entries.find((entry) => entry.id === name);
+  const asset = entry?.endEffectors[endEffectorChoice.value];
+  if (!asset || currentAsset === asset && (ready || pendingLoad)) return;
   hold('正在切换例程'); ready = false; tracking = false; failure = ''; framePending = false; snapshot = null; resetPhase = '';
   pendingLoad?.reject(new DOMException('场景切换', 'AbortError')); pendingLoad = null;
-  generation++; const id = generation; current = name; choice.value = name;
+  generation++; const id = generation; current = name; currentAsset = asset; choice.value = name;
   downloads.cancel(); files.clear(); steps.clear();
   for (const step of ['model', 'simulation', 'ik']) steps.set(step, 'pending');
-  for (const key of new Set([...modelResources(name), ...sceneResources(name)])) files.set(key, { key, size: manifest[key].size, loaded: 0, done: false });
+  for (const key of new Set([...modelResources(asset), ...sceneResources(asset)])) files.set(key, { key, size: manifest[key].size, loaded: 0, done: false });
   stage.setModel(null); visual?.dispose(); visual = null;
   message = '正在下载和初始化'; refresh();
-  const url = new URL(location.href); url.searchParams.set('scene', name); history.replaceState(null, '', url);
+  const url = new URL(location.href); url.searchParams.set('scene', name); url.searchParams.set('eef', endEffectorChoice.value); history.replaceState(null, '', url);
   let next, cancelled = false;
   try {
     const physics = new Promise((resolve, reject) => { pendingLoad = { id, resolve, reject }; });
-    post('load', { name });
-    const model = loadModel(name, downloads, (value) => { if (id === generation) { steps.set('model', value); refresh(); } }).then((value) => {
+    post('load', { name: asset });
+    const model = loadModel(asset, downloads, (value) => { if (id === generation) { steps.set('model', value); refresh(); } }).then((value) => {
       if (cancelled || id !== generation) { value.dispose(); throw new DOMException('场景切换', 'AbortError'); }
       next = value; return value;
     });
@@ -78,7 +83,7 @@ async function select(name) {
     mapping.configure(metadata, visual); eye.copy(mapping.eye());
     visual.setBodyVisibility(['head_yaw_link', 'head_pitch_link'], !session);
     stage.setModel(visual.scene, { frameCamera: false });
-    if (!session) stage.setCamera(scenes[name].camera);
+    if (!session) stage.setCamera(scenes[asset].camera);
     snapshot = first; ready = true; steps.set('model', 'done'); steps.set('simulation', 'done'); steps.set('ik', 'done');
     message = '场景已就绪，进入后用扳机操作悬浮面板';
     if (session?.visibilityState === 'visible') post('activate');
@@ -111,14 +116,15 @@ worker.onerror = (event) => { if (pendingLoad) pendingLoad.reject(new Error(even
 function action(id) {
   if (id.startsWith('scene:')) { void select(id.slice(6)); return; }
   if (id === 'exit') { void session?.end().catch((error) => fail(error)); return; }
-  if (id === 'retry') { current = null; void select(choice.value); return; }
+  if (id === 'retry') { currentAsset = null; void select(choice.value); return; }
   if (!ready) return;
+  if (id === 'eef') { endEffectorChoice.value = endEffectorChoice.value === 'hand' ? 'gripper' : 'hand'; void select(current); return; }
   if (id === 'start') {
     if (!tracking || !mapping.calibrated || resetPhase || session?.visibilityState !== 'visible') return;
     inputs.clear(); mapping.start(performance.now()); message = '遥操中'; refresh(); return;
   }
   if (id === 'mapping') { inputs.clear(); mapping.setMode(mapping.mode === 'absolute' ? 'relative' : 'absolute', performance.now()); refresh(); return; }
-  if (id === 'solver') { backend = backend === 'Locus' ? 'DAQP' : 'Locus'; post('backend', { value: backend }); refresh(); return; }
+  if (id === 'solver') { backend = ({ Locus: 'SuperSonicLite', SuperSonicLite: 'DAQP', DAQP: 'Locus' })[backend]; post('backend', { value: backend }); refresh(); return; }
   if (id === 'scale-down' || id === 'scale-up') { mapping.setScale(mapping.scale + (id === 'scale-up' ? .1 : -.1), performance.now()); refresh(); return; }
   if (id === 'reference') { hold('已重新对齐，确认姿势后开始遥操'); calibrationRequested = true; return; }
   if (id === 'reset' && !resetPhase) { hold('正在重置场景'); resetPhase = 'suspending'; post('suspend'); }
@@ -133,7 +139,7 @@ function renderUI(time) {
   enter.disabled = !supported || !ready || entering;
   enter.textContent = session ? '已进入 WebXR' : !supportChecked ? '正在检查 WebXR 支持…' : supported ? '进入 WebXR' : '此浏览器暂不支持沉浸式 WebXR';
   const metrics = `渲染 ${fps || '—'} FPS · 仿真 ${rate.toFixed(2)}× · ${Math.floor(simulationTime)} s`;
-  const left = ['选择例程', entries.map((item) => ({ buttons: [{ id: `scene:${item.id}`, text: `${item.id.slice(0, 3)}  ${item.title}`, selected: item.id === current, disabled: !ready && !failure }] })), `${metrics}\n双手柄 · 夹爪 · 第一人称`];
+  const left = ['选择例程', entries.map((item) => ({ buttons: [{ id: `scene:${item.id}`, text: `${item.id.slice(0, 3)}  ${item.title}`, selected: item.id === current, disabled: !ready && !failure }] })), `${metrics}\n双手柄 · ${endEffectorChoice.value === 'hand' ? '灵巧手' : '夹爪'} · 第一人称`];
   let right;
   if (!ready) {
     const labels = { model: '3D模型', simulation: 'Mujoco 仿真环境', ik: '逆运动学求解器', grains: 'Jolt 粒子环境' };
@@ -147,12 +153,13 @@ function renderUI(time) {
       { buttons: [{ id: 'start', text: resetPhase ? '正在重置场景' : tracking ? '开始遥操' : '等待有效双手柄追踪', primary: true, disabled: !tracking || !!resetPhase }] },
       { label: '遥操映射', buttons: [{ id: 'mapping', text: mapping.mode === 'absolute' ? '绝对 · 点击切换相对' : '相对 · 点击切换绝对' }] },
       { label: `位移比例 ${mapping.scale.toFixed(1)}×${mapping.mode === 'relative' ? '（相对模式固定）' : ''}`, buttons: [{ id: 'scale-down', text: '− 0.1×', disabled: mapping.mode === 'relative' || mapping.scale <= .5 }, { id: 'scale-up', text: '+ 0.1×', disabled: mapping.mode === 'relative' || mapping.scale >= 1.5 }] },
+      { label: '末端执行器', buttons: [{ id: 'eef', text: endEffectorChoice.value === 'hand' ? '灵巧手 · 切换夹爪' : '夹爪 · 切换灵巧手' }] },
       { label: '逆运动学求解器', buttons: [{ id: 'solver', text: `${backend} · 点击切换` }] },
       { buttons: [{ id: 'reference', text: '重新对齐', disabled: !!resetPhase }, { id: 'reset', text: '重置场景', disabled: !!resetPhase }] },
       { buttons: [{ id: 'exit', text: '退出 WebXR' }] },
     ], message];
   }
-  panels.set(left, right, [`${mapping.mode === 'absolute' ? '绝对' : '相对'}遥操 · ${mapping.scale.toFixed(1)}×`, [{ text: `${mapping.mode === 'relative' ? '侧扳机按住移动；' : ''}扳机控制夹爪\n${controllers.some(modeShortcut) ? 'A / X 切换映射 · ' : ''}双击摇杆返回面板\n渲染 ${fps || '—'} FPS · 仿真 ${rate.toFixed(2)}×` }]]);
+  panels.set(left, right, [`${mapping.mode === 'absolute' ? '绝对' : '相对'}遥操 · ${mapping.scale.toFixed(1)}×`, [{ text: `${mapping.mode === 'relative' ? '侧扳机按住移动；' : ''}扳机控制${endEffectorChoice.value === 'hand' ? '包握' : '夹爪'}\n${controllers.some(modeShortcut) ? 'A / X 切换映射 · ' : ''}双击摇杆返回面板\n渲染 ${fps || '—'} FPS · 仿真 ${rate.toFixed(2)}×` }]]);
 }
 
 function collectSources(frame, reference) {
@@ -283,6 +290,7 @@ function restoreDesktop() {
 renderer.xr.addEventListener('sessionend', restoreDesktop);
 enter.addEventListener('click', () => { void enterXR(); });
 choice.addEventListener('change', () => { void select(choice.value); });
+endEffectorChoice.addEventListener('change', () => { void select(choice.value); });
 window.addEventListener('pagehide', () => { mapping.stop(); worker.terminate(); downloads.cancel(); renderer.setAnimationLoop(null); panels.dispose(); stage.dispose(); }, { once: true });
 renderer.domElement.addEventListener('webglcontextlost', (event) => { event.preventDefault(); fail(new Error('图形上下文已丢失，请刷新页面')); void session?.end().catch(() => {}); });
 async function detectSupport() {

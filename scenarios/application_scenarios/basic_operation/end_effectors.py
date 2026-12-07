@@ -3,7 +3,7 @@ from xml.etree import ElementTree
 import mujoco
 import numpy as np
 
-from core.robots.eef import END_EFFECTOR_MODELS, set_wuji_mount
+from core.robots.eef import END_EFFECTOR_MODELS, replace_wuji_wrist, set_wuji_mount
 
 
 def prepare_end_effector(scene, kind, side):
@@ -22,6 +22,7 @@ def prepare_end_effector(scene, kind, side):
         scene.delete(geometry)
     else:
         set_wuji_mount(side, frame, mount, lateral)
+        replace_wuji_wrist(scene, side, wrist, geometry)
     transform = np.eye(4)
     rotation = np.empty(9)
     mujoco.mju_quat2Mat(rotation, frame.quat)

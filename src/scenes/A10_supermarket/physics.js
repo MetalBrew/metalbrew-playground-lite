@@ -1,3 +1,4 @@
+import { handClosure } from '../../hand-skills.js';
 import { BarcodeScanner } from '../../barcode/scanner.js';
 
 export const catchUp = true;
@@ -139,7 +140,7 @@ class OrderPicking {
     for (const line of this.lines) line.packed = 0;
     for (const unit of this.units.values()) {
       const v = unit.dof, fingers = unit.fingers;
-      unit.held = ((fingers & 3) === 3 && hands[0][0] > .25) || ((fingers & 12) === 12 && hands[1][0] > .25);
+      unit.held = ((fingers & 3) === 3 && handClosure(hands[0]) > .25) || ((fingers & 12) === 12 && handClosure(hands[1]) > .25);
       const quiet = Math.hypot(qvel[v], qvel[v + 1], qvel[v + 2]) < .095 &&
         Math.hypot(qvel[v + 3], qvel[v + 4], qvel[v + 5]) < 2.2;
       if (!unit.inside || !unit.support || unit.held) unit.since = Infinity;

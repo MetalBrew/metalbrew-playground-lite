@@ -142,16 +142,17 @@ def workcell():
 
 class SupermarketScene(BasicOperationScene):
     gripper_home_offset = (-0.14, 0, 0.14)
+    hand_home_offset = (-0.24, 0, 0.14)
     ray_meshes = RAY_MESHES
 
-    def __init__(self):
+    def __init__(self, *, grippers=True):
         names = tuple(
             f"product_{serial}"
             for model in PRODUCTS.values()
             for serial in model["serials"]
         )
         super().__init__(
-            grippers=True,
+            grippers=grippers,
             position_servos=True,
             environment=workcell(),
             object_names=("scanner", *names),
@@ -163,7 +164,7 @@ class SupermarketScene(BasicOperationScene):
         body = lambda name: model.body(f"objects/{name}").id
         geom = lambda name: model.geom(f"objects/{name}").id
         return {
-            **scanner_metadata(model),
+            **scanner_metadata(model, grippers=self.grippers),
             "units": [
                 {
                     "sku": sku,

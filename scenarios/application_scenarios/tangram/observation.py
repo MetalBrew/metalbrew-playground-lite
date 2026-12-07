@@ -59,7 +59,15 @@ class Observation:
 class WristCameras:
     def __init__(self, model):
         self.ids = tuple(
-            model.camera(f"{side}/{side}_wrist_camera").id for side in SIDES
+            next(
+                camera
+                for name in (f"{side}/{side}_wrist_camera", f"{side}_wrist_camera")
+                if (
+                    camera := mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_CAMERA, name)
+                )
+                >= 0
+            )
+            for side in SIDES
         )
         self.renderer = mujoco.Renderer(model, height=HEIGHT, width=WIDTH)
         self.option = mujoco.MjvOption()

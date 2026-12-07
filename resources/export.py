@@ -2,6 +2,7 @@ import argparse
 import json
 import subprocess
 import sys
+from functools import partial
 from hashlib import sha256
 from pathlib import Path
 from shutil import copyfile
@@ -578,7 +579,7 @@ def collision_parts(model, body):
     return result
 
 
-def align_gripper_home(scene, offset=(0, 0, 0)):
+def align_wrist_home(scene, offset):
     model, data = scene.model, scene.data
     for side in ("left", "right"):
         joints = np.array(
@@ -591,11 +592,13 @@ def align_gripper_home(scene, offset=(0, 0, 0)):
         )
         q = model.jnt_qposadr[joints]
         body = model.body(f"{side}_wrist_pitch_link").id
-        gripper = model.body(f"{side}/dm_{side}_gripper_base").id
-        mount = np.zeros(9)
-        mujoco.mju_quat2Mat(mount, model.body_quat[gripper])
         position = data.xpos[body] + offset
-        rotation = data.xmat[body].reshape(3, 3) @ mount.reshape(3, 3).T
+        rotation = data.xmat[body].reshape(3, 3).copy()
+        if scene.grippers:
+            gripper = model.body(f"{side}/dm_{side}_gripper_base").id
+            mount = np.zeros(9)
+            mujoco.mju_quat2Mat(mount, model.body_quat[gripper])
+            rotation = rotation @ mount.reshape(3, 3).T
         initial = data.qpos[q].copy()
 
         def residual(angles, q, body, position, rotation, initial):
@@ -613,7 +616,7 @@ def align_gripper_home(scene, offset=(0, 0, 0)):
 
         arguments = (q, body, position, rotation, initial)
         candidates = []
-        for roll in (-2.5, 2.5):
+        for roll in (-2.5, 2.5) if scene.grippers else (initial[4],):
             seed = initial.copy()
             seed[4] = roll
             result = least_squares(
@@ -630,7 +633,7 @@ def align_gripper_home(scene, offset=(0, 0, 0)):
         angles = min(candidates, key=lambda item: item[0])[1]
         error = residual(angles, *arguments)
         if np.linalg.norm(error[:3]) > 0.02 or np.linalg.norm(error[3:6]) > 0.005:
-            raise RuntimeError(f"{side} 夹爪初始姿态无法在关节限位内对齐")
+            raise RuntimeError(f"{side} 腕部初始姿态无法在关节限位内对齐")
         scene.home[q] = angles
     attachment = None
     if isinstance(scene, PopcornScene) and scene.fixed_scoop:
@@ -687,7 +690,8 @@ def collision_metadata(collision, model, speed):
     }
 
 
-def export_runtime(scene, name):
+def export_runtime(scene, asset):
+    name = asset.removesuffix("_hand")
     model, data, collision = scene.model, scene.data, scene.collision
     mujoco.mj_forward(model, data)
     if scene.grippers:
@@ -816,7 +820,7 @@ def export_runtime(scene, name):
             )
         tabletop = model.geom("objects/tabletop")
         save(
-            "grains",
+            "grains" if scene.grippers else "grains_hand",
             {
                 "bodies": bodies,
                 "grains": grains,
@@ -868,13 +872,13 @@ def export_runtime(scene, name):
                 "tip": model.site("held/tip").pos,
             },
         )
-    path = PHYSICS / f"{name}.mjb"
+    path = PHYSICS / f"{asset}.mjb"
     if name == "A04_popcorn":
         remove_particles(model, data, scene.popcorn, meta, path)
     else:
         compact(model, path, getattr(scene, "ray_meshes", ()))
-    save(name, meta)
-    result = export_scene(scene, name)
+    save(asset, meta)
+    result = export_scene(scene, asset)
     if name == "A03_parcel":
         result["camera"] = {
             "position": [-3.2, 3.7, 3.7],
@@ -936,6 +940,11 @@ def locus_metadata(model, network, workspace, wrists, *, base, weights):
         "model_signature": network.model_signature,
         "network_home": network.home,
         "weights_inputs": [node.name for node in network.session.get_inputs()],
+        "restart_postures": json.loads(
+            network.session.get_modelmeta().custom_metadata_map.get(
+                "restart_postures", "[]"
+            )
+        ),
         "weights": f"physics/{weights.name}",
         "weights_sha256": sha256(weights.read_bytes()).hexdigest(),
         "mujoco": mujoco.__version__,
@@ -943,7 +952,7 @@ def locus_metadata(model, network, workspace, wrists, *, base, weights):
 
 
 def export_locus():
-    from metalbrew_sdk.robot import LOCUS_ROBOTS, LocusTracking
+    from wbc.locus.tracking import LOCUS_ROBOTS, LocusTracking
 
     weight_assets = {}
     for name, robot in (
@@ -1021,24 +1030,30 @@ def main():
     PHYSICS.mkdir(parents=True, exist_ok=True)
     OUTPUT.mkdir(parents=True, exist_ok=True)
     RESULTS.mkdir(parents=True, exist_ok=True)
-    factories = {
-        "shared_position": position_scene,
-        "A02_visual_servo": visual_servo_scene,
-        "D02_roboapi": roboapi_scene,
-        "E05_ruler": lambda: visual_servo_scene(ruler=True),
-        "A01_basic": lambda: BasicOperationScene(grippers=True),
-        "A01_basic_hand": lambda: BasicOperationScene(grippers=False),
-        "A03_parcel": lambda: parcel.ParcelScene(seed=7),
+    teleop = {
+        "A01_basic": BasicOperationScene,
+        "A03_parcel": partial(parcel.ParcelScene, seed=7),
         "A13_parcel_ramps": ParcelRampScene,
-        "A04_popcorn": lambda: PopcornScene(seed=7, base_x=-0.14),
-        "A05_engraving": EngravingScene,
-        "A06_tangram": lambda: TangramScene(seed=7),
+        "A04_popcorn": partial(PopcornScene, seed=7, base_x=-0.14),
+        "A06_tangram": partial(TangramScene, seed=7),
         "A07_shipping_label": ShippingLabelScene,
         "A08_plug_insertion": PlugInsertionScene,
         "A09_thermos_filling": ThermosFillingScene,
         "A10_supermarket": SupermarketScene,
         "A11_coffee": CoffeeScene,
         "A12_printing": PrintingScene,
+    }
+    factories = {
+        "shared_position": position_scene,
+        "A02_visual_servo": visual_servo_scene,
+        "A05_engraving": EngravingScene,
+        "D02_roboapi": roboapi_scene,
+        "E05_ruler": lambda: visual_servo_scene(ruler=True),
+        **{name: partial(factory, grippers=True) for name, factory in teleop.items()},
+        **{
+            f"{name}_hand": partial(factory, grippers=False)
+            for name, factory in teleop.items()
+        },
         "C01_real_read": real_read_scene,
         "C02_infi_tangram": lambda: TangramScene(assembled=True, tagged=True),
     }
@@ -1077,7 +1092,7 @@ def main():
             manifest[name] = json.loads((RESULTS / f"scene-{name}.json").read_text())
         metadata = {
             name: json.loads((RESULTS / f"{name}.json").read_text())
-            for name in (*factories, "grains")
+            for name in (*factories, "grains", "grains_hand")
         }
         pack_scenes(RESULTS, OUTPUT, manifest)
         for key, value in metadata.items():
@@ -1100,14 +1115,13 @@ def main():
         mujoco.MjSpec.compile = capture_spec
         scene = factories[name]()
         try:
-            if name == "A07_shipping_label":
-                align_gripper_home(scene, offset=(0, 0, 0.045))
-            elif name == "A09_thermos_filling":
-                align_gripper_home(scene, offset=(-0.07, 0, 0.07))
-            elif scene.grippers:
-                align_gripper_home(
-                    scene, offset=getattr(scene, "gripper_home_offset", (0, 0, 0))
-                )
+            offset = getattr(scene, "wrist_home_offset", None)
+            if scene.grippers:
+                offset = getattr(scene, "gripper_home_offset", offset or (0, 0, 0))
+            else:
+                offset = getattr(scene, "hand_home_offset", offset)
+            if offset is not None:
+                align_wrist_home(scene, offset)
             if name == "D02_roboapi":
                 set_roboapi_home(scene)
             if isinstance(scene, parcel.ParcelWorkstation):
@@ -1123,8 +1137,9 @@ def main():
         folder = OUTPUT / name
         (PHYSICS / f"{name}.mjb").replace(folder / "physics.mjb")
         copyfile(RESULTS / f"{name}.json", folder / "physics.json")
-        if name == "A04_popcorn":
-            copyfile(RESULTS / "grains.json", PHYSICS / "grains.json")
+        if name.removesuffix("_hand") == "A04_popcorn":
+            grains = "grains_hand.json" if name.endswith("_hand") else "grains.json"
+            copyfile(RESULTS / grains, PHYSICS / grains)
         if split_meshes and name != "shared_position":
             share_robot_visuals(OUTPUT, only=name)
     print(name, result, flush=True)

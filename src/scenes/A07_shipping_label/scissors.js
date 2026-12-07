@@ -1,3 +1,4 @@
+import { handClosure } from '../../hand-skills.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 
 const rootPosition = new Vector3(), wristPosition = new Vector3(), anchor = new Vector3(), station = new Vector3();
@@ -119,7 +120,7 @@ export class ScissorGrip {
     const height = data.xpos[root * 3 + 2];
     if (!this.grip) for (let side = 0; side < 2; side++) {
       const load = this.opposed(side, true);
-      if (hands[side][0] < .14 || load < .25 || Math.abs(pinches[side].axis.dot(handleAxis)) < .55) continue;
+      if (handClosure(hands[side]) < .14 || load < .25 || Math.abs(pinches[side].axis.dot(handleAxis)) < .55) continue;
       readQuat(bodyQ, data, root).invert();
       station.copy(pinches[side].center).sub(rootPosition.fromArray(data.xpos, root * 3)).applyQuaternion(bodyQ);
       if (station.y > -.009 || station.y < -.057) continue;
@@ -136,7 +137,7 @@ export class ScissorGrip {
     const g = this.grip;
     if (!g) { this.relax(); return; }
     const pinch = pinches[g.side];
-    const command = hands[g.side][0];
+    const command = handClosure(hands[g.side]);
     g.openedAt = command < .14 ? g.openedAt ?? data.time : null;
     const load = this.opposed(g.side);
     if ((g.carried ? load : this.opposed(g.side, true)) > .1) g.contact = data.time;

@@ -54,11 +54,11 @@ def bounds(center, size):
 
 
 class CoffeeScene(BasicOperationScene):
-    gripper_home_offset = (-0.245, 0, 0.105)
+    wrist_home_offset = (-0.245, 0, 0.105)
 
-    def __init__(self):
+    def __init__(self, *, grippers=True):
         super().__init__(
-            grippers=True,
+            grippers=grippers,
             position_servos=True,
             environment=workcell(),
             object_names=tuple(f"cup_{name}" for name in CUP_NAMES),

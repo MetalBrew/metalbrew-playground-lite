@@ -34,8 +34,13 @@ class BrowserBackend:
     def running(self):
         return bool(self.transport.running)
 
-    async def start(self, dt, position_control, grippers=False):
-        self._session = await self.transport.start(dt, position_control, grippers)
+    async def start(self, dt, position_control, end_effector=None, options=None):
+        self._session = await self.transport.start(
+            dt,
+            position_control,
+            end_effector,
+            json.dumps(options or {}, allow_nan=False),
+        )
 
     def stop(self, *, release=True):
         if self._session is not None:
@@ -69,8 +74,8 @@ class BrowserBackend:
     def hand(self, side, value):
         self.transport.hand(side, np.asarray(value, dtype=float).reshape(-1).tolist())
 
-    def device_state(self, side):
-        return self.transport.deviceState(side).to_py()
+    def device_state(self, side, kind=None):
+        return self.transport.deviceState(side, kind).to_py()
 
     def device_info(self):
         if self.environment != "real":

@@ -4,7 +4,7 @@ const scientific = ['numpy', 'scipy', 'matplotlib'];
 const plotting = ['numpy', 'matplotlib'];
 const position = { ...applicationEnvironment('shared_position', plotting), poseIK: false };
 export const scenarios = [
-  { id: 'A01_basic', title: '基本双手桌面操作', summary: '随便玩一下桌面上的物品。', galleryCamera: 'worktable', endEffectors: { gripper: 'A01_basic', hand: 'A01_basic_hand' } },
+  { id: 'A01_basic', title: '基本双手桌面操作', summary: '随便玩一下桌面上的物品。', galleryCamera: 'worktable' },
   { id: 'A02_visual_servo', title: '自动视觉伺服', summary: '让机器人根据相机图像调整末端位姿。', galleryCamera: 'worktable', teleop: false, preview: 'A02_visual_servo', notebook: applicationEnvironment('A02_visual_servo', ['numpy', 'pillow']) },
   { id: 'A03_parcel', title: '快递分拣', summary: '经典机器人项目之快递翻面', limitedTorqueServo: true },
   { id: 'A13_parcel_ramps', number: '3.1', title: '斜坡快递分拣', summary: '把左坡送来的纸箱和软包移到右坡，让它们滑进购物筐。', galleryCamera: 'wideWorkstation', minViewAspect: 1.45, limitedTorqueServo: true },
@@ -17,7 +17,9 @@ export const scenarios = [
   { id: 'A10_supermarket', title: '超市订单配货', summary: '照单找货、扫码出库，把商品放进购物篮。', galleryCamera: 'worktable', limitedTorqueServo: true },
   { id: 'A11_coffee', title: '自助咖啡机', summary: '取杯、选择饮品，把做好的咖啡稳稳送到托盘。', galleryCamera: 'worktableOperator', limitedTorqueServo: true },
   { id: 'A12_printing', title: '3D 打印上下料', summary: '掀起磁吸打印板，更换 AMS 料卷，关闭门盖。', galleryCamera: 'worktableFront', limitedTorqueServo: true },
-];
+].map((entry) => entry.teleop === false ? entry : {
+  ...entry, endEffectors: { gripper: entry.id, hand: `${entry.id}_hand` },
+});
 export const catalog = [
   { letter: 'A', title: '应用场景', summary: '应用场景展示了机器人能做什么，部分例程允许你使用各种趁手的方式遥操。或许能带给你一些灵感。', items: scenarios },
   { letter: 'B', title: '基本仿真', summary: '从读取关节状态开始，用 Python 逐步探索机器人控制。', galleryCamera: 'simulation', items: [
@@ -36,6 +38,7 @@ export const catalog = [
   { letter: 'C', title: 'Sim2Real', summary: '在仿真中用相机和公共 SDK 编写可迁移到真机的任务。', items: [
     { id: 'C01_real_read', title: '真机读取', summary: '读取机器人反馈、末端状态及相机画面。', galleryCamera: 'worktable', preview: 'C01_real_read', teleop: false, sim2real: true, notebook: { ...applicationEnvironment('C01_real_read', ['numpy', 'pillow']), poseIK: false } },
     { id: 'C02_infi_tangram', title: '无限五形拼板', summary: '用头部双目识别拼板和凹槽，循环取出并归位。', galleryCamera: 'worktable', preview: 'C02_infi_tangram', teleop: false, sim2real: true, notebook: { ...applicationEnvironment('C02_infi_tangram', ['numpy', 'pillow', 'opencv-python']), poseIK: false } },
+    { id: 'C03_wuji_hand', title: 'Wuji Hand 2 控制', summary: '读取灵巧手反馈，发送关节角或调用抓取动作。', galleryCamera: 'worktable', preview: 'A01_basic_hand', teleop: false, sim2real: true, notebook: { ...applicationEnvironment('A01_basic_hand'), poseIK: false } },
   ] },
   { letter: 'D', title: '创意工坊', summary: '用代码、自然语言或视频给机器人设计动作。', items: [
     { id: 'D01_motion_generation', title: '动作生成', summary: '用自然语言或 Python 编写动作，在仿真里播放和验证。', highlight: 5, galleryCamera: 'articulated', teleop: false, preview: 'D01_motion_generation', studio: { ...applicationEnvironment('D01_motion_generation', ['numpy']), poseIK: false } },

@@ -279,7 +279,12 @@ class Runtime:
             raise ValueError("Use the Playground model for custom simulation filters")
         if before_enable is not None:
             before_enable()
-        await backend.start(control.dt, control.position_control, self._eef is not None)
+        await backend.start(
+            control.dt,
+            control.position_control,
+            None if self._eef is None else self._eef.spec.type,
+            None if self._eef is None else self._eef.options,
+        )
         self._active = True
         self._observe, self._enabled = observe, running
         try:
@@ -512,10 +517,10 @@ class Runtime:
     def comp(self):
         return Compensation(self._connect())
 
-    def end_effector(self, spec, robot):
+    def end_effector(self, spec, robot, *, hands=None):
         if self._active:
             raise RuntimeError("Configure the end effector before opening a session")
         if robot.NAME != self.robot().NAME:
             raise ValueError("Robot model does not match the current scene")
-        self._eef = EndEffector(self._connect(), spec, robot=robot)
+        self._eef = EndEffector(self._connect(), spec, robot=robot, hands=hands)
         return self._eef

@@ -1,0 +1,27 @@
+const pinchAngles = [-.14257, .20982, 1.56110, -.07328, .93858, -.33774, 1.54618, 1.13664];
+const fingers = [
+  [1.55, -.22, .97, 1.2],
+  [1.55, -.07, .97, 1.2],
+  [1.55, 0, .97, 1.2],
+  [1.55, .05, .97, 1.2],
+];
+
+export function handSkill(side, { pinch = 0, wrap = 0, thumb = [0, 0] }, limits) {
+  const values = Array(20).fill(0), [x, y] = thumb;
+  const extent = (i) => limits ? Math.max(...limits[i].map(Math.abs)) : 0;
+  pinchAngles.forEach((value, i) => { values[i] = value * pinch; });
+  values[0] += x * (side ? -1 : 1) * extent(0);
+  values[1] += y * extent(1);
+  fingers.forEach((joints, finger) => {
+    joints.forEach((value, i) => {
+      const index = 4 + finger * 4 + i;
+      values[index] += (value - values[index]) * wrap;
+    });
+  });
+  return limits ? values.map((value, i) => Math.max(limits[i][0], Math.min(limits[i][1], value))) : values;
+}
+
+export function handClosure(values) {
+  if (values.length === 1) return values[0];
+  return Math.max(0, Math.min(1, (values[4] + values[6] + values[7]) / 3.72));
+}

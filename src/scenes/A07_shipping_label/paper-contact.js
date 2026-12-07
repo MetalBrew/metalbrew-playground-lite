@@ -1,3 +1,4 @@
+import { handClosure } from '../../hand-skills.js';
 import { Box3, Matrix4, Quaternion, Vector3 } from 'three';
 import { contactTravelLimit, movePaper, paperMass, rollPaper } from './paper.js';
 
@@ -106,6 +107,31 @@ function readJaw(j) {
   const v = p.y + f.min.y, w = r.y + s.max.y;
   j.low.set(Math.max(p.x + f.min.x, r.x + s.min.x), w, Math.max(p.z + f.min.z, r.z + s.min.z));
   j.high.set(Math.min(p.x + f.max.x, r.x + s.max.x), v, Math.min(p.z + f.max.z, r.z + s.max.z));
+}
+
+function readHandJaw(j) {
+  const [first, second] = j.pads;
+  const { position, rotation } = j.frame;
+  position.copy(first.position).lerp(second.position, .5);
+  const y = a.subVectors(first.position, second.position).normalize();
+  const x = b.set(1, 0, 0).applyQuaternion(j.wrist.rotation());
+  x.addScaledVector(y, -x.dot(y));
+  if (x.lengthSq() < 1e-6) {
+    x.set(0, 0, 1).applyQuaternion(j.wrist.rotation());
+    x.addScaledVector(y, -x.dot(y));
+  }
+  x.normalize();
+  rotation.setFromRotationMatrix(basis.makeBasis(x, y, axis.crossVectors(x, y)));
+  j.at.copy(position);
+  j.inv.copy(rotation).conjugate();
+  const [front, back] = j.bounds;
+  for (const [pad, box] of [[first, front], [second, back]]) {
+    spin.copy(j.inv).multiply(pad.rotation);
+    box.copy(pad.localBox).applyMatrix4(transform.makeRotationFromQuaternion(spin))
+      .translate(asLocal(probe.copy(pad.position), j.at, j.inv));
+  }
+  j.low.set(Math.max(front.min.x, back.min.x), back.max.y, Math.max(front.min.z, back.min.z));
+  j.high.set(Math.min(front.max.x, back.max.x), front.min.y, Math.min(front.max.z, back.max.z));
 }
 
 function clipLine(entry, from, to, pad) {
@@ -319,6 +345,21 @@ export class PaperContact {
     for (const id of shipping.scannerGeoms) geom(id, object);
     this.jaws = shipping.fingers.map((pair, side) => {
       const pads = pair.map((ids) => ids.at(-1));
+      if (!meta.grippers) {
+        const position = new Vector3(), rotation = new Quaternion();
+        const frame = { position, rotation };
+        const palm = { translation: () => position, rotation: () => rotation };
+        const built = pads.map((id) => {
+          const shape = meshProxy(model, id, true);
+          const pad = entry(id, side, bodyFor(model.geom_bodyid[id]), shape.localBox, shape.planes, true, 1.1);
+          pad.pad = pad.articulated = true;
+          this.entries.push(pad);
+          return pad;
+        });
+        return { side, palm, frame, wrist: bodyFor(meta.wrists[side]), pads: built,
+          at: new Vector3(), inv: new Quaternion(), low: new Vector3(), high: new Vector3(),
+          bounds: [new Box3(), new Box3()], gap: Infinity };
+      }
       const palm = bodyFor(model.body_parentid[model.geom_bodyid[pads[0]]]);
       const built = pair.map((ids) => {
         const id = ids.at(-1), body = bodyFor(model.geom_bodyid[id]);
@@ -357,7 +398,7 @@ export class PaperContact {
     for (const body of this.frames.values()) body.update(xpos, xquat);
     for (const e of this.entries) {
       e.oldPosition.copy(e.position); e.oldInv.copy(e.inv);
-      if (e.finger) {
+      if (e.finger && !e.articulated) {
         const palm = this.jaws[e.tag].palm;
         e.position.copy(e.body.translation()); e.rotation.copy(palm.rotation());
       } else {
@@ -378,10 +419,13 @@ export class PaperContact {
       e.worldBox.expandByScalar(near + this.radius * 2 + turn * e.radius);
     }
     for (const j of this.jaws) {
-      const [p, r] = j.pads;
-      if (a.copy(p.position).sub(r.position).applyQuaternion(spin.copy(j.palm.rotation()).conjugate()).y < 0) j.pads.reverse();
       const low = j.low.y, high = j.high.y;
-      readJaw(j);
+      if (j.frame) readHandJaw(j);
+      else {
+        const [p, r] = j.pads;
+        if (a.copy(p.position).sub(r.position).applyQuaternion(spin.copy(j.palm.rotation()).conjugate()).y < 0) j.pads.reverse();
+        readJaw(j);
+      }
       j.sweepLow = Number.isFinite(j.gap) ? Math.min(low, j.low.y) : j.low.y;
       j.sweepHigh = Number.isFinite(j.gap) ? Math.max(high, j.high.y) : j.high.y;
       const gap = j.high.y - j.low.y;
@@ -392,7 +436,7 @@ export class PaperContact {
 
   grip(stack, hands) {
     for (const j of this.jaws) {
-      const i = j.side, cmd = hands[i][0];
+      const i = j.side, cmd = handClosure(hands[i]);
       if (cmd < .46) { stack.release(i); stack.slipped[i] = false; continue; }
       if (stack.slipped[i]) continue;
       let hold = stack.grips[i];

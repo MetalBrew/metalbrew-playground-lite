@@ -276,6 +276,7 @@ class PopcornScene(BasicOperationScene):
         particle_physics="mujoco",
         particle_device=None,
         base_x=BASE_X,
+        grippers=True,
     ):
         self.seed = seed
         self.warp = particle_physics == "warp"
@@ -288,7 +289,7 @@ class PopcornScene(BasicOperationScene):
         self.recycled = 0
         self.next_drop = 0.0
         super().__init__(
-            grippers=True,
+            grippers=grippers,
             environment=popcorn_spec(seed, warp=self.warp, base_x=base_x),
             base_x=base_x,
             object_names=["carton"] if fixed_scoop else ["scoop", "carton"],

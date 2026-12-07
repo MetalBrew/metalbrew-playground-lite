@@ -1,3 +1,4 @@
+import { grainResource } from '../../runtime.js';
 import initJolt from 'jolt-physics/wasm';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 const inverse = new Matrix4(), unit = new Vector3(1, 1, 1), p = new Vector3(), q = new Quaternion();
@@ -101,7 +102,7 @@ export async function preload(downloads) {
 }
 export async function initialize(runtime, downloads) {
   await preload(downloads);
-  runtime.grainGeometry = downloads.json('physics/grains.json');
+  runtime.grainGeometry = downloads.json(grainResource(runtime.name));
 }
 export const resetAfter = resetGrains;
 export const step = synchronizeGrains;

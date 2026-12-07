@@ -47,7 +47,7 @@ const thumbGrid = Array.from({ length: 81 }, (_, index) => {
   const x = index % 9 - 4, y = Math.floor(index / 9) - 4;
   return `<span class="thumb-mark${x === 0 || y === 0 ? ' axis' : ''}${x === 0 && y === 0 ? ' center' : ''}" data-x="${x / 4}" data-y="${y / 4}" style="left:${(x + 4) * 12.5}%;top:${(4 - y) * 12.5}%"></span>`;
 }).join('');
-const solverDescriptions = { Locus: '轻量神经网络 IK', DAQP: '约束逆运动学' };
+const solverDescriptions = { Locus: '轻量神经网络 IK', DAQP: '约束逆运动学', SuperSonicLite: 'OS 稀疏关键点策略' };
 const installerUrl = 'https://raw.githubusercontent.com/MetalBrew/metalbrew_os_beta/master/install.sh';
 const installation = `installer=$(curl -fsSL ${installerUrl}) && bash -c "$installer" --`;
 const agentPrompt = `帮我从 ${installerUrl} 安装 MetalBrew OS，检查并安装所有需要的依赖，完成后验证是否可以正常运行。`;
@@ -769,7 +769,7 @@ export function createUI(actions, { standalone = true } = {}) {
       return;
     }
     const extras = definition.panel({ button, icon });
-    animatePanel(detail, `${intro}${featureTags(current)}<label class="solver field"><span>${icon('sum', 20)} 逆运动学求解器</span><div class="solver-choice"><span class="solver-copy"><strong id="solver-name">${state.backend}</strong><small id="solver-description">${solverDescriptions[state.backend]}</small></span>${icon('down', 18)}<select id="solver" aria-label="逆运动学求解器" aria-describedby="solver-description"><option value="Locus">Locus</option><option value="DAQP">DAQP</option></select></div></label>${resetSceneButton()}${extras}`);
+    animatePanel(detail, `${intro}${featureTags(current)}<label class="solver field"><span>${icon('sum', 20)} 逆运动学求解器</span><div class="solver-choice"><span class="solver-copy"><strong id="solver-name">${state.backend}</strong><small id="solver-description">${solverDescriptions[state.backend]}</small></span>${icon('down', 18)}<select id="solver" aria-label="逆运动学求解器" aria-describedby="solver-description"><option value="Locus">Locus</option><option value="SuperSonicLite">SuperSonicLite</option><option value="DAQP">DAQP</option></select></div></label>${resetSceneButton()}${extras}`);
     detail.querySelector('#solver').value = state.backend;
     setReady(ready);
   }

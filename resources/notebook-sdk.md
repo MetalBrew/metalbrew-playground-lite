@@ -102,7 +102,10 @@ Lite 和 OS 的 `Runtime.ik()` 共用 Locus 运动策略。每次调用沿用上
 - `await sim.capture(name)` 提供 RGB、深度、仿真时间、世界外参与反投影。相机名通过 `sim.camera_names` 查询，A02 的 RGB-D 算法使用这一扩展。
 - `sim.camera_optics(focal_length=…, focus_distance=…)` 设置仿真的头部相机焦距（毫米）与对焦距离（米）。默认值分别为 2.02 mm 和 0.65 m。修改焦距后，视觉代码应同步更新以像素为单位的相机内参。
 - `Runtime.end_effector(runtime.eef_specs[...], runtime.robot())` 绑定已经装入场景的夹爪或 Wuji Hand 2；按关节顺序提供位置和力矩反馈，夹爪按 OS 的 0–1.05 rad 约定换算到网页行程。力矩命令取决于执行器能力。升降柱通过 `LiftControl` 独立使能和控制高度，仿真范围 0–0.30 m。硬件枚举、零位校准与故障码由实体设备服务提供。
-- Locus 权重上游为 OS Beta `5263676fc2c7cfb1d832997099933e120d58ca28`。`resources.export --weights` 同步 Locus 的 ONNX、MuJoCo 模型和元数据，元数据保存权重 SHA-256。 `resources.notebook_model` 生成七轴教学、十四轴双臂、十九轴 Semi-LV1 与带独立升降轴的模型；`resources.studio.model` 更新 Studio 的机器人。Locus 接收腕部位姿、上一步关节目标和关节变化量，腰部 yaw 由明确的关节映射处理。
+- C03 提供 Wuji Hand 2 的 SIM 和 REAL 入口。先调用 `Runtime.end_effector(runtime.eef_specs["wuji_hand2"], runtime.robot())`，再在控制会话内通过 `eef.hand("left")` 使用 `control_pos`、`feedback` 和 `get_status`。REAL 通过网关调用 OS Wuji SDK。`hands={"left": {"control": True}, "right": {"control": False}}` 可按手配置是否发送位置命令，也接受 OS 的 `serial_number`、`effort_limit`、`kp`、`kd` 和 `disabled_joint`。网关随控制会话释放手的占用。
+- `metalbrew_playground.skills.WujiHandSkill` 封装 `open()`、`pinch(amount=1)`、`wrap(amount=1)` 和 `thumb(x, y)`。动作强度为 0–1，拇指输入为 −1–1，输出与桌面遥操共用同一组关节目标和限位。
+- `resources.export --weights` 同步 OS 的 Locus ONNX、MuJoCo 模型和元数据。`resources.supersonic_lite` 导出 OS 的 SuperSonicLite VR ONNX 与分块校验信息。Web 遥操使用历史位置、速度和上步动作，在 50 Hz 仿真时间间隔上跟踪固定头部和双腕目标。应用场景保留固定头部的关节布局。Notebook 的 `Runtime.ik()` 使用 Locus。
+- `resources.notebook_model` 生成七轴教学、十四轴双臂、十九轴 Semi-LV1 与带独立升降轴的模型。`resources.studio.model` 更新 Studio 的机器人。
 - 资源导出与部署见 [开发与仓库边界](development.md)。更新刚体、关节或形变布局时重新核对录制和模型的版本绑定。
 
 ## 6. Playground 扩展

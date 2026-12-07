@@ -573,12 +573,14 @@ def environment():
 
 
 class ThermosFillingScene(BasicOperationScene):
+    wrist_home_offset = (-0.07, 0, 0.07)
+
     title = "Thermos filling | simulation"
 
-    def __init__(self):
+    def __init__(self, *, grippers=True):
         spec, names = environment()
         super().__init__(
-            grippers=True,
+            grippers=grippers,
             position_servos=True,
             environment=spec,
             object_names=("cup", "stopper", "funnel", "nozzle", "heater"),

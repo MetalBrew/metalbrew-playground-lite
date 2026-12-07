@@ -1,3 +1,4 @@
+import { handSkill } from '../hand-skills.js';
 import { initMujoco, simulationConfiguration } from '../engine.js';
 import { Downloads, manifest } from '../runtime.js';
 import { initQP } from '../qp.js';
@@ -180,6 +181,8 @@ function suspend() {
   clearTimeout(remoteVisual); remoteVisual = null;
   stopRequested = true; clearControl();
 }
+const wujiModel = 'scenes/A01_basic_hand/physics.json';
+let wujiLimits;
 const bridge = {
   get generation() { return generation; },
   get meta() { return meta; },
@@ -189,18 +192,27 @@ const bridge = {
     const base = remote ? ['mit', 'remote'] : application ? ['joint_position'] : ['mit'];
     if (application && environment.poseIK !== false) base.push('fit_pose');
     if (Object.keys(meta.cameras).length) base.push('camera');
-    if (meta.end_effector) base.push(meta.end_effector);
+    if (remote) {
+      if (remote.info.grippers?.length) base.push('gripper');
+      if (remote.info.wuji_hand2?.length) base.push('wuji_hand2');
+    } else if (meta.end_effector) base.push(meta.end_effector);
     if (meta.lift) base.push('lift');
     return [...base, 'model', 'wrist_ik'];
   },
   get running() { return (remote ? remote.active : running) && !stopRequested; },
-  async start(dt, positionControl, grippers = false) {
+  async start(dt, positionControl, endEffector = null, options = "{}") {
     if (owner !== null) throw new Error('仿真已有控制会话');
     if (!remote && application && !positionControl) throw new Error('此项目只提供位置控制');
     if (stopRequested) throw new Error('执行已停止');
     period = dt;
     if (remote) {
-      await remote.start(grippers);
+      if (endEffector === 'wuji_hand2' && !wujiLimits) {
+        await downloads.load([wujiModel]);
+        wujiLimits = downloads.json(wujiModel).hand_limits;
+        downloads.release([wujiModel]);
+      }
+      if (stopRequested) throw new Error('执行已停止');
+      await remote.start(endEffector, JSON.parse(options));
       owner = ++ownerSerial;
       return owner;
     }
@@ -269,7 +281,7 @@ const bridge = {
     return {
       targets: poses.map((pose, side) => [...nextPolicy.positions[side], ...pose.slice(3)]),
       lift: reference.lift_q == null ? null : q[reference.lift_q],
-      policy: { previous: nextPolicy.previous, velocity: nextPolicy.velocity },
+      policy: { previous: nextPolicy.previous, velocity: nextPolicy.velocity, stationary: nextPolicy.stationary },
       angles: Object.fromEntries(reference.network_names.map((name, i) => [name, joints[reference.network_joints[i]]])),
     };
   },
@@ -285,8 +297,18 @@ const bridge = {
     return application.fitPose(targets, seed, precision);
   },
   hand(side, values) { if (remote) return remote.hand(side, toArray(values)); setHand(side, toArray(values).map((value) => meta.grippers ? value * .9 / 1.05 : value)); },
-  deviceState(side) {
-    if (remote) return remote.deviceState(side);
+  handFeedback(side) {
+    if (remote) return remote.handFeedback(side);
+    const [p, e] = this.deviceState(side, 'wuji_hand2');
+    return [p, e, ''];
+  },
+  handSkill(side, pinch, wrap, x, y) {
+    const limits = (remote ? wujiLimits : meta.hand_limits)?.[side];
+    if (limits?.length !== 20) throw new Error('Wuji Hand 2 模型的关节限位不可用');
+    return handSkill(side, { pinch, wrap, thumb: [x, y] }, limits);
+  },
+  deviceState(side, kind) {
+    if (remote) return remote.deviceState(side, kind);
     const joints = deviceSide(side);
     return [joints.map((q) => data.qpos[q] * (meta.grippers ? 1.05 / .9 : 1)), meta.hand_a[side].map((id) => data.actuator_force[id])];
   },
@@ -631,6 +653,10 @@ function renderRemote() {
   try {
     const state = remote.read(data);
     data.qpos.set(state.qpos); data.qvel.set(state.qvel);
+    if (meta.end_effector === 'wuji_hand2') meta.hand_q.forEach((indices, side) => {
+      const [positions, , error] = remote.handFeedback(side);
+      if (!error && positions.length === indices.length) indices.forEach((q, i) => { data.qpos[q] = positions[i]; });
+    });
     mj.mj_forward(model, data); snapshot();
   } catch (error) {
     remote.stop();

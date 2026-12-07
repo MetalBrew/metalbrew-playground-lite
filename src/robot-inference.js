@@ -2,16 +2,19 @@ import * as ort from 'onnxruntime-web/wasm';
 import { Quaternion, Vector3 } from 'three';
 
 let wasmReady;
-export async function loadInference(downloads, key) {
+export async function createInference(downloads, weightsTask) {
   wasmReady ??= downloads.load(['ort']).then(([bytes]) => {
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.wasmBinary = bytes.buffer;
   }).catch((error) => { wasmReady = undefined; throw error; });
-  const [, [weights]] = await Promise.all([wasmReady, downloads.load([key])]);
-  const session = await ort.InferenceSession.create(weights, { executionProviders: ['wasm'] });
+  const [, weights] = await Promise.all([wasmReady, weightsTask]);
+  return ort.InferenceSession.create(weights, { executionProviders: ['wasm'] });
+}
+
+export async function loadInference(downloads, key) {
+  const session = await createInference(downloads, downloads.load([key]).then(([bytes]) => bytes));
   downloads.release([key]);
-  ort.env.wasm.wasmBinary = undefined;
-  if (session.inputNames.join(',') !== 'poses,previous,velocity' || session.outputNames.join(',') !== 'joint_angles') {
+  if (!['poses,previous', 'poses,previous,velocity'].includes(session.inputNames.join(',')) || !session.outputNames.includes('joint_angles')) {
     await session.release();
     throw new Error('Locus 权重必须使用新版运动策略接口');
   }
@@ -32,7 +35,16 @@ export class Locus {
     this.feeds = {
       poses: new ort.Tensor('float32', this.poses, [1, 2, 7]),
       previous: new ort.Tensor('float32', this.previous, [1, count]),
-      velocity: new ort.Tensor('float32', this.velocity, [1, count]),
+      ...(session.inputNames.includes('velocity') ? { velocity: new ort.Tensor('float32', this.velocity, [1, count]) } : {}),
+    };
+    this.stationary = session.outputNames.includes('posture_step');
+    this.coupled = meta.network_names.some((name) => name.startsWith('waist_'));
+    this.sides = ['left_', 'right_'].map(side => meta.network_names.flatMap((name, i) => name.startsWith(side) ? [i] : []));
+    this.trials = new Float32Array(3 * count);
+    this.trialPoses = new Float32Array(3 * this.poses.length);
+    this.trialFeeds = {
+      previous: new ort.Tensor('float32', this.trials, [3, count]),
+      poses: new ort.Tensor('float32', this.trialPoses, [3, 2, 7]),
     };
     this.rotation = new mj.DoubleBuffer(4);
     this.inverse = new Quaternion();
@@ -88,8 +100,10 @@ export class Locus {
     this.previous.set(policy.previous ?? meta.network_home);
     this.velocity.fill(0);
     if (policy.velocity) this.velocity.set(policy.velocity);
-    const { joint_angles: result } = await this.session.run(this.feeds);
+    const outputs = await this.session.run(this.feeds, this.stationary ? ['joint_angles', 'posture', 'accurate'] : ['joint_angles']);
+    const result = outputs.joint_angles;
     try {
+      if (this.stationary) await this.refinePosture(outputs, policy);
       if (result.data.length !== meta.network_joints.length || !result.data.every(Number.isFinite)) {
         throw new Error('Locus 返回无效关节位置');
       }
@@ -98,7 +112,64 @@ export class Locus {
       policy.velocity = Array.from(result.data, (value, i) => Math.fround(value - this.previous[i]));
       if (meta.yaw_q !== null) data.qpos[meta.yaw_q] = yaw;
       return data.qpos.slice();
-    } finally { result.dispose(); }
+    } finally { Object.values(outputs).forEach(tensor => tensor.dispose()); }
+  }
+
+  async refinePosture(outputs, policy) {
+    const { poses, previous, meta, trials, trialPoses, trialFeeds, session, coupled, sides } = this;
+    const goal = Array.from(poses), count = previous.length;
+    const posture = outputs.posture.data, accurate = outputs.accurate.data;
+    if (!policy.stationary || goal.some((value, i) => value !== policy.stationary.goal[i])) {
+      policy.stationary = { goal, held: 0, step: 0, ready: [false, false], target: Array(count).fill(0) };
+      return;
+    }
+    const state = { ...policy.stationary, ready: [...policy.stationary.ready], target: [...policy.stationary.target] };
+    policy.stationary = state;
+    if (++state.held < 6) return;
+    const starts = meta.restart_postures ?? [];
+    if (!state.ready.every((ready, side) => ready || accurate[side]) && state.step < 10 * (1 + Math.floor(starts.length / 3))) {
+      for (let i = 0; i < 3; i++) trialPoses.set(poses, i * poses.length);
+      if (state.step === 0) {
+        trials.set(posture);
+        previous.forEach((angle, i) => {
+          trials[count + i] = (posture[i] + meta.network_home[i]) * .5;
+          trials[2 * count + i] = (posture[i] + angle) * .5;
+        });
+      } else if (state.step % 10 === 0) {
+        const start = (state.step / 10 - 1) * 3;
+        for (let i = 0; i < 3; i++) trials.set(starts[start + i], i * count);
+      } else trials.set(state.trials);
+      let matches;
+      for (let i = 0; i < 2; i++) {
+        const trial = await session.run(trialFeeds, ['posture_step', 'posture_accurate']);
+        try {
+          trials.set(trial.posture_step.data);
+          matches = Array.from(trial.posture_accurate.data);
+        } finally { Object.values(trial).forEach(tensor => tensor.dispose()); }
+      }
+      state.step++;
+      state.trials = Array.from(trials);
+      for (let side = 0; side < 2; side++) {
+        if (state.ready[side]) continue;
+        const best = [0, 1, 2].find(i => coupled ? matches[i * 2] && matches[i * 2 + 1] : matches[i * 2 + side]);
+        if (best === undefined) continue;
+        if (coupled) {
+          state.target = Array.from(trials.slice(best * count, (best + 1) * count));
+          state.ready.fill(true);
+          break;
+        }
+        for (const j of sides[side]) state.target[j] = trials[best * count + j];
+        state.ready[side] = true;
+      }
+    }
+    const result = outputs.joint_angles.data;
+    const groups = coupled ? [Array.from(previous.keys())] : sides;
+    groups.forEach((indices, side) => {
+      if (!state.ready[side]) return;
+      const delta = indices.map(j => state.target[j] - previous[j]);
+      const scale = .1 / Math.max(.1, ...delta.map(Math.abs));
+      indices.forEach((j, i) => { result[j] = previous[j] + delta[i] * scale; });
+    });
   }
 }
 

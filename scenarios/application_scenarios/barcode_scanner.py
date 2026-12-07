@@ -70,7 +70,21 @@ def add_scanner(spec, stand_pos, *, quat=UPRIGHT, stand_height=STAND_HEIGHT):
         )
 
 
-def scanner_metadata(model):
+def wuji_finger_geoms(model, side, finger, *, tip=False):
+    prefix = f"{side}/{side[0]}_{finger}"
+    return [
+        g
+        for g in range(model.ngeom)
+        if model.geom_contype[g]
+        and model.body(int(model.geom_bodyid[g])).name.startswith(prefix)
+        and (
+            not tip
+            or model.body(int(model.geom_bodyid[g])).name.endswith("_tip_sensor_frame")
+        )
+    ]
+
+
+def scanner_metadata(model, *, grippers):
     fingers = [
         [
             [
@@ -85,6 +99,14 @@ def scanner_metadata(model):
         ]
         for side in ("left", "right")
     ]
+    if not grippers:
+        fingers = [
+            [
+                wuji_finger_geoms(model, side, finger, tip=True)
+                for finger in ("thumb_", "index_finger_")
+            ]
+            for side in ("left", "right")
+        ]
     return {
         "scanner": model.body("objects/scanner").id,
         "scannerGeoms": [

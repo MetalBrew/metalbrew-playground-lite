@@ -28,6 +28,8 @@ from playground_lite.scenarios.application_scenarios.worktable import (
     add_worktable,
 )
 
+from ..barcode_scanner import wuji_finger_geoms
+
 ASSETS = Path(__file__).resolve().parent / "assets"
 SHAPES = ("circle", "triangle", "square", "rectangle", "oval")
 BOARD_POSITION = np.array((0.48, 0, TABLE_TOP))
@@ -285,12 +287,18 @@ class TangramScene(BasicOperationScene):
                 camera.pos[1] += y - body.pos[1]
 
     def __init__(
-        self, *, assembled=False, seed=None, orientation="mixed", tagged=False
+        self,
+        *,
+        assembled=False,
+        seed=None,
+        orientation="mixed",
+        tagged=False,
+        grippers=True,
     ):
         self.tagged = tagged
         self.manifest = json.loads((ASSETS / "manifest.json").read_text())
         super().__init__(
-            grippers=True,
+            grippers=grippers,
             environment=tangram_spec(self.manifest, tags=tagged),
             object_names=SHAPES,
             keep_cameras=True,
@@ -326,6 +334,11 @@ class TangramScene(BasicOperationScene):
                         label == f"{prefix}_collision"
                         or label.startswith(f"{prefix}_shank_")
                     )
+        if not self.grippers:
+            for side, name in enumerate(("left", "right")):
+                for finger, part in enumerate(("thumb_", "index_finger_")):
+                    geoms = wuji_finger_geoms(self.model, name, part)
+                    self.finger_contact_masks[geoms, side, finger] = True
         self.object_lookup = {int(body): i for i, body in enumerate(self.objects)}
         self.grasp_contacts = np.zeros((5, 2, 2), dtype=bool)
         self.floor_contacts = np.zeros(5, dtype=bool)
@@ -339,7 +352,8 @@ class TangramScene(BasicOperationScene):
         self.model.vis.headlight.specular[:] = 0.15
         self.model.light_diffuse[0] = 0.35
         self.model.light_specular[:] = 0.15
-        configure_cameras(self.model)
+        if self.grippers:
+            configure_cameras(self.model)
         self.model.vis.map.znear = 0.005 / self.model.stat.extent
         self.model.vis.map.zfar = 5 / self.model.stat.extent
         self.seed = (

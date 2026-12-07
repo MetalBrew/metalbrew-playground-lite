@@ -1,10 +1,11 @@
+import { handSkill } from './hand-skills.js';
 import './style.css';
 import { createUI } from './ui.js';
 import { loadScene, sceneAlias, sceneEntry, sceneCategory, scenarios } from './scenes/index.js';
 import { loadDemo, demoFor, controllerResources } from './demos.js';
 import { currentTheme, observeTheme } from './theme.js';
 import observer from 'virtual:playground-observer';
-import { Downloads, manifest, runtimeResources, scenes, modelResources, resourceIdentity, previewResource, loadingDelay, transitionDuration, sceneTransitionDuration } from './runtime.js';
+import { Downloads, grainResource, manifest, runtimeResources, scenes, modelResources, resourceIdentity, previewResource, loadingDelay, transitionDuration, sceneTransitionDuration } from './runtime.js';
 import { environmentIdentity, notebookResources, notebookRuntimeEnvironment, resourceLabels } from './notebook/environment.js';
 import { stageStep } from './loading-screen.js';
 import { canOpenOnDevice, isTeleopScene, mobileDevice, mobileWorkspace, touchInput } from './mobile-layout.js';
@@ -170,16 +171,9 @@ function moveTarget(side, pose, yaw = null) {
 }
 function handValues(side, state) {
   if (grippers) return [state.grips[side] ? 0.9 : 0];
-  const limits = metadata.hand_limits[side];
-  const values = Array(20).fill(0);
-  const [x, y] = state.thumbs[side];
-  values[0] = (state.pinch[side] ? 0.7 : 0) + x * (side ? -1 : 1) * Math.max(Math.abs(limits[0][0]), Math.abs(limits[0][1]));
-  values[1] = y * Math.max(Math.abs(limits[1][0]), Math.abs(limits[1][1]));
-  const closed = [[1.55, -0.22, 0.97, 1.2], [1.55, -0.07, 0.97, 1.2], [1.55, 0, 0.97, 1.2], [1.55, 0.05, 0.97, 1.2]];
-  const count = state.wrap[side] ? 4 : state.pinch[side] ? 1 : 0;
-  for (let finger = 0; finger < count; finger++) closed[finger].forEach((v, i) => { values[4 + finger * 4 + i] = v; });
-  if (state.pinch[side]) { values[2] = 0.6; values[3] = 0.5; }
-  return values.map((v, i) => Math.max(limits[i][0], Math.min(limits[i][1], v)));
+  return handSkill(side, {
+    pinch: Number(state.pinch[side]), wrap: Number(state.wrap[side]), thumb: state.thumbs[side],
+  }, metadata.hand_limits[side]);
 }
 const xrOptions = {
   isGrippers: () => grippers,
@@ -568,7 +562,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   beginLoading(nextModelName, [
     { id: 'simulation', label: 'Mujoco 仿真环境', resources: ['mujoco', `scenes/${nextModelName}/physics.mjb`, `scenes/${nextModelName}/physics.json`] },
     { id: 'ik', label: 'Locus ONNX 模型', resources: runtimeResources.filter((key) => key !== 'mujoco') },
-    ...(name === 'A04_popcorn' ? [{ id: 'grains', label: '粒子仿真环境', resources: ['jolt', 'physics/grains.json'] }] : []),
+    ...(grainResource(nextModelName) ? [{ id: 'grains', label: '粒子仿真环境', resources: ['jolt', grainResource(nextModelName)] }] : []),
   ], workerStarted ? undefined : '仿真 Worker');
   try {
     const physical = new Promise((resolve, reject) => { workerWait = { id: generation, resolve, reject }; });
