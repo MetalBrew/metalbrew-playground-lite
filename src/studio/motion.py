@@ -34,6 +34,31 @@ def keyframes(times, poses, fps=100):
     return poses[segment] + u[:, None] * (poses[segment + 1] - poses[segment])
 
 
+def _cross_matrix(axis):
+    x, y, z = axis
+    return np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+
+
+def finger_tip(robot, pose, side, finger):
+    digit = robot["hands"][side]["fingers"][finger]
+    origin, rotation = np.zeros(3), np.eye(3)
+    for joint in digit["joints"]:
+        column = joint["column"]
+        spec = robot["kinematics"][column]
+        w, *xyz = spec["rotation_in_parent_wxyz"]
+        skew = _cross_matrix(xyz)
+        fixed = np.eye(3) + 2 * (w * skew + skew @ skew)
+        axis = _cross_matrix(spec["axis_in_body"])
+        angle = pose[column]
+        hinge = np.eye(3) + np.sin(angle) * axis + (1 - np.cos(angle)) * (axis @ axis)
+        pivot = np.asarray(joint["pivot_in_body"])
+        origin += rotation @ (
+            spec["origin_in_parent"] + fixed @ (pivot - hinge @ pivot)
+        )
+        rotation = rotation @ fixed @ hinge
+    return origin + rotation @ digit["tip_in_body"]
+
+
 def compile_motion(source, robot, mode="script"):
     if mode == "direct":
         return compile_direct(source, robot)
@@ -264,9 +289,6 @@ def pack_motion(q, loop, robot, mode):
         else np.zeros(q.shape[1])
     )
     speed = np.array([1.5 if n.startswith(("head_", "waist_")) else 4.0 for n in names])
-    accel = np.array(
-        [10.0 if n.startswith(("head_", "waist_")) else 35.0 for n in names]
-    )
     for j in range(q.shape[1]):
         if vmax[j] > speed[j]:
             i = int(np.argmax(np.abs(velocity[:, j])))
@@ -279,23 +301,40 @@ def pack_motion(q, loop, robot, mode):
                 limit=float(speed[j]),
                 unit="rad/s",
             )
-        if amax[j] > accel[j] + 1e-8:
+        torso = names[j].startswith(("head_", "waist_"))
+        baseline = 10.0 if torso else 35.0
+        if amax[j] > baseline + 1e-8:
             magnitudes = np.abs(acceleration[:, j])
-            i = int(np.argmax(magnitudes))
-            advisory = (
-                amax[j] <= accel[j] * 1.1
-                and np.count_nonzero(magnitudes > accel[j] + 1e-8) <= 2
+            window = np.lib.stride_tricks.sliding_window_view(
+                np.pad(q[:, j], 14, mode="edge"), 31
+            )
+            span = np.ptp(window, axis=1)
+            limits = np.full(len(span), baseline)
+            if not torso:
+                limits += 25.0 * np.clip((0.45 - span) / 0.30, 0.0, 1.0)
+            over = magnitudes > limits + 1e-8
+            excess = np.flatnonzero(over)
+            advisory = not len(excess) or (
+                len(excess) <= 2 and np.all(magnitudes[over] <= baseline * 1.1)
+            )
+            i = (
+                int(excess[np.argmax(magnitudes[over] / limits[over])])
+                if len(excess)
+                else int(np.argmax(magnitudes))
             )
             issue(
                 "acceleration",
-                "有轻微加速度尖峰，需通过仿真检查"
+                "局部加速度超过常规值，需通过仿真检查"
                 if advisory
                 else "加速度过大：平滑转向或延长该阶段",
                 advisory=advisory,
                 joint=names[j],
                 time=(i + 1) / 100,
-                value=float(amax[j]),
-                limit=float(accel[j]),
+                value=float(magnitudes[i]),
+                limit=float(limits[i]),
+                baseline=baseline,
+                local_span=float(span[i]),
+                window_seconds=0.30,
                 unit="rad/s²",
             )
     if loop:

@@ -6,7 +6,12 @@ import { sceneEntry, loadScene } from '../../src/scenes/index.js';
 export async function evaluate(config, notify = () => {}) {
   const entry = sceneEntry('D01_motion_generation'), page = await loadScene(entry.id);
   let loads = 0;
-  const runtime = createStudioRuntime(entry.studio, 1, { message(data) { if (data.type === 'loaded') loads++; }, error(error) { notify({ error: error.message }); } });
+  let snapshot, playbackTime = 0;
+  const runtime = createStudioRuntime(entry.studio, 1, { message(data) {
+    if (data.type === 'loaded') loads++;
+    else if (data.type === 'snapshot') snapshot = data.poses;
+    else if (data.type === 'playback') playbackTime = data.time;
+  }, error(error) { notify({ error: error.message }); } });
   const results = [], sessions = [];
   function check(name, passed, detail = null) {
     results.push({ name, passed, detail }); notify({ name, passed });
@@ -43,6 +48,16 @@ export async function evaluate(config, notify = () => {}) {
     }
     const incomplete = await compile(JSON.stringify({ duration: 1, loop: false, tracks: { head_pitch_joint: [[0, 0], [.5, .1]] } }), 'direct');
     check('diagnostic:direct-incomplete-track', !incomplete.report.passed && incomplete.report.errors[0]?.path === 'tracks.head_pitch_joint');
+    const elbow = 'right_elbow_joint';
+    const pulse = (angle) => JSON.stringify({
+      duration: 3, loop: false, tracks: { [elbow]: [[0, 0], [1.9, 0], [2.03, -angle], [2.2, 0], [3, 0]] },
+    });
+    const quick = await compile(pulse(.1737), 'direct');
+    check('direct:small-fast-turn', quick.report.passed && quick.report.warnings.some((issue) =>
+      issue.code === 'acceleration' && issue.value > 52 && issue.value < issue.limit && issue.local_span < .18), quick.report);
+    const abrupt = await compile(pulse(.24), 'direct');
+    check('direct:large-fast-turn', !abrupt.report.passed && abrupt.report.errors.some((issue) =>
+      issue.code === 'acceleration' && issue.local_span >= .24 && issue.value > issue.limit), abrupt.report);
     const tampered = original.source.replace('def generate(', 'def renamed_generate(');
     const altered = await runtime.call('export', [{ id: original.id, metadata: original.metadata, source: tampered, npz: Array.from(original.npz) }]);
     let mismatchRejected = false;
@@ -64,7 +79,7 @@ export async function evaluate(config, notify = () => {}) {
     check('cancel:worker-recovered', loads > beforeLoads);
     check('cancel:compile-after-recovery', (await compile(original.source)).report.passed);
     if (config) {
-      const harness = createHarness({ robot, skills: page.skills, robotGuide: page.robotGuide, examples: page.examples, actions: () => state.actions, compile, deliver: commitMotion });
+      const harness = createHarness({ robot, skills: page.skills, robotGuide: page.robotGuide, examples: page.examples, actions: () => state.actions, measure: (poses) => runtime.call('measure_pose', poses), compile, deliver: commitMotion });
       const session = { messages: [], events: [] }; sessions.push(session);
       const prompts = [
         '生成一个 8 秒的自然迎宾动作：右手向前抬起，挥手两次，并轻轻点一次头，最后自然收回。命名「迎宾招手」。',
@@ -84,6 +99,27 @@ export async function evaluate(config, notify = () => {}) {
       check('agent:creates-independent-motion', bow?.metadata.version === 1 && bow.report.passed);
       const head = robot.joint_names.indexOf('head_pitch_joint');
       check('agent:removed-nod', wave.positions.every((q, i) => i % robot.joint_names.length !== head || Math.abs(q - robot.home[head]) < 1e-8));
+      for (const [mode, side] of [['script', 'right'], ['direct', 'left']]) {
+        const name = side === 'left' ? '左手协同开合' : '右手协同开合';
+        const handSession = { messages: [{ role: 'user', content: `新建一个 4 秒的「${name}」。身体和另一只手保持不动。${side === 'left' ? '左' : '右'}手从自然张开开始，第 1–2 秒同时做轻微拇指收拢、食指弯曲和中指弯曲，停一下，再慢慢伸展回原位。各指留出间距。` }], events: [] };
+        sessions.push(handSession);
+        const abort = new AbortController(), timer = setTimeout(() => { abort.abort(); runtime.cancel(); }, 240000);
+        try {
+          const result = await harness.run({ config, session: handSession, mode, signal: abort.signal, event(event) { if (event.type !== 'text') { handSession.events.push(event); notify({ mode, type: event.type, name: event.name, state: event.state }); } } });
+          const action = state.actions.find((a) => a.metadata.name === name);
+          check(`agent:hand-${mode}-delivery`, result.delivered && action?.metadata.mode === mode && action.report.passed);
+          const group = new Set(robot.groups[`${side}_hand`]), width = robot.joint_names.length;
+          const digits = ['thumb', 'index', 'middle'].map((finger) => robot.hands[side].fingers[finger].joints.map(({ column }) => column));
+          const unchanged = action.positions.every((q, i) => group.has(i % width) || Math.abs(q - robot.home[i % width]) < 1e-8);
+          const simultaneous = Array.from({ length: action.positions.length / width }, (_, frame) => digits.every((columns) => columns.some((column) => Math.abs(action.positions[frame * width + column] - robot.home[column]) > .05))).some(Boolean);
+          check(`agent:hand-${mode}-motion`, unchanged && simultaneous && action.report.metrics.duration === 4, { unchanged, simultaneous, duration: action.report.metrics.duration });
+          const initial = snapshot;
+          runtime.send('play', { track: action.id, positions: action.positions, loop: false, time: 0 });
+          for (let i = 0; i < 150 && playbackTime < 1.7; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+          check(`agent:hand-${mode}-playback`, playbackTime >= 1.7 && snapshot.some((value, i) => Math.abs(value - initial[i]) > .001), { playbackTime });
+          runtime.send('reset');
+        } finally { clearTimeout(timer); }
+      }
     }
     return { passed: true, results, sessions, actions: state.actions.map((a) => ({ metadata: a.metadata, source: a.source, npz: Array.from(a.npz), report: a.report })) };
   } catch (error) { return { passed: false, error: config?.apiKey ? error.message.replaceAll(config.apiKey, '[key]') : error.message, results, sessions }; }

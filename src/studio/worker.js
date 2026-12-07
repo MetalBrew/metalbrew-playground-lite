@@ -2,9 +2,10 @@ import { Downloads, manifest } from '../runtime.js';
 import { loadPython } from '../python/runtime.js';
 import { createApplicationBackend } from '../physics.js';
 import { PhysicsClock } from '../physics-clock.js';
+import { studioRobot } from './hand-kinematics.js';
 import compiler from './motion.py?raw';
 
-let py, backend, token, environment, compiling = false, playback, transition;
+let py, backend, robot, measurePose, token, environment, compiling = false, playback, transition;
 let lastFrame = 0;
 const downloads = new Downloads((file) => send('download', file));
 const send = (type, value = {}) => self.postMessage({ type, id: token, ...value });
@@ -143,6 +144,7 @@ async function request(message) {
     token = message.id; environment = message.environment;
     progress('worker', 'done');
     [py, backend] = await Promise.all([loadPython(environment, downloads, progress), createApplicationBackend(environment.scene, token, { poseIK: false })]);
+    ({ robot, measurePose } = studioRobot(backend.mj, runtime()));
     py.FS.mkdirTree('/home/pyodide/studio'); py.FS.writeFile('/home/pyodide/studio_motion.py', compiler);
     await py.runPythonAsync('import json\nfrom studio_motion import compile_motion, export_package, import_package, load_examples');
     if (message.interrupt) py.setInterruptBuffer(new Uint8Array(message.interrupt));
@@ -156,9 +158,9 @@ async function request(message) {
     if (manifest[key]) {
       progress('examples', 'loading');
       const [bytes] = await downloads.load([key]), bundle = JSON.parse(new TextDecoder().decode(bytes));
-      if (Object.entries(bundle.physics).every(([key, hash]) => new URL(manifest[key].url).searchParams.get('asset') === hash)) examples = await pythonCall('load_examples', { records: bundle.examples, robot: runtime().meta.robot });
+      if (Object.entries(bundle.physics).every(([key, hash]) => new URL(manifest[key].url).searchParams.get('asset') === hash)) examples = await pythonCall('load_examples', { records: bundle.examples, robot });
     }
-    send('loaded', { robot: runtime().meta.robot, simulation: runtime().meta.simulation, examples }); frame(); return;
+    send('loaded', { robot, simulation: runtime().meta.simulation, examples }); frame(); return;
   }
   if (message.id !== token) return;
   if (message.type === 'pause') { clock.stop(); transition = null; if (playback) playback.playing = false; frame(); return; }
@@ -173,21 +175,28 @@ async function request(message) {
   }
   if (message.type === 'reset') { clock.stop(); transition = playback = null; backend.reset(); frame(); return; }
   if (message.type !== 'call') return;
+  if (message.method === 'measure_pose') {
+    try {
+      const poses = message.value;
+      if (!Array.isArray(poses) || poses.length < 1 || poses.length > 8) throw new Error('每次须提供 1–8 个姿态');
+      send('result', { request: message.request, value: poses.map(measurePose) });
+    } catch (error) { send('result', { request: message.request, error: error.message }); }
+    return;
+  }
   clock.stop(); transition = null; if (playback) playback.playing = false;
   compiling = true;
   try {
     let value;
     if (message.method === 'compile') {
-      value = await validate(await pythonCall('compile_motion', { source: message.value.source, mode: message.value.mode || 'script', robot: runtime().meta.robot }));
+      value = await validate(await pythonCall('compile_motion', { source: message.value.source, mode: message.value.mode || 'script', robot }));
       value.output = request.output();
     } else if (message.method === 'export') value = await pythonCall('export_package', { records: message.value });
     else if (message.method === 'import') {
       const records = await pythonCall('import_package', { content: message.value });
       value = [];
       for (const record of records) {
-        const robot = runtime().meta.robot;
         if (record.robot !== robot.id || record.metadata.robot !== robot.id || record.metadata.modelVersion !== robot.version || record.metadata.interfaceVersion !== 1 || JSON.stringify(record.names) !== JSON.stringify(robot.joint_names) || record.fps !== 100) throw new Error('动作包的机器人、关节顺序或生成接口不匹配');
-        const compiled = await validate(await pythonCall('compile_motion', { source: record.source, mode: record.metadata.mode ?? 'script', robot: runtime().meta.robot }));
+        const compiled = await validate(await pythonCall('compile_motion', { source: record.source, mode: record.metadata.mode ?? 'script', robot }));
         const flat = record.positions.flat();
         if (!compiled.report.passed || compiled.loop !== record.loop || flat.length !== compiled.positions.length || flat.some((q, i) => !Number.isFinite(q) || Math.abs(q - compiled.positions[i]) > 1e-9)) throw new Error(`动作 ${record.metadata.name} 的源码、NPZ 不一致或验证未通过`);
         value.push({ metadata: record.metadata, source: record.source, ...compiled });

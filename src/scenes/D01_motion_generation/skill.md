@@ -12,7 +12,7 @@
 ## Python 契约
 
 def generate(robot, fps=100) 返回 {"joint_pos": T×59 NumPy 数组, "loop": bool}。
-robot 是 dict，含 joint_names/home/lower/upper/axes/groups。严格按 joint_names 组装列，单位弧度与秒。可用 names.index('right_elbow_joint') 按名称定位。
+robot 是 dict，含 joint_names/home/lower/upper/axes/groups/kinematics/hands。严格按 joint_names 组装列，单位弧度与秒。可用 names.index('right_elbow_joint') 按名称定位。
 固定 100 Hz，2–12001 帧（最长 120 秒）。生成算法必须确定性；如有随机数必须设置种子。只用 NumPy、标准库和 studio_motion，不安装依赖、不联网、不读取凭据或浏览器信息。不要 import mujoco：物理检查由宿主工具执行。
 以真实关节限位为准。建议复制 robot['home'] 后构造姿态，并有针对性地调整越限的阶段。
 非接触表达动作；基座固定，无站立支撑/行走接触规划。复杂需求可用上半身节奏表达，并向用户说明。
@@ -21,15 +21,22 @@ robot 是 dict，含 joint_names/home/lower/upper/axes/groups。严格按 joint_
 
 机器人正前方 +X，左侧 +Y，上方 +Z；关节轴是模型局部坐标。
 两臂 shoulder_pitch 负值抬向前，elbow 负值使前臂向上屈曲，正值向下摆（不要套用其他机器人的肘关节符号）。右 shoulder_roll 负值向外，左 shoulder_roll 正值向外。
-手指关节分组为 left_hand、right_hand，各 20 列。通过 joint_names 和 groups 选取关节，未指定的手指保持 home。模型零位上臂向下、前臂向前；挥手常用右 shoulder_pitch=-0.85、shoulder_roll=-0.32、elbow=-0.86，wrist_yaw 小幅摆动。不要大幅向躯干内收。
+手指动作通过 `robot["hands"][side]["fingers"][finger]["joints"]` 中的 `column` 选列。在现有身体姿态上为需要动作的手指设置角度，用平滑关键帧叠加屈伸、侧摆和拇指动作。指尖轨迹有几何要求时，用 `finger_tip` 计算并比较目标位置。模型零位上臂向下、前臂向前；挥手常用右 shoulder_pitch=-0.85、shoulder_roll=-0.32、elbow=-0.86，wrist_yaw 小幅摆动。不要大幅向躯干内收。
 waist_yaw/head_yaw 正值向机器人左侧转；head_pitch 正值低头。设计腰部前倾或侧倾时，用 /robot.json 中 waist_pitch_joint 和 waist_roll_joint 的 home、lower、upper 确定可用范围，再用 run_python 检查组合姿态。
-头、腰速度不超过 1.5 rad/s，加速度不超过 10 rad/s²；手臂速度不超过 4 rad/s，加速度不超过 35 rad/s²。这是 Studio 表达动作策略，不是实机规格。
+速度、局部加速度及仿真验证规则见机器人资料。大幅运动按常规加速度设计。
 非循环动作建议平缓起止，轻微起止速度与个别轻微加速度尖峰可能只产生提示，仍须通过仿真。循环首尾姿态及速度应连续，可参考整周期正弦或闭合关键帧。
 按用户需要选择风格。通常适当停顿、略微错峰和顺势收回，比额外叠加无关动作更容易表达意图。
 
+## 手指与全身的编排
+
+- 先按用户意图确定哪一侧、哪几个手指、哪个关节需要动，以及手腕要不要配合。做单指伸屈时保持其余手指稳定。做收拢手势时配合掌指和两节指间关节，按手势需要控制各指的幅度。
+- 用同一个时间轴安排躯干、手臂和手指。每个关键姿态从 `home` 或前一关键姿态复制。按完整名称设置需改变的关节，向其中一帧写入多个新角即可叠加动作。峰值保持用两帧相同姿态，逐指先后动作则让各指在不同时间达到峰值。
+- 要让拇指和某指接近，可用 `from studio_motion import finger_tip`，比较同一只手的两个指尖位置，并按关节限位调整角度。手掌坐标随手腕一起运动。指尖距离只描述站点间距离，姿态和运动中的几何间距由 `run_python` 验证。
+- 遇到手部碰撞时，根据报告中两侧刚体名和时间定位指节，调整幅度、侧摆或各指先后顺序，并重查进入和离开姿态的过程。遇到速度、加速度或跟踪问题时，延长对应阶段并平滑转向。保持用户指定的其他关节和动作阶段。
+
 ## 文件与交付
 
-/robot.json、/skills/script.md、/examples/*、/actions/* 只读；只有 /work/*.py 可写。
+/robot.json、/hands.json、/skills/script.md、/examples/*、/actions/* 只读；只有 /work/*.py 可写。
 动作 npz 的 read_file 返回结构与统计，不要请求密集帧数组或 Base64。
 每轮临时工作区独立，未交付即作废。一轮最多交付一个动作；新动作名称唯一，更新必须提供最新 id 和 version。示例只可复制创建。
 run_python 返回 passed/errors/warnings/metrics；passed=false 时修正 Python，重新运行。deliver_motion 必须引用与当前源码匹配的有效验证结果；编辑源码后旧结果失效。

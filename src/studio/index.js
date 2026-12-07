@@ -40,7 +40,7 @@ function rich(text) {
   for (const image of template.content.querySelectorAll('img')) image.replaceWith(document.createTextNode(image.alt));
   return template.innerHTML;
 }
-const toolNames = { list_files: '查看工作环境', read_file: '读取文件', write_file: '创建动作脚本', copy_file: '复制动作脚本', run_python: '运行测试', deliver_motion: '完成', deliver_direct_motion: '直写校验', write_direct_frames: '写入关节帧' };
+const toolNames = { list_files: '查看工作环境', read_file: '读取文件', measure_pose: '测量关键姿态', write_file: '创建动作脚本', copy_file: '复制动作脚本', run_python: '运行测试', deliver_motion: '完成', deliver_direct_motion: '直写校验', write_direct_frames: '写入关节帧', read_direct_track: '读取关节轨道', edit_direct_motion: '修改并校验轨道' };
 const toolIcons = { write_file: Code, copy_file: Code, run_python: Terminal, deliver_motion: Check, deliver_direct_motion: Database, write_direct_frames: Code };
 function toolStatus(call, symbol = toolIcons[call.name] || Code) {
   const label = call.delivered ? '完成' : toolNames[call.name] || call.name, running = call.state === 'running';
@@ -69,7 +69,7 @@ export function createStudio({ page, environment, stage, generation, resource, p
     else if (data.type === 'playback-error') onError(data.message);
     else if (data.type === 'validation-progress') { const node = elements?.detail.querySelector('.studio-progress'); if (node) node.textContent = `仿真验证 ${data.time.toFixed(1)} / ${data.duration.toFixed(1)} 秒`; }
   }, error: (error) => { if (!disposed) onError(error.message); } });
-  const harness = createHarness({ robot: () => robot, skills: page.skills, robotGuide: page.robotGuide, examples: page.examples, actions: () => state.actions, async compile(source, mode) {
+  const harness = createHarness({ robot: () => robot, skills: page.skills, robotGuide: page.robotGuide, examples: page.examples, actions: () => state.actions, measure: (poses) => runtime.call('measure_pose', poses), async compile(source, mode) {
     const task = runtime.call('compile', { source, mode }); updatePlayback();
     try { return await task; } finally { updatePlayback(); }
   }, deliver(input) { const action = commitMotion(input); renderList(); return action; } });
