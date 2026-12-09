@@ -38,6 +38,7 @@ function simulationDuration(time) {
 }
 const configurationPanel = (kind, title, expanded) => `<section class="environment-panel glass panel${expanded ? '' : ' is-collapsed'}" data-configuration="${kind}" aria-labelledby="${kind}-heading"><h2 id="${kind}-heading"><button type="button" class="configuration-toggle" data-action="toggle-configuration" aria-expanded="${expanded}" aria-controls="${kind}-configuration"><span class="configuration-title">${featureIcon(kind === 'runtime' ? 'position' : kind)}<span>${title}</span></span>${kind === 'runtime' ? '<span class="configuration-summary" hidden></span>' : '<span class="configuration-packages" title="当前环境的计算库数量"><b data-package-count>0</b><span>包</span></span>'}${icon('up', 16)}</button></h2><div class="configuration-body" id="${kind}-configuration"${expanded ? '' : ' inert'}><div class="configuration-items"></div></div></section>`;
 function sceneRuntime(entry) {
+  if (entry.runtime) return entry.runtime;
   const mode = (entry.notebook || entry.studio)?.mode;
   if (mode === 'python') return null;
   if (entry.videoImitation) return { label: '关节轨迹回放' };
@@ -800,7 +801,7 @@ export function createUI(actions, { standalone = true } = {}) {
     root.querySelectorAll('[data-scene]').forEach((el) => { const selected = el.dataset.scene === id; el.classList.toggle('active', selected); if (selected) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current'); });
     const scene = scenarios.find((s) => s.id === id);
     const entry = sceneEntry(id);
-    if (entry?.videoImitation) catalogueList.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
+    if (entry?.videoImitation || entry?.simulationDemo) catalogueList.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
     const authoring = entry?.notebook || entry?.studio || entry?.automation || entry?.videoImitation;
     const page = scene || authoring ? await loadScene(id) : null;
     return (mount) => {
@@ -817,6 +818,14 @@ export function createUI(actions, { standalone = true } = {}) {
         sheet?.reset();
         ready = false;
         if (authoring) { interaction.hidden = false; interaction.replaceChildren(); detail.replaceChildren(); return; }
+        if (entry.simulationDemo) {
+          current = entry;
+          interaction.hidden = true;
+          const group = catalog.find(({ items }) => items.includes(entry));
+          const intro = sceneIntroduction(`<h1>${entry.title}</h1><p>${entry.summary}</p>`);
+          animatePanel(detail, `<div class="breadcrumb">${group.title} ${icon('right', 14)} ${sceneNumber(entry)}</div>${intro}`);
+          return;
+        }
         if (!scene) {
           interaction.hidden = true;
           animatePanel(detail, `<div class="full-version"><div class="full-version-icon" role="img" aria-label="外星小怪兽">👾</div><h1 class="full-version-heading">请在 <span class="full-version-brand"><strong>MetalBrew</strong> <span>Playground</span></span> 完整版中体验这个例程！</h1><p class="full-version-summary">我们提供了完整的应用资源包和 SDK，助力你进一步探索。</p><div class="install-section"><p>使用指令一键拉取 MetalBrew OS，并启动 MetalBrew Playground：</p><div class="code-block"><code>${installation}</code>${button('copy-install', icon('copy', 18), 'icon-button', 'aria-label="复制安装命令"')}</div></div><div class="install-section"><p>你也可以直接将下面的提示复制给你的 Agent：</p><div class="code-block agent-code"><code>${agentPrompt}</code>${button('copy-agent', icon('copy', 18), 'icon-button', 'aria-label="复制给 Agent 的安装提示"')}</div></div></div>`);

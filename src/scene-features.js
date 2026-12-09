@@ -23,6 +23,7 @@ export const featureIcon = (name, size = 20, badge = false) => name === 'simulat
   : `<span class="icon" aria-hidden="true">${filledIcon(name, size, badge)}</span>`;
 
 export function sceneFeatures(entry) {
+  if (entry.features) return entry.features;
   const mode = (entry.notebook || entry.studio)?.mode;
   const simulation = mode !== 'python';
   const studio = !!(entry.studio || entry.automation || entry.videoImitation);

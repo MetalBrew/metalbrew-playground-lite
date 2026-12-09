@@ -5,7 +5,7 @@ import { loadScene, sceneAlias, sceneEntry, sceneCategory, scenarios } from './s
 import { loadDemo, demoFor, controllerResources } from './demos.js';
 import { currentTheme, observeTheme } from './theme.js';
 import observer from 'virtual:playground-observer';
-import { Downloads, grainResource, manifest, runtimeResources, scenes, modelResources, resourceIdentity, previewResource, loadingDelay, transitionDuration, sceneTransitionDuration } from './runtime.js';
+import { Downloads, dynamicsResources, grainResource, manifest, runtimeResources, scenes, modelResources, resourceIdentity, previewResource, loadingDelay, transitionDuration, sceneTransitionDuration } from './runtime.js';
 import { environmentIdentity, notebookResources, notebookRuntimeEnvironment, resourceLabels } from './notebook/environment.js';
 import { stageStep } from './loading-screen.js';
 import { canOpenOnDevice, isTeleopScene, mobileDevice, mobileWorkspace, touchInput } from './mobile-layout.js';
@@ -139,6 +139,33 @@ let grippers = localStorage.getItem('metalbrew.eef') !== 'hand';
 let workerWait;
 let framePending = false, pendingInputs = {};
 let inputQueued = false, unsentInputs = {};
+let dynamics = null;
+
+function mountSimulation(session, key) {
+  const onError = (error) => { if (dynamics === session) failScene(error); };
+  let previous;
+  function tick() {
+    const now = performance.now();
+    try { session.advance(Math.min((now - previous) / 1000, 0.05)); }
+    catch (error) { onError(error); }
+    previous = now;
+  }
+  session.mount(ui.authoringPanels().detail, {
+    config: scenes[key], redraw: stage.invalidate, transitionCamera: stage.transitionCamera,
+    observe: ui.observeSimulation, onError,
+    setPlaying(playing) {
+      previous = performance.now();
+      stage.setTick(playing ? tick : null);
+    },
+  });
+}
+
+function disposeDynamics() {
+  if (!dynamics) return;
+  stage.setTick(null);
+  dynamics.dispose();
+  dynamics = null;
+}
 
 function command(type, data = {}) {
   if (type === 'retry') { select(current); return; }
@@ -250,7 +277,9 @@ function syncViewInsets() {
       fraction = Math.min(1, Math.max(0, (panelTop - half) / Math.max(1, collapsed - half)));
     }
     const bottom = Math.max(0, height - top);
-    stage.setViewInsets({ bottom, zoom: Math.min(1, width / (height * (.82 - .28 * fraction))) });
+    const mobileMinAspect = demo ? 1 : (sceneEntry(current)?.mobileMinViewAspect ?? 1);
+    const requiredWidth = height * (.82 - .28 * fraction) * mobileMinAspect;
+    stage.setViewInsets({ bottom, zoom: Math.min(1, width / requiredWidth) });
     return;
   }
   if (demoPlayer) return;
@@ -288,6 +317,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   const releaseRoboUI = roboSession?.dispose({ preserveUI: true }); roboSession = null;
   const releaseNotebookUI = notebookSession?.dispose({ preserveUI: true }); notebookSession = null;
   const releaseUI = releaseRoboUI || releaseNotebookUI;
+  disposeDynamics();
   videoSession?.dispose(); videoSession = null;
   if (!demo) grippers = !entry.endEffectors || localStorage.getItem('metalbrew.eef') !== 'hand';
   const notebookEntry = entry?.notebook;
@@ -487,6 +517,33 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
       }
       return;
     }
+  if (entry.simulationDemo) {
+    worker?.postMessage({ type: 'stop', id });
+    beginLoading(key, [{ id: 'dynamics', label: 'MuJoCo 动力学', resources: dynamicsResources(key) }]);
+    let client;
+    try {
+      const physics = loadScene(name).then(async (module) => {
+        if (generation !== id || failed) return;
+        const session = await module.prepareDynamics(downloads, key);
+        if (generation !== id || failed) { session.dispose(); return; }
+        client = session;
+        ui.progress('dynamics', 'done');
+      });
+      const [nextVisual, commitPanel] = await Promise.all([prepareVisual(key), panel, physics]);
+      if (generation !== id) return;
+      client.attach(nextVisual);
+      if (!await enterScene(nextVisual, key, commitPanel)) return;
+      pendingVisual = null;
+      dynamics = client;
+      client = null;
+      ui.configureSimulation(dynamics.configuration);
+      mountSimulation(dynamics, key);
+    } catch (error) {
+      preparing = false; failed = true; discardVisual();
+      if (generation === id) failScene(error);
+    } finally { client?.dispose(); }
+    return;
+  }
   if (!entry.automation && !scenarios.some((s) => s.id === name)) {
     worker?.postMessage({ type: 'stop', id });
     const item = entry;
@@ -631,6 +688,7 @@ function onWorkerError(event) {
   else failScene(error);
 };
 function failScene(error) {
+  disposeDynamics();
   roboSession?.reject(error);
   downloads.cancel();
   demoRequest?.abort();
@@ -821,6 +879,7 @@ function leaveWorkspace() {
   downloads.cancel();
   stage?.setTick(null);
   if (stage && visual) { captureScene(); fadeCanvas.style.opacity = '1'; }
+  disposeDynamics();
   revealAnimation?.cancel();
   demoPlayer?.dispose(); demoPlayer = null;
   roboSession?.dispose(); roboSession = null;
@@ -847,5 +906,5 @@ if (observer) {
   void openWorkspace(sceneEntry(params.get('scene'))?.id || scenarios[0].id, params.has('demo'));
 }
 window.addEventListener('pageshow', (event) => { if (event.persisted && ui.method === 'gesture') ui.setMethod('gesture'); });
-window.addEventListener('pagehide', (event) => { roboSession?.suspend(); gesture.stop(); if (!event.persisted) { layoutObserver.disconnect(); downloads.cancel(); ready = false; demoPlayer?.dispose(); demoRequest?.abort(); roboSession?.dispose(); videoSession?.dispose(); worker?.terminate(); notebookSession?.dispose(); notebookRuntime?.dispose(); xr.dispose(); phone.dispose(); visual?.dispose(); ui.wristCameras.dispose(); wristCameraView?.dispose(); stage?.captureCamera?.dispose(); stage?.dispose(); } });
-export const app = { get stage() { return stage; }, select, open: openWorkspace, leave: leaveWorkspace, pauseRendering() { stage?.setTick(null); }, navigation({ exploreURL, update }) { updateWorkspaceURL = update; ui.setExploreURL(exploreURL); }, command, ui, get xr() { return xr; }, startDemo, get ready() { return ready; }, get scene() { return current; }, get modelName() { return modelName; }, get targets() { return targets; }, get metadata() { return metadata; }, get visual() { return visual; }, moveTarget };
+window.addEventListener('pagehide', (event) => { roboSession?.suspend(); gesture.stop(); if (!event.persisted) { disposeDynamics(); layoutObserver.disconnect(); downloads.cancel(); ready = false; demoPlayer?.dispose(); demoRequest?.abort(); roboSession?.dispose(); videoSession?.dispose(); worker?.terminate(); notebookSession?.dispose(); notebookRuntime?.dispose(); xr.dispose(); phone.dispose(); visual?.dispose(); ui.wristCameras.dispose(); wristCameraView?.dispose(); stage?.captureCamera?.dispose(); stage?.dispose(); } });
+export const app = { get stage() { return stage; }, select, open: openWorkspace, leave: leaveWorkspace, pauseRendering() { stage?.setTick(null); }, navigation({ exploreURL, update }) { updateWorkspaceURL = update; ui.setExploreURL(exploreURL); }, command, ui, get xr() { return xr; }, startDemo, get ready() { return ready; }, get scene() { return current; }, get modelName() { return modelName; }, get targets() { return targets; }, get metadata() { return metadata; }, get visual() { return visual; }, get dynamics() { return dynamics; }, moveTarget };

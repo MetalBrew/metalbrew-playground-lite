@@ -674,6 +674,9 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate)
         mesh.geometry.computeVertexNormals();
       }
     }
+    updateInstances();
+  }
+  function updateInstances() {
     scene.updateMatrixWorld(true);
     inverse.copy(root.matrixWorld).invert();
     for (const { instances, meshes, hidden } of batches) {
@@ -727,7 +730,7 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate)
     invalidate?.();
   }
   progress('done');
-  return { scene, update, bodies, skins, setBodyVisibility, setEnvironmentGhosted, reset: () => update({ poses: initial }), dispose() {
+  return { scene, update, bodies, skins, syncTransforms: updateInstances, setBodyVisibility, setEnvironmentGhosted, reset: () => update({ poses: initial }), dispose() {
     setEnvironmentGhosted(false);
     for (const [material, { ghost }] of ghostMaterials) if (material === ghost) ghost.dispose();
     disposeScene(scene);

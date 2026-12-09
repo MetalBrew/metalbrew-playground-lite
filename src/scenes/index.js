@@ -48,6 +48,13 @@ export const catalog = [
       ['RTMPose-t', '2D 姿态 · 6020f8a6'],
       ['MotionAGFormer-S', '3D 姿态 · 81 帧版'],
     ] },
+    { id: 'D04_high_five', title: '双机器人交替击掌', summary: '两台机器人轮流用左、右掌相击，短暂顶住对方，再松开换手。', minViewAspect: 1.2, mobileMinViewAspect: 1.2, teleop: false, preview: 'D04_high_five', simulationDemo: true,
+      runtime: { label: '关节阻抗控制', physics: true },
+      features: [
+        { kind: 'simulation', label: 'MuJoCo 仿真', description: '在同一物理场景中逐步求解两台机器人的碰撞与接触力。', supported: true },
+        { kind: 'torque', label: '阻抗控制', description: '接触时，手臂在驱动力矩和接触力之间取得平衡，手指关节也会受力偏转。', supported: true },
+      ],
+    },
   ] },
   { letter: 'E', title: '运动性能分析', summary: '测量机器人的运动范围、响应与末端精度。', items: [
     { id: 'E01_vibration', title: '定频振动分析', summary: '施加固定频率的激励并观察机器人振动。', preview: 'shared_dual_arm', notebook: { ...dualArmEnvironment, packages: plotting } },

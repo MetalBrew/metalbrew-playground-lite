@@ -1,7 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { createStage, loadModel } from '../src/scene.js';
 import { Downloads, scenes } from '../src/runtime.js';
-import { catalog, galleryModel, sceneEntry } from '../src/scenes/index.js';
+import { catalog, galleryModel, loadScene, sceneEntry } from '../src/scenes/index.js';
 
 const galleryCameras = {
   worktable: { position: [1.96, 1.72, 0], target: [0.49, 1.01, 0], fov: 33 },
@@ -69,7 +69,8 @@ window.captureScene = async (name, theme, gallery = false) => {
   stage.camera.updateProjectionMatrix();
   stage.setCamera(galleryCamera?.position ? galleryCamera : scenes[name].camera);
   const id = ++generation;
-  const physical = name.startsWith('shared_') || sceneEntry(name)?.studio ? Promise.resolve(null) : new Promise((resolve, reject) => {
+  const entry = sceneEntry(name);
+  const physical = name.startsWith('shared_') || entry?.studio || entry?.simulationDemo ? Promise.resolve(null) : new Promise((resolve, reject) => {
     worker.onmessage = ({ data }) => {
       if (data.id !== id) return;
       if (data.type === 'loaded') resolve(data);
@@ -81,6 +82,12 @@ window.captureScene = async (name, theme, gallery = false) => {
   const [model, snapshot] = await Promise.all([loadModel(name, downloads), physical]);
   visual = model;
   if (snapshot) visual.update(snapshot);
+  if (entry?.simulationDemo) {
+    const { prepareDynamics } = await loadScene(name);
+    const simulation = await prepareDynamics(downloads, name, visual);
+    try { await simulation.seek(scenes[name].previewTime ?? 0); }
+    finally { simulation.dispose(); }
+  }
   const capture = () => {
     stage.renderer.shadowMap.needsUpdate = true;
     stage.renderFrame();
