@@ -2,7 +2,6 @@ import { Quaternion, Vector3 } from 'three';
 import { initMujoco, simulationConfiguration } from '../../engine.js';
 import { dynamicsResources } from '../../runtime.js';
 import { bindHandContacts } from './contact-hands.js';
-
 import { createSimulationPanel } from './panel.js';
 
 function bindJoints(visual, joints) {
@@ -111,11 +110,11 @@ function createDynamics(mj, model, metadata, visual) {
       period, hold, redraw: host.redraw,
       toggle: () => setPlaying(!playing),
       restart() { reset(); return setPlaying(true); },
-      toggleView() {
+      toggleView: host.config.detailCamera && (() => {
         close = !close;
         host.transitionCamera(close ? host.config.detailCamera : host.config.camera);
         return close;
-      },
+      }),
     });
     setPlaying(true);
   }
