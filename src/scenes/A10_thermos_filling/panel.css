@@ -1,0 +1,19 @@
+.thermos-status-header span, .thermos-status-footer span, .thermos-status dt { color: var(--muted); }
+.thermos-status-content {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: center;
+  gap: 12px;
+  background: var(--surface-inset);
+  padding: 6px 12px;
+  border-radius: 11px;
+  margin-block: 10px;
+}
+.thermos-status-content svg { width: 48px; height: 78px; color: var(--accent-ink); }
+.thermos-vessel { fill: var(--card); stroke: currentColor; stroke-width: 1.6px; }
+.thermos-vessel-marks { fill: none; stroke: currentColor; stroke-width: 1.2px; stroke-linecap: round; }
+.thermos-water { fill: color-mix(in srgb, var(--accent) 60%, transparent); transition: transform .22s ease-out; }
+.thermos-status dl { margin: 0; }
+.thermos-status dl div { display: flex; justify-content: space-between; gap: 8px; line-height: 1.9; }
+.thermos-status dd { margin: 0; font-weight: var(--weight-control); font-variant-numeric: tabular-nums; }
+.thermos-status-footer > span { display: flex; align-items: center; gap: 6px; }

@@ -1,0 +1,12 @@
+.step-indicator{width:17px;height:17px;flex:none;display:grid;place-items:center;opacity:0;transition:opacity .24s}
+.step-indicator>.icon{grid-area:1/1}
+.step-indicator>.icon:last-child{display:none}
+.active .step-indicator,.done .step-indicator{opacity:1}
+.active .step-indicator>.icon:first-child{animation:spin 1s linear infinite}
+.done .step-indicator{color:var(--success)}
+.done .step-indicator>.icon:first-child{display:none}
+.done .step-indicator>.icon:last-child{display:inline-flex}
+@media(prefers-reduced-motion:reduce){
+  .step-indicator{transition:none}
+  .active .step-indicator>.icon:first-child{animation:none}
+}
