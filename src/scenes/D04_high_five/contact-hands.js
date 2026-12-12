@@ -1,18 +1,19 @@
+import { msg } from '../../language.js';
 import { Matrix4, Vector3 } from 'three';
 
-const fingerNames = { thumb: '拇指', index: '食指', middle: '中指', ring: '无名指', pinky: '小指' };
-const palmNames = { wrist: '掌体', thenar_cover: '大鱼际', hypothenar_cover: '小鱼际', midpalm_cover: '掌心', adductor_pollicis_cover: '虎口' };
+const fingerNames = { thumb: msg.contact.thumb, index: msg.contact.index, middle: msg.contact.middle, ring: msg.contact.ring, pinky: msg.contact.little };
+const palmNames = { wrist: msg.contact.palm, thenar_cover: msg.contact.thenar, hypothenar_cover: msg.contact.hypothenar, midpalm_cover: msg.contact.center, adductor_pollicis_cover: msg.contact.web };
 
 function surfaceLabel(name) {
   if (palmNames[name]) return palmNames[name];
   const [first, second] = name.split('_');
-  if (first === 'palm') return fingerNames[second] + '掌垫';
+  if (first === 'palm') return fingerNames[second] + msg.contact.pad;
   const digit = fingerNames[first];
-  if (name.includes('_palm')) return digit + '指根';
-  if (name.includes('_tip')) return digit + '指尖';
-  if (name.includes('_distal')) return digit + '末节';
-  if (name.includes('_middle')) return digit + '中节';
-  if (name.includes('_proximal')) return digit + '近节';
+  if (name.includes('_palm')) return digit + msg.contact.knuckle;
+  if (name.includes('_tip')) return digit + msg.contact.tip;
+  if (name.includes('_distal')) return digit + msg.contact.distal;
+  if (name.includes('_middle')) return digit + msg.contact.intermediate;
+  if (name.includes('_proximal')) return digit + msg.contact.proximal;
   return name;
 }
 
@@ -86,7 +87,7 @@ export function bindHandContacts(mj, model, { geomOwner, geomPart }) {
       byGeom.set(geom, { side, surface, label: surfaceLabel(surface.slice(prefix.length)), polygon: pieces.length });
       pieces.push({ geom, vertices, projected: Array.from({ length: count }, () => [0, 0]) });
     }
-    if (wrist < 0 || !pieces.length) throw new Error(`模型缺少 ${prefix} 手部碰撞几何`);
+    if (wrist < 0 || !pieces.length) throw new Error(msg.contact.missing(prefix));
     return { side, wrist, pieces, first: pieces[0].geom, end: pieces.at(-1).geom + 1 };
   });
 

@@ -1,4 +1,5 @@
 import { manifest } from '../runtime.js';
+import { locale } from '../language.js';
 import { notebookResources } from '../notebook/environment.js';
 
 export async function loadPython(environment, downloads, progress) {
@@ -21,6 +22,7 @@ export async function loadPython(environment, downloads, progress) {
       return key && downloads.files.get(key)?.bytes ? Promise.resolve(new Response(downloads.bytes(key), { headers: { 'Content-Type': key.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } })) : fetchOriginal(input, options);
     };
     const py = await loadPyodide({ indexURL, createPyodideModule, stdLibURL: stdlib, lockFileContents: downloads.json(loader.replace('pyodide.mjs', 'pyodide-lock.json')), packageBaseUrl: indexURL });
+    py.runPython(`__import__('os').environ['PLAYGROUND_LANGUAGE'] = '${locale}'`);
     progress('python', 'done');
     for (const name of environment.packages) {
       await packages[name];

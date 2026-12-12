@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from metalbrew_sdk._browser import BrowserBackend
+from metalbrew_sdk._messages import messages
 
 from ._session import Session
 from .camera import CameraFrame
@@ -69,14 +70,14 @@ class Simulation(Session):
 
     async def step(self, q=None):
         if self._moving:
-            raise RuntimeError("场景正在执行移动")
+            raise RuntimeError(messages["moving"])
         await self._step(q)
 
     async def _step(self, q):
         if not self._in_session or not self.running:
-            raise RuntimeError("需要有效的位置控制会话")
+            raise RuntimeError(messages["session"])
         if self._stepping:
-            raise RuntimeError("仿真已有控制循环")
+            raise RuntimeError(messages["loop"])
         self._stepping = True
         try:
             if q is not None:
@@ -89,11 +90,11 @@ class Simulation(Session):
         self, site, target, *, duration=1.5, tolerance=0.003, precision=False
     ):
         if not math.isfinite(duration) or duration <= 0:
-            raise ValueError("运动时长必须为有限正数")
+            raise ValueError(messages["duration"])
         if not math.isfinite(tolerance) or tolerance <= 0:
-            raise ValueError("位置容差必须为有限正数")
+            raise ValueError(messages["tolerance"])
         if self._moving or self._stepping:
-            raise RuntimeError("仿真已有控制循环")
+            raise RuntimeError(messages["loop"])
         if self._in_session:
             await self._move(site, target, duration, tolerance, precision)
         else:
@@ -105,9 +106,9 @@ class Simulation(Session):
         initial = actual = self.model.site_pose(site, state.qpos)
         goal = target if isinstance(target, Pose) else Pose(target, initial.rotation)
         if goal.position.shape != (3,) or not np.isfinite(goal.position).all():
-            raise ValueError("运动目标须包含三个有限的世界坐标")
+            raise ValueError(messages["target"])
         if not np.isfinite(goal.rotation).all():
-            raise ValueError("目标朝向必须为有限旋转矩阵")
+            raise ValueError(messages["orientation"])
         angle = rotation_error(initial.rotation, goal.rotation)
         self._moving = True
         try:
@@ -123,7 +124,7 @@ class Simulation(Session):
                     ):
                         return
                     if elapsed > duration + 8:
-                        raise RuntimeError("目标未能在时限内到达，请检查工作空间和碰撞")
+                        raise RuntimeError(messages["timeout"])
                 u = min(elapsed / duration, 1)
                 blend = u * u * (3 - 2 * u)
                 desired = Pose(

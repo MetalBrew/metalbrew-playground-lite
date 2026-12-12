@@ -3,7 +3,15 @@ from typing import NamedTuple
 import numpy as np
 from numpy.typing import NDArray
 
-from .layout import HANDLE_TOP, MARKER_LIFT, PIECES, SLOT_FLOOR, SLOT_XY, TABLE_Z
+from .layout import (
+    HANDLE_TOP,
+    LABELS,
+    MARKER_LIFT,
+    PIECES,
+    SLOT_FLOOR,
+    SLOT_XY,
+    TABLE_Z,
+)
 from .vision import board, rotation2
 
 PIECE_RADIUS = np.array([0.052, 0.063, 0.060, 0.081, 0.076])
@@ -22,7 +30,7 @@ PARKING = np.array(
 )
 WRIST_TO_JAWS = 0.14625
 JAW_OFFSET = 0.023
-PATH_PHASES = ("下探", "抬起", "搬运", "放下", "撤离")
+PATH_PHASES = LABELS["phases"]
 
 
 def joints_settled(previous, current):
@@ -58,7 +66,7 @@ def free_spots(tags, i):
             )
     available = PARKING[clear]
     if len(available) == 0:
-        raise RuntimeError("相机视野内没有足够大的空位")
+        raise RuntimeError(LABELS["no_space"])
     source = tags[i].position[:2]
     distance = np.linalg.norm(available - source, axis=1)
     crosses_center = available[:, 1] * source[1] < 0
@@ -208,12 +216,11 @@ def at_destination(i, measured, target, yaw, to_tray):
 
 
 def plan_summary(plan, paths):
-    arm = "左臂" if plan.side == "left" else "右臂"
+    arm = LABELS[plan.side]
     pick = ", ".join(f"{value:.3f}" for value in plan.pick)
     place = ", ".join(f"{value:.3f}" for value in plan.place)
-    counts = "，".join(
-        f"{phase} {len(segment)} 个" for phase, segment in zip(PATH_PHASES, paths)
+    counts = LABELS["separator"].join(
+        LABELS["count"].format(phase, len(segment))
+        for phase, segment in zip(PATH_PHASES, paths)
     )
-    return (
-        f"执行机械臂：{arm}\n抓取点：[{pick}] m\n放置点：[{place}] m\n路点数：{counts}"
-    )
+    return LABELS["plan"].format(arm, pick, place, counts)

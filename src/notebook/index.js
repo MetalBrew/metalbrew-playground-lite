@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import { Compartment } from '@codemirror/state';
 import { createRobotPanel } from '../sim2real/panel.js';
 import './style.css';
@@ -93,7 +94,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     clearOutputs();
     loaded = false;
     if (busy) setBusy(false);
-    setStatus('正在切换运行环境…');
+    setStatus(msg.notebook.switching);
     updateEnvironment();
     const message = { info: null, route: workerRoute };
     if (next === 'real') {
@@ -112,7 +113,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
       backend = 'sim'; switching = null;
       updateEnvironment();
       runtime.restart();
-      setStatus('正在重新启动 Python · 已保留代码');
+      setStatus(msg.notebook.restarting);
     }, 1500);
   }
   function syncRemote(value) {
@@ -168,7 +169,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     elements.detail.querySelectorAll('[data-nb="run-all"],[data-nb="run-cell"]').forEach((el) => { el.disabled = value || !loaded; });
     elements.detail.querySelectorAll('.cell-output').forEach((el) => { el.inert = value; });
     elements.detail.querySelector('[data-nb="reset"]').disabled = value;
-    setStatus(value ? '正在运行 Python' : '');
+    setStatus(value ? msg.notebook.runningPython : '');
   }
   function setCellState(id, state) {
     const row = elements?.detail.querySelector(`[data-cell="${id}"]`);
@@ -181,13 +182,13 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     const running = state === 'running';
     if (running) row.querySelector('.cell-parameter-notice').inert = true;
     control.dataset.nb = running ? 'stop' : 'run-cell';
-    control.innerHTML = `${glyph(running ? Square : Play, running ? 14 : 19)}<span>${running ? '停止运行' : '运行单元格'}</span>`;
-    control.setAttribute('aria-label', running ? '停止运行此单元格' : '运行单元格');
-    control.title = running ? '停止运行此单元格' : '运行单元格';
+    control.innerHTML = `${glyph(running ? Square : Play, running ? 14 : 19)}<span>${running ? msg.notebook.stopExecution : msg.notebook.runCell}</span>`;
+    control.setAttribute('aria-label', running ? msg.notebook.stopCell : msg.notebook.runCell);
+    control.title = running ? msg.notebook.stopCell : msg.notebook.runCell;
     control.disabled = !running && busy;
     const display = () => {
       row.dataset.state = state;
-      row.querySelector('.cell-state').textContent = ({ running: '运行中', done: '已完成', stopped: '已停止', error: '错误' })[state];
+      row.querySelector('.cell-state').textContent = ({ running: msg.notebook.running, done: msg.common.done, stopped: msg.common.stopped, error: msg.notebook.error })[state];
     };
     const remaining = previous?.state === 'running' ? 450 - (performance.now() - previous.started) : 0;
     if (!running && remaining > 0) status.timer = setTimeout(display, remaining);
@@ -242,7 +243,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
       } else if (data.type === 'kernel' || data.type === 'comm-done') {
         queueOutput(data);
       } else if (data.type === 'scene-reset') {
-        clearTimeout(stopTimer); targetMatrix = null; updateInputs(); setStatus('场景已重置');
+        clearTimeout(stopTimer); targetMatrix = null; updateInputs(); setStatus(msg.notebook.reset);
       } else if (data.type === 'reset') {
         resetPending = false; setBusy(false); runStartupCells();
       } else if (data.type === 'output') {
@@ -255,16 +256,16 @@ export function createNotebook({ page, stage, generation, resource, progress, on
           if (data.stopped) follow?.cancel(); else follow?.finish();
           if (switching) return;
           setBusy(false); finishCells(data.stopped ? 'stopped' : data.success ? 'done' : 'error');
-          setStatus(data.stopped ? '已停止 · 可修改代码后再次运行' : data.success ? '运行完成' : '运行出错 · 请查看单元格输出');
+          setStatus(data.stopped ? msg.notebook.edited : data.success ? msg.notebook.finished : msg.notebook.failed);
           forceInput?.cancel();
         });
       } else if (data.type === 'error') {
         follow?.finish();
         clearTimeout(stopTimer); setBusy(false); finishCells('error');
-        if (!loaded) { readyReject(new Error(data.message)); if (elements) setStatus('启动失败 · 点击从头运行重试'); }
-        else { setStatus('运行时错误'); onError(data.message); }
+        if (!loaded) { readyReject(new Error(data.message)); if (elements) setStatus(msg.notebook.startupFailed); }
+        else { setStatus(msg.notebook.runtimeError); onError(data.message); }
       }
-    }, error(event) { follow?.finish(); const error = new Error(event.message || 'Python 运行时启动失败'); if (!loaded) readyReject(error); setBusy(false); finishCells('error'); onError(error.message); } }, page.pythonModules || {});
+    }, error(event) { follow?.finish(); const error = new Error(event.message || msg.notebook.pythonFailed); if (!loaded) readyReject(error); setBusy(false); finishCells('error'); onError(error.message); } }, page.pythonModules || {});
   }
   const findOutput = (id) => elements?.detail.querySelector(`[data-cell="${id}"] .cell-result`);
   function clearCell(c) {
@@ -364,17 +365,17 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     if (!busy) return;
     if (release) releaseRemote();
     runtime.stop();
-    setStatus('正在停止…');
+    setStatus(msg.common.stopping);
     forceInput?.cancel();
     clearTimeout(stopTimer);
     stopTimer = setTimeout(() => {
       setBusy(false); finishCells('stopped'); resetWidgets(); loaded = false; setBusy(false); runtime.restart();
-      setStatus('正在重新启动 Python · 已保留代码');
+      setStatus(msg.notebook.restarting);
     }, 800);
   }
   function run(cells, { batch = false, restart = false } = {}) {
     if (!cells.length || switching) return;
-    if (!loaded) { setStatus('正在准备 Python 运行时…'); return; }
+    if (!loaded) { setStatus(msg.notebook.preparing); return; }
     if (busy) return;
     follow?.cancel();
     if (restart) { clearOutputs(); resetWidgets(); }
@@ -392,16 +393,16 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     const category = catalog[sceneCategory(info.id)];
     const entry = sceneEntry(info.id);
     interaction.innerHTML = `<div class="breadcrumb">${escape(category.title)} <span>›</span> ${sceneNumber(entry)} ${escape(info.title)}</div>${sceneIntroduction(renderMarkdown(page.intro), 'notebook-introduction')}${featureTags(entry)}<div class="notebook-inputs">${(hasSceneInputs ? [
-      ...(latestMeta.mode === 'dynamics' ? [['external_force', '外力拖拽', '直接拖动右臂施加外力，松开即撤去。']] : []),
-      ['tcp_target', '3D 手柄', '设置目标位姿，由 Python 读取并执行。'],
-    ] : []).map(([key, title, description]) => `<div class="notebook-input-group"><label class="notebook-input"><span><strong>${title}</strong><small>${description}</small></span><input type="checkbox" role="switch" data-input="${key}" ${inputEnabled[key] ? 'checked' : ''} aria-label="${title}"></label>${key === 'external_force' ? `<label class="notebook-force" ${inputEnabled.external_force ? '' : 'hidden'}><span>拖拽力度 <output>${forceStrength.toFixed(2)}×</output></span><input type="range" class="range-detents" data-force min="${forceConfig.min}" max="${forceConfig.max}" step="0.01" value="${forceStrength}" aria-label="拖拽力度" title="默认 ${forceConfig.default.toFixed(2)}×" style="--range-default:calc(9px + (100% - 18px) * ${(forceConfig.default - forceConfig.min) / (forceConfig.max - forceConfig.min)})"></label>` : ''}</div>`).join('')}</div>${stage ? `<div class="notebook-scene-reset"><div>${resetSceneButton()}</div></div>` : ''}`;
-    const modeToggle = sim2real ? '<div class="notebook-environment" role="group" aria-label="Notebook 运行环境"><button type="button" data-nb="sim" aria-pressed="true">SIM</button><button type="button" data-nb="real" aria-pressed="false" disabled>REAL</button></div>' : '';
-    const realNotice = sim2real ? `<div class="notebook-real-notice" inert><div><div><span class="icon">${glyph(Info, 17)}</span><span>Notebook 将在 <strong data-real-id></strong> 上运行，请确认操作环境。</span><button type="button" data-nb="dismiss-real">OK</button></div></div></div>` : '';
+      ...(latestMeta.mode === 'dynamics' ? [['external_force', msg.notebook.dragForce, msg.notebook.dragHint]] : []),
+      ['tcp_target', msg.notebook.handles, msg.notebook.targetHint],
+    ] : []).map(([key, title, description]) => `<div class="notebook-input-group"><label class="notebook-input"><span><strong>${title}</strong><small>${description}</small></span><input type="checkbox" role="switch" data-input="${key}" ${inputEnabled[key] ? 'checked' : ''} aria-label="${title}"></label>${key === 'external_force' ? `<label class="notebook-force" ${inputEnabled.external_force ? '' : 'hidden'}><span>${msg.notebook.strength} <output>${forceStrength.toFixed(2)}×</output></span><input type="range" class="range-detents" data-force min="${forceConfig.min}" max="${forceConfig.max}" step="0.01" value="${forceStrength}" aria-label="${msg.notebook.strength}" title="${msg.notebook.defaultScale(forceConfig.default.toFixed(2))}" style="--range-default:calc(9px + (100% - 18px) * ${(forceConfig.default - forceConfig.min) / (forceConfig.max - forceConfig.min)})"></label>` : ''}</div>`).join('')}</div>${stage ? `<div class="notebook-scene-reset"><div>${resetSceneButton()}</div></div>` : ''}`;
+    const modeToggle = sim2real ? `<div class="notebook-environment" role="group" aria-label="${msg.notebook.runtime}"><button type="button" data-nb="sim" aria-pressed="true">SIM</button><button type="button" data-nb="real" aria-pressed="false" disabled>REAL</button></div>` : '';
+    const realNotice = sim2real ? `<div class="notebook-real-notice" inert><div><div><span class="icon">${glyph(Info, 17)}</span><span>${msg.notebook.confirmPrefix} <strong data-real-id></strong> ${msg.notebook.confirmSuffix}</span><button type="button" data-nb="dismiss-real">OK</button></div></div></div>` : '';
     const parameterNotice = `<div class="cell-parameter-notice" inert><div><div class="cell-parameter-notice-body">
-      <span class="icon" aria-hidden="true">${glyph(Info, 17)}</span><span role="status">变量已经修改。</span>
-      <button type="button" data-nb="run-cell">重新运行</button>
+      <span class="icon" aria-hidden="true">${glyph(Info, 17)}</span><span role="status">${msg.notebook.changed}</span>
+      <button type="button" data-nb="run-cell">${msg.notebook.rerun}</button>
     </div></div></div>`;
-    detail.innerHTML = `<header class="notebook-toolbar"><div class="notebook-window-actions"><div class="notebook-execution">${button('run-all', '从头运行', Play, 'notebook-traffic green')}<div class="notebook-running" aria-hidden="true" inert><span class="notebook-running-label">正在运行 Python</span><button type="button" data-nb="stop" class="danger-action" aria-label="停止运行">${Square({ theme: 'filled', size: 14, fill: 'currentColor' })}<span>停止</span></button></div></div>${button('download', '下载笔记本', Download, 'notebook-traffic yellow')}${button('reset', '重置笔记本', Refresh, 'notebook-traffic red')}</div><strong>Notebook</strong>${modeToggle}</header>${realNotice}<div class="notebook-status" role="status"></div><div class="notebook-document">${notebook.cells.map((c) => c.cell_type === 'markdown' ? `<article class="notebook-markdown">${renderMarkdown(sourceText(c.source))}</article>` : `<section class="notebook-cell" data-cell="${c.id}"><header><span class="cell-heading">${codeFoldButton(false, 'data-nb="toggle-cell"', `source-${c.id}`)}<strong>Python</strong><span class="cell-label" hidden></span> <small class="cell-state"></small></span><div>${button('run-cell', '运行单元格', Play, 'cell-action')}${button('copy-cell', '复制代码', Copy, 'cell-action')}</div></header><div class="cell-source" id="source-${c.id}"><div class="cell-editor"></div>${codeFoldButton(true, 'data-nb="toggle-cell"', `source-${c.id}`)}</div><div class="cell-output" aria-label="单元格输出">${parameterNotice}<div class="notebook-form" hidden></div><div class="cell-result" hidden></div></div></section>`).join('')}</div>`;
+    detail.innerHTML = `<header class="notebook-toolbar"><div class="notebook-window-actions"><div class="notebook-execution">${button('run-all', msg.notebook.runAll, Play, 'notebook-traffic green')}<div class="notebook-running" aria-hidden="true" inert><span class="notebook-running-label">${msg.notebook.runningPython}</span><button type="button" data-nb="stop" class="danger-action" aria-label="${msg.notebook.stopExecution}">${Square({ theme: 'filled', size: 14, fill: 'currentColor' })}<span>${msg.notebook.stop}</span></button></div></div>${button('download', msg.notebook.download, Download, 'notebook-traffic yellow')}${button('reset', msg.notebook.restore, Refresh, 'notebook-traffic red')}</div><strong>Notebook</strong>${modeToggle}</header>${realNotice}<div class="notebook-status" role="status"></div><div class="notebook-document">${notebook.cells.map((c) => c.cell_type === 'markdown' ? `<article class="notebook-markdown">${renderMarkdown(sourceText(c.source))}</article>` : `<section class="notebook-cell" data-cell="${c.id}"><header><span class="cell-heading">${codeFoldButton(false, 'data-nb="toggle-cell"', `source-${c.id}`)}<strong>Python</strong><span class="cell-label" hidden></span> <small class="cell-state"></small></span><div>${button('run-cell', msg.notebook.runCell, Play, 'cell-action')}${button('copy-cell', msg.notebook.copy, Copy, 'cell-action')}</div></header><div class="cell-source" id="source-${c.id}"><div class="cell-editor"></div>${codeFoldButton(true, 'data-nb="toggle-cell"', `source-${c.id}`)}</div><div class="cell-output" aria-label="${msg.notebook.output}">${parameterNotice}<div class="notebook-form" hidden></div><div class="cell-result" hidden></div></div></section>`).join('')}</div>`;
     for (const c of notebook.cells) {
       if (c.cell_type !== 'code') continue;
       const row = detail.querySelector(`[data-cell="${c.id}"]`);
@@ -416,7 +417,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
         renderSourceForm(form, editor, directives, renderMarkdown, markParamsModified);
       };
       const editor = createPythonEditor({
-        parent: row.querySelector('.cell-editor'), source: sourceText(c.source), label: `${info.title} Python 代码`,
+        parent: row.querySelector('.cell-editor'), source: sourceText(c.source), label: msg.notebook.code(info.title),
         extensions: [notebookCompletion, environmentStyle.of(notebookBackend.of(backend)), environmentHighlight()],
         change(value) { c.source = value; updateForm(); },
         measure() { if (!disposed) updateFold(c.id); },
@@ -443,7 +444,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
         updateFold(id);
       } else if (action === 'copy-cell') {
         const text = editors.get(id).state.doc.toString();
-        try { await copyText(text); ui.toast('已复制代码'); } catch { ui.toast('复制失败，请选中代码复制'); }
+        try { await copyText(text); ui.toast(msg.notebook.copied); } catch { ui.toast(msg.notebook.copyFailed); }
       } else if (action === 'download') {
         const exported = structuredClone(notebook);
         exported.metadata.kernelspec ??= { display_name: 'Python 3', language: 'python', name: 'python3' };
@@ -465,7 +466,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
         for (const c of notebook.cells) if (c.cell_type === 'code') { const saved = original.cells.find((x) => x.id === c.id); c.source = structuredClone(saved.source); c.metadata = structuredClone(saved.metadata || {}); }
         clearOutputs(); resetWidgets(); resetPending = true; setBusy(true); send('reset'); targetMatrix = null;
         for (const c of notebook.cells) if (c.cell_type === 'code') { const editor = editors.get(c.id); editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: sourceText(c.source) } }); updateFold(c.id); }
-        ui.toast('已恢复整个笔记本');
+        ui.toast(msg.notebook.restored);
       }
     };
     imagePreview = createImagePreview(detail, () => follow.cancel());
@@ -474,7 +475,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
       let value = Number(target.value);
       if (Math.abs(value - forceConfig.default) < 0.035) value = forceConfig.default;
       forceStrength = value; target.value = value;
-      target.setAttribute('aria-valuetext', `${value.toFixed(2)} 倍`);
+      target.setAttribute('aria-valuetext', msg.notebook.scale(value.toFixed(2)));
       interaction.querySelector('.notebook-force output').textContent = `${value.toFixed(2)}×`;
       if (forceInput) forceInput.strength = value;
     };
@@ -520,7 +521,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
   startRuntime();
   return { ready: Promise.all([ready, inputsReady]).then(([value, module]) => { latestMeta = value.meta; inputsModule = module; return value; }), mount, resetScene() { if (backend === 'real' || switching) return; stop(); targetMatrix = null; send('reset-scene'); }, enableInputs() { updateInputs(); send('activate'); runStartupCells(); }, attach(model) { visual = model; visual.update(latestFrame); visual.setEnvironmentGhosted(backend === 'real'); }, dispose({ preserveUI = false } = {}) {
     follow?.dispose(); foldObserver.disconnect();
-    disposed = true; remotePort?.close(); remotePort = null; clearTimeout(switchTimer); document.removeEventListener('visibilitychange', visibility); robotPanel?.dispose(); readyReject(new DOMException('场景已切换', 'AbortError')); clearTimeout(stopTimer); runtime.disconnect(generation);
+    disposed = true; remotePort?.close(); remotePort = null; clearTimeout(switchTimer); document.removeEventListener('visibilitychange', visibility); robotPanel?.dispose(); readyReject(new DOMException(msg.loading.changed, 'AbortError')); clearTimeout(stopTimer); runtime.disconnect(generation);
     for (const status of cellStates.values()) clearTimeout(status.timer);
     cellStates.clear();
     resetWidgets();

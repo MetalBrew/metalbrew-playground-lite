@@ -1,7 +1,8 @@
+import { msg } from './language.js';
 import { demoFor } from './demos.js';
 import { sceneEntry, scenarios } from './scenes/index.js';
 
-const wordmarkSpace = 454;
+const wordmarkSpace = 532;
 const narrowWorkspace = Object.fromEntries(Object.entries({ standard: 332, video: 400, demo: 420, notebook: 520 })
   .map(([name, width]) => [name, matchMedia(`(max-width: ${wordmarkSpace + width}px)`)]));
 const touchOnly = '(pointer: coarse) and (hover: none) and (not (any-pointer: fine))';
@@ -34,7 +35,9 @@ export const mobileDevice = Boolean(navigator.userAgentData?.mobile || /Android|
 export const isTeleopScene = (entry) => scenarios.includes(entry) && entry.teleop !== false;
 export function canOpenOnDevice(name) {
   const entry = sceneEntry(name);
-  return !!entry && (!mobileDevice || (!entry.sim2real && (!isTeleopScene(entry) || !!demoFor(name))));
+  if (!entry || !mobileDevice) return !!entry;
+  if (entry.sim2real) return !!(entry.studio || entry.videoImitation);
+  return !isTeleopScene(entry) || !!demoFor(name);
 }
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -127,7 +130,7 @@ export function createMobileSheet(root, sidebar) {
   function updateState(state, atRest) {
     const collapsed = state === 'collapsed';
     root.dataset.sheet = state;
-    grip.setAttribute('aria-label', collapsed ? '展开详情栏' : state === 'expanded' || !('expanded' in positions) ? '收起详情栏' : '展开详情栏');
+    grip.setAttribute('aria-label', collapsed ? msg.mobile.expand : state === 'expanded' || !('expanded' in positions) ? msg.mobile.collapse : msg.mobile.expand);
     grip.setAttribute('aria-expanded', String(!collapsed));
     if (atRest && collapsed && panel.contains(document.activeElement)) grip.focus({ preventScroll: true });
     const hidden = atRest && collapsed;

@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import { bindHandOverlay } from './hand-overlay.js';
 
 const fillBleed = 36;
@@ -119,7 +120,7 @@ export function bindCameraMedia(media) {
       if (!fillContext) return;
       try { mirrorFill(fillContext, source, picture, width, height); }
       catch (error) {
-        if (error.name !== 'InvalidStateError') console.warn('无法绘制相机镜像填充', error);
+        if (error.name !== 'InvalidStateError') console.warn(msg.camera.mirrorFailed, error);
         return;
       }
       if (fill.hidden) fill.hidden = false;

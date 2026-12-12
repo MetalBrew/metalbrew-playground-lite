@@ -1,3 +1,7 @@
+import { locale, msg } from '../../language.js';
+import zhIntro from './zh/intro.md?raw';
+import enIntro from './en/intro.md?raw';
+import { advancePoseTransition, createPoseTransition } from '../../pose-transition.js';
 import { createMotionStream } from '../../sim2real/motion.js';
 import './style.css';
 import Plus from '@icon-park/svg/es/icons/Plus';
@@ -15,57 +19,58 @@ import { stepIndicator, updateLoadingStep } from '../../loading-step.js';
 import { drawSkeleton, skeletonColors } from '../../skeleton-overlay.js';
 import { fingertips, handEdges, sampleHand } from './hand-skeleton.js';
 import { decodeTrack } from './track.js';
+import { createTrackSampler } from './trajectory.js';
 import { projectSkeleton, skeletonWidth } from './skeleton.js';
-import intro from './intro.md?raw';
 
+export const intro = { zh: zhIntro, en: enIntro }[locale];
 const scene = 'D03_video_imitation';
 const directory = `scenes/${scene}/`;
 const asset = (name) => manifest[directory + name].url;
 const films = [
-  { id: 'rink', title: 'The Rink', year: '1916', credit: '查理·卓别林', duration: 37.996, aspect: 4 / 3, hasAudio: false,
-    description: '白天当侍者，得空就去溜冰。卓别林在这部默片里又做回了那个一本正经的闯祸高手，连招待客人也能变成一出喜剧。' },
+  { id: 'rink', title: 'The Rink', year: '1916', credit: msg.video.chaplin, duration: 37.996, aspect: 4 / 3, hasAudio: false,
+    description: msg.video.rinkDescription },
   { id: 'speech', title: 'The Speech: Function of Gestures', year: '1950', credit: 'Centron Corporation', duration: 22, aspect: 4 / 3, hasAudio: true,
-    description: '这是一堂 1950 年的演讲课。讲台上的示范一本正经，背后却是个今天也熟悉的难题：怎样说话，才能让台下的人听得进去？' },
-  { id: 's22', title: '动机之谜', credit: 'Dan Pink · TED', duration: 13, aspect: 16 / 9, hasAudio: false,
-    description: '奖金越高，事情就做得越好吗？丹·平克在 TED 台上带着一点调侃，聊起这个经理人很容易想当然的问题。' },
-  { id: 's12', title: '如何让别人愿意听你说话', credit: 'Julian Treasure · TED', duration: 10, aspect: 16 / 9, hasAudio: false,
-    description: '明明在说话，却感觉没人听过吗？声音顾问朱利安·特雷热把 TED 舞台变成了一堂轻松的声音课，聊聊开口时有哪些东西可以由自己掌握。' },
-  { id: 's34', title: '下一次疫情', year: '2015', credit: '比尔·盖茨 · TED', duration: 10, aspect: 16 / 9, hasAudio: false,
-    description: '2015 年，西非刚经历埃博拉疫情。比尔·盖茨语气平静地追问：如果下一次疫情来得更快、传得更远，我们现在该准备什么？' },
-  { id: 'm30', title: '欢乐音乐妙无穷', year: '1962', credit: 'The Music Man', duration: 12, aspect: 16 / 9, hasAudio: false,
-    description: '镇上添了张台球桌，哈罗德·希尔却唱得仿佛天要塌了。他巴不得家长们越听越慌，这样就好推销自己的少年乐队计划。' },
-  { id: 'm31', title: '暴风雨', year: '1943', credit: 'Stormy Weather · Cab Calloway', duration: 10, aspect: 16 / 9, hasAudio: false,
-    description: '在《暴风雨》的《Jumpin’ Jive》一场里，卡布·卡洛威和他的乐队先把场子炒热。尼古拉斯兄弟那段后来成为经典的踢踏舞，就在同一场演出里。' },
+    description: msg.video.speechDescription },
+  { id: 's22', title: msg.video.motivation, credit: 'Dan Pink · TED', duration: 13, aspect: 16 / 9, hasAudio: false,
+    description: msg.video.motivationDescription },
+  { id: 's12', title: msg.video.listening, credit: 'Julian Treasure · TED', duration: 10, aspect: 16 / 9, hasAudio: false,
+    description: msg.video.listeningDescription },
+  { id: 's34', title: msg.video.outbreak, year: '2015', credit: msg.video.gates, duration: 10, aspect: 16 / 9, hasAudio: false,
+    description: msg.video.outbreakDescription },
+  { id: 'm30', title: msg.video.musicMan, year: '1962', credit: 'The Music Man', duration: 12, aspect: 16 / 9, hasAudio: false,
+    description: msg.video.musicDescription },
+  { id: 'm31', title: msg.video.stormyWeather, year: '1943', credit: 'Stormy Weather · Cab Calloway', duration: 10, aspect: 16 / 9, hasAudio: false,
+    description: msg.video.stormDescription },
 ].map((film) => ({ ...film, url: asset(film.id + '.webm'), poster: asset(film.id + '.webp') }));
 const steps = [
-  { stage: 'video', label: '准备视频', weight: 5 },
-  { stage: 'models', label: '载入模型', weight: 15 },
-  { stage: 'image', label: '人物检测', weight: 0, compute: true },
-  { stage: 'image', label: '身体与手部识别', weight: 55, compute: true },
-  { stage: 'lift', label: '3D 姿态估计', weight: 20, compute: true },
-  { stage: 'robot', label: '生成机器人动作', weight: 5 },
+  { stage: 'video', label: msg.video.preparing, weight: 5 },
+  { stage: 'models', label: msg.video.models, weight: 15 },
+  { stage: 'image', label: msg.video.detecting, weight: 0, compute: true },
+  { stage: 'image', label: msg.video.tracking, weight: 55, compute: true },
+  { stage: 'lift', label: msg.video.estimating, weight: 20, compute: true },
+  { stage: 'robot', label: msg.video.generating, weight: 5 },
 ];
-const playbackSteps = ['读取动作轨迹', '缓冲视频'];
+const playbackSteps = [msg.video.trajectory, msg.video.buffering];
 const chains = [[0, 1, 2, 3], [1, 4, 5, 6], [1, 7, 8, 9]];
-const volumeToggleMarkup = '<button type="button" class="video-imitation-volume-toggle" aria-label="音量" title="音量" aria-expanded="false" aria-controls="video-imitation-volume" hidden></button>';
-const volumeControls = `<div class="video-imitation-volume" id="video-imitation-volume" role="group" aria-label="视频音量控件" inert>
+const volumeToggleMarkup = `<button type="button" class="video-imitation-volume-toggle" aria-label="${msg.video.volume}" title="${msg.video.volume}" aria-expanded="false" aria-controls="video-imitation-volume" hidden></button>`;
+const volumeControls = `<div class="video-imitation-volume" id="video-imitation-volume" role="group" aria-label="${msg.video.controls}" inert>
   <button type="button" class="video-imitation-mute"></button>
-  <input type="range" min="0" max="100" step="1" aria-label="视频音量">
+  <input type="range" min="0" max="100" step="1" aria-label="${msg.video.videoVolume}">
 </div>`;
 
 const entryMarkup = `<div class="video-imitation-entry" data-state="add">
-  <button type="button" class="video-imitation-add" aria-label="添加视频" aria-expanded="false" aria-controls="video-imitation-choices">${glyph(Plus, 48)}</button>
+  <button type="button" class="video-imitation-add" aria-label="${msg.video.add}" aria-expanded="false" aria-controls="video-imitation-choices">${glyph(Plus, 48)}</button>
   <div class="video-imitation-choices" id="video-imitation-choices" inert>
-    <button type="button">${glyph(Camera, 43)}<span>录制视频</span></button>
-    <button type="button">${glyph(Download, 43)}<span>导入视频</span></button>
+    <button type="button">${glyph(Camera, 43)}<span>${msg.recording.record}</span></button>
+    <button type="button">${glyph(Download, 43)}<span>${msg.video.import}</span></button>
   </div>
   <input type="file" accept="video/*,.mp4,.mov,.m4v,.webm,.ogv,.mkv" hidden>
   <section class="video-imitation-upload" inert>
     <svg class="video-imitation-upload-ring" aria-hidden="true"><rect></rect><rect pathLength="100"></rect></svg>
-    <header><span class="video-imitation-percent" role="progressbar" aria-label="视频处理进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></span><div class="video-imitation-file-name"><strong></strong><span></span></div></header>
+    <header><span class="video-imitation-percent" role="progressbar" aria-label="${msg.video.progress}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></span><div class="video-imitation-file-name"><strong></strong><span></span></div></header>
     <div class="loading-steps video-imitation-progress"><ol>${steps.map(({ label, compute }) => `<li>${stepIndicator()}<span>${label}</span>${compute ? '<small></small>' : ''}</li>`).join('')}</ol></div>
     <p class="video-imitation-error" role="status" hidden></p>
-    <button type="button" class="video-imitation-cancel">${icon('close', 18)}<span>取消</span></button>
+    <button type="button" class="video-imitation-cancel">${icon('close', 18)}<span>${msg.video.cancel}</span></button>
   </section>
 </div>`;
 
@@ -115,7 +120,7 @@ function videoCard(film, play, remove) {
   const card = document.createElement('article'); card.className = 'video-imitation-clip';
   const button = document.createElement('button');
   button.className = 'video-imitation-thumbnail'; button.type = 'button';
-  button.setAttribute('aria-label', `播放 ${film.title}`);
+  button.setAttribute('aria-label', msg.video.play(film.title));
   button.innerHTML = `<span class="video-imitation-play">${glyph(Play, 26)}</span><small></small><time>${playbackTime(Math.round(film.duration))}</time>`;
   button.querySelector('small').textContent = film.title;
   if (film.poster) {
@@ -128,7 +133,7 @@ function videoCard(film, play, remove) {
   if (remove) {
     const discard = document.createElement('button');
     discard.type = 'button'; discard.className = 'studio-icon studio-danger video-imitation-discard';
-    discard.title = '删除视频'; discard.setAttribute('aria-label', `删除 ${film.title}`);
+    discard.title = msg.video.delete; discard.setAttribute('aria-label', msg.common.delete(film.title));
     discard.innerHTML = glyph(Delete, 17); discard.onclick = remove; card.append(discard);
   }
   return card;
@@ -140,7 +145,7 @@ export function createVideoImitation({ stage, visual, model, onError }) {
   let elements, player, about, media, canvas, controls, skeleton, closeButton, loading, file, add, entry, choices, uploadPanel, uploadSteps, uploadPercent, camera;
   let volumeToggle, volumePopover;
   let selection, upload, disposed = false, previousTime = -1, frameRequest, scroll = 0, width, minWidth;
-  let robot, robotTask, motionTimer, lastPositions;
+  let robot, robotTask, target, transition, lastStep, poseDirty = false;
   let lastVolume = 1;
   const events = new AbortController();
   function loadRobot() {
@@ -153,6 +158,7 @@ export function createVideoImitation({ stage, visual, model, onError }) {
         events.signal.throwIfAborted();
       }
       robot = loaded;
+      target = new Float64Array(robot.count);
       return loaded;
     }).catch((error) => {
       robotTask = null;
@@ -160,42 +166,120 @@ export function createVideoImitation({ stage, visual, model, onError }) {
     });
     return robotTask;
   }
-  const motionStream = createMotionStream((connected) => {
-    if (disposed) return;
-    visual.setEnvironmentGhosted(connected);
-    clearInterval(motionTimer);
-    if (!connected) return;
-    if (!robot) void loadRobot().catch((error) => {
-      if (!disposed && motionStream.connected) onError(error.message);
-    });
-    motionTimer = setInterval(sendMotion, 10);
-    resetPose();
-    if (selection) {
-      selection.autoplay = false;
-      media.pause(); stopFrame();
-      media.currentTime = 0;
-      previousTime = -1;
-      if (selection.ready) refresh(0);
-    }
-  });
-  function resetPose() {
-    lastPositions = undefined;
-    visual.reset(); stage.update();
-  }
-  function samplePose(time) {
-    const { frames, rate, angles } = selection.track;
-    const frame = Math.min(time * rate, frames - 1), index = Math.floor(frame);
-    robot.sample(angles, index, frame - index);
-    return frame;
-  }
-  function sendMotion() {
+  function displayPose(positions) {
     if (!robot) return;
-    const ready = selection?.ready && media.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA;
-    if (ready) {
-      samplePose(media.currentTime);
-      lastPositions = robot.positions();
+    robot.applyPose(positions);
+    poseDirty = true;
+    scheduleFrame();
+  }
+  function finishReturn(real) {
+    visual.setEnvironmentGhosted(real);
+    if (robot) displayPose(robot.initialPositions);
+    if (selection?.ready && !selection.atHome) align();
+    else refresh();
+  }
+  const motionStream = createMotionStream({
+    async prepare() {
+      const loaded = await loadRobot();
+      return { joints: loaded.jointNames, home: loaded.initialPositions };
+    },
+    current: () => robot?.positions,
+    pause() {
+      transition = null;
+      if (!selection) return;
+      selection.playing = false;
+      selection.atHome = true;
+      selection.time = undefined;
+      media.pause();
+      if (media.readyState && media.currentTime) media.currentTime = 0;
+      refresh();
+    },
+    preview: displayPose,
+    activate: finishReturn,
+    disconnect(returning) {
+      if (returning) finishReturn(false);
+      else { visual.setEnvironmentGhosted(false); scheduleFrame(); }
+    },
+    sample() {
+      if (!robot) return null;
+      const sampledAt = performance.now();
+      step(sampledAt);
+      return { sampledAt, positions: robot.positions, playing: !!transition || !!selection?.ready && !media.paused && !media.ended };
+    },
+  });
+  function frameAt(time) {
+    const { frames, rate } = selection.track;
+    return Math.min(time * rate, frames - 1);
+  }
+  function moveTo(pose) {
+    transition = createPoseTransition(robot.positions, pose);
+    lastStep = performance.now();
+    if (!transition) {
+      robot.applyPose(pose);
+      poseDirty = true;
+      resume();
     }
-    motionStream.send(robot.jointNames, lastPositions ?? robot.initialPositions, !!ready && !media.paused && !media.ended);
+    scheduleFrame();
+  }
+  function align() {
+    if (!selection?.ready || media.seeking || selection.atHome || motionStream.returning) return;
+    selection.time = selection.mediaTime = media.currentTime;
+    selection.sample = createTrackSampler(selection.track, selection.time, target);
+    moveTo(selection.sample(selection.time));
+    refresh();
+  }
+  function seek(time) {
+    media.pause();
+    selection.atHome = false;
+    transition = null;
+    selection.time = undefined;
+    if (media.currentTime !== time) media.currentTime = time;
+    if (!media.seeking) align();
+  }
+  function resume() {
+    if (!selection?.ready || !selection.playing || transition || media.seeking || selection.time == null) return;
+    if (media.currentTime >= media.duration) {
+      selection.playing = false;
+      refresh();
+      return;
+    }
+    const current = selection;
+    void media.play().catch((failure) => {
+      if (selection !== current || failure.name === 'AbortError') return;
+      current.playing = false;
+      if (failure.name !== 'NotAllowedError') loadStatus(msg.video.unavailable);
+      else refresh();
+    });
+  }
+  function step(now = performance.now()) {
+    const dt = (now - lastStep) / 1000;
+    lastStep = now;
+    if (transition) {
+      const done = advancePoseTransition(transition, motionStream.tracking ? Math.min(.04, dt) : dt, target);
+      robot.applyPose(target);
+      if (done) {
+        transition = null;
+        resume();
+      }
+    } else {
+      if (!selection?.ready || media.seeking || selection.time == null || media.readyState < 2) return;
+      const time = media.currentTime;
+      if (media.paused && !media.ended) return;
+      if (time < selection.mediaTime || (motionStream.tracking && time - selection.time > .12)) {
+        media.pause();
+        align();
+        return;
+      }
+      if (time === selection.time || (time === selection.mediaTime && media.readyState < 3)) return;
+      selection.mediaTime = time;
+      if (motionStream.tracking && !media.ended) {
+        const predicted = selection.time + dt * media.playbackRate;
+        selection.time = predicted + (time - predicted) * (1 - Math.exp(-dt / .25));
+      } else selection.time = time;
+      robot.applyPose(selection.sample(selection.time));
+    }
+    poseDirty = true;
+    scheduleFrame();
   }
   function entryState(state) {
     entry.dataset.state = state;
@@ -204,41 +288,43 @@ export function createVideoImitation({ stage, visual, model, onError }) {
     choices.inert = state !== 'choices';
     uploadPanel.inert = state !== 'upload';
   }
-  const draw = (time = media.currentTime) => {
+  function draw() {
     if (!selection?.ready || media.readyState < 2) return;
+    const time = media.currentTime;
     if (time === previousTime) return;
     previousTime = time;
-    const frame = samplePose(time), i = Math.floor(frame);
-    visual.update({ poses: robot.snapshot() });
-    stage.update();
-    if (motionStream.connected) lastPositions = robot.positions();
+    const frame = frameAt(time), i = Math.floor(frame);
     if (skeleton.checked) overlay(canvas, selection.track, i, frame - i);
     controls.querySelector('.demo-seek').value = String(time);
     controls.querySelector('.demo-time').textContent = playbackTime(media.ended ? Math.round(time) : time);
-  };
-  const videoFrame = (_, metadata) => {
-    frameRequest = undefined;
-    draw(metadata?.mediaTime);
-    if (selection && !media.paused && !media.ended) {
-      frameRequest = media.requestVideoFrameCallback ? media.requestVideoFrameCallback(videoFrame) : requestAnimationFrame(videoFrame);
-    }
-  };
-  const stopFrame = () => {
-    if (frameRequest === undefined) return;
-    if (media.cancelVideoFrameCallback) media.cancelVideoFrameCallback(frameRequest); else cancelAnimationFrame(frameRequest);
-    frameRequest = undefined;
-  };
-  function refresh(time) {
+  }
+  function scheduleFrame() {
+    if (disposed || frameRequest !== undefined) return;
+    frameRequest = requestAnimationFrame(() => {
+      if (!motionStream.tracking && !motionStream.returning) step();
+      if (poseDirty) {
+        visual.update({ poses: robot.snapshot() });
+        stage.update();
+        poseDirty = false;
+      }
+      draw();
+      frameRequest = undefined;
+      if (transition || (selection?.ready && !media.paused && !media.ended)) scheduleFrame();
+    });
+  }
+  function refresh() {
     if (!selection?.ready) return;
-    player.classList.toggle('is-playing', !media.paused && !media.ended);
-    updatePlaybackButton(controls.querySelector('.demo-toggle'), '视频', !media.paused, media.ended);
-    draw(time);
+    player.classList.toggle('is-playing', selection.playing);
+    const toggle = controls.querySelector('.demo-toggle');
+    toggle.disabled = controls.querySelector('.demo-seek').disabled = motionStream.returning;
+    updatePlaybackButton(toggle, msg.video.title, selection.playing, media.ended || media.currentTime >= media.duration);
+    draw();
   }
   function refreshVolume() {
     if (!selection) return;
     const [button, range] = volumePopover.children;
     const silent = media.muted || media.volume === 0;
-    const label = silent ? '取消静音' : '静音';
+    const label = silent ? msg.video.unmute : msg.video.mute;
     if (media.volume > 0) lastVolume = media.volume;
     if (button.getAttribute('aria-label') !== label) {
       const symbol = silent ? VolumeMute : Volume;
@@ -261,7 +347,7 @@ export function createVideoImitation({ stage, visual, model, onError }) {
     if (!selection) return;
     const done = [!!selection.track && !!robot, media.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA];
     const status = loading.querySelector('strong');
-    const message = error || '正在准备播放';
+    const message = error || msg.video.preparingPlayback;
     if (status.textContent !== message) status.textContent = message;
     loading.querySelector('ol').hidden = !!error;
     const pending = done.indexOf(false);
@@ -281,21 +367,15 @@ export function createVideoImitation({ stage, visual, model, onError }) {
     loading.hidden = true;
     controls.hidden = false;
     skeleton.disabled = false;
-    refresh();
-    const current = selection;
-    if (!current.autoplay) return;
-    void media.play().catch((failure) => {
-      if (selection === current && failure.name !== 'NotAllowedError' && failure.name !== 'AbortError') {
-        loadStatus('视频暂时无法播放。');
-      }
-    });
+    if (selection.atHome || motionStream.returning) refresh();
+    else align();
   }
 
   function end(restore = true) {
     if (!selection) return;
     const focus = selection.button;
     showVolume(false);
-    selection = null; stopFrame();
+    selection = null;
     media.pause(); media.removeAttribute('src'); media.removeAttribute('poster'); media.load();
     player.hidden = about.hidden = true;
     const { interaction, detail, rightPanels } = elements;
@@ -304,14 +384,14 @@ export function createVideoImitation({ stage, visual, model, onError }) {
     rightPanels.style.width = width; rightPanels.style.minWidth = minWidth;
     if (restore) {
       rightPanels.scrollTop = scroll; focus.focus({ preventScroll: true });
-      resetPose();
+      if (robot && !motionStream.returning) moveTo(robot.initialPositions);
     }
   }
 
   async function open(film, button) {
     if (selection) return;
     const { interaction, detail, rightPanels } = elements;
-    const current = selection = { film, button, track: film.track || builtin.get(film.id), autoplay: true };
+    const current = selection = { film, button, track: film.track || builtin.get(film.id), playing: true };
     previousTime = -1; scroll = rightPanels.scrollTop;
     ({ width, minWidth } = rightPanels.style);
     rightPanels.style.removeProperty('width'); rightPanels.style.removeProperty('min-width');
@@ -321,7 +401,7 @@ export function createVideoImitation({ stage, visual, model, onError }) {
     loading.hidden = false;
     controls.hidden = true;
     skeleton.disabled = true;
-    controls.innerHTML = playbackControls(film.duration, '视频') + volumeControls;
+    controls.innerHTML = playbackControls(film.duration, msg.video.title) + volumeControls;
     controls.querySelector('.demo-controls').insertAdjacentHTML('beforeend', volumeToggleMarkup);
     volumeToggle = controls.querySelector('.video-imitation-volume-toggle');
     volumePopover = controls.querySelector('.video-imitation-volume');
@@ -363,7 +443,7 @@ export function createVideoImitation({ stage, visual, model, onError }) {
     failure.textContent = ''; failure.hidden = true;
     const list = uploadPanel.querySelector('ol'), cancel = uploadPanel.querySelector('button');
     uploadPanel.classList.remove('has-error');
-    cancel.lastElementChild.textContent = '取消';
+    cancel.lastElementChild.textContent = msg.video.cancel;
     entryState('upload');
     if (!selection) cancel.focus({ preventScroll: true });
     let lastPercent = -1, lastStage, lastBackend;
@@ -399,13 +479,18 @@ export function createVideoImitation({ stage, visual, model, onError }) {
         own.signal.throwIfAborted();
         const end = Math.min(i + batch, track.frames);
         robot.retarget(xyz, angles, i, end, handFrames);
-        progress('robot', end / track.frames, track.backend);
+        progress('robot', .8 * end / track.frames, track.backend);
         await new Promise(requestAnimationFrame);
       }
       const hasAudio = await audio;
       own.signal.throwIfAborted();
-      if (!angles.every(Number.isFinite)) throw new Error('无法为该视频生成有效的机器人动作。');
-      track.angles = angles;
+      if (!angles.every(Number.isFinite)) throw new Error(msg.video.invalidMotion);
+      track.angles = await robot.smoothTrack({ ...track, angles }, async (fraction) => {
+        progress('robot', .8 + .2 * fraction, track.backend);
+        await new Promise(requestAnimationFrame);
+        own.signal.throwIfAborted();
+      });
+      progress('robot', 1, track.backend);
       Object.assign(track, projectSkeleton(xy, xyz, aspect, handPoints));
       const film = { url, title: source.name, duration: track.duration, aspect, track, mirrored, hasAudio, poster: thumbnail && URL.createObjectURL(thumbnail) };
       imported.add(film); saved = true;
@@ -423,7 +508,7 @@ export function createVideoImitation({ stage, visual, model, onError }) {
       });
       entry.before(card);
       entryState('add');
-      if (handTracking !== 'detected') onError(handTracking === 'unavailable' ? '手部识别不可用，已保留上半身动作。' : '未识别到清晰的手部动作，已保留上半身动作。');
+      if (handTracking !== 'detected') onError(handTracking === 'unavailable' ? msg.video.handUnavailable : msg.video.noHands);
       if (!selection) card.querySelector('.video-imitation-thumbnail').focus();
     } catch (error) {
       const cancelled = own.signal.aborted;
@@ -433,7 +518,7 @@ export function createVideoImitation({ stage, visual, model, onError }) {
       else {
         failure.textContent = error.message; failure.hidden = false;
         uploadPanel.classList.add('has-error');
-        cancel.lastElementChild.textContent = '返回';
+        cancel.lastElementChild.textContent = msg.video.back;
       }
     } finally {
       if (!saved) URL.revokeObjectURL(url);
@@ -442,12 +527,13 @@ export function createVideoImitation({ stage, visual, model, onError }) {
   }
 
   return {
+    suspendMotion: motionStream.suspend,
     mount(panels) {
       elements = panels;
       const { interaction, detail } = elements;
       mountStudioPanels(panels, scene, intro);
       detail.classList.remove('studio-window');
-      detail.innerHTML = `<h2>视频列表</h2><div class="video-imitation-list">${entryMarkup}</div>`;
+      detail.innerHTML = `<h2>${msg.video.list}</h2><div class="video-imitation-list">${entryMarkup}</div>`;
       entry = detail.querySelector('.video-imitation-entry'); choices = entry.querySelector('.video-imitation-choices');
       add = detail.querySelector('.video-imitation-add'); file = detail.querySelector('input');
       uploadPanel = detail.querySelector('.video-imitation-upload'); uploadSteps = [...uploadPanel.querySelectorAll('li')];
@@ -481,7 +567,7 @@ export function createVideoImitation({ stage, visual, model, onError }) {
           if (disposed || entry.dataset.state !== 'choices' || camera) return;
           camera = createVideoCamera((recording) => addVideo(recording, true), () => add.focus({ preventScroll: true }));
           camera.open(); entryState('add');
-        } catch { onError('拍摄窗口暂时无法打开。'); }
+        } catch { onError(msg.video.cameraFailed); }
       };
       file.onchange = () => { const source = file.files[0]; file.value = ''; void addVideo(source); };
       uploadPanel.querySelector('button').onclick = () => {
@@ -494,8 +580,8 @@ export function createVideoImitation({ stage, visual, model, onError }) {
       }, { signal: events.signal });
 
       player = document.createElement('section'); player.className = 'glass panel video-imitation-player'; player.hidden = true;
-      player.setAttribute('aria-label', '视频播放器');
-      player.innerHTML = `<div class="video-imitation-surface"><div class="video-imitation-media"><video playsinline preload="auto" aria-label="原始视频"></video><canvas aria-hidden="true"></canvas></div><div class="video-imitation-actions"><button type="button" class="demo-collapse visible" aria-label="关闭视频" title="关闭视频">${icon('close', 22)}</button>${toggleField('show-skeleton', '显示骨架', { checked: true })}</div><div class="video-imitation-loading" role="status" hidden><strong></strong><ol>${playbackSteps.map((step) => `<li>${stepIndicator()}${step}</li>`).join('')}</ol></div><div class="video-imitation-controls video-imitation-playback" hidden></div></div>`;
+      player.setAttribute('aria-label', msg.video.player);
+      player.innerHTML = `<div class="video-imitation-surface"><div class="video-imitation-media"><video playsinline preload="auto" aria-label="${msg.video.original}"></video><canvas aria-hidden="true"></canvas></div><div class="video-imitation-actions"><button type="button" class="demo-collapse visible" aria-label="${msg.video.close}" title="${msg.video.close}">${icon('close', 22)}</button>${toggleField('show-skeleton', msg.video.skeleton, { checked: true })}</div><div class="video-imitation-loading" role="status" hidden><strong></strong><ol>${playbackSteps.map((step) => `<li>${stepIndicator()}${step}</li>`).join('')}</ol></div><div class="video-imitation-controls video-imitation-playback" hidden></div></div>`;
       about = document.createElement('section'); about.className = 'glass panel video-imitation-about'; about.hidden = true;
       about.innerHTML = '<header><h2></h2><small></small></header><p></p>';
       detail.after(player, about);
@@ -526,11 +612,21 @@ export function createVideoImitation({ stage, visual, model, onError }) {
         if (selection && selection.film.hasAudio == null && media.webkitAudioDecodedByteCount > 0) refreshVolume();
       };
       media.oncanplay = () => { if (!selection?.failed) loadStatus(); };
-      media.onseeked = () => refresh();
-      media.onplay = () => { previousTime = -1; refresh(); stopFrame(); videoFrame(); };
-      media.onpause = () => { stopFrame(); previousTime = -1; refresh(); };
-      media.onended = () => { previousTime = -1; refresh(); };
-      media.onerror = () => loadStatus('视频无法播放。');
+      media.onseeking = () => {
+        if (!selection?.ready || !media.seeking) return;
+        media.pause();
+        transition = null;
+        selection.time = undefined;
+      };
+      media.onseeked = () => { if (selection?.ready && selection.time == null) align(); };
+      media.onplay = () => { refresh(); scheduleFrame(); };
+      media.onpause = () => { refresh(); scheduleFrame(); };
+      media.onended = () => {
+        if (!selection?.ready || !media.ended) return;
+        selection.playing = false;
+        refresh(); scheduleFrame();
+      };
+      media.onerror = () => loadStatus(msg.video.failed);
       controls.onclick = (event) => {
         if (!selection?.ready) return;
         if (event.target.closest('.video-imitation-volume-toggle')) { showVolume(volumePopover.inert); return; }
@@ -540,14 +636,15 @@ export function createVideoImitation({ stage, visual, model, onError }) {
           return;
         }
         if (!event.target.closest('.demo-toggle')) return;
-        if (media.paused) {
-          if (media.ended) media.currentTime = 0;
-          void media.play().catch(() => onError('视频暂时无法播放。'));
-        } else media.pause();
+        selection.playing = !selection.playing;
+        if (!selection.playing) media.pause();
+        else if (selection.atHome || media.ended || media.currentTime >= media.duration) seek(0);
+        else if (!transition) align();
+        refresh();
       };
       controls.oninput = ({ target }) => {
         if (!selection?.ready) return;
-        if (target.matches('.demo-seek')) media.currentTime = Number(target.value);
+        if (target.matches('.demo-seek')) seek(Number(target.value));
         else if (target.matches('.video-imitation-volume input')) {
           media.volume = Number(target.value) / 100;
           media.muted = false;
@@ -564,7 +661,7 @@ export function createVideoImitation({ stage, visual, model, onError }) {
       interaction.hidden = false;
     },
     dispose() {
-      disposed = true; clearInterval(motionTimer); motionStream.dispose(); visual.setEnvironmentGhosted(false); upload?.abort(); downloads.cancel(); events.abort(); camera?.dispose(); end(false);
+      disposed = true; cancelAnimationFrame(frameRequest); motionStream.dispose(); visual.setEnvironmentGhosted(false); upload?.abort(); downloads.cancel(); events.abort(); camera?.dispose(); end(false);
       player?.remove(); about?.remove(); robot?.dispose();
       for (const film of imported) {
         URL.revokeObjectURL(film.url);

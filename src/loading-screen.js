@@ -1,15 +1,16 @@
+import { msg } from './language.js';
 import { stepIndicator, updateLoadingStep } from './loading-step.js';
 import { loadingProgress, loadingProgressMarkup } from './loading-progress.js';
 
-export const workspaceStep = { id: 'workspace', label: 'Playground 工作区', resources: [] };
-export const stageStep = { id: 'stage', label: '3D 渲染环境', resources: [] };
+export const workspaceStep = { id: 'workspace', label: msg.loading.workspace, resources: [] };
+export const stageStep = { id: 'stage', label: msg.loading.renderer, resources: [] };
 
 export function createLoadingScreen() {
   const screen = document.createElement('div');
   screen.id = 'loading-screen';
   screen.className = 'loading-screen';
   screen.setAttribute('aria-hidden', 'true');
-  screen.innerHTML = `${loadingProgressMarkup('场景准备进度')}<h1>正在准备场景…</h1><div class="loading-steps"><ol></ol></div><span class="loading-status" role="status" aria-live="polite"></span>`;
+  screen.innerHTML = `${loadingProgressMarkup(msg.loading.progress)}<h1>${msg.loading.preparing}</h1><div class="loading-steps"><ol></ol></div><span class="loading-status" role="status" aria-live="polite"></span>`;
   return screen;
 }
 

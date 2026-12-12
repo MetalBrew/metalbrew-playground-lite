@@ -1,3 +1,4 @@
+import { requestMessages } from './resources/edgeone/messages.mjs';
 import { ideasGate, isIdeasPath, privateHeaders, hasShareAccess, botRequest } from './resources/ideas/access.mjs';
 import { authorized, json, login, loginPage } from './resources/edgeone/access.mjs';
 
@@ -23,7 +24,7 @@ export async function middleware({ request, next, env }) {
     if (request.method === 'GET' && (url.pathname === '/__access' || request.headers.get('accept')?.includes('text/html'))) {
       return new Response(loginPage, { status: 401, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' } });
     }
-    return json({ error: '访问许可已过期，请刷新页面并输入访问密码' }, 401);
+    return json({ error: requestMessages(request).expired }, 401);
   }
   if (url.pathname === '/__access') return Response.redirect(new URL('/', url), 303);
   const response = await next();

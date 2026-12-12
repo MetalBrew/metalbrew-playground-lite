@@ -7,7 +7,21 @@
 .studio-icon{display:inline-flex;justify-content:center;align-items:center;padding:7px;background:transparent;flex-shrink:0}
 .studio-icon>span:not(.icon){display:none}
 .studio-actions{--motion-row-height:33px;grid-auto-rows:minmax(var(--motion-row-height),auto);max-height:calc(4 * var(--motion-row-height) + 3 * 8px);margin-inline:calc(-1 * var(--panel-padding-x));padding:0 var(--panel-padding-x) var(--panel-padding-x);overflow:auto;overscroll-behavior-y:auto;scrollbar-width:none;scroll-padding-top:9px}
-.studio-action-row{position:relative;display:grid}
+.studio-action-row{position:relative;display:grid;min-width:0}
+.studio-library-heading:has([data-studio="playlist"]){flex-wrap:wrap;gap:6px}
+.studio-library-heading .studio-heading-actions{margin-left:auto;gap:4px}
+.studio-library-heading [aria-pressed=true],.demo-controls .studio-loop[aria-pressed=true]{background:var(--selected);color:var(--selected-ink)}
+.demo-controls .studio-loop{color:var(--muted);border-radius:50%;width:34px;flex:none}
+.studio-loop>.icon,.studio-next>.icon{display:grid;place-items:center}
+@media(pointer:coarse){.demo-controls :is(.studio-loop,.studio-next){min-width:40px;min-height:40px}}
+.studio-playlist-index{display:grid;place-items:center;flex:0 0 22px;height:22px;border-radius:50%;font-size:var(--text-caption);border:1px solid var(--border)}
+.active .studio-playlist-index{background:var(--selected-ink);color:var(--selected)}
+.studio-playlist-hint{margin:0 0 10px;color:var(--muted);font-size:var(--text-compact);line-height:1.5}
+.studio-queue{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;max-height:190px;overflow:auto;margin-top:10px}
+.studio-queue button{display:flex;gap:9px;text-align:left;align-items:baseline;padding:8px 10px;border-radius:9px;font-size:var(--text-compact);line-height:1.45;overflow-wrap:anywhere}
+.studio-queue button[aria-current=true]{color:var(--selected-ink);background:var(--selected)}
+.studio-queue-title{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:var(--text-caption);margin-top:8px}
+.studio-queue-title button{padding:5px 9px}
 .studio-action:not(:last-child)::after{content:"";flex:0 0 30px}
 .studio-action-row>.studio-icon{position:absolute;inset-block:0;inset-inline-end:5px;height:max-content;margin-block:auto}
 .studio-badges{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;white-space:nowrap;flex-shrink:0}

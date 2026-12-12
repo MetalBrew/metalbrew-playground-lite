@@ -1,31 +1,32 @@
+import { msg } from '../language.js';
 import { Matrix3, Vector3 } from 'three';
 
-const flex = '正值屈向掌心，负值伸展';
-const spread = '零位附近正值朝小指侧，负值朝拇指侧';
+const flex = msg.kinematics.flex;
+const spread = msg.kinematics.side;
 const fingerJoints = [
-  ['mcp_flex', '掌指关节屈伸', flex],
-  ['mcp_abd', '掌指关节侧摆', spread],
-  ['pip', '近端指间关节屈伸', flex],
-  ['dip', '远端指间关节屈伸', flex],
+  ['mcp_flex', msg.kinematics.mcpFlex, flex],
+  ['mcp_abd', msg.kinematics.mcpSide, spread],
+  ['pip', msg.kinematics.pip, flex],
+  ['dip', msg.kinematics.dip, flex],
 ];
 const fingers = {
-  thumb: ['拇指', 'thumb', [
-    ['cmc_flex', '腕掌关节屈伸', '零位附近正值将拇指收向掌内并屈向掌心，负值反向'],
-    ['cmc_abd', '腕掌关节侧摆', '零位附近正值向掌内跨、偏向掌背，负值向拇指侧、偏向掌心'],
-    ['mcp', '掌指关节屈伸', flex],
-    ['ip', '指间关节屈伸', flex],
+  thumb: [msg.contact.thumb, 'thumb', [
+    ['cmc_flex', msg.kinematics.cmcFlex, msg.kinematics.thumbFlex],
+    ['cmc_abd', msg.kinematics.cmcSide, msg.kinematics.thumbSide],
+    ['mcp', msg.kinematics.mcpFlex, flex],
+    ['ip', msg.kinematics.ip, flex],
   ]],
-  index: ['食指', 'index_finger', fingerJoints],
-  middle: ['中指', 'middle_finger', fingerJoints],
-  ring: ['无名指', 'ring_finger', fingerJoints],
-  pinky: ['小指', 'pinky', fingerJoints],
+  index: [msg.contact.index, 'index_finger', fingerJoints],
+  middle: [msg.contact.middle, 'middle_finger', fingerJoints],
+  ring: [msg.contact.ring, 'ring_finger', fingerJoints],
+  pinky: [msg.contact.little, 'pinky', fingerJoints],
 };
 
 export function studioRobot(mj, { model, data, meta: { robot, controlled_q } }) {
   const vector = (values, i) => new Vector3().fromArray(values, 3 * i);
   const lookup = (type, name) => {
     const id = mj.mj_name2id(model, type.value, name);
-    if (id < 0) throw new Error(`手部模型缺少 ${name}`);
+    if (id < 0) throw new Error(msg.imitation.missing(name));
     return id;
   };
   const { mjOBJ_BODY, mjOBJ_JOINT, mjOBJ_SITE } = mj.mjtObj;
@@ -55,7 +56,7 @@ export function studioRobot(mj, { model, data, meta: { robot, controlled_q } }) 
       const joints = chain.map(([suffix, meaning, direction]) => {
         const name = `${prefix}${stem}_${suffix}`;
         const column = indices.get(name);
-        if (column === undefined) throw new Error(`动作列缺少 ${name}`);
+        if (column === undefined) throw new Error(msg.kinematics.missingColumns(name));
         const id = lookup(mjOBJ_JOINT, name);
         const anchor = vector(data.xanchor, id);
         anchors.push(anchor);
@@ -66,7 +67,7 @@ export function studioRobot(mj, { model, data, meta: { robot, controlled_q } }) 
         };
       });
       const tip_body = mj.mj_id2name(model, mjOBJ_BODY.value, model.site_bodyid[site]);
-      if (tip_body !== robot.kinematics[joints.at(-1).column].body) throw new Error(`指尖站点的刚体与关节链不一致：${prefix}${stem}`);
+      if (tip_body !== robot.kinematics[joints.at(-1).column].body) throw new Error(msg.kinematics.chain(prefix, stem));
       return [finger, {
         label, joints, tip_body,
         tip_in_body: vector(model.site_pos, site).toArray(),
@@ -77,12 +78,12 @@ export function studioRobot(mj, { model, data, meta: { robot, controlled_q } }) 
     return [side, { palm_body, fingers: digits }];
   }));
   function measurePose(angles) {
-    if (!angles || typeof angles !== 'object' || Array.isArray(angles)) throw new Error('姿态须为关节名与弧度值的映射');
+    if (!angles || typeof angles !== 'object' || Array.isArray(angles)) throw new Error(msg.kinematics.pose);
     const pose = robot.home.slice();
     for (const [name, value] of Object.entries(angles)) {
       const column = indices.get(name);
-      if (column === undefined) throw new Error(`未知关节：${name}`);
-      if (!Number.isFinite(value) || value < robot.lower[column] || value > robot.upper[column]) throw new Error(`关节角度越限：${name}`);
+      if (column === undefined) throw new Error(msg.direct.unknownJoint(name));
+      if (!Number.isFinite(value) || value < robot.lower[column] || value > robot.upper[column]) throw new Error(msg.kinematics.limits(name));
       pose[column] = value;
     }
     query ??= new mj.MjData(model);

@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { writeTarget } from '../runtime.js';
 import { teleopScale } from '../teleop-ruler.js';
@@ -57,7 +58,7 @@ export function createMapping(send) {
       stop(); calibrated = false; meta = value; visual = model;
       head = model.bodies.find((body) => body?.userData.name === 'head_pitch_link');
       torso = model.bodies.find((body) => body?.userData.name === 'waist_pitch_link');
-      if (!head || !torso) throw new Error('当前模型缺少第一人称头部或胸部参考');
+      if (!head || !torso) throw new Error(msg.webxr.reference);
       eyeLocal = new Vector3().fromArray(meta.head_position).applyMatrix4(renderBasis).applyMatrix4(head.matrixWorld.clone().invert());
       sides.forEach((state, side) => state.offset.set(...meta.wrist_offsets.controllers[side].flat()));
     },

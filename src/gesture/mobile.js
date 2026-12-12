@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import FlipCamera from '@icon-park/svg/es/icons/FlipCamera';
 import Camera from '@icon-park/svg/es/icons/Camera';
 import { icon, statusDot, createPeer, POSE_BYTES, STALE_MS, writePose } from '../runtime.js';
@@ -13,12 +14,12 @@ import './mobile-camera.css';
 
 const root = document.querySelector('#phone-app');
 createMobileShell(root, `${mobileConnection}${mobileEnded}
-  <section class="mobile-camera" aria-label="手机相机">
-    <h1>${icon('phone', 26)}手机相机</h1>
-    ${cameraPreview({ label: '手机相机画面', overlay: true })}
-    <div class="choice-group mobile-camera-sources" role="group" aria-label="切换摄像头">
-      <button type="button" data-facing="user" aria-pressed="true">${gestureGlyph(FlipCamera, 20)}前置摄像头</button>
-      <button type="button" data-facing="environment" aria-pressed="false">${gestureGlyph(Camera, 19)}后置摄像头</button>
+  <section class="mobile-camera" aria-label="${msg.mobile.camera}">
+    <h1>${msg.mobile.cameraWithIcon(icon('phone', 26))}</h1>
+    ${cameraPreview({ label: msg.mobile.cameraFeed, overlay: true })}
+    <div class="choice-group mobile-camera-sources" role="group" aria-label="${msg.mobile.switchCamera}">
+      <button type="button" data-facing="user" aria-pressed="true">${msg.mobile.front(gestureGlyph(FlipCamera, 20))}</button>
+      <button type="button" data-facing="environment" aria-pressed="false">${msg.mobile.rear(gestureGlyph(Camera, 19))}</button>
     </div>${cameraFeedback}
   </section>`);
 
@@ -41,7 +42,7 @@ let handSequence = 0, lastHandSent = -Infinity, canPreviewHand = false;
 get('computer-name').textContent = room?.slice(0, 6) || '';
 function updateConnection() {
   dot.innerHTML = statusDot(connected ? 'green' : ended ? 'red' : 'yellow');
-  get('connection-label').textContent = connected ? '已连接' : ended ? '已断开' : '正在连接';
+  get('connection-label').textContent = connected ? msg.common.connected : ended ? msg.common.disconnected : msg.common.connecting;
   get('disconnect').disabled = !connected;
   get('session-ended').hidden = !ended;
   section.hidden = ended;
@@ -88,7 +89,7 @@ function failCamera(attempt, reason) {
   if (sequence !== attempt || !connected) return;
   const opened = Boolean(stream);
   clearCamera();
-  preview.state('missing', opened ? '相机画面不可用' : undefined);
+  preview.state('missing', opened ? msg.camera.noFeed : undefined);
   feedback.error(reason);
   peer.send({ type: 'camera', state: 'failed', sequence: attempt, opened, reason });
 }
@@ -112,7 +113,7 @@ async function selectCamera(value) {
     if (sequence !== attempt) return;
     const [track] = next.getVideoTracks();
     stream = video.srcObject = next;
-    track.onended = () => failCamera(attempt, '摄像头已停止供帧，请重试');
+    track.onended = () => failCamera(attempt, msg.camera.noFrames);
     const complete = (step) => {
       if (sequence === attempt && preview.complete(step)) peer.send({ type: 'camera-step', sequence: attempt, step });
     };
@@ -165,7 +166,7 @@ async function selectCamera(value) {
 }
 
 function control(message) {
-  if (message.type === 'bye') finish('电脑已结束相机会话，请重新扫码');
+  if (message.type === 'bye') finish(msg.mobile.cameraEnded);
   else if (message.type === 'recalibrate' && message.sequence === sequence) vision?.calibrate();
   else if (message.type === 'pong' && message.time === lastPing && Number.isFinite(message.desktop)) {
     const now = performance.now();
@@ -178,14 +179,14 @@ function control(message) {
 
 sourceButtons.forEach((button) => { button.onclick = () => selectCamera(button.dataset.facing); });
 section.querySelector('[data-gesture-calibrate]').onclick = () => vision?.calibrate();
-get('disconnect').onclick = () => finish('相机已断开，请在电脑上刷新二维码');
+get('disconnect').onclick = () => finish(msg.mobile.cameraLost);
 window.addEventListener('pagehide', () => {
-  finish('手机页面已离开，请重新扫码');
+  finish(msg.mobile.pageLeft);
   preview.dispose();
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void keepAwake(); });
 updateConnection();
-if (!room || !token) finish('请在在电脑上打开手势遥操，再扫描手机相机二维码。');
+if (!room || !token) finish(msg.mobile.cameraInstructions);
 else {
   try {
     peer = createPeer({

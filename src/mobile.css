@@ -62,8 +62,9 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 :root[data-theme=light] .mobile-permission{--notice-ink:#f4ebd7;background:#bb8f231c}
 :root[data-theme=light] .mobile-calibration{--notice-ink:#e0edf4;background:#3a97d51a}
 :root[data-theme=light] .mobile-ended{--notice-ink:#f2dfde;background:#d2605e1c}
-.mobile-brand .theme-toggle{align-self:center;min-height:32px}
-@media(max-width:700px){.theme-toggle{width:27px;height:27px;flex-basis:27px;padding:4px;margin-left:0}.theme-toggle svg{width:17px;height:17px}}
+.mobile-brand .display-toggle{align-self:center;min-height:32px}
+@media(max-width:700px){.display-toggle{width:27px;height:27px;flex-basis:27px;padding:4px;margin-left:0}.display-toggle svg{width:17px;height:17px}}
 
-.mobile-brand .theme-toggle{min-width:44px;min-height:44px}
+.mobile-brand .display-toggle{min-width:44px;min-height:44px}
+@media(max-width:480px){.mobile-brand{font-size:clamp(13px,4vw,18px);gap:3px}.mobile-brand b{font-size:.8em;margin-left:2px;padding:1px 7px}}
 .mobile-permission button,.mobile-calibration button{min-height:44px}

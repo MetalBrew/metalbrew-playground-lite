@@ -1,9 +1,11 @@
+import { msg, switchLanguage } from './language.js';
+import Translate from '@icon-park/svg/es/icons/Translate';
 import Sun from '@icon-park/svg/es/icons/Sun';
 import Moon from '@icon-park/svg/es/icons/Moon';
 import Computer from '@icon-park/svg/es/icons/Computer';
 
 const modes = ['auto', 'dark', 'light'];
-const labels = { auto: '自动', dark: '深色', light: '浅色' };
+const labels = { auto: msg.theme.auto, dark: msg.theme.dark, light: msg.theme.light };
 const icons = { auto: Computer, dark: Moon, light: Sun };
 const system = matchMedia('(prefers-color-scheme: dark)');
 const listeners = new Set();
@@ -29,14 +31,14 @@ export function observeTheme(listener) {
   return () => listeners.delete(listener);
 }
 
-export function createThemeToggle(container) {
+export function createDisplayControls(container) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'theme-toggle';
+  button.className = 'display-toggle theme-toggle';
   container.append(button);
   observeTheme(() => {
     const next = modes[(modes.indexOf(mode) + 1) % modes.length];
-    const label = `颜色模式：${labels[mode]}，点击切换为${labels[next]}`;
+    const label = msg.theme.switch(labels[mode], labels[next]);
     button.title = label;
     button.setAttribute('aria-label', label);
     button.innerHTML = `<span class="icon" aria-hidden="true">${icons[mode]({ theme: 'outline', size: 19, fill: 'currentColor', strokeWidth: 3 })}</span>`;
@@ -46,6 +48,14 @@ export function createThemeToggle(container) {
     try { localStorage.setItem('metalbrew-theme', mode); } catch {}
     apply();
   });
+  const language = document.createElement('button');
+  language.type = 'button';
+  language.className = 'display-toggle language-toggle';
+  language.title = msg.language.switch;
+  language.setAttribute('aria-label', language.title);
+  language.innerHTML = `<span class="icon" aria-hidden="true">${Translate({ theme: 'outline', size: 19, fill: 'currentColor', strokeWidth: 3 })}</span>`;
+  language.addEventListener('click', switchLanguage);
+  container.append(language);
 }
 
 system.addEventListener('change', () => { if (mode === 'auto') apply(); });

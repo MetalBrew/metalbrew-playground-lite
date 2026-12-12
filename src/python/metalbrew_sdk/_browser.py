@@ -2,19 +2,20 @@ import json
 
 import numpy as np
 from _metalbrew import bridge
+from metalbrew_sdk._messages import messages
 from pyodide.ffi import jsnull
 
 
 class BrowserBackend:
     def __init__(self, model=None):
         if bridge.meta.mode == "python":
-            raise ValueError("此项目只有 Python 计算环境")
+            raise ValueError(messages["python"])
         if (
             model is not None
             and model != bridge.meta.robot
             and model != bridge.meta.robotName
         ):
-            raise ValueError("机器人型号与当前场景不一致")
+            raise ValueError(messages["model"])
         self._session = None
         self.environment = str(bridge.environment)
         self.generation = bridge.generation
@@ -23,7 +24,7 @@ class BrowserBackend:
 
     def check(self):
         if self.generation != bridge.generation:
-            raise RuntimeError("机器人对象所属的会话已结束")
+            raise RuntimeError(messages["expired"])
 
     @property
     def transport(self):

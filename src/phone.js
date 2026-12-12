@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 import { Matrix4, AmbientLight, Color, DirectionalLight, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, OrthographicCamera, Quaternion, Scene, Shape, Vector3, WebGLRenderer, CylinderGeometry } from 'three';
 import { createPoseAxes } from './pose-axes.js';
 import { createPhonePairing } from './phone-pairing.js';
@@ -18,7 +19,7 @@ function createPhoneDoll(container, mapping) {
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.domElement.setAttribute('role', 'img');
-  renderer.domElement.setAttribute('aria-label', '手机实时姿态与当前机器人手的方向箭头');
+  renderer.domElement.setAttribute('aria-label', msg.phone.pose);
   container.prepend(renderer.domElement);
   scene.add(new AmbientLight(0xffffff, 2.2));
   const key = new DirectionalLight(0xffffff, 3.2);
@@ -126,7 +127,7 @@ export function createPhone(actions) {
   const inputTargets = [0, 1].map(() => Array.from({ length: 4 }, (_, row) => [0, 0, 0, row === 3 ? 1 : 0]));
   const sample = { quaternion: new Quaternion(), position: new Vector3() }, delta = new Quaternion(), handRotation = new Quaternion();
   let generation = 0, epoch = 0, lastRequest = 0, timer, expiry;
-  let phase = 'pairing', detail = '', link = '', qr = '', sensor = 'waiting', name = '手机';
+  let phase = 'pairing', detail = '', link = '', qr = '', sensor = 'waiting', name = msg.camera.phone;
   let side = 0, grips = [false, false], sceneReady = false, paused = false;
   const rotation = new Quaternion(), position = new Vector3(), matrix = new Matrix4(), scale = new Vector3(1, 1, 1);
   const send = (message) => peer?.send(message);
@@ -154,7 +155,7 @@ export function createPhone(actions) {
   }
   function control(message) {
     if (message.type === 'hello') {
-      name = String(message.name || '手机').slice(0, 40);
+      name = String(message.name || msg.camera.phone).slice(0, 40);
       sendState();
     } else if (message.type === 'sensor') {
       const previousCalibration = calibration;
@@ -172,7 +173,7 @@ export function createPhone(actions) {
       lastRequest = message.request;
       stopInput();
       const q = message.quaternionWXYZ, age = performance.now() - message.time;
-      if (!sceneReady || paused || !targets || sensor !== 'ready' || message.calibration !== calibration || !Number.isFinite(age) || age > STALE_MS || age < -100 || !Array.isArray(q) || q.length !== 4 || !q.every(Number.isFinite) || Math.abs(Math.hypot(...q) - 1) > 0.02 || document.hidden) { send({ type: 'rejected', request: message.request, reason: '请等待场景和传感器就绪，并保持电脑页面可见' }); return; }
+      if (!sceneReady || paused || !targets || sensor !== 'ready' || message.calibration !== calibration || !Number.isFinite(age) || age > STALE_MS || age < -100 || !Array.isArray(q) || q.length !== 4 || !q.every(Number.isFinite) || Math.abs(Math.hypot(...q) - 1) > 0.02 || document.hidden) { send({ type: 'rejected', request: message.request, reason: msg.phone.waiting }); return; }
       const anchor = new Matrix4().set(...targets[side].flat());
       active = { epoch: ++epoch, request: message.request, side, position: new Vector3().setFromMatrixPosition(anchor), rotation: new Quaternion().setFromRotationMatrix(anchor), reference: new Quaternion(q[1], q[2], q[3], q[0]).normalize().invert(), lastPose: message.time };
       clearTimeout(timer);
@@ -181,12 +182,12 @@ export function createPhone(actions) {
       sendState();
     } else if (message.type === 'stop') {
       if (active?.request === message.request) stopInput();
-    } else if (message.type === 'bye') disconnect('手机已断开，请重新配对');
+    } else if (message.type === 'bye') disconnect(msg.phone.disconnected);
   }
   function watchPose() {
     timer = undefined;
     const now = performance.now();
-    if (active && (now - active.lastPose >= STALE_MS || !peer.connected)) stopInput('输入中断，请松开后重新按住');
+    if (active && (now - active.lastPose >= STALE_MS || !peer.connected)) stopInput(msg.phone.interrupted);
     doll?.state({ side, closed: grips[side], enabled: !!active, stale: now - lastPreview >= STALE_MS });
     const remaining = STALE_MS - (now - (active?.lastPose ?? lastPreview));
     if (remaining > 0) timer = setTimeout(watchPose, remaining);
@@ -247,8 +248,8 @@ export function createPhone(actions) {
         onStatus(reason) { stopInput(); detail = reason; update(); },
         onClose(reason) { if (attempt === generation) disconnect(reason); },
       });
-      expiry = setTimeout(() => { if (phase !== 'connected') disconnect('二维码已过期，请刷新后重新扫码'); }, Math.max(0, room.expiresAt - Date.now()));
-    } catch (error) { if (attempt === generation && error.name !== 'AbortError') disconnect(error.message === 'Failed to fetch' ? '无法连接手机配对服务，请检查网络' : error.message); }
+      expiry = setTimeout(() => { if (phase !== 'connected') disconnect(msg.camera.expired); }, Math.max(0, room.expiresAt - Date.now()));
+    } catch (error) { if (attempt === generation && error.name !== 'AbortError') disconnect(error.message === 'Failed to fetch' ? msg.phone.checkNetwork : error.message); }
   }
   function update() {
     if (!panel) return;
@@ -260,7 +261,7 @@ export function createPhone(actions) {
     panel.querySelector('#phone-name').textContent = name;
     updateDollTarget();
     const status = panel.querySelector('#phone-sensor');
-    const message = detail || (active ? '正在操控' : { ready: '松开保持 · 按住移动或转动', uncalibrated: '请在手机上完成 IMU 校准', calibrating: '正在校准 IMU，请保持手机静止 3 秒', waiting: '等待手机授权 IMU', error: '手机传感器不可用' }[sensor]);
+    const message = detail || (active ? msg.phone.active : { ready: msg.phone.release, uncalibrated: msg.phone.calibrate, calibrating: msg.phone.calibrating, waiting: msg.phone.permission, error: msg.phone.sensors }[sensor]);
     if (status.textContent !== message) status.textContent = message;
     status.dataset.active = String(!!active);
     doll?.state({ side, closed: grips[side], enabled: !!active, stale: !lastPreview || performance.now() - lastPreview > STALE_MS });
@@ -279,7 +280,7 @@ export function createPhone(actions) {
       update();
     };
     if (layout !== 'pairing') {
-      helpers.animatePanel(panel, `<div class="phone-session-icon">${icon('phone', 64)}</div><h1>手机遥操（IMU）</h1><p>按住手机上的操控区域，移动或转动当前手。松开保持当前位姿，再次按住从新的起点继续。</p><div id="phone-connection" class="phone-connection">${statusDot('green')}<strong>已连接</strong><span id="phone-name"></span></div><div id="phone-sensor" class="phone-sensor" role="status" aria-live="polite"></div>${layout === 'calibrated' ? '<div class="phone-doll" id="phone-doll"><span class="phone-doll-stale">等待 IMU 数据</span></div>' : ''}<aside class="notice info">${icon('tips', 48)}<div><strong>小技巧</strong><span>建议仅在移动手机时按住使能按键，静止时松开，以抑制零点漂移。</span></div></aside><div class="hint">${icon('command', 25)}<span>点击或使用 Q / E 开合双手。手机上也可操作。</span></div>${teleopGripControls()}${handSidePicker()}${helpers.wristCameras}${sessionEndButton('结束遥操', 'id="phone-end"')}`, populate);
+      helpers.animatePanel(panel, `<div class="phone-session-icon">${icon('phone', 64)}</div><h1>${msg.phone.title}</h1><p>${msg.phone.guide}</p><div id="phone-connection" class="phone-connection">${statusDot('green')}<strong>${msg.common.connected}</strong><span id="phone-name"></span></div><div id="phone-sensor" class="phone-sensor" role="status" aria-live="polite"></div>${layout === 'calibrated' ? `<div class="phone-doll" id="phone-doll"><span class="phone-doll-stale">${msg.phone.waitingImu}</span></div>` : ''}<aside class="notice info">${icon('tips', 48)}<div><strong>${msg.phone.tip}</strong><span>${msg.phone.drift}</span></div></aside><div class="hint">${icon('command', 25)}<span>${msg.phone.grip}</span></div>${teleopGripControls()}${handSidePicker()}${helpers.wristCameras}${sessionEndButton(msg.phone.end, 'id="phone-end"')}`, populate);
       if (layout === 'calibrated') {
         doll = createPhoneDoll(panel.querySelector('#phone-doll'), mapping);
         doll.orientation(sample.quaternion);
@@ -289,7 +290,7 @@ export function createPhone(actions) {
       panel.querySelectorAll('[data-hand-side]').forEach((button) => { button.onclick = () => selectSide(Number(button.dataset.handSide)); });
       panel.querySelectorAll('[data-teleop-grip]').forEach((button) => { button.onclick = () => grip(Number(button.dataset.teleopGrip)); });
     } else {
-      helpers.animatePanel(panel, `${helpers.back()}<h1>配对手机</h1><p>将同一局域网下的手机作为遥操设备，按住使能后用 IMU 估计相对位移和朝向。</p>${pairingView('手机遥操配对二维码')}`, populate);
+      helpers.animatePanel(panel, `${helpers.back()}<h1>${msg.phone.pair}</h1><p>${msg.phone.setup}</p>${pairingView(msg.phone.qr)}`, populate);
       panel.querySelector('[data-phone-refresh]').onclick = () => { void pair(); };
     }
   }
@@ -310,7 +311,7 @@ export function createPhone(actions) {
     if (panel) delete panel.dataset.phoneLayout;
     panel = null;
   }
-  const onVisibility = () => { if (document.hidden) stopInput('电脑页面已隐藏，请重新按住操控'); };
+  const onVisibility = () => { if (document.hidden) stopInput(msg.phone.hidden); };
   const onKey = (event) => {
     if (event.defaultPrevented || !actions.isActive() || phase !== 'connected' || !sceneReady || event.repeat || event.ctrlKey || event.metaKey || event.altKey || document.activeElement?.closest('input,select,textarea,[contenteditable=true]')) return;
     if (event.code === 'KeyQ' || event.code === 'KeyE') { event.preventDefault(); grip(event.code === 'KeyQ' ? 0 : 1); }
@@ -319,10 +320,10 @@ export function createPhone(actions) {
   window.addEventListener('keydown', onKey);
   return {
     render(container, api) { if (panel !== container) delete container.dataset.phoneLayout; panel = container; helpers = api; draw(); if (!room && phase === 'pairing') void pair(); },
-    setScene(value, currentTargets) { stopInput('场景已切换，请重新按住操控'); metadata = value; targets = currentTargets; sceneReady = !!value; grips = [false, false]; sendState(); },
+    setScene(value, currentTargets) { stopInput(msg.phone.changed); metadata = value; targets = currentTargets; sceneReady = !!value; grips = [false, false]; sendState(); },
     updateTargets(value) { targets = value; updateDollTarget(); },
-    setPaused(value) { if (paused === !!value) return; paused = !!value; stopInput('场景已暂停或恢复，请重新按住操控'); },
-    hold() { stopInput('场景状态已改变，请重新按住操控'); },
+    setPaused(value) { if (paused === !!value) return; paused = !!value; stopInput(msg.phone.pause); },
+    hold() { stopInput(msg.phone.stateChanged); },
     stop,
     get link() { return link; },
     dispose() { stop(); document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('keydown', onKey); },

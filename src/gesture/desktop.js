@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import { Quaternion, Vector3 } from 'three';
 import { createPeer, icon, POSE_BYTES, readPose, STALE_MS, statusDot } from '../runtime.js';
 import { createPhonePairing } from '../phone-pairing.js';
@@ -15,18 +16,18 @@ import './style.css';
 
 const reveal = (name, contents = '') => `<div class="gesture-reveal ${name}"><div><div>${contents}</div></div></div>`;
 const cameraPanel = (label, retry = false) => cameraPreview({ label, retry, overlay: true }) + cameraFeedback;
-const phonePanel = () => reveal('gesture-phone-pairing', pairingView('手机相机配对二维码'))
+const phonePanel = () => reveal('gesture-phone-pairing', pairingView(msg.camera.pairingCode))
   + reveal('gesture-phone-connected', `
-  <div class="phone-connection">${statusDot('green')}<strong>已连接</strong><span data-gesture-phone-name></span></div>
-  ${cameraPreview({ label: '手机相机已就绪', remote: true })}${cameraFeedback}`);
+  <div class="phone-connection">${statusDot('green')}<strong>${msg.common.connected}</strong><span data-gesture-phone-name></span></div>
+  ${cameraPreview({ label: msg.camera.phoneReady, remote: true })}${cameraFeedback}`);
 const cameraLayout = () => `<div class="gesture-io" data-phone="false"><div class="gesture-phone-module">
   <div class="gesture-phone-header">
-    <span class="gesture-phone-title" aria-hidden="true">${icon('phone', 32)}使用手机相机</span>
-    <button type="button" data-gesture-phone aria-label="使用手机相机" aria-controls="gesture-phone-config" aria-expanded="false">${icon('arrow', 24)}</button>
-    <button type="button" data-gesture-phone-close aria-label="关闭手机相机配置" inert>${icon('close', 21)}</button>
+    <span class="gesture-phone-title" aria-hidden="true">${msg.camera.usePhoneWithIcon(icon('phone', 32))}</span>
+    <button type="button" data-gesture-phone aria-label="${msg.camera.usePhone}" aria-controls="gesture-phone-config" aria-expanded="false">${icon('arrow', 24)}</button>
+    <button type="button" data-gesture-phone-close aria-label="${msg.camera.closeSetup}" inert>${icon('close', 21)}</button>
   </div>
   ${reveal('gesture-phone-config', phonePanel())}</div>
-  ${reveal('gesture-camera-zone', cameraPanel('电脑摄像头画面', true))}</div>`;
+  ${reveal('gesture-camera-zone', cameraPanel(msg.camera.desktopFeed, true))}</div>`;
 
 function setVisible(element, value) {
   element.dataset.visible = String(value);
@@ -64,7 +65,7 @@ export function createGestureDesktop(actions) {
   function failRun(current, error) {
     if (run !== current) return;
     clearRun();
-    current.preview.state('missing', current.local ? '相机画面不可用' : undefined);
+    current.preview.state('missing', current.local ? msg.camera.noFeed : undefined);
     current.feedback.error(error);
   }
 
@@ -106,7 +107,7 @@ export function createGestureDesktop(actions) {
     try {
       current.local = await openGestureCamera('user');
       if (current !== run) { stopStream(current.local); return; }
-      current.local.getVideoTracks()[0].onended = () => failRun(current, '摄像头已停止供帧，请重试');
+      current.local.getVideoTracks()[0].onended = () => failRun(current, msg.camera.noFrames);
       vision(current, current.local);
     } catch { failRun(current, ''); }
   }
@@ -116,7 +117,7 @@ export function createGestureDesktop(actions) {
     const connected = phase === 'connected';
     setVisible(phone.pairing, !connected);
     setVisible(phone.node, connected);
-    if (connected) phone.node.querySelector('[data-gesture-phone-name]').textContent = name || '手机';
+    if (connected) phone.node.querySelector('[data-gesture-phone-name]').textContent = name || msg.camera.phone;
     else updatePairingView(phone.pairing, connection);
   }
 
@@ -194,13 +195,13 @@ export function createGestureDesktop(actions) {
       phone.preview.mirror(connection.mirrored);
       phone.feedback.error('');
       phone.feedback.fov(null);
-      phone.preview.state('loading', '正在准备手机相机');
+      phone.preview.state('loading', msg.camera.preparingPhone);
     } else if (message.sequence === connection.sequence) {
       if (message.type === 'camera' && message.state === 'failed') {
         stopRemote();
         clearRemoteHand();
         connection.camera = 'failed';
-        phone.preview.state('missing', message.opened === true ? '相机画面不可用' : undefined);
+        phone.preview.state('missing', message.opened === true ? msg.camera.noFeed : undefined);
         phone.feedback.fov(null);
         phone.feedback.error(typeof message.reason === 'string' ? message.reason.slice(0, 160) : '');
       } else if (message.type === 'camera-step' && connection.camera === 'loading') {
@@ -240,7 +241,7 @@ export function createGestureDesktop(actions) {
           clearTimeout(expiry);
           connection.phase = 'connected';
           phone.feedback.error('');
-          phone.preview.state('loading', '等待手机相机');
+          phone.preview.state('loading', msg.camera.waitingPhone);
           renderPhone();
         },
         onPose(buffer) { if (matching()) receiveFrame(buffer); },
@@ -252,8 +253,8 @@ export function createGestureDesktop(actions) {
         },
         onClose: failed,
       });
-      expiry = setTimeout(() => failed('二维码已过期，请刷新后重新扫码'), Math.max(0, room.expiresAt - Date.now()));
-    } catch (error) { failed(error.message || '无法连接手机配对服务'); }
+      expiry = setTimeout(() => failed(msg.camera.expired), Math.max(0, room.expiresAt - Date.now()));
+    } catch (error) { failed(error.message || msg.camera.serviceFailed); }
   }
 
   function setPhone(value) {
@@ -276,7 +277,7 @@ export function createGestureDesktop(actions) {
       phone?.preview.dispose();
       panel = container;
       actions.setActive(true);
-      helpers.animatePanel(panel, `${helpers.back()}<div class="gesture-heading">${gestureIcon(46)}<h1>使用手势</h1><button type="button" class="gesture-guide-trigger">${icon('tips', 17)}引导</button></div>
+      helpers.animatePanel(panel, `${helpers.back()}<div class="gesture-heading">${gestureIcon(46)}<h1>${msg.camera.gestures}</h1><button type="button" class="gesture-guide-trigger">${msg.camera.guideWithIcon(icon('tips', 17))}</button></div>
         ${reveal('gesture-guide-slot')}${cameraLayout()}<div class="gesture-keys">${helpers.keys()}</div>${helpers.scaleSlider()}${helpers.wristCameras}`, () => {
         panel.classList.add('gesture-mounting');
         layout = panel.querySelector('.gesture-io');

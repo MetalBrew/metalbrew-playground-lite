@@ -2,7 +2,7 @@
 
 ## 唯一开发入口
 
-Playground Lite 的源码仓库为 `MetalBrew/metalbrew-playground-lite`，本地目录为 `/home/me/dev/metalbrew-playground-lite`，部署分支为 `main`。它是开发仓库，不再是 OS 仓库的部署快照。所有 Lite 代码、SDK、Notebook、Studio、场景、模型、录制和文档只在这里修改，不在 `metalbrew_os_beta` 中重建 `playground_lite/`，不向主仓库同步 Lite 源码或资源。
+Playground Lite 的源码仓库为 `MetalBrew/metalbrew-playground-lite`，本地目录为 `/home/me/dev/metalbrew-playground-lite`，部署分支为 `master`。它是开发仓库，不再是 OS 仓库的部署快照。所有 Lite 代码、SDK、Notebook、Studio、场景、模型、录制和文档只在这里修改，不在 `metalbrew_os_beta` 中重建 `playground_lite/`，不向主仓库同步 Lite 源码或资源。
 
 浏览器运行、Vite 构建和 EdgeOne 部署只依赖本仓库。资源生成后的 `public/models/`、`public/scenes/`、`public/notebook/`、`public/python/` 和 `public/xr/` 是部署输入，随对应源码提交。`public/encoded/` 为自动生成的传输资源，不提交。依赖由 `package.json` 与 `package-lock.json` 一起锁定。
 
@@ -50,7 +50,7 @@ npm run build:edgeone
 git diff --check
 ```
 
-未经用户要求不编写或运行额外测试、不上传、不操作真机。上传前完成全仓库 Ruff/格式、SDK 类型检查和部署构建；说明实际检查结果及环境限制。普通修改检查受影响范围，避免重复运行全部 Notebook。提交使用中文，部署推送至 `origin/main`；私有凭据、证书、依赖目录和临时文件不得进入提交。
+未经用户要求不编写或运行额外测试、不上传、不操作真机。上传前完成全仓库 Ruff/格式、SDK 类型检查和部署构建；说明实际检查结果及环境限制。普通修改检查受影响范围，避免重复运行全部 Notebook。提交使用中文，部署推送至 `origin/master`；私有凭据、证书、依赖目录和临时文件不得进入提交。
 
 ## Studio 调试
 

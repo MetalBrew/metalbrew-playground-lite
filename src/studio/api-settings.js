@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import { observeDemoAPI } from '../api-config.js';
 import { listModels, loadAPI, saveAPI, testModel } from './api.js';
 import { apiIndicator, button, updateApiIndicator } from './panels.js';
@@ -5,7 +6,7 @@ import { apiIndicator, button, updateApiIndicator } from './panels.js';
 export function createModelSettings({ onChange = () => {}, submit = '' } = {}) {
   const fields = document.createElement('div');
   fields.className = 'studio-model-settings';
-  fields.innerHTML = `<label>Base URL<input type="url" name="baseUrl" placeholder="https://api.openai.com/v1" required></label><label>API Key<input type="password" name="apiKey" placeholder="输入 API Key" autocomplete="off" required></label><label>模型<select name="model" size="4" aria-label="选择模型"></select></label><div class="studio-settings-actions">${apiIndicator('尚未测试模型')}${button('test-api', '测试模型')}${submit}</div><p class="studio-api-status" role="status"></p>`;
+  fields.innerHTML = `<label>Base URL<input type="url" name="baseUrl" placeholder="https://api.openai.com/v1" required></label><label>API Key<input type="password" name="apiKey" placeholder="${msg.api.key}" autocomplete="off" required></label><label>${msg.common.model}<select name="model" size="4" aria-label="${msg.api.select}"></select></label><div class="studio-settings-actions">${apiIndicator(msg.api.untested)}${button('test-api', msg.api.test)}${submit}</div><p class="studio-api-status" role="status"></p>`;
   const baseUrl = fields.querySelector('[name="baseUrl"]'), apiKey = fields.querySelector('[name="apiKey"]'), model = fields.querySelector('[name="model"]');
   const status = fields.querySelector('.studio-api-status'), test = fields.querySelector('[data-studio="test-api"]');
   let timer, request, loading, verified = false, failed = false;
@@ -14,13 +15,13 @@ export function createModelSettings({ onChange = () => {}, submit = '' } = {}) {
   function showModels(ids, selected) {
     if (ids.length) model.replaceChildren(...ids.map((id) => new Option(id, id, false, id === selected)));
     else {
-      const option = new Option('输入 Key 后自动获取模型', '', true, true);
+      const option = new Option(msg.api.automatic, '', true, true);
       option.disabled = true; model.replaceChildren(option);
     }
   }
   function update() {
     const state = loading ? 'loading' : failed ? 'error' : verified ? 'success' : 'idle';
-    const label = loading === 'list' ? '正在获取模型' : loading === 'test' ? '正在测试模型' : failed ? '操作失败' : verified ? '模型可用' : '尚未测试模型';
+    const label = loading === 'list' ? msg.api.fetching : loading === 'test' ? msg.api.testing : failed ? msg.api.failed : verified ? msg.api.available : msg.api.untested;
     updateApiIndicator(fields.querySelector('.studio-api-indicator'), state, label);
     test.setAttribute('aria-disabled', String(loading === 'test'));
   }
@@ -60,7 +61,7 @@ export function createModelSettings({ onChange = () => {}, submit = '' } = {}) {
     if (loading === 'test') return;
     if (!baseUrl.reportValidity() || !apiKey.reportValidity()) return;
     const config = read();
-    if (!config.model) { status.textContent = '请选择模型'; model.focus(); return; }
+    if (!config.model) { status.textContent = msg.api.selectRequired; model.focus(); return; }
     verified = false; void run('test', config, testModel);
   });
   function restore(config) {

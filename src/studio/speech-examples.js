@@ -2,7 +2,8 @@ import { Downloads, manifest } from '../runtime.js';
 import { normalizeLines } from './speech-data.js';
 
 export function exampleSpeechFiles(scene, examples) {
-  return examples.filter((example) => example.speech).flatMap(({ id }) => {
+  const ids = new Set(examples.filter((example) => example.speech).map((example) => example.variantOf ?? example.id));
+  return [...ids].flatMap((id) => {
     const files = [`scenes/${scene}/speech/${id}.json`, `scenes/${scene}/speech/${id}.wav`];
     return files.every((key) => manifest[key]) ? files : [];
   });

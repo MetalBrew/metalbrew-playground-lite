@@ -1,4 +1,5 @@
 import numpy as np
+from metalbrew_sdk._messages import messages
 
 from .geometry import Pose
 
@@ -26,7 +27,7 @@ class RobotModel:
 
     def fit_pose(self, site, pose, q, *, precision=False):
         if "fit_pose" not in self._backend.capabilities:
-            raise ValueError("当前场景不提供工具位姿拟合")
+            raise ValueError(messages["fit"])
         return self._backend.fit_pose(self.sites[site], pose, q, precision)
 
     def copy(self):

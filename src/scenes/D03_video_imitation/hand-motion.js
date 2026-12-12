@@ -1,3 +1,4 @@
+import { msg } from '../../language.js';
 import { fingerChains } from '../../gesture/landmarks.js';
 import { difference, dot, fitDirections } from './direction-fit.js';
 import {
@@ -13,7 +14,7 @@ const fingerAxes = ['mcp_flex', 'mcp_abd', 'pip', 'dip'];
 export function createHandMotion(mj, model, data, limits, initial, kinematics, addConstraint) {
   const lookup = (kind, name) => {
     const id = mj.mj_name2id(model, mj.mjtObj[`mjOBJ_${kind}`].value, name);
-    if (id < 0) throw new Error(`手部模型缺少 ${name}`);
+    if (id < 0) throw new Error(msg.imitation.missing(name));
     return id;
   };
   const hands = ['left', 'right'].map((side) => {

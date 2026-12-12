@@ -1,3 +1,4 @@
+import { msg } from '../../language.js';
 import {
   CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace,
 } from 'three';
@@ -17,13 +18,14 @@ function drawOrder(ctx, order, images) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `800 51px ${font}`;
-  ctx.fillText('MetalBrew 无人超市', W / 2, 77);
+  ctx.fillText(msg.market.store, W / 2, 77);
   ctx.textAlign = 'left';
   ctx.fillStyle = displayPalette.text;
   ctx.font = `800 49px ${font}`;
-  ctx.fillText('订单', 43, 220);
+  ctx.fillText(msg.market.order, 43, 220);
+  const numberX = 55 + ctx.measureText(msg.market.order).width;
   ctx.font = `600 38px ${font}`;
-  ctx.fillText(`No.${order.number}`, 153, 223);
+  ctx.fillText(`No.${order.number}`, numberX, 223);
   ctx.fillStyle = displayPalette.line;
   ctx.fillRect(43, 260, W - 86, 3);
   order.lines.forEach(({ sku, quantity }, index) => {
@@ -40,7 +42,7 @@ function drawOrder(ctx, order, images) {
     }
     ctx.fillStyle = displayPalette.text;
     ctx.font = `700 45px ${font}`;
-    ctx.fillText(productName(sku), 157, top + 49);
+    ctx.fillText(productName(sku), 157, top + 49, 365);
     ctx.font = `800 48px ${font}`;
     ctx.textAlign = 'right';
     ctx.fillText(`×${quantity}`, W - 55, top + 49);
@@ -51,7 +53,7 @@ function drawOrder(ctx, order, images) {
   if (order.result === 'pending') return;
   ctx.font = `700 31px ${font}`;
   ctx.fillStyle = order.result === 'complete' ? displayPalette.success : displayPalette.warning;
-  ctx.fillText(order.result === 'complete' ? '配货完成' : '配货失败', 47, H - 63);
+  ctx.fillText(order.result === 'complete' ? msg.market.complete : msg.market.failed, 47, H - 63, W - 94);
 }
 
 export async function initialize(scene) {

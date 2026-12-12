@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, copyFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, normalizePath } from 'vite';
 import { apiDevelopment } from './resources/edgeone/dev.mjs';
 import { ideasDevelopment } from './resources/ideas/dev.mjs';
 import { prepareCompression, removeRawCopies } from './resources/compression.mjs';
@@ -70,7 +70,8 @@ function resourceManifest() {
         entries.push(`${JSON.stringify(key)}:{size:${packed?.size ?? bytes.length},url:versioned(${url},${JSON.stringify(version)})${transport}${placeholder}}`);
       };
       for (const directory of resourceDirectories) {
-        for (const name of readdirSync(join(root, 'public', directory), { recursive: true })) {
+        for (const file of readdirSync(join(root, 'public', directory), { recursive: true })) {
+          const name = normalizePath(file);
           if (name.endsWith('.tiny.webp')) continue;
           if (!/\.(apk|glb|gltf|bin|mp4|wav|webm|webp|png|jpg|mjb|json|onnx|task|wasm|mjs|zip|whl)$/.test(name)) continue;
           if (directory === 'physics' && name === 'metadata.json') continue;

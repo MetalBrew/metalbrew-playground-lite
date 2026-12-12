@@ -1,3 +1,4 @@
+import { msg } from '../../language.js';
 const detectionSize = 416, poseWidth = 192, poseHeight = 256;
 const jointCount = 17, frameSize = jointCount * 3, windowSize = 81;
 const strides = [8, 16, 32];
@@ -156,7 +157,7 @@ export async function liftPose(ort, model, xy, aspect, report) {
   for (let i = 0; i < xy.length; i += frameSize) {
     if (xy[i + 17] >= threshold && xy[i + 20] >= threshold) identified++;
   }
-  if (!count || identified < Math.min(count, Math.max(1, Math.min(12, Math.ceil(count * .1))))) throw new Error('未能稳定识别人物上半身，请换一段肩、肘和手腕清楚可见的视频。');
+  if (!count || identified < Math.min(count, Math.max(1, Math.min(12, Math.ceil(count * .1))))) throw new Error(msg.video.noBody);
   const input = modelInput(xy, aspect), result = new Float32Array(input.length), weights = new Float32Array(count);
   const last = Math.max(0, count - windowSize), starts = [];
   for (let start = 0; start < last; start += 40) starts.push(start);
@@ -192,6 +193,6 @@ export async function liftPose(ort, model, xy, aspect, report) {
     report((index + 1) / starts.length);
   }
   for (let i = 0; i < result.length; i++) result[i] /= weights[Math.floor(i / frameSize)];
-  if (!result.every(Number.isFinite)) throw new Error('3D 姿态包含无效坐标，请换一段视频。');
+  if (!result.every(Number.isFinite)) throw new Error(msg.video.invalidPose);
   return result;
 }

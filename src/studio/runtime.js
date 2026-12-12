@@ -1,7 +1,8 @@
+import { locale, msg } from '../language.js';
 import { createPythonRuntime } from '../python/session.js';
 
 export function createStudioRuntime(environment, generation, handlers) {
-  const runtime = createPythonRuntime(environment, () => new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }));
+  const runtime = createPythonRuntime(environment, () => new Worker(new URL('./worker.js', import.meta.url), { type: 'module', name: locale }));
   let sequence = 0, closed = false, executing = false, recovery;
   const pending = new Map();
   let resolveReady, rejectReady;
@@ -32,7 +33,7 @@ export function createStudioRuntime(environment, generation, handlers) {
   function cancel() {
     runtime.send('pause');
     if (!executing) return;
-    runtime.stop(); fail(new DOMException('执行已停止，未交付内容已清理', 'AbortError'));
+    runtime.stop(); fail(new DOMException(msg.studio.executionStopped, 'AbortError'));
     recovery = setTimeout(() => { if (!closed) runtime.restart(); }, 800);
   }
   return {
@@ -40,7 +41,7 @@ export function createStudioRuntime(environment, generation, handlers) {
     get available() { return !closed && !executing && !recovery; },
     send: runtime.send,
     call(method, value) {
-      if (closed || executing || recovery) return Promise.reject(new Error('运行环境忙碌或正在恢复，请稍后重试'));
+      if (closed || executing || recovery) return Promise.reject(new Error(msg.studio.busy));
       executing = true;
       const request = ++sequence;
       return new Promise((resolve, reject) => {
@@ -49,6 +50,6 @@ export function createStudioRuntime(environment, generation, handlers) {
       });
     },
     cancel,
-    dispose() { closed = true; clearTimeout(recovery); rejectReady(new DOMException('场景已切换', 'AbortError')); fail(new DOMException('场景已切换', 'AbortError')); runtime.dispose(); },
+    dispose() { closed = true; clearTimeout(recovery); rejectReady(new DOMException(msg.loading.changed, 'AbortError')); fail(new DOMException(msg.loading.changed, 'AbortError')); runtime.dispose(); },
   };
 }

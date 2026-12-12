@@ -1,7 +1,8 @@
+import { msg } from './language.js';
 import Camera from '@icon-park/svg/es/icons/Camera';
 import { icon } from './runtime.js';
 
-const sides = [['L', '左'], ['R', '右']];
+const sides = [['L', msg.common.left], ['R', msg.common.right]];
 const inset = 24, gap = 20, aspect = 3 / 2;
 const hiddenFrame = { opacity: 0, scale: .9 };
 const visibleFrame = { opacity: 1, scale: 1 };
@@ -12,7 +13,7 @@ const translate = ({ x, y }) => `translate(${x}px, ${y}px)`;
 export function createWristCameraPanels(root, controls, left, right, redraw) {
   const area = document.createElement('aside');
   area.className = 'wrist-camera-area';
-  area.setAttribute('aria-label', '腕部相机画面');
+  area.setAttribute('aria-label', msg.wrist.feed);
   area.hidden = true;
   area.style.setProperty('--wrist-camera-inset', `${inset}px`);
   root.append(area);
@@ -25,7 +26,7 @@ export function createWristCameraPanels(root, controls, left, right, redraw) {
     shadow.className = 'wrist-camera-shadow';
     shadow.setAttribute('aria-hidden', 'true');
     panel.hidden = shadow.hidden = true;
-    panel.innerHTML = `<figcaption aria-label="${name}手腕相机">${label}</figcaption><span class="wrist-camera-grip" aria-hidden="true">${grip}</span>`;
+    panel.innerHTML = `<figcaption aria-label="${msg.wrist.camera(name)}">${label}</figcaption><span class="wrist-camera-grip" aria-hidden="true">${grip}</span>`;
     area.append(shadow, panel);
     return { side, panel, shadow, canvas: null, point: null, anchor: null, mount: null, enabled: false };
   });
@@ -107,7 +108,7 @@ export function createWristCameraPanels(root, controls, left, right, redraw) {
   function reveal(view, point) {
     if (!view.canvas) {
       view.canvas = document.createElement('canvas');
-      view.canvas.setAttribute('aria-label', `${sides[view.side][1]}手腕相机实时画面`);
+      view.canvas.setAttribute('aria-label', msg.wrist.live(sides[view.side][1]));
       view.panel.prepend(view.canvas);
     }
     place(view, point);
@@ -291,7 +292,7 @@ export function createWristCameraPanels(root, controls, left, right, redraw) {
   }
 
   return {
-    controls: `<section class="wrist-camera-controls" aria-label="腕部相机"><h3>腕部相机</h3><div class="wrist-camera-settings"><div class="grip-controls wrist-camera-buttons" role="group" aria-label="左右腕部相机">${sides.map(([label, name], side) => `<button type="button" data-action="wrist-camera-${side}" data-wrist-camera-side="${side}" aria-controls="wrist-camera-${side}" aria-pressed="false" aria-label="${name}手腕相机"><strong>${label}</strong><span class="icon" aria-hidden="true">${cameraIcon}</span></button>`).join('')}</div><label class="wrist-camera-level"><span>地平线矫正</span><input name="wrist-camera-level" type="checkbox" role="switch" checked></label><small data-wrist-camera-space hidden>侧栏之间空间不足</small></div></section>`,
+    controls: `<section class="wrist-camera-controls" aria-label="${msg.wrist.title}"><h3>${msg.wrist.title}</h3><div class="wrist-camera-settings"><div class="grip-controls wrist-camera-buttons" role="group" aria-label="${msg.wrist.both}">${sides.map(([label, name], side) => `<button type="button" data-action="wrist-camera-${side}" data-wrist-camera-side="${side}" aria-controls="wrist-camera-${side}" aria-pressed="false" aria-label="${msg.wrist.camera(name)}"><strong>${label}</strong><span class="icon" aria-hidden="true">${cameraIcon}</span></button>`).join('')}</div><label class="wrist-camera-level"><span>${msg.wrist.horizon}</span><input name="wrist-camera-level" type="checkbox" role="switch" checked></label><small data-wrist-camera-space hidden>${msg.wrist.space}</small></div></section>`,
     sync,
     setReady(value) { ready = value; sync(); },
     setScene(mounts) {

@@ -1,3 +1,4 @@
+import { locale, msg } from '../language.js';
 import { gatherICE } from '../phone-signal.js';
 
 const pause = (ms, signal) => new Promise((resolve, reject) => {
@@ -10,11 +11,11 @@ async function exchange(url, payload, signal, token, local = false) {
   const response = await fetch(url, {
     method: 'POST', cache: 'no-store', signal, credentials: local ? 'omit' : 'same-origin',
     ...(local ? { targetAddressSpace: 'local' } : {}),
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { ...(!local ? { 'X-Playground-Language': locale } : {}), 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(payload),
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || '无法建立连接');
+  if (!response.ok) throw new Error(result.error || msg.robot.failed);
   return result;
 }
 
@@ -22,7 +23,7 @@ function lanEndpoint(text) {
   const endpoint = new URL(/^https?:\/\//i.test(text) ? text : `http://${text}`);
   const host = endpoint.hostname;
   if (endpoint.username || endpoint.password || endpoint.pathname !== '/' || endpoint.search || endpoint.hash ||
-      !/^(?:\d{1,3}\.){3}\d{1,3}$|^\[[a-f\d:]+\]$/i.test(host)) throw new Error('请输入机器人 IP 地址');
+      !/^(?:\d{1,3}\.){3}\d{1,3}$|^\[[a-f\d:]+\]$/i.test(host)) throw new Error(msg.robot.enterIp);
   if (!endpoint.port) endpoint.port = '5544';
   endpoint.pathname = '/offer';
   return endpoint;
@@ -30,7 +31,7 @@ function lanEndpoint(text) {
 
 async function confirmation(offer, answer) {
   const fingerprints = [offer, answer].map((sdp) => /^a=fingerprint:sha-256 ([0-9A-F:]+)\s*$/im.exec(sdp)?.[1]?.toUpperCase());
-  if (fingerprints.some((value) => !value)) throw new Error('协商缺少证书校验信息');
+  if (fingerprints.some((value) => !value)) throw new Error(msg.robot.certificate);
   const raw = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(fingerprints.join('\n'))));
   return Array.from(raw.subarray(0, 3), (value) => value.toString(16).padStart(2, '0')).join('').toUpperCase();
 }
@@ -51,20 +52,20 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
     closed = true;
     abort.abort(error);
     clearInterval(timer);
-    for (const task of requests.values()) task.finish(error || new Error('连接已断开'));
+    for (const task of requests.values()) task.finish(error || new Error(msg.mobile.ended));
     pc.close();
     if (inSync) onClose(error);
   }
   pc.onconnectionstatechange = () => {
-    if (['failed', 'closed'].includes(pc.connectionState)) close(new Error('机器人连接已断开'));
+    if (['failed', 'closed'].includes(pc.connectionState)) close(new Error(msg.robot.disconnected));
   };
   if (!motion) state.onmessage = ({ data }) => {
     if (inSync && typeof data === 'string' && data.length < 24000) onState(JSON.parse(data));
   };
 
   function request(op, args = {}, timeout = op === 'disconnect' ? 190000 : op.startsWith('acquire') || op === 'release' ? 95000 : 5000) {
-    if (control.readyState !== 'open') return Promise.reject(new Error('连接已断开'));
-    if (disconnecting && op !== 'ping') return Promise.reject(new Error('正在断开真机连接'));
+    if (control.readyState !== 'open') return Promise.reject(new Error(msg.mobile.ended));
+    if (disconnecting && op !== 'ping') return Promise.reject(new Error(msg.robot.disconnecting));
     const id = ++serial;
     return new Promise((resolve, reject) => {
       const finish = (error, result) => {
@@ -72,7 +73,7 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
         requests.delete(id);
         if (error) reject(error); else resolve(result);
       };
-      const expiry = setTimeout(() => finish(new Error('机器人未及时响应')), timeout);
+      const expiry = setTimeout(() => finish(new Error(msg.robot.noResponse)), timeout);
       requests.set(id, { finish, camera: op === 'camera' });
       try { control.send(JSON.stringify({ id, op, ...args })); } catch (error) { finish(error); }
     });
@@ -137,7 +138,7 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
         try {
           ({ sdp: answer } = await exchange(local, { sdp }, AbortSignal.any([abort.signal, AbortSignal.timeout(8000)]), null, true));
         } catch (error) {
-          if (error instanceof TypeError) throw new Error('无法访问此 IP，请检查局域网权限或改用配对码');
+          if (error instanceof TypeError) throw new Error(msg.robot.unreachable);
           throw error;
         }
         proof = await verify(await confirmation(sdp, answer));
@@ -152,10 +153,10 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
       await pc.setRemoteDescription({ type: 'answer', sdp: answer });
       const until = performance.now() + 10000;
       while (channels.some((ch) => ch.readyState !== 'open') && performance.now() < until) await pause(35, abort.signal);
-      if (channels.some((ch) => ch.readyState !== 'open')) throw new Error(address ? `无法连接核心板 ${address}` : '机器人连接超时');
+      if (channels.some((ch) => ch.readyState !== 'open')) throw new Error(address ? msg.robot.coreBoard(address) : msg.robot.timeout);
       const info = await request('hello', { version: 1, verify: proof, ...(motion ? { mode: 'motion' } : {}) });
-      if (info.version !== 1 || (motion && info.mode !== 'motion')) throw new Error('网关协议版本不兼容');
-      if (address && address !== info.link?.address) throw new Error('网关实际连接地址与所选地址不一致');
+      if (info.version !== 1 || (motion && info.mode !== 'motion')) throw new Error(msg.robot.protocol);
+      if (address && address !== info.link?.address) throw new Error(msg.robot.addressMismatch);
       inSync = true;
       heartbeat();
       return info;
@@ -168,6 +169,10 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
   return {
     connect, disconnect, request,
     close(error) { if (!disconnecting) close(error); },
-    command(value) { if (!disconnecting && state.readyState === 'open' && state.bufferedAmount < 4096) state.send(JSON.stringify(value)); },
+    command(value) {
+      if (disconnecting || state.readyState !== 'open' || state.bufferedAmount >= 4096) return false;
+      state.send(JSON.stringify(value));
+      return true;
+    },
   };
 }

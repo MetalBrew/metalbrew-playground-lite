@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 import * as ort from 'onnxruntime-web/wasm';
 import { Quaternion, Vector3 } from 'three';
 
@@ -16,7 +17,7 @@ export async function loadInference(downloads, key) {
   downloads.release([key]);
   if (!['poses,previous', 'poses,previous,velocity'].includes(session.inputNames.join(',')) || !session.outputNames.includes('joint_angles')) {
     await session.release();
-    throw new Error('Locus 权重必须使用新版运动策略接口');
+    throw new Error(msg.locus.outdated);
   }
   return session;
 }
@@ -105,7 +106,7 @@ export class Locus {
     try {
       if (this.stationary) await this.refinePosture(outputs, policy);
       if (result.data.length !== meta.network_joints.length || !result.data.every(Number.isFinite)) {
-        throw new Error('Locus 返回无效关节位置');
+        throw new Error(msg.locus.invalid);
       }
       result.data.forEach((value, i) => { data.qpos[meta.network_joints[i]] = value; });
       policy.previous = Array.from(result.data);
@@ -184,7 +185,7 @@ export function loadLocus(mj, downloads, robot) {
     const vfs = new mj.MjVFS();
     try {
       const model = mj.MjModel.mj_loadModel(filename, vfs);
-      if (!model) throw new Error('无法加载 Locus 模型');
+      if (!model) throw new Error(msg.locus.failed);
       const data = new mj.MjData(model);
       const solver = new Locus(mj, model, data, meta, session);
       data.qpos.set(meta.initial);

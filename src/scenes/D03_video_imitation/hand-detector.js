@@ -1,3 +1,4 @@
+import { msg } from '../../language.js';
 import { wristIndices } from './hand-skeleton.js';
 
 function handRegions(body, width, height, mirrored) {
@@ -17,7 +18,7 @@ function handRegions(body, width, height, mirrored) {
 
 export function createWristCrops(mirrored, canvases) {
   const contexts = canvases.map((canvas) => canvas.getContext('2d', { alpha: false }));
-  if (contexts.some((context) => !context)) throw new Error('无法读取视频手部画面');
+  if (contexts.some((context) => !context)) throw new Error(msg.imitation.handFrame);
   return async (image, pose, infer) => {
     const { width, height } = image;
     const regions = handRegions(pose, width, height, mirrored);

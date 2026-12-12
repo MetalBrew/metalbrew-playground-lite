@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 import { Tensor } from 'onnxruntime-web/wasm';
 import { createInference } from './robot-inference.js';
 
@@ -16,11 +17,11 @@ export async function loadSuperSonicLite(downloads) {
     }
     const digest = await crypto.subtle.digest('SHA-256', model);
     const hex = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('');
-    if (offset !== model.length || hex !== config.sha256) throw new Error('SuperSonicLite 权重校验失败');
+    if (offset !== model.length || hex !== config.sha256) throw new Error(msg.sonic.checksum);
     const session = await createInference(downloads, Promise.resolve(model));
     if (session.inputNames.join(',') !== 'proprio,ref_kp' || session.outputNames.join(',') !== 'action,joint_pos_target') {
       await session.release();
-      throw new Error('SuperSonicLite 权重接口不匹配');
+      throw new Error(msg.sonic.interface);
     }
     return { config, session };
   } finally { downloads.release([metadata, ...config.parts]); }
@@ -69,7 +70,7 @@ export class SuperSonicLite {
     try {
       const { action: next, joint_pos_target: target } = result;
       if ([next, target].some((tensor) => tensor.data.length !== action.length || !tensor.data.every(Number.isFinite))) {
-        throw new Error('SuperSonicLite 返回无效的关节位置');
+        throw new Error(msg.sonic.position);
       }
       action.set(next.data);
       return target.data.slice();

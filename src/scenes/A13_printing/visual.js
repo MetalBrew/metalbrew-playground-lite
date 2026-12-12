@@ -1,3 +1,4 @@
+import { msg } from '../../language.js';
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { displayPalette as palette } from '../display-palette.js';
 
@@ -34,10 +35,10 @@ function plane(parent, size, texture, transparent = false, depth = 0) {
   return mesh;
 }
 
-function text(ctx, value, x, y, size, color, weight = 600) {
+function text(ctx, value, x, y, size, color, weight = 600, maxWidth = ctx.canvas.width) {
   ctx.font = `${weight} ${size}px ${font}`;
   ctx.fillStyle = color;
-  ctx.fillText(value, x, y);
+  ctx.fillText(value, x, y, maxWidth);
 }
 
 function roundRect(ctx, x, y, w, h, radius, color) {
@@ -72,15 +73,16 @@ function display(parent, size, brand) {
     ctx.drawImage(brand, 25, 19, 173, 33);
     text(ctx, '3D PRINTER', 527, 47, 26, palette.onHeader, 760);
 
-    const title = plate === 'printed' ? '打印完成' : plate ? '待机' : '等待打印板';
-    text(ctx, title, 27, 135, 51, palette.text, 760);
-    text(ctx, plate === 'printed' ? '打印任务已结束' : plate ? '打印板已就位' : '热床未检测到打印板',
-      28, 178, 29, ink);
+    const title = plate === 'printed' ? msg.printer.printed : plate ? msg.coffee.standby : msg.printer.waiting;
+    text(ctx, title, 27, 135, 51, palette.text, 760, 405);
+    text(ctx, plate === 'printed' ? msg.printer.finished : plate ? msg.printer.installed : msg.printer.missing,
+      28, 178, 29, ink, 600, 405);
     roundRect(ctx, 454, 100, 240, 89, 14, palette.inset);
-    text(ctx, `门 ${doorOpen ? '开' : '关'}   ·   AMS ${lidOpen ? '开' : '关'}`, 470, 153, 28, palette.text);
+    text(ctx, msg.printer.doorState(doorOpen ? msg.printer.open : msg.printer.closed), 470, 135, 26, palette.text, 600, 208);
+    text(ctx, msg.printer.lidState(lidOpen ? msg.printer.open : msg.printer.closed), 470, 170, 26, palette.text, 600, 208);
     ctx.fillStyle = palette.line;
     ctx.fillRect(26, 204, 668, 2);
-    text(ctx, 'AMS 料仓', 28, 245, 27, ink, 750);
+    text(ctx, msg.printer.slots, 28, 245, 27, ink, 750);
     slots.forEach((slot, index) => {
       const x = 26 + index * 170;
       roundRect(ctx, x, 261, 157, 126, 14, palette.inset);
@@ -88,8 +90,8 @@ function display(parent, size, brand) {
       const color = spoolColors[slot?.color] ?? palette.line;
       roundRect(ctx, x + 13, 313, 129, 12, 6, palette.line);
       if (slot?.fill) roundRect(ctx, x + 13, 313, 129 * slot.fill, 12, 6, color);
-      text(ctx, slot ? (slot.fill ? `${slot.fill * 100}%` : '空卷') : '空槽',
-        x + 13, 364, 26, slot?.fill === 0 ? palette.warning : palette.text);
+      text(ctx, slot ? (slot.fill ? `${slot.fill * 100}%` : msg.printer.empty) : msg.printer.free,
+        x + 13, 364, 26, slot?.fill === 0 ? palette.warning : palette.text, 600, 130);
     });
     texture.needsUpdate = true;
   };

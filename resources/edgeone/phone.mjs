@@ -1,3 +1,4 @@
+import { requestMessages } from './messages.mjs';
 import { getStore } from '@edgeone/pages-blob';
 import { authorized, json, sameOrigin } from './access.mjs';
 
@@ -16,11 +17,12 @@ async function clean(store) {
 }
 
 export async function phoneRequest({ request, env }, storeFactory = defaultStore) {
+  const errors = requestMessages(request);
   const url = new URL(request.url);
   const publicHost = request.headers.get('eo-pages-host');
   if (publicHost) url.href = `https://${publicHost}${url.pathname}${url.search}`;
-  if (!await authorized(request, env, url.host)) return json({ error: '请先输入访问密码' }, 401);
-  if (!sameOrigin(request, url.origin)) return json({ error: '禁止跨站请求' }, 403);
+  if (!await authorized(request, env, url.host)) return json({ error: errors.auth }, 401);
+  if (!sameOrigin(request, url.origin)) return json({ error: errors.crossSite }, 403);
   const path = url.pathname.replace(/\/+$/, '');
   if (path === '/api/phone/config' && request.method === 'GET') return json({ origin: url.origin, version: 1, transport: 'http' });
   try {
@@ -34,15 +36,15 @@ export async function phoneRequest({ request, env }, storeFactory = defaultStore
       const ownerToken = `${id}.${credentials.desktop}`, phoneToken = `${id}.${credentials.phone}`;
       return json({ id, expiresAt, ownerToken, phoneToken }, 201);
     }
-    if (path !== '/api/phone/signal') return json({ error: '配对接口不存在' }, 404);
-    if (!['GET', 'POST', 'DELETE'].includes(request.method)) return json({ error: '请求方法不支持' }, 405);
+    if (path !== '/api/phone/signal') return json({ error: errors.phoneRoute }, 404);
+    if (!['GET', 'POST', 'DELETE'].includes(request.method)) return json({ error: errors.method }, 405);
     const [room, credential, extra] = (request.headers.get('authorization')?.replace(/^Bearer /, '') || '').split('.');
-    if (!roomPattern.test(room) || !credentialPattern.test(credential) || extra !== undefined) return json({ error: '配对已过期，请重新扫码' }, 401);
+    if (!roomPattern.test(room) || !credentialPattern.test(credential) || extra !== undefined) return json({ error: errors.phoneExpired }, 401);
     const prefix = `rooms/${room}/`;
     const meta = await store.get(`${prefix}meta`, { type: 'json' });
-    if (!meta || meta.expiresAt <= Date.now() || meta.host !== url.host) return json({ error: '配对已结束，请重新扫码' }, 410);
+    if (!meta || meta.expiresAt <= Date.now() || meta.host !== url.host) return json({ error: errors.phoneEnded }, 410);
     const role = ['desktop', 'phone'].find((role) => meta.credentials?.[role] === credential);
-    if (!role) return json({ error: '配对凭证无效，请重新扫码' }, 401);
+    if (!role) return json({ error: errors.credential }, 401);
     if (request.method === 'DELETE') {
       if (role === 'desktop') await Promise.all(suffixes.map((suffix) => store.delete(prefix + suffix)));
       else await store.setJSON(`${prefix}ended`, true, options);
@@ -52,7 +54,7 @@ export async function phoneRequest({ request, env }, storeFactory = defaultStore
       const names = role === 'desktop' ? ['ended', 'joined', 'answer'] : ['ended', 'offer'];
       const values = await Promise.all(names.map((name) => store.get(prefix + name, { type: 'json' })));
       const state = Object.fromEntries(names.map((name, index) => [name, values[index]]));
-      if (state.ended) return json({ messages: [{ type: 'ended', reason: '配对已结束，请重新扫码' }] });
+      if (state.ended) return json({ messages: [{ type: 'ended', reason: errors.phoneEnded }] });
       const messages = [];
       if (state.joined) messages.push({ type: 'peer-joined' });
       const description = state.answer || state.offer;
@@ -60,19 +62,19 @@ export async function phoneRequest({ request, env }, storeFactory = defaultStore
       return json({ messages });
     }
     const text = await request.text();
-    if (text.length > 65536) return json({ error: '配对消息过长' }, 413);
+    if (text.length > 65536) return json({ error: errors.messageTooLong }, 413);
     let message;
-    try { message = JSON.parse(text); } catch { return json({ error: '配对消息无效' }, 400); }
+    try { message = JSON.parse(text); } catch { return json({ error: errors.messageInvalid }, 400); }
     if (message.type === 'join') {
       if (role === 'phone') await store.setJSON(`${prefix}joined`, true, options);
     } else if (message.type === 'signal') {
       const type = role === 'desktop' ? 'offer' : 'answer';
-      if (message.description?.type !== type || typeof message.description.sdp !== 'string' || message.description.sdp.length > 60000) return json({ error: '协商描述无效' }, 400);
+      if (message.description?.type !== type || typeof message.description.sdp !== 'string' || message.description.sdp.length > 60000) return json({ error: errors.offerInvalid }, 400);
       await store.setJSON(prefix + type, { type, sdp: message.description.sdp }, options);
-    } else return json({ error: '不支持的配对消息' }, 400);
+    } else return json({ error: errors.pairingUnsupported }, 400);
     return json({ ok: true });
   } catch (error) {
     console.error('Phone signaling storage:', error.message);
-    return json({ error: '配对存储暂时不可用，请检查 Makers Blob 服务后重试' }, 503);
+    return json({ error: errors.phoneStore }, 503);
   }
 }

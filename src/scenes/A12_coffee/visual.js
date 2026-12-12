@@ -1,3 +1,4 @@
+import { msg } from '../../language.js';
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { waterFlow } from '../../liquid/flow-visual.js';
 import { puddleVisual } from '../../liquid/puddle-visual.js';
@@ -8,17 +9,17 @@ import { cupLimit, drinks } from './drinks.js';
 const fonts = '"Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
 const width = 904, height = 256;
 const machineSteps = {
-  cup: ['放入陶瓷杯', '杯口对准出液口'],
-  select: ['选择饮品', '按下方任一饮品键'],
-  filled: ['请换空杯', '杯中已有饮品'],
-  heating: ['预热中', '正在加热水路'],
-  extracting: ['正在萃取', '请稍候'],
-  diluting: ['正在注水', '请稍候'],
-  draining: ['正在滴滤', '请稍候'],
-  paused: ['制作已暂停', '请将杯子放稳'],
-  ready: ['制作完成', '请取杯'],
-  standby: ['待机', '本次制作已结束'],
-  limit: ['本轮制作结束', `已完成 ${cupLimit} 杯饮品`],
+  cup: [msg.coffee.placeCup, msg.coffee.align],
+  select: [msg.coffee.select, msg.coffee.press],
+  filled: [msg.coffee.emptyCup, msg.coffee.filled],
+  heating: [msg.coffee.preheating, msg.coffee.heating],
+  extracting: [msg.coffee.brewing, msg.coffee.wait],
+  diluting: [msg.coffee.water, msg.coffee.wait],
+  draining: [msg.coffee.drips, msg.coffee.wait],
+  paused: [msg.coffee.pause, msg.coffee.steady],
+  ready: [msg.coffee.ready, msg.coffee.take],
+  standby: [msg.coffee.standby, msg.coffee.finished],
+  limit: [msg.coffee.complete, msg.coffee.made(cupLimit)],
 };
 
 function canvasPlane(parent, size, pixels, depth) {
@@ -33,10 +34,10 @@ function canvasPlane(parent, size, pixels, depth) {
   return { texture, ctx: canvas.getContext('2d') };
 }
 
-function write(ctx, text, x, y, size, color, weight = 600, font = fonts) {
+function write(ctx, text, x, y, size, color, weight = 600, font = fonts, maxWidth = ctx.canvas.width) {
   ctx.font = `${weight} ${size}px ${font}`;
   ctx.fillStyle = color;
-  ctx.fillText(text, x, y);
+  ctx.fillText(text, x, y, maxWidth);
 }
 
 function screen(parent, size) {
@@ -53,14 +54,14 @@ function screen(parent, size) {
     ctx.fillRect(0, 0, width, height);
     ctx.fillStyle = palette.header;
     ctx.fillRect(0, 0, width, 66);
-    write(ctx, 'MetalBrew 自助咖啡机', 30, 46, 35, palette.onHeader, 800);
+    write(ctx, msg.coffee.shop, 30, 46, 35, palette.onHeader, 800);
     ctx.textAlign = 'right';
     if (recipe) write(ctx, recipe.label, width - 30, 46, 34, palette.onHeader, 800);
     ctx.textAlign = 'left';
 
     const titleColor = stage === 'paused' ? palette.warning : stage === 'ready' ? palette.success : palette.text;
-    write(ctx, title, 29, 144, 58, titleColor, 800);
-    write(ctx, stage === 'cup' && misaligned ? '将杯口居中并放稳' : guidance, 30, 199, 33, '#465852');
+    write(ctx, title, 29, 144, 58, titleColor, 800, fonts, recipe ? 550 : width - 60);
+    write(ctx, stage === 'cup' && misaligned ? msg.coffee.centerCup : guidance, 30, 199, 33, '#465852', 600, fonts, width - 60);
     if (recipe) {
       ctx.textAlign = 'right';
       write(ctx, `${shown} / ${recipe.volume} mL`, width - 30, 141, 36, palette.text, 750, 'system-ui, sans-serif');
@@ -89,7 +90,7 @@ function button(parent, size, drink) {
     ctx.fillRect(17, 18, 12, 94);
     ctx.textAlign = 'center';
     const ink = selected ? palette.onHeader : palette.text;
-    write(ctx, drink.label, 153, 63, 49, ink, 750);
+    write(ctx, drink.label, 153, 63, 49, ink, 750, fonts, 228);
     write(ctx, drink.mark, 153, 105, 23, ink, 700, 'system-ui, sans-serif');
     texture.needsUpdate = true;
   };

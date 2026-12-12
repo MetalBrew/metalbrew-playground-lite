@@ -32,12 +32,12 @@ export function placements(runtime) {
     const stable = aligned && speed < 0.01 && spin < 0.1 && !isHeld;
     if (!stable) runtime.stable[i] = NaN;
     else if (Number.isNaN(runtime.stable[i])) runtime.stable[i] = data.time;
-    if (stable && data.time - runtime.stable[i] >= 0.3) return '已归位';
-    if (isHeld) return '夹持中';
-    if (aligned) return '静置中';
-    if (matrix.elements[10] < 0) return '待翻面';
-    if (data.xpos[body * 3 + 2] < 0.2) return '掉落';
-    return floor[i] ? '盘上' : '盘外';
+    if (stable && data.time - runtime.stable[i] >= 0.3) return 'placed';
+    if (isHeld) return 'gripped';
+    if (aligned) return 'settling';
+    if (matrix.elements[10] < 0) return 'flip';
+    if (data.xpos[body * 3 + 2] < 0.2) return 'dropped';
+    return floor[i] ? 'onTray' : 'outside';
   });
 }
 

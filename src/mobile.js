@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 import { Quaternion, Vector3 } from 'three';
 import { InertialTracker } from './imu/tracker.js';
 import { icon, statusDot, createPeer, POSE_BYTES, STALE_MS, writePose } from './runtime.js';
@@ -23,12 +24,12 @@ class MotionTracker {
     this.collecting = false;
     this.frames = [];
     this.onMotion = (event) => this.sample(event);
-    this.onScreen = () => this.reset('屏幕方向已改变，请重新校准');
+    this.onScreen = () => this.reset(msg.mobile.orientationChanged);
   }
   start() {
     if (this.listening) return;
-    if (!window.isSecureContext) { this.onState('error', '请通过 HTTPS 打开手机页面以使用运动传感器'); return; }
-    if (!window.DeviceMotionEvent) { this.onState('error', '当前浏览器不支持运动传感器，请更换支持运动传感器的浏览器'); return; }
+    if (!window.isSecureContext) { this.onState('error', msg.mobile.secureContext); return; }
+    if (!window.DeviceMotionEvent) { this.onState('error', msg.mobile.unsupported); return; }
     window.addEventListener('devicemotion', this.onMotion);
     screenEvents.addEventListener(screenEvent, this.onScreen);
     this.listening = true;
@@ -37,7 +38,7 @@ class MotionTracker {
     this.start();
     if (!this.listening) return;
     const request = window.DeviceMotionEvent.requestPermission;
-    if (!this.permitted && request && await request.call(window.DeviceMotionEvent) !== 'granted') throw new Error('未获得运动传感器权限，请在浏览器设置中允许访问');
+    if (!this.permitted && request && await request.call(window.DeviceMotionEvent) !== 'granted') throw new Error(msg.mobile.permissionDenied);
     if (!this.listening) return;
     this.permitted = true;
     if (!this.calibrated) this.onState('uncalibrated');
@@ -45,7 +46,7 @@ class MotionTracker {
     this.permissionTimer = setTimeout(() => {
       if (performance.now() - this.lastMotion >= STALE_MS) {
         this.reset();
-        this.onState('error', '尚未收到完整 IMU 数据，请确认系统和浏览器允许访问运动传感器');
+        this.onState('error', msg.mobile.incomplete);
       }
     }, 2000);
   }
@@ -59,10 +60,10 @@ class MotionTracker {
   }
   calibrate() {
     this.reset();
-    if (!this.permitted || !this.lastMotion || performance.now() - this.lastMotion > STALE_MS) { this.onState('uncalibrated', '尚未收到完整 IMU 数据，请稍后重试'); return; }
+    if (!this.permitted || !this.lastMotion || performance.now() - this.lastMotion > STALE_MS) { this.onState('uncalibrated', msg.mobile.retryData); return; }
     this.collecting = true;
-    this.onState('calibrating', '保持屏幕朝上、顶部朝前，静止 3 秒…');
-    this.calibrationTimer = setTimeout(() => this.reset('未能完成校准，请保持手机静止后重试'), 5000);
+    this.onState('calibrating', msg.mobile.holdStill);
+    this.calibrationTimer = setTimeout(() => this.reset(msg.mobile.calibrationFailed), 5000);
   }
   begin(time) {
     this.filter.begin(time);
@@ -77,14 +78,14 @@ class MotionTracker {
     if (document.hidden || !ag || !gyro || ![ag.x, ag.y, ag.z, gyro.alpha, gyro.beta, gyro.gamma].every(Number.isFinite)) return;
     const now = event.timeStamp, age = performance.now() - now;
     if (now <= this.lastMotion || age > STALE_MS || age < -100) return;
-    if ((this.calibrated || this.collecting) && now - this.lastMotion > 120) this.reset('运动数据中断，请重新校准');
+    if ((this.calibrated || this.collecting) && now - this.lastMotion > 120) this.reset(msg.imu.interrupted);
     this.lastMotion = now;
     if (this.permissionTimer) { clearTimeout(this.permissionTimer); this.permissionTimer = undefined; }
     if (!this.permitted) { this.permitted = true; this.onState('uncalibrated'); }
     const sign = apple ? -1 : 1;
     const frame = { t: now, ag: [ag.x * sign, ag.y * sign, ag.z * sign], gyro: apple ? [gyro.alpha, gyro.beta, gyro.gamma] : [gyro.beta, gyro.gamma, gyro.alpha] };
     if (this.collecting) {
-      if (this.frames.length === 4096) { this.reset('采样数据异常，请重新校准'); return; }
+      if (this.frames.length === 4096) { this.reset(msg.mobile.invalidSamples); return; }
       this.frames.push(frame);
       if (now - this.frames[0].t < 3000) return;
       clearTimeout(this.calibrationTimer);
@@ -95,7 +96,7 @@ class MotionTracker {
       this.reference.copy(this.orientation).invert();
       this.collecting = false;
       this.calibrated = true;
-      this.onState('ready', '校准完成，可拿起手机并按住操控');
+      this.onState('ready', msg.mobile.calibrated);
     } else if (this.calibrated) {
       try { this.filter.sample(frame); }
       catch (error) { this.reset(error.message); return; }
@@ -122,7 +123,7 @@ class MotionTracker {
 
 const root = document.querySelector('#phone-app');
 const noticeIcon = icon('notice', 40);
-createMobileShell(root, `${mobileEnded}<section id="sensor-permission" class="mobile-permission"><h1>${noticeIcon}<span>需要 IMU 访问权限</span></h1><p id="sensor-description">允许访问运动传感器，用于估计手机相对位移和朝向。</p><button type="button" id="enable-sensors">请求访问</button></section><section id="sensor-calibration" class="mobile-calibration"><h1>${noticeIcon}<span>请完成校准</span></h1><ol><li>屏幕朝上平放在桌面上</li><li>手机顶部朝向您的正前方</li></ol><p id="calibration-description" hidden></p><button type="button" id="calibrate-sensors">校准</button></section>${mobileConnection}<div class="choice-group mobile-side" role="group" aria-label="选择控制的手">${[0, 1].map((side) => `<button type="button" data-side="${side}" aria-pressed="${side === 0}">${icon('palm', 32)}<span>${side ? '右手' : '左手'}</span></button>`).join('')}</div><button type="button" id="mobile-grip" class="mobile-grip primary"></button><button type="button" id="hold-control" class="mobile-hold" aria-pressed="false"><span class="hold-grip hold-grip-left" aria-hidden="true">${icon('drag', 28)}${icon('drag', 28)}${icon('drag', 28)}</span><span class="hold-content">${icon('tap', 78)}<strong id="hold-title">按住</strong><span id="hold-label">使能位姿跟踪</span></span><span class="hold-grip hold-grip-right" aria-hidden="true">${icon('drag', 28)}${icon('drag', 28)}${icon('drag', 28)}</span></button><button type="button" id="recalibrate-sensors" class="mobile-recalibrate" hidden>重新校准</button><p id="mobile-message" class="mobile-message" role="status" aria-live="polite">正在与电脑建立局域网连接…</p>`);
+createMobileShell(root, `${mobileEnded}<section id="sensor-permission" class="mobile-permission"><h1>${noticeIcon}<span>${msg.mobile.accessTitle}</span></h1><p id="sensor-description">${msg.mobile.accessBody}</p><button type="button" id="enable-sensors">${msg.mobile.requestAccess}</button></section><section id="sensor-calibration" class="mobile-calibration"><h1>${noticeIcon}<span>${msg.mobile.calibrateTitle}</span></h1><ol><li>${msg.mobile.faceUp}</li><li>${msg.mobile.pointForward}</li></ol><p id="calibration-description" hidden></p><button type="button" id="calibrate-sensors">${msg.mobile.calibrate}</button></section>${mobileConnection}<div class="choice-group mobile-side" role="group" aria-label="${msg.common.chooseHand}">${[0, 1].map((side) => `<button type="button" data-side="${side}" aria-pressed="${side === 0}">${icon('palm', 32)}<span>${side ? msg.common.rightHand : msg.common.leftHand}</span></button>`).join('')}</div><button type="button" id="mobile-grip" class="mobile-grip primary"></button><button type="button" id="hold-control" class="mobile-hold" aria-pressed="false"><span class="hold-grip hold-grip-left" aria-hidden="true">${icon('drag', 28)}${icon('drag', 28)}${icon('drag', 28)}</span><span class="hold-content">${icon('tap', 78)}<strong id="hold-title">${msg.mobile.hold}</strong><span id="hold-label">${msg.mobile.track}</span></span><span class="hold-grip hold-grip-right" aria-hidden="true">${icon('drag', 28)}${icon('drag', 28)}${icon('drag', 28)}</span></button><button type="button" id="recalibrate-sensors" class="mobile-recalibrate" hidden>${msg.mobile.recalibrate}</button><p id="mobile-message" class="mobile-message" role="status" aria-live="polite">${msg.mobile.connectingDesktop}</p>`);
 const elements = Object.fromEntries([...root.querySelectorAll('[id]')].map((element) => [element.id, element]));
 const get = (id) => elements[id];
 const sideButtons = root.querySelectorAll('[data-side]');
@@ -159,19 +160,19 @@ function update() {
   const enabled = !!activeEpoch;
   connectionDot.classList.toggle('green', connected);
   connectionDot.classList.toggle('red', !connected);
-  get('connection-label').textContent = ended ? '已断开' : connected ? '已连接' : '正在连接';
+  get('connection-label').textContent = ended ? msg.common.disconnected : connected ? msg.common.connected : msg.common.connecting;
   get('computer-name').textContent = computer;
   get('disconnect').disabled = !connected || ended;
   get('session-ended').hidden = !ended;
-  get('session-ended').querySelector('p').textContent = message || '如需再次使用，请重新扫描二维码。';
+  get('session-ended').querySelector('p').textContent = message || msg.mobile.reconnect;
   const authorized = motion.permitted;
   get('sensor-permission').hidden = ended || authorized && sensorState !== 'error';
   get('enable-sensors').disabled = ended;
-  get('sensor-description').textContent = sensorState === 'error' ? message : '允许访问运动传感器，用于估计手机相对位移和朝向。';
-  get('enable-sensors').textContent = sensorState === 'error' ? '重新请求访问' : '请求访问';
+  get('sensor-description').textContent = sensorState === 'error' ? message : msg.mobile.accessBody;
+  get('enable-sensors').textContent = sensorState === 'error' ? msg.mobile.requestAgain : msg.mobile.requestAccess;
   get('sensor-calibration').hidden = ended || sensorState === 'ready';
   get('calibrate-sensors').disabled = ended || !authorized || sensorState === 'calibrating';
-  get('calibrate-sensors').textContent = sensorState === 'calibrating' ? '正在校准…' : '校准';
+  get('calibrate-sensors').textContent = sensorState === 'calibrating' ? msg.mobile.calibrating : msg.mobile.calibrate;
   get('calibration-description').textContent = sensorDetail;
   get('calibration-description').hidden = !sensorDetail;
   get('recalibrate-sensors').hidden = ended || sensorState !== 'ready';
@@ -185,19 +186,19 @@ function update() {
   grip.disabled = ended || !connected || !ready;
   grip.classList.toggle('closed', grips[side]);
   grip.setAttribute('aria-pressed', String(grips[side]));
-  const label = `${grips[side] ? '张开' : '闭合'} <span>${gripTarget(side, grippers)}</span>`;
+  const label = `${grips[side] ? msg.mobile.open : msg.mobile.close} <span>${gripTarget(side, grippers)}</span>`;
   if (grip.innerHTML !== label) grip.innerHTML = label;
   get('hold-control').disabled = ended || !connected || !ready || sensorState !== 'ready' || clockOffset === null;
   get('hold-control').classList.toggle('tracking', enabled);
   get('hold-control').setAttribute('aria-pressed', String(enabled));
-  get('hold-title').textContent = enabled ? '' : held ? '准备中' : '按住';
-  get('hold-label').textContent = enabled ? '正在跟踪位姿' : held ? '正在建立相对参考' : '使能位姿跟踪';
-  get('mobile-message').textContent = ended ? '' : message || (enabled ? '松开保持当前位姿，再次按住重新起算位移。' : ready ? '按住后移动或转动手机，松开保持当前位姿。' : '等待电脑场景准备完成。');
+  get('hold-title').textContent = enabled ? '' : held ? msg.mobile.preparing : msg.mobile.hold;
+  get('hold-label').textContent = enabled ? msg.mobile.tracking : held ? msg.mobile.settingReference : msg.mobile.track;
+  get('mobile-message').textContent = ended ? '' : message || (enabled ? msg.mobile.releaseHint : ready ? msg.mobile.movementHint : msg.mobile.waitingScene);
 }
 
 function watchMotion() {
   const remaining = STALE_MS - (performance.now() - motion.lastMotion);
-  if (remaining <= 0) release('传感器数据中断，请重新按住操控');
+  if (remaining <= 0) release(msg.mobile.lostData);
   else watchdog = setTimeout(watchMotion, remaining);
 }
 
@@ -228,7 +229,7 @@ function control(value) {
     update();
   } else if (value.type === 'begin') {
     if (!held || pending !== value.request) return;
-    if (!motion.calibrated || performance.now() - motion.lastMotion > STALE_MS) { release('暂无有效 IMU 数据，请重新按住'); return; }
+    if (!motion.calibrated || performance.now() - motion.lastMotion > STALE_MS) { release(msg.mobile.noData); return; }
     activeEpoch = value.epoch;
     message = '';
     update();
@@ -243,7 +244,7 @@ function control(value) {
       clockOffset = value.desktop - (value.time + now) / 2;
       update();
     }
-  } else if (value.type === 'bye') disconnect('电脑已结束遥操，请重新扫码');
+  } else if (value.type === 'bye') disconnect(msg.mobile.endedByDesktop);
 }
 
 function disconnect(reason) {
@@ -279,12 +280,12 @@ get('enable-sensors').onclick = async () => {
 };
 get('calibrate-sensors').onclick = () => { if (ended) return; release(); motion.calibrate(); };
 get('recalibrate-sensors').onclick = () => { if (ended) return; release(); motion.reset(); };
-get('disconnect').onclick = () => disconnect('已断开，请在电脑刷新二维码后重新扫码');
+get('disconnect').onclick = () => disconnect(msg.mobile.connectionLost);
 sideButtons.forEach((button) => { button.onclick = () => { release(); peer?.send({ type: 'select', side: Number(button.dataset.side) }); }; });
 get('mobile-grip').onclick = () => peer?.send({ type: 'grip', side });
 get('hold-control').onpointerdown = (event) => {
   if (event.button !== 0 || held || get('hold-control').disabled) return;
-  if (performance.now() - motion.lastMotion > STALE_MS) { message = 'IMU 数据中断，请确认传感器权限'; update(); return; }
+  if (performance.now() - motion.lastMotion > STALE_MS) { message = msg.mobile.imuInterrupted; update(); return; }
   event.preventDefault();
   get('hold-control').setPointerCapture(event.pointerId);
   pointer = event.pointerId;
@@ -293,7 +294,7 @@ get('hold-control').onpointerdown = (event) => {
   motion.begin(pressedAt);
   pending = ++requestNumber;
   message = '';
-  if (!peer?.send({ type: 'begin', request: pending, calibration, time: pressedAt + clockOffset, quaternionWXYZ: [motion.relative.w, motion.relative.x, motion.relative.y, motion.relative.z] })) release('连接未就绪，请重新配对');
+  if (!peer?.send({ type: 'begin', request: pending, calibration, time: pressedAt + clockOffset, quaternionWXYZ: [motion.relative.w, motion.relative.x, motion.relative.y, motion.relative.z] })) release(msg.mobile.notReady);
   if (held) watchMotion();
   update();
 };
@@ -303,14 +304,14 @@ get('hold-control').onlostpointercapture = () => { if (held) release(); };
 get('hold-control').oncontextmenu = (event) => event.preventDefault();
 window.addEventListener('blur', () => release());
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) motion.reset('页面已隐藏，请重新校准');
+  if (document.hidden) motion.reset(msg.mobile.pageHidden);
   else if (motion.permitted) void keepAwake();
 });
-window.addEventListener('pagehide', () => disconnect('页面已离开'));
+window.addEventListener('pagehide', () => disconnect(msg.mobile.pageClosed));
 
 
 if (!room || !token) {
-  message = '请在电脑 Playground 中选择“使用手机”，扫描二维码打开此页面。';
+  message = msg.mobile.instructions;
   update();
 } else {
   try {
@@ -319,7 +320,7 @@ if (!room || !token) {
       onOpen() {
         if (ended) return;
         connected = true;
-        message = '已连接电脑，请完成 IMU 校准。';
+        message = msg.mobile.connectedImu;
         peer.send({ type: 'hello', name: phoneDeviceName() });
         peer.send({ type: 'sensor', state: sensorState, calibration });
         lastClockSync = performance.now();
@@ -331,7 +332,7 @@ if (!room || !token) {
       onClose(reason) { disconnect(reason); },
     });
     update();
-  } catch (error) { disconnect(error.message || '当前浏览器无法建立 WebRTC 连接，请更换支持 WebRTC 的浏览器'); }
+  } catch (error) { disconnect(error.message || msg.mobile.webRtc); }
 }
 
 if (!ended) motion.start();

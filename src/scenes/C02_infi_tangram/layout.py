@@ -1,7 +1,41 @@
+import os
+
 import numpy as np
 
 HEAD = "observation.images.global"
-PIECES = ("圆形", "三角形", "正方形", "长方形", "椭圆形")
+LABELS = {
+    "zh": {
+        "pieces": ("圆形", "三角形", "正方形", "长方形", "椭圆形"),
+        "phases": ("下探", "抬起", "搬运", "放下", "撤离"),
+        "no_space": "相机视野内没有足够大的空位",
+        "left": "左臂",
+        "right": "右臂",
+        "separator": "，",
+        "count": "{} {} 个",
+        "plan": "执行机械臂：{}\n抓取点：[{}] m\n放置点：[{}] m\n路点数：{}",
+        "calibration": "贴标偏差（拼板坐标系）",
+        "offset": "Tag {:02d}：X {:+z.2f} mm，Y {:+z.2f} mm，偏角 {:+z.2f}°",
+        "missing": "未测得",
+        "pose": "[{}] m，偏航 {:+.1f}°，双目 Z {}",
+        "observation": "拼板 Tag {:02d}：{}\n托盘：[{:.3f}, {:.3f}] m，偏航 {:+.1f}°\n可见托盘标签：{}",
+    },
+    "en": {
+        "pieces": ("circle", "triangle", "square", "rectangle", "oval"),
+        "phases": ("Descend", "Lift", "Transfer", "Lower", "Withdraw"),
+        "no_space": "No open spot large enough in the camera view",
+        "left": "Left arm",
+        "right": "Right arm",
+        "separator": ", ",
+        "count": "{} {}",
+        "plan": "Arm — {}\nPick — [{}] m\nPlace — [{}] m\nWaypoints — {}",
+        "calibration": "Tag offsets in piece coordinates",
+        "offset": "Tag {:02d} · X {:+z.2f} mm, Y {:+z.2f} mm, yaw {:+z.2f}°",
+        "missing": "Unavailable",
+        "pose": "[{}] m, yaw {:+.1f}°, Stereo Z {}",
+        "observation": "Piece tag {:02d} — {}\nTray — [{:.3f}, {:.3f}] m, yaw {:+.1f}°\nVisible tray tags — {}",
+    },
+}[os.getenv("PLAYGROUND_LANGUAGE", "zh")]
+PIECES = LABELS["pieces"]
 SLOT_XY = np.array(
     [
         [-0.0548404, -0.1124855],

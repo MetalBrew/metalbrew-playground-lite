@@ -1,3 +1,4 @@
+import { requestMessages } from '../edgeone/messages.mjs';
 import { authorized, json, sameOrigin } from '../edgeone/access.mjs';
 import { readText, SizeLimit } from '../edgeone/http-body.mjs';
 
@@ -12,18 +13,19 @@ const clients = new Map();
 let inFlight = 0;
 
 export async function roboapiRequest({ request, env, publicOrigin = new URL(request.url).origin, clientId }, fetchUpstream = fetch) {
+  const errors = requestMessages(request);
   const url = new URL(request.url), { method, headers } = request;
   const path = url.pathname.slice(roboapiPrefix.length);
   const site = headers.get('sec-fetch-site');
-  if (headers.get('x-playground-roboapi') !== '1' || !sameOrigin(request, publicOrigin) || site && site !== 'same-origin') return json({ error: '只允许从 Playground 同源调用' }, 403);
-  if (!await authorized(request, env, new URL(publicOrigin).host)) return json({ error: '请先输入访问密码' }, 401);
-  if (!url.pathname.startsWith(`${roboapiPrefix}/`) || url.search || !Object.hasOwn(routes, method) || !routes[method].test(path)) return json({ error: '不支持的 RoboAPI 路由' }, 404);
+  if (headers.get('x-playground-roboapi') !== '1' || !sameOrigin(request, publicOrigin) || site && site !== 'same-origin') return json({ error: errors.sameOriginRoboAPI }, 403);
+  if (!await authorized(request, env, new URL(publicOrigin).host)) return json({ error: errors.auth }, 401);
+  if (!url.pathname.startsWith(`${roboapiPrefix}/`) || url.search || !Object.hasOwn(routes, method) || !routes[method].test(path)) return json({ error: errors.roboRoute }, 404);
   const authorization = headers.get('authorization') || '';
-  if (!/^Bearer [!-~]{1,512}$/.test(authorization)) return json({ error: '缺少有效的 RoboAPI API Key' }, 401);
-  if (method === 'POST' && !/^application\/json\s*(?:;|$)/i.test(headers.get('content-type') || '')) return json({ error: '请求需要 JSON' }, 415);
+  if (!/^Bearer [!-~]{1,512}$/.test(authorization)) return json({ error: errors.apiKeyMissing }, 401);
+  if (method === 'POST' && !/^application\/json\s*(?:;|$)/i.test(headers.get('content-type') || '')) return json({ error: errors.jsonRequired }, 415);
 
   const active = clientId ? clients.get(clientId) ?? 0 : 0;
-  if (inFlight >= 12 || active >= 4) return json({ error: 'RoboAPI 转发暂时繁忙，请稍后重试' }, 503, { 'Retry-After': '1' });
+  if (inFlight >= 12 || active >= 4) return json({ error: errors.roboBusy }, 503, { 'Retry-After': '1' });
   const timeout = AbortSignal.timeout(25_000), clientSignal = request.signal;
   const signal = clientSignal instanceof AbortSignal ? AbortSignal.any([clientSignal, timeout]) : timeout;
   inFlight++;
@@ -34,12 +36,12 @@ export async function roboapiRequest({ request, env, publicOrigin = new URL(requ
       try {
         body = await readText(request, requestLimit, signal);
         const data = JSON.parse(body);
-        if (!data || typeof data !== 'object' || Array.isArray(data) || data.stream) return json({ error: '只支持非流式 JSON 对象' }, 400);
+        if (!data || typeof data !== 'object' || Array.isArray(data) || data.stream) return json({ error: errors.jsonObjectOnly }, 400);
         body = JSON.stringify(data);
       } catch (error) {
         if (signal.aborted) throw error;
-        if (error instanceof SizeLimit) return json({ error: 'RoboAPI 请求过大' }, 413);
-        return json({ error: '无效的 RoboAPI 请求' }, 400);
+        if (error instanceof SizeLimit) return json({ error: errors.roboTooLarge }, 413);
+        return json({ error: errors.roboInvalid }, 400);
       }
     }
     const result = await fetchUpstream(`${upstream}${path}`, {
@@ -58,7 +60,7 @@ export async function roboapiRequest({ request, env, publicOrigin = new URL(requ
     };
     let data;
     try { data = JSON.parse(text); }
-    catch { return json({ error: 'RoboAPI 上游未返回 JSON' }, result.ok ? 502 : result.status, responseHeaders); }
+    catch { return json({ error: errors.upstreamJson }, result.ok ? 502 : result.status, responseHeaders); }
     const redactJSON = (value) => {
       if (typeof value === 'string') return redact(value);
       if (Array.isArray(value)) return value.map(redactJSON);
@@ -67,7 +69,7 @@ export async function roboapiRequest({ request, env, publicOrigin = new URL(requ
     };
     return json(redactJSON(data), result.status, responseHeaders);
   } catch {
-    return signal.aborted ? json({ error: 'RoboAPI 请求已取消或上游超时' }, 504) : json({ error: 'RoboAPI 上游连接失败或响应过大' }, 502);
+    return signal.aborted ? json({ error: errors.upstreamTimeout }, 504) : json({ error: errors.upstreamFailed }, 502);
   } finally {
     inFlight--;
     if (clientId) {

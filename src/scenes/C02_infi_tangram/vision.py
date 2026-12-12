@@ -13,6 +13,7 @@ from .layout import (
     IMAGE_SIZE,
     K_LEFT,
     K_RIGHT,
+    LABELS,
     LEFT_BASIS,
     LEFT_ORIGIN,
     MARKER_LIFT,
@@ -316,28 +317,25 @@ def tag_label_box(origin, occupied, extent):
 
 
 def calibration_summary(offsets):
-    lines = ["贴标偏差（拼板坐标系）"]
+    lines = [LABELS["calibration"]]
     for i, ((x, y), yaw) in sorted(offsets.items()):
         degrees = (np.rad2deg(yaw) + 180) % 360 - 180
-        lines.append(
-            f"Tag {i:02d}：X {x * 1000:+z.2f} mm，Y {y * 1000:+z.2f} mm，"
-            f"偏角 {degrees:+z.2f}°"
-        )
+        lines.append(LABELS["offset"].format(i, x * 1000, y * 1000, degrees))
     return "\n".join(lines)
 
 
 def pose_summary(pose):
     position, yaw, height = pose
     xyz = ", ".join(f"{value:.3f}" for value in position)
-    stereo = "未测得" if height is None else f"{height:.3f} m"
-    return f"[{xyz}] m，偏航 {np.rad2deg(yaw):+.1f}°，双目 Z {stereo}"
+    stereo = LABELS["missing"] if height is None else f"{height:.3f} m"
+    return LABELS["pose"].format(xyz, np.rad2deg(yaw), stereo)
 
 
 def observation_summary(i, tags):
     (x, y), yaw = board(tags)
-    corners = "、".join(str(tag) for tag in sorted(TRAY_TAGS.keys() & tags.keys()))
-    return (
-        f"拼板 Tag {i:02d}：{pose_summary(tags[i])}\n"
-        f"托盘：[{x:.3f}, {y:.3f}] m，偏航 {np.rad2deg(yaw):+.1f}°\n"
-        f"可见托盘标签：{corners}"
+    corners = LABELS["separator"].join(
+        str(tag) for tag in sorted(TRAY_TAGS.keys() & tags.keys())
+    )
+    return LABELS["observation"].format(
+        i, pose_summary(tags[i]), x, y, np.rad2deg(yaw), corners
     )

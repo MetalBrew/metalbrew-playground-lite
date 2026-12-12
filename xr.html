@@ -5,25 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="referrer" content="no-referrer" />
     <meta name="theme-color" content="#141414" />
-    <title>WebXR 试验 · MetalBrew Playground Lite</title>
+    <title>WebXR · MetalBrew Playground Lite</title>
     <link rel="icon" type="image/svg+xml" sizes="any" href="/brand/favicon.svg" />
   </head>
   <body>
-    <canvas id="xr-scene" aria-label="WebXR 第一人称仿真"></canvas>
-    <main id="xr-launcher" class="glass panel">
-      <span class="xr-eyebrow">METALBREW PLAYGROUND · WEBXR</span>
-      <h1>戴上头显，进入机器人的视角。</h1>
-      <p>在头显浏览器中使用双手柄遥操。</p>
-      <label for="xr-scene-choice">选择例程</label>
-      <select id="xr-scene-choice"></select>
-      <label for="xr-eef-choice">末端执行器</label>
-      <select id="xr-eef-choice"><option value="gripper">夹爪</option><option value="hand">灵巧手</option></select>
-      <button id="xr-enter" disabled>正在检查 WebXR 支持…</button>
-      <p id="xr-status" role="status" aria-live="polite">正在准备场景</p>
-      <progress id="xr-progress" max="100" value="0"></progress>
-      <small>进入后先用扳机点击悬浮面板。开始遥操后，双击任一侧摇杆返回面板操作。<br>灵巧手通过手柄扳机控制包握。退出头显模式会结束遥操。</small>
-      <a href="./">返回标准 Playground</a>
-    </main>
     <script type="module" src="/src/webxr/main.js"></script>
   </body>
 </html>

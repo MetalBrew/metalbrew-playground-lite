@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 import { Box3, CanvasTexture, DoubleSide, Group, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from 'three';
 
 import { scaleText } from './runtime.js';
@@ -53,7 +54,7 @@ export function createTeleopRuler() {
     ticks[1].position.x = -length;
     distance.mesh.position.x = -length + 0.1 / 2;
     ratio.mesh.position.x = -0.224 / 2;
-    ratio.draw(`遥操比例${scaleText(value)}`, theme === 'light' ? '#5a7063' : '#bcbcbc');
+    ratio.draw(msg.controls.scale(scaleText(value)), theme === 'light' ? '#5a7063' : '#bcbcbc');
     group.userData.length = length;
   }
   setScale(1);

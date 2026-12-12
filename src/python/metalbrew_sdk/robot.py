@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import numpy as np
+from metalbrew_sdk._messages import messages
 
 from ._browser import BrowserBackend
 from ._compensation import Compensation
@@ -211,7 +212,7 @@ class Runtime:
         if backend.environment == "real":
             info = backend.device_info()
             if "registered_joints" not in info:
-                raise RuntimeError("请更新核心板通信服务以查询已注册关节")
+                raise RuntimeError(messages["service"])
             return tuple(info["registered_joints"])
         return tuple(backend.metadata["joints"])
 
@@ -237,9 +238,9 @@ class Runtime:
         if joints is not None:
             joints = (joints,) if isinstance(joints, str) else tuple(joints)
             if not body or not joints or len(set(joints)) != len(joints):
-                raise ValueError("选择至少一个不同的本体关节")
+                raise ValueError(messages["selection"])
             if missing := set(joints).difference(names):
-                raise ValueError(f"当前模型没有关节：{', '.join(sorted(missing))}")
+                raise ValueError(messages["unknown"].format(", ".join(sorted(missing))))
         if not body and (
             backend.environment != "real"
             or self._eef is None
@@ -286,7 +287,7 @@ class Runtime:
             )
         robot_gains = self.robot().JOINT_KPKD
         if body and not set(joints or names) <= robot_gains.keys():
-            raise ValueError("真机与当前模型的关节不匹配")
+            raise ValueError(messages["mismatch"])
         defaults = (
             dict(zip(names, backend.metadata["gains"], strict=True)) | robot_gains
         )

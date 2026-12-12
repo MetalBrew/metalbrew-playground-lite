@@ -1,15 +1,16 @@
+import { msg } from '../language.js';
 import { checkSpeech, packageVersion } from './speech-data.js';
 import { randomUUID } from '../uuid.js';
 
-export const studioState = { actions: [], sessions: [], drafts: new Map(), selected: null, session: null, panel: 'none', initialized: false };
+export const studioState = { actions: [], playlist: [], sessions: [], drafts: new Map(), selected: null, session: null, panel: 'none', initialized: false };
 
 export function commitMotion({ source, result, name, actionId = '', baseVersion = 0, speech }) {
   name = String(name).trim();
-  if (!name || name.length > 60) throw new Error('动作名称应为 1–60 个字符');
+  if (!name || name.length > 60) throw new Error(msg.studio.nameLength);
   const previous = actionId ? studioState.actions.find((a) => a.id === actionId) : null;
-  if (actionId && (!previous || previous.readonly || previous.metadata.version !== baseVersion)) throw new Error('目标不存在、为只读示例或版本已变化，请重新读取动作');
-  if (studioState.actions.some((a) => a.id !== actionId && a.metadata.name === name)) throw new Error('动作名称已存在，请使用其他名称');
-  if (!result.report.passed) throw new Error('动作验证未通过');
+  if (actionId && (!previous || previous.readonly || previous.metadata.version !== baseVersion)) throw new Error(msg.studio.invalidTarget);
+  if (studioState.actions.some((a) => a.id !== actionId && a.metadata.name === name)) throw new Error(msg.studio.duplicate);
+  if (!result.report.passed) throw new Error(msg.studio.validationFailed);
   const dialogue = speech === undefined
     ? (result.metadata?.speech ? { meta: result.metadata.speech, audio: result.audio } : previous?.metadata.speech ? { meta: previous.metadata.speech, audio: previous.audio } : null)
     : speech;

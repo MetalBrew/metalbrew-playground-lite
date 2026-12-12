@@ -1,10 +1,11 @@
+import { msg } from '../../language.js';
 import productLaunch from './theatre_product_launch.py?raw';
 import lotteryWin from './theatre_lottery_win.py?raw';
 import roadRage from './theatre_road_rage.py?raw';
 
 export const theatre = [
   {
-    id: 'demo-product-launch', name: '小剧场 · 产品发布会', source: productLaunch,
+    id: 'demo-product-launch', name: msg.motions.launch, source: productLaunch,
     speech: [
       { start: 0.45, text: "Today, we <emph>change</emph> everything.", voice: "EN_M1", style: "neutral", speed: 1.15 },
       { start: 3.35, text: "Introducing... the <emph>self-folding</emph> napkin.", voice: "EN_M1", style: "excited", speed: 1.2 },
@@ -13,7 +14,7 @@ export const theatre = [
     ],
   },
   {
-    id: 'demo-lottery-win', name: '小剧场 · 彩票中了 500 刀', source: lotteryWin,
+    id: 'demo-lottery-win', name: msg.motions.lottery, source: lotteryWin,
     speech: [
       { text: "Wait... is that my number?", start: 0.8, voice: "EN_M1", style: { soft: 0.4, neutral: 0.2 }, speed: 1.2, pitchRange: 1.3 },
       { text: "I won <emph>five hundred dollars!</emph>", start: 3.6, voice: "EN_M1", style: { excited: 0.7 }, speed: 1.2, pitchRange: 1.4 },
@@ -22,7 +23,7 @@ export const theatre = [
     ],
   },
   {
-    id: 'demo-road-rage', name: '小剧场 · 开车路怒症', source: roadRage,
+    id: 'demo-road-rage', name: msg.motions.rage, source: roadRage,
     speech: [
       { text: "<pitch +1st +5st>Whoa!</pitch> <pause 170ms/> Where did <emph>you</emph> come from?", start: 1.55, voice: "EN_M1", style: { excited: 0.53 } },
       { text: "Oh, <long 1.5>sure</long>, <pause 150ms/> it's <emph>your</emph> road. We're just <pitch +1st -3st>visiting</pitch>!", start: 4.05, voice: "EN_M1", style: { angry: 0.5, loud: 0.32 }, pitchRange: 1.25 },

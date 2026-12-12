@@ -1,3 +1,4 @@
+import { msg } from '../../language.js';
 const clearance = .0015;
 const nearDistance = .006;
 
@@ -100,7 +101,7 @@ export function createCollisionFit(mj, model, data, meta, qp, constraints) {
       rows.push(row); lower.push(limit); upper.push(Infinity);
     });
     let update;
-    try { update = qp.solve(hessian, linear, rows.flat(), upper, lower, new Int32Array(lower.length), '视频动作避碰'); }
+    try { update = qp.solve(hessian, linear, rows.flat(), upper, lower, new Int32Array(lower.length), msg.imitation.collision); }
     catch (error) {
       if (!/DAQP status -[1-6]\b/.test(error.message)) throw error;
       return null;
@@ -131,7 +132,12 @@ export function createCollisionFit(mj, model, data, meta, qp, constraints) {
   const validHome = feasible(home);
   if (!validHome || !clear()) {
     firstJac.delete(); secondJac.delete();
-    throw new Error(validHome ? '机器人初始姿态存在自碰撞' : '机器人初始姿态超出关节约束');
+    throw new Error(validHome ? msg.imitation.initialCollision : msg.imitation.initialLimits);
   }
-  return { home, fit, clear, set, dispose() { firstJac.delete(); secondJac.delete(); } };
+  function correct(pose) {
+    set(pose);
+    if (feasible(pose) && clear()) return null;
+    return project(pose, pose, pose);
+  }
+  return { home, fit, clear, set, correct, dispose() { firstJac.delete(); secondJac.delete(); } };
 }

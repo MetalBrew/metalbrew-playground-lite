@@ -1,3 +1,4 @@
+import { serviceMessages } from './resources/edgeone/messages.mjs';
 import { networkInterfaces } from 'node:os';
 import { existsSync, readFileSync, writeFileSync, mkdirSync, chmodSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -15,8 +16,8 @@ class Rooms {
 
   }
 
-  create() {
-    if (this.rooms.size >= 128) throw new Error('配对服务繁忙，请稍后再试');
+  create(errors) {
+    if (this.rooms.size >= 128) throw new Error(errors.phoneBusy);
     const room = { id: randomBytes(9).toString('base64url'), ownerToken: secret(), phoneToken: secret(), expiresAt: Date.now() + 300000, peers: new Map() };
     this.rooms.set(room.id, room);
     this.expire(room, 300000);
@@ -26,9 +27,9 @@ class Rooms {
   attach(socket, message) {
     const room = this.rooms.get(message.room);
     const role = message.role;
-    if (!room || Date.now() > room.expiresAt || !['desktop', 'phone'].includes(role) || room.peers.has(role)) throw new Error('二维码无效或已使用，请重新配对');
+    if (!room || Date.now() > room.expiresAt || !['desktop', 'phone'].includes(role) || room.peers.has(role)) throw new Error(socket.messages.phoneInvalid);
     const expected = role === 'desktop' ? room.ownerToken : room.phoneToken;
-    if (!matches(message.token, expected)) throw new Error('配对凭证无效，请重新扫码');
+    if (!matches(message.token, expected)) throw new Error(socket.messages.credential);
     room.peers.set(role, socket);
     if (role === 'phone') room.phoneToken = null;
     socket.room = room;
@@ -43,7 +44,7 @@ class Rooms {
   expire(room, duration) {
     clearTimeout(room.timer);
     room.expiresAt = Date.now() + duration;
-    room.timer = setTimeout(() => this.remove(room.id, '配对已过期，请刷新二维码'), duration).unref();
+    room.timer = setTimeout(() => this.remove(room.id, 'phoneExpired'), duration).unref();
   }
 
   forward(socket, message) {
@@ -51,14 +52,14 @@ class Rooms {
     for (const peer of socket.room.peers.values()) if (peer !== socket) send(peer, { type: 'signal', description: message.description, candidate: message.candidate });
   }
 
-  remove(id, reason = '配对已结束，请重新扫码') {
+  remove(id, reason = 'phoneEnded') {
     const room = this.rooms.get(id);
     if (!room) return;
     clearTimeout(room.timer);
     this.rooms.delete(id);
     for (const peer of room.peers.values()) {
       peer.room = null;
-      send(peer, { type: 'ended', reason });
+      send(peer, { type: 'ended', reason: peer.messages[reason] });
       peer.close(1000);
     }
   }
@@ -80,14 +81,15 @@ export function createSignalingServer({ origin, allowedOrigins = [origin], port 
     response.end(JSON.stringify(value));
   };
   const server = createServer((request, response) => {
-    if (request.headers.origin && !allowed.has(request.headers.origin)) { respond(response, 403, { error: '来源不允许' }); return; }
+    const errors = serviceMessages(request.headers['x-playground-language']);
+    if (request.headers.origin && !allowed.has(request.headers.origin)) { respond(response, 403, { error: errors.crossSite }); return; }
     if (request.method === 'GET' && request.url === '/api/phone/config') { respond(response, 200, { origin, version: 1 }); return; }
     if (request.method === 'POST' && request.url === '/api/phone/rooms') {
-      try { respond(response, 201, rooms.create()); }
+      try { respond(response, 201, rooms.create(errors)); }
       catch (error) { respond(response, 503, { error: error.message }); }
       return;
     }
-    respond(response, 404, { error: '接口不存在' });
+    respond(response, 404, { error: errors.phoneRoute });
   });
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 65536, perMessageDeflate: false });
   server.on('upgrade', (request, socket, head) => {
@@ -95,14 +97,16 @@ export function createSignalingServer({ origin, allowedOrigins = [origin], port 
     sockets.handleUpgrade(request, socket, head, (peer) => sockets.emit('connection', peer));
   });
   sockets.on('connection', (socket) => {
-    const deadline = setTimeout(() => socket.close(1008, '配对超时'), 5000);
+    socket.messages = serviceMessages();
+    const deadline = setTimeout(() => socket.close(1008, socket.messages.phoneTimeout), 5000);
     socket.on('error', () => {});
     socket.on('message', (bytes, binary) => {
       try {
-        if (binary || socket.bufferedAmount > 131072) throw new Error('信令数据无效');
+        if (binary || socket.bufferedAmount > 131072) throw new Error(socket.messages.messageInvalid);
         const message = JSON.parse(bytes.toString());
         if (!socket.room) {
-          if (message.type !== 'join') throw new Error('请先配对');
+          socket.messages = serviceMessages(message.locale);
+          if (message.type !== 'join') throw new Error(socket.messages.joinFirst);
           rooms.attach(socket, message);
           clearTimeout(deadline);
         } else rooms.forward(socket, message);

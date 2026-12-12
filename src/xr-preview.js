@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 import { AmbientLight, Box3, DirectionalLight, Group, Matrix4, OrthographicCamera, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
 import { disposeScene } from './scene.js';
 import { createPoseAxes } from './pose-axes.js';
@@ -9,7 +10,7 @@ export async function createXRPreview(container, downloads) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.domElement.setAttribute('role', 'img');
-  renderer.domElement.setAttribute('aria-label', '左右手柄实时旋转姿态与机器人末端的方向箭头');
+  renderer.domElement.setAttribute('aria-label', msg.xr.preview);
   container.prepend(renderer.domElement);
   const scene = new Scene();
   scene.add(new AmbientLight(0xffffff, 2.2));

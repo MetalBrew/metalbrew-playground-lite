@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import Brightness from '@icon-park/svg/es/icons/Brightness';
 import Camera from '@icon-park/svg/es/icons/Camera';
 import SurveillanceCamerasOne from '@icon-park/svg/es/icons/SurveillanceCamerasOne';
@@ -14,22 +15,22 @@ import illustration from './gathered-fingers.svg?raw';
 const glyph = gestureGlyph;
 const row = (art, ...lines) => `<div class="gesture-guide-row"><div class="gesture-guide-art" aria-hidden="true">${art}</div><div class="gesture-guide-copy">${lines.join('<br>')}</div></div>`;
 const steps = [
-  row(`<div class="gesture-guide-light">${glyph(Brightness, 47, 3.4)}${glyph(Camera, 34, 3.5)}</div>`, '选择一个', '明亮的环境'),
-  row(`<div class="gesture-guide-one-hand">${glyph(Five, 39, 3.5)}${glyph(Five, 39, 3.5)}${glyph(Close, 18, 5)}</div>`, '画面中', '只出现一只手。')
-    + row(`<div class="gesture-guide-distance">${glyph(SurveillanceCamerasOne, 36, 3.5)}<span>30cm</span></div>`, '距离相机30cm。'),
-  row(`<div class="gesture-guide-pose">${illustration}${glyph(DirectionAdjustmentThree, 29, 4)}</div>`, '面向相机', '五指撮合', '使能移动。'),
-  row(`<div class="gesture-guide-frame">${glyph(Rectangle, 44, 2.7)}${glyph(FiveFive, 27, 3.5)}</div>`, '保持在', '画面中间区域。')
-    + row(glyph(Move, 38, 3.4), '少量多次移动。'),
+  row(`<div class="gesture-guide-light">${glyph(Brightness, 47, 3.4)}${glyph(Camera, 34, 3.5)}</div>`, msg.gestures.lighting, msg.gestures.lightingEmphasis),
+  row(`<div class="gesture-guide-one-hand">${glyph(Five, 39, 3.5)}${glyph(Five, 39, 3.5)}${glyph(Close, 18, 5)}</div>`, msg.gestures.oneHand, msg.gestures.handEmphasis)
+    + row(`<div class="gesture-guide-distance">${glyph(SurveillanceCamerasOne, 36, 3.5)}<span>30cm</span></div>`, msg.gestures.distance),
+  row(`<div class="gesture-guide-pose">${illustration}${glyph(DirectionAdjustmentThree, 29, 4)}</div>`, msg.gestures.faceCamera, msg.gestures.pinch, msg.gestures.start),
+  row(`<div class="gesture-guide-frame">${glyph(Rectangle, 44, 2.7)}${glyph(FiveFive, 27, 3.5)}</div>`, msg.gestures.center, msg.gestures.centerEmphasis)
+    + row(glyph(Move, 38, 3.4), msg.gestures.smallSteps),
 ];
 
 export function createGestureGuide() {
   const guide = document.createElement('aside');
   guide.className = 'gesture-guide';
   guide.id = 'gesture-guide';
-  guide.setAttribute('aria-label', '手势操作引导');
-  guide.innerHTML = `<div class="gesture-guide-top"><strong>引导 <span data-guide-index></span></strong><button type="button" class="panel-close" data-guide-close aria-label="关闭引导">${icon('close', 17)}</button></div>
+  guide.setAttribute('aria-label', msg.gestures.guideTitle);
+  guide.innerHTML = `<div class="gesture-guide-top"><strong>${msg.gestures.guide} <span data-guide-index></span></strong><button type="button" class="panel-close" data-guide-close aria-label="${msg.gestures.close}">${icon('close', 17)}</button></div>
     <div class="gesture-guide-content" aria-live="polite"></div>
-    <div class="gesture-guide-actions"><button type="button" data-guide-prev>上一条</button><button type="button" class="primary" data-guide-next></button></div>`;
+    <div class="gesture-guide-actions"><button type="button" data-guide-prev>${msg.gestures.previous}</button><button type="button" class="primary" data-guide-next></button></div>`;
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const content = guide.querySelector('.gesture-guide-content');
@@ -50,7 +51,7 @@ export function createGestureGuide() {
     prev.disabled = step === 0;
     prev.setAttribute('aria-hidden', String(prev.disabled));
     prev.parentElement.classList.toggle('is-first', prev.disabled);
-    next.textContent = step === steps.length - 1 ? '明白了！' : '下一条';
+    next.textContent = step === steps.length - 1 ? msg.gestures.finish : msg.gestures.next;
 
     if (reducedMotion.matches || !direction || !outgoing) {
       enter?.cancel();

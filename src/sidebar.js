@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 export function anchorSidebarBottom(sidebar) {
   const maxScroll = () => sidebar.scrollHeight - sidebar.clientHeight;
   let previousMax = maxScroll(), pinned = false;
@@ -75,7 +76,7 @@ export function createSidebarResize(root, sidebar, sheetTrack) {
     handle.classList.toggle('at-maximum', size >= maximum - 1);
     handle.classList.toggle('is-unavailable', isUnavailable());
     handle.setAttribute('aria-orientation', horizontal ? 'horizontal' : 'vertical');
-    handle.setAttribute('aria-label', horizontal ? '调整底栏高度' : '调整右侧栏宽度');
+    handle.setAttribute('aria-label', horizontal ? msg.sidebar.resizeBottom : msg.sidebar.resizeRight);
     handle.setAttribute('aria-valuemin', String(Math.round(minimum)));
     handle.setAttribute('aria-valuemax', String(Math.round(maximum)));
     handle.setAttribute('aria-valuenow', String(Math.round(size)));

@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 import { icon } from './runtime.js';
 import './ui-overlays.css';
 
@@ -106,11 +107,11 @@ export function createUIOverlays(root) {
   function sync(select) {
     const control = controls.get(select);
     if (!control) return;
-    const text = select.selectedOptions[0]?.label || '请选择';
+    const text = select.selectedOptions[0]?.label || msg.ui.select;
     const label = select.getAttribute('aria-label') || document.getElementById(select.getAttribute('aria-labelledby'))?.textContent || [...(select.labels?.[0]?.childNodes || [])].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent).join('').trim();
     control.text.textContent = text;
     control.button.disabled = select.disabled;
-    control.button.setAttribute('aria-label', label ? `${label}：${text}` : text);
+    control.button.setAttribute('aria-label', label ? `${label} · ${text}` : text);
     if (select.getAttribute('aria-describedby')) control.button.setAttribute('aria-describedby', select.getAttribute('aria-describedby'));
     if (opened?.select === select && select.disabled) closeMenu();
   }

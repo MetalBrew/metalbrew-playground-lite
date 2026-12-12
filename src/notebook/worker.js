@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import { handSkill } from '../hand-skills.js';
 import { initMujoco, simulationConfiguration } from '../engine.js';
 import { Downloads, manifest } from '../runtime.js';
@@ -29,11 +30,11 @@ let optics = {}, remote, remotePort, remoteVisual, backendRoute = 0;
 const sides = ["left", "right"];
 
 function requestCamera(names, depth, jpeg = false) {
-  if (stopRequested) throw new Error('执行已停止');
-  if (callbacks.size) throw new Error('相机已有待处理请求');
+  if (stopRequested) throw new Error(msg.kernel.stopped);
+  if (callbacks.size) throw new Error(msg.kernel.pending);
   const cameras = names.map((name) => {
     const camera = meta.cameras?.[name];
-    if (!camera) throw new Error(`模型中不存在相机 ${name}`);
+    if (!camera) throw new Error(msg.kernel.cameraMissing(name));
     return { ...camera, name };
   });
   snapshot(); mj.mj_camlight(model, data);
@@ -46,21 +47,21 @@ function requestCamera(names, depth, jpeg = false) {
   const request = ++callbackSerial;
   send('camera', { request, ...(jpeg ? { cameras: poses } : { camera: poses[0] }) });
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { callbacks.delete(request); reject(new Error('虚拟相机读取超时')); }, 5000);
+    const timer = setTimeout(() => { callbacks.delete(request); reject(new Error(msg.kernel.cameraTimeout)); }, 5000);
     callbacks.set(request, { resolve, reject, timer });
   });
 }
 function vector(value, size) {
   const values = toArray(value);
-  if (values.length !== size || !values.every(Number.isFinite)) throw new Error('无效的关节向量');
+  if (values.length !== size || !values.every(Number.isFinite)) throw new Error(msg.kernel.invalidJoints);
   return values;
 }
 function current(result, requested) {
-  if (requested !== revision) throw new Error('仿真控制已结束');
+  if (requested !== revision) throw new Error(msg.kernel.controlEnded);
   return result;
 }
 function deviceSide(side) {
-  if (!application || !meta.hand_q?.[side]?.length) throw new Error('当前模型未配置此末端执行器');
+  if (!application || !meta.hand_q?.[side]?.length) throw new Error(msg.kernel.noEndEffector);
   return meta.hand_q[side];
 }
 function setHand(side, values) {
@@ -121,7 +122,7 @@ function clearControl({ devices = true } = {}) {
   if (devices) {
     liftTarget = null;
     for (const [request, task] of callbacks) {
-      clearTimeout(task.timer); task.reject(new Error('相机读取已结束')); callbacks.delete(request);
+      clearTimeout(task.timer); task.reject(new Error(msg.kernel.captureEnded)); callbacks.delete(request);
     }
   }
   if (!data) return;
@@ -136,7 +137,7 @@ function clearControl({ devices = true } = {}) {
   application?.runtime.extension.stop?.(application.runtime);
 }
 function reset() {
-  if (!data) throw new Error('此项目没有仿真场景');
+  if (!data) throw new Error(msg.kernel.noSimulation);
   clearControl();
   if (application) application.reset();
   else { mj.mj_resetData(model, data); meta.qadr.forEach((q, i) => { data.qpos[q] = meta.home[i]; }); }
@@ -157,7 +158,7 @@ function stepPhysics() {
   if (application) application.step(); else mj.mj_step(model, data);
 }
 function afterSteps() {
-  if (!data.qpos.every(Number.isFinite) || data.qvel.some((v) => !Number.isFinite(v) || Math.abs(v) > 1000)) throw new Error('数值不稳定，请降低增益或外力后重置笔记本');
+  if (!data.qpos.every(Number.isFinite) || data.qvel.some((v) => !Number.isFinite(v) || Math.abs(v) > 1000)) throw new Error(msg.kernel.unstable);
   mj.mj_forward(model, data);
   if (performance.now() - lastSnapshot >= 30) snapshot();
   if (cycleWait && data.time + 1e-9 >= cycleWait.time) { const { resolve } = cycleWait; cycleWait = null; resolve(); }
@@ -201,9 +202,9 @@ const bridge = {
   },
   get running() { return (remote ? remote.active : running) && !stopRequested; },
   async start(dt, positionControl, endEffector = null, options = "{}", body = true, joints = "null") {
-    if (owner !== null) throw new Error('仿真已有控制会话');
-    if (!remote && application && !positionControl) throw new Error('此项目只提供位置控制');
-    if (stopRequested) throw new Error('执行已停止');
+    if (owner !== null) throw new Error(msg.kernel.controlActive);
+    if (!remote && application && !positionControl) throw new Error(msg.kernel.positionOnly);
+    if (stopRequested) throw new Error(msg.kernel.stopped);
     period = dt;
     if (remote) {
       if (endEffector === 'wuji_hand2' && !wujiLimits) {
@@ -211,7 +212,7 @@ const bridge = {
         wujiLimits = downloads.json(wujiModel).hand_limits;
         downloads.release([wujiModel]);
       }
-      if (stopRequested) throw new Error('执行已停止');
+      if (stopRequested) throw new Error(msg.kernel.stopped);
       await remote.start(endEffector, JSON.parse(options), body, { joints: JSON.parse(joints) });
       owner = ++ownerSerial;
       return owner;
@@ -224,7 +225,7 @@ const bridge = {
     return owner;
   },
   stop(session, release) {
-    if (session !== owner) throw new Error('仿真控制会话已过期');
+    if (session !== owner) throw new Error(msg.kernel.expired);
     clearControl({ devices: false }); snapshot();
     if (release) owner = null;
   },
@@ -233,10 +234,10 @@ const bridge = {
     return { time: data.time, qpos: Array.from(data.qpos), qvel: Array.from(data.qvel), torque: application ? null : meta.dofs.map((dof, i) => data.qfrc_actuator[dof] + (running && positionMode ? commands[4][i] : 0)) };
   },
   positionCommand(q, torque) {
-    if (!running || !positionMode) throw new Error('需要有效的位置控制会话');
+    if (!running || !positionMode) throw new Error(msg.kernel.positionRequired);
     const bounded = vector(q, meta.home.length).map((value, i) => Math.max(meta.lower[i], Math.min(meta.upper[i], value)));
     if (application) {
-      if (torque != null && toArray(torque).some((value) => value !== 0)) throw new Error('约束位置控制没有前馈力矩通道');
+      if (torque != null && toArray(torque).some((value) => value !== 0)) throw new Error(msg.kernel.noFeedforward);
       application.runtime.target.set(bounded); return;
     }
     const zero = bounded.map(() => 0);
@@ -264,7 +265,7 @@ const bridge = {
     if (policy) reference.network_joints.forEach((joint, i) => { q[joint] = policy.previous[i]; });
     let delta = 0;
     if (height != null && (reference.lift_q == null || !Number.isFinite(height) || height < reference.lift_range[0] || height > reference.lift_range[1])) {
-      throw new Error('升降目标超出当前机器人的行程');
+      throw new Error(msg.kernel.liftTravel);
     }
     if (reference.lift_q != null) {
       const oldHeight = previousHeight ?? reference.initial[reference.lift_q];
@@ -286,12 +287,12 @@ const bridge = {
     };
   },
   fitPose(site, pose, q, precision) {
-    if (!application) throw new Error('工具位姿拟合仅用于位置控制项目');
+    if (!application) throw new Error(msg.kernel.fittingUnavailable);
     const seed = vector(q, meta.home.length);
     forward(seed);
     const targets = meta.wrists.map((body) => [0, 1, 2].map((i) => [...query.xmat.slice(body * 9 + i * 3, body * 9 + i * 3 + 3), query.xpos[body * 3 + i]]).concat([[0, 0, 0, 1]]));
     const values = toArray(pose);
-    if (values.length !== 12 || !values.every(Number.isFinite)) throw new Error('IK 目标位姿无效');
+    if (values.length !== 12 || !values.every(Number.isFinite)) throw new Error(msg.kernel.invalidPose);
     if (site < 0) targets[-site - 1] = [0, 1, 2].map((i) => [...values.slice(3 + i * 3, 6 + i * 3), values[i]]).concat([[0, 0, 0, 1]]);
     else { const value = targetForSite(query, meta, site, values); targets[value.side] = value.matrix; }
     return application.fitPose(targets, seed, precision);
@@ -304,7 +305,7 @@ const bridge = {
   },
   handSkill(side, pinch, wrap, x, y) {
     const limits = (remote ? wujiLimits : meta.hand_limits)?.[side];
-    if (limits?.length !== 20) throw new Error('Wuji Hand 2 模型的关节限位不可用');
+    if (limits?.length !== 20) throw new Error(msg.kernel.noHandLimits);
     return handSkill(side, { pinch, wrap, thumb: [x, y] }, limits);
   },
   deviceState(side, kind) {
@@ -314,13 +315,13 @@ const bridge = {
   },
   liftHeight() {
     if (remote) return remote.status().lift?.height ?? null;
-    if (!meta.lift) throw new Error('当前模型未配置升降柱');
+    if (!meta.lift) throw new Error(msg.kernel.noLift);
     return data.qpos[meta.lift.qadr];
   },
   lift(height) {
-    if (remote) throw new Error('当前会话仅支持读取升降柱');
-    if (!meta.lift) throw new Error('当前模型未配置升降柱');
-    if (height != null && (!Number.isFinite(height) || height < meta.lift.range[0] || height > meta.lift.range[1])) throw new Error('升降目标超出行程');
+    if (remote) throw new Error(msg.kernel.liftReadOnly);
+    if (!meta.lift) throw new Error(msg.kernel.noLift);
+    if (height != null && (!Number.isFinite(height) || height < meta.lift.range[0] || height > meta.lift.range[1])) throw new Error(msg.kernel.liftRange);
     liftTarget = height ?? this.liftHeight();
   },
   com() { return Array.from(baseCOM); },
@@ -339,18 +340,18 @@ const bridge = {
   controlRejection() { return remote?.rejection ?? ''; },
   motorFeedback() { return remote.motorFeedback(); },
   control(kp, kd, position, velocity, feedforward) {
-    if (!remote && (!running || application)) throw new Error('需要有效的动力学控制会话');
+    if (!remote && (!running || application)) throw new Error(msg.kernel.dynamicsRequired);
     commands = [kp, kd, position, velocity, feedforward].map((row) => vector(row, meta.home.length));
     if (remote) remote.write(commands);
   },
   async cycle(requireComplete) {
     if (remote) return remote.cycle(period);
-    if (stopRequested || !running) throw new Error('执行已停止');
-    if (cycleWait) throw new Error('仿真已有控制循环');
+    if (stopRequested || !running) throw new Error(msg.kernel.stopped);
+    if (cycleWait) throw new Error(msg.kernel.loopActive);
     const requested = revision;
     deadline += period;
     await new Promise((resolve, reject) => { cycleWait = { resolve, reject, time: deadline }; });
-    if (stopRequested || (requireComplete && requested !== revision)) throw new Error('执行已停止');
+    if (stopRequested || (requireComplete && requested !== revision)) throw new Error(msg.kernel.stopped);
   },
   pose(site, q) { forward(toArray(q)); return sitePose(query, site); },
   jacobian(site, q) {
@@ -368,17 +369,17 @@ const bridge = {
 };
 const playgroundBridge = {
   get generation() { return generation; },
-  reset() { if (remote) throw new Error('场景重置只在 SIM 可用'); reset(); },
+  reset() { if (remote) throw new Error(msg.kernel.resetSim); reset(); },
   cameraOptics(focalLength, focusDistance) {
-    if (remote) throw new Error('相机光学设置只在 SIM 可用');
-    if (!meta.cameras?.head_left_camera || !meta.cameras?.head_right_camera) throw new Error('当前场景没有头部双目相机');
+    if (remote) throw new Error(msg.kernel.opticsSim);
+    if (!meta.cameras?.head_left_camera || !meta.cameras?.head_right_camera) throw new Error(msg.kernel.noStereo);
     const next = { ...headCamera, ...optics };
     if (focalLength != null) {
-      if (!Number.isFinite(focalLength) || focalLength <= 0) throw new Error('焦距必须为正数（mm）');
+      if (!Number.isFinite(focalLength) || focalLength <= 0) throw new Error(msg.kernel.focalLength);
       next.focalLength = focalLength;
     }
     if (focusDistance != null) next.focusDistance = focusDistance;
-    if (!Number.isFinite(next.focusDistance) || next.focusDistance <= Math.max(next.near, next.focalLength / 1000)) throw new Error('对焦距离必须大于近裁剪面和焦距（m）');
+    if (!Number.isFinite(next.focusDistance) || next.focusDistance <= Math.max(next.near, next.focalLength / 1000)) throw new Error(msg.kernel.focusDistance);
     optics = { focalLength: next.focalLength, focusDistance: next.focusDistance };
   },
   contacts() {
@@ -389,32 +390,32 @@ const playgroundBridge = {
     return result;
   },
   target(site) {
-    if (site != null && meta.sites[site] !== defaultTargetSite(meta)) throw new Error('当前手柄仅提供默认末端站点');
+    if (site != null && meta.sites[site] !== defaultTargetSite(meta)) throw new Error(msg.kernel.defaultSite);
     return target;
   },
   externalTorque() { const force = disturbance(); return meta.dofs.map((v) => force[v]); },
   constraintReaction() { return meta.dofs.map((v) => data.qfrc_constraint[v]); },
   externalJoint(torque) {
-    if (application) throw new Error('位置项目不支持外力扰动');
+    if (application) throw new Error(msg.kernel.noDisturbance);
     const values = toArray(torque);
-    if (values.length !== meta.home.length) throw new Error('外力矩维度不匹配');
-    if (!values.every(Number.isFinite)) throw new Error('外力矩必须为有限数值');
+    if (values.length !== meta.home.length) throw new Error(msg.kernel.torqueDimensions);
+    if (!values.every(Number.isFinite)) throw new Error(msg.kernel.torqueFinite);
     externalJoint.fill(0); meta.dofs.forEach((v, i) => { externalJoint[v] = values[i]; });
   },
   externalWrench(site, force, torque) {
-    if (application) throw new Error('位置项目不支持外力扰动');
+    if (application) throw new Error(msg.kernel.noDisturbance);
     site = meta.sites[site];
-    if (!Number.isInteger(site) || site < 0) throw new Error('外力作用站点无效');
+    if (!Number.isInteger(site) || site < 0) throw new Error(msg.kernel.forceSite);
     force = toArray(force); torque = toArray(torque);
-    if (force.length !== 3 || torque.length !== 3) throw new Error('外力须为三维向量');
-    if (![...force, ...torque].every(Number.isFinite)) throw new Error('外力必须为有限数值');
+    if (force.length !== 3 || torque.length !== 3) throw new Error(msg.kernel.forceDimensions);
+    if (![...force, ...torque].every(Number.isFinite)) throw new Error(msg.kernel.forceFinite);
     externalWrench = { site, force, torque };
   },
   call(scene, method, value) {
-    if (remote) throw new Error('场景接口只在 SIM 可用');
-    if (!application || scene !== application.runtime.name) throw new Error('场景接口不属于当前环境');
+    if (remote) throw new Error(msg.kernel.sceneSim);
+    if (!application || scene !== application.runtime.name) throw new Error(msg.kernel.wrongRuntime);
     const handler = application.runtime.extension.notebook?.[method];
-    if (typeof handler !== 'function' || !Object.hasOwn(application.runtime.extension.notebook, method)) throw new Error('当前场景未提供此接口');
+    if (typeof handler !== 'function' || !Object.hasOwn(application.runtime.extension.notebook, method)) throw new Error(msg.kernel.unavailable);
     return handler(application.runtime, value?.toJs ? value.toJs({ dict_converter: Object.fromEntries }) : value);
   },
 };
@@ -685,7 +686,7 @@ function installModules(modules = {}) {
   sceneModules = [];
   for (const [name, source] of Object.entries(modules)) {
     const match = /^metalbrew_playground\.scenes\.([A-Z]\d{2}_[a-z_]+)\.[a-z][a-z_]*$/.exec(name);
-    if (!match || match[1] !== environment.scene || source.length > 200000) throw new Error('无效的项目 Python 模块');
+    if (!match || match[1] !== environment.scene || source.length > 200000) throw new Error(msg.kernel.invalidModule);
     const file = `/home/pyodide/${name.replaceAll('.', '/')}.py`;
     py.FS.mkdirTree(file.slice(0, file.lastIndexOf('/')));
     py.FS.writeFile(file, source); sceneModules.push(file);

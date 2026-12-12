@@ -1,3 +1,4 @@
+import { locale, msg } from '../language.js';
 import { handSkill } from '../hand-skills.js';
 import './style.css';
 import { Box3, BufferGeometry, Float32BufferAttribute, Group, Line, LineBasicMaterial, Matrix4, Mesh, MeshStandardMaterial, BoxGeometry, Quaternion, Vector3 } from 'three';
@@ -7,6 +8,23 @@ import { Downloads, manifest, modelResources, sceneResources, scenes } from '../
 import { controllerResource, loadControllerModels } from '../xr-models.js';
 import { createMapping } from './mapping.js';
 import { createPanels } from './panels.js';
+
+document.title = msg.webxr.title;
+document.body.insertAdjacentHTML('afterbegin', `<canvas id="xr-scene" aria-label="${msg.webxr.canvas}"></canvas>
+    <main id="xr-launcher" class="glass panel">
+      <span class="xr-eyebrow">METALBREW PLAYGROUND · WEBXR</span>
+      <h1>${msg.webxr.heading}</h1>
+      <p>${msg.webxr.intro}</p>
+      <label for="xr-scene-choice">${msg.webxr.select}</label>
+      <select id="xr-scene-choice"></select>
+      <label for="xr-eef-choice">${msg.ui.endEffector}</label>
+      <select id="xr-eef-choice"><option value="gripper">${msg.ui.gripper}</option><option value="hand">${msg.ui.hand}</option></select>
+      <button id="xr-enter" disabled>${msg.webxr.checking}</button>
+      <p id="xr-status" role="status" aria-live="polite">${msg.webxr.preparing}</p>
+      <progress id="xr-progress" max="100" value="0"></progress>
+      <small>${msg.webxr.instructions}<br>${msg.webxr.handHint}</small>
+      <a href="./">${msg.webxr.return}</a>
+    </main>`);
 
 const entries = scenarios.filter((entry) => !entry.notebook && entry.teleop !== false);
 const launcher = document.querySelector('#xr-launcher'), enter = document.querySelector('#xr-enter'), choice = document.querySelector('#xr-scene-choice');
@@ -18,10 +36,10 @@ const stage = createStage(document.querySelector('#xr-scene'), { immersive: true
 const { renderer, camera, scene } = stage;
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local'); renderer.xr.setFoveation(1);
 const rig = new Group(); scene.add(rig);
-const worker = new Worker(new URL('../physics-worker.js', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('../physics-worker.js', import.meta.url), { type: 'module', name: locale });
 const files = new Map(), steps = new Map();
 let generation = 0, current, currentAsset, visual, metadata, snapshot, pendingLoad, framePending = false, ready = false;
-let session, supported = false, supportChecked = false, entering = false, tracking = false, failure = '', message = '正在准备场景', resetPhase = '';
+let session, supported = false, supportChecked = false, entering = false, tracking = false, failure = '', message = msg.webxr.preparing, resetPhase = '';
 let backend = 'Locus', lastUI = 0, lastTime = 0, renderFrames = 0, rateStarted = 0, fps = 0, rate = 1, simulationTime = 0;
 const inputs = new Map();
 let previousCamera;
@@ -49,7 +67,7 @@ function refresh() { lastUI = -Infinity; }
 function resetHands() {
   controllers.forEach(controller => { controller.wrap = 0; controller.thumbPosition.fill(0); });
 }
-function hold(detail = '已释放手柄，可以操作两侧面板') {
+function hold(detail = msg.webxr.released) {
   mapping.stop(); inputs.clear();
   controllers.forEach((controller) => { controller.pressed = null; controller.clickTime = -Infinity; });
   message = detail; refresh();
@@ -65,22 +83,22 @@ async function select(name) {
   const entry = entries.find((entry) => entry.id === name);
   const asset = entry?.endEffectors[endEffectorChoice.value];
   if (!asset || currentAsset === asset && (ready || pendingLoad)) return;
-  hold('正在切换例程'); ready = false; tracking = false; failure = ''; framePending = false; snapshot = null; resetPhase = '';
+  hold(msg.webxr.switching); ready = false; tracking = false; failure = ''; framePending = false; snapshot = null; resetPhase = '';
   resetHands();
-  pendingLoad?.reject(new DOMException('场景切换', 'AbortError')); pendingLoad = null;
+  pendingLoad?.reject(new DOMException(msg.webxr.change, 'AbortError')); pendingLoad = null;
   generation++; const id = generation; current = name; currentAsset = asset; choice.value = name;
   downloads.cancel(); files.clear(); steps.clear();
   for (const step of ['model', 'simulation', 'ik']) steps.set(step, 'pending');
   for (const key of new Set([...modelResources(asset), ...sceneResources(asset)])) files.set(key, { key, size: manifest[key].size, loaded: 0, done: false });
   stage.setModel(null); visual?.dispose(); visual = null;
-  message = '正在下载和初始化'; refresh();
+  message = msg.webxr.downloading; refresh();
   const url = new URL(location.href); url.searchParams.set('scene', name); url.searchParams.set('eef', endEffectorChoice.value); history.replaceState(null, '', url);
   let next, cancelled = false;
   try {
     const physics = new Promise((resolve, reject) => { pendingLoad = { id, resolve, reject }; });
     post('load', { name: asset });
     const model = loadModel(asset, downloads, (value) => { if (id === generation) { steps.set('model', value); refresh(); } }).then((value) => {
-      if (cancelled || id !== generation) { value.dispose(); throw new DOMException('场景切换', 'AbortError'); }
+      if (cancelled || id !== generation) { value.dispose(); throw new DOMException(msg.webxr.change, 'AbortError'); }
       next = value; return value;
     });
     const [, first] = await Promise.all([model, physics]);
@@ -91,7 +109,7 @@ async function select(name) {
     stage.setModel(visual.scene, { frameCamera: false });
     if (!session) stage.setCamera(scenes[asset].camera);
     snapshot = first; ready = true; steps.set('model', 'done'); steps.set('simulation', 'done'); steps.set('ik', 'done');
-    message = '场景已就绪，进入后用扳机操作悬浮面板';
+    message = msg.webxr.ready;
     if (session?.visibilityState === 'visible') post('activate');
     refresh();
   } catch (error) {
@@ -101,7 +119,7 @@ async function select(name) {
   } finally { if (pendingLoad?.id === id) pendingLoad = null; }
 }
 function fail(error) {
-  hold('仿真已停止'); ready = false; failure = error.message || String(error);
+  hold(msg.webxr.stopped); ready = false; failure = error.message || String(error);
   downloads.cancel(); post('stop'); framePending = false; snapshot = null;
   refresh();
 }
@@ -127,13 +145,13 @@ function action(id) {
   if (id === 'eef') { endEffectorChoice.value = endEffectorChoice.value === 'hand' ? 'gripper' : 'hand'; void select(current); return; }
   if (id === 'start') {
     if (!tracking || !mapping.calibrated || resetPhase || session?.visibilityState !== 'visible') return;
-    inputs.clear(); mapping.start(performance.now()); message = '遥操中'; refresh(); return;
+    inputs.clear(); mapping.start(performance.now()); message = msg.webxr.active; refresh(); return;
   }
   if (id === 'mapping') { inputs.clear(); mapping.setMode(mapping.mode === 'absolute' ? 'relative' : 'absolute', performance.now()); refresh(); return; }
   if (id === 'solver') { backend = ({ Locus: 'SuperSonicLite', SuperSonicLite: 'DAQP', DAQP: 'Locus' })[backend]; post('backend', { value: backend }); refresh(); return; }
   if (id === 'scale-down' || id === 'scale-up') { mapping.setScale(mapping.scale + (id === 'scale-up' ? .1 : -.1), performance.now()); refresh(); return; }
-  if (id === 'reference') { hold('已重新对齐，确认姿势后开始遥操'); calibrationRequested = true; return; }
-  if (id === 'reset' && !resetPhase) { hold('正在重置场景'); resetPhase = 'suspending'; post('suspend'); }
+  if (id === 'reference') { hold(msg.webxr.aligned); calibrationRequested = true; return; }
+  if (id === 'reset' && !resetPhase) { hold(msg.webxr.resetting); resetPhase = 'suspending'; post('suspend'); }
 }
 let calibrationRequested = false;
 function renderUI(time) {
@@ -143,30 +161,30 @@ function renderUI(time) {
   status.textContent = failure || `${message}${ready ? '' : ` · ${percent}%`}`;
   progress.value = percent; progress.hidden = ready;
   enter.disabled = !supported || !ready || entering;
-  enter.textContent = session ? '已进入 WebXR' : !supportChecked ? '正在检查 WebXR 支持…' : supported ? '进入 WebXR' : '此浏览器暂不支持沉浸式 WebXR';
-  const metrics = `渲染 ${fps || '—'} FPS · 仿真 ${rate.toFixed(2)}× · ${Math.floor(simulationTime)} s`;
-  const left = ['选择例程', entries.map((item) => ({ buttons: [{ id: `scene:${item.id}`, text: `${item.id.slice(0, 3)}  ${item.title}`, selected: item.id === current, disabled: !ready && !failure }] })), `${metrics}\n双手柄 · ${endEffectorChoice.value === 'hand' ? '灵巧手' : '夹爪'} · 第一人称`];
+  enter.textContent = session ? msg.webxr.entered : !supportChecked ? msg.webxr.checking : supported ? msg.webxr.enter : msg.webxr.unsupported;
+  const metrics = msg.webxr.stats(fps || '—', rate.toFixed(2), Math.floor(simulationTime));
+  const left = [msg.webxr.select, entries.map((item) => ({ buttons: [{ id: `scene:${item.id}`, text: `${item.id.slice(0, 3)}  ${item.title}`, selected: item.id === current, disabled: !ready && !failure }] })), msg.webxr.description(metrics, endEffectorChoice.value === 'hand' ? msg.ui.hand : msg.ui.gripper)];
   let right;
   if (!ready) {
-    const labels = { model: '3D模型', simulation: 'Mujoco 仿真环境', ik: '逆运动学求解器', grains: 'Jolt 粒子环境' };
-    right = [failure ? '场景暂不可用' : `正在准备 ${percent}%`, [
+    const labels = { model: msg.loading.model, simulation: msg.loading.simulation, ik: msg.ui.ik, grains: msg.webxr.jolt };
+    right = [failure ? msg.webxr.unavailable : msg.webxr.progress(percent), [
       { text: failure ? failure.slice(0, 180) : [...steps].filter(([id]) => labels[id]).map(([id, value]) => `${value === 'done' ? '✓' : '◌'}  ${labels[id]}`).join('\n') },
-      ...(failure ? [{ buttons: [{ id: 'retry', text: '重新加载', primary: true }] }] : []),
-      { buttons: [{ id: 'exit', text: '退出 WebXR' }] },
+      ...(failure ? [{ buttons: [{ id: 'retry', text: msg.webxr.reload, primary: true }] }] : []),
+      { buttons: [{ id: 'exit', text: msg.webxr.exit }] },
     ]];
   } else {
     right = [entry.title, [
-      { buttons: [{ id: 'start', text: resetPhase ? '正在重置场景' : tracking ? '开始遥操' : '等待有效双手柄追踪', primary: true, disabled: !tracking || !!resetPhase }] },
-      { label: '遥操映射', buttons: [{ id: 'mapping', text: mapping.mode === 'absolute' ? '绝对 · 点击切换相对' : '相对 · 点击切换绝对' }] },
-      { label: `位移比例 ${mapping.scale.toFixed(1)}×${mapping.mode === 'relative' ? '（相对模式固定）' : ''}`, buttons: [{ id: 'scale-down', text: '− 0.1×', disabled: mapping.mode === 'relative' || mapping.scale <= .5 }, { id: 'scale-up', text: '+ 0.1×', disabled: mapping.mode === 'relative' || mapping.scale >= 1.5 }] },
-      { label: '末端执行器', buttons: [{ id: 'eef', text: endEffectorChoice.value === 'hand' ? '灵巧手 · 切换夹爪' : '夹爪 · 切换灵巧手' }] },
-      { label: '逆运动学求解器', buttons: [{ id: 'solver', text: backend }] },
-      { buttons: [{ id: 'reference', text: '重新对齐', disabled: !!resetPhase }, { id: 'reset', text: '重置场景', disabled: !!resetPhase }] },
-      { buttons: [{ id: 'exit', text: '退出 WebXR' }] },
+      { buttons: [{ id: 'start', text: resetPhase ? msg.webxr.resetting : tracking ? msg.webxr.start : msg.webxr.waiting, primary: true, disabled: !tracking || !!resetPhase }] },
+      { label: msg.ui.mapping, buttons: [{ id: 'mapping', text: mapping.mode === 'absolute' ? msg.webxr.absolute : msg.webxr.relative }] },
+      { label: msg.webxr.scale(mapping.scale.toFixed(1), mapping.mode === 'relative' ? msg.webxr.fixed : ''), buttons: [{ id: 'scale-down', text: '− 0.1×', disabled: mapping.mode === 'relative' || mapping.scale <= .5 }, { id: 'scale-up', text: '+ 0.1×', disabled: mapping.mode === 'relative' || mapping.scale >= 1.5 }] },
+      { label: msg.ui.endEffector, buttons: [{ id: 'eef', text: endEffectorChoice.value === 'hand' ? msg.webxr.hand : msg.webxr.gripper }] },
+      { label: msg.ui.ik, buttons: [{ id: 'solver', text: backend }] },
+      { buttons: [{ id: 'reference', text: msg.webxr.realign, disabled: !!resetPhase }, { id: 'reset', text: msg.webxr.reset, disabled: !!resetPhase }] },
+      { buttons: [{ id: 'exit', text: msg.webxr.exit }] },
     ], message];
   }
-  const handControls = endEffectorChoice.value === 'hand' ? '扳机捏合，Y / B 切换包握，摇杆调整拇指' : '扳机开合夹爪';
-  panels.set(left, right, [`${mapping.mode === 'absolute' ? '绝对' : '相对'}遥操 ${mapping.scale.toFixed(1)}×`, [{ text: `${mapping.mode === 'relative' ? '侧扳机按住移动；' : ''}${handControls}\n${controllers.some(modeShortcut) ? 'A / X 切换映射，' : ''}双击摇杆返回面板\n渲染 ${fps || '—'} FPS · 仿真 ${rate.toFixed(2)}×` }]]);
+  const handControls = endEffectorChoice.value === 'hand' ? msg.webxr.controls : msg.webxr.trigger;
+  panels.set(left, right, [msg.webxr.mapping(mapping.mode === 'absolute' ? msg.ui.absolute : msg.ui.relative, mapping.scale.toFixed(1)), [{ text: msg.webxr.panel(mapping.mode === 'relative' ? msg.webxr.hold : '', handControls, controllers.some(modeShortcut) ? msg.webxr.switchMapping : '', fps || '—', rate.toFixed(2)) }]]);
 }
 
 function collectSources(frame, reference) {
@@ -250,10 +268,10 @@ function render(time, frame) {
   applySnapshot();
   if (session && frame) {
     const reference = renderer.xr.getReferenceSpace(), viewer = frame.getViewerPose(reference);
-    if (!viewer || viewer.emulatedPosition) { if (mapping.enabled) hold('头显追踪中断，请重新开始遥操'); return; }
+    if (!viewer || viewer.emulatedPosition) { if (mapping.enabled) hold(msg.webxr.lost); return; }
     collectSources(frame, reference);
     if (ready && (!mapping.calibrated || calibrationRequested)) { mapping.calibrate(viewer.transform); calibrationRequested = false; panels.reset(); }
-    if (mapping.enabled && (!tracking || session.visibilityState !== 'visible')) hold('追踪中断或会话失焦，请重新开始遥操');
+    if (mapping.enabled && (!tracking || session.visibilityState !== 'visible')) hold(msg.webxr.interrupted);
     buttons(time, delta);
     if (ready && tracking) mapping.update(viewer.transform, controllers, time);
     rig.quaternion.copy(mapping.rotation);
@@ -283,19 +301,19 @@ async function enterXR() {
     panels.reset(); panels.group.visible = true; visual.setBodyVisibility(['head_yaw_link', 'head_pitch_link'], false);
     next.addEventListener('visibilitychange', () => {
       if (next !== session) return;
-      if (next.visibilityState !== 'visible') hold('会话已暂停，请重新开始遥操');
+      if (next.visibilityState !== 'visible') hold(msg.webxr.paused);
       if (next.visibilityState === 'hidden') post('suspend'); else resume();
     });
     await renderer.xr.setSession(next);
-    renderer.xr.getReferenceSpace().addEventListener('reset', () => { hold('追踪空间已重置，请重新开始遥操'); calibrationRequested = true; });
+    renderer.xr.getReferenceSpace().addEventListener('reset', () => { hold(msg.webxr.resetSpace); calibrationRequested = true; });
     calibrationRequested = true; document.body.classList.add('xr-presenting'); resume(); refresh();
   } catch (error) {
     if (next && renderer.xr.getSession() === next) await next.end().catch(() => {});
-    restoreDesktop(); failure = `无法进入 WebXR：${error.message}`; refresh();
+    restoreDesktop(); failure = msg.webxr.enterFailed(error.message); refresh();
   } finally { entering = false; refresh(); }
 }
 function restoreDesktop() {
-  hold('已退出 WebXR，当前仿真状态已保留'); session = null; tracking = false;
+  hold(msg.webxr.exited); session = null; tracking = false;
   post('suspend'); framePending = false; inputs.clear();
   panels.group.visible = false; controllers.forEach(({ root, ray }) => { root.visible = ray.visible = false; });
   scene.add(camera);
@@ -308,10 +326,10 @@ enter.addEventListener('click', () => { void enterXR(); });
 choice.addEventListener('change', () => { void select(choice.value); });
 endEffectorChoice.addEventListener('change', () => { void select(choice.value); });
 window.addEventListener('pagehide', () => { mapping.stop(); worker.terminate(); downloads.cancel(); renderer.setAnimationLoop(null); panels.dispose(); stage.dispose(); }, { once: true });
-renderer.domElement.addEventListener('webglcontextlost', (event) => { event.preventDefault(); fail(new Error('图形上下文已丢失，请刷新页面')); void session?.end().catch(() => {}); });
+renderer.domElement.addEventListener('webglcontextlost', (event) => { event.preventDefault(); fail(new Error(msg.webxr.contextLost)); void session?.end().catch(() => {}); });
 async function detectSupport() {
   try { supported = !!navigator.xr && isSecureContext && await navigator.xr.isSessionSupported('immersive-vr'); }
-  catch (error) { failure = `无法检查 WebXR：${error.message}`; }
+  catch (error) { failure = msg.webxr.checkFailed(error.message); }
   supportChecked = true; refresh();
 }
 void detectSupport();
@@ -325,4 +343,4 @@ void loadControllerModels(controllerDownloads, [controllerResource]).then(([asse
     model.scale.set(side ? size : -size, size, size); model.position.copy(center).multiply(model.scale).negate();
     controller.model.remove(controller.fallback); controller.fallback.geometry.dispose(); controller.fallback.material.dispose(); controller.model.add(model);
   });
-}).catch((error) => { console.warn('WebXR 手柄外观加载失败，使用简化外观', error); });
+}).catch((error) => { console.warn(msg.webxr.modelFailed, error); });

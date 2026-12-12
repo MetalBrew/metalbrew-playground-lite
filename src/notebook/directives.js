@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import { Facet } from '@codemirror/state';
 import { syntaxTree } from '@codemirror/language';
 import { pythonLanguage } from '@codemirror/lang-python';
@@ -53,7 +54,7 @@ export const notebookCompletion = pythonLanguage.data.of({ autocomplete(context)
   return { from: token.from + token.text.indexOf('@') + 1, options: ['title', 'markdown', 'param', 'run_on_startup', 'skip_run_all'].map((label) => ({ label, type: 'keyword' })) };
 } });
 
-const inactive = Decoration.mark({ class: 'cm-notebook-inactive', attributes: { title: '当前环境不执行此分支' } });
+const inactive = Decoration.mark({ class: 'cm-notebook-inactive', attributes: { title: msg.notebook.inactive } });
 const flags = { __SIM__: 'sim', __REAL__: 'real' };
 
 export const notebookBackend = Facet.define({ combine: (values) => values[0] || 'sim' });

@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import './style.css';
 import { Marked } from 'marked';
 import Check from '@icon-park/svg/es/icons/CheckOne';
@@ -28,8 +29,8 @@ export function updateApiIndicator(indicator, state, label) {
   if (text.textContent !== label) text.textContent = label;
 }
 export const heading = (title, actions = '') => `<header class="studio-heading"><h2>${escape(title)}</h2><div class="studio-heading-actions">${actions}</div></header>`;
-export const pageHeading = (title, backLabel = '返回创作') => `<header class="studio-heading studio-page-heading"><button type="button" data-studio="back" class="studio-back" aria-label="${escape(backLabel)}" title="${escape(backLabel)}">${icon('back', 22)}</button><h2>${escape(title)}</h2></header>`;
-export const sendButton = (busy, sendLabel = '发送描述', stopLabel = '停止生成') => busy ? button('stop', stopLabel, Square, 'studio-send studio-stop danger-action') : `<button type="submit" class="studio-send primary" title="${sendLabel}" aria-label="${sendLabel}">${glyph(Send, 23)}</button>`;
+export const pageHeading = (title, backLabel = msg.studio.back) => `<header class="studio-heading studio-page-heading"><button type="button" data-studio="back" class="studio-back" aria-label="${escape(backLabel)}" title="${escape(backLabel)}">${icon('back', 22)}</button><h2>${escape(title)}</h2></header>`;
+export const sendButton = (busy, sendLabel = msg.studio.send, stopLabel = msg.studio.stop) => busy ? button('stop', stopLabel, Square, 'studio-send studio-stop danger-action') : `<button type="submit" class="studio-send primary" title="${sendLabel}" aria-label="${sendLabel}">${glyph(Send, 23)}</button>`;
 export const composer = (input, submit, controls = '') => `<form class="studio-composer"><div class="studio-compose-surface">${controls}<div class="studio-compose-row">${input}${submit}</div></div></form>`;
 
 export function mountStudioPanels({ interaction, detail }, id, intro) {

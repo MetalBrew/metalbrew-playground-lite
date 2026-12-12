@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 import loadMujoco from '@mujoco/mujoco';
 
 export function simulationConfiguration(model, metadata) {
@@ -6,7 +7,7 @@ export function simulationConfiguration(model, metadata) {
     solver: ['PGS', 'CG', 'Newton'][model.opt.solver],
     integrator: ['Euler', 'RK4', 'implicit', 'implicitfast', 'discrete'][model.opt.integrator],
     iterations: model.opt.iterations,
-    drive: metadata.servo_a?.length ? '有限力矩位置伺服' : metadata.motion_eq?.length ? '约束位置控制' : '力矩控制',
+    drive: metadata.servo_a?.length ? msg.engine.servo : metadata.motion_eq?.length ? msg.engine.constrained : msg.engine.torque,
   };
 }
 

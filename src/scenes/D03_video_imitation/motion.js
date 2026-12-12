@@ -1,5 +1,7 @@
+import { msg } from '../../language.js';
 import { initMujoco } from '../../engine.js';
 import { initQP } from '../../qp.js';
+import { smoothVideoTrajectory } from './trajectory.js';
 import { createCollisionFit } from './collision-fit.js';
 import { clamp, difference, unit } from './direction-fit.js';
 import { createHandMotion } from './hand-motion.js';
@@ -40,9 +42,10 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
     maxStep[i] = .21;
   }
   const collision = createCollisionFit(mj, model, data, meta, qp, { lower, upper, maxStep, coupled: handConstraints, subdivisions });
-  let lastPose = collision.home, sampledTrack, sampledIndex, sampledFraction;
+  const positions = collision.home.slice();
+  let lastPose = collision.home, retargeted = false;
   function retarget(xyz, angles, start, end, hands, onFrame) {
-    sampledTrack = undefined;
+    retargeted = true;
     if (start === 0) {
       previous.set(init);
       lastPose = collision.home;
@@ -65,30 +68,38 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
       if (onFrame) onFrame(frame, ...upperBody.compare(target));
     }
   }
-  function sample(track, index, fraction) {
-    if (track === sampledTrack && index === sampledIndex && fraction === sampledFraction) return;
-    sampledTrack = track; sampledIndex = index; sampledFraction = fraction;
-    const a = index * addresses.length, b = Math.min(a + addresses.length, track.length - addresses.length);
-    addresses.forEach((address, j) => { data.qpos[address] = track[a + j] + (track[b + j] - track[a + j]) * fraction; });
+  function applyPose(target) {
+    collision.set(target);
     if (!collision.clear()) {
-      const endpoint = track.subarray(a, a + addresses.length);
-      collision.set(endpoint);
-      if (!collision.clear()) { collision.set(collision.home); kinematics(); }
+      collision.fit(positions);
+      kinematics();
     }
+    addresses.forEach((address, j) => { positions[j] = data.qpos[address]; });
+    retargeted = false;
   }
   function snapshot() {
-    const positions = data.xpos, rotations = data.xquat;
+    if (retargeted) {
+      collision.set(positions);
+      kinematics();
+      retargeted = false;
+    }
+    const origins = data.xpos, rotations = data.xquat;
     for (let i = 0; i < model.nbody; i++) {
       const out = (meta.render_bodies?.[i] ?? i) * 7;
-      for (let j = 0; j < 3; j++) poses[out + j] = positions[i * 3 + j];
+      for (let j = 0; j < 3; j++) poses[out + j] = origins[i * 3 + j];
       for (let j = 0; j < 4; j++) poses[out + 3 + j] = rotations[i * 4 + j];
     }
     return poses;
   }
   return {
-    retarget, sample, snapshot, count: addresses.length, jointNames: robot.joint_names,
-    initialPositions: Array.from(addresses, (address) => init[address]),
-    positions() { return Array.from(addresses, (address) => data.qpos[address]); },
+    smoothTrack(track, progress) {
+      return smoothVideoTrajectory(track, robot.joint_names, (pose) => {
+        retargeted = true;
+        return collision.correct(pose);
+      }, progress);
+    },
+    retarget, applyPose, snapshot, positions, count: addresses.length, jointNames: robot.joint_names,
+    initialPositions: collision.home,
     dispose() { collision.dispose(); qp.dispose(); data.delete(); model.delete(); },
   };
 }
@@ -98,7 +109,7 @@ export function loadRobotMotion(mj, bytes, meta, qp, options) {
   try {
     mj.FS.writeFile(file, bytes);
     const model = mj.MjModel.mj_loadModel(file, vfs);
-    if (!model) throw new Error('动作模仿模型无法载入');
+    if (!model) throw new Error(msg.video.modelFailed);
     const data = new mj.MjData(model);
     try { return createRobotMotion(mj, model, data, meta, qp, options); }
     catch (error) { data.delete(); model.delete(); throw error; }

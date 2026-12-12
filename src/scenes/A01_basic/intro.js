@@ -1,22 +1,23 @@
-export const demoIntro = '桌上的杯瓶，是练习双手配合的好起点。戴上头显，伸手、转腕、抓放这些熟悉的动作，就能带着机器人的双臂一起完成桌面搬运。';
+import { msg } from '../../language.js';
+export const demoIntro = msg.tabletop.demo;
 
-export default `<h1>基础操作</h1>
-<p>杯子和瓶子就在桌上，试着用机器人的双手拿起它们、换个位置，再稳稳放下。这个场景把 Semi LV1 的腰部、双臂和 WUJI Hand2 灵巧手放在一起，让你感受手臂姿态、手指动作和物体接触之间的配合。</p>
-<h2>可以试试</h2>
+export default `<h1>${msg.tabletop.title}</h1>
+<p>${msg.tabletop.description}</p>
+<h2>${msg.common.tryIt}</h2>
 <ul>
-<li>调整手腕的位置和朝向，比较不同抓取姿态的效果。</li>
-<li>用双手分别操作桌面物体，探索双臂协作的动作空间。</li>
-<li>比较灵巧手与夹爪接近、包覆和释放物体时的差异。</li>
-<li>将杯子或瓶子从桌面一侧搬到另一侧，尝试平稳拿起和放下。</li>
+<li>${msg.tabletop.wrist}</li>
+<li>${msg.tabletop.coordinate}</li>
+<li>${msg.tabletop.compare}</li>
+<li>${msg.tabletop.carry}</li>
 </ul>
-<h2>体验提示</h2>
+<h2>${msg.common.tips}</h2>
 <ul>
-<li><strong>先对齐再抓取</strong>：靠近物体后调整朝向，避免一边挤压一边闭合。</li>
-<li><strong>小幅抬起确认</strong>：先检查抓取是否稳定，放回时等物体获得支撑再松开。</li>
-<li><strong>留出双手空间</strong>：同时操作时，注意双臂、末端与桌面之间的距离。</li>
+<li><strong>${msg.tabletop.align}</strong>${msg.tabletop.alignHint}</li>
+<li><strong>${msg.tabletop.lift}</strong>${msg.tabletop.liftHint}</li>
+<li><strong>${msg.tabletop.clearance}</strong>${msg.tabletop.clearanceHint}</li>
 </ul>
-<h2>能用它做什么</h2>
-<p>这是一个适合探索抓取姿态、双手协作和末端接触的基础场景。简单的杯瓶任务能直观呈现机械臂运动与实际抓取之间的差别，也便于反复比较不同操作策略。</p>
-<h2>场景特点</h2>
-<p>MuJoCo 计算机器人与桌面物体的接触，Locus 神经逆运动学与 DAQP 约束逆运动学将末端目标转换为关节位置，Three.js 展示三维场景。仿真与求解均在浏览器内运行。</p>
+<h2>${msg.common.explore}</h2>
+<p>${msg.tabletop.exploreHint}</p>
+<h2>${msg.common.how}</h2>
+<p>${msg.tabletop.technology}</p>
 `;

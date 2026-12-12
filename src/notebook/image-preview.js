@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import Close from '@icon-park/svg/es/icons/Close';
 import ZoomIn from '@icon-park/svg/es/icons/ZoomIn';
 import { glyph } from '../lite-icons.js';
@@ -59,9 +60,9 @@ export function renderOutputImage(src) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'notebook-output-image';
-  button.setAttribute('aria-label', '放大输出图片');
+  button.setAttribute('aria-label', msg.notebook.enlarge);
   button.setAttribute('aria-haspopup', 'dialog');
-  button.innerHTML = `<img alt="Python 输出图像" draggable="false">${glyph(ZoomIn, 26)}`;
+  button.innerHTML = `<img alt="${msg.notebook.image}" draggable="false">${glyph(ZoomIn, 26)}`;
   button.firstElementChild.src = src;
   return button;
 }
@@ -110,13 +111,13 @@ function edgeTone(image) {
 export function createImagePreview(detail, onOpen) {
   const dialog = document.createElement('dialog');
   dialog.className = 'notebook-image-preview';
-  dialog.setAttribute('aria-label', '输出图片预览');
+  dialog.setAttribute('aria-label', msg.notebook.preview);
   dialog.innerHTML = `<div class="notebook-image-blur" aria-hidden="true"></div>
     <div class="notebook-image-blur notebook-image-blur-middle" aria-hidden="true"></div>
     <div class="notebook-image-blur notebook-image-blur-center" aria-hidden="true"></div>
     <div class="notebook-image-shade" aria-hidden="true"></div>
     <div class="notebook-image-frame">
-      <button class="notebook-image-close" type="button" aria-label="关闭图片预览" autofocus>${glyph(Close, 20)}</button>
+      <button class="notebook-image-close" type="button" aria-label="${msg.notebook.closePreview}" autofocus>${glyph(Close, 20)}</button>
     </div>`;
   const frame = dialog.querySelector('.notebook-image-frame');
   const close = frame.querySelector('button');

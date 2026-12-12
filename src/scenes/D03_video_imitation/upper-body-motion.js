@@ -1,3 +1,4 @@
+import { msg } from '../../language.js';
 import { clamp, cross, dot, fitDirections, unit } from './direction-fit.js';
 
 const armIndices = [[11, 12, 13], [14, 15, 16]];
@@ -123,7 +124,7 @@ function makeTargets(source, human, robot, observations) {
 export function createUpperBodyMotion(mj, model, data, limits, kinematics, hands) {
   const joint = (name) => {
     const id = mj.mj_name2id(model, mj.mjtObj.mjOBJ_JOINT.value, name);
-    if (id < 0) throw new Error(`动作模仿模型缺少关节 ${name}`);
+    if (id < 0) throw new Error(msg.video.missingJoint(name));
     return id * 3;
   };
   const orientation = ['waist_yaw', 'waist_roll', 'waist_pitch'].map((name) => limits(name + '_joint'));

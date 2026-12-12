@@ -1,10 +1,33 @@
 import math
+import os
 import re
 from difflib import SequenceMatcher
 
 import dizione
 from parlando import markup
 from parlando.text import PHONE_SET, SYMBOLS, UNK, tokenize
+
+SPEECH_MESSAGES = {
+    "zh": {
+        "invalid": "台词包含无效的 Parlando 标签",
+        "pair": "台词标签未正确配对：{}",
+        "open": "台词标签未闭合",
+        "english": "请输入英文台词",
+        "words": "台词没有可发音的词",
+        "intensity": "局部语气或停顿幅度过大，请减少叠加或把台词拆成多句",
+        "punctuation": "台词中的标点不能独立成行",
+    },
+    "en": {
+        "invalid": "Invalid Parlando tag in speech",
+        "pair": "Mismatched speech tag — {}",
+        "open": "Unclosed speech tag",
+        "english": "Enter dialogue in English",
+        "words": "No pronounceable words in the dialogue",
+        "intensity": "Excessive local emphasis or pause. Reduce overlapping effects or split the line.",
+        "punctuation": "A line cannot contain only punctuation",
+    },
+}[os.getenv("PLAYGROUND_LANGUAGE", "zh")]
+
 
 PHONES = PHONE_SET | {UNK}
 TAGS = {
@@ -36,7 +59,7 @@ def prepare(text, config):
         closing, name, _, single = match.groups()
         name = name.lower()
         if re.search(r"[<>]", text[cursor : match.start()]) or name not in TAGS:
-            raise ValueError("台词包含无效的 Parlando 标签")
+            raise ValueError(SPEECH_MESSAGES["invalid"])
         cursor = match.end()
         if name in ("pause", "break") and single and not closing:
             continue
@@ -45,12 +68,12 @@ def prepare(text, config):
         elif not (closing or single or name in ("pause", "break")):
             stack.append(name)
         else:
-            raise ValueError(f"台词标签未正确配对：{name}")
+            raise ValueError(SPEECH_MESSAGES["pair"].format(name))
     if stack or re.search(r"[<>]", text[cursor:]):
-        raise ValueError("台词标签未闭合")
+        raise ValueError(SPEECH_MESSAGES["open"])
     words, attributes, _ = markup.parse(text)
     if not words or not re.search(r"[A-Za-z]", " ".join(words)):
-        raise ValueError("请输入英文台词")
+        raise ValueError(SPEECH_MESSAGES["english"])
     result = markup.utterances(
         text,
         dizione.pieces,
@@ -64,7 +87,7 @@ def prepare(text, config):
         tilt_scale=config["expressive"]["tilt_scale"],
     )
     if not result:
-        raise ValueError("台词没有可发音的词")
+        raise ValueError(SPEECH_MESSAGES["words"])
     for segment in result:
         timed = segment["duration_scale"]
         pauses = segment["pauses"]
@@ -77,7 +100,7 @@ def prepare(text, config):
             or sum(max(0, v) for v in pauses)
             > config["sample_rate"] / config["hop"] * 6
         ):
-            raise ValueError("局部语气或停顿幅度过大，请减少叠加或把台词拆成多句")
+            raise ValueError(SPEECH_MESSAGES["intensity"])
     display = []
     for word, state in zip(words, attributes):
         parts = state.parts if isinstance(state, markup.Parts) else [(word, state)]
@@ -95,7 +118,7 @@ def prepare(text, config):
             ]
         )
     if sum(len(part["words"]) for part in result) != len(display):
-        raise ValueError("台词中的标点不能独立成行")
+        raise ValueError(SPEECH_MESSAGES["punctuation"])
     return {"utterances": result, "display": display}
 
 

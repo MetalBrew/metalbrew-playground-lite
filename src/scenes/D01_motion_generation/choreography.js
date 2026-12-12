@@ -1,3 +1,4 @@
+import { msg } from '../../language.js';
 import engine from './choreography.py?raw';
 
 const arms = {
@@ -71,7 +72,7 @@ function action(id, name, beats, end) {
 }
 
 export const choreography = [
-  action('symphony-finale', '交响乐终章', [
+  action('symphony-finale', msg.motions.finale, [
     [.78, 'cradle/cup', 'cock/pinch', [.08, -.035, .035, -.15, .12]],
     [1.50, 'flare/fan', 'crown/point', [-.13, .055, -.075, .08, -.19]],
     [2.05, 'pulse/rollOut', 'hover/fork', [.09, -.045, .07, -.16, .06]],
@@ -80,7 +81,7 @@ export const choreography = [
     [3.84, 'spire/bloom', 'spire/bloom', [0, 0, -.11, 0, -.24]],
     [4.38, 'crown/fan', 'forward/paddle', [-.09, .038, .04, .12, .02]],
   ], 5.45),
-  action('meteor-catch', '接住流星', [
+  action('meteor-catch', msg.motions.star, [
     [.85, 'peek/claw', 'gather/cup', [.20, -.07, .01, .39, -.22]],
     [1.55, 'spire/point', 'sweep/fan', [.34, -.10, -.08, .48, -.36]],
     [2.20, 'reach/fan', 'reach/fan', [.11, -.025, .03, .27, -.17]],
@@ -88,7 +89,7 @@ export const choreography = [
     [3.30, 'scoop/cup', 'cradle/pinch', [-.21, .07, .08, -.31, .19]],
     [4.04, 'offer/bloom', 'flare/fan', [.01, -.025, -.06, -.05, -.13]],
   ], 5.10),
-  action('neon-drum-fill', '霓虹鼓花', [
+  action('neon-drum-fill', msg.motions.drums, [
     [.75, 'hover/fork', 'cock/grip', [.08, .045, .07, -.13, .18]],
     [1.24, 'tap/grip', 'hover/fork', [-.03, -.048, .095, .10, .21]],
     [1.71, 'hover/point', 'tap/grip', [.06, .048, .078, -.12, .18]],
@@ -98,7 +99,7 @@ export const choreography = [
     [3.82, 'tap/grip', 'tap/grip', [0, 0, .16, 0, .27]],
     [4.30, 'hover/bloom', 'hover/bloom', [0, 0, -.025, 0, -.03]],
   ], 5.18),
-  action('roller-coaster-drop', '过山车俯冲', [
+  action('roller-coaster-drop', msg.motions.dive, [
     [.78, 'strut/grip', 'gather/grip', [-.08, .02, .11, -.14, .12]],
     [1.50, 'forward/fork', 'offer/fork', [.12, -.04, -.055, .23, -.22]],
     [2.23, 'spire/bloom', 'crown/bloom', [.05, -.04, -.12, .07, -.38]],
@@ -107,7 +108,7 @@ export const choreography = [
     [4.18, 'flare/flick', 'sweep/fan', [-.09, .03, -.055, -.18, -.17]],
     [4.74, 'float/cup', 'pulse/paddle', [.11, -.05, .02, .21, -.02]],
   ], 5.75),
-  action('origami-phoenix', '折纸凤凰', [
+  action('origami-phoenix', msg.motions.phoenix, [
     [.78, 'gather/pinch', 'cradle/pinch', [.08, -.03, .115, -.12, .28]],
     [1.39, 'scoop/rollOut', 'pull/rollIn', [-.15, .055, .09, -.29, .21]],
     [2.01, 'float/rollIn', 'scoop/rollOut', [.18, -.07, .02, .25, .06]],
@@ -116,7 +117,7 @@ export const choreography = [
     [3.99, 'accent/fan', 'wing/paddle', [.22, -.055, -.04, .27, -.16]],
     [4.63, 'crown/bloom', 'crown/bloom', [0, 0, -.09, 0, -.24]],
   ], 5.75),
-  action('ribbon-fountain', '彩带喷泉', [
+  action('ribbon-fountain', msg.motions.ribbon, [
     [.70, 'pull/grip', 'gather/grip', [.14, -.03, .08, .13, .21]],
     [1.35, 'float/rollOut', 'offer/rollIn', [.27, -.06, .015, .36, .05]],
     [2.02, 'crown/rollIn', 'spire/flick', [-.05, .025, -.10, -.22, -.27]],
@@ -125,7 +126,7 @@ export const choreography = [
     [3.83, 'wing/rollOut', 'float/rollIn', [.25, -.04, .09, .33, .17]],
     [4.43, 'dip/cup', 'scoop/cup', [.02, .015, .045, .04, .10]],
   ], 5.15),
-  action('wind-up-mech', '发条机甲', [
+  action('wind-up-mech', msg.motions.mech, [
     [.77, 'pull/grip', 'cradle/claw', [.15, .035, .11, -.12, .14]],
     [1.36, 'cradle/claw', 'pull/grip', [-.19, -.039, .09, .18, .12]],
     [1.93, 'pull/grip', 'cradle/claw', [.19, .039, .08, -.18, .12]],
@@ -135,7 +136,7 @@ export const choreography = [
     [4.35, 'hover/claw', 'accent/point', [-.12, .04, .02, -.27, .04]],
     [4.93, 'accent/point', 'hover/claw', [.11, -.048, .06, .24, .11]],
   ], 5.98),
-  action('invisible-orbit', '无形星球', [
+  action('invisible-orbit', msg.motions.planet, [
     [.88, 'offer/cup', 'scoop/claw', [.18, -.04, .055, .27, .06]],
     [1.55, 'flash/rollOut', 'hover/cup', [.25, -.08, -.04, .30, -.20]],
     [2.20, 'accent/claw', 'reach/rollIn', [-.04, -.01, -.065, -.07, -.21]],
@@ -144,7 +145,7 @@ export const choreography = [
     [4.09, 'reach/rollOut', 'sweep/rollIn', [.16, -.052, .065, .26, .15]],
     [4.74, 'scoop/pinch', 'offer/pinch', [.03, -.01, .14, .02, .28]],
   ], 5.64),
-  action('storm-window', '暴风窗前', [
+  action('storm-window', msg.motions.storm, [
     [.70, 'peek/paddle', 'strut/cup', [.11, -.065, .04, .20, -.06]],
     [1.24, 'flash/fan', 'accent/fan', [-.11, .075, -.08, -.25, -.24]],
     [1.85, 'deflect/claw', 'pulse/rollOut', [-.26, .085, .055, -.29, .05]],
@@ -153,7 +154,7 @@ export const choreography = [
     [3.71, 'flare/bloom', 'flare/bloom', [0, 0, -.060, 0, -.21]],
     [4.28, 'scoop/cup', 'scoop/cup', [-.08, .02, .05, -.10, .09]],
   ], 5.08),
-  action('finger-light-show', '指尖灯光秀', [
+  action('finger-light-show', msg.motions.lights, [
     [.80, 'peek/pinch', 'hover/rollOut', [.15, -.05, .08, .27, .07]],
     [1.34, 'flash/fork', 'pulse/rollIn', [.04, -.02, -.04, .15, -.15]],
     [1.85, 'pulse/rollIn', 'flash/fork', [-.15, .055, -.07, -.23, -.19]],
@@ -163,7 +164,7 @@ export const choreography = [
     [4.00, 'accent/thumb', 'accent/thumb', [.04, -.02, .075, .03, .13]],
     [4.54, 'flare/bloom', 'flare/bloom', [0, 0, -.045, 0, -.13]],
   ], 5.54),
-  action('alien-broadcast', '外星电台呼叫', [
+  action('alien-broadcast', msg.motions.radio, [
     [.79, 'crown/fork', 'scoop/claw', [.19, -.07, .065, .32, -.12]],
     [1.40, 'flash/pinch', 'offer/point', [.28, -.035, -.045, .44, -.27]],
     [2.02, 'pulse/flick', 'float/fork', [-.11, .06, -.005, -.19, -.06]],
@@ -172,7 +173,7 @@ export const choreography = [
     [3.85, 'accent/bloom', 'accent/bloom', [.04, -.04, .02, .13, .10]],
     [4.45, 'pulse/thumb', 'pulse/thumb', [0, 0, .055, 0, .11]],
   ], 5.43),
-  action('juggling-comets', '抛接三颗彗星', [
+  action('juggling-comets', msg.motions.comets, [
     [.77, 'scoop/cup', 'offer/grip', [-.15, .04, .06, -.20, .13]],
     [1.34, 'offer/grip', 'reach/bloom', [-.06, .025, -.055, -.25, -.20]],
     [1.93, 'reach/bloom', 'scoop/claw', [.16, -.04, .03, .24, -.13]],
@@ -181,7 +182,7 @@ export const choreography = [
     [3.75, 'cradle/grip', 'offer/grip', [.05, -.015, .13, -.06, .28]],
     [4.41, 'flare/fan', 'accent/thumb', [0, 0, -.045, .07, -.15]],
   ], 5.41),
-  action('magic-portal', '撕开魔法传送门', [
+  action('magic-portal', msg.motions.portal, [
     [.86, 'frame/pinch', 'frame/pinch', [0, 0, .11, 0, .20]],
     [1.45, 'scoop/grip', 'pull/grip', [-.055, .04, .15, -.12, .23]],
     [2.16, 'flare/claw', 'flare/claw', [.05, -.045, -.10, .10, -.18]],
@@ -190,7 +191,7 @@ export const choreography = [
     [4.10, 'reach/bloom', 'reach/bloom', [0, 0, .13, 0, .14]],
     [4.76, 'pull/pinch', 'sweep/pinch', [.13, .025, -.03, -.12, -.08]],
   ], 5.70),
-  action('robot-locking', '锁舞定格', [
+  action('robot-locking', msg.motions.locking, [
     [.80, 'strut/grip', 'flash/fork', [-.18, .07, .03, -.26, -.15]],
     [1.41, 'flash/fork', 'strut/grip', [.20, -.07, .05, .27, -.13]],
     [1.97, 'accent/point', 'hover/grip', [.01, .01, .14, -.10, .21]],
@@ -200,7 +201,7 @@ export const choreography = [
     [4.15, 'reach/flick', 'sweep/thumb', [.13, -.06, -.045, .21, -.08]],
     [4.74, 'pulse/paddle', 'reach/flick', [-.13, .06, .045, -.22, .02]],
   ], 5.73),
-  action('paint-aurora', '挥笔画极光', [
+  action('paint-aurora', msg.motions.aurora, [
     [.75, 'pull/cup', 'gather/pinch', [-.18, .055, .09, -.30, .19]],
     [1.46, 'float/rollOut', 'flare/fork', [-.34, .087, -.035, -.42, -.07]],
     [2.16, 'offer/fan', 'spire/point', [-.12, .015, -.10, -.07, -.34]],
@@ -209,7 +210,7 @@ export const choreography = [
     [4.28, 'accent/bloom', 'accent/bloom', [0, 0, -.04, 0, -.16]],
     [4.89, 'hover/rollOut', 'float/rollOut', [-.15, .045, .055, -.14, .08]],
   ], 5.78),
-  action('coffee-rush', '咖啡飞摇', [
+  action('coffee-rush', msg.motions.coffee, [
     [.79, 'cradle/cup', 'pull/grip', [-.13, .04, .09, -.19, .14]],
     [1.36, 'offer/cup', 'cock/grip', [-.22, .07, .045, -.34, .03]],
     [1.85, 'hover/rollOut', 'pulse/claw', [-.05, -.025, .095, -.16, .19]],
@@ -219,7 +220,7 @@ export const choreography = [
     [4.11, 'offer/cup', 'flare/fan', [.11, -.04, .045, .19, .13]],
     [4.70, 'cradle/cup', 'accent/thumb', [0, 0, .025, -.05, -.05]],
   ], 5.68),
-  action('ghost-orchestra', '幽灵乐团', [
+  action('ghost-orchestra', msg.motions.orchestra, [
     [.79, 'deflect/claw', 'hover/rollOut', [-.10, .02, .10, .12, .20]],
     [1.37, 'pulse/rollIn', 'deflect/claw', [.19, -.045, .075, -.23, .11]],
     [1.94, 'flash/rollOut', 'pulse/rollIn', [-.13, .05, -.06, .18, -.16]],
@@ -229,7 +230,7 @@ export const choreography = [
     [4.38, 'float/flick', 'accent/rollOut', [-.16, .04, -.005, -.21, -.09]],
     [4.96, 'accent/rollOut', 'float/flick', [.16, -.04, .045, .21, .14]],
   ], 5.90),
-  action('zero-gravity-swim', '失重划水', [
+  action('zero-gravity-swim', msg.motions.swimming, [
     [.88, 'reach/fan', 'hover/paddle', [.14, -.05, .065, .23, .07]],
     [1.51, 'flare/paddle', 'reach/fan', [-.09, .05, -.02, -.13, -.13]],
     [2.19, 'pull/cup', 'flare/paddle', [-.24, .08, .10, -.34, .12]],
@@ -238,7 +239,7 @@ export const choreography = [
     [4.25, 'sweep/rollOut', 'wing/paddle', [-.13, .05, .04, -.18, .14]],
     [4.85, 'wing/bloom', 'sweep/bloom', [.16, -.05, -.05, .20, -.07]],
   ], 5.83),
-  action('firework-countdown', '烟花倒数', [
+  action('firework-countdown', msg.motions.fireworks, [
     [.82, 'cradle/grip', 'flash/point', [-.13, .05, .055, -.24, -.09]],
     [1.38, 'present/point', 'accent/fork', [-.08, .02, -.035, -.16, -.14]],
     [1.94, 'flash/fork', 'present/point', [.14, -.04, .04, .25, -.07]],
@@ -248,7 +249,7 @@ export const choreography = [
     [4.46, 'accent/bloom', 'crown/flick', [.15, -.055, -.02, .25, -.18]],
     [5.09, 'wing/fan', 'wing/fan', [0, 0, .065, 0, .12]],
   ], 6.05),
-  action('interstellar-dj', '星际 DJ 搓碟', [
+  action('interstellar-dj', msg.motions.dj, [
     [.75, 'tap/paddle', 'pull/cup', [-.13, .04, .105, -.23, .18]],
     [1.33, 'hover/rollOut', 'tap/paddle', [.13, -.05, .115, .22, .20]],
     [1.88, 'tap/claw', 'hover/rollIn', [-.17, .045, .07, -.24, .16]],
@@ -258,7 +259,7 @@ export const choreography = [
     [4.50, 'reach/flick', 'accent/fan', [.09, -.03, .09, .14, .15]],
     [5.07, 'accent/fan', 'reach/flick', [-.11, .03, .07, -.15, .13]],
   ], 6.02),
-  action('silent-movie-surprise', '默片魔术失手', [
+  action('silent-movie-surprise', msg.motions.magic, [
     [.77, 'gather/pinch', 'cradle/cup', [-.13, .035, .09, -.27, .18]],
     [1.34, 'present/pinch', 'present/pinch', [.08, -.06, .11, .16, .24]],
     [1.95, 'flash/bloom', 'flash/bloom', [.01, .01, -.11, .05, -.31]],
@@ -267,7 +268,7 @@ export const choreography = [
     [3.87, 'float/cup', 'float/cup', [0, 0, -.05, .09, -.16]],
     [4.46, 'bow/paddle', 'accent/thumb', [-.12, .04, .13, -.14, .22]],
   ], 5.42),
-  action('curtain-call', '谢幕三连拍', [
+  action('curtain-call', msg.motions.curtain, [
     [.80, 'flare/fan', 'strut/cup', [.20, -.05, -.08, .31, -.16]],
     [1.50, 'accent/flick', 'flare/bloom', [-.18, .06, -.045, -.34, -.17]],
     [2.13, 'float/bloom', 'accent/flick', [.09, -.045, -.08, .20, -.21]],

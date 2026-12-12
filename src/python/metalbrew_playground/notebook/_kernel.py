@@ -6,6 +6,7 @@ import pyodide_kernel as lite
 from _metalbrew_notebook import loadImports
 from _metalbrew_playground import publish
 from ipywidgets import Widget
+from metalbrew_sdk._messages import messages
 from pyodide_kernel import kernel as lite_kernel
 from pyodide_kernel.jsonutil import json_clean
 
@@ -38,7 +39,7 @@ def _send(kind, content, metadata=None, buffers=None):
         kind in ("display_data", "update_display_data", "execute_result")
         and len(payload) > 8_000_000
     ):
-        raise ValueError("单次输出不得超过 8 MB，请缩小图像或减少数据")
+        raise ValueError(messages["output"])
     publish(payload)
 
 

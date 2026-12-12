@@ -1,6 +1,6 @@
 # Playground Lite · EdgeOne Makers 部署
 
-目标地址：`https://playground.metalbrew.ai`。部署仓库：[MetalBrew/metalbrew-playground-lite](https://github.com/MetalBrew/metalbrew-playground-lite)，私有，生产分支为 `main`。
+目标地址：`https://playground.metalbrew.ai`。部署仓库：[MetalBrew/metalbrew-playground-lite](https://github.com/MetalBrew/metalbrew-playground-lite)，私有，生产分支为 `master`。
 
 ## 1. 部署结构
 
@@ -24,7 +24,7 @@ Makers 是原 EdgeOne Pages 的新名称。项目沿用 Vite 静态构建，模�
 
 1. 打开腾讯云 EdgeOne Makers 控制台，创建项目，选择“导入 Git 仓库”。
 2. 连接 GitHub，在 GitHub App 的授权范围内选中 `MetalBrew/metalbrew-playground-lite`。如果下拉列表没有此仓库，需要在 **MetalBrew 组织**的 GitHub App 安装设置中将这个私有仓库加入许可；如需组织管理员批准，先完成批准。
-3. 选择生产分支 `main`，根目录 `./`，框架选择 **Vite**。
+3. 选择生产分支 `master`，根目录 `./`，框架选择 **Vite**。
 4. 核对构建设置，仓库的 `edgeone.json` 已写好相同值：
 
    | 设置 | 值 |
@@ -109,7 +109,7 @@ RoboAPI 浏览器请求发往 `/api/roboapi/`，Cloud Function 将模型列表�
 
 ## 5. 域名与 HTTPS
 
-1. 部署成功后，在项目“域名管理”中添加 `playground.metalbrew.ai`，绑定 **Production** 环境，仓库的部署分支为 `main`。
+1. 部署成功后，在项目“域名管理”中添加 `playground.metalbrew.ai`，绑定 **Production** 环境，仓库的部署分支为 `master`。
 2. 在 `metalbrew.ai` 的 DNS 服务商添加 CNAME：记录名 `playground`，目标值填写 **Makers 控制台为该项目实际给出的 CNAME**，不要猜地址。按控制台提示完成域名所有权验证。
 3. 进入 HTTPS 配置，为该域名申请免费证书或绑定已有受信任证书，按提示添加验证记录，等待证书部署成功。线上不使用开发用自签名证书，不需要向手机安装 CA。
 4. 如果控制台提供“强制 HTTPS”，同时启用。中间件也会将 HTTP 请求 308 跳转至同路径的 HTTPS；`edgeone.json` 配置 HSTS。
@@ -151,10 +151,10 @@ npm ci
 npm run build:edgeone
 git add .
 git commit -m "更新 Playground Lite"
-git push origin main
+git push origin master
 ```
 
-`build:edgeone` 在 Vite 构建后检查依赖锁文件、主要入口及单文件大小。当前最大文件约 14.2 MiB，低于 Makers 的 25 MiB 上限。推送后 Makers 按项目设置自动部署；也可从控制台手动重新部署。构建日志中的 WASM 环境模块外置与较大 JS 分块提示为现有构建提示，不影响本次构建完成。
+`build:edgeone` 在 Vite 构建后检查依赖锁文件、主要入口及单文件大小。单文件须低于 Makers 的 25 MiB 上限。推送到 `master` 后，在 Makers 的“构建部署”中核对生产部署的提交号。更改 Git 默认分支时，同步更新项目“设置 → 环境管理 → 生产”的关联分支，确认自动部署已开启。构建日志中的 WASM 环境模块外置与较大 JS 分块提示为现有构建提示，不影响本次构建完成。
 
 本仓库的 `npm run export:edgeone` 可将当前 Lite 的完整部署输入导出到 `tmp/edgeone-repository`，不含证书、密钥、临时目录、node_modules 和旧构建输出。目录已存在时会停止，避免覆盖另一个 checkout；该命令仅用于生成便携副本；日常开发和部署直接在当前独立仓库进行，不再从 OS 主仓库同步。
 

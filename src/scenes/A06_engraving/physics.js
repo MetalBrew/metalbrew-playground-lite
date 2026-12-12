@@ -1,19 +1,23 @@
+import { msg } from '../../language.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
+
+const surfaces = ['sphere', 'wave', 'compound', 'cylinder'];
+const surfaceNames = surfaces.map((key) => msg.engraving[key]);
 
 function height(x, y, surface) {
   const u = x - 0.43, v = y + 0.13;
-  if (surface === '球面') return 0.843 + Math.sqrt(Math.max(0.42 ** 2 - u * u - v * v, 1e-8)) - 0.42;
-  if (surface === '波浪面') return 0.818 + 0.014 * Math.sin(22 * u) * Math.cos(20 * v);
-  if (surface === '复合函数面') return 0.813 + 0.012 * Math.sin(25 * u + 8 * v) + 0.012 * Math.cos(20 * v - 6 * u) + 0.2 * u * v;
+  if (surface === 'sphere') return 0.843 + Math.sqrt(Math.max(0.42 ** 2 - u * u - v * v, 1e-8)) - 0.42;
+  if (surface === 'wave') return 0.818 + 0.014 * Math.sin(22 * u) * Math.cos(20 * v);
+  if (surface === 'compound') return 0.813 + 0.012 * Math.sin(25 * u + 8 * v) + 0.012 * Math.cos(20 * v - 6 * u) + 0.2 * u * v;
   return 0.808 + 0.035 * (1 - (v / 0.17) ** 2);
 }
 
 function normal(x, y, surface) {
   const u = x - 0.43, v = y + 0.13;
   let dx = 0, dy = 0;
-  if (surface === '球面') { const r = Math.sqrt(Math.max(0.42 ** 2 - u * u - v * v, 1e-8)); dx = -u / r; dy = -v / r; }
-  else if (surface === '波浪面') { dx = 0.308 * Math.cos(22 * u) * Math.cos(20 * v); dy = -0.28 * Math.sin(22 * u) * Math.sin(20 * v); }
-  else if (surface === '复合函数面') { dx = 0.3 * Math.cos(25 * u + 8 * v) + 0.072 * Math.sin(20 * v - 6 * u) + 0.2 * v; dy = 0.096 * Math.cos(25 * u + 8 * v) - 0.24 * Math.sin(20 * v - 6 * u) + 0.2 * u; }
+  if (surface === 'sphere') { const r = Math.sqrt(Math.max(0.42 ** 2 - u * u - v * v, 1e-8)); dx = -u / r; dy = -v / r; }
+  else if (surface === 'wave') { dx = 0.308 * Math.cos(22 * u) * Math.cos(20 * v); dy = -0.28 * Math.sin(22 * u) * Math.sin(20 * v); }
+  else if (surface === 'compound') { dx = 0.3 * Math.cos(25 * u + 8 * v) + 0.072 * Math.sin(20 * v - 6 * u) + 0.2 * v; dy = 0.096 * Math.cos(25 * u + 8 * v) - 0.24 * Math.sin(20 * v - 6 * u) + 0.2 * u; }
   else dy = -0.07 * v / 0.17 ** 2;
   return new Vector3(-dx, -dy, 1).normalize();
 }
@@ -21,7 +25,7 @@ function normal(x, y, surface) {
 export class Engraving {
   constructor(runtime) {
     this.runtime = runtime;
-    this.surface = '球面';
+    this.surface = 'sphere';
     this.text = 'M';
     const { position, quaternion } = runtime.meta.tool;
     this.mountInverse = new Matrix4().compose(new Vector3(...position), new Quaternion(quaternion[1], quaternion[2], quaternion[3], quaternion[0]), new Vector3(1, 1, 1)).invert();
@@ -47,7 +51,7 @@ export class Engraving {
     this.index = 0;
     this.fraction = 0;
     this.runtime.hands[1][0] = 0.65;
-    this.status = '在笔记本中生成并执行刀路';
+    this.status = msg.engraving.run;
     this.runtime.collision.model.hfield_data.set(model.hfield_data);
   }
   carve() {
@@ -79,7 +83,7 @@ export function initialize(runtime) { runtime.engraving = new Engraving(runtime)
 export function resetAfter(runtime) { runtime.engraving.reset(); }
 export function step(runtime) { runtime.engraving.carve(); }
 export function status(runtime, status) {
-  status.engraving = runtime.engraving.running ? '正在按 Python 刀路雕刻' : '等待运行刀路';
+  status.engraving = runtime.engraving.running ? msg.engraving.running : msg.engraving.waiting;
 }
 
 export function stop(runtime) { runtime.engraving.running = false; }
@@ -89,14 +93,15 @@ export const notebook = {
     const tool = runtime.meta.tool;
     const elements = runtime.engraving.mountInverse.elements;
     const inverse = Array.from({ length: 4 }, (_, row) => Array.from({ length: 4 }, (_, col) => elements[col * 4 + row]));
-    return { surface: runtime.engraving.surface, surfaces: ['球面', '波浪面', '复合函数面', '圆柱弧面'], tool: { tip: tool.tip, inverse } };
+    return { surface: msg.engraving[runtime.engraving.surface], surfaces: surfaceNames, tool: { tip: tool.tip, inverse } };
   },
   surface(runtime, value) {
-    if (!['球面', '波浪面', '复合函数面', '圆柱弧面'].includes(value)) throw new Error('未知曲面');
-    runtime.engraving.surface = value; runtime.engraving.reset();
+    const surface = surfaces[surfaceNames.indexOf(value)];
+    if (!surface) throw new Error(msg.engraving.unknown);
+    runtime.engraving.surface = surface; runtime.engraving.reset();
   },
   sample(runtime, xy) {
-    if (!Array.isArray(xy) || xy.length !== 2 || !xy.every(Number.isFinite)) throw new Error('几何查询需要二维坐标');
+    if (!Array.isArray(xy) || xy.length !== 2 || !xy.every(Number.isFinite)) throw new Error(msg.engraving.coordinates);
     return { height: height(...xy, runtime.engraving.surface), normal: normal(...xy, runtime.engraving.surface).toArray() };
   },
   reset: resetAfter,

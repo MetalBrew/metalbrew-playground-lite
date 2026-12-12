@@ -1,3 +1,4 @@
+import { msg } from '../../language.js';
 import { Quaternion, Vector3 } from 'three';
 import { initMujoco, simulationConfiguration } from '../../engine.js';
 import { dynamicsResources } from '../../runtime.js';
@@ -7,7 +8,7 @@ import { createSimulationPanel } from './panel.js';
 function bindJoints(visual, joints) {
   return joints.map(({ node, qpos, rest, axis }) => {
     const object = visual.scene.getObjectByName(node);
-    if (!object) throw new Error(`机器人模型缺少关节节点 ${node}`);
+    if (!object) throw new Error(msg.highFive.missingJoint(node));
     return { object, qpos, rest: new Quaternion().fromArray(rest), axis: new Vector3().fromArray(axis) };
   });
 }
@@ -47,7 +48,7 @@ function createDynamics(mj, model, metadata, visual) {
   const timestep = model.opt.timestep;
   if (initialQpos.length !== model.nq || times.length < 2 || times.length !== controls.length ||
       times[0] !== 0 || times.at(-1) !== period || controls.some((row) => row.length !== model.nu)) {
-    throw new Error('驱动轨迹与双机器人动力学模型不匹配');
+    throw new Error(msg.highFive.mismatch);
   }
   let joints = visual ? bindJoints(visual, metadata.joints) : [];
   const springs = [];
@@ -158,7 +159,7 @@ function createDynamics(mj, model, metadata, visual) {
   }
 
   function advance(seconds) {
-    if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError('仿真增量必须为非负有限秒数');
+    if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError(msg.highFive.invalidStep);
     if (disposed || seeking) return status;
     remaining += seconds;
     const steps = Math.floor(remaining / timestep + 1e-9);
@@ -169,8 +170,8 @@ function createDynamics(mj, model, metadata, visual) {
   }
 
   async function seek(seconds) {
-    if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError('仿真时间必须为非负有限秒数');
-    if (disposed) throw new DOMException('场景已关闭', 'AbortError');
+    if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError(msg.highFive.invalidTime);
+    if (disposed) throw new DOMException(msg.highFive.closed, 'AbortError');
     const request = ++revision;
     seeking = true;
     try {
@@ -181,7 +182,7 @@ function createDynamics(mj, model, metadata, visual) {
         do { step(); } while (tick < target && performance.now() - start < 10);
         if (tick < target) {
           await new Promise((resolve) => setTimeout(resolve, 0));
-          if (revision !== request) throw new DOMException('仿真定位已取消', 'AbortError');
+          if (revision !== request) throw new DOMException(msg.highFive.canceled, 'AbortError');
         }
       }
       remaining = Math.max(0, seconds - tick * timestep);
@@ -202,7 +203,7 @@ function createDynamics(mj, model, metadata, visual) {
 
   try { reset(); }
   catch (error) { force.delete(); data.delete(); throw error; }
-  const configuration = { ...simulationConfiguration(model, {}), drive: '有限力矩关节阻抗与被动手指弹簧' };
+  const configuration = { ...simulationConfiguration(model, {}), drive: msg.highFive.impedance };
   return { duration: period, timestep, configuration, get status() { return status; }, attach, mount, reset, advance, seek, dispose };
 }
 
@@ -218,7 +219,7 @@ export async function prepareDynamics(downloads, sceneKey, visual) {
       vfs.addBuffer('dynamics.mjb', bytes);
       model = mj.MjModel.mj_loadModel('dynamics.mjb', vfs);
     } finally { vfs.delete(); }
-    if (!model) throw new Error('MuJoCo 无法载入双机器人模型');
+    if (!model) throw new Error(msg.highFive.failed);
     try { return createDynamics(mj, model, metadata, visual); }
     catch (error) { model.delete(); throw error; }
   } finally { downloads.release(resources); }

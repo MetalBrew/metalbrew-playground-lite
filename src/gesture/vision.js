@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import { measureHand, RelativeHandControl } from './tracking.js';
 import { horizontalFov, referenceFocalLength, referenceHorizontalFov } from './camera-geometry.js';
 import { calibrateCamera } from './focal-calibration.js';
@@ -44,7 +45,7 @@ export function createGestureVision({ video, onCameraReady, onModelReady, onFov,
     calibrator?.stop();
     reportFov({ state: 'sampling', attempted: 0 });
     try { calibrator = calibrateCamera(width, height, reportFov); }
-    catch (error) { console.error('无法启动视场角校准', error); reportFov({ state: 'failed' }); }
+    catch (error) { console.error(msg.camera.calibrationStart, error); reportFov({ state: 'failed' }); }
   }
 
   function reset(state = 'searching') {
@@ -172,7 +173,7 @@ export function createGestureVision({ video, onCameraReady, onModelReady, onFov,
           if (stopped) return;
           if (!bitmap) {
             captureContext = document.createElement('canvas').getContext('2d', { alpha: false });
-            if (!captureContext) throw captureError ?? new Error('无法读取摄像头画面');
+            if (!captureContext) throw captureError ?? new Error(msg.camera.readFailed);
           }
         }
         if (stopped || document.hidden || track.muted || video.videoWidth !== videoWidth || video.videoHeight !== videoHeight) return;
@@ -224,23 +225,23 @@ export function createGestureVision({ video, onCameraReady, onModelReady, onFov,
   }
 
   function startupFailure() {
-    console.warn('手势相机未能就绪', {
+    console.warn(msg.camera.startFailed, {
       trackState: track.readyState, muted: track.muted, playbackState: video.readyState,
       paused: video.paused, width: video.videoWidth, height: video.videoHeight,
       directAttempted, directError, playbackError,
     });
-    if (detecting) return '手势模型首帧推理超时，请重试';
-    if (track.muted) return '相机已授权，但摄像头当前没有供帧。请保持页面在前台，或切换摄像头重试';
-    if (playbackError?.name === 'NotAllowedError') return '浏览器阻止了相机起播，请点击前置或后置摄像头重试';
-    if (directAttempted) return '已连接摄像头，但未能从相机轨道读取画面，请切换摄像头重试';
-    if (cameraReady) return '相机已启动，但未能读取可用于推理的画面，请重试';
-    return '已连接摄像头，但浏览器未呈现画面，请切换摄像头重试';
+    if (detecting) return msg.camera.frameTimeout;
+    if (track.muted) return msg.camera.background;
+    if (playbackError?.name === 'NotAllowedError') return msg.camera.playbackBlocked;
+    if (directAttempted) return msg.camera.emptyTrack;
+    if (cameraReady) return msg.camera.noUsableFrames;
+    return msg.camera.displayFailed;
   }
 
   async function load() {
     onFov({ state: 'waiting', degrees: referenceHorizontalFov });
     try {
-      if (!navigator.gpu) throw new Error('WebGPU 不可用');
+      if (!navigator.gpu) throw new Error(msg.camera.noWebGPU);
       const loaded = await createHandDetector(1);
       if (stopped) { loaded.dispose(); return; }
       detector = loaded;

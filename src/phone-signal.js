@@ -1,3 +1,4 @@
+import { locale, msg } from './language.js';
 export function openPhoneSignal({ role, room, token, onOpen, onMessage, onError, onClose }) {
   const base = new URL('api/phone/', new URL(import.meta.env.BASE_URL, location.origin));
   const controller = new AbortController();
@@ -8,7 +9,7 @@ export function openPhoneSignal({ role, room, token, onOpen, onMessage, onError,
     completeICE: false,
     send(message) {
       if (closed || complete) return Promise.resolve();
-      if (socket) { socket.send(JSON.stringify(message)); return Promise.resolve(); }
+      if (socket) { socket.send(JSON.stringify(message.type === 'join' ? { ...message, locale } : message)); return Promise.resolve(); }
       outgoing = outgoing.then(() => exchange('POST', message));
       return outgoing;
     },
@@ -30,11 +31,11 @@ export function openPhoneSignal({ role, room, token, onOpen, onMessage, onError,
   async function exchange(method, message) {
     const response = await fetch(new URL('signal', base), {
       method, cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { 'X-Playground-Language': locale, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: message ? JSON.stringify(message) : undefined,
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || '手机配对服务不可用');
+    if (!response.ok) throw new Error(result.error || msg.phone.noPairing);
     return result;
   }
   function remove() {
@@ -55,7 +56,7 @@ export function openPhoneSignal({ role, room, token, onOpen, onMessage, onError,
   async function open() {
     try {
       const response = await fetch(new URL('config', base), { cache: 'no-store', signal: controller.signal });
-      if (!response.ok) throw new Error('无法连接手机配对服务，请刷新页面检查访问许可');
+      if (!response.ok) throw new Error(msg.phone.checkAccess);
       const config = await response.json();
       if (closed) return;
       if (config.transport === 'http') {
@@ -72,7 +73,7 @@ export function openPhoneSignal({ role, room, token, onOpen, onMessage, onError,
         socket.onmessage = ({ data }) => {
           try { onMessage(JSON.parse(data)); } catch (error) { onError(error); }
         };
-        socket.onerror = () => onError(new Error('无法连接配对服务，请检查服务器地址'));
+        socket.onerror = () => onError(new Error(msg.phone.checkAddress));
         socket.onclose = onClose;
       }
     } catch (error) { if (!closed) onError(error); }
@@ -84,7 +85,7 @@ export function openPhoneSignal({ role, room, token, onOpen, onMessage, onError,
 export function gatherICE(pc) {
   if (pc.iceGatheringState === 'complete') return Promise.resolve();
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => finish(new Error('网络候选收集超时，请检查浏览器局域网权限')), 10000);
+    const timer = setTimeout(() => finish(new Error(msg.phone.discoveryTimeout)), 10000);
     function finish(error) {
       clearTimeout(timer);
       pc.removeEventListener('icegatheringstatechange', change);
@@ -92,7 +93,7 @@ export function gatherICE(pc) {
       if (error) reject(error); else resolve();
     }
     function change() { if (pc.iceGatheringState === 'complete') finish(); }
-    function connection() { if (pc.connectionState === 'closed') finish(new Error('配对已取消')); }
+    function connection() { if (pc.connectionState === 'closed') finish(new Error(msg.phone.canceled)); }
     pc.addEventListener('icegatheringstatechange', change);
     pc.addEventListener('connectionstatechange', connection);
     change();

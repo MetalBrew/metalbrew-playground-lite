@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 import { createDemoView } from './demo-view.js';
 export { loadControllers } from './demo-view.js';
 import { createSampler } from './trajectory.js';
@@ -6,27 +7,27 @@ import { icon } from './runtime.js';
 import { playbackControls, playbackTime, updatePlaybackButton } from './playback-controls.js';
 
 export function createDemoPlayer({ data, stage, visual, container, exit, assets, intro, statusPanel, observe, camera, wristControls, refreshWristCameras, syncViewInsets }) {
-  container.innerHTML = `<div class="demo-heading"><button type="button" class="demo-exit">${icon('back', 16)}退出演示</button><h1>XR 遥操演示</h1></div>${playbackControls(data.frames.at(-1).t, '演示', { playing: true })}${intro ? `<p class="demo-copy">${intro}</p>` : ''}<p class="demo-copy">这段演示由真实的 XR 头显遥操录制。<span class="demo-desktop-copy">如果你有 PICO 或 Quest，也可以完成配置，亲自试试。</span></p>${statusPanel ? `<div class="demo-scene-status" aria-label="场景状态">${statusPanel}</div>` : '<div class="demo-status" aria-label="场景状态" role="status"></div>'}${wristControls}<small class="demo-credit">Emoji：<a href="https://sketchfab.com/3d-models/emojis-pack-a52508cd240847ad9661afe34f165f10" target="_blank" rel="noopener">Roberto Domínguez</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>`;
+  container.innerHTML = `<div class="demo-heading"><button type="button" class="demo-exit">${msg.demo.exit(icon('back', 16))}</button><h1>${msg.demo.xrTitle}</h1></div>${playbackControls(data.frames.at(-1).t, msg.demo.title, { playing: true })}${intro ? `<p class="demo-copy">${intro}</p>` : ''}<p class="demo-copy">${msg.demo.recorded}<span class="demo-desktop-copy">${msg.demo.setupHeadset}</span></p>${statusPanel ? `<div class="demo-scene-status" aria-label="${msg.demo.sceneStatus}">${statusPanel}</div>` : `<div class="demo-status" aria-label="${msg.demo.sceneStatus}" role="status"></div>`}${wristControls}<small class="demo-credit">Emoji · <a href="https://sketchfab.com/3d-models/emojis-pack-a52508cd240847ad9661afe34f165f10" target="_blank" rel="noopener">Roberto Domínguez</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>`;
   const floating = document.createElement('div'); floating.className = 'demo-floating';
-  floating.innerHTML = `<canvas class="demo-player" aria-label="与机器人视角和比例同步的头显、手柄及运动轨迹"></canvas><button type="button" class="demo-expand" aria-label="展开到世界空间" title="展开到世界空间">${icon('expand-text-input', 22)}</button><div class="demo-ended"><button type="button" class="demo-replay" aria-label="重新播放演示">${icon('refresh', 42)}</button></div>`;
-  const playback = document.createElement('aside'); playback.className = 'glass panel demo-playback'; playback.setAttribute('aria-label', '演示播放器');
+  floating.innerHTML = `<canvas class="demo-player" aria-label="${msg.demo.aligned}"></canvas><button type="button" class="demo-expand" aria-label="${msg.demo.expand}" title="${msg.demo.expand}">${icon('expand-text-input', 22)}</button><div class="demo-ended"><button type="button" class="demo-replay" aria-label="${msg.demo.replay}">${icon('refresh', 42)}</button></div>`;
+  const playback = document.createElement('aside'); playback.className = 'glass panel demo-playback'; playback.setAttribute('aria-label', msg.demo.player);
   playback.append(floating, container.querySelector('.demo-controls'));
   const drawer = container.parentElement;
   drawer.before(playback);
-  const collapse = document.createElement('button'); collapse.type = 'button'; collapse.className = 'demo-collapse'; collapse.setAttribute('aria-label', '收缩到浮窗'); collapse.title = '收缩到浮窗'; collapse.innerHTML = icon('collapse-text-input', 22); drawer.after(collapse);
+  const collapse = document.createElement('button'); collapse.type = 'button'; collapse.className = 'demo-collapse'; collapse.setAttribute('aria-label', msg.demo.minimize); collapse.title = msg.demo.minimize; collapse.innerHTML = icon('collapse-text-input', 22); drawer.after(collapse);
   const view = createDemoView(floating.querySelector('canvas'), assets, data, stage, visual, container, collapse, playback, camera);
   floating.querySelector('.demo-expand').onclick = () => view.setWindow(false);
   collapse.onclick = () => view.setWindow(true);
   const sampler = createSampler(data);
   let playing = false, position = 0, started = performance.now(), disposed = false;
   const toggle = playback.querySelector('.demo-toggle'), seek = playback.querySelector('.demo-seek'), time = playback.querySelector('.demo-time'), status = container.querySelector('.demo-status, .demo-scene-status');
-  const rows = data.scene === 'A05_popcorn' ? [['装入的爆米花', 'filled']] : data.scene === 'A06_engraving' ? [['雕刻进度', 'engraving']] : data.scene === 'A03_parcel' ? [['传送带速度', 'beltSpeed']] : [];
+  const rows = data.scene === 'A05_popcorn' ? [[msg.demo.popcorn, 'filled']] : data.scene === 'A06_engraving' ? [[msg.demo.engraving, 'engraving']] : data.scene === 'A03_parcel' ? [[msg.demo.beltSpeed, 'beltSpeed']] : [];
   status.hidden = !statusPanel && rows.length === 0;
   const outputs = rows.map(([name]) => {
     const row = document.createElement('div'), label = document.createElement('span'), value = document.createElement('small');
     label.textContent = name; row.append(label, value); status.append(row); return value;
   });
-  function buttons() { const ended = position >= sampler.duration; floating.classList.toggle('ended', ended); updatePlaybackButton(toggle, '演示', playing, ended); }
+  function buttons() { const ended = position >= sampler.duration; floating.classList.toggle('ended', ended); updatePlaybackButton(toggle, msg.demo.title, playing, ended); }
   function tick() {
     if (disposed) return;
     if (playing) position = Math.min(sampler.duration, (performance.now() - started) / 1000);
@@ -36,7 +37,7 @@ export function createDemoPlayer({ data, stage, visual, container, exit, assets,
     stage.renderer.shadowMap.needsUpdate = true;
     seek.value = String(position); time.textContent = playbackTime(position);
     rows.forEach(([, key], i) => {
-      const value = key === 'filled' ? `${frame.status.filled ?? 0} / 10` : key === 'engraving' ? `${frame.status.engraving || '准备雕刻'} · ${Math.round((frame.status.progress || 0) * 100)}%` : `${(frame.status.beltSpeed || 0).toFixed(2)} m/s`;
+      const value = key === 'filled' ? `${frame.status.filled ?? 0} / 10` : key === 'engraving' ? `${frame.status.engraving || msg.demo.preparingEngraving} · ${Math.round((frame.status.progress || 0) * 100)}%` : `${(frame.status.beltSpeed || 0).toFixed(2)} m/s`;
       const complete = key === 'filled' && frame.status.filled >= 10;
       if (outputs[i].dataset.value !== value) {
         outputs[i].dataset.value = value; outputs[i].textContent = value;

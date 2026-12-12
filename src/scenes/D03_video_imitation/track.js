@@ -1,3 +1,4 @@
+import { msg } from '../../language.js';
 import { handFrameSize } from './hand-skeleton.js';
 import { skeletonWidth } from './skeleton.js';
 
@@ -8,7 +9,7 @@ export function decodeTrack(bytes, jointCount) {
   const skeletonEnd = end + frames * skeletonWidth;
   if ((version !== 2 && version !== 3) || !Number.isFinite(rate) || rate <= 0 || !Number.isInteger(frames) || frames <= 0 ||
       count !== jointCount || data.length !== skeletonEnd + (version === 3 ? frames * handFrameSize : 0) || !data.every(Number.isFinite)) {
-    throw new Error('预生成动作数据格式有误');
+    throw new Error(msg.video.invalidData);
   }
   return { rate, frames, angles: data.subarray(4, end), projected: data.subarray(end, skeletonEnd), projectedHands: version === 3 ? data.subarray(skeletonEnd) : null };
 }

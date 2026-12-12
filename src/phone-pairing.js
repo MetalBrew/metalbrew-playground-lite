@@ -1,15 +1,17 @@
+import { locale, msg } from './language.js';
 import qrcode from 'qrcode-generator';
 
 export async function createPhonePairing(signal, mode) {
   const base = new URL('api/phone/', new URL(import.meta.env.BASE_URL, location.origin));
   const configResponse = await fetch(new URL('config', base), { signal });
-  if (!configResponse.ok || !configResponse.headers.get('content-type')?.includes('application/json')) throw new Error('手机配对服务不可用，请稍后重试');
+  if (!configResponse.ok || !configResponse.headers.get('content-type')?.includes('application/json')) throw new Error(msg.phone.unavailable);
   const { origin } = await configResponse.json();
-  const response = await fetch(new URL('rooms', base), { method: 'POST', signal });
+  const response = await fetch(new URL('rooms', base), { method: 'POST', signal, headers: { 'X-Playground-Language': locale } });
   const room = await response.json();
-  if (!response.ok) throw new Error(room.error || '无法创建配对');
+  if (!response.ok) throw new Error(room.error || msg.phone.startFailed);
   const url = new URL(`${import.meta.env.BASE_URL}phone/`, origin);
   url.searchParams.set('room', room.id);
+  url.searchParams.set('lang', locale);
   if (mode) url.searchParams.set('mode', mode);
   url.hash = new URLSearchParams({ token: room.phoneToken }).toString();
   const code = qrcode(0, 'M');
@@ -27,5 +29,5 @@ export function readPhonePairing() {
 }
 
 export function phoneDeviceName() {
-  return /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android 手机' : '手机';
+  return /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? msg.phone.android : msg.camera.phone;
 }

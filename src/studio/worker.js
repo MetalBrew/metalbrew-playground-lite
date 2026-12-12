@@ -1,7 +1,9 @@
+import { msg } from '../language.js';
 import { Downloads, manifest } from '../runtime.js';
 import { loadPython } from '../python/runtime.js';
 import { createApplicationBackend } from '../physics.js';
 import { PhysicsClock } from '../physics-clock.js';
+import { advancePoseTransition, createPoseTransition } from '../pose-transition.js';
 import { studioRobot } from './hand-kinematics.js';
 import compiler from './motion.py?raw';
 import { checkSpeech, packageVersion } from './speech-data.js';
@@ -17,18 +19,22 @@ const clock = new PhysicsClock({
   step() {
     const r = runtime(), dt = r.meta.dt;
     if (transition) {
-      transition.elapsed += dt;
-      const x = Math.min(1, transition.elapsed / transition.duration), u = x * x * x * (10 + x * (-15 + 6 * x));
-      r.target.forEach((_, j) => { r.target[j] = transition.from[j] + u * (transition.to[j] - transition.from[j]); });
-      if (x === 1) transition = null;
+      if (advancePoseTransition(transition, dt, r.target)) transition = null;
     } else if (playback?.playing) {
       playback.time += dt;
       const duration = motionDuration(playback.positions);
       if (playback.time >= duration) {
-        if (playback.loop) playback.time %= duration;
-        else { playback.time = duration; playback.playing = false; }
+        if (!playback.loop) {
+          playback.time = duration;
+          playback.playing = false;
+          playback.finished = true;
+        } else if (playback.continuous) playback.time %= duration;
+        else {
+          playback.time = 0;
+          moveTo(playback.positions.slice(0, r.target.length));
+        }
       }
-      sample(playback.positions, playback.time, r.target);
+      if (!transition) sample(playback.positions, playback.time, r.target);
     }
     backend.step();
   },
@@ -40,12 +46,14 @@ const clock = new PhysicsClock({
   error: (error) => { if (playback) playback.playing = false; transition = null; frame(); send('playback-error', { message: error.message }); },
 });
 
+function jointPositions() {
+  const { meta, data } = runtime();
+  return Array.from(meta.controlled_q, (address) => data.qpos[address]);
+}
+
 function sendMotion() {
   if (!motionEpoch) return;
-  if (!compiling) {
-    const { meta, data } = runtime();
-    motionPositions = Array.from(meta.controlled_q, (address) => data.qpos[address]);
-  }
+  if (!compiling) motionPositions = jointPositions();
   if (motionPositions) send('motion', {
     epoch: motionEpoch,
     sampledAt: performance.timeOrigin + performance.now(),
@@ -55,8 +63,13 @@ function sendMotion() {
 }
 
 function frame() {
-  backend.snapshot(token);
-  send('playback', { track: playback?.track, time: playback?.time || 0, playing: !!playback?.playing, advancing: !!playback?.playing && !transition });
+  backend.snapshot(token, { jointPositions: jointPositions() });
+  send('playback', {
+    track: playback?.track, time: playback?.time || 0, playing: !!playback?.playing,
+    advancing: !!playback?.playing && !transition, loop: playback?.loop,
+    finished: playback?.finished, sequence: playback?.sequence, playlist: playback?.playlist,
+  });
+  if (playback) playback.finished = false;
 }
 
 function motionDuration(positions) {
@@ -72,8 +85,7 @@ function sample(positions, time, target) {
 function moveTo(to) {
   const { meta, data, target } = runtime();
   const from = Array.from(meta.controlled_q, (q) => data.qpos[q]);
-  const distance = Math.max(...from.map((value, index) => Math.abs(value - to[index])));
-  transition = distance > .01 ? { from, to, duration: Math.min(1.5, .15 + 1.5 * distance), elapsed: 0 } : null;
+  transition = createPoseTransition(from, to, .01);
   if (!transition) target.set(to);
   clock.start();
 }
@@ -108,10 +120,11 @@ async function motionPackage(method, value) {
     const records = await pythonCall('import_package', { directory: packageDirectory });
     const imported = [];
     for (const [index, record] of records.entries()) {
-      if (record.robot !== robot.id || record.metadata.robot !== robot.id || record.metadata.modelVersion !== robot.version || record.metadata.interfaceVersion !== packageVersion || JSON.stringify(record.names) !== JSON.stringify(robot.joint_names) || record.fps !== 100) throw new Error('动作包的机器人、关节顺序或生成接口不匹配');
-      const compiled = await validate(await pythonCall('compile_motion', { source: record.source, mode: record.metadata.mode ?? 'script', robot }));
-      const flat = record.positions.flat();
-      if (!compiled.report.passed || compiled.loop !== record.loop || flat.length !== compiled.positions.length || flat.some((q, i) => !Number.isFinite(q) || Math.abs(q - compiled.positions[i]) > 1e-9)) throw new Error(`动作 ${record.metadata.name} 的源码、NPZ 不一致或验证未通过`);
+      const legacy = record.metadata.interfaceVersion === 2;
+      if (record.robot !== robot.id || record.metadata.robot !== robot.id || record.metadata.modelVersion !== robot.version || (!legacy && record.metadata.interfaceVersion !== packageVersion) || JSON.stringify(record.names) !== JSON.stringify(robot.joint_names) || record.fps !== 100) throw new Error(msg.studio.mismatch);
+      const { originalPositions, ...compiled } = await validate(await pythonCall('compile_motion', { source: record.source, mode: record.metadata.mode ?? 'script', robot, legacy }));
+      const flat = record.positions.flat(), expected = legacy ? originalPositions : compiled.positions;
+      if (!compiled.report.passed || compiled.loop !== record.loop || flat.length !== expected.length || flat.some((q, i) => !Number.isFinite(q) || Math.abs(q - expected[i]) > 1e-9)) throw new Error(msg.studio.inconsistent(record.metadata.name));
       const audio = record.metadata.speech ? FS.readFile(audioFile(index)) : null;
       checkSpeech(record.metadata.speech, audio, compiled.report.metrics.duration);
       imported.push({ metadata: record.metadata, source: record.source, ...compiled, audio });
@@ -133,7 +146,7 @@ function contacts(data, time, errors, stage) {
         if (!(r.meta.collision_meta.robot[c.geom1] || r.meta.collision_meta.robot[c.geom2])) continue;
         const body = (geom) => backend.mj.mj_id2name(r.model, 1, r.model.geom_bodyid[geom]);
         const first = body(c.geom1), second = body(c.geom2);
-        if (!errors.some((e) => e.code === 'collision' && e.first === first && e.second === second && e.stage === stage)) errors.push({ code: 'collision', stage, message: '部件间距不足 5 mm：减小幅度或调整姿态与路径', first, second, time, distance: c.dist, limit: .005, unit: 'm' });
+        if (!errors.some((e) => e.code === 'collision' && e.first === first && e.second === second && e.stage === stage)) errors.push({ code: 'collision', stage, message: msg.studio.clearance, first, second, time, distance: c.dist, limit: .005, unit: 'm' });
       } finally { c.delete(); }
     }
   } finally { collection.delete(); }
@@ -144,7 +157,7 @@ async function validate(result) {
   if (!result.report.passed) return result;
   const { positions, report } = result, r = runtime(), { model, data, meta } = r;
   const width = meta.controlled_q.length;
-  if (positions.length < 2 * width || positions.length > 12001 * width || positions.length % width || !positions.every(Number.isFinite)) throw new Error('编译器返回无效轨迹');
+  if (positions.length < 2 * width || positions.length > 12001 * width || positions.length % width || !positions.every(Number.isFinite)) throw new Error(msg.studio.trajectory);
   const saved = {};
   for (const key of ['qpos', 'qvel', 'qacc_warmstart', 'ctrl', 'mocap_pos', 'mocap_quat', 'eq_active']) saved[key] = data[key].slice();
   const savedTime = data.time, savedEq = model.eq_data.slice(), savedTarget = r.target.slice(), savedPosition = r.position.slice();
@@ -168,7 +181,7 @@ async function validate(result) {
       backend.mj.mj_collision(queryModel, query);
       contacts(query, Math.max(0, t), report.errors, 'reference');
       r.target.set(q); backend.step();
-      if (!data.qpos.every(Number.isFinite) || !data.qvel.every(Number.isFinite)) throw new Error('仿真出现非有限状态');
+      if (!data.qpos.every(Number.isFinite) || !data.qvel.every(Number.isFinite)) throw new Error(msg.studio.simulation);
       meta.controlled_q.forEach((index, j) => { const e = Math.abs(data.qpos[index] - q[j]); if (e > maxError) { maxError = e; maxAt = Math.max(0, t); maxJoint = j; } });
       query.qpos.set(data.qpos); backend.mj.mj_kinematics(queryModel, query); backend.mj.mj_collision(queryModel, query);
       contacts(query, Math.max(0, t), report.errors, 'simulation');
@@ -177,7 +190,7 @@ async function validate(result) {
         await new Promise((resolve) => setTimeout(resolve, 0)); lastYield = performance.now();
       }
     }
-    if (maxError > .08) report.errors.push({ code: 'tracking', message: '位置控制无法准确跟踪：降低速度或调整碰撞姿态', joint: meta.robot.joint_names[maxJoint], time: maxAt, value: maxError, limit: .08, unit: 'rad' });
+    if (maxError > .08) report.errors.push({ code: 'tracking', message: msg.studio.tracking, joint: meta.robot.joint_names[maxJoint], time: maxAt, value: maxError, limit: .08, unit: 'rad' });
     report.checks.reference_collision = report.errors.some((e) => e.stage === 'reference') ? 'failed' : 'passed';
     report.checks.simulation_collision = report.errors.some((e) => e.stage === 'simulation') ? 'failed' : 'passed';
     report.checks.tracking = maxError > .08 ? 'failed' : 'passed';
@@ -216,6 +229,10 @@ async function request(message) {
     send('loaded', { robot, simulation: runtime().meta.simulation, examples }); frame(); return;
   }
   if (message.id !== token) return;
+  if (message.type === 'loop') {
+    if (playback?.track === message.track) playback.loop = message.loop;
+    return;
+  }
   if (message.type === 'pause') {
     if (!compiling) { clock.stop(); transition = null; if (playback) playback.playing = false; frame(); }
     return;
@@ -225,9 +242,23 @@ async function request(message) {
     const positions = message.positions || (playback?.track === message.track && playback?.positions);
     if (!positions) return;
     const duration = motionDuration(positions);
-    playback = { positions, track: message.track, loop: message.loop, playing: message.type === 'play', time: Math.max(0, Math.min(duration, message.time)) };
+    playback = {
+      positions, track: message.track, loop: message.loop, continuous: message.continuous ?? message.loop,
+      sequence: message.sequence, playlist: message.playlist, playing: message.type === 'play', time: Math.max(0, Math.min(duration, message.time)),
+    };
     const q = new Float64Array(runtime().target.length); sample(positions, playback.time, q); moveTo(q);
     frame(); return;
+  }
+  if (message.type === 'home-pose') {
+    if (!compiling) {
+      const { meta, data } = runtime();
+      const previous = data.qpos.slice();
+      try {
+        meta.controlled_q.forEach((address, i) => { data.qpos[address] = message.positions[i]; });
+        backend.snapshot(token, { jointPositions: message.positions });
+      } finally { data.qpos.set(previous); }
+    }
+    return;
   }
   if (message.type === 'motion-disconnect') {
     motionEpoch = 0;
@@ -254,7 +285,7 @@ async function request(message) {
   if (message.method === 'measure_pose') {
     try {
       const poses = message.value;
-      if (!Array.isArray(poses) || poses.length < 1 || poses.length > 8) throw new Error('每次须提供 1–8 个姿态');
+      if (!Array.isArray(poses) || poses.length < 1 || poses.length > 8) throw new Error(msg.studio.poseCount);
       send('result', { request: message.request, value: poses.map(measurePose) });
     } catch (error) { send('result', { request: message.request, error: error.message }); }
     return;
@@ -268,7 +299,7 @@ async function request(message) {
       value.output = request.output();
     } else if (message.method === 'export' || message.method === 'import') {
       value = await motionPackage(message.method, message.value);
-    } else throw new Error('未知运行工具');
+    } else throw new Error(msg.studio.unknownTool);
     send('result', { request: message.request, value });
   } catch (error) { send('result', { request: message.request, error: error.stack || error.message, output: request.output() }); }
   finally {

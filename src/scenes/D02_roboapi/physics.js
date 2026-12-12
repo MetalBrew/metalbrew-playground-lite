@@ -1,3 +1,4 @@
+import { msg } from '../../language.js';
 import { createMuJoCoDrag } from '../../mujoco-drag.js';
 import { createRoboCoordinates } from '../../roboapi/coordinates.js';
 import { compileCondition } from '../../roboapi/tasks.js';
@@ -15,7 +16,7 @@ export function initialize(runtime) {
   const objects = new Map(ids.map((body, index) => {
     const start = model.body_geomadr[body], count = model.body_geomnum[body];
     const geom = Array.from({ length: count }, (_, i) => start + i).find((i) => model.geom_contype[i]);
-    if (geom === undefined) throw new Error('RoboAPI 物体缺少碰撞几何');
+    if (geom === undefined) throw new Error(msg.roboapi.geometryMissing);
     const [x, y, z, hx, hy, hz] = model.geom_aabb.subarray(6 * geom, 6 * geom + 6);
     return [body, { id: meta.roboapi.objects[index].name, geom, center: [x, y, z], half: [hx, hy, hz] }];
   }));

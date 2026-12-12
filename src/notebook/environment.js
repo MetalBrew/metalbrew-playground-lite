@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import { manifest, resourceIdentity } from '../runtime.js';
 import lock from 'pyodide/pyodide-lock.json';
 import notebookPackages from '../../resources/notebook-python.json';
@@ -21,7 +22,7 @@ export function packageClosure(names) {
   function add(name) {
     if (result.has(name)) return;
     const item = packages[name.replaceAll('_', '-')];
-    if (!item) throw new Error(`未锁定 Python 包：${name}`);
+    if (!item) throw new Error(msg.notebook.packageMissing(name));
     item.depends.forEach(add); result.add(name);
   }
   names.forEach(add); return [...result];
@@ -31,7 +32,7 @@ export function notebookResources(environment) {
   const assigned = new Set();
   const groups = Object.fromEntries(environment.packages.map((name) => [name, packageClosure([name]).filter((dependency) => { if (assigned.has(dependency)) return false; assigned.add(dependency); return true; }).map((dependency) => {
     const key = python.find((key) => key.endsWith(`/${packages[dependency.replaceAll('_', '-')].file_name}`));
-    if (!key) throw new Error('Python 依赖尚未准备，请运行 npm run prepare:python');
+    if (!key) throw new Error(msg.notebook.dependenciesMissing);
     return key;
   })]));
   return {
@@ -43,7 +44,7 @@ export function notebookResources(environment) {
 }
 export const environmentIdentity = (environment) => JSON.stringify([environment, resourceIdentity(Object.values(notebookResources(environment)).flat())]);
 
-export const resourceLabels = { simulation: 'Mujoco 仿真环境', ik: 'DAQP 位姿拟合', python: 'Pyodide 运行时', 'pyodide-kernel': 'IPython 内核', ipywidgets: 'Notebook 控件', numpy: 'Numpy 计算库', scipy: 'Scipy 科学计算库', matplotlib: 'Matplotlib 图表库', pillow: 'Pillow 图像库', 'opencv-python': 'OpenCV 视觉库' };
+export const resourceLabels = { simulation: msg.loading.simulation, ik: msg.notebook.fitting, python: msg.notebook.pyodide, 'pyodide-kernel': msg.notebook.kernel, ipywidgets: msg.notebook.widgets, numpy: msg.notebook.numpy, scipy: msg.notebook.scipy, matplotlib: msg.notebook.matplotlib, pillow: msg.notebook.pillow, 'opencv-python': msg.notebook.opencv };
 
 export function environmentVersions(environment) {
   if (!environment) return [];

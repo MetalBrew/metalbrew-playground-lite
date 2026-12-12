@@ -1,3 +1,4 @@
+import { locale, msg } from '../../language.js';
 import { poseRate } from './motion.js';
 import { createHandObservations } from './hand-observations.js';
 
@@ -9,7 +10,7 @@ function mediaEvent(video, name, signal, update = () => {}) {
     function finish(error) { events.abort(); if (error) reject(error); else resolve(); }
     signal.addEventListener('abort', () => finish(signal.reason), options);
     video.addEventListener(name, () => finish(), options);
-    video.addEventListener('error', () => finish(new Error('浏览器无法读取该视频，请试用 MP4 或 WebM。')), options);
+    video.addEventListener('error', () => finish(new Error(msg.imitation.format)), options);
     update();
   });
 }
@@ -62,7 +63,7 @@ export async function estimateVideo(url, signal, progress, source, mirrored) {
     try { return await estimate(url, signal, progress, source, true, mirrored); }
     catch (error) {
       signal.throwIfAborted();
-      console.warn('WebGPU 姿态估计失败，切换到 CPU。', error);
+      console.warn(msg.imitation.gpuFailed, error);
     }
   }
   return estimate(url, signal, progress, source, false, mirrored);
@@ -80,13 +81,13 @@ async function estimate(url, signal, report, source, gpu, mirrored) {
     progress('video', 0);
     await mediaEvent(video, 'loadeddata', signal, () => { video.src = url; });
     const { videoWidth: width, videoHeight: height, duration } = video;
-    if (!Number.isFinite(duration) || duration <= 0 || !width || !height) throw new Error('无法读取视频尺寸或时长。');
+    if (!Number.isFinite(duration) || duration <= 0 || !width || !height) throw new Error(msg.imitation.metadata);
     const count = Math.max(1, Math.ceil(duration * poseRate));
     const scale = Math.min(1, 960 / Math.max(width, height));
     const resizeWidth = Math.max(1, Math.round(width * scale)), resizeHeight = Math.max(1, Math.round(height * scale));
     worker = gpu
-      ? new Worker(new URL('./gpu-worker.js', import.meta.url), { type: 'module' })
-      : new Worker(new URL('./inference-worker.js', import.meta.url), { type: 'module' });
+      ? new Worker(new URL('./gpu-worker.js', import.meta.url), { type: 'module', name: locale })
+      : new Worker(new URL('./inference-worker.js', import.meta.url), { type: 'module', name: locale });
     signal.addEventListener('abort', abort, { once: true });
     worker.onmessage = ({ data }) => {
       if (data.stage !== undefined) { progress(data.stage, data.fraction); return; }
@@ -94,8 +95,8 @@ async function estimate(url, signal, report, source, gpu, mirrored) {
       pending?.resolve(data.result);
       pending = null;
     };
-    worker.onerror = (event) => fail(new Error(event.message || '姿态模型无法启动。'));
-    worker.onmessageerror = () => fail(new Error('无法读取姿态估计结果。'));
+    worker.onerror = (event) => fail(new Error(event.message || msg.imitation.poseFailed));
+    worker.onmessageerror = () => fail(new Error(msg.imitation.resultFailed));
     const ask = (message, transfer = []) => new Promise((resolve, reject) => {
       signal.throwIfAborted();
       pending = { resolve, reject };
@@ -104,7 +105,7 @@ async function estimate(url, signal, report, source, gpu, mirrored) {
     progress('models', 0);
     const { handError: loadHandError } = await ask({ type: 'load', count, mirrored });
     let handTracking = loadHandError ? 'unavailable' : 'ready';
-    if (loadHandError) console.warn('无法启动视频手部识别', loadHandError);
+    if (loadHandError) console.warn(msg.imitation.handStart, loadHandError);
     const hands = createHandObservations(count, mirrored);
     const size = { resizeWidth, resizeHeight };
     const decoded = framesFromFile(source, count, duration, size, signal);
@@ -137,7 +138,7 @@ async function estimate(url, signal, report, source, gpu, mirrored) {
         hands.add(frame, detections ?? [], points, width, height);
         if (handError) {
           handTracking = 'unavailable';
-          console.warn('视频手部识别中断', handError);
+          console.warn(msg.imitation.handInterrupted, handError);
         }
         progress('image', (frame + 1) / count);
       }

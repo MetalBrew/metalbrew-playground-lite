@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 import { handSkill } from './hand-skills.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { Downloads, icon, manifest, statusDot as dot, writeTarget } from './runtime.js';
@@ -12,7 +13,7 @@ const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp
 const makeJoint = () => ({ position: new Float64Array(3), quaternionWXYZ: new Float64Array(4), flags: 0 });
 function joint(view, offset, result) {
   const largest = view.getUint8(offset + 12), q = result.quaternionWXYZ;
-  if (largest > 3) throw new Error('头显姿态协议错误');
+  if (largest > 3) throw new Error(msg.xr.protocol);
   let sum = 0, cursor = offset + 6;
   for (let i = 0; i < 4; i++) if (i !== largest) { q[i] = view.getInt16(cursor, true) / 46339.5358; sum += q[i] * q[i]; cursor += 2; }
   q[largest] = Math.sqrt(Math.max(0, 1 - sum));
@@ -35,7 +36,7 @@ const fingerChains = [[2, 3, 4], [7, 8, 9], [12, 13, 14], [17, 18, 19], [22, 23,
 const historyKey = 'metalbrew.xr.usb-devices';
 const selectionKey = 'metalbrew.xr.usb-device';
 const deviceStates = {
-  disconnected: ['断开', 'red'], missing: ['未安装', 'yellow'], update: ['待更新', 'blue'], ready: ['已就绪', 'green'],
+  disconnected: [msg.common.disconnected, 'red'], missing: [msg.xr.notInstalled, 'yellow'], update: [msg.xr.update, 'blue'], ready: [msg.xr.ready, 'green'],
 };
 function history() {
   try { return JSON.parse(localStorage.getItem(historyKey) || '[]'); }
@@ -84,7 +85,7 @@ export function createXR(actions) {
   }
   function current() {
     const device = devices.get(selected);
-    if (!device?.adb) throw new Error('请先通过 USB 连接并授权头显。');
+    if (!device?.adb) throw new Error(msg.xr.authorize);
     return device;
   }
   function disconnected(record, adb) {
@@ -93,7 +94,7 @@ export function createXR(actions) {
     record.installed = null;
     if (channel?.record === record) {
       stop();
-      actions.status({ connected: false, tracking: 'disconnected', detail: 'USB 已断开，机器人保持当前目标' });
+      actions.status({ connected: false, tracking: 'disconnected', detail: msg.xr.disconnected });
     }
     renderList();
   }
@@ -150,7 +151,7 @@ export function createXR(actions) {
     renderList();
     try { await task(); }
     catch (error) {
-      if (error.name !== 'NotFoundError') notify(error.name === 'DeviceBusyError' ? '设备正由其他 ADB 程序使用，请退出占用程序后重新连接。' : error.message);
+      if (error.name !== 'NotFoundError') notify(error.name === 'DeviceBusyError' ? msg.xr.busy : error.message);
     } finally {
       busy = false;
       renderList();
@@ -174,17 +175,17 @@ export function createXR(actions) {
     body.innerHTML = [...devices.values()].map((device) => `<tr><td><strong>${escape(device.name)}</strong><small>${escape(device.serial)}</small></td><td>${stateLabel(device)}</td><td>${escape(device.versionName || '—')}</td></tr>`).join('');
     const record = devices.get(selected);
     const picker = panel.querySelector('#xr-device');
-    picker.innerHTML = `${record ? '' : '<option value="">请选择 USB 设备</option>'}${[...devices.values()].map((device) => `<option value="${escape(device.serial)}">${escape(device.name)} · ${escape(device.serial)}</option>`).join('')}`;
+    picker.innerHTML = `${record ? '' : `<option value="">${msg.xr.select}</option>`}${[...devices.values()].map((device) => `<option value="${escape(device.serial)}">${escape(device.name)} · ${escape(device.serial)}</option>`).join('')}`;
     picker.value = record?.serial || '';
     picker.disabled = busy || !devices.size;
     panel.querySelector('#xr-selected-dot').innerHTML = record ? dot(record.adb ? 'green' : 'red') : '';
-    panel.querySelector('#xr-device-count').textContent = `${[...devices.values()].filter((device) => device.adb).length} 个已连接 · ${devices.size} 个设备`;
+    panel.querySelector('#xr-device-count').textContent = msg.xr.connected([...devices.values()].filter((device) => device.adb).length, devices.size);
     panel.querySelector('#xr-add').disabled = busy;
     panel.querySelector('#xr-refresh').disabled = busy;
     panel.querySelector('#xr-install').disabled = busy || !record?.adb;
     panel.querySelector('#xr-launch').disabled = busy || !record?.adb || stateOf(record) !== 'ready';
     panel.querySelector('#xr-enter').disabled = busy || !record?.adb || stateOf(record) !== 'ready';
-    panel.querySelector('#xr-connection').innerHTML = record ? `<span class="xr-connection-name">${escape(record.name)}</span>${stateLabel(record)}` : '<span class="muted">请选择目标设备</span>';
+    panel.querySelector('#xr-connection').innerHTML = record ? `<span class="xr-connection-name">${escape(record.name)}</span>${stateLabel(record)}` : `<span class="muted">${msg.xr.target}</span>`;
     panel.setAttribute('aria-busy', String(busy));
   }
   function render(container, api) {
@@ -194,13 +195,13 @@ export function createXR(actions) {
       const ua = navigator.userAgent;
       const browser = /Firefox|FxiOS/.test(ua) ? ['firefox', 'Firefox'] : /Edg/.test(ua) ? ['edge', 'Edge'] : /Chrome|Chromium|CriOS/.test(ua) ? ['chrome', 'Chrome'] : /Safari/.test(ua) ? ['safari', 'Safari'] : null;
       const insecure = !window.isSecureContext && browser && ['chrome', 'edge'].includes(browser[0]);
-      const heading = insecure ? '请通过<br>HTTPS 打开页面' : '请暂时改用<br>Chromium 浏览器';
-      const reason = insecure ? '请使用 HTTPS 地址重新打开此页面。' : browser && ['safari', 'firefox'].includes(browser[0]) ? `但这个特性目前不受 ${browser[1]} 支持。` : '当前浏览器环境尚未提供这个特性。';
+      const heading = insecure ? `${msg.xr.httpsPrefix}<br>${msg.xr.https}` : `${msg.xr.switchPrefix}<br>${msg.xr.chromium}`;
+      const reason = insecure ? msg.xr.secureContext : browser && ['safari', 'firefox'].includes(browser[0]) ? msg.xr.unsupported(browser[1]) : msg.xr.noFeature;
       const logo = (name, label) => `<img class="xr-browser-logo-${name}" src="${import.meta.env.BASE_URL}browsers/${name}.svg" alt="${label}" width="80" height="80">`;
-      animatePanel(container, `${back()}<div class="xr-browser-guide"><h1>配置头显设备</h1><p>${heading}</p><p>VR 遥操依赖 WebUSB，<br>${reason}</p><div class="xr-browser-switch">${browser ? logo(...browser) : '<span class="xr-browser-current">当前<br>浏览器</span>'}<span class="xr-browser-arrow" aria-hidden="true"></span><div class="xr-browser-targets">${logo('edge', 'Microsoft Edge')}${logo('chrome', 'Google Chrome')}</div></div></div>`);
+      animatePanel(container, `${back()}<div class="xr-browser-guide"><h1>${msg.xr.setup}</h1><p>${heading}</p><p>${msg.xr.requires}<br>${reason}</p><div class="xr-browser-switch">${browser ? logo(...browser) : `<span class="xr-browser-current">${msg.xr.current}<br>${msg.xr.browser}</span>`}<span class="xr-browser-arrow" aria-hidden="true"></span><div class="xr-browser-targets">${logo('edge', 'Microsoft Edge')}${logo('chrome', 'Google Chrome')}</div></div></div>`);
       return;
     }
-    animatePanel(container, `${back()}${api.demoEntry?.() || ''}<h1>配置头显设备</h1><p>通过 USB 连接 PICO、Quest 等 Android XR 头显，安装 MetalBrew XR App 后即可遥操作。</p><h3>01 新设备连接</h3><p>用数据线连接头显，打开开发者模式和 USB 调试，并在头显内允许调试。若设备被本机 ADB 占用，请先退出本机 ADB。</p><button class="xr-connect" type="button" id="xr-add">${icon('usb', 22)}通过 USB 连接</button><h3>02 设备列表</h3><div class="xr-list"><table class="xr-table"><thead><tr><th>设备 / ID</th><th>状态</th><th>App 版本</th></tr></thead><tbody id="xr-devices"></tbody></table><div class="xr-list-footer"><span id="xr-device-count"></span><button id="xr-refresh" type="button">${icon('refresh', 17)}刷新</button></div></div><h3>03 设备操作</h3><div class="xr-form"><label id="xr-device-label">目标设备</label><div class="xr-device-field"><span id="xr-selected-dot"></span><select id="xr-device" aria-labelledby="xr-device-label"></select>${icon('down', 18)}</div></div><div class="xr-buttons"><button id="xr-install" type="button">安装 / 更新头显 App</button><button id="xr-launch" type="button">启动 App</button><a class="apk-download" href="${apkURL}" download>手动下载 APK</a></div><h3>04 USB 遥操作</h3><div id="xr-connection" class="xr-connection" aria-live="polite"></div><p>首次使用此版 Playground 时，请先安装 / 更新头显 App。启动 App 并保持 USB 连接，再在头显中启用追踪。</p><button id="xr-enter" class="primary xr-entry" type="button">进入头显遥操 ${icon('arrow', 20)}</button>`, renderList);
+    animatePanel(container, `${back()}${api.demoEntry?.() || ''}<h1>${msg.xr.setup}</h1><p>${msg.xr.description}</p><h3>${msg.xr.connectTitle}</h3><p>${msg.xr.instructions}</p><button class="xr-connect" type="button" id="xr-add">${msg.xr.usb(icon('usb', 22))}</button><h3>${msg.xr.devices}</h3><div class="xr-list"><table class="xr-table"><thead><tr><th>${msg.xr.device}</th><th>${msg.xr.status}</th><th>${msg.xr.version}</th></tr></thead><tbody id="xr-devices"></tbody></table><div class="xr-list-footer"><span id="xr-device-count"></span><button id="xr-refresh" type="button">${msg.xr.refresh(icon('refresh', 17))}</button></div></div><h3>${msg.xr.actions}</h3><div class="xr-form"><label id="xr-device-label">${msg.xr.targetDevice}</label><div class="xr-device-field"><span id="xr-selected-dot"></span><select id="xr-device" aria-labelledby="xr-device-label"></select>${icon('down', 18)}</div></div><div class="xr-buttons"><button id="xr-install" type="button">${msg.xr.install}</button><button id="xr-launch" type="button">${msg.xr.launch}</button><a class="apk-download" href="${apkURL}" download>${msg.xr.download}</a></div><h3>${msg.xr.controls}</h3><div id="xr-connection" class="xr-connection" aria-live="polite"></div><p>${msg.xr.firstUse}</p><button id="xr-enter" class="primary xr-entry" type="button">${msg.xr.enter(icon('arrow', 20))}</button>`, renderList);
     panel.querySelector('#xr-device').onchange = (event) => {
       selected = event.target.value;
       save();
@@ -208,7 +209,7 @@ export function createXR(actions) {
     };
     panel.querySelector('#xr-add').onclick = () => operation(async () => {
       const lib = await adbLibrary();
-      if (!lib.manager) throw new Error(window.isSecureContext ? '当前浏览器不支持 WebUSB，请使用桌面 Chrome 或 Edge。' : 'WebUSB 需要安全来源，请使用 HTTPS、localhost 或浏览器的内网开发白名单。');
+      if (!lib.manager) throw new Error(window.isSecureContext ? msg.xr.noUsb : msg.xr.security);
       const device = await lib.manager.requestDevice();
       if (device) { await inspect(device); selected = device.serial; save(); }
     });
@@ -217,11 +218,11 @@ export function createXR(actions) {
       const record = current(), lib = await adbLibrary();
       const adb = record.adb;
       await lib.install(adb, notify);
-      if (record.adb !== adb) throw new Error('USB 已断开，请重新连接并检查头显 App。');
+      if (record.adb !== adb) throw new Error(msg.xr.reconnect);
       record.installed = adb;
       await inspect(record.device);
-      if (stateOf(record) !== 'ready') throw new Error('无法确认头显已安装此页面随附的 App。');
-      notify('头显 App 已安装，可启动 App。');
+      if (stateOf(record) !== 'ready') throw new Error(msg.xr.verify);
+      notify(msg.xr.installed);
     });
     panel.querySelector('#xr-launch').onclick = () => operation(async () => { const lib = await adbLibrary(); await lib.launch(current().adb, actions.isGrippers()); });
     panel.querySelector('#xr-enter').onclick = () => operation(start);
@@ -229,8 +230,8 @@ export function createXR(actions) {
   }
   async function start() {
     const record = current();
-    if (stateOf(record) !== 'ready') throw new Error('请先安装或更新头显 App。');
-    if (!actions.isReady()) throw new Error('请等待场景准备完成。');
+    if (stateOf(record) !== 'ready') throw new Error(msg.xr.updateFirst);
+    if (!actions.isReady()) throw new Error(msg.xr.waitScene);
     stop();
     const attempt = generation;
     const request = new AbortController();
@@ -248,7 +249,7 @@ export function createXR(actions) {
       lastPacket = performance.now();
       rawSession = rawEpoch = undefined;
       sequence = 0;
-      actions.enter({ name: record.name, serial: record.serial, connected: true, tracking: 'waiting', detail: 'USB 已连接，等待头显追踪数据' });
+      actions.enter({ name: record.name, serial: record.serial, connected: true, tracking: 'waiting', detail: msg.xr.waiting });
       actions.scale(effectiveScale(), true);
       watchPacket();
       void receive(connection);
@@ -261,7 +262,7 @@ export function createXR(actions) {
     if (remaining > 0) statusTimer = setTimeout(watchPacket, remaining);
     else {
       resetMapping();
-      actions.status({ tracking: 'stale', detail: '等待有效追踪，机器人保持当前目标' });
+      actions.status({ tracking: 'stale', detail: msg.xr.hold });
     }
   }
   async function receive(connection) {
@@ -273,8 +274,8 @@ export function createXR(actions) {
     } catch (error) {
       if (channel === connection) {
         stop();
-        actions.status({ connected: false, tracking: 'disconnected', detail: 'USB 数据通道已断开，机器人保持当前目标；请结束遥操并重新连接' });
-        notify('USB 遥操连接已断开，请检查数据线和头显 App。');
+        actions.status({ connected: false, tracking: 'disconnected', detail: msg.xr.closed });
+        notify(msg.xr.lost);
       }
     }
   }
@@ -292,26 +293,26 @@ export function createXR(actions) {
     actions.pose?.({ head: flags & FOCUSED ? nodes[0] : null, controllers: flags & FOCUSED && rawControllers ? controllers : null, session, epoch, time: lastPacket });
     if (isHands === meta.grippers) {
       resetMapping();
-      actions.status({ tracking: 'waiting', detail: `请在头显 App 中选择${meta.grippers ? '夹爪' : '灵巧手'}模式，机器人保持当前目标` });
+      actions.status({ tracking: 'waiting', detail: msg.xr.mode(meta.grippers ? msg.ui.gripper : msg.ui.hand) });
       return;
     }
     const gesture = !!(flags & GESTURE_MODE);
     const enabled = (flags & (FOCUSED | ENABLED)) === (FOCUSED | ENABLED) && !document.hidden && !paused;
     if (meta.grippers && !rawControllers) {
       resetMapping();
-      actions.status({ tracking: 'waiting', detail: '请在设备配置中安装此版 Playground 随附的头显 App' });
+      actions.status({ tracking: 'waiting', detail: msg.xr.installBundled });
       return;
     }
     if (mapping === 'relative') updatePreview(flags, enabled, rawControllers);
     if (!enabled) {
       calibration = null;
-      actions.status({ tracking: flags & ENABLED ? 'paused' : 'disabled', detail: '机器人保持当前目标，请启用头显追踪并保持页面可见' });
+      actions.status({ tracking: flags & ENABLED ? 'paused' : 'disabled', detail: msg.xr.enable });
       return;
     }
     const appRelative = mapping === 'relative';
     if (!appRelative && (!tracked(nodes[0]) || (isHands && !gesture))) {
       calibration = null;
-      actions.status({ tracking: 'waiting', detail: isHands ? '绝对映射请在头显 App 中选择灵巧手手势，并保持头部追踪' : '等待有效头部和原始手柄追踪' });
+      actions.status({ tracking: 'waiting', detail: isHands ? msg.xr.absolute : msg.xr.waitingHead });
       return;
     }
     if (!appRelative) {
@@ -364,7 +365,7 @@ export function createXR(actions) {
       actions.target(side, writeTarget(target, inputTargets[side]), yaw);
       updateHand(view, side, control, !!(flags & HAND_SKILL));
     }
-    actions.status({ tracking: count ? 'enabled' : 'waiting', detail: count ? (appRelative ? (gesture ? '头显手势追踪中 · 固定 1x' : '头显相对遥操中 · 固定 1x') : '胸部绝对映射中') : '追踪已启用，等待有效双手输入' });
+    actions.status({ tracking: count ? 'enabled' : 'waiting', detail: count ? (appRelative ? (gesture ? msg.xr.gestures : msg.xr.relative) : msg.xr.chest) : msg.xr.waitingHands });
   }
   function updatePreview(flags, enabled, rawControllers) {
     if (!preview) return;
@@ -445,7 +446,7 @@ export function createXR(actions) {
       if (!['relative', 'absolute'].includes(value) || value === mapping) return mapping;
       mapping = value; saveMappingMode(mapping); resetMapping(); disposePreview();
       actions.scale(effectiveScale(), !!channel);
-      actions.status({ tracking: 'waiting', detail: mapping === 'relative' ? '在头显中启用追踪，按住侧扳机拖动' : '等待有效追踪后，以胸部为参考平滑接入' });
+      actions.status({ tracking: 'waiting', detail: mapping === 'relative' ? msg.xr.drag : msg.xr.blend });
       return mapping;
     },
     async mountPreview(container) {
@@ -461,7 +462,7 @@ export function createXR(actions) {
         if (attempt !== previewGeneration) { view?.dispose(); return; }
         preview = view;
         for (let side = 0; side < 2; side++) if (actualValid[side]) preview?.actual(side, actual[side]);
-      } catch (error) { if (attempt === previewGeneration && error.name !== 'AbortError') notify('手柄预览加载失败：' + error.message); }
+      } catch (error) { if (attempt === previewGeneration && error.name !== 'AbortError') notify(msg.xr.previewFailed + error.message); }
     },
     setScale(value) {
       const next = teleopScale(value);
@@ -472,7 +473,7 @@ export function createXR(actions) {
     },
     reference() {
       calibration = null;
-      actions.status({ tracking: 'waiting', detail: '零点重置中，等待有效追踪后以胸部为参考平滑接入' });
+      actions.status({ tracking: 'waiting', detail: msg.xr.recenter });
     },
     hold: resetMapping,
     setScene(value, currentTargets) {
@@ -484,13 +485,13 @@ export function createXR(actions) {
         if (channel && inputGrippers !== meta.grippers) {
           const connection = channel, grippers = meta.grippers;
           inputGrippers = grippers;
-          actions.status({ tracking: 'waiting', detail: '正在切换头显末端输入，等待有效追踪' });
+          actions.status({ tracking: 'waiting', detail: msg.xr.switching });
           void adbLibrary().then((lib) => {
             if (channel === connection && meta?.grippers === grippers) return lib.launch(connection.record.adb, grippers);
           }).catch((error) => {
             if (channel !== connection) return;
             stop();
-            actions.status({ connected: false, tracking: 'disconnected', detail: '头显输入模式切换失败，请重新进入遥操' });
+            actions.status({ connected: false, tracking: 'disconnected', detail: msg.xr.switchFailed });
             notify(error.message);
           });
         }
@@ -539,20 +540,20 @@ function adbLibrary() {
     }
     async function shell(adb, command) {
       const service = adb.subprocess.shellProtocol;
-      if (!service) throw new Error('设备不支持所需的 ADB shell 协议，请更新头显系统。');
+      if (!service) throw new Error(msg.xr.adb);
       const result = await service.spawnWaitText(command);
-      if (result.exitCode !== 0) throw new Error(result.stderr || result.stdout || `ADB 操作失败 (${result.exitCode})`);
+      if (result.exitCode !== 0) throw new Error(result.stderr || result.stdout || msg.xr.adbFailed(result.exitCode));
       return result.stdout.trim();
     }
     async function install(adb, progress) {
-      progress('正在按需下载头显 App…');
+      progress(msg.xr.downloading);
       const response = await fetch(apkURL);
-      if (!response.ok) throw new Error('头显 APK 尚未准备好，请先构建头显 App。');
+      if (!response.ok) throw new Error(msg.xr.apk);
       const blob = await response.blob();
-      progress('正在安装，请在头显内确认授权…');
+      progress(msg.xr.installing);
       try { await new PackageManager(adb).installStream(blob.size, blob.stream()); }
       catch (error) {
-        if (/INSTALL_FAILED_(UPDATE_INCOMPATIBLE|VERSION_DOWNGRADE)/.test(error.message)) throw new Error('Android 拒绝覆盖已安装的 App。请在头显中卸载 MetalBrew XR 后重新安装；卸载会清除 App 本地设置。', { cause: error });
+        if (/INSTALL_FAILED_(UPDATE_INCOMPATIBLE|VERSION_DOWNGRADE)/.test(error.message)) throw new Error(msg.xr.rejected, { cause: error });
         throw error;
       }
     }

@@ -1,21 +1,22 @@
+import { msg } from '../../language.js';
 import './panel.css';
 import { productImage, productName } from './products.js';
 
-export const intro = `<h1>超市订单配货</h1>
-<p>桌面的订单屏列出了本次要配的商品。用双臂从货架取货，把激光对准商品的条码标签，再把商品放进购物篮。每件商品有独立条码。</p>
-<h2>可以试试</h2>
-<ul><li>用一只夹爪握住扫码枪的手柄，从底座竖直提起，激光会自动开启。</li><li>用另一只夹爪把商品提离货架，让激光照到条码标签，确认右侧面板已登记扫码。</li><li>商品在篮内放稳后计入配货。扫到订单以外的商品或超量时，可以重置场景领取新订单。</li></ul>`;
+export const intro = `<h1>${msg.market.title}</h1>
+<p>${msg.market.description}</p>
+<h2>${msg.common.tryIt}</h2>
+<ul><li>${msg.market.lift}</li><li>${msg.market.scan}</li><li>${msg.market.count}</li></ul>`;
 
-export const panel = () => `<section class="scene-status-card picking-order" aria-label="配货订单">
-  <header class="scene-status-row"><strong data-picking-number>订单</strong><span data-picking-state role="status">等待订单</span></header>
+export const panel = () => `<section class="scene-status-card picking-order" aria-label="${msg.market.list}">
+  <header class="scene-status-row"><strong data-picking-number>${msg.market.order}</strong><span data-picking-state role="status">${msg.market.waiting}</span></header>
   <ul data-picking-lines></ul>
   <div class="picking-order-note" data-picking-note aria-live="polite"></div>
-  <div class="scene-status-row picking-order-scanner"><span data-active="false"><i class="scene-status-dot" aria-hidden="true"></i><span data-picking-scanner>扫码枪待拿起</span></span><span data-picking-last></span></div>
+  <div class="scene-status-row picking-order-scanner"><span data-active="false"><i class="scene-status-dot" aria-hidden="true"></i><span data-picking-scanner>${msg.market.pickScanner}</span></span><span data-picking-last></span></div>
 </section>`;
 
 export const demoPanel = panel;
 
-const stateNames = { pending: '配货中', complete: '配货完成', failed: '配货失败' };
+const stateNames = { pending: msg.market.picking, complete: msg.market.complete, failed: msg.market.failed };
 
 function setText(node, value) {
   if (node.textContent !== value) node.textContent = value;
@@ -29,7 +30,7 @@ export function observe(status, { detail }) {
   const list = card.querySelector('[data-picking-lines]');
   if (card.dataset.order !== String(number)) {
     card.dataset.order = number;
-    setText(card.querySelector('[data-picking-number]'), `订单 No.${number}`);
+    setText(card.querySelector('[data-picking-number]'), msg.market.orderNumber(number));
     list.innerHTML = lines.map(({ sku, quantity }) => `<li>
       <span class="picking-order-image"><img src="${productImage(sku)}" alt=""></span>
       <div><strong>${productName(sku)}</strong><small data-picking-counts></small></div>
@@ -42,14 +43,14 @@ export function observe(status, { detail }) {
     const row = list.children[index];
     const done = String(packed === quantity);
     if (row.dataset.done !== done) row.dataset.done = done;
-    setText(row.querySelector('[data-picking-counts]'), `已扫码 ${scanned} · 已入篮 ${packed}`);
+    setText(row.querySelector('[data-picking-counts]'), msg.market.progress(scanned, packed));
   });
   const note = result === 'failed'
-    ? `${productName(last.sku)}${issue === 'wrong' ? '不在当前订单中' : '的扫码数量已超出订单'}。重置场景可领取新订单。`
-    : result === 'complete' ? '订单商品已全部入篮。' : unscanned ? `篮中有 ${unscanned} 件未扫码商品，请取出后扫码。` : '';
+    ? msg.market.reason(productName(last.sku), issue === 'wrong' ? msg.market.wrong : msg.market.excess)
+    : result === 'complete' ? msg.market.filled : unscanned ? msg.market.unscanned(unscanned) : '';
   setText(card.querySelector('[data-picking-note]'), note);
   const scanner = card.querySelector('[data-picking-scanner]');
   if (scanner.parentElement.dataset.active !== String(active)) scanner.parentElement.dataset.active = String(active);
-  setText(scanner, active ? '扫码枪已开启' : '扫码枪待拿起');
-  setText(card.querySelector('[data-picking-last]'), last ? `最近读码 ${last.serial}` : '');
+  setText(scanner, active ? msg.market.scannerOn : msg.market.pickScanner);
+  setText(card.querySelector('[data-picking-last]'), last ? msg.market.lastScan(last.serial) : '');
 }

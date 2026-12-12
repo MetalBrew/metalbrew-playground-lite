@@ -1,3 +1,4 @@
+import { locale, msg } from './language.js';
 import { handSkill } from './hand-skills.js';
 import './style.css';
 import { createUI } from './ui.js';
@@ -125,7 +126,7 @@ let worker, workerStarted = false, notebookSession, notebookRuntime, roboSession
 function ensureWorker() {
   if (worker) return;
   workerStarted = false;
-  worker = new Worker(new URL('./physics-worker.js', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./physics-worker.js', import.meta.url), { type: 'module', name: locale });
   worker.onmessage = onWorkerMessage;
   worker.onerror = onWorkerError;
 }
@@ -328,7 +329,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   const retainedVisual = visual && modelName && scenes[key] && resourceIdentity(modelResources(modelName)) === resourceIdentity(modelResources(key)) ? visual : null;
   downloads.cancel();
   demoRequest?.abort(); demoRequest = null;
-  demoSession?.reject?.(new DOMException('场景已切换', 'AbortError')); demoSession = null;
+  demoSession?.reject?.(new DOMException(msg.loading.changed, 'AbortError')); demoSession = null;
   demoPlayer?.dispose(); demoPlayer = null;
   if (!demo) { demoLoading = null; ui.endDemo(); }
   current = name;
@@ -390,11 +391,11 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     const previewKey = key && !immediateLoading && previewResource(key, currentTheme());
     ui.loading([
       ...startup,
-      { id: 'scene', label: '例程界面', resources: [] },
+      { id: 'scene', label: msg.loading.interface, resources: [] },
       ...(workerLabel ? [{ id: 'worker', label: workerLabel, resources: [] }] : []),
-      ...(key ? [{ id: 'model', label: '3D模型', resources: retainedVisual ? [] : [...modelResources(key), ...(manifest[previewKey] ? [previewKey] : [])] }] : []),
+      ...(key ? [{ id: 'model', label: msg.loading.model, resources: retainedVisual ? [] : [...modelResources(key), ...(manifest[previewKey] ? [previewKey] : [])] }] : []),
       ...components,
-      { id: 'ready', label: '准备就绪', resources: [] },
+      { id: 'ready', label: msg.loading.ready, resources: [] },
     ], immediateLoading);
     void Promise.all([panel, authoringModule]).then(() => { if (generation === id) ui.progress('scene', 'done'); }, () => {});
     prepareView(key);
@@ -446,7 +447,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     const model = retainedVisual || await loadModel(key, downloads, modelProgress);
     if (failed || generation !== id) {
       if (!retainedVisual) model.dispose();
-      throw new DOMException('场景已切换', 'AbortError');
+      throw new DOMException(msg.loading.changed, 'AbortError');
     }
     pendingVisual = model;
     modelProgress('done');
@@ -466,7 +467,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   const panel = ui.select(name, releaseUI);
   const authoringModule = entry.studio ? import('./studio/index.js') : entry.notebook ? import('./notebook/index.js') : null;
   setWorkspaceURL(name, Boolean(demo));
-  workerWait?.reject(new DOMException('场景已切换', 'AbortError'));
+  workerWait?.reject(new DOMException(msg.loading.changed, 'AbortError'));
   workerWait = null;
   if (entry.studio) {
     worker?.postMessage({ type: 'stop', id });
@@ -477,9 +478,9 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
       if (generation !== id) return;
       beginLoading(key, [
         ...Object.entries(resources).map(([id, keys]) => ({ id, label: resourceLabels[id] || id, resources: keys })),
-        { id: 'speech', label: `${speechModel} 语音模型`, resources: speechResources },
-        { id: 'examples', label: '内置动作', resources: [...(manifest[examples] ? [examples] : []), ...exampleSpeechFiles(entry.studio.scene, page.examples)] },
-      ], '动作生成 Worker');
+        { id: 'speech', label: msg.loading.speech(speechModel), resources: speechResources },
+        { id: 'examples', label: msg.loading.presets, resources: [...(manifest[examples] ? [examples] : []), ...exampleSpeechFiles(entry.studio.scene, page.examples)] },
+      ], msg.loading.generator);
       const client = module.createStudio({ page, environment: entry.studio, stage, generation, resource: downloadProgress, progress: ui.progress, onError: ui.toast });
       notebookSession = client;
       const [nextVisual, , commitPanel] = await Promise.all([prepareVisual(key), client.ready, panel]);
@@ -522,7 +523,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     }
   if (entry.simulationDemo) {
     worker?.postMessage({ type: 'stop', id });
-    beginLoading(key, [{ id: 'dynamics', label: 'MuJoCo 动力学', resources: dynamicsResources(key) }]);
+    beginLoading(key, [{ id: 'dynamics', label: msg.loading.dynamics, resources: dynamicsResources(key) }]);
     let client;
     try {
       const physics = loadScene(name).then(async (module) => {
@@ -584,7 +585,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
       const [model, commitPanel] = await Promise.all([modelTask, panel]);
       if (generation !== id) return;
       const version = new URL(manifest[modelResources(key)[0]].url).searchParams.get('asset');
-      if (demo.modelVersion !== version || demo.frames[0].poses.length !== model.bodies.length * 7) throw new Error('演示使用的模型版本已改变，请重新录制。');
+      if (demo.modelVersion !== version || demo.frames[0].poses.length !== model.bodies.length * 7) throw new Error(msg.loading.modelChanged);
       preparing = false;
       model.update(demo.frames[0]);
       stage?.setModel(model.scene, { frameCamera: false });
@@ -612,10 +613,10 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   ui.setGrippers(grippers);
   const nextModelName = key;
   beginLoading(nextModelName, [
-    { id: 'simulation', label: 'Mujoco 仿真环境', resources: ['mujoco', `scenes/${nextModelName}/physics.mjb`, `scenes/${nextModelName}/physics.json`] },
-    { id: 'ik', label: 'Locus ONNX 模型', resources: runtimeResources.filter((key) => key !== 'mujoco') },
-    ...(grainResource(nextModelName) ? [{ id: 'grains', label: '粒子仿真环境', resources: ['jolt', grainResource(nextModelName)] }] : []),
-  ], workerStarted ? undefined : '仿真 Worker');
+    { id: 'simulation', label: msg.loading.simulation, resources: ['mujoco', `scenes/${nextModelName}/physics.mjb`, `scenes/${nextModelName}/physics.json`] },
+    { id: 'ik', label: msg.loading.locus, resources: runtimeResources.filter((key) => key !== 'mujoco') },
+    ...(grainResource(nextModelName) ? [{ id: 'grains', label: msg.loading.particles, resources: ['jolt', grainResource(nextModelName)] }] : []),
+  ], workerStarted ? undefined : msg.loading.worker);
   try {
     const physical = new Promise((resolve, reject) => { workerWait = { id: generation, resolve, reject }; });
     worker.postMessage({ type: 'load', id: generation, name: nextModelName });
@@ -677,7 +678,7 @@ function onWorkerMessage({ data }) {
   }
 };
 function onWorkerError(event) {
-  const error = new Error(event.message || '解算器未能启动，请重新准备场景。');
+  const error = new Error(event.message || msg.loading.solverFailed);
   worker?.terminate(); worker = null;
   if (workerWait) { workerWait.reject(error); workerWait = null; }
   else failScene(error);
@@ -806,7 +807,7 @@ async function startDemo(name) {
     if (request.signal.aborted || generation !== id) return;
     if (retained) {
       const version = new URL(manifest[modelResources(modelName)[0]].url).searchParams.get('asset');
-      if (data.modelVersion !== version || data.frames[0].poses.length !== visual.bodies.length * 7) throw new Error('演示使用的模型版本已改变，请重新录制。');
+      if (data.modelVersion !== version || data.frames[0].poses.length !== visual.bodies.length * 7) throw new Error(msg.loading.modelChanged);
       clearTimeout(timer);
       if (ui.method === 'vr') ui.setMethod('vr-setup');
       const owned = assets; assets = null;
@@ -868,8 +869,8 @@ function leaveWorkspace() {
   ready = false;
   framePending = false;
   pendingInputs = {}; unsentInputs = {};
-  workerWait?.reject(new DOMException('已返回探索页', 'AbortError')); workerWait = null;
-  demoSession?.reject?.(new DOMException('已返回探索页', 'AbortError')); demoSession = null;
+  workerWait?.reject(new DOMException(msg.loading.back, 'AbortError')); workerWait = null;
+  demoSession?.reject?.(new DOMException(msg.loading.back, 'AbortError')); demoSession = null;
   demoRequest?.abort(); demoRequest = null; demoLoading = null;
   downloads.cancel();
   stage?.setTick(null);
@@ -902,4 +903,4 @@ if (observer) {
 }
 window.addEventListener('pageshow', (event) => { if (event.persisted && ui.method === 'gesture') ui.setMethod('gesture'); });
 window.addEventListener('pagehide', (event) => { roboSession?.suspend(); gesture.stop(); if (!event.persisted) { disposeDynamics(); layoutObserver.disconnect(); downloads.cancel(); ready = false; demoPlayer?.dispose(); demoRequest?.abort(); roboSession?.dispose(); videoSession?.dispose(); worker?.terminate(); notebookSession?.dispose(); notebookRuntime?.dispose(); xr.dispose(); phone.dispose(); visual?.dispose(); ui.wristCameras.dispose(); wristCameraView?.dispose(); stage?.captureCamera?.dispose(); stage?.dispose(); } });
-export const app = { get stage() { return stage; }, select, open: openWorkspace, leave: leaveWorkspace, pauseRendering() { stage?.setTick(null); }, navigation({ exploreURL, update }) { updateWorkspaceURL = update; ui.setExploreURL(exploreURL); }, command, ui, get xr() { return xr; }, startDemo, get ready() { return ready; }, get scene() { return current; }, get modelName() { return modelName; }, get targets() { return targets; }, get metadata() { return metadata; }, get visual() { return visual; }, get dynamics() { return dynamics; }, moveTarget };
+export const app = { get stage() { return stage; }, select, open: openWorkspace, leave: leaveWorkspace, pauseRendering() { stage?.setTick(null); notebookSession?.suspendMotion?.(); videoSession?.suspendMotion(); }, navigation({ exploreURL, update }) { updateWorkspaceURL = update; ui.setExploreURL(exploreURL); }, command, ui, get xr() { return xr; }, startDemo, get ready() { return ready; }, get scene() { return current; }, get modelName() { return modelName; }, get targets() { return targets; }, get metadata() { return metadata; }, get visual() { return visual; }, get dynamics() { return dynamics; }, moveTarget };

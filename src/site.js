@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 import './style.css';
 import './explore.css';
 import './mobile-workspace.css';
@@ -22,7 +23,7 @@ const back = document.createElement('a');
 back.className = 'mobile-explore-back';
 back.href = homeURL;
 back.dataset.exploreLink = '';
-back.setAttribute('aria-label', '返回例程首页');
+back.setAttribute('aria-label', msg.site.back);
 back.innerHTML = `<span class="icon" aria-hidden="true">
   <svg width="28" height="28" viewBox="0 0 48 48" fill="currentColor" stroke="currentColor" stroke-width="4" stroke-linejoin="round">
     <path d="M44 44V20L24 4L4 20L4 44H16V26H32V44H44Z" />
@@ -31,7 +32,7 @@ back.innerHTML = `<span class="icon" aria-hidden="true">
 const enter = document.createElement('a');
 enter.className = 'explore-enter';
 enter.dataset.enterWorkspace = '';
-enter.innerHTML = `${enterIcon()}<span>进入 Playground</span>`;
+enter.innerHTML = `${enterIcon()}<span>${msg.site.enter}</span>`;
 const pending = document.createElement('p');
 pending.className = 'workspace-pending';
 pending.setAttribute('role', 'status');
@@ -53,7 +54,7 @@ function syncMobileLayout() {
   const touch = mobile && touchInput.matches;
   document.body.classList.toggle('mobile-workspace', mobile);
   document.body.classList.toggle('touch-workspace', touch);
-  sceneCanvas.setAttribute('aria-label', touch ? 'MetalBrew 三维场景，单指平移，双指旋转、缩放或调整俯仰' : desktopSceneLabel);
+  sceneCanvas.setAttribute('aria-label', touch ? msg.site.touchCanvas : desktopSceneLabel);
   brandLink.inert = mobile && view === 'workspace';
   back.inert = !mobile || view !== 'workspace';
 }
@@ -194,7 +195,7 @@ async function render(scene, demo = false, trigger) {
     console.error(error);
     resetWorkspaceLoading();
     pending.hidden = false;
-    pending.textContent = 'Playground 暂时无法加载，请刷新页面重试。';
+    pending.textContent = msg.site.loadFailed;
   }
 }
 

@@ -1,3 +1,4 @@
+import { locale, msg } from '../language.js';
 const sampleInterval = 175;
 const targetDuration = 3000;
 const calibrationTimeout = 5000;
@@ -27,7 +28,7 @@ export function fuseFocalSamples(samples) {
 }
 
 export function calibrateCamera(width, height, onStatus) {
-  const worker = new Worker(new URL('./focal-worker.js', import.meta.url), { type: 'module' });
+  const worker = new Worker(new URL('./focal-worker.js', import.meta.url), { type: 'module', name: locale });
   const canvas = document.createElement('canvas');
   const scale = Math.min(1, 360 / Math.max(width, height));
   canvas.width = Math.round(width * scale);
@@ -58,7 +59,7 @@ export function calibrateCamera(width, height, onStatus) {
     busy = false;
     if (performance.now() - started >= targetDuration) settle();
   };
-  worker.onerror = (event) => { console.error('相机视场角校准失败', event.message); finish(null); };
+  worker.onerror = (event) => { console.error(msg.camera.calibrationFailed, event.message); finish(null); };
   function sample(source, now) {
     if (busy || stopped || now - lastSample < sampleInterval) return;
     try {
@@ -70,7 +71,7 @@ export function calibrateCamera(width, height, onStatus) {
       worker.postMessage(frame, [frame.data.buffer]);
       onStatus({ state: 'sampling', attempted });
     } catch (error) {
-      console.error('无法读取校准画面', error);
+      console.error(msg.camera.calibrationImage, error);
       finish(null);
     }
   }

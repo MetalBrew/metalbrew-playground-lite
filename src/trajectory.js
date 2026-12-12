@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 import { Quaternion } from 'three';
 
 const shippingLabel = 'A08_shipping_label';
@@ -22,27 +23,27 @@ function validShippingState(state) {
 }
 
 export function validateRecording(data) {
-  if (data?.version !== 1 || data.coordinates !== 'teleop-z-up-wxyz' || !assetVersion(data.modelVersion) || !Array.isArray(data.frames) || data.frames.length < 2 || !canRecordScene(data.scene) || ![data.scene, ...(data.scene === 'A01_basic' ? ['A01_basic_hand'] : [])].includes(data.model)) throw new Error('演示文件格式或场景不正确。');
+  if (data?.version !== 1 || data.coordinates !== 'teleop-z-up-wxyz' || !assetVersion(data.modelVersion) || !Array.isArray(data.frames) || data.frames.length < 2 || !canRecordScene(data.scene) || ![data.scene, ...(data.scene === 'A01_basic' ? ['A01_basic_hand'] : [])].includes(data.model)) throw new Error(msg.trajectory.format);
   const shipping = data.scene === shippingLabel;
   if (shipping) {
     const { metadata, metadataVersion, physicsVersion, teleop } = data.sceneParameters ?? {};
     const paper = metadata?.shipping?.paper;
     if (!assetVersion(metadataVersion) || !assetVersion(physicsVersion) || !vector(paper?.position, 3) ||
         !vector(paper?.size, 2) || !Number.isFinite(paper?.yaw) || !['relative', 'absolute'].includes(teleop?.mode) ||
-        !Number.isFinite(teleop.scale)) throw new Error('制作快递标签录制缺少场景参数。');
+        !Number.isFinite(teleop.scale)) throw new Error(msg.trajectory.parameters);
   }
   const first = data.frames[0];
   const shapes = { poses: first.poses?.length, qpos: first.qpos?.length, skins: first.skins?.map((skin) => skin.length) };
-  if (!shapes.poses || shapes.poses % 7 || !shapes.qpos || !shapes.skins || shapes.skins.some((length) => !length || length % 3) || first.t !== 0) throw new Error('演示缺少完整的场景状态。');
+  if (!shapes.poses || shapes.poses % 7 || !shapes.qpos || !shapes.skins || shapes.skins.some((length) => !length || length % 3) || first.t !== 0) throw new Error(msg.trajectory.state);
   let previous = -1;
   const pose = (value) => value === null || vector(value, 7) && Math.hypot(value[3], value[4], value[5], value[6]) > 0.5;
   for (const frame of data.frames) {
-    if (!Number.isFinite(frame.t) || frame.t <= previous || !vector(frame.poses, shapes.poses) || !vector(frame.qpos, shapes.qpos) || frame.skins?.length !== shapes.skins.length || !frame.skins.every((skin, i) => vector(skin, shapes.skins[i])) || !Number.isFinite(frame.status?.time) || data.scene === 'A03_parcel' && !Number.isFinite(frame.status.beltSpeed) || !pose(frame.head) || frame.controllers?.length !== 2 || !frame.controllers.every(pose) || !!frame.field !== !!first.field || frame.field && (!Number.isInteger(frame.field.geom) || frame.field.geom < 0 || frame.field.geom !== first.field.geom || !first.field.values.length || !vector(frame.field.values, first.field.values.length))) throw new Error('演示包含缺失、重复或损坏的轨迹帧。');
-    if (shipping && !validShippingState(frame.status.shipping)) throw new Error('录制缺少面单网格、剪刀或扫码枪状态。');
-    for (let i = 0; i < shapes.poses; i += 7) if (Math.hypot(frame.poses[i + 3], frame.poses[i + 4], frame.poses[i + 5], frame.poses[i + 6]) < 0.5) throw new Error('演示包含无效的物体姿态。');
+    if (!Number.isFinite(frame.t) || frame.t <= previous || !vector(frame.poses, shapes.poses) || !vector(frame.qpos, shapes.qpos) || frame.skins?.length !== shapes.skins.length || !frame.skins.every((skin, i) => vector(skin, shapes.skins[i])) || !Number.isFinite(frame.status?.time) || data.scene === 'A03_parcel' && !Number.isFinite(frame.status.beltSpeed) || !pose(frame.head) || frame.controllers?.length !== 2 || !frame.controllers.every(pose) || !!frame.field !== !!first.field || frame.field && (!Number.isInteger(frame.field.geom) || frame.field.geom < 0 || frame.field.geom !== first.field.geom || !first.field.values.length || !vector(frame.field.values, first.field.values.length))) throw new Error(msg.trajectory.frames);
+    if (shipping && !validShippingState(frame.status.shipping)) throw new Error(msg.trajectory.labels);
+    for (let i = 0; i < shapes.poses; i += 7) if (Math.hypot(frame.poses[i + 3], frame.poses[i + 4], frame.poses[i + 5], frame.poses[i + 6]) < 0.5) throw new Error(msg.trajectory.pose);
     previous = frame.t;
   }
-  if (previous <= 0 || previous > 600) throw new Error('演示时长必须介于 0 至 600 秒之间。');
+  if (previous <= 0 || previous > 600) throw new Error(msg.trajectory.duration);
   return data;
 }
 
@@ -113,14 +114,14 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
         return;
       }
       const response = await fetch(url);
-      if (!response.ok) throw new Error('XR 演示加载失败，请稍后重试。');
+      if (!response.ok) throw new Error(msg.trajectory.failed);
       const total = Number(response.headers.get('Content-Length')) || 0;
       let loaded = 0;
       const progress = (done) => self.postMessage({ type: 'progress', loaded, total: total || loaded, done });
       progress(false);
       const stream = response.body.pipeThrough(new TransformStream({ transform(bytes, controller) { loaded += bytes.byteLength; progress(false); controller.enqueue(bytes); } })).pipeThrough(new DecompressionStream('gzip'));
       const recording = validateRecording(await new Response(stream).json());
-      if (recording.scene !== scene) throw new Error('演示与当前场景不匹配。');
+      if (recording.scene !== scene) throw new Error(msg.trajectory.mismatch);
       const first = recording.frames[0];
       const stride = first.poses.length + first.qpos.length + first.skins.reduce((sum, skin) => sum + skin.length, 0) + (first.field?.values.length || 0);
       const values = new Float32Array(stride * recording.frames.length);

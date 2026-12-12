@@ -15,7 +15,7 @@ def notebook_preview(root, temporary, theme):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    path = root / "src/scenes/F01_friction/notebook.ipynb"
+    path = root / "src/scenes/F01_friction/zh/notebook.ipynb"
     cells = json.loads(path.read_text())["cells"]
     with plt.style.context("dark_background" if theme == "dark" else "default"):
         plt.rcParams.update({"figure.figsize": (7.2, 4.8), "figure.dpi": 100})

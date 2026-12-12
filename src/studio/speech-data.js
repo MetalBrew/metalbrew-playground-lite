@@ -1,14 +1,15 @@
+import { msg } from '../language.js';
 export const speechModel = 'Parlando-5M';
 export const speechAssets = 'scenes/D01_motion_generation/parlando/';
 export const speechResources = ['ort', ...['config.json', 'frontend.zip', 'model.onnx'].map((name) => speechAssets + name)];
 export const sampleRate = 24000;
-export const voices = { EN_F1: '温暖女声', EN_F2: '明亮女声', EN_M1: '低沉男声' };
+export const voices = { EN_F1: msg.speech.warm, EN_F2: msg.speech.bright, EN_M1: msg.speech.deep };
 export const styleLabels = {
-  neutral: '平静', happy: '开心', sad: '悲伤', angry: '愤怒', loud: '高声', soft: '轻声',
-  slow: '慢语', fast: '快语', tender: '温柔', excited: '激动', tired: '疲惫', whisper: '耳语',
+  neutral: msg.speech.calm, happy: msg.speech.happy, sad: msg.speech.sad, angry: msg.speech.angry, loud: msg.speech.loud, soft: msg.speech.soft,
+  slow: msg.speech.slow, fast: msg.speech.fast, tender: msg.speech.gentle, excited: msg.speech.excited, tired: msg.speech.tired, whisper: msg.speech.whisper,
 };
 export const styles = Object.keys(styleLabels);
-export const packageVersion = 2;
+export const packageVersion = 3;
 
 const controls = {
   speed: [1, .5, 2], pitch: [0, -12, 12], pitchRange: [1, 0, 2],
@@ -16,23 +17,23 @@ const controls = {
 };
 
 export function normalizeLines(lines) {
-  if (!Array.isArray(lines) || !lines.length || lines.length > 16) throw new Error('每次合成须提供 1–16 句台词');
+  if (!Array.isArray(lines) || !lines.length || lines.length > 16) throw new Error(msg.speech.count);
   let last = -1;
   return lines.map((line) => {
-    if (typeof line?.text !== 'string' || !line.text.trim() || line.text.length > 300 || /[\r\n]/.test(line.text) || /[^\u0020-\u007e\u00a0-\u024f\u2010-\u2026]/u.test(line.text)) throw new Error('每句台词须为一行英文，最多 300 字符');
+    if (typeof line?.text !== 'string' || !line.text.trim() || line.text.length > 300 || /[\r\n]/.test(line.text) || /[^\u0020-\u007e\u00a0-\u024f\u2010-\u2026]/u.test(line.text)) throw new Error(msg.speech.line);
     const startSample = Math.round(line.start * sampleRate);
-    if (typeof line.start !== 'number' || !Number.isInteger(startSample) || line.start < 0 || line.start >= 120 || startSample <= last) throw new Error('台词起始时间须按秒严格递增，范围为 0–120 秒');
+    if (typeof line.start !== 'number' || !Number.isInteger(startSample) || line.start < 0 || line.start >= 120 || startSample <= last) throw new Error(msg.speech.start);
     last = startSample;
     const voice = line.voice ?? 'EN_F1';
-    if (!Object.hasOwn(voices, voice)) throw new Error('未知的 Parlando 音色');
+    if (!Object.hasOwn(voices, voice)) throw new Error(msg.speech.voice);
     const style = typeof line.style === 'string' ? { [line.style]: 1 } : line.style ?? { neutral: 1 };
-    if (typeof style !== 'object' || Array.isArray(style)) throw new Error('Parlando 风格须为预设名称或权重表');
+    if (typeof style !== 'object' || Array.isArray(style)) throw new Error(msg.speech.style);
     const entries = Object.entries(style);
-    if (!entries.length || entries.some(([name, weight]) => !styles.includes(name) || !Number.isFinite(weight) || weight < 0 || weight > 1) || entries.reduce((sum, [, weight]) => sum + weight, 0) > 1.000001) throw new Error('Parlando 风格权重须在 0–1 之间，合计不超过 1');
+    if (!entries.length || entries.some(([name, weight]) => !styles.includes(name) || !Number.isFinite(weight) || weight < 0 || weight > 1) || entries.reduce((sum, [, weight]) => sum + weight, 0) > 1.000001) throw new Error(msg.speech.weights);
     const result = { text: line.text.trim(), startSample, voice, style };
     for (const [key, [fallback, min, max]] of Object.entries(controls)) {
       const value = line[key] ?? fallback;
-      if (!Number.isFinite(value) || value < min || value > max) throw new Error(`${key} 范围为 ${min}–${max}`);
+      if (!Number.isFinite(value) || value < min || value > max) throw new Error(msg.speech.range(key, min, max));
       result[key] = value;
     }
     return result;
@@ -58,11 +59,11 @@ export function wave(segments, length) {
 
 export function checkSpeech(meta, audio, duration) {
   if (meta == null && audio == null) return;
-  const invalid = () => { throw new Error('台词元数据与 WAV 时间轴不一致'); };
+  const invalid = () => { throw new Error(msg.speech.timeline); };
   if (!meta || meta.model !== speechModel || meta.sampleRate !== sampleRate || !Number.isInteger(meta.sampleCount) || meta.sampleCount < 1 || meta.sampleCount > 120 * sampleRate || !(audio instanceof Uint8Array) || audio.length !== 44 + 2 * meta.sampleCount) invalid();
   if (meta.sampleCount > Math.round(duration * sampleRate)) {
     const end = meta.sampleCount / sampleRate;
-    throw Object.assign(new Error(`台词在 ${end.toFixed(4)} 秒结束，超过动作总时长 ${duration} 秒`), { code: 'speech_duration', end, duration });
+    throw Object.assign(new Error(msg.speech.duration(end.toFixed(4), duration)), { code: 'speech_duration', end, duration });
   }
   if (wave([], 0).slice(8, 40).some((value, index) => audio[8 + index] !== value) || String.fromCharCode(...audio.subarray(0, 4)) !== 'RIFF') invalid();
   const view = new DataView(audio.buffer, audio.byteOffset, audio.byteLength);

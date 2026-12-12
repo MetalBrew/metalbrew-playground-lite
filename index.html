@@ -18,13 +18,14 @@
   </head>
   <body>
     <script type="module">
+      import { msg } from './src/language.js';
       if (/\/phone\/?$/.test(location.pathname)) {
-        document.title = '手机遥操作 · MetalBrew Playground Lite';
+        document.title = msg.site.phoneTitle;
         document.body.insertAdjacentHTML('afterbegin', '<main id="phone-app"></main>');
         if (new URLSearchParams(location.search).get('mode') === 'camera') import('./src/gesture/mobile.js');
         else import('./src/mobile.js');
       } else {
-        document.body.insertAdjacentHTML('afterbegin', '<div id="scene-view"><canvas id="scene" aria-label="MetalBrew 三维场景，左键旋转，中键或右键平移，滚轮缩放"></canvas><canvas id="scene-fade" aria-hidden="true"></canvas><img id="scene-preview" alt="" aria-hidden="true"></div>');
+        document.body.insertAdjacentHTML('afterbegin', `<div id="scene-view"><canvas id="scene" aria-label="${msg.site.canvas}"></canvas><canvas id="scene-fade" aria-hidden="true"></canvas><img id="scene-preview" alt="" aria-hidden="true"></div>`);
         import('./src/site.js');
       }
     </script>

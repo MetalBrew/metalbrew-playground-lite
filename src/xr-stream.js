@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 import { BufferedReadableStream } from '@yume-chan/stream-extra';
 
 export async function openXRStream(adb, protocol, signal) {
@@ -8,8 +9,8 @@ export async function openXRStream(adb, protocol, signal) {
     try { socket = await adb.createSocket('localabstract:metalbrew-xr'); }
     catch (error) {
       signal?.throwIfAborted();
-      if (!/socket open failed/i.test(error.message)) throw new Error(`无法建立 USB 遥操通道：${error.message}`, { cause: error });
-      if (performance.now() >= deadline) throw new Error('头显 App 的 USB 服务未就绪。请安装/更新头显 App，并在头显中完全退出后重新启动，再进入遥操。', { cause: error });
+      if (!/socket open failed/i.test(error.message)) throw new Error(msg.xr.channel(error.message), { cause: error });
+      if (performance.now() >= deadline) throw new Error(msg.xr.service, { cause: error });
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
   }
@@ -22,12 +23,12 @@ export async function openXRStream(adb, protocol, signal) {
     signal?.throwIfAborted();
     const header = new TextDecoder().decode(await reader.readExactly(8));
     signal?.throwIfAborted();
-    if (header !== `MBXR${String(protocol).padStart(4, '0')}`) throw new Error('USB 数据协议不匹配，请更新头显 App。');
+    if (header !== `MBXR${String(protocol).padStart(4, '0')}`) throw new Error(msg.xr.mismatch);
     return { socket, reader };
   } catch (error) {
     close();
     signal?.throwIfAborted();
-    throw new Error(timedOut ? '头显 App 未完成 USB 握手，请完全退出并重新启动 App 后再连接。' : `无法建立 USB 遥操通道：${error.message}`, { cause: error });
+    throw new Error(timedOut ? msg.xr.handshake : msg.xr.channel(error.message), { cause: error });
   } finally {
     clearTimeout(timeout);
     signal?.removeEventListener('abort', close);

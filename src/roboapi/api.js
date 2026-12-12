@@ -1,3 +1,4 @@
+import { locale, msg } from '../language.js';
 const prefix = '/api/roboapi';
 const validTurn = (value) => Number.isSafeInteger(Number(value)) && Number(value) >= 1;
 const requestTimeout = 30_000;
@@ -14,14 +15,14 @@ export function createRoboAPI(key) {
   async function request(method, path, body, signal) {
     const response = await fetch(`${prefix}${path}`, {
       method, signal, cache: 'no-store', credentials: 'same-origin', redirect: 'error',
-      headers: { 'X-Playground-RoboAPI': '1', Authorization: `Bearer ${key}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { 'X-Playground-Language': locale, 'X-Playground-RoboAPI': '1', Authorization: `Bearer ${key}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     const requestId = response.headers.get('X-Request-ID');
     const value = await response.json().catch(() => null);
     if (!response.ok || !value) {
-      const detail = String(value?.error?.message ?? value?.error ?? '无效响应').replaceAll(key, '[redacted]').slice(0, 400);
-      throw Object.assign(new Error(`${method} ${path} · HTTP ${response.status}${requestId ? ` · ${requestId}` : ''}：${detail}`), { status: response.status, detail });
+      const detail = String(value?.error?.message ?? value?.error ?? msg.roboapi.invalidResponse).replaceAll(key, '[redacted]').slice(0, 400);
+      throw Object.assign(new Error(`${method} ${path} · HTTP ${response.status}${requestId ? ` · ${requestId}` : ''} · ${detail}`), { status: response.status, detail });
     }
     return { value, requestId };
   }
@@ -33,7 +34,7 @@ export function createRoboAPI(key) {
     async schema(model, signal) { return (await request('GET', `/models/${encodeURIComponent(model)}/schema`, null, signal)).value; },
     async open(model) {
       const { value } = await request('POST', '/sessions', { model }, AbortSignal.timeout(requestTimeout));
-      if (typeof value.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(value.id) || !validTurn(value.next_turn ?? 1)) throw new Error('无效的 RoboAPI 会话');
+      if (typeof value.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(value.id) || !validTurn(value.next_turn ?? 1)) throw new Error(msg.roboapi.invalidSession);
       return { model, id: value.id, turn: Number(value.next_turn ?? 1) };
     },
     async infer(session, instruction, { state, image }, previous = []) {
@@ -46,14 +47,14 @@ export function createRoboAPI(key) {
         ] }],
       }, AbortSignal.timeout(requestTimeout));
       const meta = value.metadata, block = readActionMessage(value);
-      if (!block || meta?.session_id !== session.id || Number(meta.turn) !== session.turn || Number(meta.next_turn) !== session.turn + 1) throw new Error(`无效的 RoboAPI 工具或轮次 · ${requestId}`);
+      if (!block || meta?.session_id !== session.id || Number(meta.turn) !== session.turn || Number(meta.next_turn) !== session.turn + 1) throw new Error(msg.roboapi.invalidTool(requestId));
       session.turn = Number(meta.next_turn);
       block.requestId = requestId;
       try {
         const actions = JSON.parse(block.message.tool_calls[0].function.arguments).output;
         const shape = typeof meta.action_shape === 'string' ? JSON.parse(meta.action_shape) : meta.action_shape;
-        if (!Array.isArray(actions) || actions.length === 0 || actions.length > 240 || (shape && (shape[0] !== actions.length || shape[1] !== 8))) throw new Error('动作块尺寸无效');
-        if (!actions.every((row) => Array.isArray(row) && row.length === 8 && row.every(Number.isFinite) && Math.abs(Math.hypot(...row.slice(3, 7)) - 1) < .05 && row[7] >= -.01 && row[7] <= 1.01)) throw new Error('动作块含无效位姿或开度');
+        if (!Array.isArray(actions) || actions.length === 0 || actions.length > 240 || (shape && (shape[0] !== actions.length || shape[1] !== 8))) throw new Error(msg.roboapi.chunkSize);
+        if (!actions.every((row) => Array.isArray(row) && row.length === 8 && row.every(Number.isFinite) && Math.abs(Math.hypot(...row.slice(3, 7)) - 1) < .05 && row[7] >= -.01 && row[7] <= 1.01)) throw new Error(msg.roboapi.invalidChunk);
         block.actions = actions;
       } catch (error) { block.error = error.message; }
       return block;
@@ -84,7 +85,7 @@ export function createRoboAPI(key) {
             }
           }
           const { value } = await request('POST', `${path}/close`, { reason: 'stopped', messages }, cleanupSignal);
-          if (!closed(value)) throw new Error('无法确认 RoboAPI 会话已关闭');
+          if (!closed(value)) throw new Error(msg.roboapi.closeUnconfirmed);
           return;
         } catch (error) {
           if ((!busySession(error) && !retryable(error)) || performance.now() + delay >= deadline) throw error;

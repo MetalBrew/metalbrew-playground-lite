@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import { motion } from '../lite-motion.js';
 import { escape } from './panels.js';
 import { styleLabels, voices } from './speech-data.js';
@@ -34,15 +35,15 @@ function syllableHTML({ text, prosody }, line) {
 export function speechCard(action, track, compact = false) {
   const meta = action.metadata.speech;
   if (!meta) return '';
-  return `<section class="studio-speech${compact ? ' is-compact' : ''}" data-speech-track="${escape(track)}" data-speech-rate="${meta.sampleRate}"><header><strong>台词</strong></header><div class="studio-speech-lines" tabindex="0" role="region" aria-label="英文台词">${meta.lines.map((line) => {
+  return `<section class="studio-speech${compact ? ' is-compact' : ''}" data-speech-track="${escape(track)}" data-speech-rate="${meta.sampleRate}"><header><strong>${msg.studio.dialogue}</strong></header><div class="studio-speech-lines" tabindex="0" role="region" aria-label="${msg.speech.english}">${meta.lines.map((line) => {
     const styles = Object.entries(line.style).filter(([name, weight]) => name !== 'neutral' && weight > 0).map(([name]) => styleLabels[name]);
-    if (line.breathiness > 0) styles.push('气声');
-    if (line.tilt) styles.push(line.tilt < 0 ? '暗音色' : '亮音色');
-    if (line.whisper > 0 && !styles.includes('耳语')) styles.push('耳语');
+    if (line.breathiness > 0) styles.push(msg.speech.breathy);
+    if (line.tilt) styles.push(line.tilt < 0 ? msg.speech.darkTone : msg.speech.brightTone);
+    if (line.whisper > 0 && !styles.includes(msg.speech.whisper)) styles.push(msg.speech.whisper);
     const words = line.words.map((word, index) => {
       const next = line.words[index + 1];
       const milliseconds = next ? Math.round((next.startSample - word.endSample) * 1000 / meta.sampleRate) : 0;
-      const pause = milliseconds >= 140 ? `<span class="studio-speech-gap" title="停顿 ${milliseconds} 毫秒"></span>` : '';
+      const pause = milliseconds >= 140 ? `<span class="studio-speech-gap" title="${msg.speech.pause(milliseconds)}"></span>` : '';
       const syllables = writtenSyllables(word).map((syllable) => syllableHTML(syllable, line)).join('');
       return `<span class="studio-speech-phrase"><span class="studio-speech-word" data-start="${word.startSample}" data-end="${word.endSample}"><span class="studio-speech-syllables">${syllables}</span></span>${pause}</span>`;
     });
@@ -113,7 +114,7 @@ export function createSpeechPlayback(onError) {
     sync(state, action) {
       if (!action?.audio || !state.track) { if (track) release(); return; }
       const duration = action.metadata.speech.sampleCount / action.metadata.speech.sampleRate;
-      const wrapped = action.loop && state.advancing && previous?.advancing && state.time < previous.time;
+      const wrapped = state.loop && previous?.advancing && state.time < previous.time;
       if (state.track !== track || wrapped) cue(state.track, action.audio, Math.min(state.time, duration));
       const playing = state.advancing && (wanted || state.time < duration) && !player.ended;
       if (playing) {
@@ -124,7 +125,7 @@ export function createSpeechPlayback(onError) {
         if (!wanted) {
           const snapshot = revision;
           wanted = true;
-          player.play().catch((error) => { if (snapshot === revision && wanted) onError(`台词播放失败：${error.message}`); });
+          player.play().catch((error) => { if (snapshot === revision && wanted) onError(msg.speech.failed(error.message)); });
         }
       } else if (wanted || !player.paused) {
         wanted = false;

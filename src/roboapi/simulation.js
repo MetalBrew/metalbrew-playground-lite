@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import { createObservationScene, createRoboCamera } from './camera.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -13,10 +14,10 @@ export function createRoboSimulation({ send, renderer, visual, config }) {
   }
   async function request(type, data = {}) {
     failure.signal.throwIfAborted();
-    if (pending.has(type)) throw new Error('RoboAPI 仿真请求尚未结束');
+    if (pending.has(type)) throw new Error(msg.roboapi.pending);
     const waiter = Promise.withResolvers();
     pending.set(type, waiter);
-    const timer = setTimeout(() => waiter.reject(new Error('RoboAPI 仿真反馈超时')), 5000);
+    const timer = setTimeout(() => waiter.reject(new Error(msg.roboapi.feedbackTimeout)), 5000);
     try { send(type, data); return await waiter.promise; }
     finally { clearTimeout(timer); pending.delete(type); }
   }
@@ -91,7 +92,7 @@ export function createRoboSimulation({ send, renderer, visual, config }) {
       if (disposed) return;
       send('robo-stop');
       disposed = true;
-      reject(new DOMException('RoboAPI 场景已离开', 'AbortError'));
+      reject(new DOMException(msg.roboapi.left, 'AbortError'));
       camera.dispose();
     },
   };

@@ -31,5 +31,5 @@ try {
   robot.retarget(xyz, angles, 0, frames, hands);
   if (!angles.every(Number.isFinite)) throw new Error('机器人轨迹含有无效关节角');
   const skeleton = projectSkeleton(xy, xyz, widthOverHeight, handPoints);
-  writeFileSync(destination, encodeTrack({ rate: fps, angles, ...skeleton }));
+  writeFileSync(destination, encodeTrack({ rate: fps, angles: await robot.smoothTrack({ rate: fps, frames, angles }), ...skeleton }));
 } finally { robot.dispose(); }

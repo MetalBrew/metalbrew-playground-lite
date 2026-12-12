@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 import { loadSuperSonicLite, SuperSonicLite } from './supersonic-lite.js';
 import { wristCameraMounts } from './wrist-camera-mounts.js';
 import { initQP } from './qp.js';
@@ -92,7 +93,7 @@ class Kinematics {
     const converged=()=>terms.positionError<tolerance&&terms.rotationError<tolerance*5;
     for(let iteration=0;iteration<(precision?32:16)&&!converged();iteration++){
       const {H,f,upper,lower}=terms,position=this.data.qpos.slice();
-      const correction=this.qp.solve(H,f,this.identity,upper,lower,this.sense,'DAQP 逆运动学');
+      const correction=this.qp.solve(H,f,this.identity,upper,lower,this.sense,msg.physics.ik);
       let accepted=false,scale=1;
       for(let backtrack=0;backtrack<8;backtrack++,scale*=.5){
         this.meta.joints.forEach((j,i)=>{this.data.qpos[j]=clamp(position[j]+scale*correction[i],this.meta.lower[j],this.meta.upper[j]);});
@@ -168,7 +169,7 @@ class Collision {
   constrain(data,velocity,position,extra,dt=this.dt,moving){
     const {model,meta}=this,query=this.data,n=meta.driven_v.length;
     const qpos=data.qpos,qvel=data.qvel;
-    if(!qpos.every(Number.isFinite)||!qvel.every(Number.isFinite)||!position.every(Number.isFinite)||!velocity.every(Number.isFinite))throw new Error('碰撞约束收到非有限位置或速度');
+    if(!qpos.every(Number.isFinite)||!qvel.every(Number.isFinite)||!position.every(Number.isFinite)||!velocity.every(Number.isFinite))throw new Error(msg.physics.invalidConstraints);
     if(velocity.every(value=>value===0))return velocity;
     query.qpos.set(qpos);query.eq_active.set(data.eq_active);
     query.mocap_pos.set(data.mocap_pos);query.mocap_quat.set(data.mocap_quat);
@@ -236,7 +237,7 @@ class Collision {
     }
     if(feasible)return velocity;
     for(let i=0;i<n;i++)this.linear[i]=-velocity[i];
-    return this.qp.solve(this.identity,this.linear,this.matrix.subarray(0,count*n),this.upper.subarray(0,count),this.lower.subarray(0,count),this.sense.subarray(0,count),'碰撞避让');
+    return this.qp.solve(this.identity,this.linear,this.matrix.subarray(0,count*n),this.upper.subarray(0,count),this.lower.subarray(0,count),this.sense.subarray(0,count),msg.physics.avoidance);
   }
   dispose(){this.jp.delete();this.other.delete();this.data.delete();this.model.delete();}
 }
@@ -271,7 +272,7 @@ async function initialize(id, solver = 'Locus') {
     const model = mj.MjModel.mj_loadModel('/locus.mjb', vfs);
     vfs.delete();
     mj.FS.unlink('/locus.mjb');
-    if (!model) throw new Error('MuJoCo 无法载入 Locus 本体模型');
+    if (!model) throw new Error(msg.physics.locusFailed);
     return model;
   })();
   const tasks = [solverReady, sessionTask, modelTask, metadataTask];
@@ -317,7 +318,7 @@ async function prepare(name, id) {
   const model = mj.MjModel.mj_loadModel(file, vfs), collisionModel = mj.MjModel.mj_loadModel(file, vfs);
   vfs.delete();
   mj.FS.unlink(file);
-  if (!model || !collisionModel) throw new Error(`MuJoCo 模型无法载入：${name}`);
+  if (!model || !collisionModel) throw new Error(msg.physics.loadFailed(name));
   configureDynamics(model,meta);
   if (!meta.roboapi) configurePositionControl(model,meta);
   meta.simulation = simulationConfiguration(model, meta);
@@ -516,7 +517,7 @@ function snapshot(runtime, id, type = 'snapshot', buffers, extra) {
 function failPhysics(error) {
   running = false;
   clock.stop();
-  self.postMessage({ type: 'error', id: token, message: `仿真已停止：${error.message}` });
+  self.postMessage({ type: 'error', id: token, message: msg.physics.stopped(error.message) });
 }
 
 let superSonicAsset;
@@ -531,13 +532,13 @@ async function solveSuperSonic(runtime, targets, isCurrent) {
   if (!runtime.superSonic) {
     const slots = asset.config.joints.map(name => {
       const j = mj.mj_name2id(runtime.model, mj.mjtObj.mjOBJ_JOINT.value, name);
-      if (j < 0 && !name.startsWith('head_')) throw new Error(`SuperSonicLite 缺少关节 ${name}`);
+      if (j < 0 && !name.startsWith('head_')) throw new Error(msg.physics.missingJoint(name));
       return { q: j < 0 ? -1 : runtime.model.jnt_qposadr[j], v: j < 0 ? -1 : runtime.model.jnt_dofadr[j] };
     });
     runtime.superSonic = new SuperSonicLite(asset, slots);
     runtime.superSonicOrder = runtime.meta.controlled_q.map(q => slots.findIndex(slot => slot.q === q));
     runtime.superSonicBase = mj.mj_name2id(runtime.model, mj.mjtObj.mjOBJ_BODY.value, 'base_link');
-    if (runtime.superSonicOrder.includes(-1)) throw new Error('SuperSonicLite 关节映射不完整');
+    if (runtime.superSonicOrder.includes(-1)) throw new Error(msg.physics.incompleteMap);
     runtime.superSonicActuators = runtime.superSonicOrder.map(index => {
       const [kp, kd] = asset.config.gains[index];
       return { kp, kd, force: asset.config.force[index] };
@@ -760,7 +761,7 @@ export async function createApplicationBackend(name, id, { poseIK = true } = {})
     reset() { reset(runtime); },
     snapshot(id, extra) { snapshot(runtime, id, 'snapshot', undefined, extra); },
     fitPose(targets, joints, precision, movable) {
-      if (!poseIK) throw new Error('当前环境未加载逆运动学工具');
+      if (!poseIK) throw new Error(msg.physics.noTools);
       return Array.from(ik.solveDaqp(targets, joints, precision, Infinity, movable));
     },
     message(value) { runtime.extension.message?.(runtime, value); },

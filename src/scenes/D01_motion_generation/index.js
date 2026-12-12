@@ -1,4 +1,6 @@
-import intro from './intro.md?raw';
+import { locale, msg } from '../../language.js';
+import zhIntro from './zh/intro.md?raw';
+import enIntro from './en/intro.md?raw';
 import direct from './direct.md?raw';
 import script from './skill.md?raw';
 import motionDesign from './motion-design.md?raw';
@@ -20,25 +22,53 @@ import sendHeart from './send_heart.py?raw';
 import bellyLaughDirect from './belly_laugh_direct.json?raw';
 import { choreography } from './choreography.js';
 import { theatre } from './theatre.js';
+import gentle from './gentle.py?raw';
+import { formatDirect } from '../../studio/direct.js';
 
-export { intro, robotGuide };
+export const intro = { zh: zhIntro, en: enIntro }[locale];
+export { robotGuide };
 export const skills = { script: `${script}\n${motionDesign}`, direct: `${direct}\n${motionDesign}` };
-export const examples = [
+function gentleVariant(example) {
+  let source;
+  if (example.mode === 'direct') {
+    const motion = JSON.parse(example.source);
+    const { start, end, factor } = example.stretch;
+    const stretch = (seconds) => {
+      const active = Math.max(0, Math.min(seconds, end) - start);
+      return Math.round(100 * (seconds + active * (factor - 1))) / 100;
+    };
+    motion.duration = stretch(motion.duration);
+    for (const track of Object.values(motion.tracks)) {
+      for (const point of track) point[0] = stretch(point[0]);
+    }
+    source = formatDirect(motion);
+  } else {
+    source = [example.source.trimEnd(), gentle.trim(), 'generate = gentle(generate)\n'].join('\n\n\n');
+  }
+  return { ...example, id: `${example.id}-gentle`, variantOf: example.id, name: msg.motions.gentle(example.name), source };
+}
+
+const featured = [
   ...theatre,
-  { id: 'demo-relaxed-idle', name: '舒展待机（S8 随动版）', source: relaxedIdle },
-  { id: 'demo-relaxed-idle-natural', name: '舒展待机（自然版）', source: relaxedIdleNatural },
-  { id: 'demo-basketball-shot', name: '投篮', source: basketballShot },
-  { id: 'demo-ok-gesture', name: 'OK 手势', source: okGesture },
-  { id: 'demo-thumbs-up', name: '大拇哥', source: thumbsUp, mode: 'direct' },
-  { id: 'demo-send-heart', name: '爱心送给你', source: sendHeart },
-  { id: 'demo-belly-laugh-direct', name: '捧腹大笑（直写版）', source: bellyLaughDirect, mode: 'direct' },
-  { id: 'demo-belly-laugh', name: '捧腹大笑（正常流程）', source: bellyLaugh },
-  { id: 'demo-breathing', name: '舒缓呼吸', source: breathing },
-  { id: 'demo-greeting', name: '挥手问候', source: greeting },
-  { id: 'demo-sway', name: '律动摇摆', source: sway },
-  { id: 'demo-waist-circle', name: '腰部环绕', source: waistCircle },
-  { id: 'demo-walk-to-sprint', name: '走跑摆臂', source: walkToSprint },
-  { id: 'demo-stand-up', name: '起身回正', source: standUp },
-  { id: 'demo-joint-limits', name: '关节巡检', source: jointLimits },
+  { id: 'demo-relaxed-idle', name: msg.motions.idleFollow, source: relaxedIdle },
+  { id: 'demo-relaxed-idle-natural', name: msg.motions.idleNatural, source: relaxedIdleNatural },
+  { id: 'demo-basketball-shot', name: msg.motions.shot, source: basketballShot },
+  { id: 'demo-ok-gesture', name: msg.motions.ok, source: okGesture },
+  { id: 'demo-thumbs-up', name: msg.motions.thumbsUp, source: thumbsUp, mode: 'direct', stretch: { start: 0.55, end: 2.75, factor: 1.35 } },
+  { id: 'demo-send-heart', name: msg.motions.heart, source: sendHeart },
+];
+
+export const examples = [
+  ...featured,
+  ...featured.map(gentleVariant),
+  { id: 'demo-belly-laugh-direct', name: msg.motions.laughDirect, source: bellyLaughDirect, mode: 'direct' },
+  { id: 'demo-belly-laugh', name: msg.motions.laugh, source: bellyLaugh },
+  { id: 'demo-breathing', name: msg.motions.breathing, source: breathing },
+  { id: 'demo-greeting', name: msg.motions.wave, source: greeting },
+  { id: 'demo-sway', name: msg.motions.sway, source: sway },
+  { id: 'demo-waist-circle', name: msg.motions.waist, source: waistCircle },
+  { id: 'demo-walk-to-sprint', name: msg.motions.swing, source: walkToSprint },
+  { id: 'demo-stand-up', name: msg.motions.stand, source: standUp },
+  { id: 'demo-joint-limits', name: msg.motions.check, source: jointLimits },
   ...choreography,
 ];

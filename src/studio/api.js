@@ -1,8 +1,9 @@
+import { msg } from '../language.js';
 export { loadAPI, saveAPI } from '../api-config.js';
 
 function endpoint(config, path) {
   const url = new URL(config.baseUrl.replace(/\/+$/, '') + '/' + path);
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error('请填写有效的 API Base URL');
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error(msg.api.invalidUrl);
   return url.href;
 }
 
@@ -11,14 +12,14 @@ async function request(config, path, body, signal) {
   if (!response.ok) {
     let message;
     try { const data = await response.json(); message = data.error?.message || data.message; } catch {}
-    throw new Error(`API ${response.status}${message ? `：${String(message).replaceAll(config.apiKey, '[key]').slice(0, 500)}` : ''}`);
+    throw new Error(`API ${response.status}${message ? ` · ${String(message).replaceAll(config.apiKey, '[key]').slice(0, 500)}` : ''}`);
   }
   return response;
 }
 
 export async function listModels(config, signal) {
   const response = await request(config, 'models', null, signal), data = await response.json();
-  if (!Array.isArray(data.data)) throw new Error('模型列表格式无效');
+  if (!Array.isArray(data.data)) throw new Error(msg.api.invalidList);
   return [...new Set(data.data.map((item) => item.id).filter((id) => typeof id === 'string'))].sort();
 }
 
@@ -28,7 +29,7 @@ export async function completion(config, messages, tools, signal, onText = () =>
     const data = await response.json();
     if (data.error) throw new Error(String(data.error.message).replaceAll(config.apiKey, '[key]'));
     const message = data.choices?.[0]?.message;
-    if (!message) throw new Error('接口未返回助手消息');
+    if (!message) throw new Error(msg.api.noMessage);
     onText(message.content || '');
     message.tool_calls?.forEach(onTool);
     return message;
@@ -64,7 +65,7 @@ export async function completion(config, messages, tools, signal, onText = () =>
       while ((index = buffer.indexOf('\n\n')) >= 0) { event(buffer.slice(0, index)); buffer = buffer.slice(index + 2); }
     }
   } finally { reader.releaseLock(); }
-  if (!completed) throw new Error('API 流提前结束，请重试本轮请求');
+  if (!completed) throw new Error(msg.api.streamEnded);
   if (!message.tool_calls.length) delete message.tool_calls;
   if (!message.content) message.content = null;
   return message;
@@ -74,7 +75,7 @@ export async function testModel(config, signal) {
   const tools = [{ type: 'function', function: { name: 'check_connection', description: 'Confirm tool calling works.', parameters: { type: 'object', properties: {}, required: [] } } }];
   const first = await completion(config, [{ role: 'user', content: 'Call check_connection exactly once to test tool calling. Do not answer before calling it.' }], tools, signal);
   const calls = first.tool_calls;
-  if (!calls?.length || calls.some((call) => call.function.name !== 'check_connection')) throw new Error('模型未完成工具调用，请选择支持工具调用的模型');
+  if (!calls?.length || calls.some((call) => call.function.name !== 'check_connection')) throw new Error(msg.api.incompleteTool);
   await completion(config, [{ role: 'user', content: 'Call check_connection exactly once, then confirm success.' }, first, ...calls.map((call) => ({ role: 'tool', tool_call_id: call.id, content: '{"available":true}' }))], tools, signal);
-  return '连接正常，模型支持工具调用';
+  return msg.api.connected;
 }

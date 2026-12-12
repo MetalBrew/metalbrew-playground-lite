@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 const flat = a => Array.isArray(a[0]) ? a.flat() : a;
 
 export async function initQP(downloads) {
@@ -12,8 +13,8 @@ export function createQP(mod) {
   let mmax=512+nmax;
   const capacities=[nmax*nmax,nmax,nmax*mmax,mmax,mmax,mmax,nmax];
   const pointers=capacities.map((n,i)=>mod._malloc(n*(i===5?4:8)));
-  const solve=(H,f,A,upper,lower,sense,context='二次规划') => {
-    if(f.length>nmax)throw new RangeError('DAQP 工作区容量不足');
+  const solve=(H,f,A,upper,lower,sense,context=msg.qp.title) => {
+    if(f.length>nmax)throw new RangeError(msg.qp.workspace);
     if(upper.length>mmax){
       mmax=Math.max(upper.length,mmax*2);
       for(let i=2;i<6;i++){
@@ -29,9 +30,9 @@ export function createQP(mod) {
     mod.HEAP32.set(sense,pointers[5]/4);
     mod.HEAPF64.fill(0,pointers[6]/8,pointers[6]/8+f.length);
     const status=mod._solve_qp(f.length,upper.length,...pointers);
-    if(status!==1)throw new Error(`${context}：DAQP status ${status}`);
+    if(status!==1)throw new Error(`${context} · DAQP status ${status}`);
     const result=mod.HEAPF64.subarray(pointers[6]/8,pointers[6]/8+f.length);
-    if(!result.every(Number.isFinite))throw new Error('DAQP 返回无效解');
+    if(!result.every(Number.isFinite))throw new Error(msg.qp.invalid);
     return result;
   };
   return {solve,mod,dispose:()=>pointers.forEach(p=>mod._free(p))};

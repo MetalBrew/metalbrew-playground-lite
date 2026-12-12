@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 import { HalfFloatType, Matrix4, PerspectiveCamera, Quaternion, UnsignedByteType, Vector3, WebGLRenderTarget } from 'three';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createAmbientOcclusion } from './ambient-occlusion.js';
@@ -26,7 +27,7 @@ export function createWristCameraView({ renderer, scene, invalidate }, reportErr
   function capture(visual, view, revision) {
     const { mount, canvas } = view;
     const body = visual.bodies[mount.body];
-    if (!body) throw new Error('找不到腕部相机的安装体');
+    if (!body) throw new Error(msg.wrist.mount);
     const { position, quaternion, fov } = mount;
     localPosition.fromArray(position);
     localRotation.set(quaternion[1], quaternion[2], quaternion[3], quaternion[0]);
@@ -107,7 +108,7 @@ export function createWristCameraView({ renderer, scene, invalidate }, reportErr
         if (disposed) return;
         const failure = results.find(({ status }) => status === 'rejected');
         failed = Boolean(failure);
-        if (failure) reportError(`腕部相机画面读取失败：${failure.reason.message}`);
+        if (failure) reportError(msg.wrist.capture(failure.reason.message));
         if (refresh || (correction !== to && !failed)) invalidate();
       });
     },

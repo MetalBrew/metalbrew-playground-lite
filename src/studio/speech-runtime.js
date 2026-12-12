@@ -1,3 +1,4 @@
+import { locale, msg } from '../language.js';
 export function createSpeechRuntime(resource = () => {}) {
   let worker, ready, id = 0;
   const pending = new Map();
@@ -15,7 +16,7 @@ export function createSpeechRuntime(resource = () => {}) {
   }
   function preload() {
     if (!ready) {
-      worker = new Worker(new URL('./speech-worker.js', import.meta.url), { type: 'module' });
+      worker = new Worker(new URL('./speech-worker.js', import.meta.url), { type: 'module', name: locale });
       worker.onmessage = ({ data }) => {
         if (data.type === 'download') { resource(data); return; }
         const item = pending.get(data.id);
@@ -23,7 +24,7 @@ export function createSpeechRuntime(resource = () => {}) {
         pending.delete(data.id);
         if (data.error) item.reject(new Error(data.error)); else item.resolve(data.result);
       };
-      worker.onerror = (event) => close(new Error(event.message || 'Parlando Worker 启动失败'));
+      worker.onerror = (event) => close(new Error(event.message || msg.speech.workerFailed));
       ready = send().catch((error) => { close(error); throw error; });
     }
     return ready;
@@ -42,6 +43,6 @@ export function createSpeechRuntime(resource = () => {}) {
       try { return await Promise.race([task, stopped]); }
       finally { signal.removeEventListener('abort', abort); }
     },
-    dispose() { close(new DOMException('场景已切换', 'AbortError')); },
+    dispose() { close(new DOMException(msg.loading.changed, 'AbortError')); },
   };
 }

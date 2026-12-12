@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import { playbackControls, playbackTime, updatePlaybackButton } from '../playback-controls.js';
 import { createSampler } from '../trajectory.js';
 import { escape, pageHeading } from '../studio/panels.js';
@@ -5,9 +6,9 @@ import { escape, pageHeading } from '../studio/panels.js';
 const sampleInterval = 1 / 30;
 const frameLimit = 5401;
 const demoRoot = `${import.meta.env.BASE_URL}scenes/D02_roboapi/recordings/`;
-const label = '任务回放';
+const label = msg.replay.title;
 
-export const roboRunStatus = { success: '执行完成', stopped: '已停止执行', interrupted: '仿真已中断', error: '执行失败', limit: '已达执行上限' };
+export const roboRunStatus = { success: msg.replay.complete, stopped: msg.replay.stopped, interrupted: msg.replay.interrupted, error: msg.replay.failed, limit: msg.replay.limit };
 
 export function createRoboRecording() {
   const frames = [], calls = [];
@@ -27,7 +28,7 @@ export function createRoboRecording() {
 
 export async function loadRoboDemo(demo, signal) {
   const response = await fetch(`${demoRoot}${demo.file}`, { signal });
-  if (!response.ok) throw new Error('无法加载 Demo 回放。');
+  if (!response.ok) throw new Error(msg.replay.loadFailed);
   const decoded = response.headers.get('Content-Encoding')?.split(',').some((value) => value.trim() === 'gzip');
   const source = decoded ? response : new Response(response.body.pipeThrough(new DecompressionStream('gzip')));
   return { ...demo, ...await source.json() };
@@ -47,15 +48,15 @@ export function createRoboReplay(page, { onBack, canvas, render, poseCount, join
   let active;
   function open(record) {
     const { frames, calls, duration } = record;
-    if (!frames.length || frames[0].poses.length !== poseCount || frames[0].qpos.length !== jointCount) throw new Error('回放没有当前场景的状态记录。');
+    if (!frames.length || frames[0].poses.length !== poseCount || frames[0].qpos.length !== jointCount) throw new Error(msg.replay.missing);
     const sampler = createSampler(record);
     active?.dispose();
     const original = record.english && record.original !== record.english ? `<small>${escape(record.original)}</small>` : '';
     const seconds = Math.max(.01, Math.ceil(duration) / 1000);
-    page.innerHTML = pageHeading('执行回放', '返回执行新任务') + `<div class="studio-body robo-execution-body">
-      <div class="robo-camera-frame robo-replay-frame"><span class="robo-camera-indicator" aria-hidden="true">已拍照 · 推理中</span></div>
+    page.innerHTML = pageHeading(msg.replay.replay, msg.roboapi.back) + `<div class="studio-body robo-execution-body">
+      <div class="robo-camera-frame robo-replay-frame"><span class="robo-camera-indicator" aria-hidden="true">${msg.roboapi.captured}</span></div>
       <section class="robo-execution-card robo-replay-card"><div class="robo-command"><p${record.english ? ' lang="en"' : ''}>${escape(record.english || record.text)}</p>${original}</div>
-      ${playbackControls(seconds, label, { playing: true })}<div class="robo-replay-calls"><span>调用 <b>0</b>/${calls.length} 次</span><span data-call-state></span></div></section></div>`;
+      ${playbackControls(seconds, label, { playing: true })}<div class="robo-replay-calls"><span>${msg.replay.calls} <b>0</b>${msg.replay.callsSuffix(calls.length)}</span><span data-call-state></span></div></section></div>`;
     page.querySelector('[data-studio="back"]').addEventListener('click', onBack);
     const camera = page.querySelector('.robo-camera-frame');
     camera.prepend(canvas);
@@ -69,7 +70,7 @@ export function createRoboReplay(page, { onBack, canvas, render, poseCount, join
       const index = sampleAt(calls, time), pending = index >= 0 && calls[index].end > time;
       camera.classList.toggle('is-capturing', pending);
       if (step.textContent !== String(index + 1)) step.textContent = index + 1;
-      const phase = time >= duration ? '回放结束' : pending ? '模型推理中' : index < 0 ? '等待首次调用' : calls[index].actions ? '已返回动作' : '未返回动作';
+      const phase = time >= duration ? msg.replay.finished : pending ? msg.replay.inference : index < 0 ? msg.replay.waiting : calls[index].actions ? msg.replay.received : msg.replay.noAction;
       if (state.textContent !== phase) state.textContent = phase;
       seek.value = time >= duration ? seconds : time / 1000; clock.textContent = playbackTime(time / 1000);
       updatePlaybackButton(toggle, label, playing, time >= duration);

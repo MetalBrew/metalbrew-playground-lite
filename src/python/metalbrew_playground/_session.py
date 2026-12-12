@@ -1,4 +1,5 @@
 from _metalbrew_playground import bridge
+from metalbrew_sdk._messages import messages
 
 
 class Session:
@@ -8,5 +9,5 @@ class Session:
     @property
     def transport(self):
         if self._generation != bridge.generation:
-            raise RuntimeError("场景对象所属的会话已结束")
+            raise RuntimeError(messages["scene"])
         return bridge

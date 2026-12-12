@@ -5,7 +5,7 @@ import { createHarness } from '../../src/studio/harness.js';
 import { commitMotion, studioState as state } from '../../src/studio/store.js';
 import { sceneEntry, loadScene } from '../../src/scenes/index.js';
 
-export async function evaluate(config, notify = () => {}, prepare = false) {
+export async function evaluate(config, notify = () => {}, prepare = false, variantsOnly = false) {
   const entry = sceneEntry('D01_motion_generation'), page = await loadScene(entry.id);
   let loads = 0;
   let snapshot, playbackTime = 0;
@@ -17,21 +17,57 @@ export async function evaluate(config, notify = () => {}, prepare = false) {
   const speech = createSpeechRuntime(), exampleSpeech = createExampleSpeechLoader(entry.id, () => {});
   const results = [], sessions = [], dialogueFiles = {};
   const pack = (action) => ({ id: action.id, metadata: action.metadata, source: action.source, npz: Array.from(action.npz), audio: action.audio });
+  function output() {
+    return { passed: true, results, sessions, dialogueFiles, actions: state.actions.map((a) => ({ metadata: a.metadata, source: a.source, npzBase64: a.npz.toBase64(), report: a.report })) };
+  }
   function check(name, passed, detail = null) {
     results.push({ name, passed, detail }); notify({ name, passed });
     if (!passed) throw new Error(`${name}: ${JSON.stringify(detail)}`);
   }
   try {
-    const { robot } = await runtime.ready;
+    const { robot, examples } = await runtime.ready;
     const compile = (source, mode) => runtime.call('compile', { source, mode });
     state.actions = []; state.drafts.clear();
+    const harnessOptions = { robot, skills: page.skills, robotGuide: page.robotGuide, examples: page.examples, actions: () => state.actions, compile };
+    const dialogues = new Map();
     for (const example of page.examples) {
-      const result = await compile(example.source, example.mode);
-      check(`demo:${example.id}`, result.report.passed, result.report.errors);
-      const dialogue = prepare && example.speech ? await speech.synthesize(example.speech) : await exampleSpeech.load(example, speech.synthesize);
-      if (prepare && dialogue) dialogueFiles[example.id] = { meta: dialogue.meta, audio: dialogue.audio.toBase64() };
+      if (example.variantOf) {
+        const variantHarness = createHarness({
+          ...harnessOptions,
+          deliver: (input) => commitMotion({ ...input, speech: dialogues.get(example.variantOf) }),
+        });
+        const { delivered } = await variantHarness.run({
+          mode: example.mode, signal: new AbortController().signal, event: notify,
+          async author(execute) {
+            const name = example.name;
+            if (example.mode === 'direct') {
+              const result = await execute('deliver_direct_motion', { name, ...JSON.parse(example.source) });
+              if (!result.id) throw new Error(JSON.stringify(result.errors));
+              return;
+            }
+            const path = '/work/motion.py';
+            await execute('write_file', { path, content: example.source });
+            const result = await execute('run_python', { path });
+            if (!result.passed) throw new Error(JSON.stringify(result.errors));
+            await execute('deliver_motion', { path, name });
+          },
+        });
+        const action = state.actions[0];
+        check(`demo:${example.id}`, delivered && action.source === example.source && action.report.passed, action.report.errors);
+        action.readonly = true;
+        continue;
+      }
+      const result = variantsOnly
+        ? examples?.find((entry) => entry.id === example.id && entry.source === example.source && entry.mode === example.mode)?.result
+        : await compile(example.source, example.mode);
+      if (!result) throw new Error(`Run a full --prepare for ${example.id}`);
+      if (!variantsOnly) check(`demo:${example.id}`, result.report.passed, result.report.errors);
+      const dialogue = prepare && !variantsOnly && example.speech ? await speech.synthesize(example.speech) : await exampleSpeech.load(example, speech.synthesize);
+      if (dialogue) dialogues.set(example.id, dialogue);
+      if (prepare && !variantsOnly && dialogue) dialogueFiles[example.id] = { meta: dialogue.meta, audio: dialogue.audio.toBase64() };
       const action = commitMotion({ name: example.name, source: example.source, result, speech: dialogue }); action.readonly = true;
     }
+    if (variantsOnly) return output();
     const invalid = [
       ['syntax', 'def generate(:', 'python_syntax'],
       ['interface', 'x = 1', 'interface'],
@@ -87,7 +123,7 @@ export async function evaluate(config, notify = () => {}, prepare = false) {
     check('cancel:worker-recovered', loads > beforeLoads);
     check('cancel:compile-after-recovery', (await compile(original.source)).report.passed);
     if (config) {
-      const harness = createHarness({ robot, skills: page.skills, robotGuide: page.robotGuide, examples: page.examples, actions: () => state.actions, measure: (poses) => runtime.call('measure_pose', poses), compile, synthesize: speech.synthesize, deliver: commitMotion });
+      const harness = createHarness({ ...harnessOptions, measure: (poses) => runtime.call('measure_pose', poses), synthesize: speech.synthesize, deliver: commitMotion });
       const session = { messages: [], events: [] }; sessions.push(session);
       const prompts = [
         '生成一个 8 秒的自然迎宾动作：右手向前抬起，挥手两次，并轻轻点一次头，最后自然收回。命名「迎宾招手」。',
@@ -129,7 +165,7 @@ export async function evaluate(config, notify = () => {}, prepare = false) {
         } finally { clearTimeout(timer); }
       }
     }
-    return { passed: true, results, sessions, dialogueFiles, actions: state.actions.map((a) => ({ metadata: a.metadata, source: a.source, npz: Array.from(a.npz), report: a.report })) };
+    return output();
   } catch (error) { return { passed: false, error: config?.apiKey ? error.message.replaceAll(config.apiKey, '[key]') : error.message, results, sessions }; }
   finally { speech.dispose(); exampleSpeech.dispose(); runtime.dispose(); }
 }

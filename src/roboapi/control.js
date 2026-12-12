@@ -1,8 +1,9 @@
+import { msg } from '../language.js';
 import { receipt } from './api.js';
 
 export const maxRoboTurns = 25;
 export const roboTaskTimeout = 180_000;
-export const instructionLanguageError = '请仅使用英文设置任务目标。';
+export const instructionLanguageError = msg.roboapi.englishRequired;
 export const hasEnglishText = (value) => /(?=\p{Script=Latin})\p{L}/u.test(value) && !/(?!\p{Script=Latin})\p{L}/u.test(value);
 
 export async function runRoboTask({ api, model, instruction, observe, play, stop, armJudge, signal, onEvent = () => {}, maxTurns = maxRoboTurns }) {

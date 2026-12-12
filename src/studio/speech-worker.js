@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import { Tensor } from 'onnxruntime-web/wasm';
 import { Downloads } from '../runtime.js';
 import { loadPython } from '../python/runtime.js';
@@ -20,7 +21,7 @@ async function load() {
   ]);
   const config = downloads.json(`${base}config.json`);
   py.unpackArchive(archive, 'zip', { extractDir: '/home/pyodide' });
-  if (config.sample_rate !== sampleRate || !config.outputs.every((name) => session.outputNames.includes(name))) throw new Error('Parlando 模型配置与权重不匹配');
+  if (config.sample_rate !== sampleRate || !config.outputs.every((name) => session.outputNames.includes(name))) throw new Error(msg.speech.mismatch);
   await py.runPythonAsync(frontendSource + '\ndizione.get()\nNone');
   downloads.release(speechResources);
   return { py, session, config };
@@ -59,7 +60,7 @@ async function renderLine(py, session, config, line) {
     const result = await session.run(tensors);
     const durations = Array.from(result.durations.data, Number);
     const samples = result.audio.data;
-    if (!samples.length || durations.length !== n || durations.some((d) => d < 0) || durations.reduce((a, b) => a + b, 0) * hop !== samples.length) throw new Error('Parlando 返回了无效的音频时间轴');
+    if (!samples.length || durations.length !== n || durations.some((d) => d < 0) || durations.reduce((a, b) => a + b, 0) * hop !== samples.length) throw new Error(msg.speech.invalidTimeline);
     const { quiet, gain, limit: [knee, ceiling] } = python(py, 'postprocess', part.symbols, durations, config, line.style);
     for (const [start, end, fade] of quiet) {
       for (let i = start - fade; i < start; i++) samples[i] *= (start - i) / fade;
@@ -68,7 +69,7 @@ async function renderLine(py, session, config, line) {
     }
     for (let i = 0; i < samples.length; i++) {
       const value = samples[i] * gain, amplitude = Math.abs(value);
-      if (!Number.isFinite(value)) throw new Error('Parlando 返回了无效的音频采样');
+      if (!Number.isFinite(value)) throw new Error(msg.speech.samples);
       samples[i] = amplitude <= knee ? value : Math.sign(value) * (knee + (ceiling - knee) * Math.tanh((amplitude - knee) / (ceiling - knee)));
     }
     const aligned = python(py, 'align', part.words, part.symbols, durations, hop);
@@ -78,7 +79,7 @@ async function renderLine(py, session, config, line) {
       words.push({ ...shift(item), syllables: item.syllables.map(shift), text: parts.map(({ text }) => text).join(''), parts });
     }
     waves.push({ offset, samples }); offset += samples.length;
-    if (offset > config.sample_rate * 120) throw new Error('台词总时间不能超过 120 秒');
+    if (offset > config.sample_rate * 120) throw new Error(msg.speech.tooLong);
   }
   return { line: { ...line, endSample: offset, words }, waves };
 }
@@ -88,7 +89,7 @@ async function synthesize(input) {
   const { py, session, config } = await engine;
   const lines = [], segments = [];
   for (const spec of specs) {
-    if (spec.startSample < (lines.at(-1)?.endSample ?? 0)) throw new Error(`第 ${lines.length + 1} 句与上一句重叠。上句音频在 ${(lines.at(-1).endSample / config.sample_rate).toFixed(4)} 秒结束`);
+    if (spec.startSample < (lines.at(-1)?.endSample ?? 0)) throw new Error(msg.speech.overlap(lines.length + 1, (lines.at(-1).endSample / config.sample_rate).toFixed(4)));
     const rendered = await renderLine(py, session, config, spec);
     lines.push(rendered.line); segments.push(...rendered.waves);
   }

@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import { WebGLRenderTarget, PerspectiveCamera, Matrix4, MeshDepthMaterial, RGBADepthPacking, NoBlending, NoToneMapping, Color, DepthTexture, HalfFloatType } from 'three';
 import { emissionLayer, overlayLayer } from '../render-state.js';
 import { createSensor } from './head-camera.js';
@@ -43,7 +44,7 @@ export function createCameraCapture(stage) {
   }
 
   function run(render) {
-    if (pending) throw new Error('虚拟相机正在读取'); pending = true;
+    if (pending) throw new Error(msg.notebook.cameraBusy); pending = true;
     const { renderer, scene } = stage;
     const override = scene.overrideMaterial, background = scene.background, toneMapping = renderer.toneMapping, previousTarget = renderer.getRenderTarget();
     const clearColor = renderer.getClearColor(new Color()), clearAlpha = renderer.getClearAlpha();
@@ -101,7 +102,7 @@ export function createCameraCapture(stage) {
       context.putImageData(eye, i * w, 0);
     }
     if (profile && samples) sensor.meter(luminance / (255 * samples));
-    const image = await new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('无法编码虚拟相机 JPEG')), 'image/jpeg', .91));
+    const image = await new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error(msg.notebook.encodingFailed)), 'image/jpeg', .91));
     return new Uint8Array(await image.arrayBuffer());
   };
   capture.dispose = () => { target.dispose(); depthMaterial.dispose(); opticalTarget?.depthTexture.dispose(); opticalTarget?.dispose(); sensorTarget?.dispose(); sensor?.dispose(); };

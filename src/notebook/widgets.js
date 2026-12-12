@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import * as base from '@jupyter-widgets/base';
 import * as controls from '@jupyter-widgets/controls';
 import { ManagerBase } from '@jupyter-widgets/base-manager';
@@ -84,7 +85,7 @@ class NotebookWidgets extends ManagerBase {
   }
   async loadClass(name, module) {
     const constructor = modules[module]?.[name];
-    if (typeof constructor !== 'function') throw new Error(`不支持的 Notebook 控件 ${module}/${name}`);
+    if (typeof constructor !== 'function') throw new Error(msg.notebook.unsupportedWidget(module, name));
     return constructor;
   }
   _get_comm_info() {
@@ -156,7 +157,7 @@ class NotebookWidgets extends ManagerBase {
       if (!this.views.has(node)) view.remove();
       else { entry.view = view; Widget.attach(view.luminoWidget, node); }
     })().catch(() => {
-      if (this.views.has(node)) { node.replaceChildren(renderBundle(fallback)); node.title = '无法显示控件'; }
+      if (this.views.has(node)) { node.replaceChildren(renderBundle(fallback)); node.title = msg.notebook.widgetFailed; }
     });
     return node;
   }

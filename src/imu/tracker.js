@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import { BasicVQF } from './basic-vqf.js';
 import { add, sub, scale, mean, norm, rotate, median, clamp } from './math.js';
 
@@ -25,12 +26,12 @@ function step(state, acceleration, dt, weight) {
 
 export class InertialTracker {
   constructor(frames) {
-    if (frames.length < 20) throw new Error('校准数据不足，请保持静止后重试');
+    if (frames.length < 20) throw new Error(msg.imu.tooFewSamples);
     const gravity = mean(frames.map((r) => r.ag));
     const noise = Math.sqrt(frames.reduce((sum, r) => sum + norm(sub(r.ag, gravity)) ** 2, 0) / frames.length);
     this.gravity = norm(gravity);
     this.gyroBias = median(frames.map((r) => norm(r.gyro))) < 0.5 ? [0, 1, 2].map((i) => median(frames.map((r) => r.gyro[i]))) : [0, 0, 0];
-    if (noise > 0.6 || norm(this.gyroBias) > 8 || this.gravity < 7 || this.gravity > 12 || gravity[2] / this.gravity < Math.cos(Math.PI / 12)) throw new Error('请将手机屏幕朝上平放，静止 3 秒后重试');
+    if (noise > 0.6 || norm(this.gyroBias) > 8 || this.gravity < 7 || this.gravity > 12 || gravity[2] / this.gravity < Math.cos(Math.PI / 12)) throw new Error(msg.imu.flat);
     const dt = clamp(median(frames.slice(1).map((r, i) => (r.t - frames[i].t) / 1000)), 0.004, 0.05);
     this.vqf = new BasicVQF(dt, 3);
     for (let i = 0; i < frames.length; i++) this.q = this.vqf.update(scale(sub(frames[i].gyro, this.gyroBias), Math.PI / 180), frames[i].ag, i ? (frames[i].t - frames[i - 1].t) / 1000 : dt);
@@ -59,7 +60,7 @@ export class InertialTracker {
   sample(frame) {
     const dt = (frame.t - this.time) / 1000;
     if (dt <= 0) return;
-    if (dt > 0.12) throw new Error('运动数据中断，请重新校准');
+    if (dt > 0.12) throw new Error(msg.imu.interrupted);
     this.time = frame.t;
     this.q = this.vqf.update(scale(sub(frame.gyro, this.gyroBias), Math.PI / 180), frame.ag, dt);
     const acceleration = sub(rotate(this.q, frame.ag), [0, 0, this.gravity]);

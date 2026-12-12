@@ -1,23 +1,26 @@
 [
   {
     "id": "demo-pink-toy-lift",
-    "text": "抓起粉色橡胶玩具并将它举离桌面。",
-    "original": "抓起粉色橡胶玩具并将它举离桌面。",
-    "english": "Pick up the pink rubber toy and hold it above the table.",
+    "labels": {
+      "zh": "抓起粉色橡胶玩具并将它举离桌面。",
+      "en": "Pick up the pink rubber toy and hold it above the table."
+    },
     "file": "pink-toy-lift-f5c7b0b9d356.json.gz"
   },
   {
     "id": "demo-red-cube-area1",
-    "text": "把红色方块放进绿色区域 1。",
-    "original": "把红色方块放进绿色区域 1。",
-    "english": "Pick up the red cube and place it inside the green rectangle labeled Area 1. Release it there.",
+    "labels": {
+      "zh": "把红色方块放进绿色区域 1。",
+      "en": "Pick up the red cube and place it inside the green rectangle labeled Area 1. Release it there."
+    },
     "file": "red-cube-area1-4e6f3b40bfb5.json.gz"
   },
   {
     "id": "demo-green-cube-basket",
-    "text": "把绿色方块放进蓝绿色篮筐。",
-    "original": "把绿色方块放进蓝绿色篮筐。",
-    "english": "Pick up the green cube and place it inside the teal basket. Release it there.",
+    "labels": {
+      "zh": "把绿色方块放进蓝绿色篮筐。",
+      "en": "Pick up the green cube and place it inside the teal basket. Release it there."
+    },
     "file": "green-cube-basket-607b1a318f92.json.gz"
   }
 ]

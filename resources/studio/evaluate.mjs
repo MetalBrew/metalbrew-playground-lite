@@ -11,7 +11,8 @@ const output = join(root, 'tmp/studio/evaluation');
 mkdirSync(output, { recursive: true });
 const args = process.argv.slice(2), configPath = args.find((arg) => !arg.startsWith('--'));
 const config = configPath ? JSON.parse(readFileSync(resolve(configPath), 'utf8')) : null;
-const prepare = args.includes('--prepare');
+const variantsOnly = args.includes('--prepare-variants');
+const prepare = variantsOnly || args.includes('--prepare');
 const cache = join(homedir(), '.cache/ms-playwright');
 const executable = process.env.BROWSER_BIN || readdirSync(cache).filter((name) => name.startsWith('chromium-')).sort().reverse().flatMap((name) => ['chrome-linux64/chrome', 'chrome-linux/chrome'].map((path) => join(cache, name, path))).find(existsSync);
 if (!executable) throw new Error('请用 BROWSER_BIN 指定 Chromium');
@@ -47,7 +48,7 @@ try {
     if (value.result.value === 'complete') break;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  const start = await call('Runtime.evaluate', { expression: `(async()=>{const {evaluate}=await import('/resources/studio/evaluate.js');window.studioEvaluation={events:[],done:false};evaluate(${JSON.stringify(config)},event=>window.studioEvaluation.events.push(event),${prepare}).then(result=>{window.studioEvaluation.result=result;window.studioEvaluation.done=true;});return true;})()`, awaitPromise: true, returnByValue: true });
+  const start = await call('Runtime.evaluate', { expression: `(async()=>{const {evaluate}=await import('/resources/studio/evaluate.js');window.studioEvaluation={events:[],done:false};evaluate(${JSON.stringify(config)},event=>window.studioEvaluation.events.push(event),${prepare},${variantsOnly}).then(result=>{window.studioEvaluation.result=result;window.studioEvaluation.done=true;});return true;})()`, awaitPromise: true, returnByValue: true });
   if (start.exceptionDetails) throw new Error('无法启动浏览器评估');
   let count = 0, finished = false;
   for (let i = 0; i < 1000; i++) {
@@ -67,7 +68,7 @@ try {
       }));
       const examples = page.result.value.map(({ id, source, mode }) => {
         const action = result.actions.find((action) => action.source === source);
-        return { id, source, mode, result: { report: action.report, npz: action.npz } };
+        return { id, source, mode, result: { report: action.report, npzBase64: action.npzBase64 } };
       });
       const { value: interfaceVersion } = (await call('Runtime.evaluate', { expression: "(async()=> (await import('/src/studio/speech-data.js')).packageVersion)()", awaitPromise: true, returnByValue: true })).result;
       const folder = join(root, 'public/scenes/D01_motion_generation');
@@ -81,7 +82,7 @@ try {
     }
     for (const [i, action] of (result.actions || []).entries()) {
       writeFileSync(join(output, `motion-${i + 1}.${action.metadata.mode === 'direct' ? 'json' : 'py'}`), action.source);
-      writeFileSync(join(output, `motion-${i + 1}.npz`), Buffer.from(action.npz)); delete action.npz;
+      writeFileSync(join(output, `motion-${i + 1}.npz`), Buffer.from(action.npzBase64, 'base64')); delete action.npzBase64;
     }
     delete result.dialogueFiles;
     const json = JSON.stringify(result, null, 2);

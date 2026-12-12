@@ -1,3 +1,4 @@
+import { locale, msg } from '../language.js';
 import { completion } from '../studio/api.js';
 import { hasEnglishText } from './control.js';
 import { projectedHalfSize, sceneRegions } from './geometry.js';
@@ -37,6 +38,7 @@ export async function prepareInstruction(config, { text, translate, judge, scene
     'Process one tabletop robot instruction. Output ONLY a JSON object with keys english, condition and unsupportedReason.',
     translate ? 'For english, translate the task to clear English. Preserve object descriptions, destinations and ordering. Do not add objectives.' : 'Set english to null.',
     judge ? [
+      `Write unsupportedReason in ${locale === 'en' ? 'English' : 'Simplified Chinese'}.`,
       'Use the scene data to resolve entities and choose a completion condition. Preserve only requirements implied by the instruction. If a requirement cannot be resolved or represented, return condition:null and a short unsupportedReason. Otherwise set unsupportedReason to null.',
       'The only leaf is {"at":[entityId,constraints]}. Specify one or more of the constraints below. Use exact IDs. A range is inclusive [min,max]. Use null at one end for an open range. The runtime uses your numbers unchanged. Choose tolerances from the instruction and actual scene scale.',
       'Position uses both "origin" (an anchor) and "offset" (one or more XYZ ranges such as {"z":[0.04,null]} in meters). Anchors are a world point [x,y,z], "world" (world origin), "$entityId" (live body frame), {"initial":"entityId"} (initial body frame), or a region ID. The default "frame":"world" uses world axes through the anchor. "frame":"local" follows the anchor axes.',
@@ -51,20 +53,20 @@ export async function prepareInstruction(config, { text, translate, judge, scene
     ].join('\n') : 'Set condition and unsupportedReason to null.',
   ];
   const message = await completion(config, [{ role: 'system', content: directions.join('\n') }, { role: 'user', content: JSON.stringify({ instruction: text, ...(judge ? { scene: describeScene(scene, initial) } : {}) }) }], undefined, signal);
-  if (typeof message.content !== 'string' || message.content.length > 8192) throw new Error('LLM 未返回有效的任务准备结果');
+  if (typeof message.content !== 'string' || message.content.length > 8192) throw new Error(msg.roboapi.invalidTask);
   let data;
   try { data = JSON.parse(message.content.trim().replace(/^```(?:json)?\s*\n([\s\S]*?)\n```$/i, '$1')); }
-  catch { throw new Error('LLM 未返回有效的 JSON'); }
+  catch { throw new Error(msg.roboapi.invalidJson); }
   const translation = typeof data?.english === 'string' ? data.english.trim() : '';
   const english = translate && translation.length <= 4096 && hasEnglishText(translation) ? translation : text;
-  if (english.length > 4096 || !hasEnglishText(english)) throw new Error('LLM 未提供有效的英文指令，未调用 RoboAPI');
+  if (english.length > 4096 || !hasEnglishText(english)) throw new Error(msg.roboapi.invalidInstruction);
   let condition, warning;
   if (judge && data?.condition != null) {
     try { condition = compileCondition(data.condition, scene, initial); }
     catch (error) { warning = error.message; }
   } else if (judge) {
     const reason = data?.condition === null && typeof data.unsupportedReason === 'string' ? data.unsupportedReason.trim().slice(0, 400) : '';
-    warning = reason || 'LLM 未生成可验证的完成判定条件。';
+    warning = reason || msg.roboapi.noRule;
   }
   return { english, condition, warning };
 }

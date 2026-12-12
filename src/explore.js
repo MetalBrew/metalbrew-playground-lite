@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 import Compass from '@icon-park/svg/es/icons/CompassOne';
 import Cube from '@icon-park/svg/es/icons/Cube';
 import Left from '@icon-park/svg/es/icons/Left';
@@ -19,12 +20,12 @@ const pauseIcon = Pause({ size: 30, strokeWidth: 7, strokeLinecap: 'butt', fill:
 function featuredCard(entry, index, sceneURL) {
   const { id, title, summary } = entry;
   const poster = sceneAsset(id, 'highlight.webp') || sceneAsset(galleryModel(entry), 'gallery.webp');
-  return `<article class="highlight-slide" aria-roledescription="幻灯片" aria-label="${index + 1} / ${highlightedScenes.length} · ${title}">
+  return `<article class="highlight-slide" aria-roledescription="${msg.explore.slide}" aria-label="${index + 1} / ${highlightedScenes.length} · ${title}">
     <a class="highlight-link" href="${sceneURL(id)}" data-open-scene="${id}">
       <span class="highlight-media preview-placeholder" aria-hidden="true" style="--preview-placeholder:${placeholderURL(poster)}">${poster ? `<img src="${poster.url}" alt="" loading="${index < 2 ? 'eager' : 'lazy'}" decoding="async"${index === 0 ? ' fetchpriority="high"' : ''}>` : ''}</span>
       <span class="highlight-copy"><strong>${title}</strong><span>${summary}</span></span>
     </a>
-    <button class="highlight-play" type="button" data-play aria-label="播放短片" inert${sceneAsset(id, 'highlight.webm') ? '' : ' hidden'}><span class="highlight-play-icon" aria-hidden="true">${playIcon}</span><span class="highlight-pause-icon" aria-hidden="true">${pauseIcon}</span></button>
+    <button class="highlight-play" type="button" data-play aria-label="${msg.explore.playClip}" inert${sceneAsset(id, 'highlight.webm') ? '' : ' hidden'}><span class="highlight-play-icon" aria-hidden="true">${playIcon}</span><span class="highlight-pause-icon" aria-hidden="true">${pauseIcon}</span></button>
   </article>`;
 }
 
@@ -39,15 +40,15 @@ export function createExplore(sceneURL) {
   const root = document.createElement('main');
   root.id = 'explore-page';
   root.innerHTML = `<section class="explore-intro explore-content" aria-labelledby="explore-title">
-    <p class="explore-label">${exploreIcon()}探索</p>
-    <h1 id="explore-title" tabindex="-1">仿真造梦场。</h1>
-    <p>MetalBrew Playground Lite 包含一系列我们精心准备的例程。从 SDK 编程到具体的应用场景，全部在浏览器中运行，即刻开玩，无需真机。部分场景由 MuJoCo WASM 仿真和真实的机器人 URDF 驱动。</p>
+    <p class="explore-label">${msg.explore.title(exploreIcon())}</p>
+    <h1 id="explore-title" tabindex="-1">${msg.explore.tagline}</h1>
+    <p>${msg.explore.description}</p>
   </section>
-  <section class="explore-highlights" aria-label="招牌例程" aria-roledescription="轮播">
+  <section class="explore-highlights" aria-label="${msg.explore.featured}" aria-roledescription="${msg.explore.carousel}">
     <div class="highlight-track" id="highlight-track">${highlightedScenes.map((item, i) => featuredCard(item, i, sceneURL)).join('')}</div>
     <div class="highlight-nav explore-content">
-      <div class="highlight-dots" aria-label="选择招牌例程">${highlightedScenes.map(({ title }, i) => `<button type="button" data-highlight-to="${i}" aria-controls="highlight-track" aria-label="${title}"></button>`).join('')}</div>
-      <div class="highlight-arrows"><button type="button" data-highlight-step="-1" aria-label="上一个招牌例程">${exploreIcon(Left, 19)}</button><button type="button" data-highlight-step="1" aria-label="下一个招牌例程">${exploreIcon(Right, 19)}</button></div>
+      <div class="highlight-dots" aria-label="${msg.explore.select}">${highlightedScenes.map(({ title }, i) => `<button type="button" data-highlight-to="${i}" aria-controls="highlight-track" aria-label="${title}"></button>`).join('')}</div>
+      <div class="highlight-arrows"><button type="button" data-highlight-step="-1" aria-label="${msg.explore.previous}">${exploreIcon(Left, 19)}</button><button type="button" data-highlight-step="1" aria-label="${msg.explore.next}">${exploreIcon(Right, 19)}</button></div>
     </div>
   </section>
   <div class="explore-collection explore-content">${catalog.map((group) => `<section class="explore-group" aria-labelledby="explore-group-${group.letter}">
@@ -132,7 +133,7 @@ export function createExplore(sceneURL) {
     let frame;
     function setPlaying(playing) {
       button.toggleAttribute('data-playing', playing);
-      button.setAttribute('aria-label', playing ? '暂停短片' : '播放短片');
+      button.setAttribute('aria-label', playing ? msg.explore.pauseClip : msg.explore.playClip);
     }
     function progress() {
       if (video.duration > 0) button.style.setProperty('--video-progress', `${video.currentTime / video.duration}turn`);

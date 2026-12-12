@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import Caution from '@icon-park/svg/es/icons/Caution';
 import { icon } from '../runtime.js';
 import { gestureGlyph } from './graphics.js';
@@ -6,11 +7,11 @@ export const cameraFeedback = `<div class="gesture-status">
   <div data-camera-error role="status" hidden></div>
   <div data-camera-fov hidden>
     <div class="gesture-fov-message" role="status">
-      <span data-fov-sampling>${icon('loading', 26)}校准视场角</span>
-      <span data-fov-done>${icon('check', 29)}<span>相机视场角 <b></b></span></span>
-      <span data-fov-failed>${gestureGlyph(Caution, 27, 3.5)}未能校准视场角</span>
+      <span data-fov-sampling>${msg.camera.calibrate(icon('loading', 26))}</span>
+      <span data-fov-done>${icon('check', 29)}<span>${msg.camera.fieldOfView} <b></b></span></span>
+      <span data-fov-failed>${msg.camera.failed(gestureGlyph(Caution, 27, 3.5))}</span>
     </div>
-    <button type="button" data-gesture-calibrate aria-label="重新校准视场角" title="重新校准视场角">${icon('refresh', 22)}</button>
+    <button type="button" data-gesture-calibrate aria-label="${msg.camera.recalibrate}" title="${msg.camera.recalibrate}">${icon('refresh', 22)}</button>
   </div>
 </div>`;
 

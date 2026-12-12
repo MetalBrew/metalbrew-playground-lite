@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import './style.css';
 import Connect from '@icon-park/svg/es/icons/Connect';
 import ArrowRight from '@icon-park/svg/es/icons/ArrowRight';
@@ -6,38 +7,44 @@ import { icon } from '../runtime.js';
 import { sessionEndButton } from '../teleop-controls.js';
 import { openRobot } from './connection.js';
 
-export function createRobotPanel({ interaction, change, state, control, motion = false, beforeDisconnect }) {
+export function createRobotPanel({ interaction, change, state, control, motion = false, beforeDisconnect, prepare, switchMode }) {
   const panel = document.createElement('section');
   panel.className = 'sim2real-panel panel glass';
-  panel.setAttribute('aria-label', '连接真机');
-  panel.innerHTML = `<button type="button" class="sim2real-entry" aria-label="连接真机" aria-expanded="false" aria-controls="sim2real-options"></button>
+  panel.setAttribute('aria-label', msg.robot.connectRobot);
+  panel.innerHTML = `<button type="button" class="sim2real-entry" aria-label="${msg.robot.connectRobot}" aria-expanded="false" aria-controls="sim2real-options"></button>
     <div class="sim2real-header">
       <span class="sim2real-symbol icon" aria-hidden="true">${glyph(Connect, 30)}</span>
-      <div class="sim2real-heading"><div class="sim2real-title"><strong>连接真机</strong><span class="sim2real-ethernet" hidden>以太网</span></div>${motion ? '<div class="sim2real-subtitle"><div>向网关发送网页关节姿态。</div></div>' : '<div class="sim2real-subtitle"><div>这个例程支持 Sim2Real。</div></div>'}</div>
+      <div class="sim2real-heading"><div class="sim2real-title"><strong>${msg.robot.connectRobot}</strong><span class="sim2real-ethernet" hidden>${msg.robot.ethernet}</span></div>${motion ? `<div class="sim2real-subtitle"><div>${msg.robot.gateway}</div></div>` : `<div class="sim2real-subtitle"><div>${msg.robot.sim2real}</div></div>`}</div>
       <span class="sim2real-arrow icon" aria-hidden="true">${glyph(ArrowRight, 23)}</span>
-      <button type="button" class="sim2real-close panel-close" aria-label="收起连接真机" inert>${icon('close', 17)}</button>
+      <button type="button" class="sim2real-close panel-close" aria-label="${msg.robot.collapse}" inert>${icon('close', 17)}</button>
     </div>
     <div class="sim2real-expanded" id="sim2real-options" inert><div><div class="sim2real-body">
-      <div class="sim2real-status" role="status"><span></span><strong>未连接</strong><span class="sim2real-device"></span></div>
-      ${motion ? '' : '<p>「连接真机」允许你用当前 Notebook 的代码，通过 MetalBrew SDK 的浏览器运行时访问真机。</p>'}
+      <div class="sim2real-status" role="status"><span></span><strong>${msg.robot.offline}</strong><span class="sim2real-device"></span></div>
+      ${motion ? `<div class="sim2real-mode" hidden>
+        <div class="notebook-environment" role="group" aria-label="${msg.robot.mode}">
+          <button type="button" data-mode="sim" aria-pressed="true">SIM</button>
+          <button type="button" data-mode="real" class="is-live" aria-pressed="false">REAL</button>
+        </div>
+        <span role="status"></span>
+      </div>` : `<p>${msg.robot.notebook}</p>`}
       <div class="sim2real-section"><div><form class="sim2real-form">
-        <label for="sim2real-code">连接同一个局域网，<br><span>输入屏幕或终端上的配对码：</span></label>
+        <label for="sim2real-code">${msg.robot.network}<br><span>${msg.robot.pairing}</span></label>
         <div class="sim2real-inputs">
           <div class="sim2real-code">
             <div aria-hidden="true">${'<span></span>'.repeat(4)}</div>
-            <input id="sim2real-code" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="四位配对码">
+            <input id="sim2real-code" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="${msg.robot.code}">
           </div>
-          <input class="sim2real-ip" id="sim2real-ip" type="text" autocomplete="off" spellcheck="false" aria-label="机器人 IP" hidden>
+          <input class="sim2real-ip" id="sim2real-ip" type="text" autocomplete="off" spellcheck="false" aria-label="${msg.robot.ip}" hidden>
         </div>
-        <button type="button" class="sim2real-link">手动输入 IP</button>
-        <button type="submit" class="primary sim2real-submit" disabled>连接</button>
+        <button type="button" class="sim2real-link">${msg.robot.manual}</button>
+        <button type="submit" class="primary sim2real-submit" disabled>${msg.robot.connect}</button>
       </form></div></div>
-      <div class="sim2real-section" inert><div><div class="sim2real-paths" role="group" aria-label="选择核心板地址">
-        <strong>选择核心板地址</strong><div class="sim2real-path-list"></div>
+      <div class="sim2real-section" inert><div><div class="sim2real-paths" role="group" aria-label="${msg.robot.select}">
+        <strong>${msg.robot.select}</strong><div class="sim2real-path-list"></div>
       </div></div></div>
-      <div class="sim2real-section" inert><div><div class="sim2real-verify"><span>确认屏幕或终端显示同一个校验码</span><strong></strong><button type="button" data-verify>确认</button></div></div></div>
+      <div class="sim2real-section" inert><div><div class="sim2real-verify"><span>${msg.robot.verify}</span><strong></strong><button type="button" data-verify>${msg.robot.confirm}</button></div></div></div>
       <div class="sim2real-section" inert><div><div class="sim2real-error" role="alert"></div></div></div>
-      <div class="sim2real-section" inert><div><div class="sim2real-end">${sessionEndButton('断开连接')}</div></div></div>
+      <div class="sim2real-section" inert><div><div class="sim2real-end">${sessionEndButton(msg.robot.disconnect)}</div></div></div>
     </div></div></div>`;
   interaction.after(panel);
   const entry = panel.querySelector('.sim2real-entry'), expanded = panel.querySelector('.sim2real-expanded');
@@ -51,6 +58,26 @@ export function createRobotPanel({ interaction, change, state, control, motion =
   const device = panel.querySelector('.sim2real-device'), link = panel.querySelector('.sim2real-link');
   const ip = form.querySelector('.sim2real-ip'), submit = form.querySelector('[type=submit]');
   const disconnect = panel.querySelector('.session-end');
+  const mode = panel.querySelector('.sim2real-mode');
+  const subtitle = panel.querySelector('.sim2real-subtitle div');
+  if (mode) mode.onclick = (event) => {
+    const button = event.target.closest('[data-mode]');
+    if (button && !button.disabled) switchMode(button.dataset.mode === 'real');
+  };
+  function updateMode(session) {
+    if (!mode) return;
+    mode.hidden = !session;
+    const title = session ? msg.robot.motionSession : msg.robot.connectRobot;
+    panel.querySelector('.sim2real-title strong').textContent = title;
+    panel.setAttribute('aria-label', title);
+    const label = !session ? msg.robot.gateway : session.returning ? msg.robot.returning : session.real ? msg.robot.tracking : msg.robot.holding;
+    subtitle.textContent = mode.querySelector('span').textContent = label;
+    entry.setAttribute('aria-label', session ? msg.common.connected + ' · ' + label : msg.robot.connectRobot);
+    for (const button of mode.querySelectorAll('button')) {
+      button.disabled = !session || session.returning;
+      button.setAttribute('aria-pressed', String((button.dataset.mode === 'real') === !!session?.real));
+    }
+  }
   let remote, manual = false, pending = false, disposed = false, approval, pathChoice, controlAllowed;
   const focusInput = () => (manual ? ip : code).focus({ preventScroll: true });
   const show = (value) => {
@@ -70,14 +97,14 @@ export function createRobotPanel({ interaction, change, state, control, motion =
     const restoreFocus = panel.contains(document.activeElement) && panel.classList.contains('is-expanded');
     const before = remote;
     remote = null;
-    const cancellation = new DOMException('配对已取消', 'AbortError');
+    const cancellation = new DOMException(msg.phone.canceled, 'AbortError');
     approval?.reject(cancellation);
     pathChoice?.reject(cancellation);
     approval = pathChoice = null;
     pathList.replaceChildren();
     before?.close();
     pending = false;
-    status.textContent = '未连接';
+    status.textContent = msg.robot.offline;
     device.textContent = '';
     ethernet.hidden = true;
     panel.classList.remove('is-connected', 'is-connecting');
@@ -93,12 +120,12 @@ export function createRobotPanel({ interaction, change, state, control, motion =
     verifyView.closest('.sim2real-section').inert = !approval;
     paths.closest('.sim2real-section').inert = !pathChoice;
     disconnect.closest('.sim2real-section').inert = !pending && !remote;
-    disconnect.lastElementChild.textContent = pending ? '取消连接' : '断开连接';
+    disconnect.lastElementChild.textContent = pending ? msg.robot.cancel : msg.robot.disconnect;
     code.parentElement.hidden = manual;
     ip.hidden = !manual;
     label.htmlFor = manual ? ip.id : code.id;
-    label.lastElementChild.textContent = manual ? '输入机器人 IP 地址：' : '输入屏幕或终端上的配对码：';
-    link.textContent = manual ? '使用配对码' : '手动输入 IP';
+    label.lastElementChild.textContent = manual ? msg.robot.prompt : msg.robot.pairing;
+    link.textContent = manual ? msg.robot.useCode : msg.robot.manual;
     updateSubmit();
   }
   function showCode() {
@@ -111,7 +138,7 @@ export function createRobotPanel({ interaction, change, state, control, motion =
   function selectPath(options) {
     return new Promise((resolve, reject) => {
       pathChoice = { reject };
-      status.textContent = '等待选择';
+      status.textContent = msg.robot.waiting;
       for (const option of options) {
         const button = document.createElement('button');
         button.type = 'button';
@@ -119,11 +146,11 @@ export function createRobotPanel({ interaction, change, state, control, motion =
         address.textContent = option.address;
         const label = document.createElement('span');
         label.className = option.ethernet ? 'sim2real-ethernet' : 'sim2real-path-wifi';
-        label.textContent = option.ethernet ? '以太网' : 'Wi-Fi';
+        label.textContent = option.ethernet ? msg.robot.ethernet : 'Wi-Fi';
         button.append(address, label);
         button.onclick = () => {
           pathChoice = null;
-          status.textContent = '连接中';
+          status.textContent = msg.robot.connecting;
           pathList.replaceChildren();
           renderForm();
           disconnect.focus({ preventScroll: true });
@@ -143,12 +170,14 @@ export function createRobotPanel({ interaction, change, state, control, motion =
     pending = true;
     error();
     panel.classList.add('is-connecting');
-    status.textContent = '连接中';
+    status.textContent = msg.robot.connecting;
     renderForm();
     if (moveFocus) disconnect.focus({ preventScroll: true });
     const connection = openRobot({ onState: state, onControl: control, onClose: stop, motion });
     remote = connection;
     try {
+      const model = prepare ? await prepare() : undefined;
+      if (connection !== remote) return;
       const info = await connection.connect({ ...values, selectPath, verify: (value) => new Promise((resolve, reject) => {
         approval = { resolve, reject, value };
         verifyView.querySelector('strong').textContent = value;
@@ -161,10 +190,10 @@ export function createRobotPanel({ interaction, change, state, control, motion =
       ethernet.hidden = !info.link?.ethernet;
       panel.classList.remove('is-connecting');
       panel.classList.add('is-connected');
-      status.textContent = controlAllowed ? '已连接' : '已连接 · 只读';
+      status.textContent = controlAllowed ? msg.common.connected : msg.robot.readOnly;
       device.textContent = motion ? info.id : `${info.robot} · ${info.id}`;
       renderForm();
-      change({ connection, info });
+      change({ connection, info, model });
     } catch (reason) {
       if (connection === remote) stop(reason);
     }
@@ -208,7 +237,8 @@ export function createRobotPanel({ interaction, change, state, control, motion =
     if (!connection || pending) { stop(); return; }
     const previousStatus = status.textContent;
     disconnect.disabled = true;
-    status.textContent = !motion && controlAllowed ? '正在卸力…' : '正在断开…';
+    if (mode) mode.inert = true;
+    status.textContent = !motion && controlAllowed ? msg.robot.releasing : msg.robot.closing;
     try {
       const closing = connection.disconnect();
       beforeDisconnect?.();
@@ -220,11 +250,11 @@ export function createRobotPanel({ interaction, change, state, control, motion =
         if (disposed) { stop(reason); throw reason; }
       }
     }
-    finally { disconnect.disabled = false; }
+    finally { disconnect.disabled = false; if (mode) mode.inert = false; }
   }
   disconnect.onclick = disconnectRobot;
   showCode();
-  return { dispose() {
+  return { updateMode, mount(anchor) { anchor.after(panel); }, detach() { panel.remove(); }, disconnect: disconnectRobot, dispose() {
     disposed = true;
     panel.remove();
     if (!disconnect.disabled) void disconnectRobot().catch(console.error);

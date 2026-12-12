@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import { footprintGap, inRange, matchRanges, matchRegion, objectGeometry, sceneRegions, worldRotation } from './geometry.js';
 
 export const conditionLimits = { depth: 4, nodes: 24, group: 6 };
@@ -8,11 +9,11 @@ const atRest = (condition) => ({ hold: [.2, condition] });
 const releasedOnTable = { support: 'table', gripperContact: false, ...restingSpeeds };
 
 export const presets = [
-  { id: 'orange-robot-side', text: '把橙色机器人翻到侧面，让它侧躺在桌上。', english: 'Tip the orange robot toy over so it is lying on its side on the table. Release it there.',
+  { id: 'orange-robot-side', text: msg.roboapi.orangeRobot, english: 'Tip the orange robot toy over so it is lying on its side on the table. Release it there.',
     condition: atRest(at('orange_robot', { angle: { axis: '+Z', toward: 'world:+Z', degrees: [60, 120] }, ...releasedOnTable })) },
-  { id: 'pink-toy-cross', text: '把粉色玩具放到蓝色十字上。', english: 'Pick up the pink rubber toy and place it on the blue cross labeled Position 3. Release it there.',
+  { id: 'pink-toy-cross', text: msg.roboapi.pinkToy, english: 'Pick up the pink rubber toy and place it on the blue cross labeled Position 3. Release it there.',
     condition: atRest(at('pink_toy', { region: 'position3', match: 'center', ...releasedOnTable })) },
-  { id: 'red-cube-beside-green', text: '把红色方块摆到绿色方块旁边。', english: 'Pick up the red cube and set it down next to the green cube. Release it on the table.',
+  { id: 'red-cube-beside-green', text: msg.roboapi.redCube, english: 'Pick up the red cube and set it down next to the green cube. Release it on the table.',
     condition: atRest({ all: [
       at('green_cube', { support: 'table' }),
       at('red_cube', { distance: { to: '$green_cube', axes: 'xy', measure: 'bounds', meters: [0, .06] }, ...releasedOnTable }),
@@ -49,7 +50,7 @@ function worldAxis(rotation, axis) {
 export function compileCondition(rule, scene, initial) {
   const ids = new Set(Object.keys(initial.entities));
   const regions = new Map(sceneRegions(scene, initial).map((region) => [region.id, region]));
-  const invalid = (path, reason) => { throw new Error(`完成判定 ${path}：${reason}`); };
+  const invalid = (path, reason) => { throw new Error(msg.rules.error(path, reason)); };
   let nodes = 0;
 
   function frameFor(reference, path) {
@@ -64,14 +65,14 @@ export function compileCondition(rule, scene, initial) {
       if (region) return frameFor(region.frame ?? region.position, path);
     }
     if (onlyFields(reference, ['initial']) && ids.has(reference.initial)) return () => initial.entities[reference.initial];
-    return invalid(path, '需要世界坐标、实时物体、初始物体或已知区域');
+    return invalid(path, msg.rules.position);
   }
 
   function rangeFor(range, path, lower = -Infinity, upper = Infinity) {
     if (!Array.isArray(range) || range.length !== 2 || range.every((bound) => bound === null) ||
         !range.every((bound) => bound === null || Number.isFinite(bound) && bound >= lower && bound <= upper) ||
         range[0] !== null && range[1] !== null && range[0] > range[1]) {
-      return invalid(path, '需要从小到大的数值区间，可用 null 开放一端');
+      return invalid(path, msg.rules.range);
     }
     return range;
   }
@@ -79,8 +80,8 @@ export function compileCondition(rule, scene, initial) {
   function offsetCheck(value, mode, path) {
     const anchor = frameFor(value.origin, `${path}.origin`);
     const local = value.frame === 'local';
-    if (value.frame !== undefined && !['world', 'local'].includes(value.frame)) invalid(`${path}.frame`, '需要 world 或 local');
-    if (!onlyFields(value.offset, axes) || !Object.keys(value.offset).length) invalid(`${path}.offset`, '需要至少一个 XYZ 区间');
+    if (value.frame !== undefined && !['world', 'local'].includes(value.frame)) invalid(`${path}.frame`, msg.rules.frame);
+    if (!onlyFields(value.offset, axes) || !Object.keys(value.offset).length) invalid(`${path}.offset`, msg.rules.axes);
     const ranges = Object.entries(value.offset).map(([axis, range]) => [axes.indexOf(axis), rangeFor(range, `${path}.offset.${axis}`)]);
     return (entity, sample) => {
       const reference = anchor(sample);
@@ -92,8 +93,8 @@ export function compileCondition(rule, scene, initial) {
 
   function regionCheck(id, mode, margin, path) {
     const region = regions.get(id);
-    if (!region) invalid(`${path}.region`, '未知区域');
-    if (!Number.isFinite(margin) || margin < 0) invalid(`${path}.margin`, '需要非负米数');
+    if (!region) invalid(`${path}.region`, msg.rules.region);
+    if (!Number.isFinite(margin) || margin < 0) invalid(`${path}.margin`, msg.rules.distance);
     const anchor = frameFor(id, path);
     return (entity, sample) => {
       const frame = anchor(sample);
@@ -102,11 +103,11 @@ export function compileCondition(rule, scene, initial) {
   }
 
   function distanceCheck(value, path) {
-    if (!onlyFields(value, ['to', 'axes', 'measure', 'meters'])) invalid(path, '需要 to、axes、measure 和 meters');
+    if (!onlyFields(value, ['to', 'axes', 'measure', 'meters'])) invalid(path, msg.rules.distanceFields);
     const { to, axes: dimensions = 'xyz', measure = 'center', meters } = value;
     if (!['xy', 'xyz'].includes(dimensions) || !['origin', 'center', 'bounds'].includes(measure) ||
         measure === 'bounds' && (dimensions !== 'xy' || typeof to !== 'string' || !to.startsWith('$') || !ids.has(to.slice(1)))) {
-      invalid(path, '需要有效的距离测量方式，bounds 仅用于两个实时物体的 XY 足迹');
+      invalid(path, msg.rules.measure);
     }
     const targetFor = frameFor(to, `${path}.to`);
     const range = rangeFor(meters, `${path}.meters`, 0);
@@ -122,10 +123,10 @@ export function compileCondition(rule, scene, initial) {
   }
 
   function angleCheck(value, path) {
-    if (!onlyFields(value, ['axis', 'toward', 'degrees'])) invalid(path, '需要 axis、toward 和 degrees');
+    if (!onlyFields(value, ['axis', 'toward', 'degrees'])) invalid(path, msg.rules.angle);
     const { axis, toward, degrees } = value;
     const direction = axisVector(axis);
-    if (!direction) invalid(`${path}.axis`, '需要带符号的轴或非零三维向量');
+    if (!direction) invalid(`${path}.axis`, msg.rules.axis);
     let targetAxis, reference;
     if (typeof toward === 'string') {
       const parts = toward.split(':');
@@ -140,7 +141,7 @@ export function compileCondition(rule, scene, initial) {
       reference = toward.frame;
       targetAxis = axisVector(toward.axis);
     }
-    if (!targetAxis || !reference) invalid(`${path}.toward`, '需要包含参考坐标系的轴或世界向量');
+    if (!targetAxis || !reference) invalid(`${path}.toward`, msg.rules.reference);
     const targetFor = frameFor(reference, `${path}.toward`);
     const range = rangeFor(degrees, `${path}.degrees`, 0, 180);
     return (entity, sample) => {
@@ -155,18 +156,18 @@ export function compileCondition(rule, scene, initial) {
 
   function leaf(args, path) {
     const [id, value] = args;
-    if (args.length !== 2 || !ids.has(id) || !onlyFields(value, fields)) invalid(path, '需要已知物体 ID 和支持的约束字段');
+    if (args.length !== 2 || !ids.has(id) || !onlyFields(value, fields)) invalid(path, msg.rules.object);
     const { origin, offset, region, frame, match = 'origin', margin, distance, angle, support, gripperContact } = value;
     if (!matchModes.includes(match) || (origin === undefined) !== (offset === undefined) ||
         frame !== undefined && offset === undefined || margin !== undefined && region === undefined ||
-        value.match !== undefined && offset === undefined && region === undefined) invalid(path, '位置、参考系或区域参数组合无效');
+        value.match !== undefined && offset === undefined && region === undefined) invalid(path, msg.rules.combination);
     const checks = [];
     if (support !== undefined) {
-      if (support === id || support !== 'table' && !ids.has(support)) invalid(`${path}.support`, '未知支撑面');
+      if (support === id || support !== 'table' && !ids.has(support)) invalid(`${path}.support`, msg.rules.support);
       checks.push((entity) => entity.support.includes(support));
     }
     if (gripperContact !== undefined) {
-      if (typeof gripperContact !== 'boolean') invalid(`${path}.gripperContact`, '需要布尔值');
+      if (typeof gripperContact !== 'boolean') invalid(`${path}.gripperContact`, msg.rules.boolean);
       checks.push((entity) => entity.gripperContact === gripperContact);
     }
     for (const speed of Object.keys(restingSpeeds)) {
@@ -178,7 +179,7 @@ export function compileCondition(rule, scene, initial) {
     if (offset !== undefined) checks.push(offsetCheck(value, match, path));
     if (region !== undefined) checks.push(regionCheck(region, match, margin === undefined ? 0 : margin, path));
     if (distance !== undefined) checks.push(distanceCheck(distance, `${path}.distance`));
-    if (!checks.length) invalid(path, '至少需要一个约束');
+    if (!checks.length) invalid(path, msg.rules.constraint);
     const matches = (sample) => {
       const entity = sample.entities[id];
       return !!entity && checks.every((check) => check(entity, sample));
@@ -186,17 +187,17 @@ export function compileCondition(rule, scene, initial) {
     return { code: describe('at', args), matches, update: matches };
   }
 
-  function compile(node, path = '条件', depth = 0) {
+  function compile(node, path = msg.rules.condition, depth = 0) {
     if (++nodes > conditionLimits.nodes || depth > conditionLimits.depth || !isRecord(node) || Object.keys(node).length !== 1) {
-      return invalid(path, '节点格式或复杂度无效');
+      return invalid(path, msg.rules.complexity);
     }
     const [[op, args]] = Object.entries(node);
     const location = `${path}.${op}`;
-    if (!Array.isArray(args)) return invalid(location, '参数必须是数组');
+    if (!Array.isArray(args)) return invalid(location, msg.rules.arguments);
     if (op === 'at') return leaf(args, location);
     if (op === 'hold') {
       const [seconds, childRule] = args;
-      if (args.length !== 2 || !Number.isFinite(seconds) || seconds <= 0) return invalid(location, '需要正数秒数和一个子条件');
+      if (args.length !== 2 || !Number.isFinite(seconds) || seconds <= 0) return invalid(location, msg.rules.duration);
       const child = compile(childRule, `${location}[1]`, depth + 1);
       let since;
       return { code: `hold(${seconds},\n${indent(child.code)}\n)`, matches: child.matches,
@@ -207,7 +208,7 @@ export function compileCondition(rule, scene, initial) {
         },
       };
     }
-    if (!groups.has(op) || args.length < 2 || args.length > conditionLimits.group) return invalid(location, '组合方式或子条件数量无效');
+    if (!groups.has(op) || args.length < 2 || args.length > conditionLimits.group) return invalid(location, msg.rules.operator);
     const children = args.map((child, index) => compile(child, `${location}[${index}]`, depth + 1));
     const code = `${op}(\n${children.map((child) => indent(child.code)).join(',\n')}\n)`;
     if (op === 'sequence') {

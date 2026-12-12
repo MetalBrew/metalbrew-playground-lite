@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 import { catalog, scenarios, loadScene, sceneEntry, sceneNumber } from './scenes/index.js';
 import { demoFor } from './demos.js';
 import { scaleText } from './runtime.js';
@@ -21,37 +22,37 @@ export { catalog, scenarios };
 import { icon, statusDot, manifest, loadingMinimum } from './runtime.js';
 
 const button = (action, text, cls = '', extra = '') => `<button type="button" data-action="${action}" class="${cls}" ${extra}>${text}</button>`;
-const scaleSlider = (id, value) => `<label class="teleop-scale" for="${id}"><span>映射比例 <output id="${id}-value" for="${id}">${scaleText(value)}</output></span><input id="${id}" class="range-detents" type="range" min="0.5" max="1.5" step="0.01" value="${value}" aria-label="映射比例" aria-valuetext="${scaleText(value)}" title="调整手部位移比例，默认 1x"></label>`;
-export const resetSceneButton = () => button('reset', `${icon('refresh', 23)}重置场景`, 'primary reset-scene');
-export const sceneIntroduction = (content, id = 'scene-introduction') => `<div class="description"><article id="${id}" class="description-text">${content}</article>${button('expand-intro', `展开 ${icon('down', 14)}`, 'expand-intro', `hidden aria-expanded="false" aria-controls="${id}"`)}</div>`;
+const scaleSlider = (id, value) => `<label class="teleop-scale" for="${id}"><span>${msg.ui.scale} <output id="${id}-value" for="${id}">${scaleText(value)}</output></span><input id="${id}" class="range-detents" type="range" min="0.5" max="1.5" step="0.01" value="${value}" aria-label="${msg.ui.scale}" aria-valuetext="${scaleText(value)}" title="${msg.ui.scaleHint}"></label>`;
+export const resetSceneButton = () => button('reset', msg.ui.reset(icon('refresh', 23)), 'primary reset-scene');
+export const sceneIntroduction = (content, id = 'scene-introduction') => `<div class="description"><article id="${id}" class="description-text">${content}</article>${button('expand-intro', msg.ui.expandNamed(icon('down', 14)), 'expand-intro', `hidden aria-expanded="false" aria-controls="${id}"`)}</div>`;
 export function updateScrollEdges(list) {
   const { clientHeight, scrollHeight, scrollTop } = list;
   list.classList.toggle('is-clipped-top', scrollTop > 1);
   list.classList.toggle('is-clipped-bottom', scrollHeight - clientHeight - scrollTop > 1);
 }
-const simulationMetrics = (compact = false) => `<span class="simulation-metrics${compact ? ' is-compact' : ''}"><span class="simulation-elapsed"><span class="metric-caption">时长</span><strong data-config-time>—</strong></span><span class="simulation-rate" data-config-rate-box>${featureIcon('caution', 22)}<span class="simulation-rate-value"><span class="metric-caption">速度</span><strong data-config-rate>—</strong></span></span></span>`;
+const simulationMetrics = (compact = false) => `<span class="simulation-metrics${compact ? ' is-compact' : ''}"><span class="simulation-elapsed"><span class="metric-caption">${msg.ui.duration}</span><strong data-config-time>—</strong></span><span class="simulation-rate" data-config-rate-box>${featureIcon('caution', 22)}<span class="simulation-rate-value"><span class="metric-caption">${msg.ui.speed}</span><strong data-config-rate>—</strong></span></span></span>`;
 function simulationDuration(time) {
   if (!Number.isFinite(time)) return '—';
   if (time < 60) return `${time.toFixed(1)}s`;
   if (time < 3600) return `${Math.floor(time / 60)}m${String(Math.floor(time % 60)).padStart(2, '0')}s`;
   return `${Math.floor(time / 3600)}h${String(Math.floor(time % 3600 / 60)).padStart(2, '0')}m`;
 }
-const configurationPanel = (kind, title, expanded) => `<section class="environment-panel glass panel${expanded ? '' : ' is-collapsed'}" data-configuration="${kind}" aria-labelledby="${kind}-heading"><h2 id="${kind}-heading"><button type="button" class="configuration-toggle" data-action="toggle-configuration" aria-expanded="${expanded}" aria-controls="${kind}-configuration"><span class="configuration-title">${featureIcon(kind === 'runtime' ? 'position' : kind)}<span>${title}</span></span>${kind === 'runtime' ? '<span class="configuration-summary" hidden></span>' : '<span class="configuration-packages" title="当前环境的计算库数量"><b data-package-count>0</b><span>包</span></span>'}${icon('up', 16)}</button></h2><div class="configuration-body" id="${kind}-configuration"${expanded ? '' : ' inert'}><div class="configuration-items"></div></div></section>`;
+const configurationPanel = (kind, title, expanded) => `<section class="environment-panel glass panel${expanded ? '' : ' is-collapsed'}" data-configuration="${kind}" aria-labelledby="${kind}-heading"><h2 id="${kind}-heading"><button type="button" class="configuration-toggle" data-action="toggle-configuration" aria-expanded="${expanded}" aria-controls="${kind}-configuration"><span class="configuration-title">${featureIcon(kind === 'runtime' ? 'position' : kind)}<span>${title}</span></span>${kind === 'runtime' ? '<span class="configuration-summary" hidden></span>' : `<span class="configuration-packages" title="${msg.ui.libraryCount}"><b data-package-count>0</b><span>${msg.ui.packages}</span></span>`}${icon('up', 16)}</button></h2><div class="configuration-body" id="${kind}-configuration"${expanded ? '' : ' inert'}><div class="configuration-items"></div></div></section>`;
 function sceneRuntime(entry) {
   if (entry.runtime) return entry.runtime;
   const mode = (entry.notebook || entry.studio)?.mode;
   if (mode === 'python') return null;
-  if (entry.videoImitation) return { label: '关节轨迹回放' };
-  return { label: mode === 'dynamics' ? '力矩控制' : '位置控制', physics: true };
+  if (entry.videoImitation) return { label: msg.features.playback };
+  return { label: mode === 'dynamics' ? msg.engine.torque : msg.features.position, physics: true };
 }
 const thumbGrid = Array.from({ length: 81 }, (_, index) => {
   const x = index % 9 - 4, y = Math.floor(index / 9) - 4;
   return `<span class="thumb-mark${x === 0 || y === 0 ? ' axis' : ''}${x === 0 && y === 0 ? ' center' : ''}" data-x="${x / 4}" data-y="${y / 4}" style="left:${(x + 4) * 12.5}%;top:${(4 - y) * 12.5}%"></span>`;
 }).join('');
-const solverDescriptions = { Locus: '使用神经网络求解', SuperSonicLite: '使用动作跟踪策略求解', DAQP: '使用约束优化求解' };
+const solverDescriptions = { Locus: msg.ui.neural, SuperSonicLite: msg.ui.policy, DAQP: msg.ui.constrained };
 const installerUrl = 'https://raw.githubusercontent.com/MetalBrew/metalbrew_os_beta/master/install.sh';
 const installation = `installer=$(curl -fsSL ${installerUrl}) && bash -c "$installer" --`;
-const agentPrompt = `帮我从 ${installerUrl} 安装 MetalBrew OS，检查并安装所有需要的依赖，完成后验证是否可以正常运行。`;
+const agentPrompt = msg.ui.installPrompt(installerUrl);
 
 export async function copyText(value) {
   if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(value);
@@ -64,7 +65,7 @@ export async function copyText(value) {
   const previous = document.activeElement;
   try {
     input.select();
-    if (!document.execCommand('copy')) throw new Error('复制失败');
+    if (!document.execCommand('copy')) throw new Error(msg.ui.copyFailed);
   } finally {
     input.remove();
     previous?.focus({ preventScroll: true });
@@ -74,8 +75,8 @@ export async function copyText(value) {
 export function createUI(actions, { standalone = true } = {}) {
   const root = document.createElement('div');
   root.id = 'playground';
-  root.innerHTML = `<aside class="left-panels" aria-label="例程与运行环境"><nav class="catalog glass panel" aria-label="例程目录"><h2>例程</h2><div class="catalog-scroll">${catalog.map((group) => `<details class="catalog-group" open><summary>${group.title}${icon('up', 16)}</summary><div class="catalog-items">${group.items.map((item) => `<button class="catalog-item" data-scene="${item.id}" type="button"><span class="catalog-number">${sceneNumber(item)}</span><span class="catalog-label">${item.title}</span>${featureTags(item, true)}</button>`).join('')}</div></details>`).join('')}</div></nav><div class="environment-configurations">${configurationPanel('runtime', '运行配置', false)}${configurationPanel('notebook', 'Notebook', false)}</div></aside>
-    <aside id="workspace-panels" class="right-panels mobile-sheet-panels" aria-label="操作与场景详情"><section id="interaction" class="glass panel"></section><section id="detail" class="glass panel"></section></aside>
+  root.innerHTML = `<aside class="left-panels" aria-label="${msg.ui.environment}"><nav class="catalog glass panel" aria-label="${msg.ui.catalog}"><h2>${msg.ui.examples}</h2><div class="catalog-scroll">${catalog.map((group) => `<details class="catalog-group" open><summary>${group.title}${icon('up', 16)}</summary><div class="catalog-items">${group.items.map((item) => `<button class="catalog-item" data-scene="${item.id}" type="button"><span class="catalog-number">${sceneNumber(item)}</span><span class="catalog-label">${item.title}</span>${featureTags(item, true)}</button>`).join('')}</div></details>`).join('')}</div></nav><div class="environment-configurations">${configurationPanel('runtime', msg.ui.configuration, false)}${configurationPanel('notebook', 'Notebook', false)}</div></aside>
+    <aside id="workspace-panels" class="right-panels mobile-sheet-panels" aria-label="${msg.ui.details}"><section id="interaction" class="glass panel"></section><section id="detail" class="glass panel"></section></aside>
     <div id="scene-state" class="scene-state" role="status" aria-live="polite"></div><div id="toast" role="status" aria-live="polite"></div>`;
   const loadingScreen = document.getElementById('loading-screen') || createLoadingScreen();
   root.insertBefore(loadingScreen, root.querySelector('#scene-state'));
@@ -130,7 +131,7 @@ export function createUI(actions, { standalone = true } = {}) {
     if (!collapsible && description.classList.contains('expanded')) {
       description.classList.remove('expanded');
       toggle.setAttribute('aria-expanded', 'false');
-      toggle.innerHTML = `展开 ${icon('down', 14)}`;
+      toggle.innerHTML = msg.ui.expandNamed(icon('down', 14));
     }
   }
   function observeIntroductions() {
@@ -249,7 +250,7 @@ export function createUI(actions, { standalone = true } = {}) {
     const actual = prepared ? 100 : Math.min(99, (downloadBudget * (total ? received / total : 0) + (1 - downloadBudget) * initialized) * 100);
     const now = performance.now();
     if (loadingShown) progressRoll.set(actual);
-    progressBar.setAttribute('aria-valuetext', `已下载 ${received} / ${total} 字节，已初始化 ${loadingSteps.filter((step) => step.value === 1).length} / ${loadingSteps.length} 项`);
+    progressBar.setAttribute('aria-valuetext', msg.ui.progress(received, total, loadingSteps.filter((step) => step.value === 1).length, loadingSteps.length));
     progressBar.dataset.loaded = received;
     progressBar.dataset.total = total;
     const list = loadingScreen.querySelector('ol');
@@ -272,7 +273,7 @@ export function createUI(actions, { standalone = true } = {}) {
     list.style.transform = `translateY(-${Math.max(0, (current < 0 ? loadingSteps.length - 1 : current) - 2) * 28}px)`;
     const status = loadingScreen.querySelector('.loading-status');
     const pending = loadingSteps.filter((step) => step.value < 1);
-    const message = pending.length ? `正在准备：${pending.map((step) => step.label).join('、')}` : '场景准备完成';
+    const message = pending.length ? msg.ui.preparing(pending.map((step) => step.label).join(msg.common.separator)) : msg.ui.ready;
     if (status.textContent !== message) status.textContent = message;
   }
   function loaded(interactive = true) {
@@ -303,7 +304,7 @@ export function createUI(actions, { standalone = true } = {}) {
     link.className = 'catalog-item catalog-explore';
     link.href = url;
     link.dataset.exploreLink = '';
-    link.innerHTML = `<span class="icon" aria-hidden="true">${Compass({ size: 20, theme: 'outline', strokeWidth: 3, fill: 'currentColor' })}</span>探索`;
+    link.innerHTML = `<span class="icon" aria-hidden="true">${Compass({ size: 20, theme: 'outline', strokeWidth: 3, fill: 'currentColor' })}</span>${msg.ui.explore}`;
     catalogueList.prepend(link);
     scrollObserver.observe(link);
   }
@@ -315,7 +316,7 @@ export function createUI(actions, { standalone = true } = {}) {
     actions.loading(false);
     setReady(false);
     setLoadingScreenVisible(loadingScreen, false);
-    sceneState.innerHTML = `<div class="loading-card glass error-card">${icon('caution', 30)}<strong>遇到了一个错误</strong><span></span>${button('retry', '重试', 'primary')}</div>`;
+    sceneState.innerHTML = `<div class="loading-card glass error-card">${icon('caution', 30)}<strong>${msg.ui.error}</strong><span></span>${button('retry', msg.ui.retry, 'primary')}</div>`;
     sceneState.querySelector('span:not(.icon)')?.append(document.createTextNode(text));
   }
   function toast(message) {
@@ -433,14 +434,14 @@ export function createUI(actions, { standalone = true } = {}) {
   }
   function renderRuntimeConfiguration(configuration) {
     configurationItems(runtimePanel, [
-      ['运行方式', runtimeEnvironment.label],
+      [msg.ui.runMode, runtimeEnvironment.label],
       ['MuJoCo', project.dependencies['@mujoco/mujoco'], 'https://mujoco.org/'],
       ...(environmentEntry.engines?.includes('Jolt') ? [['Jolt', project.dependencies['jolt-physics'], 'https://jrouwe.github.io/JoltPhysics/']] : []),
       ...(configuration ? [
-        ['步长', `${Number((configuration.timestep * 1000).toFixed(3))} ms`],
-        ['物理求解器', configuration.solver],
-        ['积分器', configuration.integrator],
-        ['关节驱动', configuration.drive],
+        [msg.ui.timestep, `${Number((configuration.timestep * 1000).toFixed(3))} ms`],
+        [msg.ui.solver, configuration.solver],
+        [msg.ui.integrator, configuration.integrator],
+        [msg.ui.drive, configuration.drive],
       ] : []),
     ]);
   }
@@ -453,7 +454,7 @@ export function createUI(actions, { standalone = true } = {}) {
     simulationSample = null; simulationRate = null;
     animateLayout([environmentPanels], () => {
       runtimePanel.hidden = !runtimeEnvironment;
-      runtimePanel.querySelector('.configuration-title').innerHTML = physics ? `${featureIcon('simulation')}<span>仿真</span>` : `${featureIcon('position')}<span>运行配置</span>`;
+      runtimePanel.querySelector('.configuration-title').innerHTML = physics ? `${featureIcon('simulation')}<span>${msg.ui.simulation}</span>` : `${featureIcon('position')}<span>${msg.ui.configuration}</span>`;
       const summary = runtimePanel.querySelector('.configuration-summary');
       summary.hidden = !physics;
       summary.innerHTML = physics ? simulationMetrics(true) : '';
@@ -463,8 +464,8 @@ export function createUI(actions, { standalone = true } = {}) {
       notebookPanel.hidden = !(entry.notebook || entry.studio || entry.poseModels);
       notebookPanel.querySelector('.configuration-title>span:last-child').textContent = entry.studio || entry.poseModels ? 'Studio' : 'Notebook';
       const count = notebookPanel.querySelector('.configuration-packages');
-      count.title = entry.poseModels ? '当前场景的姿态估计模型数量' : '当前环境的计算库数量';
-      count.querySelector('span').textContent = entry.poseModels ? '模型' : '包';
+      count.title = entry.poseModels ? msg.ui.models : msg.ui.libraryCount;
+      count.querySelector('span').textContent = entry.poseModels ? msg.common.model : msg.ui.packages;
       count.querySelector('[data-package-count]').textContent = entry.poseModels ? versions.length : Math.max(0, versions.length - 2);
       configurationItems(notebookPanel, versions);
     });
@@ -540,27 +541,27 @@ export function createUI(actions, { standalone = true } = {}) {
     });
     focusMethod(previous);
   }
-  const back = () => button('choose', `${icon('back', 22)}选择其他交互`, 'back-button');
+  const back = () => button('choose', msg.ui.otherControls(icon('back', 22)), 'back-button');
   function renderXRStatus() {
     const status = root.querySelector('#xr-status');
     if (!status) return;
     const trackingStates = {
-      enabled: ['追踪已启用', 'green'], disabled: ['追踪未启用', 'blue'],
-      waiting: ['等待追踪', 'blue'], paused: ['追踪已暂停', 'yellow'],
-      stale: ['追踪无数据', 'yellow'], disconnected: ['追踪未启用', 'red'],
+      enabled: [msg.ui.enabled, 'green'], disabled: [msg.ui.disabled, 'blue'],
+      waiting: [msg.ui.waiting, 'blue'], paused: [msg.ui.paused, 'yellow'],
+      stale: [msg.ui.noData, 'yellow'], disconnected: [msg.ui.disabled, 'red'],
     };
     const [tracking, color] = trackingStates[xrSession.tracking] || trackingStates.waiting;
-    root.querySelector('#xr-session-name').textContent = xrSession.name || '头显设备';
+    root.querySelector('#xr-session-name').textContent = xrSession.name || msg.ui.headset;
     root.querySelector('#xr-session-serial').textContent = xrSession.serial || '';
-    status.innerHTML = `<span>${xrSession.connected ? 'USB 已连接' : 'USB 已断开'}${statusDot(xrSession.connected ? 'green' : 'red')}</span><span>${tracking}${statusDot(color)}</span>`;
+    status.innerHTML = `<span>${xrSession.connected ? msg.ui.usbConnected : msg.ui.usbDisconnected}${statusDot(xrSession.connected ? 'green' : 'red')}</span><span>${tracking}${statusDot(color)}</span>`;
     const reference = interaction.querySelector('[data-action=xr-reference]');
     if (reference) reference.disabled = !xrSession.connected;
     interaction.querySelectorAll('#xr-scale,[data-action^="xr-mapping-"],.eef-switch button').forEach((element) => { element.disabled = !xrSession.connected; });
     status.title = xrSession.detail || '';
-    status.setAttribute('aria-label', `${xrSession.connected ? 'USB 已连接' : 'USB 已断开'}，${tracking}。${xrSession.detail || ''}`);
+    status.setAttribute('aria-label', `${xrSession.connected ? msg.ui.usbConnected : msg.ui.usbDisconnected} · ${tracking} · ${xrSession.detail || ''}`);
   }
   function demoEntry() {
-    return demoFor(current.id) ? `<div class="demo-entry">${icon('ppt', 36)}<strong>暂时不方便使用头显遥操？</strong><span>我们录制了此场景的 XR 遥操演示。</span>${button('demo', `${icon('play', 20)}观看演示`)}</div>` : '';
+    return demoFor(current.id) ? `<div class="demo-entry">${icon('ppt', 36)}<strong>${msg.ui.noHeadset}</strong><span>${msg.ui.demoHint}</span>${button('demo', msg.ui.watchDemo(icon('play', 20)))}</div>` : '';
   }
   function demoRect() {
     const bounds = interaction.getBoundingClientRect(), panel = rightPanels.getBoundingClientRect();
@@ -580,7 +581,7 @@ export function createUI(actions, { standalone = true } = {}) {
     if (panel) return panel;
     clearPressed(); demoScroll = rightPanels.scrollTop; demoSource = demoRect();
     panel = document.createElement('aside');
-    panel.id = 'demo-panel'; panel.className = `glass panel demo-panel${loading ? ' demo-loading' : ''}`; panel.setAttribute('aria-label', loading ? '准备 XR 遥操演示' : 'XR 遥操演示');
+    panel.id = 'demo-panel'; panel.className = `glass panel demo-panel${loading ? ' demo-loading' : ''}`; panel.setAttribute('aria-label', loading ? msg.ui.prepareDemo : msg.demo.xrTitle);
     panel.style.setProperty('--demo-compact-width', `${rightPanels.clientWidth}px`);
     const demoPanels = document.createElement('div');
     demoPanels.id = 'demo-panels';
@@ -594,7 +595,7 @@ export function createUI(actions, { standalone = true } = {}) {
   }
   function prepareDemo() {
     const panel = demoPanel(true);
-    panel.innerHTML = `${loadingProgressMarkup('演示加载进度')}<h1>正在准备演示…</h1><ol>${['演示录制数据', '演示模型', '准备就绪'].map((label, i) => `<li data-demo-step="${i}">${stepIndicator()}${label}</li>`).join('')}</ol>`;
+    panel.innerHTML = `${loadingProgressMarkup(msg.ui.progressDemo)}<h1>${msg.ui.preparingDemo}</h1><ol>${[msg.ui.recording, msg.ui.model, msg.loading.ready].map((label, i) => `<li data-demo-step="${i}">${stepIndicator()}${label}</li>`).join('')}</ol>`;
     void morphDemo(panel, demoSource);
   }
   function demoProgress(percent, steps) {
@@ -607,7 +608,7 @@ export function createUI(actions, { standalone = true } = {}) {
   function beginDemo() {
     const panel = demoPanel();
     demoSource = panel.classList.contains('demo-loading') ? panel.getBoundingClientRect() : demoSource;
-    panel.classList.remove('demo-loading'); panel.setAttribute('aria-label', 'XR 遥操演示');
+    panel.classList.remove('demo-loading'); panel.setAttribute('aria-label', msg.demo.xrTitle);
     sidebar.refresh();
     return panel;
   }
@@ -641,7 +642,7 @@ export function createUI(actions, { standalone = true } = {}) {
     root.querySelectorAll('[data-action="demo"]').forEach((button) => { button.disabled = value; button.setAttribute('aria-busy', String(value)); });
   }
   function endEffectorSwitch() {
-    return current.endEffectors ? `<div class="segmented choice-group eef-switch" role="group" aria-label="末端执行器">${button('hand-variant', `${icon('palm', 28)}<span>灵巧手</span>`, !grippers ? 'selected' : '', `aria-pressed="${!grippers}"`)}${button('gripper-variant', `${icon('robot', 28)}<span>夹爪</span>`, grippers ? 'selected' : '', `aria-pressed="${grippers}"`)}</div>` : '';
+    return current.endEffectors ? `<div class="segmented choice-group eef-switch" role="group" aria-label="${msg.ui.endEffector}">${button('hand-variant', `${icon('palm', 28)}<span>${msg.ui.hand}</span>`, !grippers ? 'selected' : '', `aria-pressed="${!grippers}"`)}${button('gripper-variant', `${icon('robot', 28)}<span>${msg.ui.gripper}</span>`, grippers ? 'selected' : '', `aria-pressed="${grippers}"`)}</div>` : '';
   }
   function renderInteraction() {
     interaction.hidden = current.teleop === false || readOnly;
@@ -655,27 +656,27 @@ export function createUI(actions, { standalone = true } = {}) {
     if (method === 'vr-setup') { actions.renderXR(interaction, { back, animatePanel: animateInteraction, toast, demoEntry }); return; }
     if (method === 'vr') {
       const mapping = actions.xrMapping(), relative = mapping === 'relative';
-      const modes = `<h3 class="xr-mapping-title">遥操映射</h3><div class="segmented xr-mapping" role="group" aria-label="遥操映射模式">${[['relative', 'cones', '相对'], ['absolute', 'coordinate-system', '绝对']].map(([value, symbol, label]) => button(`xr-mapping-${value}`, `${icon(symbol, 30)}<span>${label}</span>`, mapping === value ? 'selected' : '', `aria-pressed="${mapping === value}"`)).join('')}</div>`;
-      const previews = grippers ? `<div class="xr-pose-previews" id="xr-pose-previews">${['L', 'R'].map((label, side) => `<div class="xr-pose-preview" data-xr-side="${side}" data-tracked="false" data-enabled="false"><strong>${label}</strong><span class="xr-pose-state"><span class="xr-pose-position" title="头显原始追踪坐标"></span></span></div>`).join('')}</div>` : '';
-      const controls = relative ? `${previews}<div class="hint xr-relative-hint">${icon('command', 25)}<span>${grippers ? '在头显端按住侧扳机移动，松开保持。<br>在头显端关闭追踪，末端回到初始位姿。' : '手柄按住侧扳机移动，松开保持。<br>手势跟随手腕。App 未发送原始手柄姿态。'}</span></div>` : scaleSlider('xr-scale', actions.xrScale());
-      animateInteraction(interaction, `<div class="xr-session-icon">${icon('headset', 64)}</div><h1>头显遥操作</h1><p>在头显中启用追踪后，用双手或手柄控制机器人。遥操期间保持 USB 连接。</p>${endEffectorSwitch()}<div class="xr-session-device"><div class="xr-session-name"><strong id="xr-session-name"></strong><small id="xr-session-serial"></small></div><div id="xr-status" role="status" aria-live="polite"></div></div>${wristCameras.controls}${modes}${controls}<div class="xr-session-actions">${relative ? '' : button('xr-reference', `${icon('refresh', 19)}重置零点`, 'xr-reference', 'title="以胸部为参考重新对齐追踪"')}${sessionEndButton('结束遥操', 'data-action="xr-stop"')}</div>`, () => {
+      const modes = `<h3 class="xr-mapping-title">${msg.ui.mapping}</h3><div class="segmented xr-mapping" role="group" aria-label="${msg.ui.mappingMode}">${[['relative', 'cones', msg.ui.relative], ['absolute', 'coordinate-system', msg.ui.absolute]].map(([value, symbol, label]) => button(`xr-mapping-${value}`, `${icon(symbol, 30)}<span>${label}</span>`, mapping === value ? 'selected' : '', `aria-pressed="${mapping === value}"`)).join('')}</div>`;
+      const previews = grippers ? `<div class="xr-pose-previews" id="xr-pose-previews">${['L', 'R'].map((label, side) => `<div class="xr-pose-preview" data-xr-side="${side}" data-tracked="false" data-enabled="false"><strong>${label}</strong><span class="xr-pose-state" data-waiting="${msg.xr.awaitController}" data-holding="${msg.xr.holding}" data-active="${msg.xr.controlling}"><span class="xr-pose-position" title="${msg.ui.coordinates}"></span></span></div>`).join('')}</div>` : '';
+      const controls = relative ? `${previews}<div class="hint xr-relative-hint">${icon('command', 25)}<span>${grippers ? `${msg.ui.gripHint}<br>${msg.ui.disableHint}` : `${msg.ui.controllerHint}<br>${msg.ui.gestureHint}`}</span></div>` : scaleSlider('xr-scale', actions.xrScale());
+      animateInteraction(interaction, `<div class="xr-session-icon">${icon('headset', 64)}</div><h1>${msg.ui.headsetTitle}</h1><p>${msg.ui.headsetHint}</p>${endEffectorSwitch()}<div class="xr-session-device"><div class="xr-session-name"><strong id="xr-session-name"></strong><small id="xr-session-serial"></small></div><div id="xr-status" role="status" aria-live="polite"></div></div>${wristCameras.controls}${modes}${controls}<div class="xr-session-actions">${relative ? '' : button('xr-reference', msg.ui.recenter(icon('refresh', 19)), 'xr-reference', `title="${msg.ui.realign}"`)}${sessionEndButton(msg.phone.end, 'data-action="xr-stop"')}</div>`, () => {
         renderXRStatus();
         actions.renderXRPreview(interaction.querySelector('#xr-pose-previews'));
       });
       return;
     }
     if (method !== 'mouse') {
-      animateInteraction(interaction, `<div class="greeting" role="img" aria-label="挥手打招呼">👋</div><h1 class="choose-heading">选一种遥操方式<br>来和我们的例程交互！</h1><div class="input-methods">${[['mouse', 'mouse', '立即从键鼠开始', '用三维手柄和快捷键控制末端位姿。'], ['vr-setup', 'vr', '使用头显设备', '一分钟完成配置，使用XR手柄跟踪。'], ['phone', 'phone', '使用手机 IMU', '移动或转动手机，使用IMU跟踪。'], ['gesture', 'gesture', '使用手势', '通过摄像头跟踪位姿']].map(([action, symbol, title, subtitle]) => {
+      animateInteraction(interaction, `<div class="greeting" role="img" aria-label="${msg.ui.wave}">👋</div><h1 class="choose-heading">${msg.ui.choose}<br>${msg.ui.invite}</h1><div class="input-methods">${[['mouse', 'mouse', msg.ui.mouse, msg.ui.mouseHint], ['vr-setup', 'vr', msg.ui.useHeadset, msg.ui.setupHint], ['phone', 'phone', msg.ui.phone, msg.ui.phoneHint], ['gesture', 'gesture', msg.camera.gestures, msg.ui.camera]].map(([action, symbol, title, subtitle]) => {
         const card = button(action, `${symbol === 'gesture' ? gestureIcon(Math.round(38 * .9), 2.5) : icon(symbol, 38)}<span><strong>${title}</strong><small>${subtitle}</small></span>${icon('arrow', 24)}`, 'method-card');
-        return action === 'vr-setup' && demoFor(current.id) ? `<div class="xr-method-demo">${card}${button('demo', `<span class="demo-emoji" aria-hidden="true">📢</span><span>观看此场景的 XR 遥操演示！</span>${icon('arrow', 18)}`, 'demo-shortcut')}</div>` : card;
+        return action === 'vr-setup' && demoFor(current.id) ? `<div class="xr-method-demo">${card}${button('demo', `<span class="demo-emoji" aria-hidden="true">📢</span><span>${msg.ui.watchHint}</span>${icon('arrow', 18)}`, 'demo-shortcut')}</div>` : card;
       }).join('')}</div>`);
       return;
     }
     const variant = endEffectorSwitch();
-    const handles = `<div class="hint">${icon('mouse', 25)}<span id="handle-hint"></span></div><div class="segmented choice-group handle-mode" aria-label="三维手柄模式">${[['mixed', '混合', 'R + T'], ['translate', '移动', 'T'], ['rotate', '旋转', 'R']].map(([mode, label, shortcut]) => button(mode, `<strong>${label}</strong><small>${shortcut}</small>`, state.handle === mode ? 'selected' : '', `aria-pressed="${state.handle === mode}"`)).join('')}</div><div class="hint">${icon('command', 25)}<span>使用下面的快捷键或点击<br>来执行操作。</span></div>`;
+    const handles = `<div class="hint">${icon('mouse', 25)}<span id="handle-hint"></span></div><div class="segmented choice-group handle-mode" aria-label="${msg.ui.gizmo}">${[['mixed', msg.ui.mixed, 'R + T'], ['translate', msg.ui.move, 'T'], ['rotate', msg.ui.rotate, 'R']].map(([mode, label, shortcut]) => button(mode, `<strong>${label}</strong><small>${shortcut}</small>`, state.handle === mode ? 'selected' : '', `aria-pressed="${state.handle === mode}"`)).join('')}</div><div class="hint">${icon('command', 25)}<span>${msg.ui.shortcutsPrefix}<br>${msg.ui.shortcutsSuffix}</span></div>`;
     const grips = teleopGripControls('grip');
-    const fingers = `<div class="segmented choice-group side-switch">${[0, 1].map((side) => button(`side-${side}`, `${key(side ? 'E' : 'Q')}<span class="side-label">${icon('palm', 24)}<strong>${side ? '右手' : '左手'}</strong></span>`, activeSide === side ? 'selected' : '')).join('')}</div><div class="grip-controls finger-controls">${button('pinch', `${key('␣')}<strong>双指捏合</strong>`, state.pinch[activeSide] ? 'selected' : '')}${button('wrap', `${key('F')}<strong>四指包握</strong>`, state.wrap[activeSide] ? 'selected' : '')}</div><div class="thumb-control"><div><div class="wasd">${key('W')}<div>${key('A')}${key('S')}${key('D')}</div></div><strong>拇指位置</strong></div><div class="joystick" role="slider" tabindex="0" aria-label="拇指位置，使用 W A S D 调整" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div class="thumb-field" aria-hidden="true">${thumbGrid}</div><span class="thumb-dot" aria-hidden="true"></span></div></div>`;
-    animateInteraction(interaction, `${back()}<h1>使用键鼠</h1>${variant}${handles}${grippers ? grips : fingers}${wristCameras.controls}`, updateMouse);
+    const fingers = `<div class="segmented choice-group side-switch">${[0, 1].map((side) => button(`side-${side}`, `${key(side ? 'E' : 'Q')}<span class="side-label">${icon('palm', 24)}<strong>${side ? msg.common.rightHand : msg.common.leftHand}</strong></span>`, activeSide === side ? 'selected' : '')).join('')}</div><div class="grip-controls finger-controls">${button('pinch', `${key('␣')}<strong>${msg.ui.pinch}</strong>`, state.pinch[activeSide] ? 'selected' : '')}${button('wrap', `${key('F')}<strong>${msg.ui.grip}</strong>`, state.wrap[activeSide] ? 'selected' : '')}</div><div class="thumb-control"><div><div class="wasd">${key('W')}<div>${key('A')}${key('S')}${key('D')}</div></div><strong>${msg.ui.thumb}</strong></div><div class="joystick" role="slider" tabindex="0" aria-label="${msg.ui.thumbHint}" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div class="thumb-field" aria-hidden="true">${thumbGrid}</div><span class="thumb-dot" aria-hidden="true"></span></div></div>`;
+    animateInteraction(interaction, `${back()}<h1>${msg.ui.keyboard}</h1>${variant}${handles}${grippers ? grips : fingers}${wristCameras.controls}`, updateMouse);
     const joystick = interaction.querySelector('.joystick');
     if (joystick) {
       const move = (event) => { const box = joystick.getBoundingClientRect(); const xy = [Math.max(-1, Math.min(1, ((event.clientX - box.x) / box.width - 0.5) / 0.38)), Math.max(-1, Math.min(1, (0.5 - (event.clientY - box.y) / box.height) / 0.38))]; state.thumbs[activeSide] = xy; updateThumb(); actions.hand(activeSide, state); };
@@ -716,7 +717,7 @@ export function createUI(actions, { standalone = true } = {}) {
       element.setAttribute('aria-pressed', String(selected[element.dataset.action]));
     });
     const hint = interaction.querySelector('#handle-hint');
-    if (hint) hint.textContent = state.handle === 'mixed' ? '拖动箭头移动，拖动圆环旋转。' : `拖动 3D 手柄${state.handle === 'rotate' ? '旋转' : '移动'}末端。`;
+    if (hint) hint.textContent = state.handle === 'mixed' ? msg.ui.dragHint : msg.ui.drag((state.handle === 'rotate' ? msg.ui.rotate : msg.ui.move).toLowerCase());
     updateThumb();
     updatePressed();
   }
@@ -731,7 +732,7 @@ export function createUI(actions, { standalone = true } = {}) {
       mark.style.opacity = (mark.classList.contains('axis') ? 0.54 : 0.16) + proximity * 0.22;
     });
     interaction.querySelector('.joystick')?.setAttribute('aria-valuenow', String(x));
-    interaction.querySelector('.joystick')?.setAttribute('aria-valuetext', `横向 ${Math.round(x * 100)}%，纵向 ${Math.round(y * 100)}%`);
+    interaction.querySelector('.joystick')?.setAttribute('aria-valuetext', msg.ui.thumbPosition(Math.round(x * 100), Math.round(y * 100)));
   }
   function updatePressed() {
     interaction.querySelectorAll('[data-key]').forEach((el) => el.classList.toggle('is-pressed', pressed.has(el.dataset.key)));
@@ -763,13 +764,13 @@ export function createUI(actions, { standalone = true } = {}) {
     thumbFrame = requestAnimationFrame(continueThumb);
   }
   function renderDetail() {
-    const intro = `<div class="breadcrumb">应用场景 ${icon('right', 14)} ${sceneNumber(current)} ${current.title}</div>${sceneIntroduction(definition.intro)}`;
+    const intro = `<div class="breadcrumb">${msg.ui.application(icon('right', 14), sceneNumber(current), current.title)}</div>${sceneIntroduction(definition.intro)}`;
     if (readOnly && isTeleopScene(current)) {
-      animatePanel(detail, intro + button('demo', `${icon('ppt', 34)}<span><strong>观看遥操演示</strong><small>请在电脑上使用遥操。目前可观看演示。</small></span>${icon('arrow', 21)}`, 'mobile-demo-entry'));
+      animatePanel(detail, intro + button('demo', `${icon('ppt', 34)}<span><strong>${msg.ui.watch}</strong><small>${msg.ui.desktopOnly}</small></span>${icon('arrow', 21)}`, 'mobile-demo-entry'));
       return;
     }
     const extras = definition.panel({ button, icon });
-    animatePanel(detail, `${intro}${featureTags(current)}<label class="solver field"><span>${icon('sum', 20)} 逆运动学求解器</span><div class="solver-choice"><span class="solver-copy"><strong id="solver-name">${state.backend}</strong><small id="solver-description">${solverDescriptions[state.backend]}</small></span>${icon('down', 18)}<select id="solver" aria-label="逆运动学求解器" aria-describedby="solver-description"><option value="Locus">Locus</option><option value="SuperSonicLite">SuperSonicLite</option><option value="DAQP">DAQP</option></select></div></label>${resetSceneButton()}${extras}`);
+    animatePanel(detail, `${intro}${featureTags(current)}<label class="solver field"><span>${msg.ui.namedSolver(icon('sum', 20))}</span><div class="solver-choice"><span class="solver-copy"><strong id="solver-name">${state.backend}</strong><small id="solver-description">${solverDescriptions[state.backend]}</small></span>${icon('down', 18)}<select id="solver" aria-label="${msg.ui.ik}" aria-describedby="solver-description"><option value="Locus">Locus</option><option value="SuperSonicLite">SuperSonicLite</option><option value="DAQP">DAQP</option></select></div></label>${resetSceneButton()}${extras}`);
     detail.querySelector('#solver').value = state.backend;
     setReady(ready);
   }
@@ -828,7 +829,7 @@ export function createUI(actions, { standalone = true } = {}) {
         }
         if (!scene) {
           interaction.hidden = true;
-          animatePanel(detail, `<div class="full-version"><div class="full-version-icon" role="img" aria-label="外星小怪兽">👾</div><h1 class="full-version-heading">请在 <span class="full-version-brand"><strong>MetalBrew</strong> <span>Playground</span></span> 完整版中体验这个例程！</h1><p class="full-version-summary">我们提供了完整的应用资源包和 SDK，助力你进一步探索。</p><div class="install-section"><p>使用指令一键拉取 MetalBrew OS，并启动 MetalBrew Playground：</p><div class="code-block"><code>${installation}</code>${button('copy-install', icon('copy', 18), 'icon-button', 'aria-label="复制安装命令"')}</div></div><div class="install-section"><p>你也可以直接将下面的提示复制给你的 Agent：</p><div class="code-block agent-code"><code>${agentPrompt}</code>${button('copy-agent', icon('copy', 18), 'icon-button', 'aria-label="复制给 Agent 的安装提示"')}</div></div></div>`);
+          animatePanel(detail, `<div class="full-version"><div class="full-version-icon" role="img" aria-label="${msg.ui.alien}">👾</div><h1 class="full-version-heading">${msg.ui.fullPrefix} <span class="full-version-brand"><strong>MetalBrew</strong> <span>Playground</span></span> ${msg.ui.fullVersion}</h1><p class="full-version-summary">${msg.ui.assets}</p><div class="install-section"><p>${msg.ui.install}</p><div class="code-block"><code>${installation}</code>${button('copy-install', icon('copy', 18), 'icon-button', `aria-label="${msg.ui.copyInstall}"`)}</div></div><div class="install-section"><p>${msg.ui.agent}</p><div class="code-block agent-code"><code>${agentPrompt}</code>${button('copy-agent', icon('copy', 18), 'icon-button', `aria-label="${msg.ui.copyPrompt}"`)}</div></div></div>`);
           return;
         }
         current = scene;
@@ -875,7 +876,7 @@ export function createUI(actions, { standalone = true } = {}) {
     }
     if (action === 'demo') { actions.startDemo(current.id).catch((error) => toast(error.message)); return; }
     if (action === 'xr-stop') { actions.stopXR(); method = 'vr-setup'; actions.method(method); renderInteraction(); return; }
-    if (action === 'xr-reference') { actions.reference(); toast('已请求重置零点，等待有效追踪后平滑接入'); return; }
+    if (action === 'xr-reference') { actions.reference(); toast(msg.ui.requested); return; }
     if (action.startsWith('xr-mapping-')) {
       const value = action.slice('xr-mapping-'.length);
       if (actions.xrMapping() !== value) { actions.xrMapping(value); renderInteraction(); }
@@ -886,12 +887,12 @@ export function createUI(actions, { standalone = true } = {}) {
       if (!description.classList.contains('is-collapsible')) return;
       animateLayout([description.closest('.panel'), description.querySelector('.description-text')], () => {
         const expanded = description.classList.toggle('expanded');
-        el.innerHTML = `${expanded ? '收起' : '展开'} ${icon(expanded ? 'up' : 'down', 14)}`;
+        el.innerHTML = `${expanded ? msg.ui.collapse : msg.ui.expand} ${icon(expanded ? 'up' : 'down', 14)}`;
         el.setAttribute('aria-expanded', String(expanded));
       });
       return;
     }
-    if (action === 'copy-install' || action === 'copy-agent') { copyText(action === 'copy-install' ? installation : agentPrompt).then(() => toast('已复制到剪贴板')).catch(() => toast('复制失败，请手动选择文本复制')); return; }
+    if (action === 'copy-install' || action === 'copy-agent') { copyText(action === 'copy-install' ? installation : agentPrompt).then(() => toast(msg.ui.copied)).catch(() => toast(msg.ui.manualCopy)); return; }
     if (action === 'hand-variant' || action === 'gripper-variant') { actions.variant(action === 'gripper-variant'); return; }
     if (action.startsWith('gesture-grip-') || action.startsWith('gesture-side-')) { gestureAction(action); return; }
     if (['mixed', 'translate', 'rotate'].includes(action)) { if (state.handle === action) return; state.handle = action; actions.handleMode(action); animateLayout([interaction], updateMouse); return; }

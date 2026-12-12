@@ -1,3 +1,4 @@
+import { msg } from './language.js';
 const icons = {
   "tips": "<svg width=\"SIZE\" height=\"SIZE\" viewBox=\"0 0 48 48\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M40 20C40 26.8077 35.7484 32.6224 29.7555 34.9336H24H18.2445C12.2516 32.6224 8 26.8077 8 20C8 11.1634 15.1634 4 24 4C32.8366 4 40 11.1634 40 20Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M29.7557 34.9336L29.0766 43.0831C29.0334 43.6014 28.6001 44 28.08 44H19.9203C19.4002 44 18.9669 43.6014 18.9238 43.0831L18.2446 34.9336\" stroke=\"currentColor\" stroke-width=\"3.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M18 17V23L24 20L30 23V17\" stroke=\"currentColor\" stroke-width=\"3.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
   "cones": "<svg width=\"SIZE\" height=\"SIZE\" viewBox=\"0 0 48 48\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M24 8L4 40H44L24 8Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"M30 32L24 28L18 32\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M24 28V22\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
@@ -94,7 +95,7 @@ export class Downloads {
     const url = transportURL || logicalURL;
     const started = performance.now();
     const response = await fetch(url, { signal });
-    if (!response.ok) throw new Error(`资源加载失败 ${response.status}: ${key}`);
+    if (!response.ok) throw new Error(msg.runtime.resourceFailed(response.status, key));
     const decoded = encoding && response.headers.get('Content-Encoding')?.split(',').some((value) => value.trim() === encoding);
     const expectedSize = decoded ? decodedSize : size;
     file.status.cached = false;
@@ -112,12 +113,12 @@ export class Downloads {
         if (!file.status.cached) this.report(file.status);
       }
     } finally { reader.releaseLock(); }
-    if (offset !== expectedSize) throw new Error(`资源大小已改变，请刷新页面：${key}`);
+    if (offset !== expectedSize) throw new Error(msg.runtime.sizeChanged(key));
     recordTimings(timingObserver.takeRecords());
     const timing = resourceTimings.get(url);
     file.status.cached = !!timing && timing.startTime >= started && timing.transferSize === 0 && timing.decodedBodySize > 0;
     file.bytes = encoding && !decoded ? new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream(encoding))).arrayBuffer()) : bytes;
-    if (encoding && file.bytes.length !== decodedSize) throw new Error(`资源解压大小不符：${key}`);
+    if (encoding && file.bytes.length !== decodedSize) throw new Error(msg.runtime.decompressedSize(key));
     file.status.loaded = size;
     file.status.done = true;
     this.report(file.status);
@@ -189,8 +190,8 @@ export function createPeer({ role, room, token, onOpen, onControl, onPose, onSta
   const signal = openPhoneSignal({ role, room, token,
     onOpen() { sendSignal({ type: 'join', role, room, token }); },
     onMessage: receive,
-    onError(error) { if (!closed && !opened) fail(error.message || '无法连接手机配对服务'); },
-    onClose() { if (!closed && !opened) fail('配对已结束，请刷新二维码'); },
+    onError(error) { if (!closed && !opened) fail(error.message || msg.camera.serviceFailed); },
+    onClose() { if (!closed && !opened) fail(msg.runtime.pairingEnded); },
   });
   let control, pose, closed = false, opened = false, offered = false;
   let incoming = Promise.resolve();
@@ -200,8 +201,8 @@ export function createPeer({ role, room, token, onOpen, onControl, onPose, onSta
   function startDeadline() {
     timer ??= setTimeout(() => {
       if (closed || opened) return;
-      if (!pc.remoteDescription) fail('配对协商超时，未收到对端应答，请重新扫码');
-      else fail('局域网直连超时，请检查设备互通和浏览器局域网权限；仍失败请重启浏览器后重新扫码');
+      if (!pc.remoteDescription) fail(msg.runtime.noResponse);
+      else fail(msg.runtime.connectionTimeout);
     }, 20000);
   }
   if (role === 'phone') startDeadline();
@@ -224,9 +225,9 @@ export function createPeer({ role, room, token, onOpen, onControl, onPose, onSta
         try {
           if (typeof data !== 'string' || data.length > 4096) throw new Error();
           const message = JSON.parse(data);
-          if (message.version !== PROTOCOL) { fail('手机页面版本不匹配，请重新扫码'); return; }
+          if (message.version !== PROTOCOL) { fail(msg.runtime.mismatch); return; }
           onControl(message);
-        } catch { fail('控制消息无效，请重新配对'); }
+        } catch { fail(msg.runtime.invalidMessage); }
       };
     } else if (value.label === 'pose') {
       pose = value;
@@ -234,8 +235,8 @@ export function createPeer({ role, room, token, onOpen, onControl, onPose, onSta
       value.onmessage = ({ data }) => onPose?.(data);
     } else { value.close(); return; }
     value.onopen = checkOpen;
-    value.onclose = () => fail('连接已断开，请重新配对');
-    value.onerror = () => fail('数据通道异常，请重新配对');
+    value.onclose = () => fail(msg.runtime.disconnected);
+    value.onerror = () => fail(msg.runtime.channelError);
     checkOpen();
   }
   if (role === 'desktop') {
@@ -244,14 +245,14 @@ export function createPeer({ role, room, token, onOpen, onControl, onPose, onSta
   } else pc.ondatachannel = ({ channel: value }) => channel(value);
   pc.onicecandidate = ({ candidate }) => { if (candidate && !signal.completeICE) sendSignal({ type: 'signal', candidate: candidate.toJSON() }); };
   pc.onconnectionstatechange = () => {
-    if (pc.connectionState === 'failed' || pc.connectionState === 'closed') fail('直连失败，请检查局域网连接后重新配对');
-    else if (pc.connectionState === 'disconnected') onStatus('连接暂时中断，已停止操控');
+    if (pc.connectionState === 'failed' || pc.connectionState === 'closed') fail(msg.runtime.failed);
+    else if (pc.connectionState === 'disconnected') onStatus(msg.runtime.interrupted);
   };
   async function offer() {
     if (role !== 'desktop' || offered || closed) return;
     offered = true;
     startDeadline();
-    onStatus('正在建立局域网直连…');
+    onStatus(msg.runtime.connecting);
     await pc.setLocalDescription(await pc.createOffer());
     if (signal.completeICE) await gatherICE(pc);
     if (!closed) await sendSignal({ type: 'signal', description: pc.localDescription.toJSON() });
@@ -275,7 +276,7 @@ export function createPeer({ role, room, token, onOpen, onControl, onPose, onSta
         if (pc.remoteDescription) await pc.addIceCandidate(message.candidate);
         else if (candidates.length < 64) candidates.push(message.candidate);
       }
-    }).catch((error) => fail(`配对协商失败：${error.message || error.name || '未知错误'}`));
+    }).catch((error) => fail(msg.runtime.pairingFailed(error.message || error.name || msg.runtime.unknown)));
   }
   function close() {
     if (closed) return;

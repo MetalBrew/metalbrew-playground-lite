@@ -1,3 +1,4 @@
+import { msg } from '../language.js';
 import '@fontsource-variable/jetbrains-mono';
 import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, Decoration, lineNumbers, highlightActiveLineGutter, keymap, drawSelection, highlightActiveLine } from '@codemirror/view';
@@ -45,7 +46,7 @@ const wrappedIndent = EditorView.decorations.compute(['doc'], (state) => {
   return Decoration.set(lines);
 });
 
-export function createPythonEditor({ parent, source, label = 'Python 代码', language = 'Python', change = () => {}, measure = () => {}, readonly = false, extensions = [] }) {
+export function createPythonEditor({ parent, source, label = msg.notebook.editor, language = 'Python', change = () => {}, measure = () => {}, readonly = false, extensions = [] }) {
   const theme = new Compartment();
   const editor = new EditorView({ parent, state: EditorState.create({ doc: source, extensions: [EditorView.lineWrapping, wrappedIndent, EditorState.tabSize.of(4), lineNumbers(), history(), drawSelection(), highlightActiveLine(), highlightActiveLineGutter(), indentOnInput(), bracketMatching(), closeBrackets(), autocompletion(), language === 'Python' ? python() : [], syntaxHighlighting(highlight), theme.of(editorThemes[currentTheme()]), EditorState.readOnly.of(readonly), keymap.of([indentWithTab, ...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...completionKeymap]), EditorView.updateListener.of((update) => { if (update.docChanged) change(update.state.doc.toString()); if (update.docChanged || update.heightChanged) requestAnimationFrame(measure); }), EditorView.contentAttributes.of({ 'aria-label': label }), extensions] }) });
   const unobserve = observeTheme((value) => editor.dispatch({ effects: theme.reconfigure(editorThemes[value]) }));
@@ -56,7 +57,7 @@ export function createPythonEditor({ parent, source, label = 'Python 代码', la
 
 export function codeFoldButton(expand, action, sourceId) {
   const icon = (expand ? Down : Up)({ theme: 'outline', size: 14, fill: 'currentColor', strokeWidth: 3 }).replace(/<\?xml[^>]*>/g, '');
-  return `<button type="button" class="cell-${expand ? 'expand' : 'collapse'}" ${action} aria-controls="${sourceId}" ${expand ? 'aria-expanded="false"' : 'aria-label="收起单元格" title="收起单元格"'} aria-hidden="true" inert>${expand ? '展开单元格 ' : ''}${icon}</button>`;
+  return `<button type="button" class="cell-${expand ? 'expand' : 'collapse'}" ${action} aria-controls="${sourceId}" ${expand ? 'aria-expanded="false"' : `aria-label="${msg.notebook.collapseCell}" title="${msg.notebook.collapseCell}"`} aria-hidden="true" inert>${expand ? msg.notebook.expandCell : ''}${icon}</button>`;
 }
 
 export function updateCodeFold(row, editor, folded, selector, previewLines = 5) {
