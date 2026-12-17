@@ -70,3 +70,28 @@ class LiftControl:
         if disable and self._enabled:
             self.disable()
         self._closed = True
+
+
+class Lift(LiftControl):
+    def __init__(self, robot):
+        backend = robot._connect()
+        interface = None
+        if backend.environment == "real":
+            devices = backend.device_info()["devices"]
+            interface = next(
+                (d.removesuffix("-lift") for d in devices if d.endswith("-lift")), None
+            )
+        super().__init__(interface)
+        self._robot = robot
+
+    async def move(self, height, *, duration=2):
+        """Set the stroke in metres and return the measured stroke after duration."""
+        if self._robot._active:
+            raise RuntimeError("Move the lift outside a robot session")
+        self.enable()
+        try:
+            self.control_height(height)
+            await self._robot.run(duration=duration)
+        finally:
+            self.disable()
+        return self.read_height()

@@ -91,9 +91,14 @@ test('A tool turn can undo Python writes, but keeps subsequent human changes', a
 });
 
 test('Every bundled notebook has its private files and statically imported helpers', async t => {
-  const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false }, optimizeDeps: { noDiscovery: true } });
+  const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
   t.after(() => server.close());
   const { createProject } = await server.ssrLoadModule('/src/create/project.js');
+  const sample = createProject({
+    notebook: { metadata: { metalbrew: { id: 'test' } }, cells: [] },
+    pythonModules: { 'metalbrew_playground.scenes.test.geometry': 'def center(x, y): return (x + y) / 2' },
+  });
+  assert(sample.files.has('metalbrew_playground/scenes/test/geometry.py'));
   for (const name of readdirSync('src/scenes')) {
     const dir = 'src/scenes/' + name + '/';
     if (!existsSync(dir + 'zh/notebook.ipynb')) continue;
@@ -105,11 +110,25 @@ test('Every bundled notebook has its private files and statically imported helpe
       const { files } = createProject({ pythonModules, notebook });
       const book = parseDocument(files.get(mainFile));
       assert.equal(book.metadata.metalbrew.id, name);
+      if (/^B\d\d_/.test(name) || name === 'C01_tag_pick') {
+        const code = book.cells.filter(cell => cell.cell_type === 'code');
+        assert.equal(code[0].metadata.metalbrew?.collapsed, true, name);
+        assert(!code[1].metadata.metalbrew?.collapsed, name);
+        assert.match(code[0].source, /^from metalbrew_sdk\.sync import Robot$/m, name);
+        for (const cell of code) {
+          assert.doesNotMatch(cell.source, /#\s*@(param|title)\b|\bawait\b|\brobot\.init\(/, cell.id);
+        }
+      }
       const paths = [...files.keys()];
       assert(!paths.some(path => path.startsWith('metalbrew_sdk') || path.includes('/notebook/')));
       for (const key of Object.keys(pythonModules)) assert(files.has(key.replaceAll('.', '/') + '.py'));
       for (const text of [...files.values(), ...book.cells.map(cell => cell.source)]) {
-        for (const [, module] of text.matchAll(/^\s*(?:from|import) (metalbrew(?:_playground)?(?:\.\w+)*)\b/gm)) {
+        assert.doesNotMatch(text, /^\s*(?:from|import) metalbrew\b/m);
+        for (const [, module] of text.matchAll(/^\s*(?:from|import) (metalbrew_sdk(?:\.\w+)*)\b/gm)) {
+          const file = 'src/python/' + module.replaceAll('.', '/');
+          assert(existsSync(file + '.py') || existsSync(file + '/__init__.py'), name + ' ' + module);
+        }
+        for (const [, module] of text.matchAll(/^\s*(?:from|import) (metalbrew_playground(?:\.\w+)*)\b/gm)) {
           const file = module.replaceAll('.', '/');
           assert(files.has(file + '.py') || paths.some(path => path.startsWith(file + '/')), name + ' ' + file);
         }

@@ -16,6 +16,7 @@ from playground_lite.resources.models.export import (
     compact,
     export_scene,
 )
+from playground_lite.resources.models.lift import mount_lift
 from playground_lite.resources.models.pack import pack_scenes
 from playground_lite.resources.scenes.A01_basic.end_effectors import (
     attach_end_effector,
@@ -59,16 +60,7 @@ def main():
         if len(finger_names) != hand.dof:
             raise ValueError("Studio Wuji Hand 2 joint count differs from the SDK")
         names.extend(finger_names)
-        spec.worldbody.add_geom(
-            name="studio_pedestal",
-            type=mujoco.mjtGeom.mjGEOM_CYLINDER,
-            size=(0.075, 0.36, 0),
-            pos=(0, 0, 0.36),
-            rgba=(0.22, 0.24, 0.24, 1),
-            contype=0,
-            conaffinity=0,
-            group=1,
-        )
+        mount_lift(spec)
         for actuator in list(spec.actuators):
             spec.delete(actuator)
         for joint in names:

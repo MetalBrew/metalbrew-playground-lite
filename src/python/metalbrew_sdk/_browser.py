@@ -1,4 +1,5 @@
 import json
+from importlib.util import find_spec
 
 import numpy as np
 from _metalbrew import bridge
@@ -6,7 +7,19 @@ from metalbrew_sdk._messages import messages
 from pyodide.ffi import jsnull
 
 
+async def ensure_package(module):
+    """Load optional camera dependencies in lessons that did not preload them."""
+    if find_spec(module) is None:
+        from _metalbrew_notebook import loadImports
+
+        await loadImports(f"import {module}")
+
+
 class BrowserBackend:
+    @staticmethod
+    def environment_name():
+        return str(bridge.environment)
+
     def __init__(self, model=None):
         if (
             model is not None
@@ -15,7 +28,7 @@ class BrowserBackend:
         ):
             raise ValueError(messages["model"])
         self._session = None
-        self.environment = str(bridge.environment)
+        self.environment = self.environment_name()
         self.generation = bridge.generation
         self.metadata = bridge.meta.to_py()
         self.capabilities = frozenset(bridge.capabilities.to_py())
@@ -112,48 +125,18 @@ class BrowserBackend:
             ).to_py()
         )
 
-    async def wrist_ik(self, targets, previous, lift_height, previous_height, policy):
-        payload = json.dumps(
-            {
-                "targets": targets,
-                "previous": previous,
-                "height": lift_height,
-                "previousHeight": previous_height,
-                "policy": policy,
-            },
-            allow_nan=False,
-        )
-        result = (await self.transport.wristIK(payload)).to_py()
-        if result.get("unreachable"):
-            raise ValueError("Wrist target is outside the reachable workspace")
-        if result["lift"] is jsnull:
-            result["lift"] = None
-        return result
+    def base(self):
+        base = np.asarray(self.transport.base().to_py())
+        return base[:3], base[3:].reshape(3, 3)
+
+    def self_collision(self, q):
+        return bool(self.transport.selfCollision(np.asarray(q).tolist()))
 
     def pose(self, site, q):
         return np.array(self.transport.pose(site, np.asarray(q).tolist()).to_py())
 
     def jacobian(self, site, q):
         return np.array(self.transport.jacobian(site, np.asarray(q).tolist()).to_py())
-
-    def fit_pose(self, site, pose, q, precision):
-        result = self.transport.fitPose(
-            site,
-            np.r_[pose.position, pose.rotation.ravel()].tolist(),
-            np.asarray(q).tolist(),
-            precision,
-        )
-        return np.array(result.to_py())
-
-    def qp(self, H, f, lower, upper):
-        return np.array(
-            self.transport.qp(
-                np.asarray(H).ravel().tolist(),
-                np.asarray(f).tolist(),
-                np.asarray(lower).tolist(),
-                np.asarray(upper).tolist(),
-            ).to_py()
-        )
 
     async def capture(self, name, *, depth=True):
         return (await self.transport.camera(name, depth)).to_py()

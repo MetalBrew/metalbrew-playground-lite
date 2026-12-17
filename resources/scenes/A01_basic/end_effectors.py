@@ -30,15 +30,25 @@ def prepare_end_effector(scene, kind, side):
             asset_side = "left" if lateral > 0 else "right"
         frame.pos = geometry.pos
         frame.quat = geometry.quat
-        scene.delete(geometry)
     else:
         set_wuji_mount(side, frame, mount, lateral)
+    scene.delete(geometry)
     transform = np.eye(4)
     rotation = np.empty(9)
     mujoco.mju_quat2Mat(rotation, frame.quat)
     transform[:3, :3] = rotation.reshape(3, 3)
     transform[:3, 3] = frame.pos
     return transform, asset_side
+
+
+def add_gripper_tcp(spec, side):
+    """Midpoint of the parallel finger pads in the gripper mount frame."""
+    spec.body(f"{side}/dm_{side}_gripper_base").add_site(
+        name=f"{side}_tcp",
+        pos=(0.14625, 0.023 if side == "left" else -0.023, -0.00022),
+        size=(0.001, 0, 0),
+        rgba=(0, 0, 0, 0),
+    )
 
 
 def attach_end_effector(

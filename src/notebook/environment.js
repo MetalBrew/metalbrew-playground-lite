@@ -4,7 +4,7 @@ import lock from 'pyodide/pyodide-lock.json';
 import notebookPackages from '../../resources/notebook/notebook-python.json';
 import project from '../../package.json';
 
-export const notebookEnvironment = { mode: 'dynamics', robot: 'semi_lv1', model: 'notebook/physics.mjb', metadata: 'notebook/physics.json', packages: ['numpy'] };
+export const notebookEnvironment = { mode: 'dynamics', robot: 'semi_lv1_lift', model: 'notebook/physics.mjb', metadata: 'notebook/physics.json', packages: ['numpy'] };
 export const applicationEnvironment = (scene, packages = ['numpy']) => ({ mode: 'kinematic', robot: 'semi_lv1', scene, model: `scenes/${scene}/physics.mjb`, metadata: `scenes/${scene}/physics.json`, packages });
 const packages = { ...lock.packages, ...notebookPackages };
 
@@ -32,7 +32,7 @@ export function notebookResources(environment) {
     return key;
   })]));
   return {
-    ...(environment.mode === 'python' ? {} : { simulation: ['mujoco', environment.model, environment.metadata, 'physics/daqp.mjs', 'physics/daqp.wasm', ...(environment.detector ? ['ort', `scenes/${environment.scene}/parts.onnx`] : [])] }),
+    ...(environment.mode === 'python' ? {} : { simulation: ['mujoco', environment.model, environment.metadata, ...(environment.mode === 'kinematic' ? ['physics/daqp.mjs', 'physics/daqp.wasm'] : [])] }),
     ...(environment.mode === 'kinematic' && environment.poseIK !== false ? { ik: ['physics/locus.mjb', 'physics/locus.json'] } : {}),
     python: python.filter((key) => !key.endsWith('.whl')),
     ...groups,

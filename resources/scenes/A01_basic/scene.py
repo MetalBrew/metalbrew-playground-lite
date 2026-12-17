@@ -6,6 +6,7 @@ import numpy as np
 
 from core.motion_safety import Collision
 from core.robots.semi_lv1 import SCENE_XML
+from playground_lite.resources.models.lift import mount_lift
 from playground_lite.resources.scenes.A01_basic.controllers import (
     SIDES,
     GripperController,
@@ -202,6 +203,7 @@ class BasicOperationScene:
                 friction=friction,
                 solref=(0.006, 1),
             )
+        mount_lift(spec)
         self.configure_spec(spec)
         spec.option.timestep = 0.002 if grippers else 0.001
         if grippers:

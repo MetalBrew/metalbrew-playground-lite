@@ -152,7 +152,7 @@ def share_robot_visuals(destination, only=None):
         reference.body(i).name for i in range(reference.nbody)
     }:
         names.discard("head_camera_link")
-    shared = names - {
+    shared = names - {"base_link"} - {
         f"{side}_wrist_{part}_link"
         for side in ("left", "right")
         for part in ("pitch", "camera")

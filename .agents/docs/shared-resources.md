@@ -18,7 +18,7 @@
 | 加载、进度和占位 | [loading-screen.js](../../src/ui/loading-screen.js)、[loading-progress.js](../../src/ui/loading-progress.js)、[loading-step.js](../../src/ui/loading-step.js) 管加载界面、百分比滚动与步骤。资源状态来自 [Downloads](../../src/scenes/resources.js) 与实际初始化状态。 |
 | 播放和姿态过渡 | [playback-controls.js](../../src/ui/playback-controls.js) 为播放、倍速和进度条，[demos/](../../src/demos/) 为录制播放，[pose-transition.js](../../src/simulation/pose-transition.js) 为动作进入、跳转和归位过渡。 |
 | 创作工作面板和设置 | [authoring/](../../src/authoring/) 共用 API 配置、模型字段、面板与样式。[python/editor.js](../../src/python/editor.js) 共用 Python 编辑器。私有 Harness、媒体流程和任务协议位于各自的 [例程目录](../../src/scenes/)。 |
-| 例程状态与控件 | [scenes/shared/](../../src/scenes/shared/) 放共享状态渲染、条码和液体等。[A07](../../src/scenes/A07_tangram/physics.js) 与 C02 共用[离线模型](../../resources/scenes/shared/tangram/)。[四个双臂例程](sim2real-workcells.md)共用[规划和视觉计算](../../src/python/metalbrew_playground/manipulation/)、[工作站控制](../../src/python/metalbrew_playground/manipulation/workcell.py)、[运动学与检测](../../src/scenes/shared/workcell.js)和[模型构建](../../resources/scenes/shared/automation.py)。[teleop/controls.js](../../src/teleop/controls.js) 提供遥操的标准输入控件，手指共用 [hand-skills.js](../../src/teleop/hand-skills.js)。 |
+| 例程状态与控件 | [scenes/shared/](../../src/scenes/shared/) 放共享状态渲染、条码和液体等。[A07](../../src/scenes/A07_tangram/physics.js) 使用[离线模型](../../resources/scenes/shared/tangram/)。[自动化例程](sim2real-workcells.md)使用[公共 SDK](../../src/python/metalbrew_sdk/) 和[圆柱、杯垫模型](../../resources/scenes/C01_tag_pick/)。[teleop/controls.js](../../src/teleop/controls.js) 提供遥操的标准输入控件，手指共用 [hand-skills.js](../../src/teleop/hand-skills.js)。 |
 
 场景逻辑可在画面准备期间并行下载和初始化。进入工作台就显示左侧目录，场景就绪即开放交互，右侧栏缓动进入。百分比由真实下载与组件初始化驱动，个位和十位独立逐位滚动，进度跳跃时可以略过整圈。数字停在 100% 后与步骤列表一起退场，再淡出占位图和遮罩，让 3D 画面出现。动画只控制视觉呈现。快速切换取消旧动画，减少动态效果时直接应用终态。滚动遮罩只改变列表边缘，卡片背景与毛玻璃保持在共享样式中。
 
@@ -37,7 +37,9 @@
 
 | 需要 | 现有资源 |
 | --- | --- |
-| 机器人视觉网格、各物理后端与 SDK 环境 | [public/models/](../../public/models/)、[public/physics/](../../public/physics/)、[public/notebook/](../../public/notebook/)、[public/python/](../../public/python/)。共享场景环境见 [public/scenes/shared/](../../public/scenes/shared/)，包括 `position`、`semi-lv1`。 |
+| 机器人视觉网格、各物理后端与 SDK 环境 | [public/models/](../../public/models/)、[public/physics/](../../public/physics/)、[public/notebook/](../../public/notebook/)、[public/python/](../../public/python/)。共享场景环境见 [public/scenes/shared/](../../public/scenes/shared/)，包括 `position`、`lift`。 |
+| 机器人升降台与末端 | B01–B07 使用[可动升降台和夹爪](../../resources/notebook/model.py)。固定高度场景通过 [mount_lift](../../resources/models/lift.py) 保持原基座高度和关节索引。左右腕按变体各装一种[末端](../../resources/scenes/A01_basic/end_effectors.py)，检查占位块是否已移除。 |
+| 教学场景分配 | B08 使用 `A01_basic/hand`。B09、B10 和 C01 共用 [C01_tag_pick](../../resources/scenes/C01_tag_pick/scene.py) 的圆柱、杯垫和相机配置。注册入口见 [catalog](../../src/scenes/index.js)。 |
 | 原生模型导出、打包和压缩 | [resources/native.py](../../resources/native.py)、[export.py](../../resources/models/export.py)、[pack.py](../../resources/models/pack.py)、[compress-models.mjs](../../resources/models/compress-models.mjs)。需要更新 Locus 时显式使用 `--weights`，按 [实际脚本](../../resources/models/supersonic_lite.py) 生成 SuperSonicLite。 |
 | 场景封面和加载预览 | [capture.mjs](../../resources/previews/capture.mjs)、[convert.py](../../resources/previews/convert.py)、[preview.js](../../resources/previews/preview.js)。构图和交付规则见 [新例程工作流](new-scene.md#缩略图和加载占位)。 |
 | XR 录制和产品内播放 | [resources/recorder/](../../resources/recorder/) 采集和整合，[src/demos/](../../src/demos/) 运行产品内播放。录制需与模型版本、物体顺序和形变布局匹配。见 [设备与录制开发](devices.md#xr-录制)。 |

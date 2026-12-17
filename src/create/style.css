@@ -61,7 +61,7 @@
 .is-create #playground { --tree-width: clamp(226px, calc(var(--cr-middle) * .30), 300px) }
 .is-create #playground>.right-panels>.notebook-window { min-height: 100%; border-radius: 0; animation: none }
 .is-create .notebook-window:before, .is-create .notebook-toolbar>strong { display: none }
-.is-create .notebook-toolbar { gap: 4px; padding: 8px 12px; border-radius: 0; height: 50px }
+.is-create .notebook-toolbar { display: flex; gap: 4px; padding: 8px 12px; border-radius: 0; height: 50px }
 .is-create .notebook-toolbar>.cr-button { margin-left: auto }
 .is-create .notebook-toolbar>.cr-button[aria-expanded=true] { color: var(--accent-ink); background: var(--surface-active) }
 .is-create .create-toggle { margin: 0; white-space: nowrap }

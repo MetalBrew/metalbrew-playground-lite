@@ -537,6 +537,7 @@ to{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){input[role=switch],input[role=switch]::after{transition:none}}
 
 .is-authoring .right-panels{--right-sidebar-min:360px;--right-sidebar-max:520px}
+.is-notebook .right-panels{--right-sidebar-fluid:calc(39vw - 37px);--right-sidebar-max:560px}
 .notebook-inputs:empty{display:none}
 
 

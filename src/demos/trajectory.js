@@ -9,7 +9,6 @@ const recordingSpecs = {
   A01_basic: { models: ['A01_basic', 'A01_basic/hand'] },
   A03_parcel: parcel,
   A05_popcorn: {},
-  A06_engraving: {},
   A07_tangram: {},
   A08_shipping_label: shippingLabel,
   A10_thermos_filling: {},

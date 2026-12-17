@@ -67,7 +67,7 @@
 
 ## 真机默认采集
 
-OS 将头部双目作为一个 **2560 × 720、60 FPS 的 MJPEG 流**采集，SDK 对应 `observation.images.global`。现有采集配置未注明拼图中左右目的顺序。Lite 的仿真 SDK 按左目、右目顺序横向拼接。
+OS 将头部双目作为一个 **2560 × 720、60 FPS 的 MJPEG 流**采集，SDK 对应 `observation.images.global`。现有采集配置未注明拼图中左右目的顺序。Lite 的 `Cameras` 在 SIM 按左目、右目顺序横向拼接。高层 `robot.head.capture()` 在 SIM 只取左目，在 REAL 取拼图左半幅，真机目序仍需核实。
 
 ## LV1 仿真模型
 
@@ -89,10 +89,14 @@ OS 将头部双目作为一个 **2560 × 720、60 FPS 的 MJPEG 流**采集，SD
 
 **实机标定状态**　现有资料未给出实机各眼的内参、畸变系数、双目相对位姿或校正矩阵。实机测距和三维重建需要按实际采集模式标定，仿真的 47 mm 基线与针孔内参适用于当前模型。
 
+## Notebook 取帧
+
+上表描述源模型。运行时按实际帧使用 `frame.rgb.shape` 和 `frame.focal`。[取帧入口](../../src/notebook/worker.js)在普通 SIM 中使用 320 × 240，B09、B10 和 C01 的 RGB-D 帧为 1152 × 1152。[圆柱场景](../../resources/scenes/C01_tag_pick/scene.py)将头部垂直视场设为 54°。原始头部 JPEG 走[双目渲染配置](../../src/notebook/head-camera.js)，每目 1280 × 720。REAL 的高层取帧只提供 RGB。
+
 ## 来源
 
 - 用户提供的 HBVCAM-F2439GS-2 V11 商品参数图。
 - 用户提供的镜头图纸《2.02mm（20279 125度）.pdf》，第 1 页。
 - OS 仓库的 `metalbrew_drivers/visionboard/stream.sh` 和 `core/camera.py`。
 - OS 仓库 `visualization/assets/Semi_MetalBrew_LV1/` 下的 `Semi_MetalBrew_LV1.urdf`、`Semi_MetalBrew_LV1.xml` 和 `tools/validate_generated.py`。
-- Lite 的 [仿真相机 SDK](../../src/python/metalbrew_sdk/camera/camera.py)。
+- Lite 的 [原始相机接口](../../src/python/metalbrew_sdk/camera/camera.py)和[单目取帧与定位](../../src/python/metalbrew_sdk/camera/__init__.py)。

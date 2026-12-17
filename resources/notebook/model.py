@@ -1,11 +1,24 @@
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import mujoco
 import numpy as np
 
-from core.robots import semi_lv1
-from playground_lite.resources.models.export import SPECS, compact, model_source
+from core.robots import semi_lv1_lift as robot
+from playground_lite.resources.models.export import (
+    RESULTS,
+    SPECS,
+    compact,
+    export_scene,
+    model_source,
+)
+from playground_lite.resources.models.pack import pack_scenes
+from playground_lite.resources.scenes.A01_basic.end_effectors import (
+    add_gripper_tcp,
+    attach_end_effector,
+    prepare_end_effector,
+)
 from visualization.runtime import load_model
 
 
@@ -21,6 +34,26 @@ def export():
             if geom.contype & (1 | 8 | 16):
                 geom.conaffinity |= 1 | 8 | 16
         for side in ("right", "left"):
+            spec.delete(spec.body(f"{side}_hand_target"))
+            spec.delete(spec.camera(f"{side}_wrist_camera"))
+            spec.delete(spec.geom(f"{side}_wrist_camera_lens"))
+            transform, asset = prepare_end_effector(spec, "gripper", side)
+            quat = np.empty(4)
+            mujoco.mju_mat2Quat(quat, transform[:3, :3].ravel())
+            attach_end_effector(
+                spec,
+                "gripper",
+                side,
+                asset,
+                position=transform[:3, 3],
+                quaternion=quat,
+                keep_cameras=True,
+            )
+            add_gripper_tcp(spec, side)
+            spec.add_exclude(
+                bodyname1=f"{side}_wrist_roll_link",
+                bodyname2=f"{side}/dm_{side}_gripper_base",
+            )
             wrist = spec.body(f"{side}_wrist_pitch_link")
             wrist.add_site(
                 name=f"{side}_hand_site",
@@ -34,7 +67,14 @@ def export():
                 bodyname1=f"{side}_wrist_roll_link",
                 bodyname2=f"{side}_wrist_pitch_link",
             )
+        for geom in spec.geoms:
+            if geom.name.startswith(("left/", "right/")) and (
+                geom.contype or geom.conaffinity
+            ):
+                geom.group = 3
         for actuator in spec.actuators:
+            if actuator.name not in robot.JOINT_KPKD:
+                continue
             position_gains[actuator.name] = [
                 float(-parameter * actuator.gear[0] ** 2)
                 for parameter in actuator.biasprm[1:3]
@@ -48,34 +88,55 @@ def export():
         captured.append(spec.copy())
 
     model = load_model(
-        semi_lv1.SCENE_XML, joint_prefix=None, configure=configure, floor_collision=True
+        robot.SCENE_XML, joint_prefix=None, configure=configure, floor_collision=True
     )
-    actuator_ids = np.arange(model.nu)
-    joint_ids = model.actuator_trnid[:, 0]
+    actuator_ids = np.array([model.actuator(name).id for name in position_gains])
+    lift = model.actuator("lift").id
+    height = 0.22
+    hand_a = [
+        [model.actuator(f"{side}/dm_{side}_gripper_drive_joint").id]
+        for side in ("left", "right")
+    ]
+    joint_ids = model.actuator_trnid[actuator_ids, 0]
     names = [model.joint(i).name for i in joint_ids]
-    limits = model.actuator_forcerange
+    limits = model.actuator_forcerange[actuator_ids]
     qadr, dofs = model.jnt_qposadr[joint_ids], model.jnt_dofadr[joint_ids]
     data = mujoco.MjData(model)
+    data.joint("lift_joint").qpos[0] = height
     for side in ("right", "left"):
         data.joint(f"{side}_shoulder_pitch_joint").qpos[0] = -0.4
+        data.joint(f"{side}_shoulder_roll_joint").qpos[0] = (
+            -0.1 if side == "right" else 0.1
+        )
         data.joint(f"{side}_elbow_joint").qpos[0] = 0.8
     mujoco.mj_forward(model, data)
-    visual = json.loads((root / "public/scenes/shared/semi-lv1/scene.gltf").read_text())
-    bodies = {
-        int(node["name"].removeprefix("body_")): model.body(node["extras"]["name"]).id
-        for node in visual["nodes"]
-        if node.get("name", "").startswith("body_")
-    }
+    name = "shared/lift"
+    visual = export_scene(SimpleNamespace(model=model, data=data), name)
+    visual["camera"] = {"position": [1.87, 1.57, 1.43], "target": [0.08, 0.72, 0]}
+    pack_scenes(RESULTS, root / "public/scenes", {name: visual}, split_meshes=True)
     metadata = {
         "mujoco": mujoco.__version__,
         "dt": model.opt.timestep,
         "home": data.qpos[qadr].tolist(),
-        "robotName": semi_lv1.NAME,
+        "robotName": robot.NAME,
         "position_gains": [position_gains[name] for name in names],
-        "joint_targets": [semi_lv1.JOINT_TARGET[name] for name in names],
+        "joint_targets": [robot.JOINT_TARGET[name] for name in names],
         "joints": names,
-        "gains": [semi_lv1.JOINT_KPKD[name] for name in names],
-        "lift": None,
+        "gains": [robot.JOINT_KPKD[name] for name in names],
+        "lift": {
+            "actuator": lift,
+            "qadr": int(model.joint("lift_joint").qposadr[0]),
+            "home": height,
+            "range": model.actuator_ctrlrange[lift].tolist(),
+        },
+        "wrists": [
+            model.body(f"{side}_wrist_pitch_link").id for side in ("left", "right")
+        ],
+        "grippers": True,
+        "end_effector": "gripper",
+        "hand_a": hand_a,
+        "hand_q": model.jnt_qposadr[model.actuator_trnid[hand_a, 0]].tolist(),
+        "hand_limits": model.actuator_ctrlrange[hand_a].tolist(),
         "cameras": {
             model.camera(i).name: {"id": i, "fov": float(model.cam_fovy[i])}
             for i in range(model.ncam)
@@ -85,7 +146,7 @@ def export():
         "site_bodies": model.site_bodyid.tolist(),
         "site_positions": model.site_pos.tolist(),
         "site_quaternions": model.site_quat.tolist(),
-        "render_bodies": [bodies[i] for i in range(len(bodies))],
+        "render_bodies": list(range(model.nbody)),
         "lower": model.jnt_range[joint_ids, 0].tolist(),
         "upper": model.jnt_range[joint_ids, 1].tolist(),
         "torque_limits": limits.tolist(),
@@ -98,9 +159,9 @@ def export():
                 for motor in bus["motors"]
                 if motor["joint"] in names
             ]
-            for bus in semi_lv1.BUSES
+            for bus in robot.BUSES
         },
-        "source": model_source(semi_lv1.SCENE_XML),
+        "source": model_source(robot.SCENE_XML),
     }
     SPECS[id(model)] = captured[0]
     compact(model, target / "physics.mjb")

@@ -1,4 +1,3 @@
-import { msg } from '../locales/index.js';
 export const defaultTargetSite = (meta) => meta.sites.right_hand_site ?? Object.values(meta.sites).find((site) => site >= 0) ?? meta.sites.right_wrist;
 
 export function applicationMetadata(mj, runtime) {
@@ -19,16 +18,4 @@ export function applicationMetadata(mj, runtime) {
     site_quaternions: sites.map((_, i) => Array.from(model.site_quat.slice(i * 4, i * 4 + 4))),
     render_bodies: Array.from({ length: model.nbody }, (_, i) => i), cameras: Object.fromEntries(names(7, model.ncam).map((name, id) => [name, { id, fov: model.cam_fovy[id] }])),
   };
-}
-export function targetForSite(data, meta, site, values) {
-  const body = meta.site_bodies[site];
-  let ancestor = body, side = meta.wrists.indexOf(ancestor);
-  while (side < 0 && ancestor > 0) { ancestor = meta.body_parents[ancestor]; side = meta.wrists.indexOf(ancestor); }
-  if (side < 0) throw new Error(msg.notebook.siteParent);
-  const wrist = meta.wrists[side], R = data.site_xmat.slice(site * 9, site * 9 + 9), p = data.site_xpos.slice(site * 3, site * 3 + 3);
-  const W = data.xmat.slice(wrist * 9, wrist * 9 + 9), w = data.xpos.slice(wrist * 3, wrist * 3 + 3);
-  const desired = values.slice(3), local = Array.from({ length: 3 }, (_, i) => R[i] * (w[0] - p[0]) + R[3 + i] * (w[1] - p[1]) + R[6 + i] * (w[2] - p[2]));
-  const rel = Array.from({ length: 9 }, (_, a) => { const i = Math.floor(a / 3), j = a % 3; return R[i] * W[j] + R[3 + i] * W[3 + j] + R[6 + i] * W[6 + j]; });
-  const matrix = [0, 1, 2].map((i) => [...[0, 1, 2].map((j) => desired[i * 3] * rel[j] + desired[i * 3 + 1] * rel[3 + j] + desired[i * 3 + 2] * rel[6 + j]), values[i] + desired[i * 3] * local[0] + desired[i * 3 + 1] * local[1] + desired[i * 3 + 2] * local[2]]);
-  return { side, matrix: [...matrix, [0, 0, 0, 1]], body };
 }

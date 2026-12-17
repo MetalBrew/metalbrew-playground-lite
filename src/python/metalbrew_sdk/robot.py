@@ -1,14 +1,32 @@
 import inspect
 import math
 from contextlib import asynccontextmanager
+from functools import cached_property
 from types import SimpleNamespace
 
 import numpy as np
 from metalbrew_sdk._messages import messages
+from pyodide.ffi import jsnull
 
+from ._arm import Arm
 from ._browser import BrowserBackend
 from ._compensation import Compensation
+from .camera import Camera
 from .eef import EEF_SPECS, EndEffector
+from .geometry import Pose
+from .lift.lift import Lift
+
+sim: "Robot"
+real: "Robot"
+
+__all__ = ["Pose", "Robot", "real", "sim"]
+
+
+def __getattr__(name):
+    if name in ("sim", "real"):
+        return Robot(backend=name)
+    raise AttributeError(name)
+
 
 DEFAULT_MODE = "qd"
 TRANSITION_TIME = 5.0
@@ -119,7 +137,9 @@ class RobotState:
             np.take(self._backend.read()["qpos"], self.comp.act_qadr, out=result)
         else:
             names = self._backend.device_info()["joints"]
-            rows = dict(zip(names, self._backend.device_snapshot()["joints"], strict=True))
+            rows = dict(
+                zip(names, self._backend.device_snapshot()["joints"], strict=True)
+            )
             for i, name in enumerate(self.names):
                 result[i] = rows[name][0]
         return result
@@ -137,42 +157,209 @@ class RobotState:
         return values["time"]
 
 
-class Runtime:
-    def __init__(
-        self,
-        application="application",
-        idle_motion=None,
-        *,
-        robot=None,
-        backend=None,
-        state_machine=True,
-    ):
-        if backend not in (None, "sim", "real"):
-            raise ValueError("Choose the sim or real backend")
+class Joint:
+    def __init__(self, robot, name):
+        self.robot, self.name = robot, name
+
+    @property
+    def angle(self):
+        return self.robot._snapshot(self.name)[0]
+
+    @property
+    def target(self):
+        """Commanded angle in radians during a control session."""
+        state = self._state()
+        return float(state.target[state._joint[self.name]])
+
+    @target.setter
+    def target(self, angle):
+        state = self._state()
+        state.target[state._joint[self.name]] = angle
+
+    def _state(self):
+        if not self.robot._active:
+            raise RuntimeError("Joint targets require an active robot session")
+        return self.robot._control
+
+    @property
+    def gravity(self):
+        """Torque in N·m needed to hold this joint against gravity."""
+        comp = self.robot.comp()
+        index = comp.act_names.index(self.name)
+        return float(comp.tau(mode="q")[comp.act_dofs[index]])
+
+    @property
+    async def q(self):
+        return (await self.robot.read(self.name))[0]
+
+    async def move(self, angle):
+        return float((await self.robot.write(**{self.name: angle}))[0])
+
+
+class Tool:
+    def __init__(self, robot):
+        self._robot = robot
+
+    def init(self, name, *, hands=None):
+        robot = self._robot
+        if robot._active:
+            raise RuntimeError("Configure the end effector before opening a session")
+        if name not in EEF_SPECS:
+            raise ValueError(f"Unknown tool: {name}")
+        robot._eef = EndEffector(
+            robot._connect(), EEF_SPECS[name], robot=robot.model, hands=hands
+        )
+        return robot._eef
+
+    def __getattr__(self, name):
+        if self._robot._eef is None:
+            raise RuntimeError("Call robot.eef.init() first")
+        return getattr(self._robot._eef, name)
+
+
+class Robot:
+    def __init__(self, *, backend=None):
         self._environment = backend
-        if idle_motion is not None:
-            raise ValueError("Custom OS idle motion is unavailable in Lite")
-        self.application = application
-        self.state_machine_enabled = state_machine
-        self.settings = SimpleNamespace(control_hz=100.0, default_mode=DEFAULT_MODE)
-        self._robot_name = robot
-        self._backend = None
-        self._control = None
-        self._active = False
-        self._running = False
-        self._shutdown = False
-        self._ik_targets = [None, None]
-        self._ik_height = None
-        self._ik_policy = None
-        self._ik_busy = False
-        self._eef = None
-        self.eef_specs = EEF_SPECS
-        self._observe = None
-        self._enabled = None
+        self.state_machine_enabled = backend == "real"
+        self.application = "application"
+        self.control_hz = 100.0
+        self.default_mode = DEFAULT_MODE
+        self._active = self._running = self._shutdown = False
+        self._observe = self._enabled = None
+        self._backend = self._control = self._eef = None
+        self.eef = Tool(self)
+        self.left, self.right = Arm(self, 0), Arm(self, 1)
+        self.head = Camera(self, "head_left_camera")
+
+    @cached_property
+    def lift(self):
+        return Lift(self)
+
+    def init(self, model=None, ip=None):
+        if self._active:
+            raise RuntimeError("Robot is busy")
+        if ip is not None:
+            raise ValueError("Choose the connection in Playground")
+        self._model(model)
+        self._control = self._eef = None
+
+    @property
+    def model(self):
+        return self._model()
+
+    def __getattr__(self, name):
+        if not name.startswith("_"):
+            joint = name.removesuffix("_joint") + "_joint"
+            if joint in self.model.JOINT_KPKD:
+                return Joint(self, joint)
+        raise AttributeError(name)
+
+    async def read(self, name=None):
+        return self._snapshot(name)
+
+    def _snapshot(self, name):
+        backend = self._connect()
+        key = None if name is None else name.removesuffix("_joint") + "_joint"
+        if backend.environment == "real":
+            rows = backend.device_snapshot().get("joints", [])
+            result = {
+                n: tuple(row[:3])
+                for n, row in zip(backend.device_info()["joints"], rows)
+                if row is not None and row is not jsnull
+            }
+        else:
+            meta = backend.metadata
+            values = backend.read()
+            torque = values["torque"]
+            result = {
+                n: (
+                    float(values["qpos"][meta["qadr"][i]]),
+                    float(values["qvel"][meta["dofs"][i]]),
+                    None if torque is None else float(torque[i]),
+                )
+                for i, n in enumerate(meta["joints"])
+            }
+        return result if key is None else result[key]
+
+    def _simulation(self):
+        backend = self._connect()
+        if backend.environment != "sim":
+            raise NotImplementedError(
+                "This operation currently requires the SIM backend"
+            )
+        return backend
+
+    def _angles(self):
+        backend = self._simulation()
+        return backend.read()["qpos"][backend.metadata["qadr"]]
+
+    def fk(self, side, joints=None):
+        """Wrist pose in the robot base frame, with optional angle overrides."""
+        if side not in ("left", "right"):
+            raise ValueError("Expected left or right")
+        q = self._angles()
+        if joints is not None:
+            names = self._connect().metadata["joints"]
+            for name, value in joints.items():
+                if not np.isfinite(value):
+                    raise ValueError("Expected finite angles")
+                q[names.index(name.removesuffix("_joint") + "_joint")] = value
+        return getattr(self, side)._pose(q, wrist=True)
+
+    def pose(self, *, left=None, right=None, lift_height=None):
+        """Solve for wrist angles without commanding either arm."""
+        if left is None and right is None:
+            raise ValueError("Supply a left or right wrist target")
+        backend = self._simulation()
+        if lift_height is not None:
+            lift = backend.metadata.get("lift")
+            if not lift or not lift["range"][0] <= lift_height <= lift["range"][1]:
+                raise ValueError("Invalid lift height")
+            # Wrist and base translate together. The base-relative target is unchanged.
+        q = self._angles()
+        result = {}
+        for arm, goal in ((self.left, left), (self.right, right)):
+            if goal is not None:
+                q = arm._solve(q, goal, wrist=True)
+                result.update(
+                    {backend.metadata["joints"][i]: float(q[i]) for i in arm._axes}
+                )
+        return result
+
+    @asynccontextmanager
+    async def motion(self):
+        self._simulation()
+        if self._active:
+            raise RuntimeError("Robot is busy")
+        if (
+            self._eef is None
+            and self._backend.metadata.get("end_effector") == "gripper"
+        ):
+            self.eef.init("gripper")
+        self.prepare()
+        async with self.session(standby=False) as state:
+            yield state
+
+    @asynccontextmanager
+    async def _motion(self):
+        self._simulation()
+        if self._running:
+            raise RuntimeError("A control loop is already running")
+        if self._active:
+            yield self._control
+        else:
+            async with self.motion() as control:
+                yield control
+
+    async def _tick(self):
+        state = self._control
+        self._write(state, state.command)
+        await state._backend.cycle()
+        state._read()
 
     def _connect(self):
         if self._backend is None:
-            backend = BrowserBackend(self._robot_name)
+            backend = BrowserBackend()
             if (
                 self._environment is not None
                 and self._environment != backend.environment
@@ -184,7 +371,7 @@ class Runtime:
         self._backend.check()
         return self._backend
 
-    def robot(self, name=None):
+    def _model(self, name=None):
         backend = self._connect()
         metadata = backend.metadata
         if backend.environment == "real":
@@ -268,19 +455,17 @@ class Runtime:
                 "SDK backend does not match the active Notebook environment"
             )
         if isinstance(robot, str):
-            self.robot(robot)
-        elif robot is not None and robot.NAME != self.robot().NAME:
+            self._model(robot)
+        elif robot is not None and robot.NAME != self._model().NAME:
             raise ValueError("Robot model does not match the current scene")
         view = options.pop("view", False)
         if view not in (False, True, "web"):
             raise ValueError("Lite renders the simulation in the Notebook")
         name = options.pop("robot", None)
         if name is not None:
-            self.robot(name)
+            self._model(name)
         supports_mit = "mit" in backend.capabilities
-        mode = options.pop(
-            "mode", self.settings.default_mode if supports_mit else "none"
-        )
+        mode = options.pop("mode", self.default_mode if supports_mit else "none")
         if not options.pop("comp", True):
             mode = "none"
         if mode not in ("q", "qd", "none"):
@@ -288,7 +473,7 @@ class Runtime:
         position_control = (
             options.pop("position_control", True) and backend.environment == "sim"
         )
-        hz = options.pop("control_hz", self.settings.control_hz)
+        hz = options.pop("control_hz", self.control_hz)
         if not 10 <= hz <= 1000:
             raise ValueError("Control frequency must be within [10, 1000] Hz")
         source = options.pop("compensation_source", "command")
@@ -301,7 +486,7 @@ class Runtime:
             raise ValueError(
                 "This environment only supports constraint position control with mode='none'"
             )
-        config = self.robot()
+        config = self._model()
         robot_gains = config.JOINT_KPKD
         if body and not set(joints or names) <= robot_gains.keys():
             raise ValueError(messages["mismatch"])
@@ -328,7 +513,6 @@ class Runtime:
     @asynccontextmanager
     async def session(
         self,
-        control,
         *,
         observe=None,
         running=None,
@@ -337,7 +521,8 @@ class Runtime:
         position_filter=None,
         standby=True,
     ):
-        if control is not self._control or self._active:
+        control = self._control or self.prepare()
+        if self._active:
             raise RuntimeError("Expected a prepared control with no active session")
         backend = self._connect()
         self._shutdown = False
@@ -403,7 +588,12 @@ class Runtime:
     def stopped(self):
         return self._shutdown or (self._enabled is not None and not self._enabled())
 
-    async def run(self, control, step, *, duration=None):
+    async def run(self, step=None, *, duration=None, **session):
+        async with self.session(**session):
+            await self.loop(step, duration=duration)
+
+    async def loop(self, step=None, *, duration=None):
+        control = self._control
         if not self._active or control is not self._control or self._running:
             raise RuntimeError(
                 "Expected an active control session with no running loop"
@@ -521,93 +711,61 @@ class Runtime:
         if self._observe is not None:
             self._observe(control.feedback, control.applied, torque)
 
-    async def control_mit(
-        self, *, kp=None, kd=None, dq=0.0, tau=None, duration=1.0, mode=None, **joints
+    async def home(self, *, duration=1.0):
+        """Move body joints to the scene's starting pose without resetting props."""
+        meta = self._simulation().metadata
+        targets = dict(zip(meta["joints"], meta["home"], strict=True))
+        return await self.write(duration=duration, **targets)
+
+    async def write(
+        self, *, kp=None, kd=None, dq=None, tau=None, duration=1.0, **joints
     ):
         if not joints or not math.isfinite(duration) or duration <= 0:
             raise ValueError("Supply joint targets and a finite positive duration")
-        if self._connect().environment == "real" and (
-            np.any(dq) or (tau is not None and np.any(tau))
+        backend = self._connect()
+        names = [n.removesuffix("_joint") + "_joint" for n in joints]
+        if len(set(names)) != len(names):
+            raise ValueError("Duplicate joint")
+        if "mit" not in backend.capabilities and any(
+            v is not None for v in (kp, kd, dq, tau)
         ):
-            raise ValueError(
-                "Explicit nonzero velocity and feedforward are simulation only"
-            )
-        if tau is not None and mode not in (None, "none"):
-            raise ValueError("Explicit feedforward requires compensation to be off")
-        gains = self.robot().JOINT_KPKD
-        defaults = np.array([gains[name] for name in joints]).T
-        target = np.array(
-            np.broadcast_arrays(
-                defaults[0] if kp is None else kp,
-                defaults[1] if kd is None else kd,
-                tuple(joints.values()),
-                dq,
-                0.0 if tau is None else tau,
-            ),
-            dtype=float,
+            raise ValueError("This model accepts position targets only")
+        if backend.environment == "real" and (np.any(dq) or np.any(tau)):
+            raise ValueError("Velocity and feedforward are simulation only")
+        command = np.zeros((5, len(names)))
+        gains = self.model.JOINT_KPKD
+        command[:2] = np.array([gains[name] for name in names]).T
+        command[2] = tuple(joints.values())
+        for i, v in ((0, kp), (1, kd), (3, dq), (4, tau)):
+            if v is not None:
+                command[i] = v
+        if not np.isfinite(command).all() or (command[:2] < 0).any():
+            raise ValueError("Expected finite targets and nonnegative gains")
+        state = self.prepare(
+            position_control="mit" not in backend.capabilities,
+            use_command_gains=True,
+            joints=names if backend.environment == "real" else None,
         )
-        if (
-            target.shape != (5, len(joints))
-            or not np.isfinite(target).all()
-            or (target[:2] < 0).any()
+        axes = state.indices(names)
+        if np.any(command[2] < state._lower[axes]) or np.any(
+            command[2] > state._upper[axes]
         ):
-            raise ValueError("MIT targets must be finite and gains nonnegative")
-        control = self.prepare(
-            mode="none"
-            if tau is not None
-            else (self.settings.default_mode if mode is None else mode),
-            position_control=False,
-            gains=dict(zip(joints, target[:2].T, strict=True)),
-            joints=tuple(joints) if self._connect().environment == "real" else None,
-        )
+            raise ValueError("Target outside joint limits")
         if tau is not None:
-            control.mode = None
-        axes = control.indices(joints)
-        async with self.session(control, standby=False):
-            control.hold()
-            control.command[:, axes] = target
-            await self.run(control, None, duration=duration)
+            state.mode = None
+        async with self.session(standby=False):
+            start = state.target[axes].copy()
+            state.command[:, axes] = command
 
-    async def ik(self, *, left=None, right=None, lift_height=None):
-        if left is None and right is None:
-            raise ValueError("Supply a left or right wrist target")
-        if self._ik_busy:
-            raise RuntimeError("IK already in progress on this Runtime")
-        targets = []
-        for side, target in enumerate((left, right)):
-            if target is None:
-                targets.append(None)
-                continue
-            pose = np.array(target, dtype=float)
-            if pose.shape not in ((3,), (7,)) or not np.isfinite(pose).all():
-                raise ValueError(
-                    f"{('left', 'right')[side]} wrist requires finite xyz or xyz + wxyz"
-                )
-            if pose.size == 7:
-                norm = math.hypot(*pose[3:])
-                if not 0 < norm < math.inf:
-                    raise ValueError("Wrist requires a nonzero quaternion")
-                pose[3:] = pose[3:] / norm
-            targets.append(pose.tolist())
-        self._ik_busy = True
-        try:
-            result = await self._connect().wrist_ik(
-                targets, self._ik_targets, lift_height, self._ik_height, self._ik_policy
-            )
-            self._ik_height = result["lift"]
-            self._ik_targets = result["targets"]
-            self._ik_policy = result.get("policy")
-            return result["angles"]
-        finally:
-            self._ik_busy = False
+            def interpolate(control):
+                if dq is None and tau is None:
+                    u = min(1, (control.active_elapsed + control.dt) / (duration * 0.8))
+                    control.target[axes] = start + (command[2] - start) * u * u * (
+                        3 - 2 * u
+                    )
+
+            await self.loop(interpolate, duration=duration)
+            return state.q[axes].copy()
 
     def comp(self):
         return Compensation(self._connect())
-
-    def end_effector(self, spec, robot, *, hands=None):
-        if self._active:
-            raise RuntimeError("Configure the end effector before opening a session")
-        if robot.NAME != self.robot().NAME:
-            raise ValueError("Robot model does not match the current scene")
-        self._eef = EndEffector(self._connect(), spec, robot=robot, hands=hands)
-        return self._eef

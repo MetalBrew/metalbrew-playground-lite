@@ -6,7 +6,6 @@ from functools import partial
 from hashlib import sha256
 from pathlib import Path
 from shutil import copyfile
-from types import SimpleNamespace
 
 import mujoco
 import numpy as np
@@ -21,9 +20,6 @@ from core.process import ROBOT_ROOT
 from core.robots import semi_lv1, semi_lv1_lift
 from playground_lite.resources.scenes.A01_basic.scene import (
     BasicOperationScene,
-)
-from playground_lite.resources.scenes.A02_visual_servo.notebook import (
-    visual_servo_scene,
 )
 from playground_lite.resources.scenes.A03_parcel import (
     parcel_sorting as parcel,
@@ -41,11 +37,6 @@ from playground_lite.resources.scenes.A04_parcel_ramps.scene import (
 from playground_lite.resources.scenes.A05_popcorn.scene import (
     PopcornScene,
 )
-from playground_lite.resources.scenes.A06_engraving.scene import (
-    COLS,
-    ROWS,
-    EngravingScene,
-)
 from playground_lite.resources.scenes.A08_shipping_label.scene import (
     ShippingLabelScene,
 )
@@ -60,25 +51,10 @@ from playground_lite.resources.scenes.A11_supermarket.scene import (
 )
 from playground_lite.resources.scenes.A12_coffee.scene import CoffeeScene
 from playground_lite.resources.scenes.A13_printing.scene import PrintingScene
-from playground_lite.resources.scenes.A14_rj45.scene import create as rj45
-from playground_lite.resources.scenes.A15_tape_lift.scene import create as tape_lift
-from playground_lite.resources.scenes.C01_real_read.notebook import real_read_scene
-from playground_lite.resources.scenes.C02_dual_puzzle.scene import (
-    create as c02_dual_puzzle,
-)
-from playground_lite.resources.scenes.C04_dual_coffee.scene import (
-    create as c04_dual_coffee,
-)
-from playground_lite.resources.scenes.C05_relay_sort.scene import (
-    create as c05_relay_sort,
-)
-from playground_lite.resources.scenes.C06_return_sort.scene import (
-    create as c06_return_sort,
-)
+from playground_lite.resources.scenes.C01_tag_pick.scene import TagPick
 from playground_lite.resources.scenes.D02_roboapi.scene import (
     roboapi_scene,
 )
-from playground_lite.resources.scenes.E03_capstan.scene import create as capstan
 from playground_lite.resources.scenes.D02_roboapi.scene import (
     set_home as set_roboapi_home,
 )
@@ -668,8 +644,6 @@ def align_wrist_home(scene, offset):
     attachment = None
     if isinstance(scene, PopcornScene) and scene.fixed_scoop:
         attachment = "held/scoop"
-    elif isinstance(scene, EngravingScene):
-        attachment = "held/engraver"
     if attachment:
         for target in (model, scene.collision.model):
             held = target.body(attachment).id
@@ -879,21 +853,6 @@ def export_runtime(scene, asset):
         meta["printing"] = scene.printing_metadata()
     if name == "A08_shipping_label":
         meta["shipping"] = scene.shipping_metadata()
-    if name == "A06_engraving":
-        meta.update(
-            field={
-                "rows": ROWS,
-                "cols": COLS,
-                "geom": int(model.geom("objects/surface").id),
-                "id": int(model.hfield("objects/stock").id),
-            },
-            tip=scene.tip,
-            tool={
-                "position": model.body("held/engraver").pos,
-                "quaternion": model.body("held/engraver").quat,
-                "tip": model.site("held/tip").pos,
-            },
-        )
     path = RESULTS / asset / "physics.mjb"
     if name == "A05_popcorn":
         remove_particles(model, data, scene.popcorn, meta, path)
@@ -938,6 +897,11 @@ def export_runtime(scene, asset):
         }
     if isinstance(scene, Workcell):
         result["camera"] = {"position": [0.10, 2.46, 0.51], "target": [0.36, 0.87, 0]}
+    if name == "C01_tag_pick":
+        result["camera"] = {
+            "position": [1.16, 1.48, -0.5],
+            "target": [0.35, 0.85, 0.215],
+        }
     if name == "A13_printing":
         result["camera"] = {
             "position": [-0.52, 1.78, 0.83],
@@ -1068,26 +1032,16 @@ def main():
     }
     factories = {
         "shared/position": position_scene,
-        "A02_visual_servo": visual_servo_scene,
-        "A06_engraving": EngravingScene,
         "D02_roboapi": roboapi_scene,
         **{name: partial(factory, grippers=True) for name, factory in teleop.items()},
         **{
             f"{name}/hand": partial(factory, grippers=False)
             for name, factory in teleop.items()
         },
-        "A14_rj45": rj45,
-        "A15_tape_lift": tape_lift,
-        "C01_real_read": real_read_scene,
-        "C02_dual_puzzle": c02_dual_puzzle,
-        "C04_dual_coffee": c04_dual_coffee,
-        "C05_relay_sort": c05_relay_sort,
-        "C06_return_sort": c06_return_sort,
-        "E03_capstan": capstan,
+        "C01_tag_pick": TagPick,
     }
-    previews = {"shared/semi-lv1": semi_lv1.MODEL_XML}
     parser = argparse.ArgumentParser()
-    parser.add_argument("scene", nargs="?", choices=(*factories, *previews))
+    parser.add_argument("scene", nargs="?", choices=factories)
     parser.add_argument(
         "--weights", action="store_true", help="同步已完成训练的 ONNX 及配套 IK 资源"
     )
@@ -1103,7 +1057,7 @@ def main():
         if args.weights:
             return
         manifest = {}
-        for name in (*factories, *previews):
+        for name in factories:
             subprocess.run(
                 [
                     sys.executable,
@@ -1120,32 +1074,24 @@ def main():
         return
     name = args.scene
     (RESULTS / name).mkdir(parents=True, exist_ok=True)
-    if name in previews:
-        model = mujoco.MjModel.from_xml_path(str(previews[name]))
-        data = mujoco.MjData(model)
-        for side in ("right", "left"):
-            data.joint(f"{side}_shoulder_pitch_joint").qpos[0] = -0.4
-            data.joint(f"{side}_elbow_joint").qpos[0] = 0.8
-        result = export_scene(SimpleNamespace(model=model, data=data), name)
-    else:
-        mujoco.MjSpec.compile = capture_spec
-        scene = factories[name]()
-        try:
-            offset = getattr(scene, "wrist_home_offset", None)
-            if scene.grippers:
-                offset = getattr(scene, "gripper_home_offset", offset or (0, 0, 0))
-            else:
-                offset = getattr(scene, "hand_home_offset", offset)
-            if offset is not None:
-                align_wrist_home(scene, offset)
-            if name == "D02_roboapi":
-                set_roboapi_home(scene)
-            if isinstance(scene, parcel.ParcelWorkstation):
-                scene.reset_parcels()
-            result = export_runtime(scene, name)
-        finally:
-            scene.close()
-            mujoco.MjSpec.compile = COMPILE
+    mujoco.MjSpec.compile = capture_spec
+    scene = factories[name]()
+    try:
+        offset = getattr(scene, "wrist_home_offset", None)
+        if scene.grippers:
+            offset = getattr(scene, "gripper_home_offset", offset or (0, 0, 0))
+        else:
+            offset = getattr(scene, "hand_home_offset", offset)
+        if offset is not None:
+            align_wrist_home(scene, offset)
+        if name == "D02_roboapi":
+            set_roboapi_home(scene)
+        if isinstance(scene, parcel.ParcelWorkstation):
+            scene.reset_parcels()
+        result = export_runtime(scene, name)
+    finally:
+        scene.close()
+        mujoco.MjSpec.compile = COMPILE
     (RESULTS / name / "scene.json").write_text(json.dumps(result))
     if args.publish:
         split_meshes = name != "D02_roboapi"

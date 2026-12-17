@@ -2,7 +2,7 @@ import { mainFile, documentSource, openWorkspace, sourceText } from './workspace
 
 // Resolve Lite helpers from their original sources. The SDK, kernel, wheels and
 // simulation assets stay in the runtime and are never copied into a project.
-const sources = import.meta.glob(['../python/metalbrew.py', '../python/metalbrew_playground/**/*.py', '!../python/metalbrew_playground/notebook/**'], { query: '?raw', import: 'default', eager: true });
+const sources = import.meta.glob(['../python/metalbrew_playground/**/*.py', '!../python/metalbrew_playground/notebook/**'], { query: '?raw', import: 'default', eager: true });
 const libraries = new Map(Object.entries(sources).map(([path, source]) => [path.slice('../python/'.length), source]));
 
 export function createProject({ notebook, pythonModules }) {

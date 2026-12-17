@@ -33,7 +33,7 @@ class WujiHand:
             or disabled_joint is not None
         ):
             raise ValueError(
-                "Configure device options when creating the Runtime end effector"
+                "Configure device options when creating the robot end effector"
             )
         self._side = int(side != "left")
         self.closed = False
@@ -49,7 +49,7 @@ class WujiHand:
                     raise ValueError("Wuji Hand 2 side is unavailable")
             elif end_effector is None or device not in end_effector.options:
                 raise ValueError(
-                    "Use the configured Runtime end effector to control the real hand"
+                    "Use the configured robot end effector to control the real hand"
                 )
         elif self._backend.metadata.get("end_effector") != "wuji_hand2":
             raise ValueError("No simulated Wuji Hand 2 in this environment")
@@ -58,7 +58,7 @@ class WujiHand:
         if self.closed:
             raise RuntimeError("Wuji Hand 2 has been closed")
         if self._end_effector is not None and not self._end_effector.active:
-            raise RuntimeError("Wuji Hand 2 requires an active Runtime session")
+            raise RuntimeError("Wuji Hand 2 requires an active robot session")
 
     def feedback(self):
         if self.closed:

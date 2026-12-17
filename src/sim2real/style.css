@@ -49,9 +49,9 @@
 }
 .right-panels[inert] + .sim2real-panel { visibility: hidden; }
 
-.right-panels:has(> .sim2real-panel) { scroll-padding-top: calc(var(--robot-header) + 8px); }
-.sim2real-panel ~ .notebook-window .notebook-toolbar { top: var(--robot-header); }
-.right-panels > .panel.sim2real-panel {
+/* Notebook sheets scroll the connection card with the content. Only the toolbar sticks. */
+.right-panels:not(:has(> .notebook-window)):has(> .sim2real-panel) { scroll-padding-top: calc(var(--robot-header) + 8px); }
+.right-panels:not(:has(> .notebook-window)) > .panel.sim2real-panel {
   position: sticky;
   top: 0;
   z-index: 6;

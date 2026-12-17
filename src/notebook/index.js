@@ -568,8 +568,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     };
     if (hasSceneInputs && (latestMeta.mode === 'dynamics' || workcell)) {
       const options = workcell ? {
-        fixtures: latestMeta.fixtures,
-        allows: (body) => latestMeta.objects.includes(Number(body.name.slice(5))) || latestMeta.fixtures.includes(Number(body.name.slice(5))) || /^(left|right)\/dm_/.test(body.userData.name),
+        allows: (body) => latestMeta.objects.includes(Number(body.name.slice(5))) || /^(left|right)\/dm_/.test(body.userData.name),
       } : {};
       forceInput = inputsModule.createForceInput(stage, () => visual, (value) => send('drag', { value }), options);
     }

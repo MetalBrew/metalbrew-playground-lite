@@ -220,6 +220,7 @@ body.mobile-workspace #playground > .right-panels:has(> .notebook-window[data-sh
 
 .mobile-workspace .notebook-toolbar {
   --notebook-traffic-size: 36px;
+  --stop-inset: 4px;
   padding: calc(var(--panel-radius) - var(--notebook-traffic-size) / 2);
   background: var(--sheet-notebook-toolbar);
   box-shadow: none;
@@ -257,11 +258,7 @@ body.mobile-workspace #playground > .right-panels:has(> .notebook-window[data-sh
 
 .mobile-workspace .notebook-window.is-running .notebook-running {
   gap: 8px;
-  padding: 4px 8px;
-}
-
-.mobile-workspace .notebook-toolbar .notebook-running button {
-  padding-block: 3px;
+  padding-left: 8px;
 }
 
 .mobile-workspace .notebook-toolbar .notebook-running-label {

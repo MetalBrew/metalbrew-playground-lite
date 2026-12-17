@@ -1196,51 +1196,6 @@
     }
   },
   {
-    "id": "A02_visual_servo",
-    "title": "自动视觉伺服",
-    "description": "通过相机反馈自动调整末端位置，跟随视觉目标。",
-    "category": "现有 Playground",
-    "origin": "现有 Playground",
-    "image": "/ideas/media/existing-A02_visual_servo.webp",
-    "imageKind": "screenshot",
-    "videos": [],
-    "sources": [
-      {
-        "label": "打开现有 Playground",
-        "url": "/?scene=A02_visual_servo"
-      }
-    ],
-    "status": "implemented",
-    "playgroundUrl": "/?scene=A02_visual_servo",
-    "createdAt": "2026-11-20T00:00:00.000Z",
-    "details": {
-      "scenario": "机器人通过虚拟相机观察桌面红色方块，估计三维中心与朝向，再调整夹爪尝试抓取。用户在 Python Notebook 中运行或修改“观察、判断、行动”的完整流程。",
-      "implementation": [
-        "RGB 图像筛选红色区域，结合深度反投影估计目标位姿，不直接读取方块场景坐标。",
-        "使用 SDK 逆运动学与位置控制通道执行；可切换 Locus 与 DAQP 求解器。"
-      ],
-      "assets": [
-        "桌面红色方块、腕部与头部虚拟相机、RGB与深度图、配套 Python Notebook。"
-      ],
-      "logic": [
-        "腕部和头部相机依次尝试定位；运动时周期性观察并更新目标。",
-        "夹爪遮挡时结合最近有效观测与位姿反馈，抓取由 MuJoCo 接触完成。"
-      ],
-      "steps": [
-        "运行感知单元格",
-        "查看相机图像和估计位置",
-        "运行接近与抓取单元格",
-        "观察方块抬升",
-        "修改参数后重试"
-      ],
-      "success": "方块被稳定夹持并抬起；定位或抓取失败会给出相应反馈。",
-      "reference": {
-        "summary": "根据当前 Playground 场景介绍与实现整理。",
-        "embodiment": "本站现有可体验场景"
-      }
-    }
-  },
-  {
     "id": "A03_parcel",
     "title": "快递分拣",
     "description": "识别并搬运包裹，将它们分到对应位置。",
@@ -1324,51 +1279,6 @@
         "继续装入至少十粒"
       ],
       "success": "尝试向纸盒装入至少十粒颗粒，并比较不同轨迹的洒落。",
-      "reference": {
-        "summary": "根据当前 Playground 场景介绍与实现整理。",
-        "embodiment": "本站现有可体验场景"
-      }
-    }
-  },
-  {
-    "id": "A06_engraving",
-    "title": "曲面文字雕刻",
-    "description": "沿曲面规划轨迹，控制工具完成文字雕刻。",
-    "category": "现有 Playground",
-    "origin": "现有 Playground",
-    "image": "/ideas/media/existing-A06_engraving.webp",
-    "imageKind": "screenshot",
-    "videos": [],
-    "sources": [
-      {
-        "label": "打开现有 Playground",
-        "url": "/?scene=A06_engraving"
-      }
-    ],
-    "status": "implemented",
-    "playgroundUrl": "/?scene=A06_engraving",
-    "createdAt": "2026-11-20T00:00:00.000Z",
-    "details": {
-      "scenario": "在起伏曲面上用雕刻棒写字。配套 Notebook 将二维字形转换为轮廓与填充刀路，按曲面法线调整工具朝向，实际刀尖经过后才更新工件凹槽。",
-      "implementation": [
-        "Pillow 栅格化本地字体，按刀具半径内缩字形，提取轮廓和填充线。",
-        "曲面适配器把路径转换为三维刀具位姿，SDK 逆运动学与位置控制执行。"
-      ],
-      "assets": [
-        "球面、波浪面、复合函数面或圆柱弧工件，直径四毫米雕刻棒，本地字体与 Python Notebook。"
-      ],
-      "logic": [
-        "跨过留白时抬刀，保留字形内部空白；预览与实际执行分开。",
-        "高度场由实际刀尖位姿和深度更新，以几何材料去除表现结果，不计算切削力或切屑。"
-      ],
-      "steps": [
-        "选择文字与曲面",
-        "生成字形和刀路",
-        "检查轮廓与填充预览",
-        "运行机器人控制单元格",
-        "观察实际凹槽并调整参数"
-      ],
-      "success": "实际刀尖在曲面留下目标字形，留白和抬刀连接符合规划。",
       "reference": {
         "summary": "根据当前 Playground 场景介绍与实现整理。",
         "embodiment": "本站现有可体验场景"

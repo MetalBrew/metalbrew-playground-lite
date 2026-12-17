@@ -10,7 +10,7 @@
 | [src/scenes/](../../src/scenes/) | `index.js` 注册例程，`features.js` 派生能力标签，`resources.js` 提供场景清单与下载。例程独有前端代码、样式、双语文案、Notebook、脚本和依赖放 `<ID>/`，跨例程实现放 `shared/`。 |
 | [src/ui/](../../src/ui/)、[src/locales/](../../src/locales/)、[src/explore/](../../src/explore/) | 工作台与基础控件、主题、动画和加载，双语文案，探索页。目录名称、摘要和共同用语从 locale 读。 |
 | [src/rendering/](../../src/rendering/)、[src/simulation/](../../src/simulation/)、[src/demos/](../../src/demos/) | 公共渲染、物理和 IK、轨迹录制格式与播放器。例程私有接触计算、状态渲染和资产适配留在例程。 |
-| [src/notebook/](../../src/notebook/)、[src/python/](../../src/python/)、[src/authoring/](../../src/authoring/) | Notebook 窗口和运行环境，Python SDK 与运行时，以及创作型页面共用的面板、API 和编辑控件。 |
+| [src/notebook/](../../src/notebook/)、[src/create/](../../src/create/)、[src/python/](../../src/python/)、[src/authoring/](../../src/authoring/) | Notebook 窗口和运行环境、Create 工作区与 Agent，Python SDK 与运行时，以及创作型页面共用的面板、API 和编辑控件。 |
 | [src/teleop/](../../src/teleop/)、[src/gesture/](../../src/gesture/)、[src/imu/](../../src/imu/)、[src/phone/](../../src/phone/)、[src/webxr/](../../src/webxr/)、[src/sim2real/](../../src/sim2real/) | 遥操输入适配、手势和传感器、手机与 XR 接入、真机连接与会话。跨任务视觉处理归 [src/vision/](../../src/vision/)。 |
 | [resources/](../../resources/) | 离线输入、资源生成和维护工具，按用途分目录，例如 `scenes/<ID>/`、`models/`、`notebook/`、`previews/` 和 `recorder/`。私有模型源文件、素材、导出和辅助脚本随例程。 |
 | [public/](../../public/) | 部署时按 URL 读取的资源。`scenes/<ID>/` 保留该例程的导出、预览和录制，`scenes/shared/` 为复用环境，`models/`、`physics/`、`notebook/`、`python/` 为公共模型和运行依赖。 |
