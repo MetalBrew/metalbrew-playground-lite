@@ -147,7 +147,7 @@ export function createWorkspaceInformation(leftPanels) {
   }
 
   function renderMetrics() {
-    if (!open || !environment?.physics) return;
+    if ((!open && !scroll.closest('.create-environment')) || !environment?.physics) return;
     const speed = status?.paused ? undefined : Number.isFinite(status?.rate) ? status.rate : rate;
     const duration = simulationDuration(status?.time), displayed = Number.isFinite(speed) ? speed.toFixed(1) : null;
     const speedText = displayed === null ? '—' : `${displayed}x`;

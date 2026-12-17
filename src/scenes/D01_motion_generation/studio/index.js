@@ -18,14 +18,13 @@ import List from '@icon-park/svg/es/icons/ListNumbers';
 import Delete from '@icon-park/svg/es/icons/Delete';
 import Key from '@icon-park/svg/es/icons/Key';
 import FileEditing from '@icon-park/svg/es/icons/FileEditing';
-import Close from '@icon-park/svg/es/icons/Close';
 import History from '@icon-park/svg/es/icons/History';
 import Refresh from '@icon-park/svg/es/icons/Refresh';
 import Down from '@icon-park/svg/es/icons/Down';
 import { isDemoPIN, redeemDemoAPI } from '../../../demos/config.js';
 import { edgeViewport, observeScrollEdges, updateKeyedList } from '../../../ui/list.js';
 import { randomUUID } from '../../../authoring/uuid.js';
-import { button, escape, insertStudioLibrary, markdown, mountStudioPanels, pageHeading, sendButton } from '../../../authoring/panels.js';
+import { attachmentComposer, renderAttachments, button, escape, insertStudioLibrary, markdown, mountStudioPanels, pageHeading, sendButton } from '../../../authoring/panels.js';
 import { glyph } from '../../../ui/lite-icons.js';
 import { enterStudioPanel, observeStudioSidebar, revealStudioPanel } from '../../../authoring/sidebar.js';
 import { createStudioRuntime } from './runtime.js';
@@ -182,19 +181,7 @@ export function createStudio({ page, environment, stage, generation, resource, p
     input.disabled = busy;
     const send = composer.querySelector('.studio-send');
     if (send.classList.contains('studio-stop') !== busy) send.outerHTML = sendButton(busy);
-    composer.querySelector('[data-studio="attach"]').disabled = busy;
-    const strip = composer.querySelector('.studio-attachments');
-    strip.replaceChildren();
-    for (const media of state.session.attachments) {
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.dataset.removeMedia = media.id;
-      remove.disabled = busy;
-      remove.title = msg.common.delete(media.file.name);
-      remove.setAttribute('aria-label', remove.title);
-      remove.innerHTML = `<span translate="no">${escape(media.file.name)}</span>${glyph(Close, 14)}`;
-      strip.append(remove);
-    }
+    renderAttachments(composer, state.session.attachments, busy);
   }
   function attachFiles(files) {
     if (busy || state.panel !== 'chat') return;
@@ -411,7 +398,7 @@ export function createStudio({ page, environment, stage, generation, resource, p
         return `<details class="studio-tool-call ${call.state}" data-call-group="${escape(group[0].id)}" data-tool-count="${group.length > 1 ? group.length : 0}"><summary aria-busy="${call.state === 'running'}">${toolStatus(call)}${call.rows !== undefined ? `<span class="studio-tool-rows" data-frame-progress="${escape(call.id)}">${msg.studio.lines(call.rows)}</span>` : ''}${group.length > 1 ? `<span class="studio-tool-count" aria-label="${msg.studio.calls(group.length)}">${group.length}</span>` : ''}</summary>${group.map(item => (item.source ? `<button type="button" data-tool-source="${escape(item.id)}" class="studio-script">${glyph(Code, 16)}edit_motion.py</button>` : '') + toolResultHTML(item)).join('')}</details>`;
       }).join('')}</div></details>${generating || compiled ? `<div class="studio-tool studio-generated ${generating ? 'running' : 'done'}" data-chat-asset="generation-${escape(event.key)}" data-progress="${generating ? 'running' : 'done'}" role="status"><div class="studio-status-row">${toolStatus({ name: generating ? msg.studio.generating : msg.studio.generated, state: generating ? 'running' : 'done' }, Database)}</div></div>` : ''}</div>`;
     }).join('') : welcomeHTML()}<div class="studio-stream notebook-markdown">${escape(streaming)}</div></div>`;
-    elements.detail.innerHTML = header.replace('</header>', `<div class="studio-heading-actions">${navigation}</div></header>`) + `<div class="studio-chat${events.length ? '' : ' is-empty'}">${edgeViewport('chat-viewport', chatContent)}<form class="studio-composer"><div class="studio-compose-surface"><input type="file" class="studio-media" multiple accept="image/*,video/*" hidden><div class="studio-attachments"></div><div class="studio-compose-row">${button('attach', msg.studio.attach, Plus, 'studio-icon')}<textarea rows="1" aria-label="${msg.studio.description}" placeholder="${msg.studio.placeholder}">${escape(session?.draft || '')}</textarea>${sendButton(busy)}</div></div></form></div>`;
+    elements.detail.innerHTML = header.replace('</header>', `<div class="studio-heading-actions">${navigation}</div></header>`) + `<div class="studio-chat${events.length ? '' : ' is-empty'}">${edgeViewport('chat-viewport', chatContent)}${attachmentComposer({ attach: msg.studio.attach, placeholder: msg.studio.placeholder, label: msg.studio.description, draft: session?.draft, accept: 'image/*,video/*', busy })}</div>`;
     if (!events.length) renderSuggestions();
     if (busy && !activeTools) {
       const thinking = document.createElement('div');

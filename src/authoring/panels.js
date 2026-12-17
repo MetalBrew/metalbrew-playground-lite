@@ -4,6 +4,8 @@ import { Marked } from 'marked';
 import Check from '@icon-park/svg/es/icons/CheckOne';
 import Loading from '@icon-park/svg/es/icons/Loading';
 import Caution from '@icon-park/svg/es/icons/Caution';
+import Plus from '@icon-park/svg/es/icons/Plus';
+import Close from '@icon-park/svg/es/icons/Close';
 import Send from '@icon-park/svg/es/icons/ArrowUp';
 import Square from '@icon-park/svg/es/icons/Square';
 import { sceneBreadcrumb, sceneIntroduction } from '../ui/scene-controls.js';
@@ -33,6 +35,28 @@ export const heading = (title, actions = '') => `<header class="studio-heading">
 export const pageHeading = (title, backLabel = msg.studio.back) => `<header class="studio-heading studio-page-heading"><button type="button" data-studio="back" class="studio-back" aria-label="${escape(backLabel)}" title="${escape(backLabel)}">${icon('back', 22)}</button><h2>${escape(title)}</h2></header>`;
 export const sendButton = (busy, sendLabel = msg.studio.send, stopLabel = msg.studio.stop) => busy ? button('stop', stopLabel, Square, 'studio-send studio-stop danger-action') : `<button type="submit" class="studio-send primary" title="${sendLabel}" aria-label="${sendLabel}">${glyph(Send, 23)}</button>`;
 export const composer = (input, submit, controls = '') => `<form class="studio-composer"><div class="studio-compose-surface">${controls}<div class="studio-compose-row">${input}${submit}</div></div></form>`;
+
+export function attachmentComposer({ attach, placeholder, label = placeholder, draft = '', accept = '', busy = false }) {
+  const controls = `<input type="file" class="studio-media" multiple accept="${accept}" hidden><div class="studio-attachments"></div>`;
+  const input = `${button('attach', attach, Plus, 'studio-icon')}<textarea rows="1" aria-label="${escape(label)}" placeholder="${escape(placeholder)}">${escape(draft)}</textarea>`;
+  return composer(input, sendButton(busy), controls);
+}
+
+export function renderAttachments(form, attachments, busy) {
+  form.querySelector('[data-studio="attach"]').disabled = busy;
+  const strip = form.querySelector('.studio-attachments');
+  strip.replaceChildren();
+  for (const { file, id } of attachments) {
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.dataset.removeMedia = id;
+    remove.disabled = busy;
+    remove.title = msg.common.delete(file.name);
+    remove.setAttribute('aria-label', remove.title);
+    remove.innerHTML = `<span translate="no">${escape(file.name)}</span>${glyph(Close, 14)}`;
+    strip.append(remove);
+  }
+}
 
 let introductions;
 window.addEventListener('languagechange', () => {

@@ -1,3 +1,4 @@
+import { createFilesystem } from '../create/filesystem.js';
 import { msg } from '../locales/index.js';
 import { handSkill } from '../teleop/hand-skills.js';
 import { loadModels, initMujoco, simulationConfiguration } from '../simulation/engine.js';
@@ -7,7 +8,8 @@ import { createMuJoCoDrag } from '../simulation/mujoco-drag.js';
 import { loadLocus } from '../simulation/robot-inference.js';
 import { Matrix4, Quaternion } from 'three';
 import { PhysicsClock } from '../simulation/physics-clock.js';
-const pythonSources = import.meta.glob('../python/**/*.py', { query: '?raw', import: 'default', eager: true });
+import kernelSource from '../python/metalbrew_playground/notebook/_kernel.py?raw';
+const pythonSources = import.meta.glob('../python/metalbrew_sdk/**/*.py', { query: '?raw', import: 'default', eager: true });
 import { notebookResources } from './environment.js';
 import { loadPython } from '../python/runtime.js';
 import { notebookCameraMounts } from '../simulation/wrist-camera-mounts.js';
@@ -16,7 +18,7 @@ import { headCamera } from './head-camera.js';
 import { createRemote } from '../sim2real/worker.js';
 
 const downloads = new Downloads((file) => send('download', file));
-let generation = 0, sceneModules = [], token = 0, mj, py, qp, model, data, query, meta, buffers, kernel, running = false;
+let generation = 0, filesystem, token = 0, mj, py, qp, model, data, query, meta, buffers, kernel, running = false;
 let stopRequested = false, cell = null, period = 0.01, lastSnapshot = 0;
 const pendingComms = [];
 let requestSerial = 0;
@@ -129,7 +131,7 @@ function clearControl({ devices = true } = {}) {
     liftTarget = null;
     if (capture) finishCapture(msg.kernel.captureEnded);
   }
-  if (!data) return;
+  if (!externalJoint) return; // The workcell may still be loading when the scene is suspended.
   data.ctrl.fill(0);
   data.qfrc_applied.fill(0);
   externalJoint.fill(0);
@@ -501,8 +503,11 @@ async function initialize(message) {
     loadImports: (source) => py.loadPackagesFromImports(source, { messageCallback: () => {}, errorCallback: (error) => send('output', { cell, name: 'stderr', text: `${error}\n` }) }),
   });
   if (message.interrupt) { interrupt = new Uint8Array(message.interrupt); py.setInterruptBuffer(interrupt); }
-  installModules(message.modules);
-  kernel = py.pyimport('metalbrew_playground.notebook._kernel');
+  // Keep the long-lived kernel outside the reloadable project package.
+  py.FS.writeFile('/home/pyodide/_metalbrew_kernel.py', kernelSource);
+  kernel = py.pyimport('_metalbrew_kernel');
+  filesystem = createFilesystem(py);
+  filesystem.mount(message.modules);
   kernel.reset(!!remote);
   downloads.release(Object.values(resources).flat());
   send('loaded', { meta, python: py.version });
@@ -531,16 +536,11 @@ async function reuse(message) {
   backendRoute = 0;
   if (interrupt) interrupt[0] = 0;
   await cancelTasks();
-  await py.runPythonAsync(`import sys
-for name in list(sys.modules):
-    if name.startswith('metalbrew_playground.scenes.'):
-        del sys.modules[name]
-`, { globals: py.globals });
   cell = null;
   kernel.reset(!!remote);
 
   generation++;
-  installModules(message.modules);
+  filesystem.mount(message.modules);
   stopRequested = false;
   token = message.id;
   if (data) reset();
@@ -556,6 +556,7 @@ async function execute(message) {
   if (interrupt) interrupt[0] = 0;
   let success = true;
   try {
+    filesystem.sync(message.changes);
     if (message.restart) {
       await cancelTasks();
       cell = null; kernel.reset(!!remote);
@@ -578,6 +579,13 @@ async function execute(message) {
     if (stopRequested) {
       for (const message of pendingComms.splice(0)) send('comm-done', { request: message.request });
     } else drainComms();
+    try {
+      const changes = filesystem.collect();
+      if (changes.size) send('files', { changes });
+    } catch (error) {
+      success = false;
+      send('output', { cell, name: 'stderr', text: error.message });
+    }
     send('finished', { success, stopped: stopRequested });
     cell = null;
   }
@@ -635,6 +643,8 @@ self.onmessage = async ({ data: message }) => {
     else if (message.type === 'reset' && !executionTask) {
       clearControl(); await cancelTasks();
       cell = null;
+      if (!remote && data) reset();
+      filesystem.mount(message.files);
       kernel.reset(!!remote);
       send('reset');
     }
@@ -681,17 +691,5 @@ function drainComms() {
       send('comm-done', { request: message.request });
       cell = null;
     }
-  }
-}
-
-function installModules(modules = {}) {
-  for (const file of sceneModules) py.FS.unlink(file);
-  sceneModules = [];
-  for (const [name, source] of Object.entries(modules)) {
-    const match = /^metalbrew_playground\.scenes\.([A-Z]\d{2}_[a-z_]+)\.[a-z][a-z_]*$/.exec(name);
-    if (!match || match[1] !== environment.scene || source.length > 200000) throw new Error(msg.kernel.invalidModule);
-    const file = `/home/pyodide/${name.replaceAll('.', '/')}.py`;
-    py.FS.mkdirTree(file.slice(0, file.lastIndexOf('/')));
-    py.FS.writeFile(file, source); sceneModules.push(file);
   }
 }

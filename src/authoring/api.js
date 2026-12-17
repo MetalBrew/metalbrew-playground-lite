@@ -4,7 +4,7 @@ export { loadAPI, saveAPI } from './api-config.js';
 const preferredModel = 'gpt-6.3-astra';
 export const selectModel = (models) => models.includes(preferredModel) ? preferredModel : models[0] || '';
 
-function endpoint(config, path) {
+export function endpoint(config, path) {
   const url = new URL(config.baseUrl.replace(/\/+$/, '') + '/' + path);
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error(msg.api.invalidUrl);
   return url.href;

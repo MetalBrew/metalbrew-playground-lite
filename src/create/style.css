@@ -1,0 +1,268 @@
+.is-create {
+  --cr-top: 66px;
+  --cr-middle: calc(100vw - var(--cr-left) - var(--cr-right) - 48px);
+  --cr-start: calc(var(--cr-left) + 24px);
+}
+.is-create .site-brand { top: 13px; left: 19px }
+.is-create #scene-view {
+  inset: var(--cr-top) auto 12px 12px;
+  width: var(--cr-left);
+  border-radius: var(--panel-radius);
+  background: var(--surface-low);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+.is-create #playground > :is(.workspace-information, .sidebar-resize) { display: none }
+.is-create #playground > .left-panels {
+  z-index: 18;
+  inset: calc(var(--cr-top) + 10px) auto auto 22px;
+  width: min(344px, var(--cr-left) - 20px);
+  height: min(530px, 66dvh, 100dvh - var(--cr-top) - 48px);
+  visibility: hidden;
+  pointer-events: none;
+  transition: none;
+}
+.is-create #playground > .left-panels.cr-popup {
+  visibility: visible; pointer-events: auto;
+}
+.is-create .catalog>h2 { display: none }
+.is-create .catalog-viewport { margin-top: 48px; --edge-overlap: 0px }
+.is-create .catalog-scroll { scroll-padding-top: 0 }
+.is-create .left-panels:not(.cr-revealed) :is(.catalog-viewport,.cr-close-catalog) { opacity: 0; pointer-events: none }
+.is-create .catalog { border-radius: 14px; background: color-mix(in srgb, var(--surface-solid) 90%, transparent); box-shadow: var(--menu-shadow) }
+.cr-close-catalog { position: absolute; right: 10px; top: 7px; z-index: 3 }
+.cr-host .focus-backdrop { z-index: 17; pointer-events: auto }
+.is-create #playground > .sim2real-panel {
+  top: calc(var(--cr-top) + 10px);
+  right: auto;
+  left: calc(32px + var(--cr-menu-width));
+  width: min(350px, var(--cr-left) - var(--cr-menu-width) - 30px);
+  --robot-header: 42px;
+  container-type: inline-size;
+  border-radius: 14px;
+}
+.is-create #playground > .sim2real-panel.is-expanded {
+  left: 22px; width: min(378px, var(--cr-left) - 20px); z-index: 10;
+}
+.is-create #playground > .sim2real-panel:not(.is-expanded) { background: var(--glass) }
+.is-create #playground .sim2real-header { min-height: 42px; padding: 4px 8px; gap: 4px }
+.is-create #playground .sim2real-entry { min-width: 0; padding: 5px }
+.is-create .sim2real-entry strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.is-create #playground .right-panels {
+  inset: var(--cr-top) auto 12px var(--cr-start);
+  width: var(--cr-editor-width, var(--cr-middle)) !important;
+  transition: none;
+  z-index: 2;
+  background: var(--glass);
+  --right-sidebar-min: 0;
+  --right-sidebar-max: none;
+  container-type: inline-size;
+}
+.is-create #playground:has(.cr-tree-open:not(.cr-floating)) .right-panels { --cr-editor-width: calc(var(--cr-middle) - var(--tree-width)); border-radius: var(--panel-radius) 0 0 var(--panel-radius) }
+.is-create #playground { --tree-width: clamp(226px, calc(var(--cr-middle) * .30), 300px) }
+.is-create #playground>.right-panels>.notebook-window { min-height: 100%; border-radius: 0; animation: none }
+.is-create .notebook-window:before, .is-create .notebook-toolbar>strong { display: none }
+.is-create .notebook-toolbar { gap: 4px; padding: 8px 12px; border-radius: 0; height: 50px }
+.is-create .notebook-toolbar>.cr-button { margin-left: auto }
+.is-create .notebook-toolbar>.cr-button[aria-expanded=true] { color: var(--accent-ink); background: var(--surface-active) }
+.is-create .create-toggle { margin: 0; white-space: nowrap }
+.is-create .notebook-window-actions { overflow: hidden }
+
+.is-create #detail.cr-code-view { height: 100%; overflow: hidden }
+.cr-code-view :is(.notebook-document, .cr-add), .notebook-window:not(.cr-code-view) .cr-file { display: none }
+.cr-host [hidden], .cr-file [hidden] { display: none !important }
+.cr-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-width: 28px; min-height: 28px; padding: 5px; border-radius: 8px;
+  background: transparent; color: var(--muted); font-size: var(--text-caption);
+}
+.cr-button svg { flex: none }
+.cr-button:hover { color: var(--ink) }
+.cr-host .cr-catalog {
+  position: absolute; top: calc(var(--cr-top) + 10px); left: 22px;
+  z-index: 8; padding: 0 15px; height: 42px; border-radius: 14px; gap: 8px;
+  background: var(--glass); color: var(--ink); font-size: var(--text-body); font-weight: var(--weight-heading);
+}
+.cr-catalog svg { width: 21px; height: 21px }
+.cr-host > .sidebar-resize[aria-orientation=horizontal] { transform: rotate(90deg); cursor: ns-resize }
+.cr-host > .sidebar-resize { width: 16px; margin-left: 4px }
+.cr-host > .sidebar-resize:before { inset-inline: 6px }
+.cr-host > .sidebar-resize .sidebar-resize-grip { inset-inline: -4px }
+.create-environment {
+  position: absolute; left: 24px; bottom: 24px; width: calc(var(--cr-left) - 24px); max-height: 55dvh; container-type: inline-size;
+  display: flex; flex-direction: column; z-index: 3; border-radius: 15px; background: color-mix(in srgb, var(--surface-solid) 88%, transparent);
+}
+.create-environment>header, .cr-heading, .cr-tree-bar { display: flex; align-items: center; gap: 4px; padding: 7px 10px }
+.create-environment>header button { padding: 5px 10px }
+.create-environment>header>:last-child { margin-left: auto }
+.create-environment.folded { height: auto !important }
+.folded>header>:last-child { rotate: 180deg }
+.create-environment #interaction, .cr-log { padding: 0 12px 12px; overflow: auto; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; animation: none }
+.create-environment #interaction>:is(.feature-support,.description) { display: none }
+
+.create-environment .notebook-inputs { margin: 0; gap: 6px }
+.create-environment .notebook-input small { display: none }
+
+.cr-line { display: block; width: 100%; color: var(--ink); background: transparent; padding: 1px; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; font: 12px/1.6 'JetBrains Mono Variable', monospace }
+.cr-line.error, .cr-error { color: var(--error-ink) }
+.cr-tree {
+  position: absolute; inset: var(--cr-top) calc(var(--cr-right) + 24px) 12px auto;
+  z-index: 4; width: var(--tree-width); border-radius: 0 var(--panel-radius) var(--panel-radius) 0;
+  border-left: 1px solid var(--border); display: flex; flex-direction: column;
+}
+.cr-floating .cr-tree {
+  top: calc(var(--cr-top) + 52px); right: calc(var(--cr-right) + 32px); bottom: auto;
+  max-height: calc(100dvh - var(--cr-top) - 90px); width: min(315px, var(--cr-middle) - 30px);
+  background: var(--surface-solid); border-radius: 14px; box-shadow: var(--menu-shadow);
+}
+.cr-tree-bar { gap: 0; font-size: var(--text-caption); border-bottom: 1px solid var(--border-soft); min-height: 48px }
+.cr-tree-bar strong { margin-right: auto }
+.cr-paths { flex: 1; overflow: auto; padding: 8px 6px }
+.cr-path { display: flex; position: relative; align-items: center; border-radius: 7px }
+.cr-path.active { background: var(--surface-hover) }
+.cr-path>.cr-button { min-width: 0; justify-content: flex-start; flex: 1; color: var(--ink); font-size: 12px; padding-block: 7px }
+.cr-path>.cr-button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.cr-tabs { scrollbar-width: thin; display: flex; overflow: auto; align-items: stretch; background: var(--surface-low); position: sticky; top: 50px; z-index: 3; backdrop-filter: var(--glass-filter); flex: none; border-bottom: 1px solid var(--border-soft) }
+.cr-tab { display: flex; gap: 0; padding: 2px 8px; flex: none }
+.cr-tab.active { box-shadow: inset 0 -2px var(--accent-ink) }
+.cr-tab.active button { color: var(--ink) }
+.cr-tab button { font-size: 12px }
+.cr-tab svg { width: 13px }
+.cr-file { flex: 1; min-height: 0 }
+.cr-source, .cr-file .cm-editor { height: 100% }
+.cr-file .cm-scroller { overflow: auto !important }
+.cr-add, .cr-cell-tools { display: flex; justify-content: center; align-items: center }
+.cr-add { margin: 0 0 18px; gap: 6px }
+.cr-add button { background: var(--surface-hover); padding: 8px 12px }
+.notebook-document>article { position: relative }
+.cr-md { width: 100%; border: 0; border-radius: 10px; background: var(--code-bg); color: var(--ink); padding: 14px; font: 13px/1.6 monospace; resize: vertical }
+.cr-chat {
+  position: absolute; inset: var(--cr-top) 12px 12px auto; width: var(--cr-right);
+  border-radius: var(--panel-radius); display: flex; flex-direction: column; overflow: hidden;
+}
+.cr-heading { height: 50px; flex: none; padding-inline: 16px 10px; border-bottom: 1px solid var(--border-soft) }
+.cr-heading strong { font-size: var(--text-section) }
+.cr-badge { padding: 3px 6px; font-size: 11px; font-weight: 650; color: var(--accent-ink); margin: 0 auto 0 4px; background: var(--surface-active); border-radius: 6px }
+.cr-chat .studio-messages { flex: 1; padding: 10px 16px 12px; overflow-wrap: anywhere }
+.cr-chat .studio-composer { width: 100%; flex: none }
+.cr-chat .studio-settings { padding: 14px; overflow: auto }
+.cr-chat .studio-settings p { font-size: var(--text-caption); color: var(--muted) }
+.cr-chat .studio-settings>button { background: var(--accent); color: var(--on-accent) }
+.cr-welcome { margin-block: auto !important }
+.cr-welcome h2 { font-size: 20px; font-weight: var(--weight-heading); margin: 6px 0 20px }
+.cr-welcome small { color: var(--muted); font-size: var(--text-caption) }
+.cr-operation { border-radius: 9px; margin: 5px 0; padding: 6px 10px; background: var(--surface-soft); color: var(--muted) }
+.cr-operation summary { cursor: pointer; font-size: var(--text-compact) }
+.cr-operation pre { max-height: 250px; overflow: auto; white-space: pre-wrap; font-size: 11px; color: var(--ink) }
+.cr-flight { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.cr-title { position: absolute; inset: 0 16px auto 550px; height: var(--cr-top); display: flex; align-items: center; justify-content: end }
+.cr-title .breadcrumb { margin: 0; min-width: 0 }
+.cr-title .breadcrumb>span { color: var(--muted) }
+.cr-title .breadcrumb>bdi { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.cr-title .create-toggle { margin-left: 16px; background: var(--glass); color: var(--ink); box-shadow: var(--control-shadow) }
+.cr-title .create-toggle:hover { color: var(--accent-ink) }
+.cr-button:not(:disabled):hover { background: var(--surface-hover); color: var(--ink) }
+.cr-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px }
+.cr-button:disabled { opacity: .4 }
+.cr-host .cr-catalog.cr-pinned {
+  z-index: 19; background: transparent; box-shadow: none; backdrop-filter: none; transition: none;
+}
+.create-environment>header { flex: none }
+.create-environment>header>.active { background: var(--glass); box-shadow: var(--control-shadow); color: var(--accent-ink); font-weight: var(--weight-control) }
+.create-environment .notebook-inputs { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start }
+.create-environment .notebook-input-group:only-child, .create-environment .notebook-input-group:only-child .notebook-input { grid-column: 1 / -1 }
+.create-environment .notebook-input-group { background: transparent; border-radius: 0 }
+.create-environment .notebook-input { padding: 6px 9px; gap: 5px; border-radius: 10px; background: var(--card) }
+.create-environment .notebook-force>span { margin-bottom: 0 }
+.create-environment .reset-scene { margin: 7px 0 0; min-height: 34px; font-size: var(--text-compact); border-radius: 10px; color: var(--accent-ink); background: var(--glass) }
+.create-environment .reset-scene:hover { background: var(--surface-hover) }
+.create-environment .reset-scene svg { width: 18px }
+.create-environment .wrist-camera-controls { display: none }
+.wrist-camera-grid {
+  display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 6px;
+  min-height: 0; padding: 0 10px 10px; overflow: auto;
+}
+.wrist-camera-grid .wrist-camera-window {
+  position: relative; inset: auto; width: 100%; height: auto; aspect-ratio: 3 / 2; transform: none !important;
+  border-radius: 10px; cursor: default; touch-action: auto; pointer-events: none;
+}
+.wrist-camera-grid .wrist-camera-grip { display: none }
+.wrist-camera-grid .wrist-camera-window figcaption {
+  top: 6px; left: 6px; padding: 3px 5px; border-radius: 5px; font-size: var(--text-caption);
+  font-weight: var(--weight-heading); color: white; background: #152b2a94;
+}
+.create-environment:not(.cr-cameras) .notebook-inputs:has(.notebook-force:not([hidden])) .notebook-input-group:first-child { display: contents }
+.create-environment .notebook-force { grid-column: 1 / -1; grid-row: 2; padding: 0 8px }
+.create-environment .notebook-force>span { gap: 6px }
+@container (max-width: 290px) {
+  .is-create #playground .notebook-environment { flex-basis: 100px }
+  .is-create #playground .sim2real-entry { font-size: var(--text-caption); padding-inline: 0 }
+}
+@container (max-width: 238px) {
+  .is-create #playground .sim2real-entry strong { display: none }
+  .is-create #playground .sim2real-entry { justify-content: center; flex: 1 }
+}
+@container (max-width: 410px) {
+  .wrist-camera-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr)); grid-auto-flow: row;
+  }
+  .wrist-camera-grid .wrist-camera-window:last-child:nth-child(3) {
+    grid-column: 1 / -1; width: min(70%, 23dvh); justify-self: center;
+  }
+}
+@container (max-width: 390px) {
+  .create-environment>header { gap: 1px; padding-inline: 6px }
+  .create-environment>header button { padding-inline: 6px; font-size: 12px }
+}
+.create-environment .workspace-info-content { --info-icon-size: 18px; padding-bottom: 12px }
+.cr-log:empty:after { content: attr(data-empty); color: var(--muted); display: block; padding: 12px 0; font-size: var(--text-compact) }
+@container (max-width: 369px) {
+  .create-environment .notebook-input strong { font-size: var(--text-caption) }
+  .create-environment .notebook-input { padding: 5px 7px }
+}
+.is-create .notebook-traffic[hidden] { display: none }
+.cr-previous { font-size: var(--text-caption); color: var(--muted); text-align: center }
+.is-create .notebook-toolbar>.cr-button { height: 32px; padding-inline: 10px; background: var(--card) }
+.is-create .cell-state { white-space: nowrap }
+.is-create .cell-heading { min-width: 0; overflow: hidden }
+.cr-tab button:first-child { display: block; max-width: 215px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.cr-menu { position: fixed; inset: auto; margin: 0; padding: 5px; max-height: calc(100dvh - 24px); width: max-content; min-width: 166px; background: var(--surface-solid); border-radius: 12px; border: 1px solid var(--border-soft); box-shadow: var(--menu-shadow); color: var(--ink) }
+.cr-menu:popover-open { display: grid }
+.cr-menu .cr-button { width: 100%; white-space: nowrap; color: var(--ink); justify-content: start; font-size: var(--text-compact); padding: 9px 12px; gap: 10px }
+.cr-menu .cr-button:last-child:not(:only-child) { color: var(--danger) }
+.cr-cell-tools>.cr-button { min-height: 24px; padding: 2px 5px; height: 24px }
+.notebook-document>article>.cr-cell-tools { position: absolute; right: 0; top: 0; opacity: 0; background: var(--surface-solid); border-radius: 9px; box-shadow: var(--control-shadow) }
+.notebook-document>article:is(:hover,:focus-within,:has(:popover-open))>.cr-cell-tools { opacity: 1 }
+.is-create .notebook-document>article { min-height: 26px; overflow-wrap: anywhere }
+.cr-path>.cr-button { font-size: var(--text-compact); gap: 7px }
+.cr-path .cr-menu-group { opacity: 0 }
+.cr-path:is(:hover,:focus-within,:has(:popover-open)) .cr-menu-group { opacity: 1 }
+.cr-path .cr-button[aria-expanded] svg { color: var(--accent-ink) }
+.cr-chat .studio-suggestions .cr-button { justify-content: flex-start; gap: 10px; color: var(--ink); padding: 11px 13px; border: 1px solid var(--border-soft); background: var(--surface-soft) }
+.cr-chat .studio-suggestions .cr-button:hover { background: var(--surface-hover) }
+.cr-chat .studio-suggestions svg { color: var(--accent-ink); width: 19px; height: 19px }
+.cr-heading .cr-button { width: 32px; height: 32px }
+.cr-operation summary svg { vertical-align: text-bottom; margin-right: 6px; color: var(--accent-ink) }
+.cr-operation.failed summary, .cr-operation.failed svg { color: var(--danger) }
+@media (prefers-reduced-motion: no-preference) {
+  .cr-menu:popover-open, .cr-tree:not([hidden]), .cr-dialog[open] { animation: cr-pop .18s var(--ease) }
+  .create-environment>:not([hidden],header) { animation: cr-pop .2s var(--ease) }
+  @keyframes cr-pop { from { opacity: 0; transform: translateY(6px) } }
+}
+
+.is-create #scene-preview { top: calc(50% + 28px - var(--cr-bottom) * .5) }
+.is-create #playground > :is(.loading-screen, .scene-state) {
+  z-index: 9; top: calc((100dvh + var(--cr-top) - 12px) * .5);
+  left: calc(12px + var(--cr-left) * .5); transform: translate(-50%, -50%);
+  width: min(270px, var(--cr-left) - 48px);
+}
+.is-create .loading-screen { --text-progress: clamp(52px, 8dvh, 86px) }
+.is-create:is(.is-loading,.is-finishing-load) #scene-view { filter: none }
+.is-create:is(.is-loading,.is-finishing-load) #scene-view:after { backdrop-filter: blur(12px); opacity: 1 }
+.is-create #playground > .right-panels, .cr-chat, .cr-tree, .create-environment, .cr-catalog { transition: opacity .22s var(--ease) }
+.is-create.is-loading #playground > .right-panels, .is-create.is-loading :is(.cr-tree,.cr-chat) {
+  opacity: .48; translate: none; pointer-events: none;
+}
+.is-create:is(.is-loading,.is-finishing-load) :is(.create-environment,.cr-catalog) { opacity: 0; pointer-events: none }
+@media (prefers-reduced-motion: reduce) {
+  .is-create #playground > .right-panels, .cr-chat, .cr-tree, .create-environment, .cr-catalog { transition: none }
+}

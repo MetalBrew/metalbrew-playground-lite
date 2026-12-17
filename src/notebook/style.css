@@ -151,3 +151,20 @@
 .notebook-widget .widget-dropdown:has(.select-control){height:auto;min-height:28px;align-items:center}
 .notebook-widget .jupyter-widgets :is(.widget-label,.widget-label-basic,.widget-readout){color:var(--ink);font-family:inherit;font-size:var(--text-compact)}
 .notebook-widget .widget-readout{font-variant-numeric:tabular-nums}
+.is-running .notebook-toolbar>strong{display:none}
+.catalog-item.has-work .catalog-number{position:relative}
+.catalog-item.has-work .catalog-number:before{content:"";position:absolute;top:calc(50% - 3px);left:-9px;width:6px;height:6px;border-radius:50%;background:#ffbe38;box-shadow:0 0 6px #ffbe3877}
+.create-toggle{margin-left:auto;font-weight:var(--weight-heading);border-radius:20px;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;white-space:nowrap;height:34px;padding:0 14px;background:var(--accent);color:var(--on-accent);font-size:var(--text-compact)}
+.mobile-workspace .create-toggle{display:none}
+.notebook-toolbar:has(.notebook-traffic:is(:hover,:focus-visible))>strong{visibility:hidden}
+.notebook-toolbar:has(.create-toggle){container-type:inline-size}
+@container (max-width:390px){.notebook-toolbar:has(.create-toggle)>strong{display:none}}
+.notebook-toolbar:has(.create-toggle) .notebook-window-actions{overflow:hidden}
+.cr-dialog{margin:auto;width:min(390px,90vw);border:1px solid var(--border-soft);padding:22px;background:var(--surface-solid);color:var(--ink);border-radius:var(--panel-radius);box-shadow:0 14px 60px #0003}
+.cr-dialog::backdrop{background:#10252155;backdrop-filter:blur(5px)}
+.cr-dialog strong{font-size:var(--text-section)}
+.cr-dialog p{overflow-wrap:anywhere;color:var(--muted);font-size:var(--text-body);line-height:1.65;margin:12px 0 0}
+.cr-dialog input{width:100%;background:var(--card);color:var(--ink);border:1px solid var(--border);padding:11px 14px;border-radius:10px;margin-top:16px;font:inherit}
+.cr-dialog footer{display:flex;justify-content:end;gap:10px;margin-top:22px}
+.cr-dialog footer button{border-radius:10px;padding:9px 17px;font-size:var(--text-body)}
+.cr-dialog footer button:first-child{color:var(--ink);background:var(--surface-hover)}

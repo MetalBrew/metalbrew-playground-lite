@@ -152,7 +152,7 @@ export function createUI(actions, { standalone = true } = {}) {
     root.classList.remove('is-revealing-workspace');
   }
   function revealSidebar() {
-    if (motion.reduced() || document.body.matches('.is-exploring,.is-demo')) return;
+    if (motion.reduced() || document.body.matches('.is-exploring,.is-demo,.is-create')) return;
     root.classList.add('is-revealing-workspace');
     const translate = narrow() ? '0 36px' : '24px 0';
     const panes = root.querySelectorAll(':scope > :is(.right-panels, .sim2real-panel)');
@@ -354,7 +354,7 @@ export function createUI(actions, { standalone = true } = {}) {
   function changeScenePanel(update, mount) {
     overlays.close();
     const panels = [...rightPanels.children];
-    const animated = !narrow() && !motion.reduced() && !document.body.classList.contains('is-loading');
+    const animated = !document.body.classList.contains('is-create') && !narrow() && !motion.reduced() && !document.body.classList.contains('is-loading');
     const before = animated ? panels.map((panel) => panel.getBoundingClientRect()) : null;
     panels.forEach((panel) => panelTransitions.get(panel)?.cancel());
     update();
