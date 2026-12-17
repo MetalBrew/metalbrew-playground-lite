@@ -2,7 +2,6 @@ import os
 
 messages = {
     "zh": {
-        "python": "此项目只有 Python 计算环境",
         "model": "机器人型号与当前场景不一致",
         "expired": "机器人对象所属的会话已结束",
         "service": "请更新核心板通信服务以查询已注册关节",
@@ -22,7 +21,6 @@ messages = {
         "timeout": "目标未能在时限内到达，请检查工作空间和碰撞",
     },
     "en": {
-        "python": "This project only provides a Python runtime",
         "model": "Robot model does not match the scene",
         "expired": "Robot session ended",
         "service": "Update the core board service to query registered joints",

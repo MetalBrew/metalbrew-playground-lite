@@ -1,4 +1,4 @@
-@import '../style.css';
+@import '../ui/workspace.css';
 #xr-scene{display:block;width:100%;height:100%;touch-action:none}
 #xr-launcher{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(480px,calc(100% - 36px));max-height:calc(100% - 36px);overflow:auto;padding:28px;display:grid;gap:15px;animation:none}
 .xr-eyebrow{font-size:11px;letter-spacing:1.4px;color:var(--accent-ink);font-weight:750}

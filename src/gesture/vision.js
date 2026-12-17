@@ -1,4 +1,4 @@
-import { msg } from '../language.js';
+import { msg } from '../locales/index.js';
 import { measureHand, RelativeHandControl } from './tracking.js';
 import { horizontalFov, referenceFocalLength, referenceHorizontalFov } from './camera-geometry.js';
 import { calibrateCamera } from './focal-calibration.js';

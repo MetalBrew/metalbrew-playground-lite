@@ -1,37 +1,37 @@
-import { msg } from '../language.js';
-import { handSkill } from '../hand-skills.js';
-import { initMujoco, simulationConfiguration } from '../engine.js';
-import { Downloads, manifest } from '../runtime.js';
-import { initQP } from '../qp.js';
-import { createMuJoCoDrag } from '../mujoco-drag.js';
-import { loadLocus } from '../robot-inference.js';
+import { msg } from '../locales/index.js';
+import { handSkill } from '../teleop/hand-skills.js';
+import { loadModels, initMujoco, simulationConfiguration } from '../simulation/engine.js';
+import { Downloads, manifest } from '../scenes/resources.js';
+import { initQP } from '../simulation/qp.js';
+import { createMuJoCoDrag } from '../simulation/mujoco-drag.js';
+import { loadLocus } from '../simulation/robot-inference.js';
 import { Matrix4, Quaternion } from 'three';
-import { PhysicsClock } from '../physics-clock.js';
+import { PhysicsClock } from '../simulation/physics-clock.js';
 const pythonSources = import.meta.glob('../python/**/*.py', { query: '?raw', import: 'default', eager: true });
 import { notebookResources } from './environment.js';
 import { loadPython } from '../python/runtime.js';
+import { notebookCameraMounts } from '../simulation/wrist-camera-mounts.js';
 import { applicationMetadata, defaultTargetSite, targetForSite } from './model.js';
 import { headCamera } from './head-camera.js';
 import { createRemote } from '../sim2real/worker.js';
 
 const downloads = new Downloads((file) => send('download', file));
 let generation = 0, sceneModules = [], token = 0, mj, py, qp, model, data, query, meta, buffers, kernel, running = false;
-let executing = false, stopRequested = false, cell = null, period = 0.01, lastSnapshot = 0;
+let stopRequested = false, cell = null, period = 0.01, lastSnapshot = 0;
 const pendingComms = [];
 let requestSerial = 0;
-let active = false, cycleWait = null, executionTask, environment;
-let application, queryModel, baseCOM, callbacks = new Map(), callbackSerial = 0;
+let cycleWait = null, executionTask, environment;
+let application, capture, captureSerial = 0;
 let commands, externalJoint, externalWrench, drag, target, interrupt;
 const toArray = (value) => Array.isArray(value) ? value : Array.from(value.toJs());
 const locusTasks = new Map();
 let liftTarget = null, revision = 0, deadline, positionMode = false;
 let owner = null, ownerSerial = 0;
 let optics = {}, remote, remotePort, remoteVisual, backendRoute = 0;
-const sides = ["left", "right"];
 
 function requestCamera(names, depth, jpeg = false) {
   if (stopRequested) throw new Error(msg.kernel.stopped);
-  if (callbacks.size) throw new Error(msg.kernel.pending);
+  if (capture) throw new Error(msg.kernel.pending);
   const cameras = names.map((name) => {
     const camera = meta.cameras?.[name];
     if (!camera) throw new Error(msg.kernel.cameraMissing(name));
@@ -39,17 +39,23 @@ function requestCamera(names, depth, jpeg = false) {
   });
   snapshot(); mj.mj_camlight(model, data);
   const poses = cameras.map(({ id, name, fov }) => ({
-    name, fov, depth, time: data.time,
+    name, fov, depth, time: data.time, resolution: environment.workcell && !jpeg ? 1152 : undefined,
     position: Array.from(data.cam_xpos.slice(id * 3, id * 3 + 3)),
     rotation: Array.from(data.cam_xmat.slice(id * 9, id * 9 + 9)),
     ...(jpeg && /^head_(left|right)_camera$/.test(name) ? { profile: { ...headCamera, ...optics } } : {}),
   }));
-  const request = ++callbackSerial;
+  const request = ++captureSerial;
   send('camera', { request, ...(jpeg ? { cameras: poses } : { camera: poses[0] }) });
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { callbacks.delete(request); reject(new Error(msg.kernel.cameraTimeout)); }, 5000);
-    callbacks.set(request, { resolve, reject, timer });
+    const timer = setTimeout(() => finishCapture(msg.kernel.cameraTimeout), environment.workcell ? 15000 : 5000);
+    capture = { request, resolve, reject, timer };
   });
+}
+function finishCapture(error, frame) {
+  const { resolve, reject, timer } = capture;
+  capture = null;
+  clearTimeout(timer);
+  if (error) reject(new Error(error)); else resolve(frame);
 }
 function vector(value, size) {
   const values = toArray(value);
@@ -84,7 +90,7 @@ function forward(q) {
   query.qpos.set(data.qpos);
   meta.qadr.forEach((index, i) => { query.qpos[index] = q[i]; });
   query.qvel.fill(0);
-  mj.mj_forward(queryModel, query);
+  mj.mj_forward(model, query);
 }
 function sitePose(d, site) {
   if (site < 0) { const b = meta.wrists[-site - 1]; return [...d.xpos.slice(b * 3, b * 3 + 3), ...d.xmat.slice(b * 9, b * 9 + 9)]; }
@@ -121,9 +127,7 @@ function clearControl({ devices = true } = {}) {
   cycleWait?.resolve(); cycleWait = null;
   if (devices) {
     liftTarget = null;
-    for (const [request, task] of callbacks) {
-      clearTimeout(task.timer); task.reject(new Error(msg.kernel.captureEnded)); callbacks.delete(request);
-    }
+    if (capture) finishCapture(msg.kernel.captureEnded);
   }
   if (!data) return;
   data.ctrl.fill(0);
@@ -133,7 +137,7 @@ function clearControl({ devices = true } = {}) {
     meta.qadr.forEach((q, i) => { application.runtime.target[i] = data.qpos[q]; });
     if (devices) meta.hand_q.forEach((joints, side) => joints.forEach((q, i) => { application.runtime.hands[side][i] = data.qpos[q]; }));
   }
-  externalWrench = null; drag.set(null);
+  externalWrench = null; drag.set(null); fixtures?.set(null);
   application?.runtime.extension.stop?.(application.runtime);
 }
 function reset() {
@@ -155,7 +159,11 @@ function stepPhysics() {
   const applied = disturbance();
   if (running && positionMode && !application) meta.dofs.forEach((dof, i) => { applied[dof] += commands[4][i]; });
   data.qfrc_applied.set(applied);
-  if (application) application.step(); else mj.mj_step(model, data);
+  if (application) {
+    // Interpolate an SDK position sample over its remaining physics substeps.
+    const horizon = environment.workcell && cycleWait ? Math.max(meta.dt, cycleWait.time - data.time) : meta.dt;
+    application.step(undefined, horizon);
+  } else mj.mj_step(model, data);
 }
 function afterSteps() {
   if (!data.qpos.every(Number.isFinite) || data.qvel.some((v) => !Number.isFinite(v) || Math.abs(v) > 1000)) throw new Error(msg.kernel.unstable);
@@ -170,26 +178,23 @@ const clock = new PhysicsClock({
   step: stepPhysics,
   afterSteps,
   error(error) {
-    active = false;
     cycleWait?.reject(error); cycleWait = null;
     clearControl();
     send('error', { message: error.message });
   },
 });
-function activate() { if (!data || remote) return; if (!active) { active = true; clock.start(); } }
 function suspend() {
-  active = false; clock.stop();
+  clock.stop();
   clearTimeout(remoteVisual); remoteVisual = null;
   stopRequested = true; clearControl();
 }
-const wujiModel = 'scenes/A01_basic_hand/physics.json';
+const wujiModel = 'scenes/A01_basic/hand/physics.json';
 let wujiLimits;
 const bridge = {
   get generation() { return generation; },
   get meta() { return meta; },
   get environment() { return remote ? 'real' : 'sim'; },
   get capabilities() {
-    if (meta.mode === 'python') return [];
     const base = remote ? ['mit', 'remote'] : application ? ['joint_position'] : ['mit'];
     if (application && environment.poseIK !== false) base.push('fit_pose');
     if (Object.keys(meta.cameras).length) base.push('camera');
@@ -213,14 +218,13 @@ const bridge = {
         downloads.release([wujiModel]);
       }
       if (stopRequested) throw new Error(msg.kernel.stopped);
-      await remote.start(endEffector, JSON.parse(options), body, { joints: JSON.parse(joints) });
-      owner = ++ownerSerial;
-      return owner;
+      await remote.start(endEffector, JSON.parse(options), body, JSON.parse(joints));
+    } else {
+      positionMode = positionControl;
+      deadline = data.time;
+      running = true;
+      commands.forEach((row) => row.fill(0));
     }
-    positionMode = positionControl;
-    deadline = data.time;
-    running = true;
-    commands.forEach((row) => row.fill(0));
     owner = ++ownerSerial;
     return owner;
   },
@@ -244,15 +248,15 @@ const bridge = {
     this.control((meta.position_gains || meta.gains).map((g) => g[0]), (meta.position_gains || meta.gains).map((g) => g[1]), bounded, zero, torque ?? zero);
   },
   bias(qpos, qvel, mode, command) {
-    query.qpos.set(qpos == null ? data.qpos : vector(qpos, queryModel.nq));
+    query.qpos.set(qpos == null ? data.qpos : vector(qpos, model.nq));
     if (mode === 'q') query.qvel.fill(0);
-    else query.qvel.set(qvel == null ? data.qvel : vector(qvel, queryModel.nv));
+    else query.qvel.set(qvel == null ? data.qvel : vector(qvel, model.nv));
     if (command != null) {
       const rows = toArray(command);
       meta.qadr.forEach((address, i) => { query.qpos[address] = rows[2][i]; });
       if (mode === 'qd') meta.dofs.forEach((address, i) => { query.qvel[address] = rows[3][i]; });
     }
-    mj.mj_forward(queryModel, query);
+    mj.mj_forward(model, query);
     return Array.from(query.qfrc_bias);
   },
   async wristIK(json) {
@@ -282,7 +286,7 @@ const bridge = {
     return {
       targets: poses.map((pose, side) => [...nextPolicy.positions[side], ...pose.slice(3)]),
       lift: reference.lift_q == null ? null : q[reference.lift_q],
-      policy: { previous: nextPolicy.previous, velocity: nextPolicy.velocity, stationary: nextPolicy.stationary },
+      policy: { previous: nextPolicy.previous },
       angles: Object.fromEntries(reference.network_names.map((name, i) => [name, joints[reference.network_joints[i]]])),
     };
   },
@@ -297,7 +301,7 @@ const bridge = {
     else { const value = targetForSite(query, meta, site, values); targets[value.side] = value.matrix; }
     return application.fitPose(targets, seed, precision);
   },
-  hand(side, values) { if (remote) return remote.hand(side, toArray(values)); setHand(side, toArray(values).map((value) => meta.grippers ? value * .9 / 1.05 : value)); },
+  hand(side, values) { if (remote) return remote.hand(side, toArray(values)); setHand(side, values); },
   handFeedback(side) {
     if (remote) return remote.handFeedback(side);
     const [p, e] = this.deviceState(side, 'wuji_hand2');
@@ -311,7 +315,7 @@ const bridge = {
   deviceState(side, kind) {
     if (remote) return remote.deviceState(side, kind);
     const joints = deviceSide(side);
-    return [joints.map((q) => data.qpos[q] * (meta.grippers ? 1.05 / .9 : 1)), meta.hand_a[side].map((id) => data.actuator_force[id])];
+    return [joints.map((q) => data.qpos[q]), meta.hand_a[side].map((id) => data.actuator_force[id])];
   },
   liftHeight() {
     if (remote) return remote.status().lift?.height ?? null;
@@ -324,40 +328,31 @@ const bridge = {
     if (height != null && (!Number.isFinite(height) || height < meta.lift.range[0] || height > meta.lift.range[1])) throw new Error(msg.kernel.liftRange);
     liftTarget = height ?? this.liftHeight();
   },
-  com() { return Array.from(baseCOM); },
-  gravityModel(q, com) {
-    queryModel.body_ipos.set(toArray(com));
-    try { forward(toArray(q)); return meta.dofs.map((v) => query.qfrc_bias[v]); }
-    finally { queryModel.body_ipos.set(baseCOM); }
-  },
   camera(name, depth) {
     return requestCamera([name], depth);
   },
   cameraJpeg(names) { return requestCamera(toArray(names), false, true); },
-  cameraFrame(name, after) { return remote.camera(name, after); },
+  cameraFrame(name) { return remote.camera(name); },
   deviceInfo() { return remote.info; },
   deviceSnapshot() { return remote.deviceSnapshot(); },
-  controlRejection() { return remote?.rejection ?? ''; },
-  motorFeedback() { return remote.motorFeedback(); },
   control(kp, kd, position, velocity, feedforward) {
     if (!remote && (!running || application)) throw new Error(msg.kernel.dynamicsRequired);
     commands = [kp, kd, position, velocity, feedforward].map((row) => vector(row, meta.home.length));
     if (remote) remote.write(commands);
   },
-  async cycle(requireComplete) {
+  async cycle() {
     if (remote) return remote.cycle(period);
     if (stopRequested || !running) throw new Error(msg.kernel.stopped);
     if (cycleWait) throw new Error(msg.kernel.loopActive);
-    const requested = revision;
     deadline += period;
     await new Promise((resolve, reject) => { cycleWait = { resolve, reject, time: deadline }; });
-    if (stopRequested || (requireComplete && requested !== revision)) throw new Error(msg.kernel.stopped);
+    if (stopRequested) throw new Error(msg.kernel.stopped);
   },
   pose(site, q) { forward(toArray(q)); return sitePose(query, site); },
   jacobian(site, q) {
     forward(toArray(q));
-    if (site < 0) mj.mj_jacBody(queryModel, query, buffers.jp, buffers.jr, meta.wrists[-site - 1]);
-    else mj.mj_jacSite(queryModel, query, buffers.jp, buffers.jr, site);
+    if (site < 0) mj.mj_jacBody(model, query, buffers.jp, buffers.jr, meta.wrists[-site - 1]);
+    else mj.mj_jacSite(model, query, buffers.jp, buffers.jr, site);
     return [buffers.jp.GetView(), buffers.jr.GetView()].flatMap((J) => [0, 1, 2].flatMap((axis) => meta.dofs.map((v) => J[axis * model.nv + v])));
   },
   qp(H, f, lower, upper) {
@@ -367,7 +362,10 @@ const bridge = {
     return Array.from(qp.solve(H, f, identity, upper, lower, Array(n).fill(0)));
   },
 };
+let workcell, fixtures;
 const playgroundBridge = {
+  get dragging() { return !remote && (drag?.active || Boolean(fixtures?.active)); },
+  get workcell() { return workcell; },
   get generation() { return generation; },
   reset() { if (remote) throw new Error(msg.kernel.resetSim); reset(); },
   cameraOptics(focalLength, focusDistance) {
@@ -426,27 +424,27 @@ async function initialize(message) {
   progress('worker', 'done');
   environment = message.environment;
   const resources = notebookResources(environment);
-  const engineTask = environment.mode !== 'dynamics' ? Promise.resolve() : initMujoco(downloads).then((engine) => { mj = engine; });
-  const solverTask = environment.mode !== 'dynamics' ? Promise.resolve() : initQP(downloads).then((solver) => { qp = solver; });
+  const engineTask = environment.mode === 'dynamics' && initMujoco(downloads);
+  const solverTask = environment.mode === 'dynamics' && initQP(downloads);
   const physicsTask = (async () => {
-    if (environment.mode === 'python') { meta = { mode: 'python' }; return; }
     if (environment.mode === 'kinematic') {
-      const { createApplicationBackend } = await import('../physics.js');
+      const { createApplicationBackend } = await import('../simulation/physics.js');
       application = await createApplicationBackend(environment.scene, token, { poseIK: environment.poseIK !== false });
       mj = application.mj; qp = application.qp;
       ({ model, data } = application.runtime);
       meta = applicationMetadata(mj, application.runtime);
-      await downloads.load([environment.model]);
+      if (environment.workcell) {
+        const { createWorkcell, fixtureDrag } = await import('../scenes/shared/workcell.js');
+        fixtures = fixtureDrag(mj, application.runtime, meta);
+        workcell = await createWorkcell(mj, downloads, environment, meta);
+      }
     } else {
-      await Promise.all([engineTask, solverTask, downloads.load([environment.model, environment.metadata])]);
+      [mj, qp] = await Promise.all([engineTask, solverTask, downloads.load([environment.model, environment.metadata])]);
       meta = downloads.json(environment.metadata);
+      [model] = loadModels(mj, downloads.bytes(environment.model), msg.physics.loadFailed(environment.model));
+      data = new mj.MjData(model);
     }
-    const vfs = new mj.MjVFS();
-    mj.FS.writeFile('/notebook.mjb', downloads.bytes(environment.model));
-    if (!application) { model = mj.MjModel.mj_loadModel('/notebook.mjb', vfs); data = new mj.MjData(model); }
-    queryModel = mj.MjModel.mj_loadModel('/notebook.mjb', vfs);
-    mj.FS.unlink('/notebook.mjb'); vfs.delete();
-    query = new mj.MjData(queryModel); baseCOM = queryModel.body_ipos.slice();
+    query = new mj.MjData(model);
     const n = meta.home.length;
     meta.mode = environment.mode;
     meta.robot = environment.robot;
@@ -457,10 +455,10 @@ async function initialize(message) {
     meta.qadr ??= Array.from({ length: n }, (_, i) => i); meta.dofs ??= meta.qadr;
     meta.actuators ??= Array.from({ length: n }, (_, i) => i);
     meta.cameras ??= {};
+    if (meta.end_effector === 'gripper') meta.cameraMounts = notebookCameraMounts(mj, model, meta, headCamera);
     meta.groups ??= { right_arm: Array.from({ length: n }, (_, i) => i) };
-    meta.bodies ??= Object.fromEntries(Array.from({ length: model.nbody }, (_, i) => [mj.mj_id2name(model, 1, i), i]));
     buffers = { jp: new mj.DoubleBuffer(3 * model.nv), jr: new mj.DoubleBuffer(3 * model.nv), force: new mj.DoubleBuffer(model.nv) };
-    drag = createMuJoCoDrag(mj, model, data);
+    drag = createMuJoCoDrag(mj, model, data, { props: environment.workcell ? meta.objects : null });
     externalJoint = new Float64Array(model.nv);
     commands = Array.from({ length: 5 }, () => Array(n).fill(0));
     reset();
@@ -479,14 +477,17 @@ async function initialize(message) {
     }
     progress('simulation', 'done');
   })();
-  const pythonTask = loadPython(environment, downloads, progress).then((value) => { py = value; });
-  const tasks = [physicsTask, engineTask, solverTask, pythonTask];
-  try { await Promise.all(tasks); }
+  const tasks = [loadPython(environment, downloads, progress), physicsTask, engineTask, solverTask];
+  try { [py] = await Promise.all(tasks); }
   catch (error) { downloads.cancel(); await Promise.allSettled(tasks); throw error; }
   py.registerJsModule('_metalbrew', { bridge });
   py.registerJsModule('_metalbrew_playground', {
     bridge: playgroundBridge,
-    publish: (value) => send('kernel', { cell, ...JSON.parse(value) }),
+    publish(value) {
+      const event = JSON.parse(value);
+      if (stopRequested && event.kind === 'error') return;
+      send('kernel', { cell, ...event });
+    },
   });
   for (const [path, source] of Object.entries(pythonSources)) {
     const file = `/home/pyodide/${path.slice('../python/'.length)}`;
@@ -540,8 +541,7 @@ for name in list(sys.modules):
 
   generation++;
   installModules(message.modules);
-  period = 0.01; cell = null; stopRequested = false;
-  commands?.forEach((row) => row.fill(0));
+  stopRequested = false;
   token = message.id;
   if (data) reset();
   progress('worker', 'done');
@@ -552,8 +552,7 @@ for name in list(sys.modules):
   send('loaded', { meta, python: py.version });
 }
 async function execute(message) {
-  if (executing) return;
-  executing = true; stopRequested = false;
+  stopRequested = false;
   if (interrupt) interrupt[0] = 0;
   let success = true;
   try {
@@ -575,7 +574,6 @@ async function execute(message) {
     if (!stopRequested) send('output', { cell, name: 'stderr', text: error.message });
     send('cell', { cell, state: stopRequested ? 'stopped' : 'error' });
   } finally {
-    executing = false;
     clearControl(); owner = null; snapshot();
     if (stopRequested) {
       for (const message of pendingComms.splice(0)) send('comm-done', { request: message.request });
@@ -606,10 +604,13 @@ self.onmessage = async ({ data: message }) => {
       send('backend-ready', { backend: remote ? 'real' : 'sim', route: message.route });
       return;
     }
-    if (message.type === 'camera-result') { const task = callbacks.get(message.request); if (task) { callbacks.delete(message.request); clearTimeout(task.timer); if (message.error) task.reject(new Error(message.error)); else task.resolve(message.frame); } return; }
+    if (message.type === 'camera-result') {
+      if (capture && capture.request === message.request) finishCapture(message.error, message.frame);
+      return;
+    }
     if (message.type === 'comm') {
       pendingComms.push(message);
-      if (!executing) drainComms();
+      if (!executionTask) drainComms();
       return;
     }
     if (message.type === 'reset-scene') {
@@ -621,15 +622,17 @@ self.onmessage = async ({ data: message }) => {
       send('scene-reset'); return;
     }
     if (message.type === 'run') {
-      if (!executing) { executionTask = execute(message); await executionTask; }
+      if (executionTask) return;
+      executionTask = execute(message);
+      try { await executionTask; } finally { executionTask = null; }
       return;
     }
-    if (message.type === 'activate') activate();
+    if (message.type === 'activate' && data && !remote) clock.start();
     else if (message.type === 'suspend') suspend();
-    else if (message.type === 'stop') { stopRequested = true; clearControl(); if (!executing) send('finished', { stopped: true }); }
+    else if (message.type === 'stop') { stopRequested = true; clearControl(); if (!executionTask) send('finished', { stopped: true }); }
     else if (message.type === 'target' && !remote) target = message.pose;
-    else if (message.type === 'drag' && !remote) drag?.set(message.value);
-    else if (message.type === 'reset' && !executing) {
+    else if (message.type === 'drag' && !remote && !fixtures?.set(message.value)) drag?.set(message.value);
+    else if (message.type === 'reset' && !executionTask) {
       clearControl(); await cancelTasks();
       cell = null;
       kernel.reset(!!remote);

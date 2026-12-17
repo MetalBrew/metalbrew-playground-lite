@@ -1,9 +1,9 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
 import {
   CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace,
 } from 'three';
-import { scannerLaser } from '../../barcode/laser.js';
-import { displayPalette } from '../display-palette.js';
+import { scannerLaser } from '../shared/barcode/laser.js';
+import { displayPalette } from '../shared/display-palette.js';
 import { productImage, productKeys, productName } from './products.js';
 
 const W = 676, H = 912;

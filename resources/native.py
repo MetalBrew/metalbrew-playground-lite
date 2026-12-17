@@ -13,12 +13,10 @@ def main():
     if not (source / "core/robots").is_dir():
         raise SystemExit("离线工具需要 OS 机器人资源，请设置 METALBREW_OS_ROOT")
     if len(sys.argv) < 2:
-        raise SystemExit(
-            "用法：python resources/native.py <resources.xxx 或 scenarios.xxx> [参数]"
-        )
+        raise SystemExit("用法：python resources/native.py <resources.xxx> [参数]")
     module = sys.argv.pop(1)
-    if not module.startswith(("resources.", "scenarios.")):
-        raise SystemExit("仅支持 Lite 的 resources 或 scenarios 模块")
+    if not module.startswith("resources."):
+        raise SystemExit("仅支持 Lite 的 resources 模块")
     package = ModuleType("playground_lite")
     package.__path__ = [str(root)]
     sys.modules["playground_lite"] = package

@@ -17,8 +17,9 @@ TRANSITION_TIME = 5.0
 class RobotState:
     def __init__(
         self,
-        runtime,
+        robot,
         backend,
+        application,
         *,
         dt,
         mode,
@@ -30,7 +31,6 @@ class RobotState:
         body,
         joints,
     ):
-        self._runtime = runtime
         self._backend = backend
         self.names = tuple(backend.metadata["joints"])
         self._joint = {name: index for index, name in enumerate(self.names)}
@@ -56,7 +56,7 @@ class RobotState:
         if body:
             self.command[:2] = np.array([gains[name] for name in self.names]).T
         self.target = self.command[2]
-        self.robot = runtime.robot()
+        self.robot = robot
         self.mode = mode
         self.dt = dt
         self.position_control = position_control
@@ -79,7 +79,7 @@ class RobotState:
         self.transition_target = None
         self.gain = 0.0
         self.phase = None
-        self.application = runtime.application
+        self.application = application
         self.applied = self.command.copy()
         self.elapsed = self.active_elapsed = 0.0
         self.index = 0
@@ -107,6 +107,21 @@ class RobotState:
         np.take(qpos, qadr, out=result[0])
         np.take(qvel, dofs, out=result[1])
         np.take(torque, indices, out=result[2])
+        return result
+
+    @property
+    def q(self):
+        self._backend.check()
+        result = self._samples[None][3][0]
+        if self.feedback is not None:
+            np.take(self.feedback[0], self.comp.act_qadr, out=result)
+        elif self.simulation:
+            np.take(self._backend.read()["qpos"], self.comp.act_qadr, out=result)
+        else:
+            names = self._backend.device_info()["joints"]
+            rows = dict(zip(names, self._backend.device_snapshot()["joints"], strict=True))
+            for i, name in enumerate(self.names):
+                result[i] = rows[name][0]
         return result
 
     def hold(self):
@@ -157,14 +172,15 @@ class Runtime:
 
     def _connect(self):
         if self._backend is None:
-            self._backend = BrowserBackend(self._robot_name)
+            backend = BrowserBackend(self._robot_name)
             if (
                 self._environment is not None
-                and self._environment != self._backend.environment
+                and self._environment != backend.environment
             ):
                 raise ValueError(
                     "SDK backend does not match the active Notebook environment"
                 )
+            self._backend = backend
         self._backend.check()
         return self._backend
 
@@ -285,15 +301,17 @@ class Runtime:
             raise ValueError(
                 "This environment only supports constraint position control with mode='none'"
             )
-        robot_gains = self.robot().JOINT_KPKD
+        config = self.robot()
+        robot_gains = config.JOINT_KPKD
         if body and not set(joints or names) <= robot_gains.keys():
             raise ValueError(messages["mismatch"])
         defaults = (
             dict(zip(names, backend.metadata["gains"], strict=True)) | robot_gains
         )
         control = RobotState(
-            self,
+            config,
             backend,
+            self.application,
             dt=1 / hz,
             mode=mode,
             position_control=position_control,
@@ -377,10 +395,6 @@ class Runtime:
                 control.feedback = None
                 control.online = frozenset()
 
-    @property
-    def control_rejection(self):
-        return str(self._connect().transport.controlRejection())
-
     def request_shutdown(self):
         self._shutdown = True
         if self._active:
@@ -398,7 +412,7 @@ class Runtime:
             raise ValueError("Duration must be finite and positive")
         self._running = True
         try:
-            started = active_started = control._read()
+            now = started = active_started = control._read()
             control.elapsed = control.active_elapsed = 0.0
             control.index = 0
             ramp = (
@@ -409,9 +423,8 @@ class Runtime:
             control.phase = "ramp_up" if ramp else self.application
             control.transitioning = ramp
             control.transition_target = self.application if ramp else None
-            origin = control.applied.copy()
+            origin = control.applied.copy() if ramp else None
             while control._backend.running and not self.stopped():
-                now = control._read()
                 control.elapsed = now - started
                 if ramp and control.elapsed >= TRANSITION_TIME:
                     ramp = control.transitioning = False
@@ -443,6 +456,7 @@ class Runtime:
                 await control._backend.cycle()
                 if not ramp:
                     control.index += 1
+                now = control._read()
         finally:
             self._running = False
 
@@ -520,7 +534,8 @@ class Runtime:
             )
         if tau is not None and mode not in (None, "none"):
             raise ValueError("Explicit feedforward requires compensation to be off")
-        defaults = np.array([self.robot().JOINT_KPKD[name] for name in joints]).T
+        gains = self.robot().JOINT_KPKD
+        defaults = np.array([gains[name] for name in joints]).T
         target = np.array(
             np.broadcast_arrays(
                 defaults[0] if kp is None else kp,

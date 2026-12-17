@@ -1,5 +1,5 @@
-import { handClosure } from '../../hand-skills.js';
-import { BarcodeScanner } from '../../barcode/scanner.js';
+import { handClosure } from '../../teleop/hand-skills.js';
+import { BarcodeScanner } from '../shared/barcode/scanner.js';
 
 export const catchUp = true;
 

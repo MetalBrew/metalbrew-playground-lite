@@ -3,7 +3,7 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build:edgeone",
   "outputDirectory": "dist",
-  "nodeVersion": "24.18.0",
+  "nodeVersion": "24.11.0",
   "headers": [
     {
       "source": "/*",

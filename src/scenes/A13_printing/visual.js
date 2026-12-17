@@ -1,6 +1,6 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
-import { displayPalette as palette } from '../display-palette.js';
+import { displayPalette as palette } from '../shared/display-palette.js';
 
 const ink = '#42544e';
 const font = '"Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';

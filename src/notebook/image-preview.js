@@ -1,44 +1,15 @@
-import { msg } from '../language.js';
+import { bindDialog } from '../ui/dialog.js';
+import { createFocusBackdrop, renderFocusBackdrop } from '../ui/focus-backdrop.js';
+import { createFocusMotion, focusGeometry, focusPose } from '../ui/focus-motion.js';
+import { msg } from '../locales/index.js';
 import Close from '@icon-park/svg/es/icons/Close';
 import ZoomIn from '@icon-park/svg/es/icons/ZoomIn';
-import { glyph } from '../lite-icons.js';
-import { observeTheme } from '../theme.js';
+import { glyph } from '../ui/lite-icons.js';
+import { observeTheme } from '../ui/theme.js';
 import './image-preview.css';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const defaultScale = .8;
-const springFrequency = 15.5;
-const dampingRate = springFrequency * .78;
-const angularFrequency = Math.sqrt(springFrequency ** 2 - dampingRate ** 2);
-const springPush = .25;
-const impulseDecay = 12;
-const impulseResponse = springFrequency ** 2 / ((impulseDecay - dampingRate) ** 2 + angularFrequency ** 2);
-const poseKeys = ['x', 'y', 'logWidth', 'logHeight'];
-
-function pose({ left, top, width, height }, appearance) {
-  return { x: left + width / 2, y: top + height / 2, logWidth: Math.log(width), logHeight: Math.log(height), appearance };
-}
-
-function advanceSpring(position, velocity, impulse, target, elapsed) {
-  const phase = angularFrequency * elapsed;
-  const decay = Math.exp(-dampingRate * elapsed);
-  const cosine = Math.cos(phase) * decay;
-  const sine = Math.sin(phase) * decay / angularFrequency;
-  const impulseRemaining = Math.exp(-impulseDecay * elapsed);
-  let settled = true;
-  for (const key of Object.keys(target)) {
-    const response = impulse[key] * impulseResponse;
-    const displacement = position[key] - target[key] - response;
-    const speed = velocity[key] + impulseDecay * response;
-    impulse[key] *= impulseRemaining;
-    const remaining = impulse[key] * impulseResponse;
-    position[key] = target[key] + displacement * (cosine + dampingRate * sine) + speed * sine + remaining;
-    velocity[key] = speed * (cosine - dampingRate * sine) - displacement * springFrequency ** 2 * sine - impulseDecay * remaining;
-    const units = key === 'appearance' ? 100 : key.startsWith('log') ? Math.exp(target[key]) : 1;
-    if (Math.max(Math.abs(position[key] - target[key]), Math.abs(impulse[key])) * units > .15 || Math.abs(velocity[key]) * units > 3) settled = false;
-  }
-  return settled;
-}
 
 function easeToEdge(value, start, end) {
   const band = Math.min(16, (end - start) / 2);
@@ -112,18 +83,19 @@ export function createImagePreview(detail, onOpen) {
   const dialog = document.createElement('dialog');
   dialog.className = 'notebook-image-preview';
   dialog.setAttribute('aria-label', msg.notebook.preview);
-  dialog.innerHTML = `<div class="notebook-image-blur" aria-hidden="true"></div>
-    <div class="notebook-image-blur notebook-image-blur-middle" aria-hidden="true"></div>
-    <div class="notebook-image-blur notebook-image-blur-center" aria-hidden="true"></div>
-    <div class="notebook-image-shade" aria-hidden="true"></div>
-    <div class="notebook-image-frame">
+  dialog.innerHTML = `<div class="notebook-image-frame">
       <button class="notebook-image-close" type="button" aria-label="${msg.notebook.closePreview}" autofocus>${glyph(Close, 20)}</button>
     </div>`;
+  const backdrop = createFocusBackdrop();
+  dialog.prepend(backdrop);
+  const modal = bindDialog(dialog, dismiss);
   const frame = dialog.querySelector('.notebook-image-frame');
   const close = frame.querySelector('button');
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let source, image, placeholder, hiddenSource, output, displayId, anchor, bounds;
-  let targetScale, position, velocity, impulse, target, lastFrame, animationFrame = 0;
+  let targetScale, closingPose;
+  const transition = createFocusMotion(render, () => {
+    if (dialog.dataset.state === 'closing') finishClose();
+  });
   const outputObserver = new MutationObserver(syncSourceVisibility);
 
   function updateEdge() {
@@ -151,16 +123,13 @@ export function createImagePreview(detail, onOpen) {
     if (button) button.dataset.previewSource = '';
   }
 
-  function render() {
-    const { x: centerX, y: centerY, logWidth, logHeight, appearance } = position;
-    const width = Math.exp(logWidth), height = Math.exp(logHeight);
+  function render(position) {
+    const geometry = focusGeometry(position);
+    const { centerX, centerY, width, height, appearance } = geometry;
     const left = centerX - width / 2, top = centerY - height / 2;
-    dialog.style.setProperty('--preview-appearance', clamp(appearance, 0, 1));
-    const values = {
-      left, top, width, height, 'center-x': centerX, 'center-y': centerY,
-      'halo-x': width / 2 + bounds.width * .54,
-      'halo-y': height / 2 + bounds.height * .62,
-    };
+    dialog.style.setProperty('--preview-appearance', appearance);
+    renderFocusBackdrop(backdrop, geometry, bounds.width, bounds.height);
+    const values = { left, top, width, height };
     for (const [key, value] of Object.entries(values)) dialog.style.setProperty(`--preview-${key}`, `${value}px`);
   }
 
@@ -177,47 +146,14 @@ export function createImagePreview(detail, onOpen) {
     const width = image.naturalWidth * targetScale, height = image.naturalHeight * targetScale;
     const left = anchoredOffset(anchor.left + anchor.width / 2, width, viewportWidth, margin);
     const top = anchoredOffset(anchor.top + anchor.height / 2, height, viewportHeight, margin);
-    return pose({ left, top, width, height }, 1);
-  }
-
-  function animate(now) {
-    animationFrame = 0;
-    const elapsed = Math.max(0, now - lastFrame) / 1000;
-    lastFrame = Math.max(lastFrame, now);
-    if (dialog.dataset.state === 'closing') target = returnTarget();
-    if (reducedMotion.matches || advanceSpring(position, velocity, impulse, target, elapsed)) {
-      position = { ...target };
-      for (const key of Object.keys(velocity)) velocity[key] = impulse[key] = 0;
-      render();
-      if (dialog.dataset.state === 'closing') finishClose();
-    } else {
-      render();
-      animationFrame = requestAnimationFrame(animate);
-    }
-  }
-
-  function retarget(next, push = 0) {
-    const now = performance.now();
-    if (animationFrame && !reducedMotion.matches) {
-      advanceSpring(position, velocity, impulse, target, Math.max(0, now - lastFrame) / 1000);
-    }
-    for (const key of poseKeys) impulse[key] += (next[key] - target[key]) * push;
-    target = next;
-    lastFrame = now;
-    if (reducedMotion.matches) {
-      cancelAnimationFrame(animationFrame);
-      animate(now);
-      return;
-    }
-    if (animationFrame) return;
-    animationFrame = requestAnimationFrame(animate);
+    return focusPose({ left, top, width, height }, 1);
   }
 
   function zoomBy(delta) {
     const scale = clamp(targetScale * Math.exp(delta), bounds.minimum, bounds.maximum);
     if (scale === targetScale) return;
     targetScale = scale;
-    retarget(previewTarget(), springPush);
+    transition.retarget(previewTarget(), { push: true });
   }
 
   function open(event) {
@@ -241,18 +177,12 @@ export function createImagePreview(detail, onOpen) {
     syncSourceVisibility();
     if (output && displayId) outputObserver.observe(output, { childList: true });
     updateEdge();
-    document.body.append(dialog);
     onOpen();
-    dialog.showModal();
+    modal.open(button);
     measure();
     dialog.dataset.state = 'open';
     targetScale = bounds.minimum;
-    position = pose(anchor, 0);
-    velocity = { x: 0, y: 0, logWidth: 0, logHeight: 0, appearance: 0 };
-    impulse = { ...velocity };
-    target = { ...position };
-    render();
-    retarget(previewTarget(), springPush);
+    transition.start(focusPose(anchor, 0), previewTarget());
   }
 
   function returnTarget() {
@@ -262,14 +192,16 @@ export function createImagePreview(detail, onOpen) {
     const visible = rect?.width && rect.height
       && rect.right > 0 && rect.left < bounds.width && rect.bottom > 0 && rect.top < bounds.height;
     frame.classList.toggle('is-fading', !visible);
-    return visible ? pose(rect, 0) : { ...target, appearance: 0 };
+    if (visible) closingPose = focusPose(rect, 0);
+    return closingPose;
   }
 
   function dismiss() {
     if (dialog.dataset.state !== 'open') return;
+    closingPose = { ...previewTarget(), appearance: 0 };
     const next = returnTarget();
     dialog.dataset.state = 'closing';
-    retarget(next, springPush);
+    transition.retarget(next, { push: true, track: returnTarget });
   }
 
   function finishClose() {
@@ -278,12 +210,10 @@ export function createImagePreview(detail, onOpen) {
     if (button === source) placeholder.replaceWith(image);
     else image.remove();
     if (hiddenSource) delete hiddenSource.dataset.previewSource;
-    dialog.close();
-    dialog.remove();
+    modal.close({ restoreFocus: button, remove: true });
     dialog.removeAttribute('data-state');
     frame.classList.remove('is-fading');
     source = image = placeholder = hiddenSource = output = null;
-    button?.focus({ preventScroll: true });
   }
 
   function resize() {
@@ -291,11 +221,10 @@ export function createImagePreview(detail, onOpen) {
     measure();
     if (dialog.dataset.state !== 'open') return;
     targetScale = clamp(targetScale, bounds.minimum, bounds.maximum);
-    retarget(previewTarget());
+    transition.retarget(previewTarget());
   }
   detail.addEventListener('click', open);
   window.addEventListener('resize', resize);
-  dialog.addEventListener('cancel', (event) => { event.preventDefault(); dismiss(); });
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog || close.contains(event.target)) dismiss();
   });
@@ -318,7 +247,7 @@ export function createImagePreview(detail, onOpen) {
       detail.removeEventListener('click', open);
       window.removeEventListener('resize', resize);
       unobserveTheme();
-      cancelAnimationFrame(animationFrame);
+      transition.stop();
       if (dialog.open) finishClose();
       dialog.remove();
     },

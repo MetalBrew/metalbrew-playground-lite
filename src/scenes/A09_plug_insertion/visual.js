@@ -1,4 +1,4 @@
-import { indicatorGlow } from '../../indicator-glow.js';
+import { indicatorGlow } from '../../rendering/indicator-glow.js';
 
 export function initialize(scene) {
   let indicator;

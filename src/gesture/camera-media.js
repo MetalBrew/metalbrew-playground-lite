@@ -1,4 +1,4 @@
-import { msg } from '../language.js';
+import { msg } from '../locales/index.js';
 import { bindHandOverlay } from './hand-overlay.js';
 
 const fillBleed = 36;

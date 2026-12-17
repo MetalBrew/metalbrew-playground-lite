@@ -1,6 +1,6 @@
-import { handClosure } from '../../hand-skills.js';
+import { handClosure } from '../../teleop/hand-skills.js';
 import { Quaternion, Vector3 } from 'three';
-import { BarcodeScanner } from '../../barcode/scanner.js';
+import { BarcodeScanner } from '../shared/barcode/scanner.js';
 import { decodeScan } from './barcode.js';
 import { ScissorGrip } from './scissors.js';
 import { ScissorCut } from './scissor-cut.js';
@@ -148,3 +148,5 @@ export function dispose(runtime) {
   runtime.shipping?.scissorGrip.dispose();
   runtime.shipping?.paper?.dispose();
 }
+
+export const sceneRevision = (status) => status.shipping?.revision;

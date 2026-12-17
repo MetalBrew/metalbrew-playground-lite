@@ -1,5 +1,5 @@
 import { Quaternion } from 'three';
-import { parcelCenter, randomParcelOrientation, setParcelPose } from '../parcel-pose.js';
+import { parcelCenter, randomParcelOrientation, setParcelPose } from '../shared/parcel-pose.js';
 
 const rotation = new Quaternion();
 const center = [0, 0, 0];
@@ -17,7 +17,7 @@ export function initialize(runtime) {
   runtime.parcelFeed = {
     gripperGeoms,
     items: meta.objects.map((body, index) => {
-      const skin = meta.skin.findIndex(({ bones }) => meta.parcel_bodies[index].includes(bones[0].body));
+      const skin = runtime.skin.findIndex(({ bones }) => meta.parcel_bodies[index].includes(bones[0].body));
       return {
         index, sequence: 0, radius: Math.hypot(...meta.dimensions[index]) / 2,
         parking: meta.parcel_rest[index][0].map((value, axis) => value - meta.parcel_local[index][0][axis]),

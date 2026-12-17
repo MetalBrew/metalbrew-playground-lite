@@ -1,13 +1,14 @@
-import { msg } from './language.js';
-import './style.css';
-import './explore.css';
-import './mobile-workspace.css';
-import { createBrand } from './brand.js';
-import { createExplore, enterIcon } from './explore.js';
-import { createLoadingScreen, showLoadingPhase, setLoadingScreenVisible, workspaceStep } from './loading-screen.js';
+import { msg } from './locales/index.js';
+import './ui/workspace.css';
+import './explore/style.css';
+import './ui/mobile-workspace.css';
+import { performanceMode, observePerformanceMode } from './ui/performance-mode.js';
+import { createBrand } from './ui/brand.js';
+import { createExplore, enterIcon } from './explore/index.js';
+import { createLoadingScreen, showLoadingPhase, setLoadingScreenVisible, workspaceStep } from './ui/loading-screen.js';
 import { sceneEntry, scenarios } from './scenes/index.js';
-import { demoFor } from './demos.js';
-import { canOpenOnDevice, mobileDevice, mobileHome, mobileWorkspace, setMobileWorkspaceScene, touchInput } from './mobile-layout.js';
+import { demoFor } from './demos/index.js';
+import { canOpenOnDevice, mobileDevice, mobileHome, mobileWorkspace, setMobileWorkspaceScene, touchInput } from './ui/mobile-layout.js';
 
 const sceneView = document.querySelector('#scene-view');
 const sceneCanvas = sceneView.querySelector('#scene');
@@ -39,6 +40,9 @@ pending.setAttribute('role', 'status');
 pending.hidden = true;
 document.body.append(brand, back, enter, pending, loadingScreen);
 document.body.classList.toggle('mobile-device', mobileDevice);
+const syncPerformanceMode = (enabled) => document.body.classList.toggle('performance-mode', enabled);
+syncPerformanceMode(performanceMode);
+observePerformanceMode(syncPerformanceMode);
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let gallery, workspace, opening, view, origin, lastScene = firstScene, revision = 0;
@@ -54,7 +58,7 @@ function syncMobileLayout() {
   const touch = mobile && touchInput.matches;
   document.body.classList.toggle('mobile-workspace', mobile);
   document.body.classList.toggle('touch-workspace', touch);
-  sceneCanvas.setAttribute('aria-label', touch ? msg.site.touchCanvas : desktopSceneLabel);
+  sceneCanvas.setAttribute('aria-label', touchInput.matches ? msg.site.touchCanvas : desktopSceneLabel);
   brandLink.inert = mobile && view === 'workspace';
   back.inert = !mobile || view !== 'workspace';
 }
@@ -81,7 +85,6 @@ function workspaceModule() {
       setURL(scene, demo);
       setMobileWorkspaceScene(scene, demo);
     } });
-    document.querySelector('#playground').getBoundingClientRect();
     document.body.classList.add('workspace-ready');
     workspace = app;
     return app;
@@ -172,7 +175,7 @@ async function render(scene, demo = false, trigger) {
   const demoEntry = demo && demoFor(scene);
   const fromExplore = view === 'explore';
   const loadWorkspace = !workspace;
-  const immediateLoading = !demoEntry && (fromExplore || document.body.classList.contains('workspace-entry'));
+  const immediateLoading = !demoEntry && (loadWorkspace || fromExplore || document.body.classList.contains('workspace-entry'));
   if (fromExplore) {
     const focused = document.activeElement;
     origin = trigger || (focused === enter || gallery.root.contains(focused) ? focused : null);

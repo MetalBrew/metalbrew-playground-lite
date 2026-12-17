@@ -1,15 +1,11 @@
-import { msg } from '../language.js';
-import { manifest, resourceIdentity } from '../runtime.js';
+import { msg } from '../locales/index.js';
+import { manifest, resourceIdentity } from '../scenes/resources.js';
 import lock from 'pyodide/pyodide-lock.json';
-import notebookPackages from '../../resources/notebook-python.json';
+import notebookPackages from '../../resources/notebook/notebook-python.json';
 import project from '../../package.json';
 
-export const notebookEnvironment = { mode: 'dynamics', robot: 'dual_arm_lv1', model: 'notebook/physics.mjb', metadata: 'notebook/physics.json', packages: ['numpy'] };
-export const dualArmEnvironment = { ...notebookEnvironment, model: 'notebook/dual-arm-lv1.mjb', metadata: 'notebook/dual-arm-lv1.json' };
-export const semiEnvironment = { ...notebookEnvironment, robot: 'semi_lv1', model: 'notebook/semi-lv1.mjb', metadata: 'notebook/semi-lv1.json' };
-export const liftEnvironment = { ...notebookEnvironment, robot: 'semi_lv1_lift', model: 'notebook/semi-lv1-lift.mjb', metadata: 'notebook/semi-lv1-lift.json' };
+export const notebookEnvironment = { mode: 'dynamics', robot: 'semi_lv1', model: 'notebook/physics.mjb', metadata: 'notebook/physics.json', packages: ['numpy'] };
 export const applicationEnvironment = (scene, packages = ['numpy']) => ({ mode: 'kinematic', robot: 'semi_lv1', scene, model: `scenes/${scene}/physics.mjb`, metadata: `scenes/${scene}/physics.json`, packages });
-export const pythonEnvironment = { mode: 'python', packages: ['numpy', 'scipy', 'matplotlib'] };
 const packages = { ...lock.packages, ...notebookPackages };
 
 export const notebookRuntimeEnvironment = (environment) => ({
@@ -36,7 +32,7 @@ export function notebookResources(environment) {
     return key;
   })]));
   return {
-    ...(environment.mode === 'python' ? {} : { simulation: ['mujoco', environment.model, environment.metadata, 'physics/daqp.mjs', 'physics/daqp.wasm'] }),
+    ...(environment.mode === 'python' ? {} : { simulation: ['mujoco', environment.model, environment.metadata, 'physics/daqp.mjs', 'physics/daqp.wasm', ...(environment.detector ? ['ort', `scenes/${environment.scene}/parts.onnx`] : [])] }),
     ...(environment.mode === 'kinematic' && environment.poseIK !== false ? { ik: ['physics/locus.mjb', 'physics/locus.json'] } : {}),
     python: python.filter((key) => !key.endsWith('.whl')),
     ...groups,

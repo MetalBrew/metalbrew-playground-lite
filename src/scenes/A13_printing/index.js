@@ -1,4 +1,5 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
+import { bindStatusPanel, setStatusData, setStatusText } from '../shared/status-panel.js';
 import './panel.css';
 
 export const intro = `<h1>${msg.printer.title}</h1>
@@ -17,20 +18,11 @@ export const panel = () => `<section class="scene-status-card printing-status" a
 
 export const demoPanel = panel;
 
-export function observe({ printing }, { detail }) {
-  const card = detail.querySelector('.printing-status');
-  if (!card || !printing) return;
-  const ready = {
-    plate: printing.plate === 'blank',
-    spool: printing.spoolReplaced,
-    door: !printing.doorOpen,
-    lid: !printing.lidOpen,
-  };
-  for (const [key, active] of Object.entries(ready)) {
-    const row = card.querySelector(`[data-printing-${key}]`);
-    if (row.dataset.active !== String(active)) row.dataset.active = String(active);
-  }
-  const result = card.querySelector('[data-printing-result]');
-  const label = printing.done ? msg.printer.complete : msg.printer.ready;
-  if (result.textContent !== label) result.textContent = label;
-}
+export const observe = bindStatusPanel('.printing-status', 'printing', ['plate', 'spool', 'door', 'lid', 'result'], (_, nodes) => ({ printing }) => {
+  if (!printing) return;
+  setStatusData(nodes.plate, 'active', printing.plate === 'blank');
+  setStatusData(nodes.spool, 'active', printing.spoolReplaced);
+  setStatusData(nodes.door, 'active', !printing.doorOpen);
+  setStatusData(nodes.lid, 'active', !printing.lidOpen);
+  setStatusText(nodes.result, printing.done ? msg.printer.complete : msg.printer.ready);
+});

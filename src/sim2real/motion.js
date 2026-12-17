@@ -1,5 +1,5 @@
-import { msg } from '../language.js';
-import { mobileDevice } from '../mobile-layout.js';
+import { msg } from '../locales/index.js';
+import { mobileDevice } from '../ui/mobile-layout.js';
 import { createRobotPanel } from './panel.js';
 import { createMotionSession } from './motion-session.js';
 
@@ -29,6 +29,7 @@ function change(device) {
 function park() {
   panel.detach();
   parked = document.createElement('div');
+  parked.dataset.languageGroup = 'robot';
   parked.className = 'sim2real-parked glass';
   const label = document.createElement('span'), button = document.createElement('button');
   button.type = 'button';
@@ -59,7 +60,15 @@ export function createMotionStream(scene) {
     get tracking() { return active === scene && !!session?.tracking; },
     get returning() { return active === scene && !!session?.returning; },
     mount(interaction) {
-      if (mobileDevice) return;
+      const url = new URL(location.href);
+      const code = url.searchParams.get('pair')?.toUpperCase();
+      const pairing = /^[A-Z0-9]{4}$/.test(code || '') ? { code, address: url.searchParams.get('address') } : null;
+      if (pairing) {
+        url.searchParams.delete('pair');
+        url.searchParams.delete('address');
+        history.replaceState(history.state, '', url);
+      }
+      if (mobileDevice && !pairing && !session) return;
       active = scene;
       if (session) {
         parked?.remove();
@@ -68,7 +77,7 @@ export function createMotionStream(scene) {
         session.attach(scene);
       } else {
         panel = createRobotPanel({
-          interaction, motion: true, change,
+          interaction, motion: true, change, pairing,
           prepare: () => active.prepare(),
           switchMode: (real) => session?.switchMode(real),
         });
@@ -90,6 +99,7 @@ export function createMotionStream(scene) {
   };
 }
 
+window.addEventListener('languagechange', updateMode);
 window.addEventListener('pagehide', (event) => {
   if (event.persisted) return;
   session?.dispose();

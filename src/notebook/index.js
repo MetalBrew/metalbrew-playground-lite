@@ -1,5 +1,6 @@
-import { msg } from '../language.js';
+import { msg } from '../locales/index.js';
 import { Compartment } from '@codemirror/state';
+import { remoteCameraMounts } from '../sim2real/camera-preview.js';
 import { createRobotPanel } from '../sim2real/panel.js';
 import './style.css';
 import { createPythonEditor, codeFoldButton, updateCodeFold } from '../python/editor.js';
@@ -9,15 +10,15 @@ import Refresh from '@icon-park/svg/es/icons/Refresh';
 import Copy from '@icon-park/svg/es/icons/Copy';
 import Info from '@icon-park/svg/es/icons/Info';
 import Square from '@icon-park/svg/es/icons/Square';
-import { renderGlyph as glyph } from '../lite-icons.js';
-import { sceneIntroduction, resetSceneButton, copyText } from '../ui.js';
-import { featureTags } from '../scene-features.js';
+import { renderGlyph as glyph } from '../ui/lite-icons.js';
+import { sceneBreadcrumb, sceneIntroduction, resetSceneButton, copyText } from '../ui/scene-controls.js';
+import { featureTags } from '../scenes/features.js';
 import { createNotebookFollow } from './follow.js';
 import { environmentHighlight, notebookBackend, notebookCompletion, notebookDirectives } from './directives.js';
 import { renderSourceForm } from './form.js';
 import { notebookOutput, renderBundle, renderMarkdown, renderTextOutput, widgetViewMime } from './output.js';
 import { createImagePreview } from './image-preview.js';
-import { sceneCategory, sceneEntry, sceneNumber, catalog } from '../scenes/index.js';
+import { sceneEntry } from '../scenes/index.js';
 export { createNotebookRuntime } from './runtime.js';
 
 const widgetStateMime = 'application/vnd.jupyter.widget-state+json';
@@ -35,13 +36,14 @@ __REAL__ = _metalbrew_backend == "real"`;
 
 const hasCellDirective = (cell, directive) => notebookDirectives(sourceText(cell.source)).settings.has(directive);
 
-export function createNotebook({ page, stage, generation, resource, progress, onError, runtime, sim2real }) {
-  const original = structuredClone(page.notebook);
+export function createNotebook({ page, stage, generation, resource, progress, onError, runtime, sim2real, wristCameras }) {
+  const original = page.notebook, notebook = structuredClone(original);
+  const { send } = runtime;
   const environmentStyle = new Compartment();
-  let backend = 'sim', switching, remote, latestRemote, robotPanel, remoteNotice = false, switchTimer;
+  let backend = 'sim', switching, remote, latestRemote, robotPanel, remoteNotice = false;
   let workerRoute = 0, remotePort;
   function releaseRemote() {
-    if (remote) void remote.connection.request('release').catch(() => {});
+    remote?.connection.request('release').catch(console.error);
   }
   function remoteMessage(port, device, data) {
     if (remotePort !== port || remote !== device) return;
@@ -64,31 +66,28 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     const { detail, interaction } = elements, real = backend === 'real';
     detail.classList.toggle('is-real', real);
     visual?.setEnvironmentGhosted(real);
-    const toggle = detail.querySelector('.notebook-environment');
     const notice = detail.querySelector('.notebook-real-notice');
-    for (const button of toggle.querySelectorAll('button')) {
-      const wantsReal = button.dataset.nb === 'real';
-      button.disabled = !!switching || wantsReal && !remote;
-      button.setAttribute('aria-pressed', String(real === wantsReal));
-      button.classList.toggle('is-live', wantsReal && Boolean(remote));
-    }
+    robotPanel?.updateMode(remote && { real, switching });
     notice.classList.toggle('is-visible', real && remoteNotice && !!remote);
     notice.inert = !(real && remoteNotice && remote);
     notice.querySelector('[data-real-id]').textContent = remote?.info.id || '';
     const reset = interaction.querySelector('.notebook-scene-reset');
     if (reset) reset.inert = real;
+    if (workcell) {
+      interaction.querySelector('.notebook-input-group').hidden = real;
+      if (forceInput && real) forceInput.enabled = false;
+    }
     if (real) { forceInput?.cancel(); stage?.setHandles(false); }
   }
   function setBackend(next, force = false) {
     if (disposed || !force && (next === (switching || backend) || next === 'real' && !remote)) return;
     switching = next;
-    releaseRemote();
+    if (remotePort) releaseRemote();
     remotePort?.close();
     remotePort = null;
     workerRoute++;
     if (busy) runtime.stop();
     clearTimeout(stopTimer);
-    clearTimeout(switchTimer);
     follow?.cancel();
     resetWidgets();
     clearOutputs();
@@ -105,21 +104,15 @@ export function createNotebook({ page, stage, generation, resource, progress, on
       message.state = latestRemote;
       message.port = channel.port2;
     }
-    runtime.send('backend', message, message.port ? [message.port] : []);
-    switchTimer = setTimeout(() => {
-      if (!switching) return;
-      remotePort?.close();
-      remotePort = null;
-      backend = 'sim'; switching = null;
-      updateEnvironment();
-      runtime.restart();
-      setStatus(msg.notebook.restarting);
-    }, 1500);
+    send('backend', message, message.port ? [message.port] : []);
   }
   function syncRemote(value) {
     if (disposed) return;
     if (!value && (backend === 'real' || switching === 'real')) setBackend('sim', true);
     remote = value;
+    if (latestMeta.cameraMounts) {
+      wristCameras.setScene(value ? remoteCameraMounts(value, elements.ui.toast) : latestMeta.cameraMounts);
+    }
     if (!value) latestRemote = null;
     if (value && loaded) setBackend('real');
     else updateEnvironment();
@@ -130,23 +123,27 @@ export function createNotebook({ page, stage, generation, resource, progress, on
   }
 
   const forceConfig = original.metadata.metalbrew.force || { default: 1, min: .25, max: 4 };
-  const hasSceneInputs = Boolean(stage && !sceneEntry(original.metadata.metalbrew.id).sim2real);
+  const entry = sceneEntry(original.metadata.metalbrew.id);
+  const workcell = entry.notebook.workcell;
+  const hasSceneInputs = Boolean(stage && (!entry.sim2real || workcell));
   const inputsReady = hasSceneInputs ? import('./inputs.js') : Promise.resolve(null);
   let inputsModule, widgetUI, imagePreview, outputQueue = Promise.resolve(), outputGeneration = 0;
   const clearOnOutput = new Set(), displayIds = new WeakMap();
   let forceStrength = forceConfig.default;
-  let notebook = structuredClone(original), loaded = false, disposed = false, busy = false, stopTimer, resetPending = false;
-  let initialFrame, latestFrame, visual, elements, forceInput = null, targetMatrix, inputEnabled = { ...original.metadata.metalbrew.inputs }, follow;
+  let loaded = false, disposed = false, busy = false, stopTimer, resetPending = false;
+  let latestFrame, latestMeta, visual, elements, forceInput, targetMatrix, follow;
+  const inputEnabled = { ...original.metadata.metalbrew.inputs };
+  const cellsById = new Map(notebook.cells.map((cell) => [cell.id, cell]));
   const editors = new Map(), cellStates = new Map();
   const foldObserver = new ResizeObserver((entries) => { for (const { target } of entries) updateFold(target.closest('[data-cell]').dataset.cell); });
   let readyResolve, readyReject;
   const ready = new Promise((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
   function resolveReady() {
-    if (loaded && (latestMeta.mode === 'python' || latestFrame)) readyResolve({ frame: latestFrame || initialFrame, meta: latestMeta });
+    if (loaded && latestFrame) readyResolve({ frame: latestFrame, meta: latestMeta });
   }
-  const send = (type, data = {}) => runtime.send(type, data);
+
   function updateFold(id) {
-    const c = notebook.cells.find((item) => item.id === id);
+    const c = cellsById.get(id);
     const row = elements?.detail.querySelector(`[data-cell="${id}"]`);
     const editor = editors.get(id);
     if (!row || !editor) return;
@@ -171,7 +168,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     elements.detail.querySelector('[data-nb="reset"]').disabled = value;
     setStatus(value ? msg.notebook.runningPython : '');
   }
-  function setCellState(id, state) {
+  function setCellState(id, state, count) {
     const row = elements?.detail.querySelector(`[data-cell="${id}"]`);
     if (!row) return;
     const previous = cellStates.get(id);
@@ -180,7 +177,11 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     cellStates.set(id, status);
     const control = row.querySelector(':scope > header .cell-action:is([data-nb="run-cell"],[data-nb="stop"])');
     const running = state === 'running';
-    if (running) row.querySelector('.cell-parameter-notice').inert = true;
+    if (running) {
+      cellsById.get(id).execution_count = count;
+      follow?.visit(row);
+      row.querySelector('.cell-parameter-notice').inert = true;
+    }
     control.dataset.nb = running ? 'stop' : 'run-cell';
     control.innerHTML = `${glyph(running ? Square : Play, running ? 14 : 19)}<span>${running ? msg.notebook.stopExecution : msg.notebook.runCell}</span>`;
     control.setAttribute('aria-label', running ? msg.notebook.stopCell : msg.notebook.runCell);
@@ -202,24 +203,30 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     elements.detail.querySelector('.notebook-status').textContent = text;
     if (busy && text) elements.detail.querySelector('.notebook-running-label').textContent = text;
   }
-  function startRuntime() {
-    loaded = false;
-    runtime.connect(generation, { message(data) {
-      if (disposed || data.id !== generation) return;
+  function runtimeError(error) {
+    const message = error.message || msg.notebook.pythonFailed;
+    follow?.finish();
+    clearTimeout(stopTimer); setBusy(false); finishCells('error');
+    if (!elements) return readyReject(new Error(message));
+    setStatus(loaded ? msg.notebook.runtimeError : msg.notebook.startupFailed);
+    onError(message);
+  }
+  runtime.connect(generation, {
+    error: runtimeError,
+    message(data) {
       if (data.type === 'download') resource(data);
       else if (data.type === 'progress') progress(data.step, data.status);
       else if (data.type === 'backend-ready') {
         if (data.route !== workerRoute || data.backend !== switching) return;
-        clearTimeout(switchTimer);
         backend = switching; switching = null; loaded = true;
         remoteNotice = backend === 'real';
         for (const editor of editors.values()) editor.dispatch({ effects: environmentStyle.reconfigure(notebookBackend.of(backend)) });
         setBusy(false); updateEnvironment();
-        if (backend === 'sim') { send('activate'); updateInputs(); }
+        if (backend === 'sim') { send('activate'); updateInputs(); runStartupCells(); }
       } else if (data.type === 'snapshot') {
-        initialFrame ??= data;
+        const first = !latestFrame;
         latestFrame = data;
-        resolveReady();
+        if (first) resolveReady();
         if (visual) { visual.update(data); forceInput?.update(); stage?.update(); }
         elements?.ui.observeSimulation(data.status);
       } else if (data.type === 'loaded') {
@@ -232,14 +239,13 @@ export function createNotebook({ page, stage, generation, resource, progress, on
         }
         resolveReady();
       } else if (data.type === 'cell') {
-        const c = notebook.cells.find((c) => c.id === data.cell);
-        if (c && data.state === 'running' && data.count != null) c.execution_count = data.count;
-        const row = elements?.detail.querySelector(`[data-cell="${data.cell}"]`);
-        if (data.state === 'running') { setBusy(true); follow?.visit(row); }
-        if (row) setCellState(data.cell, data.state);
+        setCellState(data.cell, data.state, data.count);
       } else if (data.type === 'camera') {
         const photo = data.cameras ? stage.captureCamera.jpeg(data.cameras) : stage.captureCamera(data.camera);
-        photo.then((frame) => send('camera-result', { request: data.request, frame }), (error) => send('camera-result', { request: data.request, error: error.message }));
+        photo.then((frame) => {
+          const buffers = data.cameras ? [frame.buffer] : frame.depth ? [frame.rgb.buffer, frame.depth.buffer] : [frame.rgb.buffer];
+          send('camera-result', { id: data.id, request: data.request, frame }, buffers);
+        }, (error) => send('camera-result', { id: data.id, request: data.request, error: error.message }));
       } else if (data.type === 'kernel' || data.type === 'comm-done') {
         queueOutput(data);
       } else if (data.type === 'scene-reset') {
@@ -259,14 +265,9 @@ export function createNotebook({ page, stage, generation, resource, progress, on
           setStatus(data.stopped ? msg.notebook.edited : data.success ? msg.notebook.finished : msg.notebook.failed);
           forceInput?.cancel();
         });
-      } else if (data.type === 'error') {
-        follow?.finish();
-        clearTimeout(stopTimer); setBusy(false); finishCells('error');
-        if (!loaded) { readyReject(new Error(data.message)); if (elements) setStatus(msg.notebook.startupFailed); }
-        else { setStatus(msg.notebook.runtimeError); onError(data.message); }
-      }
-    }, error(event) { follow?.finish(); const error = new Error(event.message || msg.notebook.pythonFailed); if (!loaded) readyReject(error); setBusy(false); finishCells('error'); onError(error.message); } }, page.pythonModules || {});
-  }
+      } else if (data.type === 'error') runtimeError(data);
+    },
+  }, page.pythonModules);
   const findOutput = (id) => elements?.detail.querySelector(`[data-cell="${id}"] .cell-result`);
   function clearCell(c) {
     c.outputs = [];
@@ -309,7 +310,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     return item.data[widgetViewMime] && widgetUI ? widgetUI.render(item.data[widgetViewMime], item.data) : renderBundle(item.data);
   }
   function appendOutput(data) {
-    const c = notebook.cells.find((cell) => cell.id === data.cell);
+    const c = cellsById.get(data.cell);
     const output = findOutput(data.cell);
     if (!c || !output) return;
     if (data.kind === 'clear_output') {
@@ -369,7 +370,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     forceInput?.cancel();
     clearTimeout(stopTimer);
     stopTimer = setTimeout(() => {
-      setBusy(false); finishCells('stopped'); resetWidgets(); loaded = false; setBusy(false); runtime.restart();
+      loaded = false; finishCells('stopped'); setBusy(false); resetWidgets(); runtime.restart();
       setStatus(msg.notebook.restarting);
     }, 800);
   }
@@ -388,21 +389,24 @@ export function createNotebook({ page, stage, generation, resource, progress, on
     elements = { interaction, detail, ui };
     ui.configureSimulation(latestMeta.simulation);
     if (latestFrame) ui.observeSimulation(latestFrame.status);
+    interaction.classList.remove('preparing');
     interaction.classList.add('notebook-intro'); detail.classList.add('notebook-window');
     const info = notebook.metadata.metalbrew;
-    const category = catalog[sceneCategory(info.id)];
-    const entry = sceneEntry(info.id);
-    interaction.innerHTML = `<div class="breadcrumb">${escape(category.title)} <span>›</span> ${sceneNumber(entry)} ${escape(info.title)}</div>${sceneIntroduction(renderMarkdown(page.intro), 'notebook-introduction')}${featureTags(entry)}<div class="notebook-inputs">${(hasSceneInputs ? [
-      ...(latestMeta.mode === 'dynamics' ? [['external_force', msg.notebook.dragForce, msg.notebook.dragHint]] : []),
-      ['tcp_target', msg.notebook.handles, msg.notebook.targetHint],
+    interaction.innerHTML = `${sceneBreadcrumb(entry, escape(info.title))}${sceneIntroduction(renderMarkdown(page.intro), 'notebook-introduction')}${featureTags(entry)}<div class="notebook-inputs">${(hasSceneInputs ? [
+      ...(latestMeta.mode === 'dynamics' || workcell ? [['external_force', msg.notebook.dragForce, workcell ? msg.notebook.propDragHint : msg.notebook.dragHint]] : []),
+      ...(workcell ? [] : [['tcp_target', msg.notebook.handles, msg.notebook.targetHint]]),
     ] : []).map(([key, title, description]) => `<div class="notebook-input-group"><label class="notebook-input"><span><strong>${title}</strong><small>${description}</small></span><input type="checkbox" role="switch" data-input="${key}" ${inputEnabled[key] ? 'checked' : ''} aria-label="${title}"></label>${key === 'external_force' ? `<label class="notebook-force" ${inputEnabled.external_force ? '' : 'hidden'}><span>${msg.notebook.strength} <output>${forceStrength.toFixed(2)}×</output></span><input type="range" class="range-detents" data-force min="${forceConfig.min}" max="${forceConfig.max}" step="0.01" value="${forceStrength}" aria-label="${msg.notebook.strength}" title="${msg.notebook.defaultScale(forceConfig.default.toFixed(2))}" style="--range-default:calc(9px + (100% - 18px) * ${(forceConfig.default - forceConfig.min) / (forceConfig.max - forceConfig.min)})"></label>` : ''}</div>`).join('')}</div>${stage ? `<div class="notebook-scene-reset"><div>${resetSceneButton()}</div></div>` : ''}`;
-    const modeToggle = sim2real ? `<div class="notebook-environment" role="group" aria-label="${msg.notebook.runtime}"><button type="button" data-nb="sim" aria-pressed="true">SIM</button><button type="button" data-nb="real" aria-pressed="false" disabled>REAL</button></div>` : '';
+    if (latestMeta.cameraMounts) {
+      interaction.querySelector('.notebook-inputs').insertAdjacentHTML('afterend', wristCameras.notebookControls);
+      wristCameras.setScene(latestMeta.cameraMounts);
+      wristCameras.setReady(true);
+    }
     const realNotice = sim2real ? `<div class="notebook-real-notice" inert><div><div><span class="icon">${glyph(Info, 17)}</span><span>${msg.notebook.confirmPrefix} <strong data-real-id></strong> ${msg.notebook.confirmSuffix}</span><button type="button" data-nb="dismiss-real">OK</button></div></div></div>` : '';
     const parameterNotice = `<div class="cell-parameter-notice" inert><div><div class="cell-parameter-notice-body">
       <span class="icon" aria-hidden="true">${glyph(Info, 17)}</span><span role="status">${msg.notebook.changed}</span>
       <button type="button" data-nb="run-cell">${msg.notebook.rerun}</button>
     </div></div></div>`;
-    detail.innerHTML = `<header class="notebook-toolbar"><div class="notebook-window-actions"><div class="notebook-execution">${button('run-all', msg.notebook.runAll, Play, 'notebook-traffic green')}<div class="notebook-running" aria-hidden="true" inert><span class="notebook-running-label">${msg.notebook.runningPython}</span><button type="button" data-nb="stop" class="danger-action" aria-label="${msg.notebook.stopExecution}">${Square({ theme: 'filled', size: 14, fill: 'currentColor' })}<span>${msg.notebook.stop}</span></button></div></div>${button('download', msg.notebook.download, Download, 'notebook-traffic yellow')}${button('reset', msg.notebook.restore, Refresh, 'notebook-traffic red')}</div><strong>Notebook</strong>${modeToggle}</header>${realNotice}<div class="notebook-status" role="status"></div><div class="notebook-document">${notebook.cells.map((c) => c.cell_type === 'markdown' ? `<article class="notebook-markdown">${renderMarkdown(sourceText(c.source))}</article>` : `<section class="notebook-cell" data-cell="${c.id}"><header><span class="cell-heading">${codeFoldButton(false, 'data-nb="toggle-cell"', `source-${c.id}`)}<strong>Python</strong><span class="cell-label" hidden></span> <small class="cell-state"></small></span><div>${button('run-cell', msg.notebook.runCell, Play, 'cell-action')}${button('copy-cell', msg.notebook.copy, Copy, 'cell-action')}</div></header><div class="cell-source" id="source-${c.id}"><div class="cell-editor"></div>${codeFoldButton(true, 'data-nb="toggle-cell"', `source-${c.id}`)}</div><div class="cell-output" aria-label="${msg.notebook.output}">${parameterNotice}<div class="notebook-form" hidden></div><div class="cell-result" hidden></div></div></section>`).join('')}</div>`;
+    detail.innerHTML = `<header class="notebook-toolbar"><div class="notebook-window-actions"><div class="notebook-execution">${button('run-all', msg.notebook.runAll, Play, 'notebook-traffic green')}<div class="notebook-running" aria-hidden="true" inert><span class="notebook-running-label">${msg.notebook.runningPython}</span><button type="button" data-nb="stop" class="danger-action" aria-label="${msg.notebook.stopExecution}">${Square({ theme: 'filled', size: 14, fill: 'currentColor' })}<span>${msg.notebook.stop}</span></button></div></div>${button('download', msg.notebook.download, Download, 'notebook-traffic yellow')}${button('reset', msg.notebook.restore, Refresh, 'notebook-traffic red')}</div><strong>Notebook</strong></header>${realNotice}<div class="notebook-status" role="status"></div><div class="notebook-document">${notebook.cells.map((c) => c.cell_type === 'markdown' ? `<article class="notebook-markdown">${renderMarkdown(sourceText(c.source))}</article>` : `<section class="notebook-cell" data-cell="${c.id}"><header><span class="cell-heading">${codeFoldButton(false, 'data-nb="toggle-cell"', `source-${c.id}`)}<strong>Python</strong><span class="cell-label" hidden></span> <small class="cell-state"></small></span><div>${button('run-cell', msg.notebook.runCell, Play, 'cell-action')}${button('copy-cell', msg.notebook.copy, Copy, 'cell-action')}</div></header><div class="cell-source" id="source-${c.id}"><div class="cell-editor"></div>${codeFoldButton(true, 'data-nb="toggle-cell"', `source-${c.id}`)}</div><div class="cell-output" aria-label="${msg.notebook.output}">${parameterNotice}<div class="notebook-form" hidden></div><div class="cell-result" hidden></div></div></section>`).join('')}</div>`;
     for (const c of notebook.cells) {
       if (c.cell_type !== 'code') continue;
       const row = detail.querySelector(`[data-cell="${c.id}"]`);
@@ -432,13 +436,12 @@ export function createNotebook({ page, stage, generation, resource, progress, on
       const action = event.target.closest('[data-nb]')?.dataset.nb;
       if (!action) return;
       const id = event.target.closest('[data-cell]')?.dataset.cell;
-      if (action === 'sim' || action === 'real') setBackend(action);
-      else if (action === 'dismiss-real') { remoteNotice = false; updateEnvironment(); }
+      if (action === 'dismiss-real') { remoteNotice = false; updateEnvironment(); }
       else if (action === 'run-all') runAll();
       else if (action === 'stop') stop();
-      else if (action === 'run-cell') run([notebook.cells.find((c) => c.id === id)]);
+      else if (action === 'run-cell') run([cellsById.get(id)]);
       else if (action === 'toggle-cell') {
-        const c = notebook.cells.find((item) => item.id === id);
+        const c = cellsById.get(id);
         c.metadata ??= {}; c.metadata.metalbrew ??= {};
         c.metadata.metalbrew.collapsed = !c.metadata.metalbrew.collapsed;
         updateFold(id);
@@ -451,7 +454,9 @@ export function createNotebook({ page, stage, generation, resource, progress, on
         if (exported.cells.some((c) => c.cell_type === 'code' && /\b__(?:SIM|REAL)__\b/.test(sourceText(c.source)))) {
           exported.cells.unshift({ cell_type: 'code', id: 'metalbrew-execution-environment', metadata: {}, outputs: [], execution_count: null, source: environmentSource });
         }
-        const widgets = await widgetUI?.get_state({ drop_defaults: true }).catch(() => undefined);
+        let widgets;
+        try { widgets = await widgetUI?.get_state({ drop_defaults: true }); }
+        catch (error) { onError(error.message); return; }
         if (widgets && Object.keys(widgets.state).length) exported.metadata.widgets = { [widgetStateMime]: widgets };
         for (const c of exported.cells) for (const item of c.outputs || []) {
           const id = item.data?.[widgetViewMime]?.model_id;
@@ -463,7 +468,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
       } else if (action === 'reset' && !busy) {
         follow.cancel();
         detail.querySelectorAll('.cell-parameter-notice:not([inert])').forEach((notice) => { notice.inert = true; });
-        for (const c of notebook.cells) if (c.cell_type === 'code') { const saved = original.cells.find((x) => x.id === c.id); c.source = structuredClone(saved.source); c.metadata = structuredClone(saved.metadata || {}); }
+        for (const saved of original.cells) if (saved.cell_type === 'code') { const c = cellsById.get(saved.id); c.source = structuredClone(saved.source); c.metadata = structuredClone(saved.metadata || {}); }
         clearOutputs(); resetWidgets(); resetPending = true; setBusy(true); send('reset'); targetMatrix = null;
         for (const c of notebook.cells) if (c.cell_type === 'code') { const editor = editors.get(c.id); editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: sourceText(c.source) } }); updateFold(c.id); }
         ui.toast(msg.notebook.restored);
@@ -484,10 +489,17 @@ export function createNotebook({ page, stage, generation, resource, progress, on
       inputEnabled[target.dataset.input] = target.checked;
       updateInputs();
     };
-    if (hasSceneInputs && latestMeta.mode === 'dynamics') forceInput = inputsModule.createForceInput(stage, () => visual, (value) => send('drag', { value }));
+    if (hasSceneInputs && (latestMeta.mode === 'dynamics' || workcell)) {
+      const options = workcell ? {
+        fixtures: latestMeta.fixtures,
+        allows: (body) => latestMeta.objects.includes(Number(body.name.slice(5))) || latestMeta.fixtures.includes(Number(body.name.slice(5))) || /^(left|right)\/dm_/.test(body.userData.name),
+      } : {};
+      forceInput = inputsModule.createForceInput(stage, () => visual, (value) => send('drag', { value }), options);
+    }
     if (sim2real) {
       robotPanel = createRobotPanel({
         interaction, change: syncRemote, state: remoteState,
+        switchMode: (real) => setBackend(real ? 'real' : 'sim'),
         beforeDisconnect: () => { if (backend === 'real') stop({ release: false }); },
         control: (event) => remotePort?.postMessage({ type: 'remote-control', event }),
       });
@@ -507,8 +519,7 @@ export function createNotebook({ page, stage, generation, resource, progress, on
       elements.interaction.querySelector('.notebook-force').hidden = !inputEnabled.external_force;
       if (!inputEnabled.external_force) forceInput.cancel();
     }
-    const p = latestFrame;
-    if (!p) return;
+    if (workcell || !latestFrame) return;
     const targetPose = targetMatrix ??= inputsModule.initialTarget(latestMeta, latestFrame);
     stage.setHandles(inputEnabled.tcp_target, [null, targetPose], (side, pose) => {
       if (side !== 1) return;
@@ -517,11 +528,13 @@ export function createNotebook({ page, stage, generation, resource, progress, on
       send('target', { pose: values });
     }, [false, true]);
   }
-  let latestMeta;
-  startRuntime();
-  return { ready: Promise.all([ready, inputsReady]).then(([value, module]) => { latestMeta = value.meta; inputsModule = module; return value; }), mount, resetScene() { if (backend === 'real' || switching) return; stop(); targetMatrix = null; send('reset-scene'); }, enableInputs() { updateInputs(); send('activate'); runStartupCells(); }, attach(model) { visual = model; visual.update(latestFrame); visual.setEnvironmentGhosted(backend === 'real'); }, dispose({ preserveUI = false } = {}) {
+  return { ready: Promise.all([ready, inputsReady]).then(([value, module]) => { inputsModule = module; return value; }), mount, resetScene() { if (backend === 'real' || switching) return; stop(); targetMatrix = null; send('reset-scene'); }, enableInputs() { updateInputs(); send('activate'); runStartupCells(); }, attach(model) { visual = model; visual.update(latestFrame); visual.setEnvironmentGhosted(backend === 'real'); }, dispose({ preserveUI = false } = {}) {
+    if (!disposed && elements && latestMeta?.cameraMounts) {
+      wristCameras.setReady(false);
+      wristCameras.setScene(null);
+    }
     follow?.dispose(); foldObserver.disconnect();
-    disposed = true; remotePort?.close(); remotePort = null; clearTimeout(switchTimer); document.removeEventListener('visibilitychange', visibility); robotPanel?.dispose(); readyReject(new DOMException(msg.loading.changed, 'AbortError')); clearTimeout(stopTimer); runtime.disconnect(generation);
+    disposed = true; remotePort?.close(); remotePort = null; document.removeEventListener('visibilitychange', visibility); robotPanel?.dispose(); readyReject(new DOMException(msg.loading.changed, 'AbortError')); clearTimeout(stopTimer); runtime.disconnect(generation);
     for (const status of cellStates.values()) clearTimeout(status.timer);
     cellStates.clear();
     resetWidgets();

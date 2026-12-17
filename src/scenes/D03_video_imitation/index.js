@@ -1,7 +1,7 @@
-import { locale, msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
 import zhIntro from './zh/intro.md?raw';
 import enIntro from './en/intro.md?raw';
-import { advancePoseTransition, createPoseTransition } from '../../pose-transition.js';
+import { advancePoseTransition, createPoseTransition } from '../../simulation/pose-transition.js';
 import { createMotionStream } from '../../sim2real/motion.js';
 import './style.css';
 import Plus from '@icon-park/svg/es/icons/Plus';
@@ -11,54 +11,54 @@ import Camera from '@icon-park/svg/es/icons/CameraOne';
 import Download from '@icon-park/svg/es/icons/Download';
 import Volume from '@icon-park/svg/es/icons/VolumeNotice';
 import VolumeMute from '@icon-park/svg/es/icons/VolumeMute';
-import { Downloads, icon, manifest } from '../../runtime.js';
-import { glyph, mountStudioPanels } from '../../studio/panels.js';
-import { playbackControls, playbackTime, updatePlaybackButton } from '../../playback-controls.js';
-import { toggleField } from '../../toggle-field.js';
-import { stepIndicator, updateLoadingStep } from '../../loading-step.js';
-import { drawSkeleton, skeletonColors } from '../../skeleton-overlay.js';
+import { Downloads, manifest } from '../resources.js';
+import { mountStudioPanels } from '../../authoring/panels.js';
+import { glyph, icon } from '../../ui/lite-icons.js';
+import { bindPlaybackControls, playbackControls, playbackTime } from '../../ui/playback-controls.js';
+import { toggleField } from '../../ui/toggle-field.js';
+import { loadingStepRows, updateLoadingStep, updateLoadingSteps } from '../../ui/loading-step.js';
+import { drawSkeleton, skeletonColors } from '../../vision/skeleton-overlay.js';
 import { fingertips, handEdges, sampleHand } from './hand-skeleton.js';
 import { decodeTrack } from './track.js';
 import { createTrackSampler } from './trajectory.js';
 import { projectSkeleton, skeletonWidth } from './skeleton.js';
 
-export const intro = { zh: zhIntro, en: enIntro }[locale];
+export const intro = { zh: zhIntro, en: enIntro };
 const scene = 'D03_video_imitation';
 const directory = `scenes/${scene}/`;
 const asset = (name) => manifest[directory + name].url;
 const films = [
-  { id: 'rink', title: 'The Rink', year: '1916', credit: msg.video.chaplin, duration: 37.996, aspect: 4 / 3, hasAudio: false,
-    description: msg.video.rinkDescription },
+  { id: 'rink', title: 'The Rink', year: '1916', get credit() { return msg.video.chaplin; }, duration: 37.996, aspect: 4 / 3, hasAudio: false,
+    get description() { return msg.video.rinkDescription; } },
   { id: 'speech', title: 'The Speech: Function of Gestures', year: '1950', credit: 'Centron Corporation', duration: 22, aspect: 4 / 3, hasAudio: true,
-    description: msg.video.speechDescription },
-  { id: 's22', title: msg.video.motivation, credit: 'Dan Pink · TED', duration: 13, aspect: 16 / 9, hasAudio: false,
-    description: msg.video.motivationDescription },
-  { id: 's12', title: msg.video.listening, credit: 'Julian Treasure · TED', duration: 10, aspect: 16 / 9, hasAudio: false,
-    description: msg.video.listeningDescription },
-  { id: 's34', title: msg.video.outbreak, year: '2015', credit: msg.video.gates, duration: 10, aspect: 16 / 9, hasAudio: false,
-    description: msg.video.outbreakDescription },
-  { id: 'm30', title: msg.video.musicMan, year: '1962', credit: 'The Music Man', duration: 12, aspect: 16 / 9, hasAudio: false,
-    description: msg.video.musicDescription },
-  { id: 'm31', title: msg.video.stormyWeather, year: '1943', credit: 'Stormy Weather · Cab Calloway', duration: 10, aspect: 16 / 9, hasAudio: false,
-    description: msg.video.stormDescription },
-].map((film) => ({ ...film, url: asset(film.id + '.webm'), poster: asset(film.id + '.webp') }));
+    get description() { return msg.video.speechDescription; } },
+  { id: 's22', get title() { return msg.video.motivation; }, credit: 'Dan Pink · TED', duration: 13, aspect: 16 / 9, hasAudio: false,
+    get description() { return msg.video.motivationDescription; } },
+  { id: 's12', get title() { return msg.video.listening; }, credit: 'Julian Treasure · TED', duration: 10, aspect: 16 / 9, hasAudio: false,
+    get description() { return msg.video.listeningDescription; } },
+  { id: 's34', get title() { return msg.video.outbreak; }, year: '2015', get credit() { return msg.video.gates; }, duration: 10, aspect: 16 / 9, hasAudio: false,
+    get description() { return msg.video.outbreakDescription; } },
+  { id: 'm30', get title() { return msg.video.musicMan; }, year: '1962', credit: 'The Music Man', duration: 12, aspect: 16 / 9, hasAudio: false,
+    get description() { return msg.video.musicDescription; } },
+  { id: 'm31', get title() { return msg.video.stormyWeather; }, year: '1943', credit: 'Stormy Weather · Cab Calloway', duration: 10, aspect: 16 / 9, hasAudio: false,
+    get description() { return msg.video.stormDescription; } },
+].map((film) => Object.assign(film, { url: asset(film.id + '.webm'), poster: asset(film.id + '.webp') }));
 const steps = [
-  { stage: 'video', label: msg.video.preparing, weight: 5 },
-  { stage: 'models', label: msg.video.models, weight: 15 },
-  { stage: 'image', label: msg.video.detecting, weight: 0, compute: true },
-  { stage: 'image', label: msg.video.tracking, weight: 55, compute: true },
-  { stage: 'lift', label: msg.video.estimating, weight: 20, compute: true },
-  { stage: 'robot', label: msg.video.generating, weight: 5 },
+  { stage: 'video', get label() { return msg.video.preparing; }, weight: 5 },
+  { stage: 'models', get label() { return msg.video.models; }, weight: 15 },
+  { stage: 'image', get label() { return msg.video.detecting; }, weight: 0, compute: true },
+  { stage: 'image', get label() { return msg.video.tracking; }, weight: 55, compute: true },
+  { stage: 'lift', get label() { return msg.video.estimating; }, weight: 20, compute: true },
+  { stage: 'robot', get label() { return msg.video.generating; }, weight: 5 },
 ];
-const playbackSteps = [msg.video.trajectory, msg.video.buffering];
 const chains = [[0, 1, 2, 3], [1, 4, 5, 6], [1, 7, 8, 9]];
-const volumeToggleMarkup = `<button type="button" class="video-imitation-volume-toggle" aria-label="${msg.video.volume}" title="${msg.video.volume}" aria-expanded="false" aria-controls="video-imitation-volume" hidden></button>`;
-const volumeControls = `<div class="video-imitation-volume" id="video-imitation-volume" role="group" aria-label="${msg.video.controls}" inert>
+const volumeToggleMarkup = () => `<button type="button" class="video-imitation-volume-toggle" aria-label="${msg.video.volume}" title="${msg.video.volume}" aria-expanded="false" aria-controls="video-imitation-volume" hidden></button>`;
+const volumeControls = () => `<div class="video-imitation-volume" id="video-imitation-volume" role="group" aria-label="${msg.video.controls}" inert>
   <button type="button" class="video-imitation-mute"></button>
   <input type="range" min="0" max="100" step="1" aria-label="${msg.video.videoVolume}">
 </div>`;
 
-const entryMarkup = `<div class="video-imitation-entry" data-state="add">
+const entryMarkup = () => `<div class="video-imitation-entry" data-state="add">
   <button type="button" class="video-imitation-add" aria-label="${msg.video.add}" aria-expanded="false" aria-controls="video-imitation-choices">${glyph(Plus, 48)}</button>
   <div class="video-imitation-choices" id="video-imitation-choices" inert>
     <button type="button">${glyph(Camera, 43)}<span>${msg.recording.record}</span></button>
@@ -68,7 +68,7 @@ const entryMarkup = `<div class="video-imitation-entry" data-state="add">
   <section class="video-imitation-upload" inert>
     <svg class="video-imitation-upload-ring" aria-hidden="true"><rect></rect><rect pathLength="100"></rect></svg>
     <header><span class="video-imitation-percent" role="progressbar" aria-label="${msg.video.progress}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></span><div class="video-imitation-file-name"><strong></strong><span></span></div></header>
-    <div class="loading-steps video-imitation-progress"><ol>${steps.map(({ label, compute }) => `<li>${stepIndicator()}<span>${label}</span>${compute ? '<small></small>' : ''}</li>`).join('')}</ol></div>
+    <div class="loading-steps video-imitation-progress"><ol>${loadingStepRows(steps.map(({ label, compute }) => ({ label, extra: compute ? '<small></small>' : '' })))}</ol></div>
     <p class="video-imitation-error" role="status" hidden></p>
     <button type="button" class="video-imitation-cancel">${icon('close', 18)}<span>${msg.video.cancel}</span></button>
   </section>
@@ -131,6 +131,7 @@ function videoCard(film, play, remove) {
   button.onclick = () => play(film, button);
   card.append(button);
   if (remove) {
+    button.querySelector('small').translate = false;
     const discard = document.createElement('button');
     discard.type = 'button'; discard.className = 'studio-icon studio-danger video-imitation-discard';
     discard.title = msg.video.delete; discard.setAttribute('aria-label', msg.common.delete(film.title));
@@ -143,7 +144,7 @@ export function createVideoImitation({ stage, visual, model, onError }) {
   const downloads = new Downloads(() => {});
   const builtin = new Map(), imported = new Set();
   let elements, player, about, media, canvas, controls, skeleton, closeButton, loading, file, add, entry, choices, uploadPanel, uploadSteps, uploadPercent, camera;
-  let volumeToggle, volumePopover;
+  let playback, volumeToggle, volumePopover;
   let selection, upload, disposed = false, previousTime = -1, frameRequest, scroll = 0, width, minWidth;
   let robot, robotTask, target, transition, lastStep, poseDirty = false;
   let lastVolume = 1;
@@ -209,10 +210,10 @@ export function createVideoImitation({ stage, visual, model, onError }) {
   });
   function frameAt(time) {
     const { frames, rate } = selection.track;
-    return Math.min(time * rate, frames - 1);
+    return Math.max(0, Math.min(time * rate, frames - 1));
   }
   function moveTo(pose) {
-    transition = createPoseTransition(robot.positions, pose);
+    transition = createPoseTransition(robot.positions, pose, robot.jointNames);
     lastStep = performance.now();
     if (!transition) {
       robot.applyPose(pose);
@@ -295,8 +296,7 @@ export function createVideoImitation({ stage, visual, model, onError }) {
     previousTime = time;
     const frame = frameAt(time), i = Math.floor(frame);
     if (skeleton.checked) overlay(canvas, selection.track, i, frame - i);
-    controls.querySelector('.demo-seek').value = String(time);
-    controls.querySelector('.demo-time').textContent = playbackTime(media.ended ? Math.round(time) : time);
+    playback.position(media.ended ? Math.round(time) : time, { value: time });
   }
   function scheduleFrame() {
     if (disposed || frameRequest !== undefined) return;
@@ -315,9 +315,7 @@ export function createVideoImitation({ stage, visual, model, onError }) {
   function refresh() {
     if (!selection?.ready) return;
     player.classList.toggle('is-playing', selection.playing);
-    const toggle = controls.querySelector('.demo-toggle');
-    toggle.disabled = controls.querySelector('.demo-seek').disabled = motionStream.returning;
-    updatePlaybackButton(toggle, msg.video.title, selection.playing, media.ended || media.currentTime >= media.duration);
+    playback.state(msg.video.title, selection.playing, media.ended || media.currentTime >= media.duration, motionStream.returning);
     draw();
   }
   function refreshVolume() {
@@ -350,8 +348,7 @@ export function createVideoImitation({ stage, visual, model, onError }) {
     const message = error || msg.video.preparingPlayback;
     if (status.textContent !== message) status.textContent = message;
     loading.querySelector('ol').hidden = !!error;
-    const pending = done.indexOf(false);
-    loading.querySelectorAll('li').forEach((item, i) => updateLoadingStep(item, { done: done[i], current: i === pending }));
+    updateLoadingSteps(loading.querySelector('ol').children, done);
     if (error) {
       selection.failed = true;
       selection.ready = false;
@@ -401,14 +398,16 @@ export function createVideoImitation({ stage, visual, model, onError }) {
     loading.hidden = false;
     controls.hidden = true;
     skeleton.disabled = true;
-    controls.innerHTML = playbackControls(film.duration, msg.video.title) + volumeControls;
-    controls.querySelector('.demo-controls').insertAdjacentHTML('beforeend', volumeToggleMarkup);
+    controls.innerHTML = playbackControls(film.duration, msg.video.title) + volumeControls();
+    playback = bindPlaybackControls(controls);
+    controls.querySelector('.demo-controls').insertAdjacentHTML('beforeend', volumeToggleMarkup());
     volumeToggle = controls.querySelector('.video-imitation-volume-toggle');
     volumePopover = controls.querySelector('.video-imitation-volume');
     if (film.poster) media.poster = film.poster;
     media.src = film.url;
     refreshVolume();
     loadStatus();
+    about.querySelector('h2').translate = !imported.has(film);
     about.querySelector('h2').textContent = film.title;
     about.querySelector('small').textContent = [film.year, film.credit].filter(Boolean).join(' · ');
     about.querySelector('p').textContent = film.description || '';
@@ -469,28 +468,13 @@ export function createVideoImitation({ stage, visual, model, onError }) {
     progress('video', 0);
     let saved = false;
     try {
-      const { estimateVideo, hasAudioTrack } = await import('./estimate.js');
+      const { estimateVideo, hasAudioTrack, retargetVideo } = await import('./estimate.js');
       const audio = hasAudioTrack(source, own.signal).catch(() => undefined);
       const [estimated] = await Promise.all([estimateVideo(url, own.signal, progress, source, mirrored), loadRobot()]);
-      const { xy, xyz, handFrames, handPoints, handTracking, thumbnail, aspect, ...track } = estimated;
-      const angles = new Float32Array(track.frames * robot.count);
-      const batch = 8;
-      for (let i = 0; i < track.frames; i += batch) {
-        own.signal.throwIfAborted();
-        const end = Math.min(i + batch, track.frames);
-        robot.retarget(xyz, angles, i, end, handFrames);
-        progress('robot', .8 * end / track.frames, track.backend);
-        await new Promise(requestAnimationFrame);
-      }
+      const { xy, xyz, handPoints, handTracking, thumbnail, aspect } = estimated;
+      const track = await retargetVideo(estimated, robot, own.signal, progress);
       const hasAudio = await audio;
       own.signal.throwIfAborted();
-      if (!angles.every(Number.isFinite)) throw new Error(msg.video.invalidMotion);
-      track.angles = await robot.smoothTrack({ ...track, angles }, async (fraction) => {
-        progress('robot', .8 + .2 * fraction, track.backend);
-        await new Promise(requestAnimationFrame);
-        own.signal.throwIfAborted();
-      });
-      progress('robot', 1, track.backend);
       Object.assign(track, projectSkeleton(xy, xyz, aspect, handPoints));
       const film = { url, title: source.name, duration: track.duration, aspect, track, mirrored, hasAudio, poster: thumbnail && URL.createObjectURL(thumbnail) };
       imported.add(film); saved = true;
@@ -533,12 +517,13 @@ export function createVideoImitation({ stage, visual, model, onError }) {
       const { interaction, detail } = elements;
       mountStudioPanels(panels, scene, intro);
       detail.classList.remove('studio-window');
-      detail.innerHTML = `<h2>${msg.video.list}</h2><div class="video-imitation-list">${entryMarkup}</div>`;
+      detail.innerHTML = `<h2>${msg.video.list}</h2><div class="video-imitation-list" data-language-group="video">${entryMarkup()}</div>`;
       entry = detail.querySelector('.video-imitation-entry'); choices = entry.querySelector('.video-imitation-choices');
       add = detail.querySelector('.video-imitation-add'); file = detail.querySelector('input');
       uploadPanel = detail.querySelector('.video-imitation-upload'); uploadSteps = [...uploadPanel.querySelectorAll('li')];
       uploadPercent = uploadPanel.querySelector('.video-imitation-percent');
       const name = uploadPanel.querySelector('strong');
+      name.translate = false;
       const updateName = () => {
         const remaining = name.scrollWidth - name.clientWidth;
         name.tabIndex = remaining > 1 ? 0 : -1;
@@ -579,9 +564,9 @@ export function createVideoImitation({ stage, visual, model, onError }) {
         if (volumePopover && !volumePopover.inert && !volumePopover.contains(event.target) && !volumeToggle.contains(event.target)) showVolume(false);
       }, { signal: events.signal });
 
-      player = document.createElement('section'); player.className = 'glass panel video-imitation-player'; player.hidden = true;
+      player = document.createElement('section'); player.className = 'glass panel video-imitation-player'; player.dataset.languageGroup = 'video'; player.hidden = true;
       player.setAttribute('aria-label', msg.video.player);
-      player.innerHTML = `<div class="video-imitation-surface"><div class="video-imitation-media"><video playsinline preload="auto" aria-label="${msg.video.original}"></video><canvas aria-hidden="true"></canvas></div><div class="video-imitation-actions"><button type="button" class="demo-collapse visible" aria-label="${msg.video.close}" title="${msg.video.close}">${icon('close', 22)}</button>${toggleField('show-skeleton', msg.video.skeleton, { checked: true })}</div><div class="video-imitation-loading" role="status" hidden><strong></strong><ol>${playbackSteps.map((step) => `<li>${stepIndicator()}${step}</li>`).join('')}</ol></div><div class="video-imitation-controls video-imitation-playback" hidden></div></div>`;
+      player.innerHTML = `<div class="video-imitation-surface"><div class="video-imitation-media"><video playsinline preload="auto" aria-label="${msg.video.original}"></video><canvas aria-hidden="true"></canvas></div><div class="video-imitation-actions"><button type="button" class="demo-collapse visible" aria-label="${msg.video.close}" title="${msg.video.close}">${icon('close', 22)}</button>${toggleField('show-skeleton', msg.video.skeleton, { checked: true })}</div><div class="video-imitation-loading" role="status" hidden><strong></strong><ol>${loadingStepRows([msg.video.trajectory, msg.video.buffering].map((label) => ({ label })))}</ol></div><div class="video-imitation-controls video-imitation-playback" hidden></div></div>`;
       about = document.createElement('section'); about.className = 'glass panel video-imitation-about'; about.hidden = true;
       about.innerHTML = '<header><h2></h2><small></small></header><p></p>';
       detail.after(player, about);
@@ -596,14 +581,15 @@ export function createVideoImitation({ stage, visual, model, onError }) {
       function sizeVideo() {
         if (!selection || !media.videoWidth || !media.videoHeight) return;
         elements.rightPanels.style.setProperty('--video-aspect', media.videoWidth / media.videoHeight);
-        canvas.width = media.videoWidth; canvas.height = media.videoHeight;
+        const scale = Math.min(1, 960 / Math.max(media.videoWidth, media.videoHeight));
+        canvas.width = Math.max(1, Math.round(media.videoWidth * scale));
+        canvas.height = Math.max(1, Math.round(media.videoHeight * scale));
         previousTime = -1; draw();
       }
       media.onresize = sizeVideo;
       media.onloadedmetadata = () => {
         sizeVideo();
-        controls.querySelector('.demo-seek').max = String(media.duration);
-        controls.querySelector('small').textContent = playbackTime(Math.round(media.duration));
+        playback.duration(media.duration, Math.round(media.duration));
       };
       media.onloadeddata = refreshVolume;
       media.onplaying = refreshVolume;
@@ -623,7 +609,10 @@ export function createVideoImitation({ stage, visual, model, onError }) {
       media.onpause = () => { refresh(); scheduleFrame(); };
       media.onended = () => {
         if (!selection?.ready || !media.ended) return;
-        selection.playing = false;
+        if (selection.playing && !motionStream.tracking && !motionStream.returning) {
+          displayPose(selection.sample(media.duration));
+          seek(0);
+        } else selection.playing = false;
         refresh(); scheduleFrame();
       };
       media.onerror = () => loadStatus(msg.video.failed);

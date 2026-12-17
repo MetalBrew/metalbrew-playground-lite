@@ -1,4 +1,4 @@
-import { locale } from '../language.js';
+import { locale } from '../locales/index.js';
 import { notebookRuntimeEnvironment } from './environment.js';
 import { createPythonRuntime } from '../python/session.js';
 

@@ -1,4 +1,4 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
 const detectionSize = 416, poseWidth = 192, poseHeight = 256;
 const jointCount = 17, frameSize = jointCount * 3, windowSize = 81;
 const strides = [8, 16, 32];
@@ -160,8 +160,8 @@ export async function liftPose(ort, model, xy, aspect, report) {
   if (!count || identified < Math.min(count, Math.max(1, Math.min(12, Math.ceil(count * .1))))) throw new Error(msg.video.noBody);
   const input = modelInput(xy, aspect), result = new Float32Array(input.length), weights = new Float32Array(count);
   const last = Math.max(0, count - windowSize), starts = [];
-  for (let start = 0; start < last; start += 40) starts.push(start);
-  starts.push(last);
+  const spans = Math.ceil(last / 40);
+  for (let i = 0; i <= spans; i++) starts.push(spans ? Math.round(i * last / spans) : 0);
   const clip = new Float32Array(windowSize * frameSize), mirrored = clip.slice(), reflected = clip.slice();
   async function infer(values) {
     const tensor = new ort.Tensor('float32', values, [1, windowSize, jointCount, 3]);
@@ -169,9 +169,11 @@ export async function liftPose(ort, model, xy, aspect, report) {
     finally { tensor.dispose(); }
   }
   for (const [index, start] of starts.entries()) {
-    for (let frame = 0; frame < windowSize; frame++) {
-      const offset = Math.min(start + frame, count - 1) * frameSize;
-      clip.set(input.subarray(offset, offset + frameSize), frame * frameSize);
+    const available = Math.min(windowSize, count - start);
+    clip.set(input.subarray(start * frameSize, (start + available) * frameSize));
+    if (available < windowSize) {
+      const final = input.subarray(-frameSize);
+      for (let frame = available; frame < windowSize; frame++) clip.set(final, frame * frameSize);
     }
     flip(clip, mirrored);
     const direct = await infer(clip);

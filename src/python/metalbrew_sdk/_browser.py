@@ -8,8 +8,6 @@ from pyodide.ffi import jsnull
 
 class BrowserBackend:
     def __init__(self, model=None):
-        if bridge.meta.mode == "python":
-            raise ValueError(messages["python"])
         if (
             model is not None
             and model != bridge.meta.robot
@@ -71,8 +69,8 @@ class BrowserBackend:
             for key, item in value.items()
         }
 
-    async def cycle(self, *, require_complete=False):
-        await self.transport.cycle(require_complete)
+    async def cycle(self):
+        await self.transport.cycle()
 
     def control_mit(self, *command):
         self.transport.control(*(np.asarray(row).tolist() for row in command))
@@ -138,16 +136,6 @@ class BrowserBackend:
     def jacobian(self, site, q):
         return np.array(self.transport.jacobian(site, np.asarray(q).tolist()).to_py())
 
-    def centers_of_mass(self):
-        return np.array(self.transport.com().to_py()).reshape(-1, 3)
-
-    def model_gravity(self, q, com):
-        return np.array(
-            self.transport.gravityModel(
-                np.asarray(q).tolist(), com.ravel().tolist()
-            ).to_py()
-        )
-
     def fit_pose(self, site, pose, q, precision):
         result = self.transport.fitPose(
             site,
@@ -170,8 +158,8 @@ class BrowserBackend:
     async def capture(self, name, *, depth=True):
         return (await self.transport.camera(name, depth)).to_py()
 
-    async def camera_frame(self, name, after):
-        frame = await self.transport.cameraFrame(name, after)
+    async def camera_frame(self, name):
+        frame = await self.transport.cameraFrame(name)
         return int(frame.sequence), bytes(frame.jpeg.to_py())
 
     async def camera_jpeg(self, names):

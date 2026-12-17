@@ -1,0 +1,62 @@
+.right-panels .scene-panel-title {
+  margin: 0 0 12px;
+  font-size: var(--text-section);
+}
+.high-five-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.high-five-actions button {
+  flex: 1 1 auto;
+  min-height: 38px;
+  padding: 7px 10px;
+}
+.hand-inspector {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-soft);
+  font-size: var(--text-compact);
+  font-variant-numeric: tabular-nums;
+}
+.hand-inspector-heading, .pressure-scale-title, .hand-contact-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hand-inspector-heading { margin-top: 16px; }
+.right-panels .hand-inspector-heading h3 { margin: 0; font-size: var(--text-card-title); font-weight: var(--weight-heading); }
+.hand-inspector-heading > span, .pressure-scale-title, .hand-contact-actions > span { color: var(--muted); font-size: var(--text-caption); }
+.hand-inspector .segmented { margin: 8px 0 10px; }
+.pressure-figure { margin: 0; }
+.pressure-plot { position: relative; border-radius: 12px; overflow: hidden; background: #f0f5f4; }
+.pressure-plot canvas { width: 100%; height: clamp(190px, 24vh, 246px); display: block; }
+.pressure-view-label { position: absolute; z-index: 1; top: 9px; left: 10px; font-weight: 650; color: #445b58; font-size: 11px; pointer-events: none; }
+.pressure-figure figcaption { padding: 7px 1px 4px; }
+.pressure-scale-title { font-size: 11px; }
+.pressure-gradient { margin-top: 4px; height: 5px; border-radius: 4px; }
+.pressure-ticks { position: relative; height: 16px; color: var(--muted); font-size: 10px; }
+.pressure-ticks > span { position: absolute; top: 2px; transform: translateX(-50%); }
+.pressure-ticks > :first-child { left: 0; transform: none; }
+.pressure-ticks > :last-child { right: 0; transform: none; }
+.hand-measures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.hand-measures > div { display: grid; align-content: start; gap: 3px; padding: 8px 10px; border-radius: 10px; background: var(--surface-soft); }
+.hand-measures dt { font-size: var(--text-caption); color: var(--muted); }
+.hand-measures dd { margin: 0; font-size: var(--text-section); font-weight: var(--weight-heading); color: var(--ink); }
+.hand-contact-actions { margin: 8px 0; }
+.hand-contact-actions button { padding: 6px 10px; }
+.hand-force-key { display: grid; gap: 4px; margin: 9px 0; font-size: var(--text-caption); }
+.hand-force-key span { display: flex; align-items: center; gap: 6px; }
+.hand-force-key i { display: inline-block; width: 22px; flex: none; }
+.hand-arrow-key { color: #3789e0; font: 700 19px/9px system-ui; }
+.hand-spot-key { height: 6px; border-radius: 4px; }
+.hand-force-key small { margin-inline-start: auto; color: var(--muted); font-size: 11px; }
+.hand-inspector details { border-top: 1px solid var(--border-soft); }
+.hand-inspector summary { padding: 7px 1px; font-weight: var(--weight-control); cursor: pointer; }
+.right-panels .hand-inspector details p { color: var(--muted); font-size: var(--text-caption); margin: 2px 0 8px; }
+.hand-surface-list table { border-collapse: collapse; width: 100%; margin-bottom: 10px; font-size: var(--text-caption); }
+.hand-surface-list :is(th,td) { padding: 4px 0; text-align: right; }
+.hand-surface-list :is(th,td):first-child { text-align: left; }
+.hand-surface-list th { color: var(--muted); border-bottom: 1px solid var(--border); }

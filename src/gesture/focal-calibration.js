@@ -1,4 +1,4 @@
-import { locale, msg } from '../language.js';
+import { locale, msg } from '../locales/index.js';
 const sampleInterval = 175;
 const targetDuration = 3000;
 const calibrationTimeout = 5000;

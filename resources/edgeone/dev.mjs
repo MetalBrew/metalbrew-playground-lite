@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
-import { demoConfigPath, demoConfigRequest } from '../demo-config/service.mjs';
-import { roboapiPrefix, roboapiRequest } from '../roboapi/gateway.mjs';
+import { demoConfigPath, demoConfigRequest } from '../demos/config/service.mjs';
+import { roboapiPrefix, roboapiRequest } from '../scenes/D02_roboapi/gateway.mjs';
 
 import { robotPrefix, robotSignal } from './sim2real.mjs';
 
@@ -38,7 +38,7 @@ export function apiDevelopment(env) {
           ...(!['GET', 'HEAD'].includes(incoming.method) ? { body: Readable.toWeb(incoming), duplex: 'half' } : {}),
         });
         const clientId = incoming.socket.remoteAddress;
-        const response = demo ? await demoConfigRequest({ request, env, clientId, demoStore: () => store }) : robot ? await robotSignal({ request, clientId, storeFactory: () => robotStore }) : await roboapiRequest({ request, clientId });
+        const response = demo ? await demoConfigRequest({ request, env, clientId, demoStore: () => store }) : robot ? await robotSignal({ request, env, clientId, storeFactory: () => robotStore }) : await roboapiRequest({ request, clientId });
         if (outgoing.destroyed) return;
         outgoing.writeHead(response.status, Object.fromEntries(response.headers));
         outgoing.end(new Uint8Array(await response.arrayBuffer()));

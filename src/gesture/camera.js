@@ -1,5 +1,5 @@
-import { msg } from '../language.js';
-import { cameraAccessError } from '../camera-access.js';
+import { msg } from '../locales/index.js';
+import { cameraAccessError } from '../vision/camera-access.js';
 
 export function openGestureCamera(facingMode) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error(msg.camera.secureContext);

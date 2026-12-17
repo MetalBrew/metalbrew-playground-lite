@@ -1,32 +1,29 @@
-import { msg } from '../language.js';
+import { setPressed } from '../ui/choice-state.js';
+import { msg, updateLabels } from '../locales/index.js';
 import './style.css';
 import Connect from '@icon-park/svg/es/icons/Connect';
-import ArrowRight from '@icon-park/svg/es/icons/ArrowRight';
-import { renderGlyph as glyph } from '../lite-icons.js';
-import { icon } from '../runtime.js';
-import { sessionEndButton } from '../teleop-controls.js';
+import { renderGlyph as glyph } from '../ui/lite-icons.js';
+import { mobileWorkspace } from '../ui/mobile-layout.js';
+import { sessionEndButton } from '../teleop/controls.js';
 import { openRobot } from './connection.js';
 
-export function createRobotPanel({ interaction, change, state, control, motion = false, beforeDisconnect, prepare, switchMode }) {
+export function createRobotPanel({ interaction, change, state, control, motion = false, pairing, beforeDisconnect, prepare, switchMode }) {
   const panel = document.createElement('section');
+  panel.dataset.languageGroup = 'robot';
   panel.className = 'sim2real-panel panel glass';
   panel.setAttribute('aria-label', msg.robot.connectRobot);
-  panel.innerHTML = `<button type="button" class="sim2real-entry" aria-label="${msg.robot.connectRobot}" aria-expanded="false" aria-controls="sim2real-options"></button>
-    <div class="sim2real-header">
-      <span class="sim2real-symbol icon" aria-hidden="true">${glyph(Connect, 30)}</span>
-      <div class="sim2real-heading"><div class="sim2real-title"><strong>${msg.robot.connectRobot}</strong><span class="sim2real-ethernet" hidden>${msg.robot.ethernet}</span></div>${motion ? `<div class="sim2real-subtitle"><div>${msg.robot.gateway}</div></div>` : `<div class="sim2real-subtitle"><div>${msg.robot.sim2real}</div></div>`}</div>
-      <span class="sim2real-arrow icon" aria-hidden="true">${glyph(ArrowRight, 23)}</span>
-      <button type="button" class="sim2real-close panel-close" aria-label="${msg.robot.collapse}" inert>${icon('close', 17)}</button>
+  panel.innerHTML = `<div class="sim2real-header">
+      <button type="button" class="sim2real-entry" aria-expanded="false" aria-controls="sim2real-options">
+        <span class="icon" aria-hidden="true">${glyph(Connect, 20)}</span><strong>${msg.robot.connectRobot}</strong>
+      </button>
+      <div class="notebook-environment" role="group" aria-label="${msg.robot.mode}">
+        <button type="button" data-mode="sim" aria-pressed="true">SIM</button>
+        <button type="button" data-mode="real" aria-pressed="false">REAL</button>
+      </div>
     </div>
     <div class="sim2real-expanded" id="sim2real-options" inert><div><div class="sim2real-body">
-      <div class="sim2real-status" role="status"><span></span><strong>${msg.robot.offline}</strong><span class="sim2real-device"></span></div>
-      ${motion ? `<div class="sim2real-mode" hidden>
-        <div class="notebook-environment" role="group" aria-label="${msg.robot.mode}">
-          <button type="button" data-mode="sim" aria-pressed="true">SIM</button>
-          <button type="button" data-mode="real" class="is-live" aria-pressed="false">REAL</button>
-        </div>
-        <span role="status"></span>
-      </div>` : `<p>${msg.robot.notebook}</p>`}
+      <div class="sim2real-status" role="status"><span></span><strong>${msg.robot.offline}</strong><span class="sim2real-ethernet" hidden>${msg.robot.ethernet}</span><span class="sim2real-device" translate="no"></span></div>
+      <p>${motion ? msg.robot.gateway : msg.robot.notebook}</p>
       <div class="sim2real-section"><div><form class="sim2real-form">
         <label for="sim2real-code">${msg.robot.network}<br><span>${msg.robot.pairing}</span></label>
         <div class="sim2real-inputs">
@@ -46,47 +43,88 @@ export function createRobotPanel({ interaction, change, state, control, motion =
       <div class="sim2real-section" inert><div><div class="sim2real-error" role="alert"></div></div></div>
       <div class="sim2real-section" inert><div><div class="sim2real-end">${sessionEndButton(msg.robot.disconnect)}</div></div></div>
     </div></div></div>`;
-  interaction.after(panel);
   const entry = panel.querySelector('.sim2real-entry'), expanded = panel.querySelector('.sim2real-expanded');
-  const close = panel.querySelector('.sim2real-close');
   const form = panel.querySelector('form'), code = form.querySelector('#sim2real-code');
+  const slots = [...code.parentElement.querySelectorAll('span')];
   const verifyView = panel.querySelector('.sim2real-verify'), verifyButton = verifyView.querySelector('button');
   const paths = panel.querySelector('.sim2real-paths'), pathList = panel.querySelector('.sim2real-path-list');
-  const ethernet = panel.querySelector('.sim2real-title .sim2real-ethernet');
-  const label = form.querySelector('label'), slots = [...code.parentElement.querySelectorAll('span')];
+  const ethernet = panel.querySelector('.sim2real-status .sim2real-ethernet');
+  const label = form.querySelector('label');
   const status = panel.querySelector('.sim2real-status strong'), errorLabel = panel.querySelector('.sim2real-error');
   const device = panel.querySelector('.sim2real-device'), link = panel.querySelector('.sim2real-link');
   const ip = form.querySelector('.sim2real-ip'), submit = form.querySelector('[type=submit]');
   const disconnect = panel.querySelector('.session-end');
-  const mode = panel.querySelector('.sim2real-mode');
-  const subtitle = panel.querySelector('.sim2real-subtitle div');
-  if (mode) mode.onclick = (event) => {
-    const button = event.target.closest('[data-mode]');
-    if (button && !button.disabled) switchMode(button.dataset.mode === 'real');
-  };
-  function updateMode(session) {
-    if (!mode) return;
-    mode.hidden = !session;
-    const title = session ? msg.robot.motionSession : msg.robot.connectRobot;
-    panel.querySelector('.sim2real-title strong').textContent = title;
-    panel.setAttribute('aria-label', title);
-    const label = !session ? msg.robot.gateway : session.returning ? msg.robot.returning : session.real ? msg.robot.tracking : msg.robot.holding;
-    subtitle.textContent = mode.querySelector('span').textContent = label;
-    entry.setAttribute('aria-label', session ? msg.common.connected + ' · ' + label : msg.robot.connectRobot);
-    for (const button of mode.querySelectorAll('button')) {
-      button.disabled = !session || session.returning;
-      button.setAttribute('aria-pressed', String((button.dataset.mode === 'real') === !!session?.real));
+  const mode = panel.querySelector('.notebook-environment');
+  const title = entry.querySelector('strong');
+  let sidebar;
+  function syncDock() {
+    panel.style.setProperty('--robot-panel-width', `${sidebar.offsetWidth}px`);
+    sidebar.style.setProperty('--robot-panel-height', `${panel.offsetHeight}px`);
+  }
+  const dockObserver = new ResizeObserver(syncDock);
+  function placePanel() {
+    const focused = panel.contains(document.activeElement) ? document.activeElement : null;
+    if (mobileWorkspace.matches) {
+      dockObserver.disconnect();
+      sidebar.style.removeProperty('--robot-panel-height');
+      sidebar.prepend(panel);
+    } else {
+      sidebar.after(panel);
+      syncDock();
+      dockObserver.observe(sidebar);
+      dockObserver.observe(panel);
     }
+    focused?.focus({ preventScroll: true });
+  }
+  function mountPanel(anchor) {
+    sidebar = anchor.parentElement;
+    placePanel();
+    mobileWorkspace.addEventListener('change', placePanel);
+    document.addEventListener('pointerdown', dismissOutside, true);
+    document.addEventListener('focusin', dismissOutside, true);
+  }
+  function unmountPanel() {
+    mobileWorkspace.removeEventListener('change', placePanel);
+    document.removeEventListener('pointerdown', dismissOutside, true);
+    document.removeEventListener('focusin', dismissOutside, true);
+    dockObserver.disconnect();
+    sidebar?.style.removeProperty('--robot-panel-height');
+    sidebar = null;
+    panel.remove();
+  }
+  mode.onclick = (event) => {
+    const button = event.target.closest('[data-mode]');
+    if (!button || button.disabled) return;
+    const real = button.dataset.mode === 'real';
+    if (!remote) show(real);
+    else switchMode(real);
+  };
+  function selectMode(real) {
+    for (const button of mode.querySelectorAll('button')) setPressed(button, (button.dataset.mode === 'real') === real);
+  }
+  function updateMode(session) {
+    const connected = !!session;
+    if (!connected) title.textContent = pending ? msg.robot.connecting : msg.robot.connectRobot;
+    else if (session.returning) title.textContent = msg.robot.returning;
+    else if (motion) title.textContent = session.real ? msg.robot.tracking : msg.robot.holding;
+    else title.textContent = controlAllowed ? msg.common.connected : msg.robot.readOnly;
+    entry.title = device.textContent || msg.robot.connectRobot;
+    for (const button of mode.querySelectorAll('button')) {
+      const real = button.dataset.mode === 'real';
+      button.disabled = pending || !!session?.returning || !!session?.switching;
+      button.classList.toggle('is-live', real && connected);
+    }
+    selectMode(connected ? !!session.real : pending || !expanded.inert);
   }
   let remote, manual = false, pending = false, disposed = false, approval, pathChoice, controlAllowed;
   const focusInput = () => (manual ? ip : code).focus({ preventScroll: true });
-  const show = (value) => {
+  const show = (value, focus = true) => {
     const moveFocus = panel.contains(document.activeElement);
     panel.classList.toggle('is-expanded', value);
     entry.setAttribute('aria-expanded', String(value));
-    entry.inert = value;
-    close.inert = !value;
     expanded.inert = !value;
+    if (!remote && !pending) selectMode(value);
+    if (!focus) return;
     if (value) {
       if (approval || remote) (pathList.querySelector('button:enabled') || (approval ? verifyButton : disconnect)).focus({ preventScroll: true });
       else focusInput();
@@ -103,16 +141,24 @@ export function createRobotPanel({ interaction, change, state, control, motion =
     approval = pathChoice = null;
     pathList.replaceChildren();
     before?.close();
+    if (!pending || !reason) code.value = '';
+    showCode();
     pending = false;
     status.textContent = msg.robot.offline;
     device.textContent = '';
     ethernet.hidden = true;
     panel.classList.remove('is-connected', 'is-connecting');
-    code.value = ''; showCode();
     renderForm();
-    if (restoreFocus) focusInput();
+    if (restoreFocus) {
+      focusInput();
+      if (!manual) code.select();
+    }
+    updateMode(null);
     change(null, reason);
-    if (reason?.message && reason.name !== 'AbortError') error(reason.message);
+    if (reason?.message && reason.name !== 'AbortError' && !disposed) {
+      error(reason.message);
+      if (expanded.inert) show(true, false);
+    }
   }
   function updateSubmit() { submit.disabled = manual ? !ip.value.trim() : code.value.length !== slots.length; }
   function renderForm() {
@@ -128,14 +174,8 @@ export function createRobotPanel({ interaction, change, state, control, motion =
     link.textContent = manual ? msg.robot.useCode : msg.robot.manual;
     updateSubmit();
   }
-  function showCode() {
-    const selected = Math.min(code.selectionStart, slots.length - 1);
-    slots.forEach((slot, i) => {
-      slot.textContent = code.value[i] || '';
-      slot.classList.toggle('is-current', i === selected);
-    });
-  }
-  function selectPath(options) {
+  function selectPath(options, preferredAddress) {
+    if (options.some(path => path.address === preferredAddress)) return preferredAddress;
     return new Promise((resolve, reject) => {
       pathChoice = { reject };
       status.textContent = msg.robot.waiting;
@@ -164,26 +204,32 @@ export function createRobotPanel({ interaction, change, state, control, motion =
       }
     });
   }
-  async function start(values) {
+  async function start(values, preferredAddress) {
     if (pending || remote || disposed) return;
     const moveFocus = form.contains(document.activeElement);
     pending = true;
+    updateMode(null);
     error();
     panel.classList.add('is-connecting');
     status.textContent = msg.robot.connecting;
     renderForm();
     if (moveFocus) disconnect.focus({ preventScroll: true });
-    const connection = openRobot({ onState: state, onControl: control, onClose: stop, motion });
-    remote = connection;
+    let connection = null;
     try {
+      connection = openRobot({ onState: state, onControl: control, onClose: stop, motion });
+      remote = connection;
       const model = prepare ? await prepare() : undefined;
       if (connection !== remote) return;
-      const info = await connection.connect({ ...values, selectPath, verify: (value) => new Promise((resolve, reject) => {
-        approval = { resolve, reject, value };
-        verifyView.querySelector('strong').textContent = value;
-        renderForm();
-        if (document.activeElement === disconnect) verifyButton.focus({ preventScroll: true });
-      }) });
+      const info = await connection.connect({
+        ...values,
+        selectPath: options => selectPath(options, preferredAddress),
+        verify: (value) => new Promise((resolve, reject) => {
+          approval = { resolve, reject, value };
+          verifyView.querySelector('strong').textContent = value;
+          renderForm();
+          if (document.activeElement === disconnect) verifyButton.focus({ preventScroll: true });
+        }),
+      });
       if (connection !== remote) return;
       pending = false;
       controlAllowed = info.controlAllowed !== false;
@@ -194,12 +240,18 @@ export function createRobotPanel({ interaction, change, state, control, motion =
       device.textContent = motion ? info.id : `${info.robot} · ${info.id}`;
       renderForm();
       change({ connection, info, model });
+      if (controlAllowed) show(false);
     } catch (reason) {
-      if (connection === remote) stop(reason);
+      if (!connection || connection === remote) stop(reason);
     }
   }
-  entry.onclick = () => show(true);
-  close.onclick = () => show(false);
+  function dismissOutside(event) {
+    if (pending || remote || expanded.inert || panel.contains(event.target)) return;
+    const complete = manual ? /^(?:https?:\/\/)?(?:\d{1,3}(?:\.\d{1,3}){3}|\[[a-f\d:]+\])(?::\d+)?\/?$/i.test(ip.value.trim()) : !submit.disabled;
+    if (!complete) show(false, false);
+  }
+  entry.onclick = () => show(expanded.inert);
+  panel.onkeydown = (event) => { if (event.key === 'Escape') show(false); };
   verifyButton.onclick = () => {
     const task = approval;
     if (!task) return;
@@ -208,20 +260,68 @@ export function createRobotPanel({ interaction, change, state, control, motion =
     renderForm();
     disconnect.focus({ preventScroll: true });
   };
-  code.oninput = () => {
-    const clean = (value) => value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, slots.length);
+  function showCode() {
+    const selected = Math.min(code.selectionStart, slots.length - 1);
+    slots.forEach((slot, i) => {
+      slot.textContent = code.value[i] || '';
+      slot.classList.toggle('is-current', i === selected || (i > selected && i < code.selectionEnd));
+    });
+  }
+  const clean = value => value.replace(/[^a-zA-Z0-9ａ-ｚＡ-Ｚ０-９]/g, '').normalize('NFKC').toUpperCase().slice(0, slots.length);
+  function normalizeCode() {
     const caret = clean(code.value.slice(0, code.selectionStart)).length;
     code.value = clean(code.value);
     code.setSelectionRange(caret, caret);
     showCode();
     updateSubmit();
+  }
+  // Some IMEs commit text even after a canceled keydown. While typing on a
+  // physical keyboard only the key handler may write to the field.
+  const heldKeys = new Set();
+  code.onblur = () => {
+    heldKeys.clear();
+    code.readOnly = false;
   };
-  code.onfocus = code.onselect = code.onkeyup = showCode;
-  code.onpointerdown = (event) => {
+  code.onkeyup = event => {
+    heldKeys.delete(event.code);
+    showCode();
+  };
+  code.onkeydown = event => {
+    if (!event.code || event.code === 'Unidentified') {
+      code.readOnly = false;
+      return;
+    }
+    const shortcut = event.ctrlKey || event.metaKey || event.altKey;
+    let key = event.key;
+    if (!key || key === 'Process' || key === 'Unidentified') {
+      if (!/^(?:Key[A-Z]|(?:Digit|Numpad)[0-9])$/.test(event.code)) return;
+      if (event.shiftKey && event.code.startsWith('Digit')) return event.preventDefault();
+      key = event.code.slice(-1);
+    }
+    code.readOnly = !shortcut && key.length === 1;
+    if (!code.readOnly) return;
+    event.preventDefault();
+    if (event.repeat || heldKeys.has(event.code)) return;
+    heldKeys.add(event.code);
+    const character = clean(key);
+    if (!character || code.selectionStart >= slots.length) return;
+    code.setRangeText(character, code.selectionStart, Math.max(code.selectionEnd, code.selectionStart + 1), 'end');
+    showCode();
+    updateSubmit();
+  };
+  code.onbeforeinput = event => {
+    if (event.data && !event.isComposing && !clean(event.data)) event.preventDefault();
+  };
+  code.oninput = event => { if (!event.isComposing) normalizeCode(); };
+  code.addEventListener('compositionend', normalizeCode);
+  code.onfocus = code.onselect = showCode;
+  code.onpointerdown = event => {
+    code.readOnly = false;
+    if (event.button !== 0) return;
     event.preventDefault();
     focusInput();
-    const slot = slots.findIndex((item) => event.clientX <= item.getBoundingClientRect().right);
-    const index = Math.min(slot < 0 ? slots.length : slot, code.value.length);
+    const slot = slots.findIndex(item => event.clientX <= item.getBoundingClientRect().right);
+    const index = Math.min(slot < 0 ? slots.length - 1 : slot, code.value.length);
     code.setSelectionRange(index, Math.min(index + 1, code.value.length));
     showCode();
   };
@@ -237,7 +337,7 @@ export function createRobotPanel({ interaction, change, state, control, motion =
     if (!connection || pending) { stop(); return; }
     const previousStatus = status.textContent;
     disconnect.disabled = true;
-    if (mode) mode.inert = true;
+    mode.inert = true;
     status.textContent = !motion && controlAllowed ? msg.robot.releasing : msg.robot.closing;
     try {
       const closing = connection.disconnect();
@@ -250,13 +350,23 @@ export function createRobotPanel({ interaction, change, state, control, motion =
         if (disposed) { stop(reason); throw reason; }
       }
     }
-    finally { disconnect.disabled = false; if (mode) mode.inert = false; }
+    finally { disconnect.disabled = false; mode.inert = false; }
   }
   disconnect.onclick = disconnectRobot;
-  showCode();
-  return { updateMode, mount(anchor) { anchor.after(panel); }, detach() { panel.remove(); }, disconnect: disconnectRobot, dispose() {
+  let detachedLanguage = msg;
+  mountPanel(interaction);
+  if (pairing) {
+    show(true, false);
+    code.value = pairing.code;
+    showCode();
+    void start({ code: pairing.code }, pairing.address);
+  }
+  return { updateMode, mount(anchor) {
+    if (detachedLanguage !== msg) updateLabels(detachedLanguage, panel);
+    mountPanel(anchor);
+  }, detach() { show(false); detachedLanguage = msg; unmountPanel(); }, disconnect: disconnectRobot, dispose() {
     disposed = true;
-    panel.remove();
+    unmountPanel();
     if (!disconnect.disabled) void disconnectRobot().catch(console.error);
   } };
 }

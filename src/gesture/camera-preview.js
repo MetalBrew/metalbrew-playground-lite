@@ -1,6 +1,6 @@
-import { msg } from '../language.js';
+import { msg } from '../locales/index.js';
 import Camera from '@icon-park/svg/es/icons/Camera';
-import { stepIndicator, updateLoadingStep } from '../loading-step.js';
+import { loadingStepRows, updateLoadingSteps } from '../ui/loading-step.js';
 import { bindCameraMedia } from './camera-media.js';
 import { gestureGlyph } from './graphics.js';
 import './camera-preview.css';
@@ -21,7 +21,7 @@ export function cameraPreview({ label, retry = false, overlay = false, remote = 
     ${retry ? `<button type="button" class="gesture-preview-placeholder" data-gesture-start>${placeholder}</button>` : `<div class="gesture-preview-placeholder">${placeholder}</div>`}
     <div class="gesture-preview-loading">
       <strong aria-hidden="true">${tracking ? '0%' : msg.camera.opening}</strong>
-      ${tracking ? `<ol>${trackingSteps.map(([step, title]) => `<li data-camera-step="${step}">${stepIndicator()}${title}</li>`).join('')}</ol>` : ''}
+      ${tracking ? `<ol>${loadingStepRows(trackingSteps.map(([id, label]) => ({ id, label })))}</ol>` : ''}
       <svg aria-hidden="true"><rect pathLength="100"></rect></svg>
     </div>
     <span class="visually-hidden" role="status" data-camera-announcement></span>
@@ -35,14 +35,14 @@ export function bindCameraPreview(frame) {
   const announcement = frame.querySelector('[data-camera-announcement]');
   const announce = (message) => { if (announcement.textContent !== message) announcement.textContent = message; };
   const placeholder = frame.querySelector('.gesture-preview-placeholder');
-  const steps = [...loading.querySelectorAll('[data-camera-step]')];
+  const steps = [...loading.querySelectorAll('[data-step]')];
   const completed = new Set();
   let loadingLabel = msg.camera.preparing;
   placeholder.inert = true;
 
   function renderProgress() {
-    const pending = steps.find((step) => !completed.has(step.dataset.cameraStep));
-    steps.forEach((step) => updateLoadingStep(step, { current: step === pending, done: completed.has(step.dataset.cameraStep) }));
+    const current = updateLoadingSteps(steps, steps.map((step) => completed.has(step.dataset.step)));
+    const pending = steps[current];
     const value = trackingSteps.reduce((total, [step, , weight]) => total + (completed.has(step) ? weight : 0), 0);
     progress.textContent = `${value}%`;
     if (pending) announce(`${loadingLabel} · ${pending.textContent}`);

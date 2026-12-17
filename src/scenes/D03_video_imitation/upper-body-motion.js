@@ -1,4 +1,4 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
 import { clamp, cross, dot, fitDirections, unit } from './direction-fit.js';
 
 const armIndices = [[11, 12, 13], [14, 15, 16]];
@@ -200,5 +200,10 @@ export function createUpperBodyMotion(mj, model, data, limits, kinematics, hands
     fitDirections(data, kinematics, [task], previous, frame === 0 ? 11 : 5);
     return desired;
   }
-  return { fit, compare(target) { kinematics(); return [spacePoints(target ?? relative()), spacePoints(relative())]; } };
+  function compare(target) {
+    kinematics();
+    const pose = relative();
+    return [spacePoints(target ?? pose), spacePoints(pose)];
+  }
+  return { fit, compare };
 }

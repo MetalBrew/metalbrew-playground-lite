@@ -1,6 +1,6 @@
 import { webcrypto } from 'node:crypto';
 import { getStore } from '@edgeone/pages-blob';
-import { demoConfigRequest } from '../../resources/demo-config/service.mjs';
+import { demoConfigRequest } from '../../resources/demos/config/service.mjs';
 import { json } from '../../resources/edgeone/access.mjs';
 
 globalThis.crypto ??= webcrypto;

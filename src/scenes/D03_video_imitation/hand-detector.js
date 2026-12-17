@@ -1,4 +1,4 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
 import { wristIndices } from './hand-skeleton.js';
 
 function handRegions(body, width, height, mirrored) {

@@ -1,6 +1,6 @@
-import { msg } from '../language.js';
+import { msg } from '../locales/index.js';
 import { WebGLRenderTarget, PerspectiveCamera, Matrix4, MeshDepthMaterial, RGBADepthPacking, NoBlending, NoToneMapping, Color, DepthTexture, HalfFloatType } from 'three';
-import { emissionLayer, overlayLayer } from '../render-state.js';
+import { emissionLayer, overlayLayer } from '../rendering/render-state.js';
 import { createSensor } from './head-camera.js';
 
 export function createCameraCapture(stage) {
@@ -10,28 +10,39 @@ export function createCameraCapture(stage) {
   const target = new WebGLRenderTarget(width, height), pixels = new Uint8Array(width * height * 4), packed = new Uint8Array(pixels.length);
   const depthMaterial = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, blending: NoBlending });
   let pending = false, sensor, opticalTarget, sensorTarget, canvas;
-  const capture = async (pose) => run(() => {
+  const standard = { width, height, target, pixels, packed };
+  let inspection;
+  const capture = (pose) => run(async () => {
+    if (pose.resolution && !inspection) {
+      const size = pose.resolution;
+      const target = new WebGLRenderTarget(size, size, { samples: 4 });
+      inspection = { width: size, height: size, target, pixels: new Uint8Array(size * size * 4), packed: new Uint8Array(size * size * 4) };
+    }
+    const { width, height, target, pixels, packed } = pose.resolution ? inspection : standard;
     project(pose, width, height, near, far);
     const { renderer, scene } = stage;
     renderer.setRenderTarget(target); renderer.render(scene, camera);
-    renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels);
+    const reads = [renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height, pixels)];
     const rgb = new Uint8Array(width * height * 3);
     const depth = pose.depth ? new Float32Array(width * height) : null;
     if (depth) {
       camera.layers.disable(emissionLayer);
       scene.overrideMaterial = depthMaterial; scene.background = null; renderer.toneMapping = NoToneMapping;
       renderer.setClearColor(0xffffff); renderer.clear(); renderer.render(scene, camera);
-      renderer.readRenderTargetPixels(target, 0, 0, width, height, packed);
+      reads.push(renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height, packed));
     }
+    await Promise.all(reads);
     for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
       const src = ((height - 1 - y) * width + x) * 4, dst = y * width + x;
-      rgb.set(pixels.subarray(src, src + 3), dst * 3);
+      rgb[dst * 3] = pixels[src];
+      rgb[dst * 3 + 1] = pixels[src + 1];
+      rgb[dst * 3 + 2] = pixels[src + 2];
       if (depth) {
         const z = packed[src] / 256 + packed[src + 1] / 65536 + packed[src + 2] / 16777216 + packed[src + 3] / 4278190080;
         depth[dst] = z >= .999999 ? 0 : near * far / (far - z * (far - near));
       }
     }
-    return { ...pose, width, height, rgb: Array.from(rgb), depth: depth && Array.from(depth) };
+    return { ...pose, width, height, rgb, depth };
   });
 
   function project(pose, w, h, n, f) {
@@ -43,24 +54,27 @@ export function createCameraCapture(stage) {
     camera.updateProjectionMatrix();
   }
 
-  function run(render) {
+  async function run(render) {
     if (pending) throw new Error(msg.notebook.cameraBusy); pending = true;
     const { renderer, scene } = stage;
     const override = scene.overrideMaterial, background = scene.background, toneMapping = renderer.toneMapping, previousTarget = renderer.getRenderTarget();
     const clearColor = renderer.getClearColor(new Color()), clearAlpha = renderer.getClearAlpha();
     const hidden = []; scene.traverse((object) => { if (object.isReflector || object.layers.mask === (1 << overlayLayer)) { hidden.push([object, object.visible]); object.visible = false; } });
+    let result;
     try {
-      return render();
+      result = render();
     } finally {
       camera.layers.enable(emissionLayer);
       renderer.setClearColor(clearColor, clearAlpha); renderer.setRenderTarget(previousTarget); scene.overrideMaterial = override; scene.background = background; renderer.toneMapping = toneMapping;
       for (const [object, visible] of hidden) object.visible = visible;
-      pending = false; stage.invalidate();
+      stage.invalidate();
     }
+    try { return await result; }
+    finally { pending = false; }
   }
 
   capture.jpeg = async (poses) => {
-    const { profile, w, h, frames } = run(() => {
+    const { profile, w, h, images } = await run(async () => {
       const { renderer, scene } = stage;
       const profile = poses[0].profile;
       const { width: w, height: h, near: n, far: f } = profile ?? { width, height, near, far };
@@ -81,9 +95,8 @@ export function createCameraCapture(stage) {
         const pixels = new Uint8Array(w * h * 4);
         return renderer.readRenderTargetPixelsAsync(output, 0, 0, w, h, pixels).then(() => pixels);
       });
-      return { profile, w, h, frames };
+      return { profile, w, h, images: await Promise.all(frames) };
     });
-    const images = await Promise.all(frames);
     canvas ??= document.createElement('canvas');
     if (canvas.width !== w * poses.length) canvas.width = w * poses.length;
     if (canvas.height !== h) canvas.height = h;
@@ -105,6 +118,6 @@ export function createCameraCapture(stage) {
     const image = await new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error(msg.notebook.encodingFailed)), 'image/jpeg', .91));
     return new Uint8Array(await image.arrayBuffer());
   };
-  capture.dispose = () => { target.dispose(); depthMaterial.dispose(); opticalTarget?.depthTexture.dispose(); opticalTarget?.dispose(); sensorTarget?.dispose(); sensor?.dispose(); };
+  capture.dispose = () => { target.dispose(); inspection?.target.dispose(); depthMaterial.dispose(); opticalTarget?.depthTexture.dispose(); opticalTarget?.dispose(); sensorTarget?.dispose(); sensor?.dispose(); };
   return capture;
 }

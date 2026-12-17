@@ -1,5 +1,6 @@
+import { createHandObservations } from './hand-observations.js';
 import wasmLoaderPath from '@mediapipe/tasks-vision/vision_wasm_module_internal.js?url';
-import { Downloads } from '../../runtime.js';
+import { Downloads } from '../resources.js';
 import { createPoseEstimator, liftPose } from './inference.js';
 
 const directory = 'scenes/D03_video_imitation/';
@@ -13,7 +14,7 @@ export function runInferenceWorker(ort, runtime, executionProviders) {
     loaded.set(key, { bytes, size });
     self.postMessage({ stage: 'models', fraction: [...loaded.values()].reduce((sum, f) => sum + f.bytes / f.size, 0) / (files.length + handFiles.length) * .9 });
   });
-  let sessions, estimate, xy, handDetector, frame = 0;
+  let sessions, estimate, xy, hands, handDetector, frame = 0;
   async function prepare(count, mirrored) {
     const [wasm, module, ...weights] = await downloads.load(files);
     ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 1)) : 1;
@@ -25,6 +26,7 @@ export function runInferenceWorker(ort, runtime, executionProviders) {
       for (const weight of weights) sessions.push(await ort.InferenceSession.create(weight, { executionProviders }));
       estimate = createPoseEstimator(ort, sessions[0], sessions[1], mirrored);
       xy = new Float32Array(count * 51);
+      hands = createHandObservations(count, mirrored);
     } finally {
       ort.env.wasm.wasmBinary = undefined;
       downloads.release(files);
@@ -56,10 +58,10 @@ export function runInferenceWorker(ort, runtime, executionProviders) {
         return;
       }
       if (data.type === 'frame') {
-        let points, detections, handError;
+        let detections, handError;
         try {
-          points = await estimate(data.image);
-          xy.set(points, frame++ * 51);
+          const points = await estimate(data.image);
+          xy.set(points, frame * 51);
           if (handDetector) {
             try { detections = await handDetector.detect(data.image, points); }
             catch (error) {
@@ -67,13 +69,19 @@ export function runInferenceWorker(ort, runtime, executionProviders) {
               handError = error.message;
             }
           }
+          hands.add(frame++, detections ?? [], points, data.image.width, data.image.height);
         } finally { data.image.close(); }
-        self.postMessage({ result: { points, detections, handError } }, [points.buffer]);
+        self.postMessage({ result: { handError } });
         return;
       }
       if (data.type === 'lift') {
+        handDetector?.dispose();
+        await Promise.all([sessions[0].release(), sessions[1].release()]);
         const xyz = await liftPose(ort, sessions[2], xy, data.aspect, (fraction) => self.postMessage({ stage: 'lift', fraction }));
-        self.postMessage({ result: { xy, xyz } }, [xy.buffer, xyz.buffer]);
+        const tracked = hands.finish();
+        const transfer = [xy.buffer, xyz.buffer];
+        if (tracked) transfer.push(tracked.frames.buffer, tracked.projected.buffer);
+        self.postMessage({ result: { xy, xyz, handFrames: tracked?.frames, handPoints: tracked?.projected } }, transfer);
       } else self.postMessage({ result: true });
     } catch (error) { self.postMessage({ error: error.message }); }
   };

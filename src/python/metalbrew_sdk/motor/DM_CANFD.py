@@ -115,10 +115,10 @@ class MotorControl:
     def online(self):
         return frozenset(self.init()._axes or ())
 
-    async def refresh_status(self, ids=None):
+    def refresh_status(self, ids=None):
         axes = self.init()._axes
         assert axes is not None
-        snapshot = (await self._backend.transport.motorFeedback()).to_py()
+        snapshot = self._backend.device_snapshot()
         result = []
         for identifier in self._motors if ids is None else ids:
             motor = self._motors[identifier]

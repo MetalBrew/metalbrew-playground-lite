@@ -1,4 +1,4 @@
-import { handClosure } from '../../hand-skills.js';
+import { handClosure } from '../../teleop/hand-skills.js';
 import { Box3, Matrix4, Quaternion, Vector3 } from 'three';
 import { contactTravelLimit, movePaper, paperMass, rollPaper } from './paper.js';
 

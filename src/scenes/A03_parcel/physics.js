@@ -1,5 +1,5 @@
 import { Matrix4, Quaternion } from 'three';
-import { parcelCenter, randomParcelOrientation, setParcelPose } from '../parcel-pose.js';
+import { parcelCenter, randomParcelOrientation, setParcelPose } from '../shared/parcel-pose.js';
 
 const matrix = new Matrix4(), q = new Quaternion(), frame = new Quaternion();
 
@@ -26,10 +26,12 @@ function placeParcel(runtime, index, distance) {
   setParcelPose(runtime, index, x, y, z, q);
 }
 
-function setBelt(runtime, running) {
+function setBelt(runtime, running, speed = runtime.beltSpeed) {
   advanceBelt(runtime);
-  const { meta, model } = runtime, speed = running ? runtime.beltSpeed : 0;
-  meta.belts.forEach((geom, i) => meta.belt_fields[i].forEach((value, axis) => { model.geom_surfacevel[geom * 6 + axis] = value * speed; }));
+  runtime.beltSpeed = speed;
+  const { meta, model } = runtime;
+  const surfaceSpeed = running ? speed : 0;
+  meta.belts.forEach((geom, i) => meta.belt_fields[i].forEach((value, axis) => { model.geom_surfacevel[geom * 6 + axis] = value * surfaceSpeed; }));
   runtime.beltRunning = running;
 }
 
@@ -61,8 +63,7 @@ export function reset(runtime, objectsOnly, initial) {
   if (!objectsOnly) {
     runtime.beltDistance = 0;
     runtime.beltTime = runtime.data.time;
-    runtime.beltSpeed = runtime.meta.belt_speed;
-    setBelt(runtime, true);
+    setBelt(runtime, true, runtime.meta.belt_speed);
   }
 }
 
@@ -83,7 +84,6 @@ export function afterSteps(runtime) {
       placeParcel(runtime, i, distance);
       self.mj.mj_forward(runtime.model, data);
       parcelCenter(runtime, i, positions[i]);
-      runtime.recycleCount++;
       break;
     }
   });
@@ -99,7 +99,5 @@ export function status(runtime, status) {
 
 export function message(runtime, message) {
   if (message.type !== 'belt') return;
-  advanceBelt(runtime);
-  if (message.speed !== undefined) runtime.beltSpeed = message.speed;
-  setBelt(runtime, message.value);
+  setBelt(runtime, message.value ?? runtime.beltRunning, message.speed);
 }

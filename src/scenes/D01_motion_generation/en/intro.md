@@ -1,13 +1,11 @@
 # Motion Generation Studio
 
-Welcome to Creative Studio! Start with an idea and choreograph a motion for the robot.
+Select a motion to play it in 3D, or choose New motion to choreograph one with text, images and video. The model can add dialogue and multitrack Walzer music. Speech runs locally in English by default. Enter a MiniMax API key under Advanced TTS API in Settings for multilingual Speech 2.8 HD dialogue.
 
-Describe a pose, rhythm and mood for a robot with two Wuji Hand 2 hands. Switch between Script and Direct to compare Python-generated trajectories with joint angles written directly. Both modes generate .npz trajectories and validate them in MuJoCo.
+Drop media into a chat or pick files. The model can inspect clips and use Video Imitation to estimate joint motion over time.
 
-Generated motions appear in the motion list. Play one, edit the source, regenerate it or refine it in chat. You can also ask AI to create a new motion based on an example.
+Use the player to inspect joint data, toggle looping or export a package. Edit your own motions and regenerate them. Use the playlist to loop motions in order.
 
-The loop button starts with each motion’s own setting. Changing it only affects playback. Choose Playlist to loop selected motions in order, once each per cycle.
+Studio validates each 100 Hz .npz trajectory in MuJoCo. Simulation excludes palm and finger collisions. The device controller handles real hardware.
 
-Safety Editions reduce peak joint acceleration by adjusting the trajectory or timing. Simulation does not guarantee safe operation on hardware. The device controller remains responsible for execution.
-
-Refreshing clears motions and chats. Export a motion package before leaving and import it next time. API settings are saved separately in this browser.
+Export motions before refreshing. Reloading clears motions and chats. API settings stay in this browser.

@@ -1,6 +1,6 @@
 import { webcrypto } from 'node:crypto';
 import { json } from '../../../resources/edgeone/access.mjs';
-import { roboapiRequest } from '../../../resources/roboapi/gateway.mjs';
+import { roboapiRequest } from '../../../resources/scenes/D02_roboapi/gateway.mjs';
 
 globalThis.crypto ??= webcrypto;
 

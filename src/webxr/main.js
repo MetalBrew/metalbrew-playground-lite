@@ -1,11 +1,11 @@
-import { locale, msg } from '../language.js';
-import { handSkill } from '../hand-skills.js';
+import { locale, msg } from '../locales/index.js';
+import { handSkill } from '../teleop/hand-skills.js';
 import './style.css';
 import { Box3, BufferGeometry, Float32BufferAttribute, Group, Line, LineBasicMaterial, Matrix4, Mesh, MeshStandardMaterial, BoxGeometry, Quaternion, Vector3 } from 'three';
-import { createStage, loadModel } from '../scene.js';
-import { scenarios, sceneAlias } from '../scenes/index.js';
-import { Downloads, manifest, modelResources, sceneResources, scenes } from '../runtime.js';
-import { controllerResource, loadControllerModels } from '../xr-models.js';
+import { createStage, loadModel } from '../rendering/stage.js';
+import { scenarios } from '../scenes/index.js';
+import { Downloads, manifest, modelResources, sceneResources, scenes } from '../scenes/resources.js';
+import { controllerResource, loadControllerModels } from '../teleop/xr-models.js';
 import { createMapping } from './mapping.js';
 import { createPanels } from './panels.js';
 
@@ -36,7 +36,7 @@ const stage = createStage(document.querySelector('#xr-scene'), { immersive: true
 const { renderer, camera, scene } = stage;
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local'); renderer.xr.setFoveation(1);
 const rig = new Group(); scene.add(rig);
-const worker = new Worker(new URL('../physics-worker.js', import.meta.url), { type: 'module', name: locale });
+const worker = new Worker(new URL('../simulation/worker.js', import.meta.url), { type: 'module', name: locale });
 const files = new Map(), steps = new Map();
 let generation = 0, current, currentAsset, visual, metadata, snapshot, pendingLoad, framePending = false, ready = false;
 let session, supported = false, supportChecked = false, entering = false, tracking = false, failure = '', message = msg.webxr.preparing, resetPhase = '';
@@ -48,7 +48,7 @@ const downloads = new Downloads(reportDownload);
 const mapping = createMapping((side, pose, trigger) => {
   if (pose) inputs.set(`target-${side}`, { type: 'target', side, pose });
   const { wrap, thumbPosition } = controllers[side];
-  const values = metadata.grippers ? [trigger * .9] : handSkill(side, { pinch: trigger, wrap, thumb: thumbPosition }, metadata.hand_limits[side]);
+  const values = metadata.grippers ? [trigger * metadata.hand_limits[side][0][1]] : handSkill(side, { pinch: trigger, wrap, thumb: thumbPosition }, metadata.hand_limits[side]);
   inputs.set(`hands-${side}`, { type: 'hands', side, values });
 });
 const panels = createPanels(action); scene.add(panels.group); panels.group.visible = false;
@@ -258,7 +258,7 @@ function applySnapshot() {
   rate = frame.status.rate; simulationTime = frame.status.time;
   if (session && !framePending && session.visibilityState === 'visible') {
     framePending = true;
-    worker.postMessage({ type: 'tick', id: generation, poses: frame.poses, skins: frame.skins, field: frame.field, sceneRevision: frame.status.shipping?.revision }, [frame.poses.buffer, ...frame.skins.map((skin) => skin.buffer), ...(frame.field ? [frame.field.values.buffer] : [])]);
+    worker.postMessage({ type: 'tick', id: generation, poses: frame.poses, skins: frame.skins, field: frame.field, sceneRevision: frame.sceneRevision }, [frame.poses.buffer, ...frame.skins.map((skin) => skin.buffer), ...(frame.field ? [frame.field.values.buffer] : [])]);
   }
 }
 function render(time, frame) {
@@ -333,7 +333,7 @@ async function detectSupport() {
   supportChecked = true; refresh();
 }
 void detectSupport();
-const initialScene = sceneAlias(new URL(location.href).searchParams.get('scene'));
+const initialScene = new URL(location.href).searchParams.get('scene');
 void select(entries.find((entry) => entry.id === initialScene)?.id || entries[0].id);
 const controllerDownloads = new Downloads(() => {});
 void loadControllerModels(controllerDownloads, [controllerResource]).then(([asset]) => {

@@ -1,4 +1,4 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
 export const drinks = {
   espresso: { label: msg.coffee.espresso, mark: 'ESPRESSO', extract: 45, volume: 45, color: 0x643a24 },
   lungo: { label: msg.coffee.lungo, mark: 'LUNGO', extract: 95, volume: 95, color: 0x75462c },

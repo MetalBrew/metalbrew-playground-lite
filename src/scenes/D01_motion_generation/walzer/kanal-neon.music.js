@@ -1,0 +1,77 @@
+// Kanal (Neon): C minor 80s synth score (0-4 pulse, 4-8 arps, 8-16 drums+lead).
+import { note, rand, saw, song, sound, stack } from "walzerjs";
+
+const feel = (p, t, v, o, d) => (d ? p.speed(rand.seed(o + 1).range(1 - d,
+  1 + d)) : p).nudge(rand.seed(o).range(0, t))
+  .accent(rand.seed(o + .53).range(1 - v, 1));
+const hall = (p) => p.roomsize(3.2).roomlp(4400).roomdim(950)
+  .roompredelay(.026);
+const dub = (p, d, f, r) => hall(p).delay(d).delaysync(3/16).delayfeedback(f)
+  .room(r);
+const sweep = saw.slow(16).map((x) => Math.min(x / .85, (1 - x) / .15));
+const comp = { threshold: -12.5, ratio: 2.2, attack: .015, release: .13 };
+const master = { gain: 1.15, ceiling: -1, compressor: comp };
+// 8-bar noir harmony: Cm9 Gm7/Bb Abmaj9 G7 | Cm9 Fm9 Dbmaj9 G7b9.
+const ch = note(`<[c3,eb3,g3,d4] [d3,g3,bb3,f4] [c3,eb3,g3,bb3] [d3,f3,g3,b3]
+  [c3,eb3,g3,d4] [c3,eb3,ab3,g4] [f3,ab3,c4,eb4] [d3,f3,ab3,b3]>`);
+const k = (x) => stack(sound(x).struct("x ~ x ~").during("4-8"),
+  sound(x).struct("<[x ~ ~ x x ~ ~ ~] [x ~ ~ x x ~ ~ x]>").during("8-15.5"));
+
+// Drums: stalking pulse (4-8), reverb-drenched 80s beat (8-15.5), tom fills.
+const kick = feel(stack(k("kick").lpf(3600).shape(.18).transient(.2).gain(.28),
+  k("kick808").lpf(120).gain(.19), sound("bd:1 ~ bd:1 ~").hpf(70).lpf(2600)
+  .gain(.1)
+  .during("8-15.5")).velocity("1 .8 .94 .86"), .004, .06, .13);
+const snare = feel(stack(sound("[~ snareElectronic]*2").velocity("~ 1 ~ .94")
+  .gain(.3), sound("~ cp ~ cp:1").late(.003).velocity("~ .9 ~ .84").hpf(320)
+  .gain(.22), sound("~ sd:4 ~ <sd:4 [sd:2?0.5 sd:4]>").hpf(160).lpf(3400)
+  .velocity("~ .84 ~ <.84 [.34 .8]>").gain(.17)), .008, .12, .41, .015)
+  .shape(.18).transient(.15).bus(2).room(.7).roomsize(1.3).roomlp(6400)
+  .roomdim(2400).roompredelay(.024).during("8-15.5");
+const hats = feel(
+  sound("[[hh hh:3 hh:2 hh:1?0.25]!3 [hh hh:3 <oh:2 oh:1> hh:4]]")
+  .cut(1).velocity("[.88 .34 .66 .38]*4").hpf(2400).gain(1.55), .01, .2, .73,
+  .03).pan(rand.seed(2.3).range(.55, .67)).bus(2).room(.16).during("4-15.5");
+const toms = feel(sound("<~!3 [~@2 [ht mt tom lt]]>").hpf(65).lpf(4400)
+  .shape(.18)
+  .velocity("<~!3 [~@2 [.84 .92 1 .86]]>").pan("<~!3 [~@2 [.3 .45 .6 .74]]>")
+  .gain(.35), .009, .14, 1.07, .02).bus(2).room(.58).during("7-16");
+
+// Sub bass, interlocking arps (16th saw + 5-over-8 PWM), pad, chime, lead.
+const bass = feel(note(`<[c2!7 [c2 g2]] [bb1!8] [ab1!7 [ab1 eb2]]
+  [g1!6 [g1 b1] [d2 g1]] [c2!8] [f1!7 [f1 c2]] [db2!7 [db2 ab1]]
+  [g1!6 [g1 b1] [d2 b1]]>`).sound("sawtooth").ftype("ladder").drive(1.2).hpf(34)
+  .lpf(sweep.exp(320, 720)).lpq(2.8).lpenv(1.8).lpdecay(.1).gain(1.18)
+  .adsr(.004, .15, .54, .05).velocity("1 .62 .84 .58 .92 .6 .82 .68"),
+  .004, .07, 1.37).duck(.48, .14);
+const arp = dub(feel(ch.arp("0 2 3 1 0 3 2 1 0 2 3 2 1 3 2 1").sound("sawtooth")
+  .unison(2).detune(.07).spread(.55).ftype("ladder").drive(1.15).hpf(230)
+  .lpf(sweep.exp(920, 3200)).lpq(3.2).lpenv(1.6).lpdecay(.09).chorus(.26)
+  .adsr(.003, .14, .12, .08).velocity("[1 .58 .86 .62 .8 .54 .84 .6]*2")
+  .gain(1.38).pan(.34), .004, .09, 1.63), .28, .38, .28).duck(.22, .11);
+const arpHigh = dub(feel(ch.arp("[3 1 2 0 2]%8").add(12).sound("pulse")
+  .unison(2).detune(.08).spread(.75).pw(.25).pwsweep(.32).pwrate(.35).hpf(480)
+  .adsr(.004, .24, .1, .18).lpf(sweep.exp(1200, 3800)).lpq(2.2).lpenv(1.3)
+  .lpdecay(.11).velocity("1 .65 .85 .6 .9 .62 .8 .55").chorus(.36).gain(1.06)
+  .pan(.68), .006, .1, 1.87), .32, .42, .34).duck(.2, .12).during("4-16");
+const pad = hall(ch.sound("supersaw").unison(5).detune(.22).spread(.98).hpf(280)
+  .adsr(.45, .5, .78, .8).vib(4, .06).lpf(sweep.exp(750, 2400)).chorus(.42)
+  .phaser(.15, .32, 1000, 650).gain(.33)).duck(.5, .2).room(.48);
+const bell = dub(note(`<~ [~@5 d6 ~@2] ~ [~@2 d6 g5 ~@4] ~ [~@5 c6 ~@2]
+  ~ [~@2 f6 b5 ~@4]>`).sound("sine").fm(2.6).fmh(3.5).adsr(.003, .8, 0, .9)
+  .hpf(500).gain(.44).pan(.7), .34, .44, .52);
+const lead = dub(feel(note(`<[g5@5 eb5@3] [d5@6 ~@2] [~@2 c5 d5 eb5@2 g5@2]
+  [f5@3 d5 b4@4] [c5@2 ~ d5 eb5@2 g5@2] [ab5@5 g5@3] [f5@4 eb5@2 c5@2]
+  [d5@3 b4@3 ~@2]>`).sound("sawtooth").unison(2).detune(.09).spread(.5).hpf(320)
+  .adsr(.04, .25, .72, .3).vib(4.8, .13).ftype("ladder").drive(.9).lpf(3600)
+  .lpq(2.2).lpenv(1.2).lpdecay(.24).triode(.22).chorus(.3).gain(.68).pan(.54),
+  .006, .08, 2.13), .28, .42, .4).during("8-16");
+
+export default song({ title: "Kanal (Neon)", bpm: 94, bars: 16, seed: 11,
+  master }, {
+  bass,
+  pad,
+  0.2: { arp, arpHigh },
+  0.35: { kick, snare, hats, toms },
+  0.5: { bell, lead },
+});

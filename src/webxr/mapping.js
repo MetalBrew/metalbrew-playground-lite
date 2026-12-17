@@ -1,8 +1,8 @@
-import { msg } from '../language.js';
+import { msg } from '../locales/index.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import { writeTarget } from '../runtime.js';
-import { teleopScale } from '../teleop-ruler.js';
-import { readMappingMode, saveMappingMode } from '../teleop-mapping-preference.js';
+import { writeTarget } from '../teleop/target-pose.js';
+import { teleopScale } from '../teleop/controls.js';
+import { readMappingMode, saveMappingMode } from '../teleop/mapping-preference.js';
 
 export const renderBasis = new Matrix4().makeRotationX(-Math.PI / 2);
 const inverseRenderBasis = renderBasis.clone().invert();

@@ -1421,50 +1421,6 @@
     }
   },
   {
-    "id": "C01_infi_tangram",
-    "title": "无限五形拼板",
-    "description": "用头部双目相机识别五块拼板，循环取出并归位。",
-    "category": "现有 Playground",
-    "origin": "现有 Playground",
-    "image": "/ideas/media/existing-C01_infi_tangram.webp",
-    "imageKind": "screenshot",
-    "videos": [],
-    "sources": [
-      {
-        "label": "打开现有 Playground",
-        "url": "/?scene=C01_infi_tangram"
-      }
-    ],
-    "status": "implemented",
-    "playgroundUrl": "/?scene=C01_infi_tangram",
-    "createdAt": "2026-11-20T00:00:00.000Z",
-    "details": {
-      "scenario": "五块拼板从全部入槽的状态开始。机器人对照托盘和拼板上的 AprilTag，把拼板依次放到桌面的空位，然后归位。",
-      "implementation": [
-        "用公共 Python SDK 获取头部双目图像、求解腕部位姿并控制夹爪。",
-        "MuJoCo 仿真拼板、夹爪和托盘的接触。"
-      ],
-      "assets": [
-        "五块带蘑菇头的拼板、带槽托盘、AprilTag 和头部双目相机。"
-      ],
-      "logic": [
-        "从相机画面恢复拼板和槽位的平面位姿。",
-        "根据托盘和已知拼板位置选择空位，放置后重新拍照确认。"
-      ],
-      "steps": [
-        "定位托盘与拼板",
-        "选择空位并取出拼板",
-        "定位空槽并放回对应拼板",
-        "重复取放"
-      ],
-      "success": "五种拼板分别进入对应槽位并稳定放置。",
-      "reference": {
-        "summary": "根据当前 Playground 场景介绍与实现整理。",
-        "embodiment": "本站现有可体验场景"
-      }
-    }
-  },
-  {
     "id": "yam-post-training-iphone-into-box",
     "title": "手机装盒",
     "description": "将手机放入包装内，合上盒盖并压紧。",

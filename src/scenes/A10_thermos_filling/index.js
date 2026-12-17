@@ -1,6 +1,7 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
+import { bindStatusPanel, setStatusData, setStatusText } from '../shared/status-panel.js';
 import './panel.css';
-import { boilingTemperature } from '../../liquid/physics.js';
+import { boilingTemperature } from '../shared/liquid/physics.js';
 
 export const intro = `<h1>${msg.thermos.title}</h1>
 <p>${msg.thermos.description}</p>
@@ -28,24 +29,16 @@ export const panel = ({ id = 'scene' } = {}) => `<div class="scene-status-card t
 </div>`;
 export const demoPanel = panel;
 
-function setText(node, value) {
-  if (node && node.textContent !== value) node.textContent = value;
-}
-
-export function observe(status, { detail }) {
-  const state = status.thermos;
-  const card = detail.querySelector('.thermos-status');
-  if (!state || !card) return;
-  const { volume, capacity, temperature } = state;
-  const gauge = card.querySelector('[data-thermos-gauge]');
-  gauge.style.transform = `translateY(${-Math.round(70 * volume / capacity)}px)`;
-  setText(card.querySelector('[data-thermos-volume]'), `${Math.round(volume)} / ${capacity} mL`);
-  setText(card.querySelector('[data-thermos-temp]'), volume > 0 ? `${temperature.toFixed(1)} °C` : '—');
-  setText(card.querySelector('[data-thermos-seal]'), state.covered ? msg.thermos.closed : state.sealed ? msg.thermos.fitted : temperature >= boilingTemperature - .05 ? msg.thermos.boiling : volume >= capacity ? msg.thermos.full : msg.thermos.open);
-  const flow = card.querySelector('[data-thermos-flow]');
-  flow.dataset.active = String(state.flow > 0);
-  setText(flow.lastElementChild, state.flow > 0 ? msg.thermos.filling : msg.thermos.tapOff);
-  const power = card.querySelector('[data-thermos-power]');
-  power.dataset.active = String(state.power);
-  setText(power.lastElementChild, state.power ? state.wet ? msg.thermos.heating : msg.thermos.powered : msg.thermos.powerOff);
-}
+export const observe = bindStatusPanel('.thermos-status', 'thermos', ['gauge', 'volume', 'temp', 'seal', 'flow', 'power'], (_, nodes) => ({ thermos }) => {
+  if (!thermos) return;
+  const { volume, capacity, temperature } = thermos;
+  const transform = `translateY(${-Math.round(70 * volume / capacity)}px)`;
+  if (nodes.gauge.style.transform !== transform) nodes.gauge.style.transform = transform;
+  setStatusText(nodes.volume, `${Math.round(volume)} / ${capacity} mL`);
+  setStatusText(nodes.temp, volume > 0 ? `${temperature.toFixed(1)} °C` : '—');
+  setStatusText(nodes.seal, thermos.covered ? msg.thermos.closed : thermos.sealed ? msg.thermos.fitted : temperature >= boilingTemperature - .05 ? msg.thermos.boiling : volume >= capacity ? msg.thermos.full : msg.thermos.open);
+  setStatusData(nodes.flow, 'active', thermos.flow > 0);
+  setStatusText(nodes.flow.lastElementChild, thermos.flow > 0 ? msg.thermos.filling : msg.thermos.tapOff);
+  setStatusData(nodes.power, 'active', thermos.power);
+  setStatusText(nodes.power.lastElementChild, thermos.power ? thermos.wet ? msg.thermos.heating : msg.thermos.powered : msg.thermos.powerOff);
+});

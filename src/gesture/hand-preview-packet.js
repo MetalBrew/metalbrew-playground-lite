@@ -1,4 +1,4 @@
-import { POSE_BYTES, PROTOCOL } from '../runtime.js';
+import { POSE_BYTES, PROTOCOL } from '../phone/pose.js';
 
 const joints = 21;
 const headerBytes = 24;

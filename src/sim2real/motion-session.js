@@ -1,4 +1,4 @@
-import { advancePoseTransition, createPoseTransition } from '../pose-transition.js';
+import { advancePoseTransition, createPoseTransition } from '../simulation/pose-transition.js';
 
 export function createMotionSession({ connection, joints, home, change }) {
   const initial = Array.from(home), positions = initial.slice(), preview = initial.slice();
@@ -52,7 +52,7 @@ export function createMotionSession({ connection, joints, home, change }) {
     streaming = false;
     previewing = !!source;
     const from = real ? positions : source?.current() ?? initial;
-    transition = createPoseTransition(from, initial, 0);
+    transition = createPoseTransition(from, initial, joints);
     previousTime = lastPreview = performance.now();
     source?.pause();
     if (!transition) {

@@ -1,4 +1,5 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
+import { setStatusText } from '../shared/status-panel.js';
 export const intro = `<h1>${msg.labels.title}</h1>
 <p>${msg.labels.description}</p>
 <p>${msg.labels.hint}</p>
@@ -15,7 +16,6 @@ export function observe(status, { detail }) {
   const { active, code } = status.shipping;
   const state = detail.querySelector('[data-scanner-state]');
   const value = detail.querySelector('[data-scanner-value]');
-  const next = active ? msg.labels.scanning : msg.labels.ready;
-  if (state && state.textContent !== next) state.textContent = next;
-  if (value && value.textContent !== (code || '—')) value.textContent = code || '—';
+  if (state) setStatusText(state, active ? msg.labels.scanning : msg.labels.ready);
+  if (value) setStatusText(value, code || '—');
 }

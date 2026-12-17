@@ -1,5 +1,5 @@
-import { Liquid } from '../../liquid/physics.js';
-import { sectionVolume } from '../../liquid/surface.js';
+import { Liquid } from '../shared/liquid/physics.js';
+import { sectionVolume } from '../shared/liquid/surface.js';
 import { cupLimit, drinks } from './drinks.js';
 
 const activeStages = new Set(['heating', 'extracting', 'diluting']);
@@ -247,10 +247,9 @@ class CoffeeMachine {
     const { cycle, cup, cups, config, made, served } = this;
     const machineStage = activeStages.has(cycle) && !this.aligned ? 'paused' : cycle;
     const showDelivery = ['cup', 'ready', 'limit'].includes(machineStage) && !this.misaligned;
-    const transfer = cups.find((vessel) => vessel.delivery === 'transfer');
-    const focused = cup ?? (showDelivery ? transfer ?? this.latest : null);
+    const focused = cup ?? (showDelivery ? cups.find(vessel => vessel.delivery === 'transfer') ?? this.latest : null);
     const drink = focused?.drink ?? null;
-    const dose = drinks[drink]?.volume ?? 0;
+    const dose = drink ? drinks[drink].volume : 0;
     const progress = dose ? focused.liquid.emitted / dose : 0;
     const spillFields = cups[0].liquid;
     return {

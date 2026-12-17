@@ -1,4 +1,4 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
 export const demoIntro = msg.engraving.demo;
 
 export default `<h1>${msg.engraving.title}</h1>

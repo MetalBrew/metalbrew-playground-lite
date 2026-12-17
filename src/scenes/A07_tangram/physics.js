@@ -1,7 +1,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 const matrix = new Matrix4(), inverse = new Matrix4(), unit = new Vector3(1, 1, 1);
 
-export function placements(runtime) {
+function placements(runtime) {
   const { data, meta } = runtime;
   const held = Array.from({ length: 5 }, () => [[false, false], [false, false]]);
   const floor = Array(5).fill(false);
@@ -41,6 +41,7 @@ export function placements(runtime) {
   });
 }
 
+export function status(runtime, status) { status.pieces = placements(runtime); }
 
 export function reset(runtime, objectsOnly, initial) {
   if (initial) return;
@@ -48,8 +49,8 @@ export function reset(runtime, objectsOnly, initial) {
     const layout = meta.layouts[runtime.layout++ % meta.layouts.length];
     data.mocap_pos.set(layout.board.slice(0, 3), meta.board_mocap * 3);
     data.mocap_quat.set(layout.board.slice(3), meta.board_mocap * 4);
-    meta.object_q.forEach((index, i) => { data.qpos[index] = layout.pieces.flat()[i]; });
+  const pieces = layout.pieces.flat();
+  meta.object_q.forEach((index, i) => { data.qpos[index] = pieces[i]; });
     meta.object_v.forEach((index) => { data.qvel[index] = 0; });
     runtime.stable.fill(NaN);
 }
-export function status(runtime, status) { status.pieces = placements(runtime); }

@@ -1,15 +1,18 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, copyFileSync, mkdirSync, existsSync } from 'node:fs';
+import { createReadStream, readdirSync, readFileSync, copyFileSync, mkdirSync, existsSync } from 'node:fs';
+import { pipeline } from 'node:stream';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, normalizePath } from 'vite';
+import { normalizeBuildCommit, sourceBuildCommit } from './resources/edgeone/build-commit.mjs';
 import { apiDevelopment } from './resources/edgeone/dev.mjs';
 import { ideasDevelopment } from './resources/ideas/dev.mjs';
-import { prepareCompression, removeRawCopies } from './resources/compression.mjs';
+import { prepareCompression, removeRawCopies } from './resources/models/compression.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const resourceDirectories = ['scenes', 'models', 'physics', 'xr', 'notebook', 'python'];
 const runtimes = {
+  walzer: 'walzerjs/public/engine/music-engine.wasm',
   mujoco: '@mujoco/mujoco/mujoco.wasm',
   ort: 'onnxruntime-web/dist/ort-wasm-simd-threaded.wasm',
   'ort-module': 'onnxruntime-web/dist/ort-wasm-simd-threaded.mjs',
@@ -19,6 +22,13 @@ const runtimes = {
   'mediapipe-vision': '@mediapipe/tasks-vision/wasm/vision_wasm_module_internal.wasm',
 };
 const ortModules = new Set(['ort-module', 'ort-webgpu-module']);
+
+function buildDetails() {
+  const commit = normalizeBuildCommit(process.env.PLAYGROUND_BUILD_COMMIT)
+    ?? normalizeBuildCommit(process.env.GITHUB_SHA)
+    ?? sourceBuildCommit(root);
+  return { time: new Date().toISOString(), commit };
+}
 
 function cacheResources(server) {
   server.middlewares.use((request, response, next) => {
@@ -34,31 +44,35 @@ function resourceManifest() {
   let serving = false, compressed;
   return {
     name: 'scene-resource-manifest',
-    configResolved(config) { serving = config.command === 'serve'; compressed = prepareCompression(root, resourceDirectories, runtimes); },
+    configResolved(config) {
+      serving = config.command === 'serve';
+      if (!serving) compressed = prepareCompression(root, resourceDirectories, runtimes);
+    },
     writeBundle({ dir }) { removeRawCopies(root, dir, compressed); },
     configurePreviewServer: cacheResources,
     configureServer(server) {
       cacheResources(server);
       server.middlewares.use((request, response, next) => {
-        const key = /^\/__scene_resources__\/([^?]+)(?:\?|$)/.exec(request.url)?.[1];
-        if (!ortModules.has(key)) return next();
-        const bytes = readFileSync(join(root, 'node_modules', runtimes[key]));
-        response.setHeader('Content-Type', 'text/javascript');
-        response.setHeader('Content-Length', bytes.length);
-        response.setHeader('Cache-Control', 'public,max-age=31536000,immutable');
-        response.end(request.method === 'HEAD' ? undefined : bytes);
+        const match = /^\/__scene_resources__\/([a-z-]+)(\.wasm)?(?:\?|$)/.exec(request.url);
+        if (!match || !Object.hasOwn(runtimes, match[1])) return next();
+        const [, key, wasm] = match;
+        if (Boolean(wasm) !== runtimes[key].endsWith('.wasm')) return next();
+        response.setHeader('Content-Type', wasm ? 'application/wasm' : 'text/javascript');
+        if (request.method === 'HEAD') return response.end();
+        pipeline(createReadStream(join(root, 'node_modules', runtimes[key])), response, (error) => {
+          if (error) next(error);
+        });
       });
     },
     resolveId(id) { if (id === 'virtual:scene-resources') return '\0scene-resources'; },
     load(id) {
       if (id !== '\0scene-resources') return;
-      if (serving) compressed = prepareCompression(root, resourceDirectories, runtimes);
       const imports = [], entries = [], scenes = {};
       const add = (key, path, url) => {
         this.addWatchFile(path);
-        const bytes = readFileSync(path);
-        const version = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
-        const packed = compressed.get(path);
+        const packed = compressed?.get(path);
+        const bytes = packed ? null : readFileSync(path);
+        const version = (packed?.version ?? createHash('sha256').update(bytes).digest('hex')).slice(0, 16);
         const transport = packed ? `,encoding:'gzip',decodedSize:${packed.decodedSize},transportURL:versioned(import.meta.env.BASE_URL+${JSON.stringify(packed.key)},${JSON.stringify(version)})` : '';
         const tiny = /\/(?:gallery(?:-light)?|highlight)\.webp$/.test(key) && path.replace(/\.webp$/, '.tiny.webp');
         let placeholder = '';
@@ -77,7 +91,7 @@ function resourceManifest() {
           if (directory === 'physics' && name === 'metadata.json') continue;
           const key = `${directory}/${name}`;
           add(key, join(root, 'public', key), `import.meta.env.BASE_URL+${JSON.stringify(key)}`);
-          if (directory === 'scenes' && name.endsWith('/scene.json')) scenes[name.split('/')[0]] = JSON.parse(readFileSync(join(root, 'public', key), 'utf8'));
+          if (directory === 'scenes' && name.endsWith('/scene.json')) scenes[name.slice(0, -'/scene.json'.length)] = JSON.parse(readFileSync(join(root, 'public', key), 'utf8'));
         }
       }
       Object.entries(runtimes).forEach(([key, path], i) => {
@@ -95,13 +109,14 @@ function resourceManifest() {
 }
 
 export default defineConfig(({ command, mode }) => ({
+  define: { __PLAYGROUND_BUILD__: JSON.stringify(buildDetails()) },
   optimizeDeps: { include: [
     'onnxruntime-web/wasm', 'onnxruntime-web/webgpu',
     '@jupyter-widgets/base', '@jupyter-widgets/base-manager', '@jupyter-widgets/controls',
     '@jupyter-widgets/output', '@lumino/widgets',
   ] },
   resolve: { alias: [{ find: /^three$/, replacement: join(root, 'node_modules/three/src/Three.js') }] },
-  plugins: [command === 'serve' && apiDevelopment(loadEnv(mode, root, 'PLAYGROUND_DEMO_')), ideasDevelopment(root), resourceManifest(), {
+  plugins: [command === 'serve' && apiDevelopment(loadEnv(mode, root, ['PLAYGROUND_DEMO_', 'PLAYGROUND_SIM2REAL_DEVICE_KEY'])), ideasDevelopment(root), resourceManifest(), {
     name: 'xr-demo-tools',
     resolveId(id) { if (['virtual:xr-demos', 'virtual:playground-observer'].includes(id)) return `\0${id}`; },
     load(id) {
@@ -121,6 +136,13 @@ export default defineConfig(({ command, mode }) => ({
       });
     },
   }, {
+    name: 'walzer-notices',
+    generateBundle() {
+      for (const file of ['LICENSE', 'THIRD_PARTY_NOTICES.txt']) {
+        this.emitFile({ type: 'asset', fileName: 'licenses/walzer/' + file, source: readFileSync(join(root, 'node_modules/walzerjs', file)) });
+      }
+    },
+  }, {
     name: 'phone-entry',
     writeBundle({ dir }) {
       if (mode === 'recorder') return;
@@ -129,7 +151,7 @@ export default defineConfig(({ command, mode }) => ({
     },
   }],
   worker: { plugins: () => [resourceManifest()], rollupOptions: { output: { entryFileNames: (chunk) => chunk.name === 'image-worker' ? 'assets/ideas-image-worker-[hash].js' : 'assets/[name]-[hash].js' } } },
-  build: mode === 'recorder' ? { outDir: 'tmp/recorder-dist', rollupOptions: { input: join(root, 'resources/recorder/index.html') } } : { rollupOptions: { input: { main: join(root, 'index.html'), xr: join(root, 'xr.html'), ideas: join(root, 'ideas/index.html'), 'os-demo': join(root, 'os-demo/index.html') } } },
+  build: mode === 'recorder' ? { outDir: 'tmp/recorder-dist', rollupOptions: { input: join(root, 'resources/recorder/index.html') } } : { rollupOptions: { input: { main: join(root, 'index.html'), xr: join(root, 'xr.html'), ideas: join(root, 'ideas/index.html') } } },
   server: {
     watch: { ignored: ['**/tmp/**'] },
     proxy: { '/api/phone': { target: 'http://127.0.0.1:5175', ws: true } },

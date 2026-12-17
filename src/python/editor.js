@@ -1,4 +1,4 @@
-import { msg } from '../language.js';
+import { msg } from '../locales/index.js';
 import '@fontsource-variable/jetbrains-mono';
 import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, Decoration, lineNumbers, highlightActiveLineGutter, keymap, drawSelection, highlightActiveLine } from '@codemirror/view';
@@ -9,7 +9,7 @@ import { closeBrackets, closeBracketsKeymap, autocompletion, completionKeymap } 
 import { tags } from '@lezer/highlight';
 import Up from '@icon-park/svg/es/icons/Up';
 import Down from '@icon-park/svg/es/icons/Down';
-import { currentTheme, observeTheme } from '../theme.js';
+import { currentTheme, observeTheme } from '../ui/theme.js';
 
 const highlight = HighlightStyle.define([
   { tag: tags.keyword, color: 'var(--code-keyword)' }, { tag: [tags.name, tags.variableName], color: 'var(--code-ink)' },

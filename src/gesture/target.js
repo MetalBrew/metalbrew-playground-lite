@@ -1,5 +1,5 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import { writeTarget } from '../runtime.js';
+import { writeTarget } from '../teleop/target-pose.js';
 
 export function createGestureTarget(actions) {
   const matrix = new Matrix4(), start = new Matrix4();

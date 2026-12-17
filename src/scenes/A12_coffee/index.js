@@ -1,4 +1,5 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
+import { bindStatusPanel, setStatusData, setStatusText } from '../shared/status-panel.js';
 import './panel.css';
 import { cupLimit, drinks, instruction, stages } from './drinks.js';
 
@@ -19,24 +20,17 @@ export const panel = () => `<section class="scene-status-card coffee-status" ari
 </section>`;
 export const demoPanel = panel;
 
-function write(card, key, value) {
-  const node = card.querySelector(`[data-coffee-${key}]`);
-  if (node.textContent !== value) node.textContent = value;
-}
-
-export function observe({ coffee: state }, { detail }) {
-  const card = detail.querySelector('.coffee-status');
-  if (!state || !card) return;
-  const { drink, dose, stage, volume, spilled, progress, made, served, limit } = state;
-  if (card.dataset.stage !== stage) card.dataset.stage = stage;
-  write(card, 'stage', stages[stage]);
-  write(card, 'drink', drink ? `${drinks[drink].label} · ${dose} mL` : '—');
-  write(card, 'volume', `${Math.round(volume)} mL`);
-  write(card, 'spilled', `${Math.round(spilled)} mL`);
-  card.querySelector('[data-coffee-counts]').hidden = made === undefined;
-  if (made !== undefined) write(card, 'count', msg.coffee.counts(made, limit, served));
-  write(card, 'note', instruction(state));
-  const meter = card.querySelector('[data-coffee-progress]');
-  meter.hidden = !drink;
-  meter.value = progress;
-}
+export const observe = bindStatusPanel('.coffee-status', 'coffee', ['stage', 'drink', 'volume', 'spilled', 'counts', 'count', 'note', 'progress'], (card, nodes) => ({ coffee }) => {
+  if (!coffee) return;
+  const { drink, dose, stage, volume, spilled, progress, made, served, limit } = coffee;
+  setStatusData(card, 'stage', stage);
+  setStatusText(nodes.stage, stages[stage]);
+  setStatusText(nodes.drink, drink ? `${drinks[drink].label} · ${dose} mL` : '—');
+  setStatusText(nodes.volume, `${Math.round(volume)} mL`);
+  setStatusText(nodes.spilled, `${Math.round(spilled)} mL`);
+  if (nodes.counts.hidden !== (made === undefined)) nodes.counts.hidden = made === undefined;
+  if (made !== undefined) setStatusText(nodes.count, msg.coffee.counts(made, limit, served));
+  setStatusText(nodes.note, instruction(coffee));
+  if (nodes.progress.hidden !== !drink) nodes.progress.hidden = !drink;
+  if (nodes.progress.value !== progress) nodes.progress.value = progress;
+});

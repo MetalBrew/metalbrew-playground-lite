@@ -1,4 +1,4 @@
-import { msg } from '../language.js';
+import { msg } from '../locales/index.js';
 import { Facet } from '@codemirror/state';
 import { syntaxTree } from '@codemirror/language';
 import { pythonLanguage } from '@codemirror/lang-python';
@@ -30,6 +30,7 @@ export function notebookDirectives(source) {
     try {
       const current = raw === 'True' ? true : raw === 'False' ? false : JSON5.parse(raw);
       const config = options ? JSON5.parse(options) : {};
+      if (!config || typeof config !== 'object') continue;
       const choices = Array.isArray(config) ? config : config.choices;
       const type = config.type || (typeof current === 'string' ? 'string' : typeof current === 'boolean' ? 'boolean' : 'number');
       if (choices ? !Array.isArray(choices) || !choices.every((v) => typeof v === typeof current && (typeof v !== 'number' || Number.isFinite(v))) :
@@ -38,7 +39,9 @@ export function notebookDirectives(source) {
       const { min, max, step, label } = config;
       if (type === 'slider' && (!Number.isFinite(min) || !Number.isFinite(max) || min >= max)) continue;
       params.push({ name: source.slice(target.from, target.to), label: typeof label === 'string' ? label : '', type, choices, min, max, step, current, from: value.from, to: value.to });
-    } catch {}
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
   }
   return { settings, title, params, markdown: markdown.join('\n') };
 }

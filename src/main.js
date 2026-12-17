@@ -1,21 +1,20 @@
-import { locale, msg } from './language.js';
-import { handSkill } from './hand-skills.js';
-import './style.css';
-import { createUI } from './ui.js';
-import { loadScene, sceneAlias, sceneEntry, sceneCategory, scenarios } from './scenes/index.js';
-import { loadDemo, demoFor, controllerResources } from './demos.js';
-import { currentTheme, observeTheme } from './theme.js';
+import { motion } from './ui/lite-motion.js';
+import { locale, msg } from './locales/index.js';
+import { handSkill } from './teleop/hand-skills.js';
+import './ui/workspace.css';
+import { createUI } from './ui/workspace.js';
+import { loadScene, sceneEntry, sceneCategory, scenarios } from './scenes/index.js';
+import { loadDemo, demoFor, controllerResources } from './demos/index.js';
+import { currentTheme, observeTheme } from './ui/theme.js';
 import observer from 'virtual:playground-observer';
-import { Downloads, dynamicsResources, grainResource, manifest, runtimeResources, scenes, modelResources, resourceIdentity, previewResource, loadingDelay, transitionDuration, sceneTransitionDuration } from './runtime.js';
-import { exampleSpeechFiles } from './studio/speech-examples.js';
-import { speechModel, speechResources } from './studio/speech-data.js';
+import { Downloads, dynamicsResources, scenePhysicsFiles, scenePhysicsGroups, manifest, runtimeResources, scenes, modelResources, resourceIdentity, previewResource } from './scenes/resources.js';
 import { environmentIdentity, notebookResources, notebookRuntimeEnvironment, resourceLabels } from './notebook/environment.js';
-import { stageStep } from './loading-screen.js';
-import { canOpenOnDevice, isTeleopScene, mobileDevice, mobileWorkspace, touchInput } from './mobile-layout.js';
+import { stageStep } from './ui/loading-screen.js';
+import { canOpenOnDevice, isTeleopScene, mobileDevice, mobileWorkspace, sheetPlayback, touchInput } from './ui/mobile-layout.js';
 
 const canvas = document.querySelector('#scene');
 const sceneView = document.querySelector('#scene-view');
-sceneView.style.setProperty('--scene-transition-duration', `${sceneTransitionDuration}ms`);
+sceneView.style.setProperty('--scene-transition-duration', `${motion.scene.duration}ms`);
 let stage, loadModel, wristCameraView, wristCamerasDirty = false;
 const idle = new Proxy({}, { get: (_, key) => key === 'scale' ? 1 : () => {} });
 let xr = idle, phone = idle, gesture = idle;
@@ -32,7 +31,7 @@ function setWorkspaceURL(name, demo) {
 async function ensureStage() {
   if (stage || !workspaceActive) return;
   const [scene, xrModule, phoneModule, { createGestureDesktop }, { createCameraCapture }, { createWristCameraView }] = await Promise.all([
-    import('./scene.js'), import('./xr.js'), import('./phone.js'), import('./gesture/desktop.js'), import('./notebook/camera.js'), import('./wrist-camera-view.js'),
+    import('./rendering/stage.js'), import('./teleop/xr.js'), import('./phone/desktop.js'), import('./gesture/desktop.js'), import('./notebook/camera.js'), import('./rendering/wrist-camera-view.js'),
   ]);
   if (stage || !workspaceActive) return;
   stage = scene.createStage(canvas, { afterRender: drawWristCameras, onResize: syncViewInsets });
@@ -46,14 +45,26 @@ const preview = document.querySelector('#scene-preview');
 const fadeCanvas = document.querySelector('#scene-fade');
 const fadeContext = fadeCanvas.getContext('2d');
 let revealAnimation;
-let previewUrl, previewName, previewRequest = 0, cameraReady = Promise.resolve();
+let previewUrl, previewName, previewRequest = 0;
 function clearPreview() {
   previewName = null; previewRequest++;
   preview.classList.remove('visible');
-  preview.style.visibility = '';
   preview.removeAttribute('src');
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = null;
+}
+function releasePreview() {
+  if (!preview.classList.contains('visible') || motion.reduced()) {
+    clearPreview();
+    return;
+  }
+  previewName = null;
+  const request = ++previewRequest;
+  preview.classList.remove('visible');
+  const fade = preview.getAnimations().find(({ transitionProperty }) => transitionProperty === 'opacity');
+  const clear = () => { if (request === previewRequest) clearPreview(); };
+  if (fade) void fade.finished.then(clear, clear);
+  else clear();
 }
 async function preparePreview(name, generation) {
   previewName = name;
@@ -66,7 +77,6 @@ async function preparePreview(name, generation) {
     const image = new Image();
     image.src = url;
     await image.decode();
-    await cameraReady;
     if (generation !== id || request !== previewRequest) { URL.revokeObjectURL(url); return; }
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = url;
@@ -93,40 +103,33 @@ function captureScene() {
     fadeContext.globalAlpha = 1;
   }
 }
-async function revealModel(nextVisual, generation, apply) {
+function cancelSceneReveal() {
+  revealAnimation?.cancel();
+  revealAnimation = null;
+}
+
+function revealModel(nextVisual, apply = () => {}) {
   const loading = document.body.classList.contains('is-loading');
-  if (loading) {
-    if (preview.classList.contains('visible')) {
-      await Promise.all(preview.getAnimations().map((animation) => animation.finished.catch(() => {})));
-      if (generation !== id) return;
-    }
-    captureScene();
-  }
   apply();
   stage?.setModel(nextVisual?.scene ?? null, { frameCamera: false });
+  if (loading) return;
+  clearPreview();
   fadeCanvas.style.opacity = '';
-  preview.style.visibility = 'hidden';
-  if (loading) {
-    const animation = fadeCanvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: transitionDuration, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    revealAnimation = animation;
-    await animation.finished.catch(() => {});
-    if (revealAnimation === animation) revealAnimation = null;
-  } else {
-    document.body.classList.remove('is-switching');
-    await new Promise(requestAnimationFrame);
-    await Promise.all(sceneView.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {})));
-  }
-  if (generation === id) {
-    clearPreview();
-    fadeContext.clearRect(0, 0, fadeCanvas.width, fadeCanvas.height);
-  }
+  if (document.body.classList.contains('is-switching') && !motion.reduced()) {
+    revealAnimation = fadeCanvas.animate([{ opacity: 1 }, { opacity: 0 }], { ...motion.panel, fill: 'backwards' });
+    revealAnimation.onfinish = ({ target }) => {
+      if (target !== revealAnimation) return;
+      revealAnimation = null;
+      fadeContext.clearRect(0, 0, fadeCanvas.width, fadeCanvas.height);
+    };
+  } else fadeContext.clearRect(0, 0, fadeCanvas.width, fadeCanvas.height);
 }
 let releaseLoading = () => {};
 let worker, workerStarted = false, notebookSession, notebookRuntime, roboSession, videoSession;
 function ensureWorker() {
   if (worker) return;
   workerStarted = false;
-  worker = new Worker(new URL('./physics-worker.js', import.meta.url), { type: 'module', name: locale });
+  worker = new Worker(new URL('./simulation/worker.js', import.meta.url), { type: 'module', name: locale });
   worker.onmessage = onWorkerMessage;
   worker.onerror = onWorkerError;
 }
@@ -142,19 +145,20 @@ let grippers = localStorage.getItem('metalbrew.eef') !== 'hand';
 let workerWait;
 let framePending = false, pendingInputs = {};
 let inputQueued = false, unsentInputs = {};
-let dynamics = null;
+let dynamics = null, dynamicsPanel;
 
-function mountSimulation(session, key) {
+function mountSimulation(session, mount, detail, visual, config) {
   const onError = (error) => { if (dynamics === session) failScene(error); };
   let previous;
   function tick() {
     const now = performance.now();
-    try { session.advance(Math.min((now - previous) / 1000, 0.05)); }
+    try { dynamicsPanel.update(session.advance(Math.min((now - previous) / 1000, 0.05))); }
     catch (error) { onError(error); }
     previous = now;
+    stage.invalidate();
   }
-  session.mount(ui.authoringPanels().detail, {
-    config: scenes[key], redraw: stage.invalidate, transitionCamera: stage.transitionCamera,
+  dynamicsPanel = mount(detail, visual, session, {
+    config, redraw: stage.invalidate, transitionCamera: stage.transitionCamera,
     observe: ui.observeSimulation, onError,
     setPlaying(playing) {
       previous = performance.now();
@@ -166,6 +170,8 @@ function mountSimulation(session, key) {
 function disposeDynamics() {
   if (!dynamics) return;
   stage.setTick(null);
+  dynamicsPanel?.dispose();
+  dynamicsPanel = null;
   dynamics.dispose();
   dynamics = null;
 }
@@ -176,7 +182,11 @@ function command(type, data = {}) {
   if (type === 'reset' && notebookSession) { notebookSession.resetScene(); return; }
   if (!ready) return;
   if ((readOnlyDevice || sceneEntry(current)?.teleop === false) && (type === 'hands' || type === 'target')) return;
-  if (['reset', 'reset-motion', 'pause'].includes(type)) { phone.hold(); xr.hold(); gesture.hold(); pendingInputs = {}; unsentInputs = {}; }
+  if (['reset', 'reset-motion', 'pause'].includes(type)) {
+    ui.holdInputs(type !== 'pause' && !data.objectsOnly);
+    phone.hold(); xr.hold(); gesture.hold();
+    pendingInputs = {}; unsentInputs = {};
+  }
   if (type === 'hands' || type === 'target') {
     const key = `${type}-${data.side}`;
     pendingInputs[key] = unsentInputs[key] = { type, ...data };
@@ -200,7 +210,7 @@ function moveTarget(side, pose, yaw = null) {
   command('target', { side, pose, yaw });
 }
 function handValues(side, state) {
-  if (grippers) return [state.grips[side] ? 0.9 : 0];
+  if (grippers) return [metadata.hand_limits[side][0][Number(state.grips[side])]];
   return handSkill(side, {
     pinch: Number(state.pinch[side]), wrap: Number(state.wrap[side]), thumb: state.thumbs[side],
   }, metadata.hand_limits[side]);
@@ -226,10 +236,11 @@ const phoneOptions = {
   enter() { ui.focusInteraction(); },
   exit() { ui.setMethod(null); localStorage.setItem('metalbrew.input', ''); updateHandles(); },
 };
+const currentTarget = side => targets?.[side];
 const gestureOptions = {
   canMove: () => ready && ui.method === 'gesture' && Boolean(metadata) && !document.hidden,
   setActive: (value) => stage?.setPixelRatioLimit(value ? 1 : Infinity),
-  currentTarget: (side) => targets?.[side],
+  currentTarget,
   viewRotation: (result) => stage.viewRotation(result),
   target: moveTarget,
 };
@@ -239,8 +250,12 @@ const ui = createUI({
   command,
   variant(value) { if (!ready || !sceneEntry(current)?.endEffectors || grippers === value) return; grippers = value; localStorage.setItem('metalbrew.eef', value ? 'gripper' : 'hand'); select(current); },
   hand(side, state) { if (ready) command('hands', { side, values: handValues(side, state) }); },
+  currentTarget,
+  target: moveTarget,
+  updateHandles,
   handleMode(mode) { stage?.setHandleMode(mode); },
   loading(value) { stage?.setLoading(value); },
+  releasePreview,
   renderXR: (...args) => xr.render(...args),
   stopXR: () => xr.stop(),
   reference: () => xr.reference(),
@@ -269,7 +284,7 @@ function syncViewInsets() {
     const { clientWidth: width, clientHeight: height } = canvas;
     const demo = document.body.classList.contains('is-demo');
     const panel = demo ? workspaceRoot.querySelector('.demo-panels') : panels;
-    const playback = demo && workspaceRoot.querySelector('.demo-playback:not([inert])');
+    const playback = sheetPlayback(workspaceRoot);
     const panelTop = panel?.getBoundingClientRect().top ?? height * .46;
     const visibleTop = playback ? playback.getBoundingClientRect().top : panelTop;
     let top = visibleTop;
@@ -305,16 +320,29 @@ workspaceRoot.addEventListener('sheetposition', ({ detail }) => {
   if (narrowWorkspace()) syncViewInsets();
 });
 window.addEventListener('resize', syncViewInsets);
-function updateHandles() { stage?.setHandles(ready && sceneEntry(current)?.teleop !== false && ui.method === 'mouse', targets, moveTarget); }
+function updateHandles() {
+  const enabled = ready && sceneEntry(current)?.teleop !== false && ui.method === 'mouse';
+  if (enabled && ui.state.fullKeyboard) stage.showWristMarkers(visual.bodies, metadata);
+  else stage?.setHandles(enabled, targets, moveTarget);
+}
 
+function stopInputs() {
+  xr.stop(); phone.stop(); gesture.stop();
+  pendingInputs = {};
+}
+function applyDemoFrame(data, key, model) {
+  const version = new URL(manifest[modelResources(key)[0]].url).searchParams.get('asset');
+  const frame = data.frames[0];
+  if (data.modelVersion !== version || frame.poses.length !== model.bodies.length * 7) throw new Error(msg.loading.modelChanged);
+  model.update(frame);
+}
 let selectionRequest = 0;
 async function select(name, { demo = null, demoAssets = null, playerModule = null, immediateLoading = false, startup = [] } = {}) {
-  name = sceneAlias(name);
   const entry = sceneEntry(name);
   if (!entry || !workspaceActive || (!observer && !canOpenOnDevice(name))) { demoAssets?.dispose(); return; }
   const readOnlyTeleop = readOnlyDevice && isTeleopScene(entry);
   const request = ++selectionRequest;
-  const needsStage = !stage && entry.notebook?.mode !== 'python';
+  const needsStage = !stage;
   if (!demo) immediateLoading ||= document.body.classList.contains('workspace-entry');
   const crossCategory = Boolean(current && id > 0 && sceneCategory(current) !== sceneCategory(name));
   const releaseRoboUI = roboSession?.dispose({ preserveUI: true }); roboSession = null;
@@ -323,7 +351,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   disposeDynamics();
   videoSession?.dispose(); videoSession = null;
   if (!demo) grippers = !entry.endEffectors || localStorage.getItem('metalbrew.eef') !== 'hand';
-  const notebookEntry = entry?.notebook;
+  const notebookEntry = entry.notebook;
   if (!notebookEntry || notebookRuntime?.identity !== environmentIdentity(notebookRuntimeEnvironment(notebookEntry))) { notebookRuntime?.dispose(); notebookRuntime = null; }
   const key = demo?.model ?? (entry.preview || entry.endEffectors?.[grippers ? 'gripper' : 'hand'] || name);
   const retainedVisual = visual && modelName && scenes[key] && resourceIdentity(modelResources(modelName)) === resourceIdentity(modelResources(key)) ? visual : null;
@@ -333,23 +361,20 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   demoPlayer?.dispose(); demoPlayer = null;
   if (!demo) { demoLoading = null; ui.endDemo(); }
   current = name;
-  if (entry?.teleop === false) { xr.stop(); phone.stop(); gesture.stop(); pendingInputs = {}; }
+  if (entry.teleop === false || entry.notebook || demo) stopInputs();
   const loadingStarted = performance.now();
   const generation = ++id;
-  const modelProgress = (status) => { if (generation === id) ui.progress('model', status); };
-  let preparing = true, loadingGate;
+  const modelProgress = demo ? undefined : (status) => { if (generation === id) ui.progress('model', status); };
+  let preparing = true;
   if (!immediateLoading) document.body.classList.remove('is-loading', 'workspace-entry');
   const switching = !demo && !immediateLoading;
   document.body.classList.toggle('is-switching', switching);
-  revealAnimation?.cancel();
+  cancelSceneReveal();
   if (switching) {
     captureScene();
     fadeCanvas.style.opacity = '1';
   } else fadeCanvas.style.opacity = '';
-  const transitionEntered = !switching || matchMedia('(prefers-reduced-motion: reduce)').matches ? Promise.resolve() : new Promise(requestAnimationFrame).then(() => Promise.all([
-    new Promise((resolve) => setTimeout(resolve, sceneTransitionDuration)),
-    ...sceneView.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {})),
-  ]));
+  ui.cancelLoadingExit();
   function showPreview(available) {
     if (!available || generation !== id || !preparing) return;
     preview.getBoundingClientRect();
@@ -357,35 +382,23 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   }
   function prepareView(key) {
     if (key) stage.setCamera(scenes[key].camera);
-    cameraReady = Promise.resolve();
     if (immediateLoading) {
       ui.prepareSceneLayout(name);
       syncViewInsets();
       return;
     }
     const placeholder = retainedVisual || !key ? Promise.resolve(false) : preparePreview(key, generation);
-    const showLoading = async () => {
+    const showLoading = () => {
       if (generation !== id || !preparing) return;
       fadeCanvas.style.opacity = '';
       ui.showLoading();
       document.body.classList.remove('is-switching');
-      await new Promise(requestAnimationFrame);
-      await Promise.all(panels.getAnimations().map((animation) => animation.finished.catch(() => {})));
-      if (generation !== id || !preparing) return;
       ui.prepareSceneLayout(name);
       syncViewInsets();
+      void placeholder.then(showPreview);
     };
-    if (crossCategory) {
-      loadingGate = showLoading();
-      Promise.all([placeholder, loadingGate]).then(([available]) => showPreview(available));
-    } else {
-      const delay = new Promise((resolve) => setTimeout(resolve, Math.max(0, loadingDelay - (performance.now() - loadingStarted))));
-      loadingGate = Promise.all([placeholder, delay, cameraReady]).then(async ([available]) => {
-        if (generation !== id || !preparing) return;
-        await showLoading();
-        showPreview(available);
-      });
-    }
+    if (crossCategory) showLoading();
+    else setTimeout(showLoading, Math.max(0, motion.loadingDelay - (performance.now() - loadingStarted)));
   }
   function beginLoading(key, components = [], workerLabel) {
     const previewKey = key && !immediateLoading && previewResource(key, currentTheme());
@@ -400,24 +413,19 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     void Promise.all([panel, authoringModule]).then(() => { if (generation === id) ui.progress('scene', 'done'); }, () => {});
     prepareView(key);
   }
-  async function enterScene(nextVisual, key, commitPanel, apply = () => {}, interactive = false) {
-    if (crossCategory || performance.now() - loadingStarted >= loadingDelay) await loadingGate;
+  function enterScene(nextVisual, key, commitPanel, apply = () => {}, interactive = false) {
     if (generation !== id) return false;
     preparing = false;
-    await transitionEntered;
-    if (generation !== id) return false;
     commitPanel();
     syncViewInsets();
-    await revealModel(nextVisual, generation, apply);
-    if (generation !== id) return false;
-    await ui.finishLoading();
+    revealModel(nextVisual, apply);
     if (generation !== id) return false;
     visual = nextVisual; modelName = key;
     ui.loaded(interactive);
-    document.body.classList.remove('is-switching');
     return true;
   }
   ready = false;
+  ui.holdInputs();
   ui.wristCameras.setScene(null);
   phone.setScene(null, null);
   gesture.hold(); xr.setScene(null, null);
@@ -443,6 +451,9 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   let pendingVisual, failed = false;
   const discardVisual = () => { if (pendingVisual !== visual) pendingVisual?.dispose(); pendingVisual = null; };
   releaseLoading = discardVisual;
+  function cancelPreparation() {
+    preparing = false; failed = true; discardVisual();
+  }
   async function prepareVisual(key) {
     const model = retainedVisual || await loadModel(key, downloads, modelProgress);
     if (failed || generation !== id) {
@@ -450,7 +461,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
       throw new DOMException(msg.loading.changed, 'AbortError');
     }
     pendingVisual = model;
-    modelProgress('done');
+    modelProgress?.('done');
     return model;
   }
   if (needsStage) {
@@ -464,136 +475,110 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     if (request !== selectionRequest) { releaseUI?.(); demoAssets?.dispose(); return; }
     startup = [...startup, { ...stageStep, value: 1 }];
   }
-  const panel = ui.select(name, releaseUI);
-  const authoringModule = entry.studio ? import('./studio/index.js') : entry.notebook ? import('./notebook/index.js') : null;
+  const scenario = scenarios.find((item) => item.id === name);
+  const sceneModule = scenario || entry.studio || entry.notebook || entry.automation || entry.videoImitation || entry.simulationDemo ? loadScene(name) : null;
+  const panel = ui.select(name, releaseUI, scenario, sceneModule);
+  const authoringModule = entry.studio ? entry.loadStudio() : entry.notebook ? import('./notebook/index.js') : null;
   setWorkspaceURL(name, Boolean(demo));
   workerWait?.reject(new DOMException(msg.loading.changed, 'AbortError'));
   workerWait = null;
-  if (entry.studio) {
+  if (entry.studio || entry.notebook) {
     worker?.postMessage({ type: 'stop', id });
-    const resources = notebookResources(entry.studio);
-    const examples = `scenes/${entry.studio.scene}/examples.json`;
+    const studio = entry.studio;
+    const modelId = studio ? key : entry.preview;
+    const environment = studio ?? notebookRuntimeEnvironment(entry.notebook);
+    const resources = notebookResources(environment);
+    const steps = Object.entries(studio ? { simulation: resources.simulation } : resources).map(([id, resources]) => ({ id, label: resourceLabels[id] || id, resources }));
+    if (!studio) beginLoading(modelId, steps, 'Notebook Worker');
     try {
-      const [module, page] = await Promise.all([authoringModule, loadScene(name)]);
+      const [module, page] = await Promise.all([authoringModule, sceneModule]);
       if (generation !== id) return;
-      beginLoading(key, [
-        ...Object.entries(resources).map(([id, keys]) => ({ id, label: resourceLabels[id] || id, resources: keys })),
-        { id: 'speech', label: msg.loading.speech(speechModel), resources: speechResources },
-        { id: 'examples', label: msg.loading.presets, resources: [...(manifest[examples] ? [examples] : []), ...exampleSpeechFiles(entry.studio.scene, page.examples)] },
-      ], msg.loading.generator);
-      const client = module.createStudio({ page, environment: entry.studio, stage, generation, resource: downloadProgress, progress: ui.progress, onError: ui.toast });
+      const options = { page, stage, generation, resource: downloadProgress, progress: ui.progress, onError: ui.toast };
+      let client;
+      if (studio) {
+        beginLoading(modelId, steps, msg.loading.generator);
+        client = module.createStudio({ ...options, environment: studio });
+      } else {
+        notebookRuntime ??= module.createNotebookRuntime(entry.notebook);
+        client = module.createNotebook({ ...options, wristCameras: ui.wristCameras, runtime: notebookRuntime, sim2real: observer ? null : entry.sim2real });
+      }
       notebookSession = client;
-      const [nextVisual, , commitPanel] = await Promise.all([prepareVisual(key), client.ready, panel]);
+      const [nextVisual, , commitPanel] = await Promise.all([prepareVisual(modelId), client.ready, panel]);
       if (generation !== id) { client.dispose(); return; }
-      if (!await enterScene(nextVisual, key, () => commitPanel(() => client.mount(ui.authoringPanels())), () => client.attach(nextVisual))) return;
+      const mountPanel = () => commitPanel(() => client.mount(ui.authoringPanels()));
+      if (!enterScene(nextVisual, modelId, mountPanel, () => client.attach(nextVisual))) return;
       pendingVisual = null;
+      client.enableInputs?.();
     } catch (error) {
-      preparing = false; failed = true; discardVisual();
+      cancelPreparation();
       if (generation === id) { notebookSession?.dispose(); notebookSession = null; failScene(error); }
     }
     return;
   }
-  if (entry.notebook) {
-      worker?.postMessage({ type: 'stop', id });
-      xr.stop(); phone.stop(); gesture.stop();
-      const item = entry;
-      const key = item.preview;
-      const resources = notebookResources(notebookRuntimeEnvironment(item.notebook));
-      beginLoading(key, [
-        ...Object.entries(resources).map(([id, keys]) => ({ id, label: resourceLabels[id] || id, resources: keys })),
-      ], 'Notebook Worker');
-      try {
-        const [module, page] = await Promise.all([authoringModule, loadScene(name)]);
-        if (generation !== id) return;
-        notebookRuntime ??= module.createNotebookRuntime(item.notebook);
-        const client = module.createNotebook({ page, stage: key ? stage : null, generation, resource: downloadProgress, progress: ui.progress, onError: ui.toast, runtime: notebookRuntime, sim2real: observer ? null : item.sim2real });
-        notebookSession = client;
-        const modelTask = key ? prepareVisual(key) : Promise.resolve(null);
-        const [nextVisual, , commitPanel] = await Promise.all([modelTask, client.ready, panel, cameraReady]);
-        if (generation !== id) { client.dispose(); return; }
-        const mountPanel = () => commitPanel(() => client.mount(ui.authoringPanels()));
-        if (!await enterScene(nextVisual, key, mountPanel, () => { if (nextVisual) client.attach(nextVisual); })) return;
-        pendingVisual = null;
-        client.enableInputs();
-      } catch (error) {
-        preparing = false; failed = true; discardVisual();
-        if (generation === id) { notebookSession?.dispose(); notebookSession = null; failScene(error); }
-      }
-      return;
-    }
   if (entry.simulationDemo) {
     worker?.postMessage({ type: 'stop', id });
     beginLoading(key, [{ id: 'dynamics', label: msg.loading.dynamics, resources: dynamicsResources(key) }]);
     let client;
     try {
-      const physics = loadScene(name).then(async (module) => {
+      const physics = sceneModule.then(async (module) => {
         if (generation !== id || failed) return;
         const session = await module.prepareDynamics(downloads, key);
         if (generation !== id || failed) { session.dispose(); return; }
         client = session;
         ui.progress('dynamics', 'done');
       });
-      const [nextVisual, commitPanel] = await Promise.all([prepareVisual(key), panel, physics]);
+      const [nextVisual, commitPanel, module] = await Promise.all([prepareVisual(key), panel, sceneModule, physics]);
       if (generation !== id) return;
       client.attach(nextVisual);
-      if (!await enterScene(nextVisual, key, commitPanel)) return;
+      if (!enterScene(nextVisual, key, () => commitPanel((detail) => {
+        dynamics = client;
+        client = null;
+        ui.configureSimulation(dynamics.configuration);
+        mountSimulation(dynamics, module.mountSimulationPanel, detail, nextVisual, scenes[key]);
+      }))) return;
       pendingVisual = null;
-      dynamics = client;
-      client = null;
-      ui.configureSimulation(dynamics.configuration);
-      mountSimulation(dynamics, key);
     } catch (error) {
-      preparing = false; failed = true; discardVisual();
+      cancelPreparation();
       if (generation === id) failScene(error);
     } finally { client?.dispose(); }
     return;
   }
-  if (!entry.automation && !scenarios.some((s) => s.id === name)) {
+  if (!entry.automation && !scenario) {
     worker?.postMessage({ type: 'stop', id });
-    const item = entry;
-    if (!item?.preview) { (await panel)(); if (generation !== id) return; clearPreview(); ui.loaded(false); document.body.classList.remove('is-switching'); return; }
-    const key = item.preview;
+    if (!entry.preview) { (await panel)(); if (generation !== id) return; revealModel(null); ui.loaded(false); return; }
     beginLoading(key);
     try {
-      const page = entry.videoImitation ? loadScene(name) : null;
-      const [nextVisual, commitPanel, video] = await Promise.all([prepareVisual(key), panel, page, cameraReady]);
+      const page = entry.videoImitation ? sceneModule : null;
+      const [nextVisual, commitPanel, video] = await Promise.all([prepareVisual(key), panel, page]);
       if (generation !== id) return;
       if (video) {
         const client = video.createVideoImitation({ stage, visual: nextVisual, model: key, onError: ui.toast });
         videoSession = client;
-        if (!await enterScene(nextVisual, key, () => commitPanel(() => client.mount(ui.authoringPanels())), () => nextVisual.reset())) return;
-      } else if (!await enterScene(nextVisual, key, commitPanel, () => nextVisual.reset())) return;
+        if (!enterScene(nextVisual, key, () => commitPanel(() => client.mount(ui.authoringPanels())), () => nextVisual.reset())) return;
+      } else if (!enterScene(nextVisual, key, commitPanel, () => nextVisual.reset())) return;
       pendingVisual = null;
     } catch (error) {
-      preparing = false; failed = true; discardVisual();
+      cancelPreparation();
       if (generation === id) { videoSession?.dispose(); videoSession = null; failScene(error); }
     }
     return;
   }
   if (demo) {
-    xr.stop(); phone.stop(); gesture.stop();
     if (ui.method === 'vr') ui.setMethod('vr-setup');
     worker?.terminate(); worker = null;
-    let nextVisual, playerAssets, failed = false;
-    playerAssets = demoAssets;
-    releaseLoading = () => { nextVisual?.dispose(); nextVisual = null; playerAssets?.dispose(); playerAssets = null; };
+    let playerAssets = demoAssets;
+    releaseLoading = () => { discardVisual(); playerAssets?.dispose(); playerAssets = null; };
     try {
-      const modelTask = retainedVisual ? Promise.resolve(retainedVisual) : loadModel(key, downloads).then((model) => {
-        if (failed || generation !== id) model.dispose(); else nextVisual = model;
-        return model;
-      });
-      const [model, commitPanel] = await Promise.all([modelTask, panel]);
+      const [model, commitPanel] = await Promise.all([prepareVisual(key), panel]);
       if (generation !== id) return;
-      const version = new URL(manifest[modelResources(key)[0]].url).searchParams.get('asset');
-      if (demo.modelVersion !== version || demo.frames[0].poses.length !== model.bodies.length * 7) throw new Error(msg.loading.modelChanged);
+      applyDemoFrame(demo, key, model);
       preparing = false;
-      model.update(demo.frames[0]);
-      stage?.setModel(model.scene, { frameCamera: false });
-      visual = model; modelName = key; nextVisual = null;
+      stage.setModel(model.scene, { frameCamera: false });
+      visual = model; modelName = key; pendingVisual = null;
       commitPanel();
       playerAssets = null;
       await presentDemo(demo, playerModule, demoAssets, generation);
-    } catch (error) { preparing = false; failed = true; if (generation === id) failScene(error); }
+    } catch (error) { cancelPreparation(); if (generation === id) failScene(error); }
     return;
   }
   if (readOnlyTeleop) {
@@ -602,38 +587,34 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     try {
       const [nextVisual, commitPanel] = await Promise.all([prepareVisual(key), panel]);
       if (generation !== id) return;
-      if (await enterScene(nextVisual, key, commitPanel, nextVisual.reset)) pendingVisual = null;
+      if (enterScene(nextVisual, key, commitPanel, nextVisual.reset)) pendingVisual = null;
     } catch (error) {
-      preparing = false; failed = true; discardVisual();
+      cancelPreparation();
       if (generation === id) failScene(error);
     }
     return;
   }
   ensureWorker();
   ui.setGrippers(grippers);
-  const nextModelName = key;
-  beginLoading(nextModelName, [
-    { id: 'simulation', label: msg.loading.simulation, resources: ['mujoco', `scenes/${nextModelName}/physics.mjb`, `scenes/${nextModelName}/physics.json`] },
+  beginLoading(key, [
+    { id: 'simulation', label: msg.loading.simulation, resources: ['mujoco', ...scenePhysicsFiles(key)] },
     { id: 'ik', label: msg.loading.locus, resources: runtimeResources.filter((key) => key !== 'mujoco') },
-    ...(grainResource(nextModelName) ? [{ id: 'grains', label: msg.loading.particles, resources: ['jolt', grainResource(nextModelName)] }] : []),
+    ...scenePhysicsGroups(key),
   ], workerStarted ? undefined : msg.loading.worker);
   try {
     const physical = new Promise((resolve, reject) => { workerWait = { id: generation, resolve, reject }; });
-    worker.postMessage({ type: 'load', id: generation, name: nextModelName });
-    const model = prepareVisual(nextModelName);
-    const [nextVisual, first, commitPanel] = await Promise.all([model, physical, panel, cameraReady]);
+    worker.postMessage({ type: 'load', id: generation, name: key });
+    const [nextVisual, first, commitPanel, module] = await Promise.all([prepareVisual(key), physical, panel, entry.automation ? sceneModule : null]);
     if (generation !== id) return;
     let mountPanel = commitPanel;
-    if (entry.automation) {
-      const module = await loadScene(name);
-      if (generation !== id) return;
+    if (module) {
       const session = module.createRoboPanel({ visual: nextVisual, stage, metadata: first.metadata,
         send: (type, data = {}) => { if (generation === id) worker?.postMessage({ type, id: generation, ...data }); },
       });
       roboSession = session;
       mountPanel = () => commitPanel(() => { if (roboSession === session) session.mount(ui.authoringPanels(), name, module.intro); });
     }
-    if (!await enterScene(nextVisual, nextModelName, mountPanel, () => nextVisual.update(first), true)) return;
+    if (!enterScene(nextVisual, key, mountPanel, () => nextVisual.update(first), true)) return;
     pendingVisual = null;
     metadata = first.metadata; targets = first.targets; snapshot = first;
     ui.configureSimulation(metadata.simulation);
@@ -649,10 +630,8 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     worker.postMessage({ type: 'backend', id, value: entry.automation ? 'DAQP' : ui.state.backend });
     roboSession?.activate();
   } catch (error) {
-    preparing = false;
-    failed = true;
     if (generation === id) stage?.setModel(null);
-    discardVisual();
+    cancelPreparation();
     if (generation !== id || error.name === 'AbortError') return;
     failScene(error);
   }
@@ -674,7 +653,8 @@ function onWorkerMessage({ data }) {
     framePending = false;
   } else if (data.type === 'snapshot') {
     if (demoSession) demoSession.frame = data; else snapshot = data;
-    if (data.ticked) framePending = false; stage.invalidate();
+    if (data.ticked) framePending = false;
+    stage.invalidate();
   }
 };
 function onWorkerError(event) {
@@ -701,6 +681,7 @@ function failScene(error) {
   stage?.setModel(null);
   releaseLoading();
   clearPreview();
+  cancelSceneReveal();
   fadeCanvas.style.opacity = '';
   visual?.dispose();
   visual = null;
@@ -709,7 +690,7 @@ function failScene(error) {
 function requestFrame(frame) {
   if (framePending) return;
   framePending = true;
-  const buffers = frame ? { poses: frame.poses, qpos: frame.qpos, skins: frame.skins, field: frame.field, sceneRevision: frame.status.shipping?.revision } : {};
+  const buffers = frame ? { poses: frame.poses, qpos: frame.qpos, skins: frame.skins, field: frame.field, sceneRevision: frame.sceneRevision } : {};
   const transfer = frame ? [frame.poses.buffer, ...(frame.qpos ? [frame.qpos.buffer] : []), ...frame.skins.map((skin) => skin.buffer), ...(frame.field ? [frame.field.values.buffer] : [])] : [];
   worker.postMessage({ type: 'tick', id, ...buffers }, transfer);
   pendingInputs = {};
@@ -736,7 +717,6 @@ function draw() {
 
 async function presentDemo(data, module, assets, generation) {
   if (generation !== id) { assets.dispose(); return; }
-  visual.update(data.frames[0]);
   demoLoading?.complete();
   const container = ui.beginDemo();
   if (narrowWorkspace()) syncViewInsets();
@@ -774,6 +754,7 @@ async function exitDemo() {
 async function startDemo(name) {
   const entry = demoFor(name);
   if (!workspaceActive || !entry || demoPlayer || demoSession) return;
+  ui.cancelLoadingExit();
   demoRequest?.abort();
   const request = new AbortController();
   demoRequest = request;
@@ -796,26 +777,24 @@ async function startDemo(name) {
     timer = setTimeout(() => { if (!request.signal.aborted) { ui.prepareDemo(); progress(); } }, 180);
     let suspended = Promise.resolve();
     if (retained) {
-      ready = false; stage?.setTick(null); stage?.setHandles(false);
-      xr.stop(); phone.stop(); gesture.stop(); pendingInputs = {};
+      ready = false; stage.setTick(null); stage.setHandles(false);
+      stopInputs();
       suspended = new Promise((resolve, reject) => { demoSession = { frame: snapshot, resolve, reject }; });
       worker.postMessage({ type: 'suspend', id });
     }
-    const moduleTask = import('./demo-player.js');
+    const moduleTask = import('./demos/player.js');
     const assetsTask = moduleTask.then((module) => module.loadControllers(downloads)).then((value) => { if (request.signal.aborted) value.dispose(); else assets = value; return value; });
     const [data, module] = await Promise.all([loadDemo(name, request.signal, (value) => { record = value; progress(); }), moduleTask, assetsTask, suspended, camera]);
     if (request.signal.aborted || generation !== id) return;
+    clearTimeout(timer);
     if (retained) {
-      const version = new URL(manifest[modelResources(modelName)[0]].url).searchParams.get('asset');
-      if (data.modelVersion !== version || data.frames[0].poses.length !== visual.bodies.length * 7) throw new Error(msg.loading.modelChanged);
-      clearTimeout(timer);
+      applyDemoFrame(data, modelName, visual);
       if (ui.method === 'vr') ui.setMethod('vr-setup');
       const owned = assets; assets = null;
       await presentDemo(data, module, owned, generation);
       if (request.signal.aborted || generation !== id) return;
       setWorkspaceURL(name, true);
     } else {
-      clearTimeout(timer);
       if (!document.querySelector('#demo-panel')) { ui.prepareDemo(); progress(); }
       const owned = assets; assets = null;
       await select(name, { demo: data, demoAssets: owned, playerModule: module });
@@ -840,7 +819,7 @@ async function startDemo(name) {
 }
 
 function drawWristCameras(revision) {
-  if ((!ready && !demoPlayer) || !visual) return;
+  if ((!ready && !demoPlayer && !notebookSession) || !visual) return;
   const { views, level } = ui.wristCameras;
   wristCameraView.update(visual, views, level, revision, wristCamerasDirty);
   wristCamerasDirty = false;
@@ -876,7 +855,7 @@ function leaveWorkspace() {
   stage?.setTick(null);
   if (stage && visual) { captureScene(); fadeCanvas.style.opacity = '1'; }
   disposeDynamics();
-  revealAnimation?.cancel();
+  cancelSceneReveal();
   demoPlayer?.dispose(); demoPlayer = null;
   roboSession?.dispose(); roboSession = null;
   notebookSession?.dispose(); notebookSession = null;

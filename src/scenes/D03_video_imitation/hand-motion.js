@@ -1,4 +1,4 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
 import { fingerChains } from '../../gesture/landmarks.js';
 import { difference, dot, fitDirections } from './direction-fit.js';
 import {

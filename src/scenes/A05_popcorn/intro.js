@@ -1,4 +1,4 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
 export const demoIntro = msg.popcorn.demo;
 
 export default `<h1>${msg.popcorn.title}</h1>

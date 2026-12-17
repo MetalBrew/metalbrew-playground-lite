@@ -1,6 +1,7 @@
 import numpy as np
 from metalbrew_sdk._messages import messages
 
+from ._session import Session
 from .geometry import Pose
 
 
@@ -14,7 +15,6 @@ class RobotModel:
         self.groups = meta["groups"]
         self.joints = {name: i for i, name in enumerate(meta["joints"])}
         self.sites = meta["sites"]
-        self.bodies = meta["bodies"]
         self.lower = np.array(meta["lower"])
         self.upper = np.array(meta["upper"])
 
@@ -30,14 +30,30 @@ class RobotModel:
             raise ValueError(messages["fit"])
         return self._backend.fit_pose(self.sites[site], pose, q, precision)
 
-    def copy(self):
-        return ParameterModel(self._backend)
 
+class PlanningModel:
+    """Offline kinematics and inference. All poses and images are caller inputs."""
 
-class ParameterModel:
-    def __init__(self, backend):
-        self._backend = backend
-        self.com = backend.centers_of_mass().copy()
+    def __init__(self):
+        self._session = Session()
+        self.home, self.lower, self.upper = np.asarray(self._queries.limits().to_py())
 
-    def gravity(self, qpos):
-        return self._backend.model_gravity(qpos, self.com)
+    @property
+    def _queries(self):
+        return self._session.transport.workcell
+
+    def camera(self, name, q):
+        return np.asarray(self._queries.camera(name, q.tolist()).to_py())
+
+    def tool(self, side, q):
+        return np.asarray(self._queries.tool(side, q.tolist()).to_py())
+
+    def configure(self, spec):
+        self._queries.configure(spec)
+
+    def collision(self, q, grip):
+        return self._queries.collision(q.tolist(), grip.tolist())
+
+    async def detect(self, image):
+        raw = await self._queries.detect(image.flatten())
+        return np.asarray(raw.to_py()).reshape(7, -1)

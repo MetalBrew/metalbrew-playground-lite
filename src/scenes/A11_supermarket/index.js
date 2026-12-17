@@ -1,4 +1,5 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
+import { bindStatusPanel, setStatusData, setStatusText } from '../shared/status-panel.js';
 import './panel.css';
 import { productImage, productName } from './products.js';
 
@@ -16,41 +17,33 @@ export const panel = () => `<section class="scene-status-card picking-order" ari
 
 export const demoPanel = panel;
 
-const stateNames = { pending: msg.market.picking, complete: msg.market.complete, failed: msg.market.failed };
-
-function setText(node, value) {
-  if (node.textContent !== value) node.textContent = value;
-}
-
-export function observe(status, { detail }) {
-  const order = status.supermarket;
-  const card = detail.querySelector('.picking-order');
-  if (!order || !card) return;
-  const { number, result, lines, active, last, issue, unscanned } = order;
-  const list = card.querySelector('[data-picking-lines]');
-  if (card.dataset.order !== String(number)) {
-    card.dataset.order = number;
-    setText(card.querySelector('[data-picking-number]'), msg.market.orderNumber(number));
-    list.innerHTML = lines.map(({ sku, quantity }) => `<li>
-      <span class="picking-order-image"><img src="${productImage(sku)}" alt=""></span>
-      <div><strong>${productName(sku)}</strong><small data-picking-counts></small></div>
-      <span class="picking-order-quantity">×${quantity}</span>
-    </li>`).join('');
-  }
-  if (card.dataset.result !== result) card.dataset.result = result;
-  setText(card.querySelector('[data-picking-state]'), stateNames[result]);
-  lines.forEach(({ scanned, packed, quantity }, index) => {
-    const row = list.children[index];
-    const done = String(packed === quantity);
-    if (row.dataset.done !== done) row.dataset.done = done;
-    setText(row.querySelector('[data-picking-counts]'), msg.market.progress(scanned, packed));
-  });
-  const note = result === 'failed'
-    ? msg.market.reason(productName(last.sku), issue === 'wrong' ? msg.market.wrong : msg.market.excess)
-    : result === 'complete' ? msg.market.filled : unscanned ? msg.market.unscanned(unscanned) : '';
-  setText(card.querySelector('[data-picking-note]'), note);
-  const scanner = card.querySelector('[data-picking-scanner]');
-  if (scanner.parentElement.dataset.active !== String(active)) scanner.parentElement.dataset.active = String(active);
-  setText(scanner, active ? msg.market.scannerOn : msg.market.pickScanner);
-  setText(card.querySelector('[data-picking-last]'), last ? msg.market.lastScan(last.serial) : '');
-}
+export const observe = bindStatusPanel('.picking-order', 'picking', ['number', 'state', 'lines', 'note', 'scanner', 'last'], (card, nodes) => {
+  let counts = [];
+  return ({ supermarket }) => {
+    if (!supermarket) return;
+    const { number, result, lines, active, last, issue, unscanned } = supermarket;
+    if (card.dataset.order !== String(number)) {
+      setStatusData(card, 'order', number);
+      nodes.lines.innerHTML = lines.map(({ sku, quantity }) => `<li>
+        <span class="picking-order-image"><img src="${productImage(sku)}" alt=""></span>
+        <div><strong>${productName(sku)}</strong><small data-picking-counts></small></div>
+        <span class="picking-order-quantity">×${quantity}</span>
+      </li>`).join('');
+      counts = [...nodes.lines.querySelectorAll('[data-picking-counts]')];
+    }
+    setStatusText(nodes.number, msg.market.orderNumber(number));
+    setStatusData(card, 'result', result);
+    setStatusText(nodes.state, result === 'pending' ? msg.market.picking : result === 'complete' ? msg.market.complete : msg.market.failed);
+    lines.forEach(({ scanned, packed, quantity }, index) => {
+      setStatusData(nodes.lines.children[index], 'done', packed === quantity);
+      setStatusText(counts[index], msg.market.progress(scanned, packed));
+    });
+    const note = result === 'failed'
+      ? msg.market.reason(productName(last.sku), issue === 'wrong' ? msg.market.wrong : msg.market.excess)
+      : result === 'complete' ? msg.market.filled : unscanned ? msg.market.unscanned(unscanned) : '';
+    setStatusText(nodes.note, note);
+    setStatusData(nodes.scanner.parentElement, 'active', active);
+    setStatusText(nodes.scanner, active ? msg.market.scannerOn : msg.market.pickScanner);
+    setStatusText(nodes.last, last ? msg.market.lastScan(last.serial) : '');
+  };
+});

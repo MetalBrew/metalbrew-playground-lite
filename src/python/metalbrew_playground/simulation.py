@@ -59,7 +59,7 @@ class Simulation(Session):
         if not 10 <= control_hz <= 1000:
             raise ValueError("Control frequency must be within [10, 1000] Hz")
         dt = 1 / control_hz
-        self._backend.start(dt, True)
+        await self._backend.start(dt, True)
         self.dt = dt
         self._in_session = True
         try:
@@ -82,7 +82,7 @@ class Simulation(Session):
         try:
             if q is not None:
                 self._backend.position_command(q)
-            await self._backend.cycle(require_complete=True)
+            await self._backend.cycle()
         finally:
             self._stepping = False
 
@@ -143,8 +143,13 @@ class Simulation(Session):
         values = np.asarray(self.transport.target(site).to_py())
         return Pose(values[:3], values[3:])
 
-    async def capture(self, name):
-        return CameraFrame(await self._backend.capture(name))
+    @property
+    def dragging(self):
+        """Whether the user is currently dragging in the simulation viewport."""
+        return bool(self.transport.dragging)
+
+    async def capture(self, name, *, depth=True):
+        return CameraFrame(await self._backend.capture(name, depth=depth), depth=depth)
 
     def apply_joint_torque(self, torque):
         self.transport.externalJoint(np.asarray(torque, dtype=float).tolist())

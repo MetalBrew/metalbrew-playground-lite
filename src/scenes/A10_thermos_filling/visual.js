@@ -1,9 +1,9 @@
 import {
   CircleGeometry, Group, Mesh, MeshPhysicalMaterial, Quaternion, Vector3,
 } from 'three';
-import { indicatorGlow } from '../../indicator-glow.js';
-import { puddleVisual } from '../../liquid/puddle-visual.js';
-import { waterFlow } from '../../liquid/flow-visual.js';
+import { indicatorGlow } from '../../rendering/indicator-glow.js';
+import { puddleVisual } from '../shared/liquid/puddle-visual.js';
+import { waterFlow } from '../shared/liquid/flow-visual.js';
 import { cableVisual } from './cable-visual.js';
 import { bottleSteam } from './steam.js';
 

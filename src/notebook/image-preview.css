@@ -49,35 +49,6 @@
   background: transparent;
 }
 .notebook-image-preview::backdrop { background: transparent }
-.notebook-image-shade,
-.notebook-image-blur {
-  position: absolute;
-  opacity: var(--preview-appearance);
-  pointer-events: none;
-}
-.notebook-image-shade {
-  inset: 0;
-  background: color-mix(in srgb, var(--page-bg) 82%, transparent);
-  mask-image: radial-gradient(ellipse var(--preview-halo-x) var(--preview-halo-y)
-    at var(--preview-center-x) var(--preview-center-y), #000 16%, #000b 43%, #0003 75%, transparent 100%);
-}
-.notebook-image-blur {
-  --blur-radius: 4px;
-  --blur-extent: 1;
-  --blur-x: calc(var(--preview-halo-x) * var(--blur-extent));
-  --blur-y: calc(var(--preview-halo-y) * var(--blur-extent));
-  --blur-left: max(0px, var(--preview-center-x) - var(--blur-x));
-  --blur-top: max(0px, var(--preview-center-y) - var(--blur-y));
-  inset: var(--blur-top) max(0px, 100% - var(--preview-center-x) - var(--blur-x))
-    max(0px, 100% - var(--preview-center-y) - var(--blur-y)) var(--blur-left);
-  -webkit-backdrop-filter: blur(var(--blur-radius));
-  backdrop-filter: blur(var(--blur-radius));
-  mask-image: radial-gradient(ellipse var(--blur-x) var(--blur-y)
-    at calc(var(--preview-center-x) - var(--blur-left)) calc(var(--preview-center-y) - var(--blur-top)),
-    #000 18%, #000a 50%, transparent 100%);
-}
-.notebook-image-blur-middle { --blur-radius: 9px; --blur-extent: .73 }
-.notebook-image-blur-center { --blur-radius: 16px; --blur-extent: .49 }
 
 .notebook-image-frame {
   --preview-radius: calc(8px + 4px * var(--preview-appearance));

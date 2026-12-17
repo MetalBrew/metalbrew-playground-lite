@@ -1,5 +1,5 @@
 import Cool from '@icon-park/svg/es/icons/Cool';
-import { renderGlyph } from '../lite-icons.js';
+import { renderGlyph } from '../ui/lite-icons.js';
 
 export function gestureGlyph(render, size, strokeWidth = 3) {
   return `<span class="icon" aria-hidden="true">${renderGlyph(render, size, { strokeWidth })}</span>`;

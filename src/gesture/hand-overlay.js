@@ -1,4 +1,4 @@
-import { drawSkeleton, skeletonColors } from '../skeleton-overlay.js';
+import { drawSkeleton, skeletonColors } from '../vision/skeleton-overlay.js';
 import { fingerChains as fingers, palmChain } from './landmarks.js';
 
 const palette = [skeletonColors[2], ...Array(4).fill(skeletonColors[1])];

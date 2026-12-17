@@ -1,6 +1,6 @@
-import { msg } from '../../language.js';
-import { initMujoco } from '../../engine.js';
-import { initQP } from '../../qp.js';
+import { msg } from '../../locales/index.js';
+import { loadModels, initMujoco } from '../../simulation/engine.js';
+import { initQP } from '../../simulation/qp.js';
 import { smoothVideoTrajectory } from './trajectory.js';
 import { createCollisionFit } from './collision-fit.js';
 import { clamp, difference, unit } from './direction-fit.js';
@@ -58,8 +58,8 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
       const yaw = data.qpos[waistYaw], pitch = data.qpos[waistPitch];
       const head = unit(cameraToRobot(difference(xyz, offset + 30, offset + 24)));
       const face = unit(cameraToRobot(difference(xyz, offset + 27, offset + 30)));
-      const values = [clamp(wrap(Math.atan2(face[1], Math.max(.1, face[0])) - yaw) * .45, -.45, .45),
-        clamp((Math.atan2(head[0], Math.max(.3, head[2])) - pitch) * .65, -.4, .4)];
+      const values = [clamp(wrap(Math.atan2(face[1], Math.max(.1, face[0])) - yaw) * .6, -.58, .58),
+        clamp((Math.atan2(head[0], Math.max(.3, head[2])) - pitch) * .78, -.46, .46)];
       orientation.forEach(([address, min, max], i) => { data.qpos[address] = clamp(values[i], min, max); });
       fitFingers(observations, previous);
       lastPose = collision.fit(lastPose);
@@ -105,29 +105,25 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
 }
 
 export function loadRobotMotion(mj, bytes, meta, qp, options) {
-  const file = '/video-imitation.mjb', vfs = new mj.MjVFS();
+  let model, data;
   try {
-    mj.FS.writeFile(file, bytes);
-    const model = mj.MjModel.mj_loadModel(file, vfs);
-    if (!model) throw new Error(msg.video.modelFailed);
-    const data = new mj.MjData(model);
-    try { return createRobotMotion(mj, model, data, meta, qp, options); }
-    catch (error) { data.delete(); model.delete(); throw error; }
-  } catch (error) { qp.dispose(); throw error; }
-  finally {
-    vfs.delete();
-    if (mj.FS.analyzePath(file).exists) mj.FS.unlink(file);
+    [model] = loadModels(mj, bytes, msg.video.modelFailed);
+    data = new mj.MjData(model);
+    return createRobotMotion(mj, model, data, meta, qp, options);
+  } catch (error) {
+    data?.delete();
+    model?.delete();
+    qp.dispose();
+    throw error;
   }
 }
 
 export async function prepareRobotMotion(downloads, scene) {
   const files = [`scenes/${scene}/physics.mjb`, `scenes/${scene}/physics.json`];
-  const resources = ['mujoco', ...files, 'physics/daqp.mjs', 'physics/daqp.wasm'];
+  const resources = [...files, 'physics/daqp.mjs', 'physics/daqp.wasm'];
   try {
-    await downloads.load(resources);
-    const mj = await initMujoco(downloads);
+    const [mj, [bytes]] = await Promise.all([initMujoco(downloads), downloads.load(resources)]);
     const meta = downloads.json(files[1]);
-    const qp = await initQP(downloads);
-    return loadRobotMotion(mj, downloads.bytes(files[0]), meta, qp);
-  } finally { downloads.release(resources); }
+    return loadRobotMotion(mj, bytes, meta, await initQP(downloads));
+  } finally { downloads.release(['mujoco', ...resources]); }
 }

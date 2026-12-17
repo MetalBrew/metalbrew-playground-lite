@@ -1,19 +1,7 @@
-import { locale, msg } from '../../language.js';
+import { locale, msg } from '../../locales/index.js';
 import { poseRate } from './motion.js';
-import { createHandObservations } from './hand-observations.js';
-
-function mediaEvent(video, name, signal, update = () => {}) {
-  return new Promise((resolve, reject) => {
-    signal.throwIfAborted();
-    const events = new AbortController();
-    const options = { once: true, signal: events.signal };
-    function finish(error) { events.abort(); if (error) reject(error); else resolve(); }
-    signal.addEventListener('abort', () => finish(signal.reason), options);
-    video.addEventListener(name, () => finish(), options);
-    video.addEventListener('error', () => finish(new Error(msg.imitation.format)), options);
-    update();
-  });
-}
+import { mobileDevice } from '../../ui/mobile-layout.js';
+import { mediaEvent } from '../shared/media-event.js';
 
 async function* framesFromFile(source, count, duration, size, signal) {
   if (!source || typeof VideoDecoder === 'undefined') return;
@@ -83,7 +71,7 @@ async function estimate(url, signal, report, source, gpu, mirrored) {
     const { videoWidth: width, videoHeight: height, duration } = video;
     if (!Number.isFinite(duration) || duration <= 0 || !width || !height) throw new Error(msg.imitation.metadata);
     const count = Math.max(1, Math.ceil(duration * poseRate));
-    const scale = Math.min(1, 960 / Math.max(width, height));
+    const scale = Math.min(1, (mobileDevice ? 720 : 960) / Math.max(width, height));
     const resizeWidth = Math.max(1, Math.round(width * scale)), resizeHeight = Math.max(1, Math.round(height * scale));
     worker = gpu
       ? new Worker(new URL('./gpu-worker.js', import.meta.url), { type: 'module', name: locale })
@@ -106,26 +94,22 @@ async function estimate(url, signal, report, source, gpu, mirrored) {
     const { handError: loadHandError } = await ask({ type: 'load', count, mirrored });
     let handTracking = loadHandError ? 'unavailable' : 'ready';
     if (loadHandError) console.warn(msg.imitation.handStart, loadHandError);
-    const hands = createHandObservations(count, mirrored);
     const size = { resizeWidth, resizeHeight };
     const decoded = framesFromFile(source, count, duration, size, signal);
-    let sequential = true;
+    const decode = () => decoded.next().catch((error) => {
+      if (!signal.aborted) console.warn(msg.imitation.format, error);
+      return { done: true };
+    });
+    let pendingFrame = decode();
     progress('image', 0);
     try {
       for (let frame = 0; frame < count; frame++) {
         signal.throwIfAborted();
-        let image;
-        if (sequential) {
-          try {
-            const next = await decoded.next();
-            sequential = !next.done;
-            image = next.value;
-          } catch {
-            signal.throwIfAborted();
-            sequential = false;
-          }
-        }
+        const next = await pendingFrame;
+        pendingFrame = null;
+        let image = next?.value;
         if (!image) {
+          signal.throwIfAborted();
           const time = frameTime(frame, duration);
           if (Math.abs(video.currentTime - time) > .0001) {
             await mediaEvent(video, 'seeked', signal, () => { video.currentTime = time; });
@@ -133,31 +117,56 @@ async function estimate(url, signal, report, source, gpu, mirrored) {
           image = await createImageBitmap(video, size);
         }
         if (signal.aborted) { image.close(); signal.throwIfAborted(); }
-        const { width, height } = image;
-        const { points, detections, handError } = await ask({ type: 'frame', image }, [image]);
-        hands.add(frame, detections ?? [], points, width, height);
+        const inference = ask({ type: 'frame', image }, [image]);
+        if (next && !next.done && frame + 1 < count) pendingFrame = decode();
+        const { handError } = await inference;
         if (handError) {
           handTracking = 'unavailable';
           console.warn(msg.imitation.handInterrupted, handError);
         }
         progress('image', (frame + 1) / count);
       }
-    } finally { await decoded.return(); }
+    } finally {
+      (await pendingFrame)?.value?.close();
+      await decoded.return();
+    }
     progress('lift', 0);
-    const { xy, xyz } = await ask({ type: 'lift', aspect: height / width });
+    const { xy, xyz, handFrames, handPoints } = await ask({ type: 'lift', aspect: height / width });
     const poster = document.createElement('canvas');
     poster.width = resizeWidth; poster.height = resizeHeight;
     const posterTime = Math.min(duration / 2, 1);
     if (Math.abs(video.currentTime - posterTime) > .0001) await mediaEvent(video, 'seeked', signal, () => { video.currentTime = posterTime; });
     poster.getContext('2d').drawImage(video, 0, 0, resizeWidth, resizeHeight);
     const thumbnail = await new Promise((resolve) => poster.toBlob(resolve, 'image/webp', .85));
-    const handObservations = hands.finish();
-    if (handObservations) handTracking = 'detected';
+    if (handFrames) handTracking = 'detected';
     else if (handTracking === 'ready') handTracking = 'missing';
-    return { xy, xyz, handFrames: handObservations?.frames, handPoints: handObservations?.projected, handTracking, duration, thumbnail, aspect: width / height, rate: poseRate, frames: count, backend };
+    return { xy, xyz, handFrames, handPoints, handTracking, duration, thumbnail, aspect: width / height, rate: poseRate, frames: count, backend };
   } finally {
     signal.removeEventListener('abort', abort);
     worker?.terminate();
     video.removeAttribute('src'); video.load();
   }
+}
+
+export async function retargetVideo(estimated, robot, signal, progress) {
+  const { xy, xyz, handFrames, handPoints, handTracking, thumbnail, aspect, ...track } = estimated;
+  const angles = new Float32Array(track.frames * robot.count);
+  let lastYield = performance.now();
+  async function advance(fraction) {
+    signal.throwIfAborted();
+    if (performance.now() - lastYield < 6) return;
+    progress('robot', fraction, track.backend);
+    await (globalThis.scheduler?.yield?.() ?? new Promise(requestAnimationFrame));
+    signal.throwIfAborted();
+    lastYield = performance.now();
+  }
+  for (let i = 0; i < track.frames; i++) {
+    robot.retarget(xyz, angles, i, i + 1, handFrames);
+    await advance(.8 * (i + 1) / track.frames);
+  }
+  signal.throwIfAborted();
+  if (!angles.every(Number.isFinite)) throw new Error(msg.video.invalidMotion);
+  track.angles = await robot.smoothTrack({ ...track, angles }, (fraction) => advance(.8 + .2 * fraction));
+  progress('robot', 1, track.backend);
+  return track;
 }

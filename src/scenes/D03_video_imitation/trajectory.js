@@ -1,61 +1,41 @@
-import { quinticEase } from '../../pose-transition.js';
-
-function softPenalty(value, reference, strength) {
-  return Math.sign(value) * Math.max(0, Math.abs(value) - reference) * strength / (1 + strength);
-}
+import { jointMotionLimits, quinticEase } from '../../simulation/pose-transition.js';
 
 export async function smoothVideoTrajectory({ angles, frames, rate }, joints, correct, progress) {
   const width = joints.length, result = new Float32Array(angles.length);
-  const series = () => new Float64Array(frames);
-  const speed = series(), acceleration = series(), pose = series();
-  const velocityCost = series(), accelerationCost = series(), previousV = series(), previousA = series();
-  const radius = Math.round(rate * .15), step = 1 / 20, iterations = 128;
-  const velocityWeight = 64, accelerationWeight = 128;
+  const distance = new Int32Array(frames);
+  let pose = new Float64Array(frames), filtered = new Float64Array(frames);
   for (let j = 0; j < width; j++) {
-    const torso = /^(head|waist)_/.test(joints[j]);
-    for (let i = 0; i < frames; i++) {
-      let low = Infinity, high = -Infinity;
-      for (let k = Math.max(0, i - radius); k <= Math.min(frames - 1, i + radius); k++) {
-        const value = angles[k * width + j];
-        low = Math.min(low, value);
-        high = Math.max(high, value);
-      }
-      const detail = 1 / (1 + ((high - low) / .3) ** 2);
-      speed[i] = (torso ? 1.5 : 4) * (1 + .25 * detail) / rate;
-      acceleration[i] = (torso ? 10 : 35) * (1 + .7 * detail) / (rate * rate);
+    const limits = jointMotionLimits(joints[j]);
+    const speed = limits.speed / rate, acceleration = limits.acceleration / (rate * rate);
+    for (let i = 0; i < frames; i++) pose[i] = angles[i * width + j];
+    if (frames <= 3) pose.fill(pose.reduce((sum, value) => sum + value, 0) / frames);
+    else {
+      pose[0] = pose[1];
+      pose[frames - 1] = pose[frames - 2];
     }
-    velocityCost.fill(0); accelerationCost.fill(0); previousV.fill(0); previousA.fill(0);
-    for (let pass = 0; pass <= iterations; pass++) {
-      for (let i = 0; i < frames; i++) pose[i] = angles[i * width + j];
-      for (let i = 1; i < frames; i++) {
-        pose[i - 1] += velocityCost[i];
-        pose[i] -= velocityCost[i];
-        if (i < frames - 1) {
-          pose[i - 1] -= accelerationCost[i];
-          pose[i] += 2 * accelerationCost[i];
-          pose[i + 1] -= accelerationCost[i];
-        }
+    for (let radius = 1; radius < frames - 2; radius++) {
+      let lastViolation = -frames;
+      for (let i = 1; i < frames - 1; i++) {
+        const before = pose[i] - pose[i - 1], after = pose[i + 1] - pose[i];
+        if (Math.max(Math.abs(before), Math.abs(after)) > speed || Math.abs(after - before) > acceleration) lastViolation = i;
+        distance[i] = i - lastViolation;
       }
-      if (frames <= 3) pose.fill(pose.reduce((sum, value) => sum + value, 0) / frames);
-      else {
-        pose[0] = pose[1] = (pose[0] + pose[1]) / 2;
-        pose[frames - 1] = pose[frames - 2] = (pose[frames - 1] + pose[frames - 2]) / 2;
+      if (lastViolation < 0) break;
+      for (let i = frames - 3; i > 0; i--) distance[i] = Math.min(distance[i], distance[i + 1] + 1);
+      let sum = pose[1];
+      for (let k = 1; k <= radius; k++) sum += pose[k] + pose[1 + k];
+      for (let i = 1; i < frames - 1; i++) {
+        const weight = quinticEase(1 - distance[i] / (3 * radius));
+        filtered[i] = pose[i] + weight * (sum / (2 * radius + 1) - pose[i]);
+        const left = i - radius, right = i + radius + 1;
+        sum += pose[right >= frames - 1 ? 2 * frames - 3 - right : right] - pose[left < 1 ? 1 - left : left];
       }
-      if (pass === iterations) break;
-      const momentum = pass / (pass + 3);
-      for (let i = 1; i < frames; i++) {
-        const v = softPenalty(velocityCost[i] + step * (pose[i] - pose[i - 1]), step * speed[i], velocityWeight / step);
-        velocityCost[i] = v + momentum * (v - previousV[i]);
-        previousV[i] = v;
-        if (i < frames - 1) {
-          const a = softPenalty(accelerationCost[i] + step * (pose[i + 1] - 2 * pose[i] + pose[i - 1]), step * acceleration[i], accelerationWeight / step);
-          accelerationCost[i] = a + momentum * (a - previousA[i]);
-          previousA[i] = a;
-        }
-      }
+      filtered[0] = filtered[1];
+      filtered[frames - 1] = filtered[frames - 2];
+      [pose, filtered] = [filtered, pose];
     }
     for (let i = 0; i < frames; i++) result[i * width + j] = pose[i];
-    if (progress && j % 8 === 7) await progress(.1 * (j + 1) / width);
+    if (progress) await progress(.1 * (j + 1) / width);
   }
   const poseAt = createTrackSampler({ angles: result, frames, rate }, 0, new Float64Array(width));
   const samples = Math.ceil((frames - 1) * 100 / rate);
@@ -100,7 +80,7 @@ export function createTrackSampler({ angles, frames, rate }, start, target) {
     } else if (ramp && elapsed < 6 * ramp) {
       aligned -= ramp / 2 * (1 - quinticEase((elapsed - ramp) / (5 * ramp)));
     }
-    const frame = Math.min(aligned * rate, frames - 1);
+    const frame = Math.max(0, Math.min(aligned * rate, frames - 1));
     const i = Math.floor(frame), u = frame - i;
     const a = Math.max(0, i - 1) * width, b = i * width;
     const c = Math.min(i + 1, frames - 1) * width, d = Math.min(i + 2, frames - 1) * width;

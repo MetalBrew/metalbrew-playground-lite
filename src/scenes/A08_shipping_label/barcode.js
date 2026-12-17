@@ -1,9 +1,9 @@
-import { code128 } from '../../barcode/code128.js';
+import { code128 } from '../shared/barcode/code128.js';
 
 export const docket = 'ARC-1121-07';
 export const waybill = 'MBX-HGH-042731';
 export const barcodeBounds = [.509, .268, .969, .718];
-export { fanCount } from '../../barcode/code128.js';
+export { fanCount } from '../shared/barcode/code128.js';
 export const { bars, modules, decodeScan } = code128(waybill, barcodeBounds);
 
 export function printLabel(ctx) {

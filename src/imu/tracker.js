@@ -1,4 +1,4 @@
-import { msg } from '../language.js';
+import { msg } from '../locales/index.js';
 import { BasicVQF } from './basic-vqf.js';
 import { add, sub, scale, mean, norm, rotate, median, clamp } from './math.js';
 

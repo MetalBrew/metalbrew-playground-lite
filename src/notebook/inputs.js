@@ -1,6 +1,6 @@
 import { Vector3, Matrix4, Quaternion } from 'three';
 import { defaultTargetSite } from './model.js';
-export { createForceInput } from '../force-input.js';
+export { createForceInput } from '../teleop/force-input.js';
 
 
 export function initialTarget(meta, frame) {

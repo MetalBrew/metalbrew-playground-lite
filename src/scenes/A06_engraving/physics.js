@@ -1,4 +1,4 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 
 const surfaces = ['sphere', 'wave', 'compound', 'cylinder'];

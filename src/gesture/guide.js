@@ -1,4 +1,4 @@
-import { msg } from '../language.js';
+import { msg } from '../locales/index.js';
 import Brightness from '@icon-park/svg/es/icons/Brightness';
 import Camera from '@icon-park/svg/es/icons/Camera';
 import SurveillanceCamerasOne from '@icon-park/svg/es/icons/SurveillanceCamerasOne';
@@ -8,7 +8,7 @@ import Five from '@icon-park/svg/es/icons/Five';
 import FiveFive from '@icon-park/svg/es/icons/FiveFive';
 import Rectangle from '@icon-park/svg/es/icons/Rectangle';
 import Close from '@icon-park/svg/es/icons/Close';
-import { icon } from '../runtime.js';
+import { icon } from '../ui/lite-icons.js';
 import { gestureGlyph } from './graphics.js';
 import illustration from './gathered-fingers.svg?raw';
 

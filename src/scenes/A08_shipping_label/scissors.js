@@ -1,4 +1,4 @@
-import { handClosure } from '../../hand-skills.js';
+import { handClosure } from '../../teleop/hand-skills.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 
 const rootPosition = new Vector3(), wristPosition = new Vector3(), anchor = new Vector3(), station = new Vector3();

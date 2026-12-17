@@ -9,7 +9,7 @@ public/encoded/
 __pycache__/
 .ruff_cache/
 
-resources/recorder/*.stl
+resources/xr/*.stl
 *.pem
 *.key
 *.crt
@@ -17,3 +17,4 @@ resources/recorder/*.stl
 *.p12
 *.jks
 *.keystore
+MUJOCO_LOG.TXT

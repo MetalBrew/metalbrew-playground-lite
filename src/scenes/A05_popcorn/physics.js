@@ -1,4 +1,4 @@
-import { grainResource } from '../../runtime.js';
+import { grainResource } from './physics-resources.js';
 import initJolt from 'jolt-physics/wasm';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 const inverse = new Matrix4(), unit = new Vector3(1, 1, 1), p = new Vector3(), q = new Quaternion();
@@ -70,7 +70,7 @@ class JoltWorld {
 
 
 function resetGrains(runtime) {
-  runtime.grains?.close();
+  dispose(runtime);
   const world = runtime.grains = new JoltWorld();
   const box = (size) => ({ type: 6, pos: [0, 0, 0], quat: identity, size });
   world.add([box([2, 2, 0.025])], [0, 0, -0.025], identity, 'fixed');
@@ -86,6 +86,7 @@ function resetGrains(runtime) {
   }
   world.grains = runtime.grainGeometry.grains.map((g) => world.add([{ type: 2, pos: [0, 0, 0], quat: identity, size: [g.radius, 0, 0] }], g.pos, identity, 'grain', g.mass));
   runtime.recycleCount = 0;
+  runtime.nextRecycle = runtime.data.time;
 }
 
 function synchronizeGrains(runtime) {
@@ -97,12 +98,15 @@ function synchronizeGrains(runtime) {
   grains.step();
 }
 
-export async function preload(downloads) {
-  await initializeGrains(downloads.files.get('jolt')?.bytes);
-}
+export const preload = (downloads) => initializeGrains(downloads.files.get('jolt')?.bytes);
 export async function initialize(runtime, downloads) {
   await preload(downloads);
   runtime.grainGeometry = downloads.json(grainResource(runtime.name));
+}
+export function dispose(runtime) {
+  const grains = runtime.grains;
+  runtime.grains = null;
+  grains?.close();
 }
 export const resetAfter = resetGrains;
 export const step = synchronizeGrains;

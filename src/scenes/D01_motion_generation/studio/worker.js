@@ -1,0 +1,255 @@
+import { disableHandContacts } from '../../../simulation/engine.js';
+import { msg } from '../../../locales/index.js';
+import { createApplicationBackend } from '../../../simulation/physics.js';
+import { advancePoseTransition, createPoseTransition } from '../../../simulation/pose-transition.js';
+import { studioRobot } from './hand-kinematics.js';
+
+let backend, robot, measurePose, token, playback, transition, validation, compiler;
+let lastFrame = 0, motionEpoch = 0, motionTimer;
+const send = (type, value = {}, transfer = []) => self.postMessage({ type, id: token, ...value }, transfer);
+const runtime = () => backend.runtime;
+
+function advance() {
+  const { target } = runtime();
+  if (transition) {
+    if (advancePoseTransition(transition, .01, target)) transition = null;
+    return;
+  }
+  const { positions, last, loop, continuous } = playback;
+  playback.index++;
+  if (playback.index >= last) {
+    if (!loop) {
+      playback.index = last;
+      playback.playing = false;
+      playback.finished = true;
+    } else {
+      playback.index = 0;
+      if (!continuous) return transitionTo(positions.slice(0, target.length));
+    }
+  }
+  const offset = playback.index * target.length;
+  target.set(positions.subarray(offset, offset + target.length));
+}
+
+// Preview and REAL consume the same 100 Hz samples. Dynamics run only in validation.
+function updateTimer() {
+  if (motionEpoch || transition || playback?.playing) motionTimer ??= setInterval(tick, 10);
+  else { clearInterval(motionTimer); motionTimer = undefined; }
+}
+
+function tick() {
+  if (transition || playback?.playing) {
+    advance();
+    const { data, meta, target } = runtime();
+    const qpos = data.qpos;
+    meta.controlled_q.forEach((address, i) => { qpos[address] = target[i]; });
+    data.time += .01;
+    const now = performance.now(), stopped = !transition && !playback?.playing;
+    if (stopped || now - lastFrame >= 33) { lastFrame = now; frame(); }
+    if (stopped) updateTimer();
+  }
+  if (motionEpoch) send('motion', {
+    epoch: motionEpoch,
+    sampledAt: performance.timeOrigin + performance.now(),
+    positions: Array.from(runtime().target),
+    playing: !!playback?.playing,
+  });
+}
+
+function frame(sequence = playback?.sequence) {
+  backend.snapshot(token, { jointPositions: Array.from(runtime().target) });
+  send('playback', {
+    track: playback?.track, time: playback ? playback.index / 100 : 0, playing: !!playback?.playing,
+    advancing: !!playback?.playing && !transition, loop: playback?.loop,
+    finished: playback?.finished, sequence,
+  });
+  if (playback) playback.finished = false;
+}
+
+// Only the offline collision check needs samples between authored frames.
+function sample(positions, time, target) {
+  const width = target.length, last = positions.length / width - 1;
+  const frame = Math.min(time * 100, last), a = Math.floor(frame), b = Math.min(a + 1, last), u = frame - a;
+  for (let j = 0; j < width; j++) target[j] = positions[a * width + j] * (1 - u) + positions[b * width + j] * u;
+}
+
+function transitionTo(to) {
+  const { meta, data, target } = runtime();
+  const from = Array.from(meta.controlled_q, (q) => data.qpos[q]);
+  transition = createPoseTransition(from, to, robot.joint_names);
+  if (!transition) target.set(to);
+}
+
+function closingSpeed(collision, contact, velocity) {
+  const row = collision.jacobian(contact);
+  let speed = 0;
+  for (let j = 0; j < row.length; j++) speed -= row[j] * velocity[j];
+  return Math.max(0, speed);
+}
+
+const maxOverlap = .001, maxClosingSpeed = .25;
+function contacts(collision, velocity, time, errors, stage) {
+  const { data, model, meta } = collision;
+  data.qvel.set(velocity);
+  collision.detect();
+  if (!data.ncon) return;
+  const collection = data.contact;
+  try {
+    for (let i = 0; i < data.ncon; i++) {
+      const c = collection.get(i);
+      try {
+        if (c.geom1 < 0 || c.geom2 < 0 || c.dist >= 0 || !(meta.robot[c.geom1] || meta.robot[c.geom2])) continue;
+        const body = geom => backend.mj.mj_id2name(model, 1, model.geom_bodyid[geom]);
+        const first = body(c.geom1), second = body(c.geom2);
+        if (errors.some(e => e.code === 'collision' && e.first === first && e.second === second && e.stage === stage)) continue;
+        const speed = closingSpeed(collision, c, velocity);
+        if (c.dist >= -maxOverlap && speed <= maxClosingSpeed) continue;
+        errors.push({ code: 'collision', stage, message: msg.studio.clearance, first, second, time,
+          distance: c.dist, limit: -maxOverlap, unit: 'm', closing_speed: speed, speed_limit: maxClosingSpeed, speed_unit: 'm/s' });
+      } finally { c.delete(); }
+    }
+  } finally { collection.delete(); }
+}
+
+async function validate(result, port) {
+  const { positions, report } = result;
+  const r = validation ??= backend.createValidationState();
+  const { data, meta } = r;
+  const width = meta.controlled_q.length;
+  if (positions.length < 2 * width || positions.length > 12001 * width || positions.length % width || !positions.every(Number.isFinite)) throw new Error(msg.studio.trajectory);
+  const query = r.collision.data, queryModel = r.collision.model;
+  const q = r.target, start = performance.now();
+  let maxError = 0, maxAt = 0, maxJoint = 0, lastYield = start, lastProgress = start;
+  backend.reset(r);
+  const duration = (positions.length / width - 1) / 100;
+  const from = q.slice(), previous = q.slice();
+  const referenceVelocity = new Float64Array(queryModel.nv);
+  const aligned = from.every((v, j) => v === positions[j]);
+  const lead = aligned ? 0 : 1.5;
+  const steps = Math.ceil((duration + lead + .5) / meta.dt);
+  for (let i = 0; i <= steps; i++) {
+    const t = i * meta.dt - lead;
+    if (t < 0) {
+      const x = Math.min(1, (t + 1.5) / 1.5), u = x * x * x * (10 + x * (-15 + 6 * x));
+      for (let j = 0; j < width; j++) q[j] = from[j] + u * (positions[j] - from[j]);
+    } else sample(positions, Math.min(t, duration), q);
+    const reference = query.qpos;
+    reference.set(data.qpos);
+    for (let j = 0; j < width; j++) {
+      reference[meta.controlled_q[j]] = q[j];
+      referenceVelocity[meta.driven_v[j]] = (q[j] - previous[j]) / meta.dt;
+    }
+    previous.set(q);
+    contacts(r.collision, referenceVelocity, Math.max(0, t), report.errors, 'reference');
+    backend.step(r);
+    const actual = data.qpos;
+    if (!actual.every(Number.isFinite) || !data.qvel.every(Number.isFinite)) throw new Error(msg.studio.simulation);
+    for (let j = 0; j < width; j++) {
+      const error = Math.abs(actual[meta.controlled_q[j]] - q[j]);
+      if (error > maxError) { maxError = error; maxAt = Math.max(0, t); maxJoint = j; }
+    }
+    query.qpos.set(actual);
+    contacts(r.collision, data.qvel, Math.max(0, t), report.errors, 'simulation');
+    const now = performance.now();
+    if (now - lastYield > (playback?.playing || transition ? 2 : 6)) {
+      backend.restoreMotionTargets();
+      if (now - lastProgress >= 100) {
+        lastProgress = now;
+        send('validation-progress', { time: Math.max(0, t), duration });
+      }
+      await (globalThis.scheduler?.yield?.() ?? new Promise((resolve) => setTimeout(resolve, 0)));
+      if (port !== compiler) return;
+      lastYield = performance.now();
+    }
+  }
+  if (maxError > .08) report.warnings.push({ code: 'tracking', message: msg.studio.tracking, joint: meta.robot.joint_names[maxJoint], time: maxAt, value: maxError, limit: .08, unit: 'rad' });
+  report.checks.reference_collision = report.errors.some((e) => e.stage === 'reference') ? 'failed' : 'passed';
+  report.checks.simulation_collision = report.errors.some((e) => e.stage === 'simulation') ? 'failed' : 'passed';
+  report.checks.tracking = maxError > .08 ? 'warning' : 'passed';
+  report.metrics.max_tracking_error = maxError;
+  report.metrics.simulation_seconds = (performance.now() - start) / 1000;
+  report.passed = report.errors.length === 0;
+  return result;
+}
+
+async function request(message) {
+  if (message.type === 'load') {
+    token = message.id;
+    backend = await createApplicationBackend(message.scene, token, { poseIK: false });
+    disableHandContacts(backend.mj, runtime().model);
+    ({ robot, measurePose } = studioRobot(backend.mj, runtime()));
+    send('model-ready', { robot, simulation: runtime().meta.simulation });
+    frame(); return;
+  }
+  if (message.id !== token) return;
+  if (message.type === 'compiler') {
+    compiler?.close();
+    const port = compiler = message.port;
+    port.onmessage = async ({ data }) => {
+      try {
+        const result = await validate(data, port);
+        if (port === compiler) port.postMessage(result, [result.positions.buffer]);
+      } catch (error) { port.postMessage({ error: error.message }); }
+      finally { backend.restoreMotionTargets(); }
+    };
+    return;
+  }
+  if (message.type === 'loop') {
+    if (playback?.track === message.track) playback.loop = message.loop;
+    return;
+  }
+  if (message.type === 'pause') {
+    transition = null;
+    if (playback) { playback.playing = false; playback.sequence = message.sequence; }
+    updateTimer(); frame(message.sequence);
+    return;
+  }
+  if (message.type === 'play' || message.type === 'seek') {
+    const positions = message.positions || (playback?.track === message.track && playback?.positions);
+    if (!positions) return;
+    const width = runtime().target.length, last = positions.length / width - 1;
+    const index = Math.max(0, Math.min(last, Math.round(message.time * 100)));
+    playback = {
+      positions, track: message.track, loop: message.loop, continuous: message.continuous ?? message.loop,
+      sequence: message.sequence, playing: message.type === 'play', index, last,
+    };
+    transitionTo(positions.slice(index * width, (index + 1) * width));
+    updateTimer();
+    frame(); return;
+  }
+  if (message.type === 'home-pose') {
+    const { meta, data } = runtime();
+    const previous = data.qpos.slice();
+    try {
+      meta.controlled_q.forEach((address, i) => { data.qpos[address] = message.positions[i]; });
+      backend.snapshot(token, { jointPositions: message.positions });
+    } finally { data.qpos.set(previous); }
+    return;
+  }
+  if (message.type === 'motion-disconnect') {
+    motionEpoch = 0;
+    updateTimer();
+    return;
+  }
+  if (message.type === 'reset') {
+    if (!backend) return;
+    motionEpoch = message.motionEpoch ?? motionEpoch;
+    transition = playback = null;
+    backend.reset();
+    frame(message.sequence);
+    updateTimer();
+    if (motionEpoch) tick();
+    return;
+  }
+  if (message.type !== 'call') return;
+  if (message.method === 'measure_pose') {
+    try {
+      const poses = message.value;
+      if (!Array.isArray(poses) || poses.length < 1 || poses.length > 8) throw new Error(msg.studio.poseCount);
+      send('result', { request: message.request, value: poses.map(measurePose) });
+    } catch (error) { send('result', { request: message.request, error: error.message }); }
+    return;
+  }
+}
+
+self.onmessage = ({ data }) => { request(data).catch((error) => send('error', { message: error.stack || error.message })); };

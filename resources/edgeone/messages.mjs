@@ -84,7 +84,7 @@ const messages = {
     pairingRate: 'Pairing attempts exceeded. Try again later.',
     addressInvalid: 'Invalid core board address',
     regenerate: 'Generate a new pairing code',
-    pairingCode: 'Enter a four-digit pairing code',
+    pairingCode: 'Enter the four-character pairing code',
     codeInvalid: 'Pairing code is invalid or expired',
     pairingExpired: 'Pairing expired',
     candidateAddress: 'Address is not among the current pairing candidates',

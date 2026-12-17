@@ -1,9 +1,9 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
-import { waterFlow } from '../../liquid/flow-visual.js';
-import { puddleVisual } from '../../liquid/puddle-visual.js';
-import { liquidSurface } from '../../liquid/surface-visual.js';
-import { displayPalette as palette } from '../display-palette.js';
+import { waterFlow } from '../shared/liquid/flow-visual.js';
+import { puddleVisual } from '../shared/liquid/puddle-visual.js';
+import { liquidSurface } from '../shared/liquid/surface-visual.js';
+import { displayPalette as palette } from '../shared/display-palette.js';
 import { cupLimit, drinks } from './drinks.js';
 
 const fonts = '"Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';

@@ -1,9 +1,11 @@
-import { msg } from '../language.js';
+import { msg } from '../locales/index.js';
 import FlipCamera from '@icon-park/svg/es/icons/FlipCamera';
 import Camera from '@icon-park/svg/es/icons/Camera';
-import { icon, statusDot, createPeer, POSE_BYTES, STALE_MS, writePose } from '../runtime.js';
-import { createMobileShell, mobileConnection, mobileEnded } from '../mobile-shell.js';
-import { readPhonePairing, phoneDeviceName } from '../phone-pairing.js';
+import { icon, statusDot } from '../ui/lite-icons.js';
+import { createPeer } from '../phone/peer.js';
+import { POSE_BYTES, STALE_MS, writePose } from '../phone/pose.js';
+import { createMobileShell, mobileConnection, mobileEnded } from '../phone/mobile-shell.js';
+import { readPhonePairing, phoneDeviceName } from '../phone/pairing.js';
 import { cameraError, openGestureCamera, stopStream } from './camera.js';
 import { cameraPreview, bindCameraPreview } from './camera-preview.js';
 import { gestureGlyph } from './graphics.js';

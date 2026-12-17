@@ -1,4 +1,5 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
+import { bindStatusPanel, setStatusData, setStatusText } from '../shared/status-panel.js';
 import './panel.css';
 
 export const intro = `<h1>${msg.plugs.title}</h1>
@@ -17,21 +18,19 @@ export const panel = () => `<div class="scene-status-card plug-strip">
   <div class="plug-strip-housing">${[1, 2, 3, 4].map((slot) => `<span class="plug-strip-outlet" data-slot="${slot}" data-plug="-1" data-active="false" aria-label="${msg.plugs.outletEmpty(slot)}">${glyph}<i class="scene-status-dot" aria-hidden="true"></i></span>`).join('')}</div>
 </div>`;
 
-export function observe(status, { detail }) {
-  if (!status.plugInsertion) return;
-  const { powered, outlets } = status.plugInsertion;
-  const power = detail.querySelector('[data-strip-power]');
-  if (!power) return;
-  if ((power.dataset.active === 'true') !== powered) {
-    power.dataset.active = String(powered);
-    power.lastElementChild.textContent = powered ? msg.plugs.on : msg.plugs.off;
-  }
-  detail.querySelectorAll('[data-slot]').forEach((outlet, i) => {
-    const kind = outlets[i];
-    const active = powered && kind >= 0;
-    if (+outlet.dataset.plug === kind && (outlet.dataset.active === 'true') === active) return;
-    outlet.dataset.plug = String(kind);
-    outlet.dataset.active = String(active);
-    outlet.setAttribute('aria-label', msg.plugs.outlet(i + 1, kind < 0 ? msg.plugs.empty : kind === 0 ? msg.plugs.twoPin : msg.plugs.threePin, active ? msg.plugs.powered : ''));
-  });
-}
+export const observe = bindStatusPanel('.plug-strip', 'strip', ['power'], (card, { power }) => {
+  const slots = card.querySelectorAll('[data-slot]');
+  return ({ plugInsertion }) => {
+    if (!plugInsertion) return;
+    const { powered, outlets } = plugInsertion;
+    setStatusData(power, 'active', powered);
+    setStatusText(power.lastElementChild, powered ? msg.plugs.on : msg.plugs.off);
+    slots.forEach((outlet, i) => {
+      const kind = outlets[i], active = powered && kind >= 0;
+      if (+outlet.dataset.plug === kind && (outlet.dataset.active === 'true') === active) return;
+      setStatusData(outlet, 'plug', kind);
+      setStatusData(outlet, 'active', active);
+      outlet.setAttribute('aria-label', msg.plugs.outlet(i + 1, kind < 0 ? msg.plugs.empty : kind === 0 ? msg.plugs.twoPin : msg.plugs.threePin, active ? msg.plugs.powered : ''));
+    });
+  };
+});

@@ -1,5 +1,5 @@
 body.is-video-imitation .right-panels{--right-sidebar-max:400px;--sidebar-width-transition:width .32s var(--ease)}
-body.is-video-imitation .right-panels.video-imitation-playing{--video-height:64dvh;bottom:auto;max-height:calc(100dvh - 50px);--right-sidebar-max:680px;pointer-events:none}
+body.is-video-imitation .right-panels.video-imitation-playing{--video-height:64dvh;bottom:auto;max-height:calc(100dvh - var(--right-sidebar-content-top,var(--right-sidebar-top)) - var(--sidebar-bottom));--right-sidebar-max:680px;pointer-events:none}
 body.is-resizing-sidebar.is-video-imitation .right-panels{transition:none}
 .is-video-imitation .studio-intro .description{--intro-collapsed-height:132px}
 .is-video-imitation #detail>h2{font-size:var(--text-section);font-weight:var(--weight-heading);margin:0 0 13px}
@@ -109,7 +109,10 @@ body.is-resizing-sidebar.is-video-imitation .right-panels{transition:none}
 .video-imitation-about h2{margin:0;line-height:1.25}
 .video-imitation-about small{color:var(--muted);font-size:var(--text-compact);font-weight:var(--weight-control)}
 .right-panels .video-imitation-about p{margin:9px 0 0}
-@media(pointer:coarse){.video-imitation-actions .demo-collapse{min-width:44px;min-height:44px}}
+@media(any-pointer:coarse){
+  .video-imitation-actions .demo-collapse,.video-imitation-playback :is(.demo-toggle,.video-imitation-volume-toggle,.video-imitation-mute){min-width:44px;min-height:44px}
+  .video-imitation-playback .demo-seek{min-height:36px;touch-action:pan-y}
+}
 @media(prefers-reduced-motion:reduce){
   body.is-video-imitation .right-panels,.video-imitation-play,.video-imitation-entry *,.video-imitation-controls,.video-imitation-volume,.video-imitation-actions :is(.toggle-field,.toggle-field-mark,.toggle-field-mark::after){transition:none!important;animation:none!important}
   .video-imitation-loading,.video-imitation-loading .step-indicator>.icon:first-child,.video-imitation-playback,.video-imitation-list .video-imitation-clip{animation:none}

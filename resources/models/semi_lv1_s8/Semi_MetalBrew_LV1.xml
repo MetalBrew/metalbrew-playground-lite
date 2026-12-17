@@ -172,21 +172,21 @@
     <position name="waist_yaw_joint" joint="waist_yaw_joint" kp="643.9845810559118" kv="40.99733174000468" ctrlrange="-2.618 2.618" forcerange="-97 97" />
     <position name="waist_roll_joint" joint="waist_roll_joint" kp="1287.9691621118236" kv="81.99466348000936" ctrlrange="-0.211 0.211" forcerange="-194 194" />
     <position name="waist_pitch_joint" joint="waist_pitch_joint" kp="1287.9691621118236" kv="81.99466348000936" ctrlrange="-0.211 0.211" forcerange="-194 194" />
-    <position name="right_shoulder_pitch_joint" joint="right_shoulder_pitch_joint" kp="104.298821037304" kv="3.3199345853487787" ctrlrange="-3.14 1.5708" forcerange="-45 45" />
-    <position name="right_shoulder_roll_joint" joint="right_shoulder_roll_joint" kp="104.298821037304" kv="3.3199345853487787" ctrlrange="-2.2515 2.2515" forcerange="-45 45" />
-    <position name="right_shoulder_yaw_joint" joint="right_shoulder_yaw_joint" kp="104.298821037304" kv="3.3199345853487787" ctrlrange="-2.618 2.618" forcerange="-45 45" />
-    <position name="right_elbow_joint" joint="right_elbow_joint" kp="104.298821037304" kv="3.3199345853487787" ctrlrange="-1.0472 1.5708" forcerange="-45 45" />
-    <position name="right_wrist_roll_joint" joint="right_wrist_roll_joint" kp="104.298821037304" kv="3.3199345853487787" ctrlrange="-2.67 2.67" forcerange="-45 45" />
-    <position name="right_wrist_yaw_joint" joint="right_wrist_yaw_joint" kp="33.31978445807768" kv="1.0606016798519142" ctrlrange="-0.7854 0.7854" forcerange="-12.5 12.5" />
-    <position name="right_wrist_pitch_joint" joint="right_wrist_pitch_joint" kp="33.31978445807768" kv="1.0606016798519142" ctrlrange="-1.309 1.309" forcerange="-12.5 12.5" />
-    <position name="left_shoulder_pitch_joint" joint="left_shoulder_pitch_joint" kp="104.298821037304" kv="3.3199345853487787" ctrlrange="-3.14 1.5708" forcerange="-45 45" />
-    <position name="left_shoulder_roll_joint" joint="left_shoulder_roll_joint" kp="104.298821037304" kv="3.3199345853487787" ctrlrange="-2.2515 2.2515" forcerange="-45 45" />
-    <position name="left_shoulder_yaw_joint" joint="left_shoulder_yaw_joint" kp="104.298821037304" kv="3.3199345853487787" ctrlrange="-2.618 2.618" forcerange="-45 45" />
-    <position name="left_elbow_joint" joint="left_elbow_joint" kp="104.298821037304" kv="3.3199345853487787" ctrlrange="-1.0472 1.5708" forcerange="-45 45" />
-    <position name="left_wrist_roll_joint" joint="left_wrist_roll_joint" kp="104.298821037304" kv="3.3199345853487787" ctrlrange="-2.67 2.67" forcerange="-45 45" />
-    <position name="left_wrist_yaw_joint" joint="left_wrist_yaw_joint" kp="33.31978445807768" kv="1.0606016798519142" ctrlrange="-0.7854 0.7854" forcerange="-12.5 12.5" />
-    <position name="left_wrist_pitch_joint" joint="left_wrist_pitch_joint" kp="33.31978445807768" kv="1.0606016798519142" ctrlrange="-1.309 1.309" forcerange="-12.5 12.5" />
-    <position name="head_yaw_joint" joint="head_yaw_joint" kp="104.298821037304" kv="3.3199345853487787" ctrlrange="-2.618 2.618" forcerange="-45 45" />
-    <position name="head_pitch_joint" joint="head_pitch_joint" kp="33.31978445807768" kv="1.0606016798519142" ctrlrange="-1.57 1.57" forcerange="-12.5 12.5" />
+    <position name="right_shoulder_pitch_joint" joint="right_shoulder_pitch_joint" kp="58.66808683348348" kv="2.489950939011584" ctrlrange="-3.14 1.5708" forcerange="-45 45" />
+    <position name="right_shoulder_roll_joint" joint="right_shoulder_roll_joint" kp="58.66808683348348" kv="2.489950939011584" ctrlrange="-2.2515 2.2515" forcerange="-45 45" />
+    <position name="right_shoulder_yaw_joint" joint="right_shoulder_yaw_joint" kp="58.66808683348348" kv="2.489950939011584" ctrlrange="-2.618 2.618" forcerange="-45 45" />
+    <position name="right_elbow_joint" joint="right_elbow_joint" kp="58.66808683348348" kv="2.489950939011584" ctrlrange="-1.0472 1.5708" forcerange="-45 45" />
+    <position name="right_wrist_roll_joint" joint="right_wrist_roll_joint" kp="58.66808683348348" kv="2.489950939011584" ctrlrange="-2.67 2.67" forcerange="-45 45" />
+    <position name="right_wrist_yaw_joint" joint="right_wrist_yaw_joint" kp="18.74237875766869" kv="0.7954512598889357" ctrlrange="-0.7854 0.7854" forcerange="-12.5 12.5" />
+    <position name="right_wrist_pitch_joint" joint="right_wrist_pitch_joint" kp="18.74237875766869" kv="0.7954512598889357" ctrlrange="-1.309 1.309" forcerange="-12.5 12.5" />
+    <position name="left_shoulder_pitch_joint" joint="left_shoulder_pitch_joint" kp="58.66808683348348" kv="2.489950939011584" ctrlrange="-3.14 1.5708" forcerange="-45 45" />
+    <position name="left_shoulder_roll_joint" joint="left_shoulder_roll_joint" kp="58.66808683348348" kv="2.489950939011584" ctrlrange="-2.2515 2.2515" forcerange="-45 45" />
+    <position name="left_shoulder_yaw_joint" joint="left_shoulder_yaw_joint" kp="58.66808683348348" kv="2.489950939011584" ctrlrange="-2.618 2.618" forcerange="-45 45" />
+    <position name="left_elbow_joint" joint="left_elbow_joint" kp="58.66808683348348" kv="2.489950939011584" ctrlrange="-1.0472 1.5708" forcerange="-45 45" />
+    <position name="left_wrist_roll_joint" joint="left_wrist_roll_joint" kp="58.66808683348348" kv="2.489950939011584" ctrlrange="-2.67 2.67" forcerange="-45 45" />
+    <position name="left_wrist_yaw_joint" joint="left_wrist_yaw_joint" kp="18.74237875766869" kv="0.7954512598889357" ctrlrange="-0.7854 0.7854" forcerange="-12.5 12.5" />
+    <position name="left_wrist_pitch_joint" joint="left_wrist_pitch_joint" kp="18.74237875766869" kv="0.7954512598889357" ctrlrange="-1.309 1.309" forcerange="-12.5 12.5" />
+    <position name="head_yaw_joint" joint="head_yaw_joint" kp="58.66808683348348" kv="2.489950939011584" ctrlrange="-2.618 2.618" forcerange="-45 45" />
+    <position name="head_pitch_joint" joint="head_pitch_joint" kp="18.74237875766869" kv="0.7954512598889357" ctrlrange="-1.57 1.57" forcerange="-12.5 12.5" />
   </actuator>
 </mujoco>

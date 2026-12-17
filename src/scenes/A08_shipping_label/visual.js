@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, DynamicDrawUsage, Matrix4, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three';
-import { scannerLaser } from '../../barcode/laser.js';
+import { scannerLaser } from '../shared/barcode/laser.js';
 import { printLabel } from './barcode.js';
 
 function paperGeometry(length, index) {

@@ -1,12 +1,12 @@
-import { msg } from '../../language.js';
+import { bindDialog } from '../../ui/dialog.js';
+import { msg } from '../../locales/index.js';
 import './camera.css';
-import { icon } from '../../runtime.js';
 import Check from '@icon-park/svg/es/icons/Check';
-import { glyph } from '../../studio/panels.js';
-import { playbackControls, playbackTime, updatePlaybackButton } from '../../playback-controls.js';
-import { stepIndicator, updateLoadingStep } from '../../loading-step.js';
-import { key } from '../../teleop-controls.js';
-import { cameraAccessError } from '../../camera-access.js';
+import { glyph, icon } from '../../ui/lite-icons.js';
+import { bindPlaybackControls, playbackControls, playbackTime } from '../../ui/playback-controls.js';
+import { loadingStepContent, updateLoadingStep } from '../../ui/loading-step.js';
+import { key } from '../../teleop/controls.js';
+import { cameraAccessError } from '../../vision/camera-access.js';
 
 async function finalizeRecording(blob) {
   const { BlobSource, BufferTarget, Conversion, Input, MP4, Mp4OutputFormat, Output, WEBM, WebMOutputFormat } = await import('mediabunny');
@@ -46,7 +46,7 @@ export function createVideoCamera(onConfirm, onClose) {
       <span class="video-imitation-camera-shortcut">${key('␣')}<span>${msg.recording.toggle}</span></span>
     </div>
     <div class="video-imitation-camera-controls video-imitation-playback" hidden></div>`;
-  document.body.append(dialog);
+  const modal = bindDialog(dialog, close);
   const live = dialog.querySelector('.video-imitation-camera-live');
   const review = dialog.querySelector('.video-imitation-camera-review');
   const closeButton = dialog.querySelector('.video-imitation-camera-close');
@@ -58,7 +58,7 @@ export function createVideoCamera(onConfirm, onClose) {
   const clock = record.querySelector('span');
   const status = dialog.querySelector('.video-imitation-camera-status');
   const retry = dialog.querySelector('.video-imitation-camera-retry');
-  let request = 0, stream, recorder, timer, video, url;
+  let request = 0, stream, recorder, timer, video, url, playback;
 
   function fitCameraFrame(media) {
     const { videoWidth, videoHeight } = media;
@@ -75,7 +75,7 @@ export function createVideoCamera(onConfirm, onClose) {
     status.hidden = !message;
     retry.hidden = state !== 'error' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined';
     updateLoadingStep(status, { active: state === 'opening' || state === 'processing' });
-    status.innerHTML = message ? `${stepIndicator()}<span></span>` : '';
+    status.innerHTML = message ? loadingStepContent('') : '';
     if (message) status.lastElementChild.textContent = message;
     record.setAttribute('aria-label', state === 'recording' ? msg.recording.stop : msg.recording.start);
   }
@@ -100,7 +100,7 @@ export function createVideoCamera(onConfirm, onClose) {
   }
 
   function close() {
-    dialog.close();
+    modal.close();
     reset();
     onClose();
   }
@@ -185,7 +185,6 @@ export function createVideoCamera(onConfirm, onClose) {
   retake.onclick = () => { closeButton.hidden = false; closeButton.focus({ preventScroll: true }); void startCamera(); };
   confirm.onclick = () => { const file = video; if (file) { close(); onConfirm(file); } };
   record.onclick = toggleRecording;
-  dialog.oncancel = (event) => { event.preventDefault(); close(); };
   dialog.onkeydown = (event) => {
     event.stopPropagation();
     if (event.code !== 'Space' || event.target.closest('button,input')) return;
@@ -205,33 +204,37 @@ export function createVideoCamera(onConfirm, onClose) {
     }
     fitCameraFrame(review);
     controls.innerHTML = playbackControls(review.duration, msg.recording.preview);
+    playback = bindPlaybackControls(controls);
     setState('review');
     confirm.focus({ preventScroll: true });
   };
   review.ontimeupdate = () => {
     if (dialog.dataset.state !== 'review') return;
-    controls.querySelector('.demo-seek').value = String(review.currentTime);
-    controls.querySelector('.demo-time').textContent = playbackTime(review.currentTime);
+    playback.position(review.currentTime);
   };
   review.onplay = review.onpause = review.onended = () => {
-    if (dialog.dataset.state === 'review') updatePlaybackButton(controls.querySelector('.demo-toggle'), msg.recording.preview, !review.paused, review.ended);
+    if (dialog.dataset.state === 'review') playback.state(msg.recording.preview, !review.paused, review.ended);
   };
-  review.onerror = () => {
+  function playbackFailed() {
     if (!dialog.open || !video) return;
     setState('error', msg.recording.playbackFailed);
     closeButton.focus();
-  };
+  }
+  review.onerror = playbackFailed;
   controls.onclick = (event) => {
     if (!event.target.closest('.demo-toggle')) return;
     if (review.paused) {
       if (review.ended) review.currentTime = 0;
-      void review.play().catch(() => {});
+      const current = request;
+      void review.play().catch(error => {
+        if (current === request && error.name !== 'AbortError') playbackFailed();
+      });
     } else review.pause();
   };
   controls.oninput = (event) => { review.currentTime = Number(event.target.value); };
 
   return {
-    open() { dialog.showModal(); void startCamera(); },
-    dispose() { dialog.close(); reset(); dialog.remove(); },
+    open() { modal.open(); void startCamera(); },
+    dispose() { modal.close({ remove: true }); reset(); },
   };
 }

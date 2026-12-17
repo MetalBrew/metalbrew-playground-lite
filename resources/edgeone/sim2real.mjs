@@ -1,4 +1,5 @@
 import { requestMessages } from './messages.mjs';
+import { randomInt } from 'node:crypto';
 import { isIP } from 'node:net';
 import { getStore } from '@edgeone/pages-blob';
 import { authorized, json, sameOrigin } from './access.mjs';
@@ -13,23 +14,24 @@ const token = () => [...crypto.getRandomValues(new Uint8Array(24))].map((n) => n
 const digest = async (value) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))), (n) => n.toString(16).padStart(2, '0')).join('');
 function pairingCode() {
   for (;;) {
-    const code = [...crypto.getRandomValues(new Uint8Array(8))].filter((n) => n < 252)
-      .slice(0, 4).map((n) => alphabet[n % alphabet.length]).join('');
-    if (code.length === 4 && /[0-9]/.test(code) && /[A-Z]/.test(code)) return code;
+    const code = Array.from({ length: 4 }, () => alphabet[randomInt(alphabet.length)]).join('');
+    if (/[0-9]/.test(code) && /[A-Z]/.test(code)) return code;
   }
 }
 const options = { cacheControl: 'no-store' };
+let storage;
+const defaultStore = (options) => storage ??= getStore(options);
 const nativeRoutes = new Set(['register', 'poll', 'answer', 'close']);
 export function robotNativeRoute(path) {
   return path.startsWith(robotPrefix + '/') && nativeRoutes.has(path.slice(robotPrefix.length + 1));
 }
 
 async function reap(store, prefix, expired) {
-  const { blobs } = await store.list({ prefix, limit: 32, paginate: false, consistency: 'strong' });
+  const { blobs } = await store.list({ prefix, limit: 12, paginate: false, consistency: 'strong' });
   await Promise.all(blobs.filter(({ key }) => expired(key.split('/')[1])).map(({ key }) => store.delete(key)));
 }
 
-export async function robotSignal({ request, env, clientId, storeFactory = getStore }) {
+export async function robotSignal({ request, env, clientId, storeFactory = defaultStore }) {
   const errors = requestMessages(request);
   const url = new URL(request.url);
   const publicHost = request.headers.get('eo-pages-host');
@@ -54,7 +56,10 @@ export async function robotSignal({ request, env, clientId, storeFactory = getSt
       const source = (await digest(clientId || 'unknown')).slice(0, 24);
       const prefix = `attempt/${bucket}/${route}/${source}/`;
       const limit = route === 'register' ? 30 : 12;
-      const roomForCode = async (code) => (await read(`code/${bucket}/${code}`)) ?? await read(`code/${bucket - 1}/${code}`);
+      const roomForCode = async (code, period) => {
+        const [current, previous] = await Promise.all([read(`code/${period}/${code}`), read(`code/${period - 1}/${code}`)]);
+        return current ?? previous;
+      };
       const count = async () => (await store.list({ prefix, limit: limit + 1, paginate: false, consistency: 'strong' })).blobs.length;
       if (await count() >= limit) return json({ error: errors.pairingRate }, 429);
       await write(prefix + token(), true);
@@ -66,28 +71,35 @@ export async function robotSignal({ request, env, clientId, storeFactory = getSt
         ) || new Set(paths.map(({ address }) => address)).size !== paths.length) {
           return json({ error: errors.addressInvalid }, 400);
         }
-        await Promise.all([
-          reap(store, 'room/', (value) => Number(value.split('-')[0]) <= Date.now()),
-          reap(store, 'attempt/', (value) => Number(value) < bucket),
-          reap(store, 'code/', (value) => Number(value) < bucket - 1),
-        ]);
-        const expiry = Date.now() + lifetime;
+        const now = Date.now(), expiry = now + lifetime;
+        const period = Math.floor(now / lifetime);
         const device = token(), room = `${expiry}-${token()}`;
-        for (let i = 0; i < 6; i++) {
-          const code = pairingCode(), key = `code/${bucket}/${code}`;
-          const previous = await roomForCode(code);
-          if (previous?.expiry > Date.now()) continue;
+        const registration = async () => {
           await write(`room/${room}/meta`, { expiry, device: await digest(device), paths });
-          await write(key, { room, expiry });
-          if ((await read(key))?.room === room) return json({ code, device, room, expiry }, 201);
-        }
-        return json({ error: errors.regenerate }, 409);
+          for (let i = 0; i < 6; i++) {
+            const code = pairingCode(), key = `code/${period}/${code}`;
+            const previous = await roomForCode(code, period);
+            if (previous?.expiry > Date.now()) continue;
+            await write(key, { room, expiry });
+            if ((await read(key))?.room === room) return json({ code, device, room, expiry }, 201);
+          }
+          return json({ error: errors.regenerate }, 409);
+        };
+        const cleanup = Promise.all([
+          reap(store, 'room/', (value) => Number(value.split('-')[0]) <= now),
+          reap(store, 'attempt/', (value) => Number(value) < bucket),
+          reap(store, 'code/', (value) => Number(value) < period - 1),
+        ]).catch((error) => console.error('Sim2Real cleanup:', error.message));
+        const [response] = await Promise.all([registration(), cleanup]);
+        return response;
       }
       const code = typeof body.code === 'string' ? body.code.toUpperCase() : '';
       if (!/^[A-Z0-9]{4}$/.test(code)) return json({ error: errors.pairingCode }, 400);
-      const active = await roomForCode(code);
-      if (!active || active.expiry <= Date.now() || await read(`room/${active.room}/closed`)) return json({ error: errors.codeInvalid }, 410);
-      const meta = await read(`room/${active.room}/meta`);
+      const active = await roomForCode(code, Math.floor(Date.now() / lifetime));
+      if (!active || active.expiry <= Date.now()) return json({ error: errors.codeInvalid }, 410);
+      const roomPrefix = `room/${active.room}/`;
+      const [meta, closed] = await Promise.all([read(roomPrefix + 'meta'), read(roomPrefix + 'closed')]);
+      if (closed) return json({ error: closed.claim ? errors.codeUsed : errors.codeInvalid }, 410);
       if (!meta || meta.expiry <= Date.now()) return json({ error: errors.pairingExpired }, 410);
       const paths = meta.paths ?? [];
       if (route === 'paths') return json({ paths });
@@ -97,7 +109,7 @@ export async function robotSignal({ request, env, clientId, storeFactory = getSt
       }
       if (typeof body.sdp !== 'string' || !body.sdp.startsWith('v=0')) return json({ error: errors.sdpInvalid }, 400);
       const claim = token(), peer = token();
-      await write(`room/${active.room}/offers/${claim}`, { sdp: body.sdp, peer: await digest(peer), ...(address ? { address } : {}) });
+      await write(roomPrefix + 'offers/' + claim, { sdp: body.sdp, peer: await digest(peer), ...(address ? { address } : {}) });
       return json({ room: active.room, claim, peer, expiry: active.expiry }, 201);
     }
 
@@ -105,36 +117,36 @@ export async function robotSignal({ request, env, clientId, storeFactory = getSt
     const credential = request.headers.get('authorization')?.replace(/^Bearer /, '') || '';
     if (!roomPattern.test(room) || !tokenPattern.test(credential)) return json({ error: errors.sessionInvalid }, 400);
     const prefix = `room/${room}/`;
-    const meta = await read(prefix + 'meta');
+    const [meta, hash] = await Promise.all([read(prefix + 'meta'), digest(credential)]);
     if (!meta || meta.expiry <= Date.now()) return json({ error: errors.pairingExpired }, 410);
-    const hash = await digest(credential);
     if (native && meta.device !== hash) return json({ error: errors.sessionUnauthorized }, 401);
     if (route === 'close') {
-      await write(prefix + 'closed', true);
+      if (!await read(prefix + 'closed')) await write(prefix + 'closed', true);
       return json({ ok: true });
     }
     if (route === 'poll') {
-      if (await read(prefix + 'closed')) return json({ offer: null });
-      const { blobs } = await store.list({ prefix: prefix + 'offers/', limit: 16, paginate: false, consistency: 'strong' });
+      const [closed, { blobs }] = await Promise.all([
+        read(prefix + 'closed'),
+        store.list({ prefix: prefix + 'offers/', limit: 1, paginate: false, consistency: 'strong' }),
+      ]);
       const first = blobs[0];
-      if (!first) return json({ offer: null });
+      if (closed || !first) return json({ offer: null });
       const offer = await read(first.key);
       return json({ offer: offer ? { claim: first.key.split('/').at(-1), sdp: offer.sdp, address: offer.address } : null });
     }
     if (!tokenPattern.test(claim)) return json({ error: errors.pairingRequestInvalid }, 400);
-    const offer = await read(prefix + 'offers/' + claim);
+    const [offer, closed] = await Promise.all([read(prefix + 'offers/' + claim), read(prefix + 'closed')]);
     if (!offer || (!native && offer.peer !== hash)) return json({ error: errors.requestUnauthorized }, 401);
     if (route === 'answer') {
       if (typeof body.sdp !== 'string' || !body.sdp.startsWith('v=0')) return json({ error: errors.sdpInvalid }, 400);
-      if (await read(prefix + 'closed')) return json({ error: errors.codeUsed }, 409);
-      await write(prefix + 'answer', { claim, sdp: body.sdp });
-      await write(prefix + 'closed', true);
+      if (closed) return json({ error: errors.codeUsed }, 409);
+      await write(prefix + 'closed', { claim, sdp: body.sdp });
       return json({ ok: true });
     }
     if (route === 'result') {
-      const answer = await read(prefix + 'answer');
-      if (answer && answer.claim !== claim) return json({ error: errors.codeUsed }, 410);
-      return json({ sdp: answer?.sdp || null });
+      if (closed === true) return json({ error: errors.codeInvalid }, 410);
+      if (closed && closed.claim !== claim) return json({ error: errors.codeUsed }, 410);
+      return json({ sdp: closed?.sdp || null });
     }
     return json({ error: errors.phoneRoute }, 404);
   } catch (error) {

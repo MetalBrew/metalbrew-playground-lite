@@ -1,94 +1,101 @@
-import { msg } from '../language.js';
-import { notebookEnvironment, dualArmEnvironment, semiEnvironment, liftEnvironment, applicationEnvironment, pythonEnvironment } from '../notebook/environment.js';
+import { locale, msg } from '../locales/index.js';
+import { notebookEnvironment, applicationEnvironment } from '../notebook/environment.js';
 
-const scientific = ['numpy', 'scipy', 'matplotlib'];
 const plotting = ['numpy', 'matplotlib'];
-const position = { ...applicationEnvironment('shared_position', plotting), poseIK: false };
-export const scenarios = [
-  { id: 'A01_basic', title: msg.catalog.tabletop, summary: msg.catalog.tabletopHint, galleryCamera: 'worktable' },
-  { id: 'A02_visual_servo', title: msg.catalog.servo, summary: msg.catalog.servoHint, galleryCamera: 'worktable', teleop: false, preview: 'A02_visual_servo', notebook: applicationEnvironment('A02_visual_servo', ['numpy', 'pillow']) },
-  { id: 'A03_parcel', title: msg.parcels.title, summary: msg.catalog.parcelsHint, limitedTorqueServo: true },
-  { id: 'A04_parcel_ramps', title: msg.ramps.title, summary: msg.catalog.rampsHint, galleryCamera: 'wideWorkstation', minViewAspect: 1.45, limitedTorqueServo: true },
-  { id: 'A05_popcorn', title: msg.popcorn.title, summary: msg.catalog.popcornHint, galleryCamera: 'worktableOblique', engines: ['MuJoCo', 'Jolt'] },
-  { id: 'A06_engraving', title: msg.engraving.title, summary: msg.catalog.engravingHint, highlight: 4, galleryCamera: 'worktable', teleop: false, preview: 'A06_engraving', notebook: applicationEnvironment('A06_engraving', plotting) },
-  { id: 'A07_tangram', title: msg.puzzle.title, summary: msg.catalog.puzzleHint, galleryCamera: 'worktable' },
-  { id: 'A08_shipping_label', title: msg.labels.title, summary: msg.catalog.labelsHint, highlight: 3, galleryCamera: 'worktable' },
-  { id: 'A09_plug_insertion', title: msg.plugs.title, summary: msg.catalog.plugsHint, galleryCamera: 'worktable', limitedTorqueServo: true },
-  { id: 'A10_thermos_filling', title: msg.thermos.title, summary: msg.catalog.thermosHint, highlight: 1, galleryCamera: 'worktableSide', limitedTorqueServo: true },
-  { id: 'A11_supermarket', title: msg.market.title, summary: msg.catalog.marketHint, galleryCamera: 'worktable', limitedTorqueServo: true },
-  { id: 'A12_coffee', title: msg.coffee.title, summary: msg.catalog.coffeeHint, galleryCamera: 'worktableOperator', limitedTorqueServo: true },
-  { id: 'A13_printing', title: msg.printer.title, summary: msg.catalog.printerHint, galleryCamera: 'worktableFront', limitedTorqueServo: true },
-].map((entry) => entry.teleop === false ? entry : {
-  ...entry, endEffectors: { gripper: entry.id, hand: `${entry.id}_hand` },
+const workcell = (id, key, detector = false) => ({
+  id, get title() { return msg.catalog[key]; }, get summary() { return msg.catalog[key + 'Hint']; },
+  galleryCamera: 'worktableOblique', preview: id, teleop: false, sim2real: id.startsWith('C'),
+  notebook: { ...applicationEnvironment(id, ['numpy', 'pillow', 'opencv-python']), poseIK: false, workcell: true, detector },
 });
+export const scenarios = [
+  { id: 'A01_basic', get title() { return msg.catalog.tabletop; }, get summary() { return msg.catalog.tabletopHint; }, galleryCamera: 'worktable' },
+  { id: 'A02_visual_servo', get title() { return msg.catalog.servo; }, get summary() { return msg.catalog.servoHint; }, galleryCamera: 'worktable', teleop: false, preview: 'A02_visual_servo', notebook: applicationEnvironment('A02_visual_servo', ['numpy', 'pillow']) },
+  { id: 'A03_parcel', get title() { return msg.parcels.title; }, get summary() { return msg.catalog.parcelsHint; }, limitedTorqueServo: true },
+  { id: 'A04_parcel_ramps', get title() { return msg.ramps.title; }, get summary() { return msg.catalog.rampsHint; }, galleryCamera: 'wideWorkstation', minViewAspect: 1.45, limitedTorqueServo: true },
+  { id: 'A05_popcorn', get title() { return msg.popcorn.title; }, get summary() { return msg.catalog.popcornHint; }, galleryCamera: 'worktableOblique', engines: ['MuJoCo', 'Jolt'] },
+  { id: 'A06_engraving', get title() { return msg.engraving.title; }, get summary() { return msg.catalog.engravingHint; }, highlight: 4, galleryCamera: 'worktable', teleop: false, preview: 'A06_engraving', notebook: applicationEnvironment('A06_engraving', plotting) },
+  { id: 'A07_tangram', get title() { return msg.puzzle.title; }, get summary() { return msg.catalog.puzzleHint; }, galleryCamera: 'worktable' },
+  { id: 'A08_shipping_label', get title() { return msg.labels.title; }, get summary() { return msg.catalog.labelsHint; }, highlight: 3, galleryCamera: 'worktable' },
+  { id: 'A09_plug_insertion', get title() { return msg.plugs.title; }, get summary() { return msg.catalog.plugsHint; }, galleryCamera: 'worktable', limitedTorqueServo: true },
+  { id: 'A10_thermos_filling', get title() { return msg.thermos.title; }, get summary() { return msg.catalog.thermosHint; }, highlight: 1, galleryCamera: 'worktableSide', limitedTorqueServo: true },
+  { id: 'A11_supermarket', get title() { return msg.market.title; }, get summary() { return msg.catalog.marketHint; }, galleryCamera: 'worktable', limitedTorqueServo: true },
+  { id: 'A12_coffee', get title() { return msg.coffee.title; }, get summary() { return msg.catalog.coffeeHint; }, galleryCamera: 'worktableOperator', limitedTorqueServo: true },
+  { id: 'A13_printing', get title() { return msg.printer.title; }, get summary() { return msg.catalog.printerHint; }, galleryCamera: 'worktableFront', limitedTorqueServo: true },
+  workcell('A14_rj45', 'rj45'),
+  { id: 'A15_tape_lift', get title() { return msg.catalog.tapeLift; }, get summary() { return msg.catalog.tapeLiftHint; }, galleryCamera: 'worktableOblique', teleop: false, preview: 'A15_tape_lift', notebook: { ...applicationEnvironment('A15_tape_lift'), poseIK: false } },
+].map((entry) => entry.teleop === false ? entry : Object.assign(entry, {
+  endEffectors: { gripper: entry.id, hand: `${entry.id}/hand` },
+}));
 export const catalog = [
-  { letter: 'A', title: msg.catalog.applications, summary: msg.catalog.applicationsHint, items: scenarios },
-  { letter: 'B', title: msg.catalog.basics, summary: msg.catalog.basicsHint, galleryCamera: 'simulation', items: [
-    { id: 'B01_joint_position_read', title: msg.catalog.read, summary: msg.catalog.readHint, preview: 'shared_dual_arm', notebook: dualArmEnvironment },
-    { id: 'B02_joint_position_control', title: msg.catalog.position, summary: msg.catalog.positionHint, preview: 'shared_dual_arm', notebook: dualArmEnvironment },
-    { id: 'B03_joint_velocity_control', title: msg.catalog.velocity, summary: msg.catalog.velocityHint, preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B04_joint_torque_control', title: msg.catalog.torque, summary: msg.catalog.torqueHint, preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B05_joint_feedback', title: msg.catalog.feedback, summary: msg.catalog.feedbackHint, preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B06_qp_trajectory', title: msg.catalog.trajectory, summary: msg.catalog.trajectoryHint, preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B07_gravity_compensation', title: msg.catalog.gravity, summary: msg.catalog.gravityHint, preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B08_joint_impedance', title: msg.catalog.impedance, summary: msg.catalog.impedanceHint, preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B09_joint_admittance', title: msg.catalog.admittance, summary: msg.catalog.admittanceHint, preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B10_cartesian_impedance', title: msg.catalog.cartesianImpedance, summary: msg.catalog.cartesianImpedanceHint, preview: 'shared_dual_arm', notebook: notebookEnvironment },
-    { id: 'B11_cartesian_admittance', title: msg.catalog.cartesianAdmittance, summary: msg.catalog.cartesianAdmittanceHint, preview: 'shared_dual_arm', notebook: notebookEnvironment },
+  { letter: 'A', get title() { return msg.catalog.applications; }, get summary() { return msg.catalog.applicationsHint; }, items: scenarios },
+  { letter: 'B', get title() { return msg.catalog.basics; }, get summary() { return msg.catalog.basicsHint; }, galleryCamera: 'simulation', items: [
+    { id: 'B01_joint_position_read', get title() { return msg.catalog.read; }, get summary() { return msg.catalog.readHint; }, preview: 'shared/semi-lv1', notebook: notebookEnvironment },
+    { id: 'B02_joint_position_control', get title() { return msg.catalog.position; }, get summary() { return msg.catalog.positionHint; }, preview: 'shared/semi-lv1', notebook: notebookEnvironment },
+    { id: 'B03_joint_velocity_control', get title() { return msg.catalog.velocity; }, get summary() { return msg.catalog.velocityHint; }, preview: 'shared/semi-lv1', notebook: notebookEnvironment },
+    { id: 'B04_joint_torque_control', get title() { return msg.catalog.torque; }, get summary() { return msg.catalog.torqueHint; }, preview: 'shared/semi-lv1', notebook: notebookEnvironment },
+    { id: 'B05_joint_feedback', get title() { return msg.catalog.feedback; }, get summary() { return msg.catalog.feedbackHint; }, preview: 'shared/semi-lv1', notebook: notebookEnvironment },
+    { id: 'B06_qp_trajectory', get title() { return msg.catalog.trajectory; }, get summary() { return msg.catalog.trajectoryHint; }, preview: 'shared/semi-lv1', notebook: notebookEnvironment },
+    { id: 'B07_gravity_compensation', get title() { return msg.catalog.gravity; }, get summary() { return msg.catalog.gravityHint; }, preview: 'shared/semi-lv1', notebook: notebookEnvironment },
+    { id: 'B08_joint_impedance', get title() { return msg.catalog.impedance; }, get summary() { return msg.catalog.impedanceHint; }, preview: 'shared/semi-lv1', notebook: notebookEnvironment },
+    { id: 'B09_joint_admittance', get title() { return msg.catalog.admittance; }, get summary() { return msg.catalog.admittanceHint; }, preview: 'shared/semi-lv1', notebook: notebookEnvironment },
+    { id: 'B10_cartesian_impedance', get title() { return msg.catalog.cartesianImpedance; }, get summary() { return msg.catalog.cartesianImpedanceHint; }, preview: 'shared/semi-lv1', notebook: notebookEnvironment },
+    { id: 'B11_cartesian_admittance', get title() { return msg.catalog.cartesianAdmittance; }, get summary() { return msg.catalog.cartesianAdmittanceHint; }, preview: 'shared/semi-lv1', notebook: notebookEnvironment },
   ] },
-  { letter: 'C', title: 'Sim2Real', summary: msg.catalog.sim2realHint, items: [
-    { id: 'C01_real_read', title: msg.catalog.realRead, summary: msg.catalog.realReadHint, galleryCamera: 'worktable', preview: 'C01_real_read', teleop: false, sim2real: true, notebook: { ...applicationEnvironment('C01_real_read', ['numpy', 'pillow']), poseIK: false } },
-    { id: 'C02_infi_tangram', title: msg.catalog.puzzleLoop, summary: msg.catalog.puzzleLoopHint, galleryCamera: 'worktable', preview: 'C02_infi_tangram', teleop: false, sim2real: true, notebook: { ...applicationEnvironment('C02_infi_tangram', ['numpy', 'pillow', 'opencv-python']), poseIK: false } },
-    { id: 'C03_wuji_hand', title: msg.catalog.hand, summary: msg.catalog.handHint, galleryCamera: 'worktable', preview: 'A01_basic_hand', teleop: false, sim2real: true, notebook: { ...applicationEnvironment('A01_basic_hand'), poseIK: false } },
+  { letter: 'C', title: 'Sim2Real', get summary() { return msg.catalog.sim2realHint; }, items: [
+    { id: 'C01_real_read', get title() { return msg.catalog.realRead; }, get summary() { return msg.catalog.realReadHint; }, galleryCamera: 'worktable', preview: 'C01_real_read', teleop: false, sim2real: true, notebook: { ...applicationEnvironment('C01_real_read', ['numpy', 'pillow']), poseIK: false } },
+    workcell('C02_dual_puzzle', 'dualPuzzle'),
+    { id: 'C03_wuji_hand', get title() { return msg.catalog.hand; }, get summary() { return msg.catalog.handHint; }, galleryCamera: 'worktable', preview: 'A01_basic/hand', teleop: false, sim2real: true, notebook: { ...applicationEnvironment('A01_basic/hand'), poseIK: false } },
+    workcell('C04_dual_coffee', 'dualCoffee'),
+    workcell('C05_relay_sort', 'relaySort', true),
+    workcell('C06_return_sort', 'returnSort', true),
   ] },
-  { letter: 'D', title: msg.catalog.creative, summary: msg.catalog.creativeHint, items: [
-    { id: 'D01_motion_generation', title: msg.catalog.studio, summary: msg.catalog.studioHint, highlight: 5, galleryCamera: 'articulated', teleop: false, sim2real: true, preview: 'D01_motion_generation', studio: { ...applicationEnvironment('D01_motion_generation', ['numpy']), poseIK: false } },
-    { id: 'D02_roboapi', title: 'RoboAPI', summary: msg.catalog.roboapiHint, galleryCamera: 'worktable', teleop: false, automation: true, limitedTorqueServo: true },
-    { id: 'D03_video_imitation', title: msg.catalog.video, summary: msg.catalog.videoHint, highlight: 2, teleop: false, sim2real: true, preview: 'D01_motion_generation', videoImitation: true, poseModels: [
+  { letter: 'D', get title() { return msg.catalog.creative; }, get summary() { return msg.catalog.creativeHint; }, items: [
+    { id: 'D01_motion_generation', get title() { return msg.catalog.studio; }, get summary() { return msg.catalog.studioHint; }, highlight: 5, galleryCamera: 'articulated', minViewAspect: 1.03, mobileMinViewAspect: 1.28, teleop: false, sim2real: true, preview: 'D01_motion_generation',
+      studio: { ...applicationEnvironment('D01_motion_generation', ['numpy']), poseIK: false },
+      loadStudio: () => import('./D01_motion_generation/studio/index.js'),
+    },
+    { id: 'D02_roboapi', title: 'RoboAPI', get summary() { return msg.catalog.roboapiHint; }, galleryCamera: 'worktable', teleop: false, automation: true, limitedTorqueServo: true },
+    { id: 'D03_video_imitation', get title() { return msg.catalog.video; }, get summary() { return msg.catalog.videoHint; }, highlight: 2, teleop: false, sim2real: true, preview: 'D01_motion_generation', videoImitation: true, poseModels: [
       ['YOLOX-Nano', msg.catalog.detection],
       ['RTMPose-t', msg.catalog.pose2d],
       ['MotionAGFormer-S', msg.catalog.pose3d],
       ['micro-handpose', msg.catalog.landmarks],
     ] },
-    { id: 'D04_high_five', title: msg.catalog.highFive, summary: msg.catalog.highFiveHint, minViewAspect: 1.2, mobileMinViewAspect: 1.2, teleop: false, preview: 'D04_high_five', simulationDemo: true,
-      runtime: { label: msg.catalog.jointImpedance, physics: true },
+  ] },
+  { letter: 'E', get title() { return msg.catalog.sensors; }, get summary() { return msg.catalog.sensorsHint; }, items: [
+    { id: 'E01_rgbd_sensor', get title() { return msg.catalog.rgbd; }, get summary() { return msg.catalog.rgbdHint; }, galleryCamera: 'simulation', preview: 'shared/semi-lv1', notebook: { ...notebookEnvironment, packages: ['numpy', 'pillow'] } },
+    { id: 'E02_palm_sensor', get title() { return msg.catalog.highFive; }, get summary() { return msg.catalog.highFiveHint; }, minViewAspect: 1.2, mobileMinViewAspect: 1.2, teleop: false, preview: 'E02_palm_sensor', simulationDemo: true,
+      runtime: { get label() { return msg.highFive.impedanceControl; }, physics: true },
       features: [
-        { kind: 'simulation', label: msg.features.simulation, description: msg.catalog.simulation, supported: true },
-        { kind: 'torque', label: msg.catalog.impedanceControl, description: msg.catalog.contactHint, supported: true },
+        { kind: 'simulation', get label() { return msg.features.simulation; }, get description() { return msg.features.physicsHint; }, supported: true },
+        { kind: 'torque', get label() { return msg.highFive.impedanceControl; }, get description() { return msg.highFive.impedanceHint; }, supported: true },
       ],
     },
-  ] },
-  { letter: 'E', title: msg.catalog.performance, summary: msg.catalog.performanceHint, items: [
-    { id: 'E01_vibration', title: msg.catalog.vibration, summary: msg.catalog.vibrationHint, preview: 'shared_dual_arm', notebook: { ...dualArmEnvironment, packages: plotting } },
-    { id: 'E02_ik_analysis', title: msg.catalog.ik, summary: msg.catalog.ikHint, preview: 'shared_position', notebook: { ...semiEnvironment, packages: scientific } },
-    { id: 'E03_workspace', title: msg.catalog.workspace, summary: msg.catalog.workspaceHint, preview: 'shared_position', notebook: { ...position, packages: scientific } },
-    { id: 'E04_joint_range', title: msg.catalog.range, summary: msg.catalog.rangeHint, preview: 'shared_lift', notebook: { ...liftEnvironment, packages: plotting } },
-    { id: 'E05_ruler', title: msg.catalog.accuracy, summary: msg.catalog.accuracyHint, galleryCamera: 'worktable', preview: 'E05_ruler', notebook: applicationEnvironment('E05_ruler') },
-  ] },
-  { letter: 'F', title: msg.catalog.identification, summary: msg.catalog.identificationHint, items: [
-    { id: 'F01_friction', title: msg.catalog.friction, summary: msg.catalog.frictionHint, notebook: pythonEnvironment },
-    ...[['F02_arm_com', msg.catalog.arms, msg.catalog.armsHint], ['F03_waist_com', msg.catalog.waist, msg.catalog.waistHint]].map(([id, title, summary]) => ({ id, title, summary, preview: 'shared_position', notebook: position })),
+    workcell('E03_capstan', 'capstan'),
   ] },
 ];
 const pages = import.meta.glob('./*/index.js');
-const entries = catalog.flatMap(({ items }) => items);
+const documents = import.meta.glob(['./*/*/notebook.ipynb', './*/*/intro.md'], { query: '?raw', import: 'default' });
+const python = import.meta.glob('./*/*.py', { query: '?raw', import: 'default' });
+const entries = catalog.flatMap(({ items }) => items.map((entry, index) => {
+  entry.number = String(index + 1).padStart(2, '0');
+  return entry;
+}));
 export const highlightedScenes = entries.filter(({ highlight }) => highlight).sort((a, b) => a.highlight - b.highlight);
-export const sceneNumber = (entry) => entry.id.slice(1, 3);
 export const galleryModel = (entry) => entry.preview || entry.endEffectors?.gripper || entry.id;
-const previousSceneIds = new Map([
-  ['C01_infi_tangram', 'C02_infi_tangram'],
-  ['A13_parcel_ramps', 'A04_parcel_ramps'],
-  ['A04_popcorn', 'A05_popcorn'],
-  ['A05_engraving', 'A06_engraving'],
-  ['A06_tangram', 'A07_tangram'],
-  ['A07_shipping_label', 'A08_shipping_label'],
-  ['A08_plug_insertion', 'A09_plug_insertion'],
-  ['A09_thermos_filling', 'A10_thermos_filling'],
-  ['A10_supermarket', 'A11_supermarket'],
-  ['A11_coffee', 'A12_coffee'],
-  ['A12_printing', 'A13_printing'],
-]);
-export const sceneAlias = (name) => previousSceneIds.get(name) ?? name;
-export const sceneEntry = (name) => entries.find((item) => item.id === sceneAlias(name));
+export const sceneEntry = (name) => entries.find((item) => item.id === name);
 export const sceneCategory = (name) => catalog.findIndex((group) => group.items.some((item) => item.id === name));
-export const loadScene = (name) => pages[`./${name}/index.js`]();
+export async function loadScene(name) {
+  if (!sceneEntry(name).notebook) return pages[`./${name}/index.js`]();
+  const root = `./${name}/`;
+  const modules = Object.entries(python).filter(([path]) => path.startsWith(root));
+  const [intro, source, ...files] = await Promise.all([
+    documents[`${root}${locale}/intro.md`](),
+    documents[`${root}${locale}/notebook.ipynb`](),
+    ...modules.map(([, load]) => load()),
+  ]);
+  const pythonModules = Object.fromEntries(modules.map(([path], i) => [
+    `metalbrew_playground.scenes.${name}.${path.slice(root.length, -3)}`, files[i],
+  ]));
+  return { intro, notebook: JSON.parse(source), pythonModules };
+}

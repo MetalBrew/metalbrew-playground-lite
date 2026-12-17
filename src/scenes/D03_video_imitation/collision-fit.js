@@ -1,4 +1,4 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
 const clearance = .0015;
 const nearDistance = .006;
 
@@ -6,20 +6,12 @@ export function createCollisionFit(mj, model, data, meta, qp, constraints) {
   const { controlled_q: addresses, driven_v: dofs, robot } = meta;
   const size = addresses.length, bodies = model.geom_bodyid;
   const { subdivisions = 8 } = constraints;
-  const handGroup = new Int8Array(model.ngeom);
-  for (let i = 0; i < model.ngeom; i++) {
-    const name = mj.mj_id2name(model, mj.mjtObj.mjOBJ_BODY.value, bodies[i]);
-    if (name?.startsWith('left/')) handGroup[i] = 1;
-    if (name?.startsWith('right/')) handGroup[i] = 2;
-  }
-  for (const [key, value] of Object.entries(meta.collision_masks)) model[key].set(value.flat());
-  const { geom_contype: types, geom_conaffinity: affinity } = model;
-  for (let i = 0; i < handGroup.length; i++) if (handGroup[i]) affinity[i] |= types[i];
+  for (const [key, value] of Object.entries(meta.collision_masks)) model[key].set(value);
   model.geom_margin.fill(nearDistance);
   const flags = model.opt;
   flags.disableflags &= ~mj.mjtDisableBit.mjDSBL_CONTACT.value;
   flags.disableflags |= mj.mjtDisableBit.mjDSBL_MULTICCD.value;
-  flags.enableflags |= mj.mjtEnableBit.mjENBL_SPECULATIVE.value;
+  flags.enableflags &= ~mj.mjtEnableBit.mjENBL_SPECULATIVE.value;
   flags.delete();
   const initial = data.qpos.slice();
   mj.mj_setConst(model, data);
@@ -35,7 +27,10 @@ export function createCollisionFit(mj, model, data, meta, qp, constraints) {
   });
   for (let i = 0; i < size; i++) hessian[i * size + i] = weights[i];
   const read = () => addresses.map((address) => data.qpos[address]);
-  function set(values) { addresses.forEach((address, i) => { data.qpos[address] = values[i]; }); }
+  function set(values) {
+    const qpos = data.qpos;
+    for (let i = 0; i < size; i++) qpos[addresses[i]] = values[i];
+  }
   const valueAt = (row, values) => row.reduce((sum, value, i) => sum + value * values[i], 0);
   const within = (value, min, max) => value >= min - 1e-6 && value <= max + 1e-6;
   const feasible = (values) => values.every((value, i) => within(value, constraints.lower[i], constraints.upper[i])) &&
@@ -44,6 +39,7 @@ export function createCollisionFit(mj, model, data, meta, qp, constraints) {
   function contacts(threshold, visit) {
     mj.mj_kinematics(model, data);
     mj.mj_collision(model, data);
+    if (!data.ncon) return true;
     const all = data.contact;
     try {
       for (let i = 0; i < data.ncon; i++) {
@@ -62,12 +58,13 @@ export function createCollisionFit(mj, model, data, meta, qp, constraints) {
   function follow(from, to) {
     if (!feasible(to)) return false;
     const steps = from.every((value, i) => Math.abs(value - to[i]) < 1e-6) ? 1 : subdivisions;
-    if (steps === 1) { set(to); return clear(); }
-    for (let step = 1; step <= steps; step++) {
-      set(step === steps ? to : from.map((value, i) => value + (to[i] - value) * step / steps));
+    for (let step = 1; step < steps; step++) {
+      const qpos = data.qpos, ratio = step / steps;
+      for (let i = 0; i < size; i++) qpos[addresses[i]] = from[i] + (to[i] - from[i]) * ratio;
       if (!clear()) return false;
     }
-    return true;
+    set(to);
+    return clear();
   }
 
   function project(at, target, previous) {

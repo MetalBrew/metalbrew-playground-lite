@@ -1,4 +1,3 @@
-import asyncio
 from io import BytesIO
 from time import perf_counter
 
@@ -28,7 +27,7 @@ def decode_jpeg(data: bytes):
 
 
 class Cameras:
-    def __init__(self, *names, address=None, timeout=3.0):
+    def __init__(self, *names, address=None):
         if address is not None:
             raise ValueError("Lite cameras use the active Notebook environment")
         self._backend = BrowserBackend()
@@ -53,84 +52,36 @@ class Cameras:
             for name, cameras in self._cameras.items()
         ):
             raise ValueError("Requested camera is unavailable in this environment")
-        self._timeout = timeout
         self._frames = {}
         self._sequence = dict.fromkeys(self.names, 0)
         self._closed = False
-        self._task = None
-        self._changed = asyncio.Event()
 
     async def __aenter__(self):
-        if self._closed or self._task is not None:
+        if self._closed:
             raise RuntimeError("Camera session must be opened once")
-        self._task = asyncio.create_task(self._record())
-        self._task.add_done_callback(self._finished)
-        try:
-            if self._timeout != 0:
-                async with asyncio.timeout(self._timeout):
-                    while len(self._frames) < len(self.names):
-                        await self._wait()
-        except BaseException:
-            self.close()
-            raise
         return self
 
     async def __aexit__(self, *_):
-        task = self._task
         self.close()
-        if task is not None:
-            await asyncio.gather(task, return_exceptions=True)
-
-    async def _record(self):
-        while not self._closed:
-            for name, cameras in self._cameras.items():
-                if self._backend.environment == "real":
-                    sequence, packet = await self._backend.camera_frame(
-                        name, self._sequence[name]
-                    )
-                    self._sequence[name] = sequence
-                else:
-                    packet = await self._backend.camera_jpeg(cameras)
-                    self._sequence[name] += 1
-                self._frames[name] = packet, perf_counter()
-                self._notify()
-            await asyncio.sleep(1 / 30)
-
-    def _finished(self, _):
-        self._notify()
-
-    def _notify(self):
-        changed = self._changed
-        self._changed = asyncio.Event()
-        changed.set()
-
-    async def _wait(self):
-        if self._task is None:
-            raise RuntimeError("Open the cameras with async with")
-        if not self._task.done() and not self._closed:
-            await self._changed.wait()
-        if self._task.done() and not self._closed:
-            self._task.result()
 
     def snapshot(self):
         self._backend.check()
         return self._frames.copy()
 
-    async def next_frame(self, name, after_sequence=None, timeout=None):
+    async def next_frame(self, name):
         if name not in self.names:
             raise KeyError(name)
-        try:
-            async with asyncio.timeout(timeout):
-                while not self._closed:
-                    if name in self._frames and self._sequence[name] != after_sequence:
-                        return self._sequence[name], self._frames[name][0]
-                    await self._wait()
-        except TimeoutError:
-            pass
-        return None
+        if self._closed:
+            raise RuntimeError("Camera session is closed")
+        if self._backend.environment == "real":
+            sequence, packet = await self._backend.camera_frame(name)
+            self._sequence[name] = sequence
+        else:
+            packet = await self._backend.camera_jpeg(self._cameras[name])
+            self._sequence[name] += 1
+            sequence = self._sequence[name]
+        self._frames[name] = packet, perf_counter()
+        return sequence, packet
 
     def close(self):
         self._closed = True
-        if self._task is not None:
-            self._task.cancel()
-        self._notify()

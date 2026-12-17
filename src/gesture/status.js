@@ -1,6 +1,6 @@
-import { msg } from '../language.js';
+import { msg } from '../locales/index.js';
 import Caution from '@icon-park/svg/es/icons/Caution';
-import { icon } from '../runtime.js';
+import { icon } from '../ui/lite-icons.js';
 import { gestureGlyph } from './graphics.js';
 
 export const cameraFeedback = `<div class="gesture-status">

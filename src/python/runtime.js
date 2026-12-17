@@ -1,5 +1,5 @@
-import { manifest } from '../runtime.js';
-import { locale } from '../language.js';
+import { manifest } from '../scenes/resources.js';
+import { locale } from '../locales/index.js';
 import { notebookResources } from '../notebook/environment.js';
 
 export async function loadPython(environment, downloads, progress) {

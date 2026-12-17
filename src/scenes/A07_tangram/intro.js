@@ -1,4 +1,4 @@
-import { msg } from '../../language.js';
+import { msg } from '../../locales/index.js';
 export const demoIntro = msg.puzzle.demo;
 
 export default `<h1>${msg.puzzle.title}</h1>

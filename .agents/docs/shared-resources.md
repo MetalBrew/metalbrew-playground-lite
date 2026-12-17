@@ -1,0 +1,45 @@
+# 公共实现和资源索引
+
+[返回 AGENTS.md](../../AGENTS.md)
+
+写新模块前从表中进入实际调用方。优先调整配置、复用公共渲染或在原模块补齐通用能力。只被单一例程使用的状态、UI 和资产继续放在该例程。
+
+## UI 和动画
+
+| 需要 | 入口与用法 |
+| --- | --- |
+| 基础样式、主题、图标 | [lite-ui.css](../../src/ui/lite-ui.css)、[theme.css](../../src/ui/theme.css)、[theme.js](../../src/ui/theme.js)、[lite-icons.js](../../src/ui/lite-icons.js) 管常见布局、控件和颜色。场景样式继承变量，只定义自身差异。 |
+| 面包屑、简介、按钮和重置 | [scene-controls.js](../../src/ui/scene-controls.js) 的 `sceneBreadcrumb`、`sceneIntroduction`、`button`、`resetSceneButton`。能力统一用 [features.js](../../src/scenes/features.js) 的 `sceneFeatures`、`featureTags`、`featureIcon`。 |
+| 侧栏、切换和窄屏 | [workspace.js](../../src/ui/workspace.js)、[sidebar.js](../../src/ui/sidebar.js)、[mobile-layout.js](../../src/ui/mobile-layout.js) 管工作台两侧栏、响应式区域和进入退出。规则和设备边界见 [手机与窄屏 UI](mobile-ui.md)。创作区域共用 [authoring/panels.js](../../src/authoring/panels.js) 和 [authoring/sidebar.js](../../src/authoring/sidebar.js)。 |
+| 列表与选择 | [list.js](../../src/ui/list.js) 的 `observeScrollEdges` 让渐变只覆盖被裁切边缘，`updateKeyedList` 按稳定键复用行。目录项、动作、工具和配置用同类数据生成。 [choice-state.js](../../src/ui/choice-state.js) 提供统一选择状态。 |
+| 对话框、弹层、开关 | [dialog.js](../../src/ui/dialog.js)、[overlays.js](../../src/ui/overlays.js)、[toggle-field.js](../../src/ui/toggle-field.js)。沿用组件的焦点、键盘、可访问名称和状态语义。 |
+| 动画时序 | [lite-motion.js](../../src/ui/lite-motion.js) 提供时长、缓动和减少动态效果等配置。[workspace.js](../../src/ui/workspace.js) 管工作台布局。 |
+| 展开、收起与背景渐变模糊 | Notebook 大图和环境详情共用 [focus-motion.js](../../src/ui/focus-motion.js) 的矩形弹簧过渡及 [focus-backdrop.js](../../src/ui/focus-backdrop.js) 的分层背景。各自定义展开、收回位置及交互。 |
+| 加载、进度和占位 | [loading-screen.js](../../src/ui/loading-screen.js)、[loading-progress.js](../../src/ui/loading-progress.js)、[loading-step.js](../../src/ui/loading-step.js) 管加载界面、百分比滚动与步骤。资源状态来自 [Downloads](../../src/scenes/resources.js) 与实际初始化状态。 |
+| 播放和姿态过渡 | [playback-controls.js](../../src/ui/playback-controls.js) 为播放、倍速和进度条，[demos/](../../src/demos/) 为录制播放，[pose-transition.js](../../src/simulation/pose-transition.js) 为动作进入、跳转和归位过渡。 |
+| 创作工作面板和设置 | [authoring/](../../src/authoring/) 共用 API 配置、模型字段、面板与样式。[python/editor.js](../../src/python/editor.js) 共用 Python 编辑器。私有 Harness、媒体流程和任务协议位于各自的 [例程目录](../../src/scenes/)。 |
+| 例程状态与控件 | [scenes/shared/](../../src/scenes/shared/) 放共享状态渲染、条码和液体等。[A07](../../src/scenes/A07_tangram/physics.js) 与 C02 共用[离线模型](../../resources/scenes/shared/tangram/)。[四个双臂例程](sim2real-workcells.md)共用[规划和视觉计算](../../src/python/metalbrew_playground/manipulation/)、[工作站控制](../../src/python/metalbrew_playground/manipulation/workcell.py)、[运动学与检测](../../src/scenes/shared/workcell.js)和[模型构建](../../resources/scenes/shared/automation.py)。[teleop/controls.js](../../src/teleop/controls.js) 提供遥操的标准输入控件，手指共用 [hand-skills.js](../../src/teleop/hand-skills.js)。 |
+
+场景逻辑可在画面准备期间并行下载和初始化。进入工作台就显示左侧目录，场景就绪即开放交互，右侧栏缓动进入。百分比由真实下载与组件初始化驱动，个位和十位独立逐位滚动，进度跳跃时可以略过整圈。数字停在 100% 后与步骤列表一起退场，再淡出占位图和遮罩，让 3D 画面出现。动画只控制视觉呈现。快速切换取消旧动画，减少动态效果时直接应用终态。滚动遮罩只改变列表边缘，卡片背景与毛玻璃保持在共享样式中。
+
+## 仿真和运行环境
+
+| 需要 | 入口 |
+| --- | --- |
+| 场景身份、预览、包与加载清单 | [scenes/index.js](../../src/scenes/index.js)、[scenes/resources.js](../../src/scenes/resources.js)、[vite.config.js](../../vite.config.js) 中的 `virtual:scene-resources`。按真实资源身份比较和复用，按目录注册场景专属额外资源。 |
+| 工作台环境详情 | [workspace-information.js](../../src/ui/workspace-information.js) 用统一的面板呈现场景运行配置、仿真状态、Notebook 或 Studio 依赖，以及构建详情。公开构建信息由 [Vite 配置](../../vite.config.js) 注入。 |
+| 渲染、相机、姿态与材质 | [rendering/stage.js](../../src/rendering/stage.js) 和 [rendering/](../../src/rendering/)。遥操和夹爪 Notebook 共用[相机面板](../../src/teleop/wrist-camera-panels.js)及[仿真相机渲染](../../src/rendering/wrist-camera-view.js)。Notebook 的[真机预览](../../src/sim2real/camera-preview.js)使用现有设备连接。 |
+| MuJoCo、位置物理、DAQP 和姿态推理 | [engine.js](../../src/simulation/engine.js)、[physics.js](../../src/simulation/physics.js)、[worker.js](../../src/simulation/worker.js)、[qp.js](../../src/simulation/qp.js)、[robot-inference.js](../../src/simulation/robot-inference.js)、[supersonic-lite.js](../../src/simulation/supersonic-lite.js)。 |
+| Notebook、Pyodide 和 SDK | [notebook/environment.js](../../src/notebook/environment.js)、[notebook/runtime.js](../../src/notebook/runtime.js)、[python/runtime.js](../../src/python/runtime.js)、[python/session.js](../../src/python/session.js)。教学和模块归属见 [Notebook 与 SDK 开发指南](notebook-sdk.md)。 |
+| 真机连接、面板和动作会话 | [sim2real/](../../src/sim2real/)。传输语义和设备分工见 [设备与录制开发](devices.md)。 |
+
+## 模型、预览和录制
+
+| 需要 | 现有资源 |
+| --- | --- |
+| 机器人视觉网格、各物理后端与 SDK 环境 | [public/models/](../../public/models/)、[public/physics/](../../public/physics/)、[public/notebook/](../../public/notebook/)、[public/python/](../../public/python/)。共享场景环境见 [public/scenes/shared/](../../public/scenes/shared/)，包括 `position`、`semi-lv1`。 |
+| 原生模型导出、打包和压缩 | [resources/native.py](../../resources/native.py)、[export.py](../../resources/models/export.py)、[pack.py](../../resources/models/pack.py)、[compress-models.mjs](../../resources/models/compress-models.mjs)。需要更新 Locus 时显式使用 `--weights`，按 [实际脚本](../../resources/models/supersonic_lite.py) 生成 SuperSonicLite。 |
+| 场景封面和加载预览 | [capture.mjs](../../resources/previews/capture.mjs)、[convert.py](../../resources/previews/convert.py)、[preview.js](../../resources/previews/preview.js)。构图和交付规则见 [新例程工作流](new-scene.md#缩略图和加载占位)。 |
+| XR 录制和产品内播放 | [resources/recorder/](../../resources/recorder/) 采集和整合，[src/demos/](../../src/demos/) 运行产品内播放。录制需与模型版本、物体顺序和形变布局匹配。见 [设备与录制开发](devices.md#xr-录制)。 |
+
+模型的 meshopt 处理做无损编码，保留顶点和索引对应。Vite 由 [compression.mjs](../../resources/models/compression.mjs) 生成带内容哈希的 gzip 传输资源。清单保留逻辑键、版本 URL 和传输体积，公共下载器负责解压和缓存。录制绑定对应的模型版本。更多发布规则见 [部署与访问控制](deployment.md)。

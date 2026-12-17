@@ -1,8 +1,8 @@
 import { app } from '../../src/main.js';
 import observer from 'virtual:playground-observer';
-import { manifest, modelResources } from '../../src/runtime.js';
+import { manifest, modelResources } from '../../src/scenes/resources.js';
 import { scenarios } from '../../src/scenes/index.js';
-import { canRecordScene } from '../../src/trajectory.js';
+import { canRecordScene, sceneRecording } from '../../src/demos/trajectory.js';
 import './recorder.css';
 
 document.body.classList.add('is-recorder');
@@ -29,23 +29,15 @@ start.onclick = () => {
   if (!app.ready || !canRecordScene(app.scene) || !app.xr.connected || !tracking || performance.now() - tracking.time > 500) return;
   const key = modelResources(app.modelName)[0];
   capture = { version: 1, scene: app.scene, model: app.modelName, modelVersion: assetVersion(key), coordinates: 'teleop-z-up-wxyz', frames: [], bytes: 0, start: null };
-  if (capture.scene === 'A08_shipping_label') {
-    const root = `scenes/${capture.model}`;
-    const mode = app.xr.mapping;
-    capture.sceneParameters = {
-      metadata: structuredClone(app.metadata),
-      metadataVersion: assetVersion(`${root}/physics.json`),
-      physicsVersion: assetVersion(`${root}/physics.mjb`),
-      teleop: { mode, scale: mode === 'relative' ? 1 : app.xr.scale },
-    };
-  }
+  const parameters = sceneRecording(capture.scene).captureParameters?.(app, capture.model, assetVersion);
+  if (parameters) capture.sceneParameters = parameters;
   download.hidden = true; exportError = false; lock(true); start.disabled = true; message('录制中…');
 };
 async function finish(reason = '') {
   const data = capture; capture = null;
   if (!data) return;
   exporting = true; stop.disabled = true;
-  const worker = new Worker(new URL('../../src/trajectory.js', import.meta.url), { type: 'module' });
+  const worker = new Worker(new URL('../../src/demos/trajectory.js', import.meta.url), { type: 'module' });
   try {
     if (data.frames.length < 2) throw new Error('录制时间太短，请重新录制。');
     delete data.bytes; delete data.start;
