@@ -116,8 +116,12 @@
 .cr-chat .studio-attachments button { background:var(--surface-low); border-radius:10px; gap:6px; padding:5px 8px }
 .cr-chat .studio-attachments img { width:36px; height:36px; object-fit:cover; border-radius:6px }
 .cr-chat .studio-attachments button>span { max-width:130px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
-.agent-stream { flex: 1; --edge-top: 42px; --edge-bottom: 33px; --edge-space: 33px; --edge-overlap: 42px; margin: -18px 0 -16px }
-.agent-stream .studio-messages { --studio-message-start: 0px; padding-block: 0; scrollbar-width: none }
+.agent-stream {
+  flex: 1; --edge-overlap: var(--chat-header); --edge-space: 33px;
+  margin: calc(-1 * var(--edge-overlap)) 0 -16px;
+}
+.agent-stream .studio-messages { scrollbar-width: none }
+.agent-stream .studio-message:first-child { margin-block-start: 12px }
 .cr-chat .cr-welcome { width: min(80%, 400px); margin: auto; padding-block: 18px }
 .cr-welcome > small { display: block; font-weight: 500; letter-spacing: .04em }
 .agent-greeting { display: flex; align-items: center; gap: 10px; margin: 7px 0 22px }

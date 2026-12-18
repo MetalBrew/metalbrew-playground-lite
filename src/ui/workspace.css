@@ -1,5 +1,6 @@
 @import './theme.css';
 @import './lite-ui.css';
+@import './list.css';
 @import './workspace-information.css';
 @import './scene-introduction.css';
 :root{font-family:system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--page-bg);font-synthesis:none;font-weight:var(--weight-body);--glass-filter:blur(28px) saturate(1.2);--panel-radius:19px;--panel-gap:18px;--panel-padding-y:22px;--panel-padding-x:19px;--sidebar-bottom:25px;--workspace-top:82px;--right-sidebar-top:25px;--right-sidebar-inset:26px;--left-sidebar-inset:26px;--catalog-width:clamp(225px,24vw,301px);--left-sidebar-width:var(--catalog-width);--right-sidebar-fluid:calc(36vw - 37px)}
@@ -26,7 +27,7 @@ button.selected{background:var(--selected);color:var(--selected-ink)}
 :is(.is-loading,.is-finishing-load) #scene-view::after{opacity:.6}
 .is-switching #scene-view::after{opacity:1}
 body.performance-mode{--glass-filter:none;--glass:color-mix(in srgb,var(--surface-solid) 94%,transparent)}
-.performance-mode :is(.focus-backdrop-blur,.edge-viewport>.edge-top,.edge-viewport>.edge-bottom){display:none}
+.performance-mode .focus-backdrop-blur{display:none}
 .glass{background:var(--glass);-webkit-backdrop-filter:var(--glass-filter);backdrop-filter:var(--glass-filter);border:0;box-shadow:var(--panel-shadow)}
 .panel{border-radius:var(--panel-radius);animation:panel-enter .4s var(--ease) backwards}
 /* Fade the widest blur first as the scene comes into focus below the header. */
@@ -96,68 +97,9 @@ body {
 }
 .catalog{width:var(--catalog-width);--catalog-x:15px;--catalog-top:14px;--catalog-gap:20px;--catalog-title:var(--text-section);--catalog-header:calc(var(--catalog-top) + var(--catalog-title)*1.25 + var(--catalog-gap));position:relative;padding:0;display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;overscroll-behavior:contain}
 .left-panels h2{flex-shrink:0;font-size:var(--text-section);margin:0 4px 20px;font-weight:var(--weight-display)}
-/* Mask just the list and its two narrow blur strips. The panel glass and heading stay intact. */
-.edge-viewport{
-  --edge-top:calc(var(--edge-overlap,0px) + var(--edge-reach,0px));--edge-bottom:var(--edge-tail,0px);
-  --fade-end:min(50%,var(--edge-top));--fade-bottom:min(50%,var(--edge-bottom));
-  position:relative;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);min-height:0;
-  mask-image:linear-gradient(
-    transparent 0%,rgb(0 0 0/.02) calc(var(--fade-end)*.24),
-    #0001 calc(var(--fade-end)*.4),#0003 calc(var(--fade-end)*.51),
-    #0007 calc(var(--fade-end)*.64),#000b calc(var(--fade-end)*.76),
-    #000e calc(var(--fade-end)*.88),#000 var(--fade-end),
-    #000 calc(100% - var(--fade-bottom)),
-    #000e calc(100% - var(--fade-bottom)*.75),#0008 calc(100% - var(--fade-bottom)*.44),
-    #0002 calc(100% - var(--fade-bottom)*.19),transparent 100%
-  )
-}
-.edge-viewport:has(> * :focus-visible){--edge-bottom:0px}
-.edge-viewport>:is(.edge-top,.edge-bottom){position:absolute;inset-inline:-32px;max-height:50%;pointer-events:none}
-.edge-top{top:0;height:var(--edge-top);--edge-direction:to top;--soft-radius:4px;--strong-radius:16px;--soft-end:39%;--strong-start:12%;--strong-end:63%}
-.edge-bottom{bottom:0;height:var(--edge-bottom);--edge-direction:to bottom}
-.edge-viewport>:is(.edge-top,.edge-bottom)::before,
-.edge-viewport>:is(.edge-top,.edge-bottom)::after{
-  content:"";position:absolute;inset:0;--radius:var(--soft-radius,2px);
-  -webkit-backdrop-filter:blur(var(--radius));backdrop-filter:blur(var(--radius));
-  mask-image:linear-gradient(var(--edge-direction),transparent,#000 var(--soft-end,68%))
-}
-.edge-viewport>:is(.edge-top,.edge-bottom)::after{
-  --radius:var(--strong-radius,9px);mask-image:linear-gradient(var(--edge-direction),transparent var(--strong-start,24%),#000 var(--strong-end,94%))
-}
-/* Keep the hit areas inside the scroller so wheel and touch gestures still scroll it. */
-.edge-viewport>:first-child::before,.edge-viewport>:first-child::after{
-  content:"";display:block;position:sticky;z-index:1;flex:none;cursor:default
-}
-.edge-viewport>:first-child::before{
-  top:0;height:var(--edge-top);margin-bottom:calc(var(--edge-overlap,0px) - var(--edge-top) - var(--edge-gap,0px))
-}
-.edge-viewport>:first-child::after{
-  bottom:0;height:var(--edge-bottom);margin-top:calc(var(--edge-space,0px) - var(--edge-gap,0px) - var(--edge-bottom))
-}
-/* Blur the glyphs themselves. Backdrop blur alone leaves sharp strokes under translucent cards.
-   Use the row midpoint and ignore scroll-padding, which reserves room for the floating controls. */
-@keyframes edge-soften{
-  from{filter:blur(0)}
-  18%{filter:blur(.36px)}
-  50%{filter:blur(2.5px)}
-  to{filter:blur(8px)}
-}
-@supports (animation-timeline:view()) and (animation-range:entry-crossing 50%){
-  :where(body:not(.performance-mode)) .edge-viewport :where(.catalog-scroll .catalog-item,.catalog-group summary,.studio-actions>*,.studio-history-row,
-    .configuration-items>*,.workspace-info-section>h3,.simulation-metrics){
-    animation-name:edge-soften,edge-soften;
-    animation-timing-function:linear;
-    animation-direction:reverse,normal;
-    animation-fill-mode:backwards,forwards;
-    animation-timeline:view(block 0px);
-    animation-range:entry-crossing 50% entry-crossing calc(50% + var(--edge-bottom)),
-      exit-crossing calc(50% - var(--edge-top)) exit-crossing 50%
-  }
-}
 .catalog-viewport{flex:1;--edge-overlap:var(--catalog-header);--edge-space:var(--catalog-x)}
 .catalog-viewport .edge-bottom{display:none}
-:where(body:not(.performance-mode)) .catalog-viewport :is(.catalog-item,.catalog-group summary){animation-name:none,edge-soften}
-.catalog-scroll{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;padding:0 var(--catalog-x);scroll-padding-top:var(--catalog-header)}
+.catalog-scroll{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;padding:0 var(--catalog-x)}
 .catalog-scroll::-webkit-scrollbar{display:none}
 .left-panels .catalog>h2{position:absolute;z-index:2;inset:0 0 auto;margin:0;padding:var(--catalog-top) calc(var(--catalog-x) + 4px) var(--catalog-gap);font-size:var(--catalog-title);line-height:1.25;pointer-events:none;isolation:isolate}
 

@@ -1,4 +1,4 @@
-import { edgeViewport } from '../ui/list.js';
+import { edgeViewport, observeScrollEdges } from '../ui/list.js';
 import { welcome, leaveWelcome } from './welcome.js';
 import { createImagePreview } from '../notebook/image-preview.js';
 import { timeline, showFiles } from './timeline.js';
@@ -136,6 +136,7 @@ export function createChat() {
   node.append(header);
   node.insertAdjacentHTML('beforeend', edgeViewport('agent-stream', ''));
   node.lastElementChild.prepend(messages);
+  observeScrollEdges(messages);
   node.append(form);
   function controls() {
     menus.refresh();

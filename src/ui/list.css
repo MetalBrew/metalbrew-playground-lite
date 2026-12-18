@@ -1,0 +1,43 @@
+.edge-viewport{
+  --edge-top:calc(var(--edge-overlap,0px) + var(--edge-reach,0px));--edge-bottom:var(--edge-tail,0px);
+  --fade-end:min(50%,var(--edge-top));--fade-bottom:min(50%,var(--edge-bottom));
+  position:relative;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);min-height:0;overflow:clip
+}
+/* Fade the scrolling layer only. The blur strips need the panel behind the
+   content to soften transparent text and images, regardless of row height. */
+.edge-viewport>:first-child{
+  scroll-padding-block:var(--edge-overlap,0px) var(--edge-space,0px);
+  mask-image:linear-gradient(
+    transparent 0%,rgb(0 0 0/.02) calc(var(--fade-end)*.24),
+    #0001 calc(var(--fade-end)*.4),#0003 calc(var(--fade-end)*.51),
+    #0007 calc(var(--fade-end)*.64),#000b calc(var(--fade-end)*.76),
+    #000e calc(var(--fade-end)*.88),#000 var(--fade-end),
+    #000 calc(100% - var(--fade-bottom)),
+    #000e calc(100% - var(--fade-bottom)*.75),#0008 calc(100% - var(--fade-bottom)*.44),
+    #0002 calc(100% - var(--fade-bottom)*.19),transparent 100%
+  )
+}
+.edge-viewport:has(> * :focus-visible){--edge-bottom:0px}
+.edge-viewport>:is(.edge-top,.edge-bottom){position:absolute;inset-inline:-32px;max-height:50%;pointer-events:none}
+.edge-top{top:0;height:var(--edge-top);--edge-direction:to top;--strong-radius:7px;--soft-end:26%;--strong-start:8%;--strong-end:55%}
+.edge-bottom{bottom:0;height:var(--edge-bottom);--edge-direction:to bottom}
+.edge-viewport>:is(.edge-top,.edge-bottom)::before,
+.edge-viewport>:is(.edge-top,.edge-bottom)::after{
+  content:"";position:absolute;inset:0;--radius:2px;
+  -webkit-backdrop-filter:blur(var(--radius));backdrop-filter:blur(var(--radius));
+  mask-image:linear-gradient(var(--edge-direction),transparent,#000 var(--soft-end,68%))
+}
+.edge-viewport>:is(.edge-top,.edge-bottom)::after{
+  --radius:var(--strong-radius,9px);mask-image:linear-gradient(var(--edge-direction),transparent var(--strong-start,24%),#000 var(--strong-end,94%))
+}
+/* Keep the hit areas inside the scroller so wheel and touch gestures still scroll it. */
+.edge-viewport>:first-child::before,.edge-viewport>:first-child::after{
+  content:"";display:block;position:sticky;z-index:1;flex:none;cursor:default
+}
+.edge-viewport>:first-child::before{
+  top:0;height:var(--edge-top);margin-bottom:calc(var(--edge-overlap,0px) - var(--edge-top) - var(--edge-gap,0px))
+}
+.edge-viewport>:first-child::after{
+  bottom:0;height:var(--edge-bottom);margin-top:calc(var(--edge-space,0px) - var(--edge-gap,0px) - var(--edge-bottom))
+}
+.performance-mode .edge-viewport>:is(.edge-top,.edge-bottom){display:none}

@@ -30,8 +30,8 @@
 .cr-topbar [hidden], body:not(.mobile-workspace) .cr-topbar .cr-about { display: none }
 .right-panels[inert] ~ .cr-topbar { visibility: hidden }
 .cr-topbar .sim2real-panel.panel {
-  background: none; box-shadow: none; overflow: visible; backdrop-filter: none;
-  -webkit-backdrop-filter: none; position: relative; min-width: 0;
+  background: none; box-shadow: none; overflow: visible; position: relative; min-width: 0;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 .cr-topbar .sim2real-header { flex-direction: row; height: var(--workspace-control-size); gap: 5px; padding: 0 }
 .cr-topbar .notebook-environment {

@@ -101,7 +101,7 @@ body.is-notebook #playground > .cr-sidebar > [role=tabpanel] {
 .cr-sidebar .notebook-toolbar>.cr-button[aria-expanded=true] { color: var(--accent-ink); background: var(--surface-active) }
 .cr-sidebar .notebook-window-actions { overflow: hidden }
 body.is-notebook #playground > .cr-sidebar > #detail, body.is-notebook #playground > .cr-sidebar > .cr-chat { overflow: hidden }
-.cr-chat { border-radius: var(--panel-radius); display: flex; flex-direction: column }
+.cr-chat { --chat-header: 50px; border-radius: var(--panel-radius); display: flex; flex-direction: column }
 .cr-chat .studio-compose-surface { background: var(--card); border: 1px solid var(--border-soft); border-radius: 18px; padding: 7px; gap: 4px }
 .cr-chat .studio-compose-surface:focus-within { border-color: var(--focus) }
 .cr-chat .studio-composer { padding: 10px; width: 100%; flex: none }
@@ -169,10 +169,10 @@ body.mobile-workspace #playground > .right-panels.cr-sidebar { height: calc(100d
 .cr-add button { background: var(--surface-hover); padding: 8px 12px }
 .notebook-document>article { position: relative }
 .cr-md { width: 100%; border: 0; border-radius: 10px; background: var(--code-bg); color: var(--ink); padding: 14px; font: 13px/1.6 monospace; resize: vertical }
-.cr-heading { height: 50px; flex: none; padding-inline: 16px 10px; z-index: 1 }
+.cr-heading { height: var(--chat-header); flex: none; padding-inline: 16px 10px; z-index: 1 }
 .cr-heading strong { font-size: var(--text-section) }
 .cr-badge { padding: 3px 6px; font-size: 11px; font-weight: 650; color: var(--accent-ink); margin: 0 auto 0 4px; background: var(--surface-active); border-radius: 6px }
-.cr-chat .studio-messages { flex: 1; padding: 10px 16px 12px; overflow-wrap: anywhere }
+.cr-chat .studio-messages { padding-inline: 16px; overflow-wrap: anywhere }
 .cr-welcome { margin-block: auto }
 .cr-welcome h2 { font-size: 20px; font-weight: var(--weight-heading); margin: 6px 0 20px }
 .cr-welcome small { color: var(--muted); font-size: var(--text-caption) }

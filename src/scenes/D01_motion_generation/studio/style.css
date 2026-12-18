@@ -39,7 +39,7 @@
 .right-panels.cr-sidebar .library-viewport{flex:1}
 .library-viewport:has(+.studio-library-buttons){--edge-overlap:51px}
 .library-viewport:has(+.studio-library-buttons:not([hidden])){--edge-bottom:84px}
-.library-viewport:has(+.studio-library-buttons:not([hidden])) .studio-actions{--edge-space:86px;scroll-padding-bottom:86px}
+.library-viewport:has(+.studio-library-buttons:not([hidden])) .studio-actions{--edge-space:86px}
 .right-panels.cr-sidebar .studio-actions{max-height:none;min-height:0}
 .studio-library .studio-action{padding:9px 11px;gap:7px;height:auto;min-height:37px}
 .studio-action .catalog-label{white-space:normal;overflow-wrap:anywhere;text-wrap:pretty;line-height:1.4}
