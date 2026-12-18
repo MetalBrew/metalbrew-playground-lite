@@ -1,0 +1,20 @@
+<body name="basket" pos="0.321 -0.383 0.741">
+  <freejoint />
+  <geom type="cylinder" size=".060 .003" pos="0 0 .003" mass=".044" contype="256" conaffinity="511" rgba=".03 .43 .42 1" />
+  <geom type="box" size=".003 .012 .024" pos="0.058 0.0 .023" euler="0 0 0.0" mass=".001" contype="256" conaffinity="511" rgba=".03 .43 .42 1" />
+  <geom type="box" size=".003 .012 .024" pos="0.053585012885654634 0.022195639077175207 .023" euler="0 0 0.39269908169872414" mass=".001" contype="256" conaffinity="511" rgba=".03 .43 .42 1" />
+  <geom type="box" size=".003 .012 .024" pos="0.041012193308819764 0.04101219330881976 .023" euler="0 0 0.7853981633974483" mass=".001" contype="256" conaffinity="511" rgba=".03 .43 .42 1" />
+  <geom type="box" size=".003 .012 .024" pos="0.02219563907717521 0.053585012885654634 .023" euler="0 0 1.1780972450961724" mass=".001" contype="256" conaffinity="511" rgba=".03 .43 .42 1" />
+  <geom type="box" size=".003 .012 .024" pos="3.551475717527324e-18 0.058 .023" euler="0 0 1.5707963267948966" mass=".001" contype="256" conaffinity="511" rgba=".03 .43 .42 1" />
+  <geom type="box" size=".003 .012 .024" pos="-0.022195639077175207 0.053585012885654634 .023" euler="0 0 1.9634954084936207" mass=".001" contype="256" conaffinity="511" rgba=".03 .43 .42 1" />
+  <geom type="box" size=".003 .012 .024" pos="-0.04101219330881976 0.041012193308819764 .023" euler="0 0 2.356194490192345" mass=".001" contype="256" conaffinity="511" rgba=".03 .43 .42 1" />
+  <geom type="box" size=".003 .012 .024" pos="-0.053585012885654634 0.022195639077175214 .023" euler="0 0 2.748893571891069" mass=".001" contype="256" conaffinity="511" rgba=".03 .43 .42 1" />
+  <geom type="box" size=".003 .012 .024" pos="-0.058 7.102951435054648e-18 .023" euler="0 0 3.141592653589793" mass=".001" contype="256" conaffinity="511" rgba=".03 .43 .42 1" />
+  <geom type="box" size=".003 .012 .024" pos="-0.05358501288565464 -0.022195639077175203 .023" euler="0 0 3.5342917352885173" mass=".001" contype="256" conaffinity="511" rgba=".03 .43 .42 1" />
+  <geom type="box" size=".003 .012 .024" pos="-0.04101219330881977 -0.04101219330881976 .023" euler="0 0 3.9269908169872414" mass=".001" contype="256" conaffinity="511" rgba=".03 .43 .42 1" />
+  <geom type="box" size=".003 .012 .024" pos="-0.02219563907717524 -0.05358501288565462 .023" euler="0 0 4.319689898685965" mass=".001" contype="256" conaffinity="511" rgba=".03 .43 .42 1" />
+  <geom type="box" size=".003 .012 .024" pos="-1.0654427152581972e-17 -0.058 .023" euler="0 0 4.71238898038469" mass=".001" contype="256" conaffinity="511" rgba=".03 .43 .42 1" />
+  <geom type="box" size=".003 .012 .024" pos="0.02219563907717522 -0.05358501288565463 .023" euler="0 0 5.105088062083414" mass=".001" contype="256" conaffinity="511" rgba=".03 .43 .42 1" />
+  <geom type="box" size=".003 .012 .024" pos="0.04101219330881975 -0.04101219330881977 .023" euler="0 0 5.497787143782138" mass=".001" contype="256" conaffinity="511" rgba=".03 .43 .42 1" />
+  <geom type="box" size=".003 .012 .024" pos="0.05358501288565462 -0.022195639077175245 .023" euler="0 0 5.890486225480862" mass=".001" contype="256" conaffinity="511" rgba=".03 .43 .42 1" />
+</body>

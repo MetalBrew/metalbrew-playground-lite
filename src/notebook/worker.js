@@ -1,3 +1,4 @@
+import { inspect, compile, saveState, restoreState, cameraPose } from './lab.js';
 import { createFilesystem } from '../create/filesystem.js';
 import { msg } from '../locales/index.js';
 import { loadModels, initMujoco, simulationConfiguration } from '../simulation/engine.js';
@@ -25,6 +26,106 @@ const toArray = (value) => Array.isArray(value) ? value : Array.from(value.toJs(
 let liftTarget = null, deadline, positionMode = false;
 let owner = null, ownerSerial = 0;
 let remote, remotePort, remoteVisual, backendRoute = 0;
+
+let lastYield = 0, original, accelerated = false, recording, lastSample = 0;
+const states = new Map();
+function sample() {
+  if (!recording || data.time < lastSample + .04 || recording.length >= 3000) return;
+  recording.push({ time: data.time, qpos: Array.from(data.qpos) });
+  lastSample = data.time;
+}
+
+function switchModel(next) {
+  if (!original) original = { model, data, meta };
+  if (next === original && model === original.model) return;
+  states.clear();
+  drag.dispose();
+  for (const buffer of Object.values(buffers)) buffer.delete();
+  query.delete();
+  if (model !== original.model) { data.delete(); model.delete(); }
+  ({ model, data } = next);
+  if (application) Object.assign(application.runtime, { model, data });
+  query = new mj.MjData(model);
+  buffers = { jp: new mj.DoubleBuffer(3 * model.nv), jr: new mj.DoubleBuffer(3 * model.nv), force: new mj.DoubleBuffer(model.nv) };
+  meta = { ...original.meta, nq: model.nq, nv: model.nv, movable: [...original.meta.movable],
+    render_bodies: Array.from({ length: model.nbody }, (_, i) => i), cameras: { ...original.meta.cameras } };
+  for (let i = original.model.nbody; i < model.nbody; i++) {
+    meta.movable.push(model.body_dofnum[i] > 0 || meta.movable[model.body_parentid[i]]);
+  }
+  for (let i = original.model.ncam; i < model.ncam; i++) {
+    const name = mj.mj_id2name(model, 7, i);
+    if (name) meta.cameras[name] = { id: i, fov: model.cam_fovy[i] };
+  }
+  drag = createMuJoCoDrag(mj, model, data, { props: meta.objects });
+  generation++;
+  send('lab-model', { meta, render: next.render });
+  reset();
+}
+
+function lab(input) {
+  if (executionTask || remote || !data) throw Error('Requires idle SIM');
+  const { action, key = 'default', steps = 1, stride = 10 } = input;
+  if (input.resume) clock.start();
+  if (action === 'camera') return cameraPose(mj, model, data, input.camera);
+  if (action === 'apply' || action === 'preview') {
+    const baseline = original?.model ?? model;
+    const next = compile(mj, baseline, input);
+    if (action === 'preview') {
+      try {
+        next.data.qpos.set(data.qpos.subarray(0, baseline.nq));
+        mj.mj_forward(next.model, next.data);
+        return { render: next.render, result: inspect(mj, next.model, next.data) };
+      } finally { next.data.delete(); next.model.delete(); }
+    }
+    switchModel(next);
+  } else if (action === 'revert' && original) switchModel(original);
+  else if (action === 'reset') reset();
+  else if (action === 'save') {
+    if (states.size >= 32 && !states.has(key)) states.delete(states.keys().next().value);
+    states.set(key, saveState(mj, model, data, application?.runtime, liftTarget));
+  } else if (action === 'restore') liftTarget = restoreState(mj, model, data, application?.runtime, states.get(key));
+  else if (action === 'start-recording') { recording = []; lastSample = -1; sample(); }
+  else if (action === 'end-recording') {
+    const frames = recording;
+    recording = null;
+    clock.start();
+    return { frames };
+  }
+  if (input.qpos && ['forward', 'reset'].includes(action)) {
+    if (input.qpos.length !== model.nq || !input.qpos.every(Number.isFinite)) throw Error('Expected nq=' + model.nq);
+    data.qpos.set(input.qpos);
+    data.qvel.fill(0);
+    for (let j = 0; j < model.njnt; j++) if (model.jnt_type[j] <= 1) {
+      const start = model.jnt_qposadr[j] + (model.jnt_type[j] ? 0 : 3);
+      const q = data.qpos.subarray(start, start + 4);
+      const length = Math.hypot(...q);
+      if (!length) q[0] = 1;
+      else for (let i = 0; i < 4; i++) q[i] /= length;
+    }
+    if (application) {
+      meta.qadr.forEach((q, i) => { application.runtime.target[i] = data.qpos[q]; });
+      application.resumeDynamics();
+    }
+    mj.mj_forward(model, data);
+  }
+  const trajectory = [];
+  if (action === 'step') {
+    if (input.force) {
+      if (!(input.body > 0 && input.body < model.nbody)) throw Error('Specify a body ID');
+      data.xfrc_applied.set(input.force, input.body * 6);
+    }
+    try {
+      for (let i = 0; i < steps; i++) {
+        stepPhysics();
+        if ((i + 1) % stride === 0 && trajectory.length < 500) trajectory.push({ time: data.time, qpos: Array.from(data.qpos) });
+      }
+    } finally { data.xfrc_applied.fill(0); }
+    mj.mj_forward(model, data);
+  }
+  if (input.hold) clock.stop();
+  if (action !== 'inspect') snapshot();
+  return { ...inspect(mj, model, data), trajectory };
+}
 
 function requestCamera(names, depth, jpeg = false, timeout) {
   if (stopRequested) throw new Error(msg.kernel.stopped);
@@ -87,14 +188,20 @@ function sitePose(d, site) {
 }
 function snapshot() {
   if (!data) return;
-  if (!remote) send('checkpoint', { value: { qpos: Array.from(data.qpos), qvel: Array.from(data.qvel), mocap_pos: Array.from(data.mocap_pos), mocap_quat: Array.from(data.mocap_quat), time: data.time, ...(application ? { targets: application.runtime.targets, hands: application.runtime.hands, extension: application.runtime.extension.checkpoint?.(application.runtime) } : {}) } });
-  if (application) { application.snapshot(token); lastSnapshot = performance.now(); return; }
+  if (!remote && (!original || original.model === model)) send('checkpoint', { value: { qpos: Array.from(data.qpos), qvel: Array.from(data.qvel), mocap_pos: Array.from(data.mocap_pos), mocap_quat: Array.from(data.mocap_quat), time: data.time, ...(application ? { targets: application.runtime.targets, hands: application.runtime.hands, extension: application.runtime.extension.checkpoint?.(application.runtime) } : {}) } });
+  if (application) {
+    application.runtime.paused = !clock.active;
+    application.snapshot(token);
+    lastSnapshot = performance.now();
+    return;
+  }
+  const status = { time: data.time, running: clock.active, paused: !clock.active, contacts: data.ncon };
   const poses = new Float32Array(meta.render_bodies.length * 7);
   meta.render_bodies.forEach((body, i) => {
     poses.set(data.xpos.subarray(body * 3, body * 3 + 3), i * 7);
     poses.set(data.xquat.subarray(body * 4, body * 4 + 4), i * 7 + 3);
   });
-  self.postMessage({ type: 'snapshot', id: token, poses, status: { time: data.time, running, contacts: data.ncon } }, [poses.buffer]);
+  self.postMessage({ type: 'snapshot', id: token, poses, status }, [poses.buffer]);
   lastSnapshot = performance.now();
 }
 function disturbance() {
@@ -141,13 +248,32 @@ function stepPhysics() {
   }
   if (meta.lift) data.ctrl[meta.lift.actuator] = liftTarget ?? meta.lift.home;
   const applied = disturbance();
+  // Compensate gravity between SDK sessions so free dragging starts from the displayed pose.
+  if (!running && !application) {
+    for (let i = 0; i < meta.dofs.length; i++) {
+      const dof = meta.dofs[i];
+      applied[dof] += data.qfrc_bias[dof] - meta.gains[i][1] * data.qvel[dof];
+    }
+  }
   if (running && positionMode && !application) meta.dofs.forEach((dof, i) => { applied[dof] += commands[4][i]; });
   data.qfrc_applied.set(applied);
   if (application) {
+    // Position constraints otherwise cancel a drag on the next step. Let the
+    // joint targets yield to the applied torque while the SDK is idle.
+    if (!running && drag.active) {
+      const { position, target } = application.runtime;
+      for (let i = 0; i < target.length; i++) {
+        const torque = applied[meta.dofs[i]];
+        if (!torque) continue;
+        const next = position[i] + meta.dt * torque / meta.gains[i][1];
+        target[i] = Math.max(meta.lower[i], Math.min(meta.upper[i], next));
+      }
+    }
     // Interpolate an SDK position sample over its remaining physics substeps.
     const horizon = environment.workcell && cycleWait ? Math.max(meta.dt, cycleWait.time - data.time) : meta.dt;
     application.step(undefined, horizon);
   } else mj.mj_step(model, data);
+  sample();
 }
 function afterSteps() {
   if (!data.qpos.every(Number.isFinite) || data.qvel.some((v) => !Number.isFinite(v) || Math.abs(v) > 1000)) throw new Error(msg.kernel.unstable);
@@ -158,7 +284,7 @@ function afterSteps() {
 const clock = new PhysicsClock({
   timestep: () => meta.dt,
   interval: () => running ? Math.min(.01, period, cycleWait ? Math.max(meta.dt, cycleWait.time - data.time) : period) : .01,
-  canStep: () => running ? cycleWait !== null : Boolean(application),
+  canStep: () => !running || cycleWait !== null,
   step: stepPhysics,
   afterSteps,
   error(error) {
@@ -273,6 +399,25 @@ const bridge = {
     if (stopRequested || !running) throw new Error(msg.kernel.stopped);
     if (cycleWait) throw new Error(msg.kernel.loopActive);
     deadline += period;
+    if (accelerated) {
+      cycleWait = { time: deadline, resolve() {} };
+      try {
+        let steps = 0;
+        while (data.time + 1e-9 < deadline) {
+          const previous = data.time;
+          stepPhysics();
+          if (!(data.time > previous) || !Number.isFinite(deadline) || ++steps > 100000) throw Error(msg.kernel.unstable);
+          if (steps % 128 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+          if (stopRequested) throw Error(msg.kernel.stopped);
+        }
+        mj.mj_forward(model, data);
+      } finally { cycleWait = null; }
+      if (performance.now() - lastYield > 16) {
+        lastYield = performance.now();
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
+      return;
+    }
     await new Promise((resolve, reject) => { cycleWait = { resolve, reject, time: deadline }; });
     if (stopRequested) throw new Error(msg.kernel.stopped);
   },
@@ -340,10 +485,16 @@ async function initialize(message) {
     meta.qadr ??= Array.from({ length: n }, (_, i) => i); meta.dofs ??= meta.qadr;
     meta.actuators ??= Array.from({ length: n }, (_, i) => i);
     meta.cameras ??= {};
-    if (meta.end_effector === 'gripper') meta.cameraMounts = notebookCameraMounts(mj, model, meta, headCamera);
+    const mounts = notebookCameraMounts(mj, model, meta, headCamera);
+    if (mounts.some(Boolean)) meta.cameraMounts = mounts;
+    // A welded child still moves when its parent has degrees of freedom.
+    meta.movable = [false];
+    for (let body = 1; body < model.nbody; body++) {
+      meta.movable.push(model.body_dofnum[body] > 0 || meta.movable[model.body_parentid[body]]);
+    }
     meta.groups ??= { right_arm: Array.from({ length: n }, (_, i) => i) };
     buffers = { jp: new mj.DoubleBuffer(3 * model.nv), jr: new mj.DoubleBuffer(3 * model.nv), force: new mj.DoubleBuffer(model.nv) };
-    drag = createMuJoCoDrag(mj, model, data, { props: environment.workcell ? meta.objects : null });
+    drag = createMuJoCoDrag(mj, model, data, { props: meta.objects });
     commands = Array.from({ length: 5 }, () => Array(n).fill(0));
     reset();
     if (message.checkpoint) {
@@ -425,6 +576,8 @@ async function reuse(message) {
   filesystem.mount(message.modules);
   stopRequested = false;
   token = message.id;
+  states.clear(); recording = null;
+  if (original && model !== original.model) switchModel(original);
   if (data) reset();
   progress('worker', 'done');
   for (const [step, keys] of Object.entries(notebookResources(environment))) {
@@ -436,10 +589,13 @@ async function reuse(message) {
 async function execute(message) {
   stopRequested = false;
   if (interrupt) interrupt[0] = 0;
+  accelerated = !remote && !!message.fast;
+  if (accelerated) clock.stop();
+  else if (!remote) clock.start();
   let success = true;
   try {
     filesystem.sync(message.changes);
-    if (message.restart) {
+    if (message.restart || accelerated) {
       await cancelTasks();
       cell = null; kernel.reset(!!remote);
       clearControl();
@@ -457,6 +613,9 @@ async function execute(message) {
     if (!stopRequested) send('output', { cell, name: 'stderr', text: error.message });
     send('cell', { cell, state: stopRequested ? 'stopped' : 'error' });
   } finally {
+    if (stopRequested) recording = null;
+    if (accelerated && !recording) clock.start();
+    accelerated = false;
     clearControl(); owner = null; snapshot();
     if (stopRequested) {
       for (const message of pendingComms.splice(0)) send('comm-done', { request: message.request });
@@ -477,6 +636,11 @@ self.onmessage = async ({ data: message }) => {
     if (message.type === 'load') { await initialize(message); return; }
     if (message.type === 'reuse') { await reuse(message); return; }
     if (message.id !== token) return;
+    if (message.type === 'lab') {
+      try { send('lab-result', { request: message.request, value: lab(message.input) }); }
+      catch (error) { send('lab-result', { request: message.request, error: error.message || String(error) }); }
+      return;
+    }
     if (message.type === 'backend') {
       backendRoute = message.route;
       suspend(); await executionTask;
@@ -484,6 +648,8 @@ self.onmessage = async ({ data: message }) => {
       await cancelTasks();
       if (message.route !== backendRoute) { message.port?.close(); return; }
       remotePort?.close();
+      if (original && model !== original.model) switchModel(original);
+      states.clear(); recording = null;
       remotePort = message.port;
       remote = remotePort ? createRemote((type, payload) => remotePort?.postMessage({ type, ...payload }), message.info, meta) : null;
       if (remote && message.state) remote.receive(message.state);
@@ -504,9 +670,8 @@ self.onmessage = async ({ data: message }) => {
       return;
     }
     if (message.type === 'reset-scene') {
-      if (remote) return;
-      stopRequested = true; clearControl();
-      await executionTask;
+      if (remote || executionTask) return;
+      clock.stop(); clearControl();
       await cancelTasks();
       if (data) reset();
       send('scene-reset'); return;
@@ -520,11 +685,13 @@ self.onmessage = async ({ data: message }) => {
     if (message.type === 'activate' && data && !remote) clock.start();
     else if (message.type === 'suspend') suspend();
     else if (message.type === 'stop') { stopRequested = true; clearControl(); if (!executionTask) send('finished', { stopped: true }); }
-    else if (message.type === 'drag' && !remote) drag?.set(message.value);
+    else if (message.type === 'drag' && !remote && clock.active) drag?.set(message.value);
     else if (message.type === 'reset' && !executionTask) {
-      clearControl(); await cancelTasks();
+      clock.stop(); clearControl(); await cancelTasks();
       cell = null;
       if (!remote && data) reset();
+      if (original && model !== original.model) switchModel(original);
+      states.clear(); recording = null;
       filesystem.mount(message.files);
       kernel.reset(!!remote);
       send('reset');

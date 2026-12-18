@@ -30,6 +30,12 @@ export function observeTheme(listener) {
   return () => listeners.delete(listener);
 }
 
+export function setThemeMode(value) {
+  mode = value;
+  try { localStorage.setItem('metalbrew-theme', mode); } catch {}
+  apply();
+}
+
 export function createDisplayControls(container) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -45,9 +51,7 @@ export function createDisplayControls(container) {
   observeTheme(updateThemeButton);
   window.addEventListener('languagechange', updateThemeButton);
   button.addEventListener('click', () => {
-    mode = modes[(modes.indexOf(mode) + 1) % modes.length];
-    try { localStorage.setItem('metalbrew-theme', mode); } catch {}
-    apply();
+    setThemeMode(modes[(modes.indexOf(mode) + 1) % modes.length]);
   });
   const language = document.createElement('button');
   language.type = 'button';

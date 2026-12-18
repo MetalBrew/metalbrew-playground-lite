@@ -187,9 +187,10 @@ class Collision {
     }
     if (!moving) return velocity;
     const pose = query.qpos, speed = query.qvel, active = query.eq_active;
-    pose.set(qpos);
-    speed.set(data.qvel);
-    active.set(data.eq_active);
+    // The robot avoidance model excludes project-added free bodies.
+    pose.set(qpos.length === pose.length ? qpos : qpos.subarray(0, pose.length));
+    speed.set(data.qvel.length === speed.length ? data.qvel : data.qvel.subarray(0, speed.length));
+    active.set(data.eq_active.length === active.length ? data.eq_active : data.eq_active.subarray(0, active.length));
     query.mocap_pos.set(data.mocap_pos);
     query.mocap_quat.set(data.mocap_quat);
     for (let i = 0; i < n; i++) {
@@ -235,7 +236,8 @@ class Collision {
             projected += value * velocity[j];
             minimum += value * (value >= 0 ? this.lower[j] : this.upper[j]);
           }
-          const approach = Math.max(distance - clearance, 0) * gain;
+          const gap = this.pairClearance?.(contact.geom1, contact.geom2) ?? clearance;
+          const approach = Math.max(distance - gap, 0) * gain;
           const lower = Math.min(-approach - offset, 0);
           if (norm < 1e-16 || lower <= minimum) continue;
           this.lower[count++] = lower;

@@ -22,10 +22,7 @@ from playground_lite.resources.scenes.A01_basic.end_effectors import (
 from visualization.runtime import load_model
 
 
-def export():
-    root = Path(__file__).resolve().parents[2]
-    target = root / "public/notebook"
-    target.mkdir(parents=True, exist_ok=True)
+def create_model():
     captured = []
     position_gains = {}
 
@@ -90,6 +87,15 @@ def export():
     model = load_model(
         robot.SCENE_XML, max_hull_vertices=64, configure=configure, floor_collision=True
     )
+    SPECS[id(model)] = captured[0]
+    return model, position_gains
+
+
+def export():
+    root = Path(__file__).resolve().parents[2]
+    target = root / "public/notebook"
+    target.mkdir(parents=True, exist_ok=True)
+    model, position_gains = create_model()
     actuator_ids = np.array([model.actuator(name).id for name in position_gains])
     lift = model.actuator("lift").id
     height = 0.22
@@ -163,7 +169,6 @@ def export():
         },
         "source": model_source(robot.SCENE_XML),
     }
-    SPECS[id(model)] = captured[0]
     compact(model, target / "physics.mjb")
     (target / "physics.json").write_text(
         json.dumps(metadata, ensure_ascii=False, separators=(",", ":")) + "\n"

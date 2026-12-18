@@ -1,6 +1,6 @@
 .floating-surface{position:fixed;z-index:60;background:var(--menu-bg);-webkit-backdrop-filter:var(--glass-filter);backdrop-filter:var(--glass-filter);border:1px solid var(--border-soft);border-radius:13px;box-shadow:var(--menu-shadow);color:var(--ink)}
 .feature-tag[data-feature-tooltip]{transition:box-shadow .24s var(--ease),filter .24s var(--ease)}
-.feature-tag[data-feature-tooltip]:is(:hover,:focus-visible){filter:brightness(1.15);box-shadow:0 0 0 1px var(--border),0 4px 12px #0002}
+.feature-icons .feature-tag[data-feature-tooltip]:is(:hover,:focus-visible){filter:brightness(1.15);box-shadow:0 0 0 1px var(--border),0 4px 12px #0002}
 .feature-tooltip{background:rgba(29,33,32,.9);color:#f1f5f3;left:0;top:0;z-index:62;width:0;height:0;opacity:0;pointer-events:none;overflow:hidden;transition:opacity .28s var(--ease)}
 .feature-tooltip.is-present{transition:opacity .28s var(--ease),transform .26s cubic-bezier(.16,1,.3,1),width .26s var(--ease),height .26s var(--ease)}
 .feature-tooltip.is-visible{opacity:1}

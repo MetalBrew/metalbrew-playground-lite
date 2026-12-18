@@ -1,0 +1,173 @@
+.cr-header-backdrop {
+  --header-tint: color-mix(in srgb, var(--page-bg) 88%, transparent);
+  height: calc(var(--create-top) + var(--workspace-control-size) + 62px);
+}
+.performance-mode .cr-header-backdrop > span { display: none }
+.mobile-workspace .cr-header-backdrop { height: calc(var(--mobile-top) + 100px) }
+.is-notebook {
+  --create-top: 19px;
+}
+.is-notebook:not(.mobile-workspace) #playground {
+  --workspace-top: 86px;
+  --right-sidebar-content-top: var(--workspace-top);
+}
+.is-notebook:not(.mobile-workspace,.is-exploring) .brand { font-size: 21px; top: var(--create-top); left: var(--left-sidebar-inset); height: var(--workspace-control-size); gap: 6px }
+.is-notebook:not(.mobile-workspace,.is-exploring) .brand .lite { font-size: 15px; padding-inline: 12px; line-height: 23px }
+.is-notebook:not(.mobile-workspace,.is-exploring) .brand .settings-trigger { margin-left: 7px }
+.is-notebook .scene-introduction .breadcrumb bdi span { display: none }
+.cr-topbar {
+  position: absolute;
+  top: var(--create-top);
+  left: calc(var(--brand-end, 510px) + 22px);
+  right: var(--right-sidebar-inset);
+  z-index: 6;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  pointer-events: none;
+}
+.cr-topbar > * { pointer-events: auto }
+.cr-topbar [hidden], body:not(.mobile-workspace) .cr-topbar .cr-about { display: none }
+.right-panels[inert] ~ .cr-topbar { visibility: hidden }
+.cr-topbar .sim2real-panel.panel {
+  background: none; box-shadow: none; overflow: visible; backdrop-filter: none;
+  -webkit-backdrop-filter: none; position: relative; min-width: 0;
+}
+.cr-topbar .sim2real-header { flex-direction: row; height: var(--workspace-control-size); gap: 5px; padding: 0 }
+.cr-topbar .notebook-environment {
+  order: -1; flex-basis: 136px; height: var(--workspace-control-size);
+  grid-template: 1fr / repeat(2, minmax(0, 1fr));
+}
+:root[data-theme=dark] .cr-topbar .notebook-environment:has([data-mode=real][aria-pressed=true]) { --switch-fill: var(--sim2real-accent) }
+:root[data-theme=light] .cr-topbar .notebook-environment:has([data-mode=real][aria-pressed=true]) { --switch-ink: var(--sim2real-accent) }
+.cr-topbar .notebook-environment:has([data-mode=real][aria-pressed=true])::before { transform: translateX(calc(100% + var(--switch-gap))) }
+#playground.cr-real .notebook-environment::before { background: var(--sim2real-accent) }
+.cr-topbar .notebook-environment button[data-mode][aria-pressed] {
+  background: transparent; --button-hover-background: var(--surface-hover); color: var(--ink);
+  display: grid; place-items: center; padding: 0; min-width: 0; border-radius: var(--workspace-item-radius);
+  font-size: var(--text-body); font-weight: var(--weight-heading); line-height: 1;
+}
+.cr-topbar [data-mode=sim] { grid-area: 1 / 1 }
+.cr-topbar [data-mode=real] { grid-area: 1 / 2 }
+.cr-topbar [data-mode] > span { text-box: trim-both cap alphabetic }
+.cr-topbar .notebook-environment button[data-mode][aria-pressed=true] { color: var(--switch-ink); --button-hover-background: transparent }
+.cr-topbar .notebook-environment button:disabled { opacity: .8 }
+.cr-topbar .notebook-environment .is-live::before { display: none }
+#playground.cr-real .notebook-environment [data-mode=real][aria-pressed=true] { color: var(--on-accent) }
+.cr-topbar .sim2real-entry { line-height: 1.4; font-size: var(--text-compact); gap: 7px; min-height: var(--workspace-item-size); border-radius: var(--workspace-item-radius) }
+.cr-topbar .sim2real-entry > svg { flex: none; transition: transform var(--motion-feedback) var(--ease) }
+.cr-topbar .sim2real-entry[aria-expanded=true] > svg { transform: rotate(180deg) }
+.cr-topbar .sim2real-entry strong { font-weight: var(--weight-control); line-height: 1.4 }
+.cr-topbar .sim2real-expanded {
+  position: absolute; top: calc(100% + 8px); left: 0; width: min(368px, 100vw - 24px);
+  border-radius: var(--panel-radius); overflow-y: auto; max-height: calc(100dvh - 94px);
+  background: var(--surface-solid); box-shadow: var(--menu-shadow); overscroll-behavior: contain;
+}
+.cr-topbar .sim2real-expanded[inert] { pointer-events: none }
+.cr-topbar .sim2real-body { padding-top: var(--panel-padding-x) }
+.cr-instruments {
+  margin-left: auto; display: flex; align-items: center; gap: 3px; padding: var(--workspace-control-inset);
+  height: var(--workspace-control-size); border-radius: var(--workspace-control-radius); flex: none;
+}
+.cr-clock, .cr-device { display: flex; gap: 8px; padding: 0 10px; align-items: center; font-variant-numeric: tabular-nums }
+.cr-clock .icon { color: var(--soft-ink) }
+.cr-time { font-size: var(--text-body); font-weight: var(--weight-heading); letter-spacing: .015em }
+.cr-rate { font-size: var(--text-compact); color: var(--accent-ink); font-weight: var(--weight-control); min-width: 3.3em; text-align: center }
+.cr-device { font-size: var(--text-compact); color: var(--sim2real-accent); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: min(25vw, 240px) }
+.cr-instruments > button.cr-button {
+  width: auto; height: 100%; min-width: var(--workspace-item-size); border-radius: var(--workspace-item-radius); padding: 0 9px;
+  color: var(--ink); font-size: var(--text-compact); gap: 6px; white-space: nowrap;
+}
+.cr-instruments > .cr-button[aria-expanded=true], .cr-instruments:has([data-wrist-camera-side][aria-pressed=true]) .cr-camera {
+  color: var(--accent-ink); background: var(--surface-active);
+}
+.cr-instruments .cr-camera { position: relative; margin-left: 9px }
+.cr-camera::before { content: ''; position: absolute; left: -6px; height: 18px; width: 1px; background: var(--border) }
+.cr-instruments .cr-camera-menu { width: min(280px, 100vw - 16px) }
+.cr-camera-menu h3 { margin: 0 1px 12px; font-size: var(--text-body) }
+.cr-camera-menu .wrist-camera-settings { background: none; padding: 0 }
+.cr-camera-menu .wrist-camera-buttons { display: flex; gap: 5px }
+.cr-camera-menu .wrist-camera-buttons button { flex: 1; gap: 5px; border-radius: 11px; min-height: 42px; padding: 0 5px; flex-direction: row-reverse }
+.cr-camera-menu .wrist-camera-buttons button[aria-pressed=true] { background: var(--accent); color: var(--on-accent) }
+.cr-camera-menu .wrist-camera-buttons strong { font-size: var(--text-compact); white-space: nowrap }
+.cr-camera-menu .wrist-camera-buttons svg { width: 18px; height: 18px }
+.cr-camera-menu .wrist-camera-level:not([hidden]) { padding: 12px 1px 0; border-top: 1px solid var(--border-soft); font-size: var(--text-compact) }
+.cr-camera-menu .wrist-camera-level[hidden] { display: none }
+.cr-drag-menu .notebook-input { padding: 1px 2px 12px; border-bottom: 1px solid var(--border-soft); border-radius: 0 }
+.cr-drag-menu .notebook-force { padding: 0 2px 2px; font-size: var(--text-compact) }
+.cr-drag-menu .notebook-force:has(:disabled) { opacity: .5 }
+.cr-drag-menu output { font-weight: var(--weight-control) }
+.cr-instruments .cr-popover { margin-top: 9px; box-shadow: var(--menu-shadow); border-radius: 16px; padding: 16px }
+.cr-instruments input[role=switch] { width: 40px; height: 23px; flex-basis: 40px }
+.cr-instruments input[role=switch]::after { height: 17px; width: 18px }
+.cr-instruments input[role=switch]:checked { background: var(--accent) }
+
+/* Only the effective backend colours the workspace. Pairing is still SIM. */
+.is-notebook #playground::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--sim2real-accent) 36%, transparent), transparent min(240px, 32vh));
+  box-shadow: inset 0 2px var(--sim2real-accent), inset 0 0 26px color-mix(in srgb, var(--sim2real-accent) 23%, transparent);
+  transition: opacity .42s var(--ease);
+}
+.is-notebook #playground.cr-real::before { opacity: 1 }
+#playground.cr-real {
+  --accent-ink: var(--sim2real-accent);
+  --accent: var(--sim2real-accent);
+  --on-accent: #151f42;
+  --surface-active: color-mix(in srgb, var(--sim2real-accent) 15%, transparent);
+  --link: var(--sim2real-accent);
+  --focus: var(--sim2real-accent);
+}
+:root[data-theme=light] #playground.cr-real { --on-accent: #fff }
+.cr-real .cr-topbar .sim2real-entry .icon { color: var(--sim2real-accent) }
+.cr-real :is(.cr-heading,.cr-instruments) { background: var(--sim2real-tint) }
+.cr-real .notebook-window:not(.is-running) .notebook-execution { background: var(--surface-active) }
+.cr-real .cr-chat .studio-send { background: var(--accent); color: var(--on-accent) }
+@media (max-width: 1250px) {
+  .is-notebook:not(.mobile-workspace,.is-exploring) .brand { font-size: 18px; gap: 4px }
+  .cr-topbar { left: calc(var(--brand-end) + 15px) }
+  .cr-topbar .cr-reset span { display: none }
+  .cr-instruments > button.cr-button { padding-inline: 6px }
+}
+@media (min-width: 1053px) and (max-width: 1170px) {
+  .cr-topbar .cr-camera > span, .cr-topbar .sim2real-entry > .icon { display: none }
+  .cr-clock { gap: 5px; padding-inline: 6px }
+}
+.mobile-workspace.is-notebook #playground { --create-clearance: 56px }
+.mobile-workspace .cr-topbar .sim2real-header { background: var(--glass); border-radius: 15px; padding-inline: 3px }
+.mobile-workspace .cr-topbar {
+  top: calc(var(--mobile-top) + 2px); left: calc(var(--mobile-left) + 50px);
+  right: calc(var(--mobile-right) + 48px); gap: 6px;
+}
+.mobile-workspace .cr-topbar .sim2real-expanded { left: calc(-1 * (var(--mobile-left) + 38px)) }
+.mobile-workspace .cr-instruments > button.cr-button { padding-inline: 5px; min-width: 32px }
+@media (max-width: 830px) {
+  .mobile-workspace .cr-topbar :is(.cr-camera > span,.cr-reset span) { display: none }
+  .mobile-workspace .cr-clock { gap: 4px; padding-inline: 3px }
+}
+@media (max-width: 700px) {
+  .mobile-workspace .cr-header-backdrop { height: calc(var(--mobile-top) + 142px) }
+  .mobile-workspace.is-notebook #playground { --create-clearance: 106px; --mobile-sheet-top: calc(var(--mobile-top) + 100px) }
+  .mobile-workspace .cr-topbar { right: calc(var(--mobile-right) + 46px) }
+  .mobile-workspace .cr-topbar .sim2real-panel { margin-inline: auto; z-index: 2 }
+  .mobile-workspace .cr-topbar .sim2real-header { gap: 1px }
+  .mobile-workspace .cr-topbar .notebook-environment { flex-basis: 110px }
+  .mobile-workspace .cr-instruments {
+    position: absolute; top: 49px; left: 50%; transform: translateX(-50%); padding: 4px; gap: 2px;
+  }
+  .mobile-workspace .cr-topbar .sim2real-expanded { position: fixed; inset: calc(var(--mobile-top) + 50px) 0 auto; margin: auto; z-index: 1 }
+}
+@media (max-width: 410px) {
+  .mobile-workspace .cr-topbar .sim2real-entry { gap: 4px; padding-inline: 5px }
+  .mobile-workspace .cr-topbar .sim2real-entry > .icon { display: none }
+  .mobile-workspace .cr-topbar .sim2real-entry strong { white-space: normal; line-height: 1.15; font-size: var(--text-caption) }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cr-instruments .cr-popover:popover-open { animation: cr-menu-enter var(--motion-feedback) var(--ease) }
+  @keyframes cr-menu-enter { from { opacity: 0; transform: translateY(-5px) } }
+  .cr-sidebar > [role=tabpanel]:not([hidden]) { animation: cr-page-in var(--motion-panel) var(--ease) }
+  @keyframes cr-page-in { from { opacity: 0; translate: 0 5px } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cr-topbar .sim2real-entry > svg, .is-notebook #playground::before, .cr-chevron { transition: none }
+}

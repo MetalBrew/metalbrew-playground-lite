@@ -1,0 +1,162 @@
+.scene-introduction {
+  --intro-collapsed-height: 150px;
+  overflow-wrap: anywhere;
+}
+.breadcrumb {
+  opacity: .72;
+  text-wrap: pretty;
+  font-size: var(--text-body);
+  font-weight: var(--weight-control);
+  line-height: 1.5;
+}
+.breadcrumb > .icon { margin: 0 4px; vertical-align: -.22em }
+.scene-introduction > h1 {
+  color: var(--ink);
+  font-size: var(--text-title);
+  line-height: 1.3;
+  font-weight: var(--weight-display);
+  letter-spacing: -.4px;
+  margin: 6px 0 8px;
+}
+.feature-support {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  gap: 3px 12px;
+  max-width: 100%;
+  margin-bottom: 9px;
+}
+.feature-support .feature-tag {
+  padding: 0;
+  gap: 3px;
+  white-space: normal;
+  background: none;
+  border-radius: 0;
+  color: var(--ink);
+  pointer-events: auto;
+}
+.feature-support .simulation-mark { width: 14px; height: 14px }
+.scene-introduction > article { overflow: hidden; min-height: 0 }
+.description-text { display: flow-root }
+.scene-introduction .description-text h2 { font-size: var(--text-section); line-height: 1.5; font-weight: var(--weight-heading); margin: 18px 0 7px }
+.scene-introduction .description-text :is(h3,h4,h5,h6) { font-size: var(--text-body); line-height: 1.5; font-weight: var(--weight-heading); margin: 14px 0 6px }
+.scene-introduction .description-text p { font: inherit; margin: 0 0 12px }
+.description-text :is(ul,ol) { margin: 0 0 14px; padding-left: 1.5em }
+.description-text li { padding-left: 2px; margin: 5px 0 }
+.description-text li::marker { color: var(--muted) }
+.description-text li > :is(p,ul,ol) { margin-bottom: 7px }
+.description-text strong { font-weight: var(--weight-heading); color: var(--ink) }
+.description-text pre { margin: 12px 0; padding: 10px 12px; max-width: 100%; overflow-x: auto; white-space: pre; background: var(--surface-inset); border-radius: 9px }
+.description-text pre code { padding: 0; background: none; overflow-wrap: normal }
+.description-text table { display: block; max-width: 100%; overflow-x: auto }
+.description-text :is(th,td) { border: 1px solid var(--border) }
+.description-text hr { border: 0; border-top: 1px solid var(--border); margin: 20px 0 }
+.description-text img { display: block; max-width: 100%; height: auto; border-radius: 8px; margin: 12px 0 }
+.scene-introduction .description-text > :last-child { margin-bottom: 0 }
+.scene-introduction:not(.expanded) > article { max-height: var(--intro-collapsed-height) }
+.scene-introduction.is-collapsible:not(.expanded) > article {
+  mask-image: linear-gradient(#000 calc(100% - var(--intro-fade-length, 37%)), transparent);
+}
+.expand-intro, .notebook-cell .cell-expand {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: var(--workspace-item-radius);
+  font-size: var(--text-caption);
+  line-height: 1.35;
+  background: var(--workspace-control-bg);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  --button-hover-background: color-mix(in srgb, var(--surface-solid) 88%, var(--ink));
+}
+.expand-intro {
+  position: relative;
+  margin: 5px 0 0;
+  flex: none;
+  pointer-events: auto;
+}
+.expand-intro[hidden], .right-panels > #interaction:empty { display: none }
+.right-panels .scene-introduction { margin-inline: 3px }
+.right-panels .scene-introduction:not(:last-child) { margin-bottom: 18px }
+.right-panels .expand-intro { margin-inline: auto }
+
+#playground > .scene-introduction ~ .right-panels {
+  --scene-min-width: 226px;
+  max-width: max(var(--right-sidebar-min), 100vw - var(--left-sidebar-inset) - var(--left-sidebar-width) - var(--right-sidebar-inset) - var(--scene-min-width));
+}
+
+#playground > .scene-introduction {
+  --intro-top: var(--left-sidebar-top, var(--workspace-top));
+  --intro-left: calc(var(--left-sidebar-inset) + var(--left-sidebar-width) + 14px);
+  --intro-collapsed-height: 4lh;
+  --intro-fade-length: 2.5lh;
+  position: absolute;
+  top: var(--intro-top);
+  left: var(--intro-left);
+  --intro-width: min(clamp(220px, 17vw, 288px), var(--scene-space) - 30px);
+  width: var(--intro-width);
+  padding: 13px 15px;
+  display: flex;
+  align-items: start;
+  flex-direction: column;
+  border-radius: var(--panel-radius);
+  pointer-events: none;
+  font-size: var(--text-compact);
+  line-height: 1.55;
+  isolation: isolate;
+}
+#playground.catalog-collapsed > .scene-introduction {
+  --intro-left: calc(var(--left-sidebar-inset) - 15px);
+  --intro-top: calc(var(--left-sidebar-top, var(--workspace-top)) + var(--workspace-control-size) + 8px);
+}
+#playground > .scene-introduction::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--glass) 60%, var(--surface-solid));
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--panel-shadow);
+  opacity: 0;
+  pointer-events: none;
+}
+#playground > .scene-introduction > article { width: 100%; font: inherit }
+#playground > .scene-introduction .description-text {
+  width: calc(var(--intro-width) - 30px);
+  font: inherit;
+  color: inherit;
+}
+#playground > .scene-introduction:not(.expanded) .description-text > * { margin-block: 0; line-height: inherit; font-size: inherit }
+#playground > .scene-introduction:not(.is-collapsible) .description-text { text-wrap: balance }
+#playground > .scene-introduction .expand-intro {
+  margin-top: auto;
+  top: 5px;
+}
+#playground > .scene-introduction.expanded {
+  --intro-width: min(366px, var(--scene-space) - 30px);
+  max-height: calc(100dvh - var(--intro-top) - var(--sidebar-bottom) - 48px);
+  pointer-events: auto;
+}
+#playground > .scene-introduction.expanded::after { opacity: 1 }
+#playground > .scene-introduction.expanded > article {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  margin-bottom: 8px;
+}
+#playground > .scene-introduction.expanded .description-text { color: var(--text); line-height: 1.65 }
+#playground > .scene-introduction.expanded .expand-intro { align-self: center; top: 0 }
+body:is(.is-loading,.is-switching,.is-exploring) #playground > .scene-introduction { visibility: hidden; opacity: 0 }
+@media (prefers-reduced-motion: no-preference) {
+  #playground > .scene-introduction { transition: left var(--motion-panel) var(--ease), top var(--motion-panel) var(--ease) }
+  #playground > .scene-introduction::after {
+    transition: opacity var(--motion-panel) var(--ease);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-introduction, .scene-introduction * { transition-property: none }
+}

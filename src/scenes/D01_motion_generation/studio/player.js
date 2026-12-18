@@ -15,7 +15,7 @@ import { minimaxModel } from './minimax-spec.js';
 import { bindCaptions } from './captions.js';
 import { scoreView } from './music.js';
 
-export const trackFor = action => `${action.id}:${action.metadata.version}`;
+export const trackFor = action => `${action.id}:${action.metadata.version}:${action.metadata.updatedAt ?? ''}`;
 export function motionBadges(action, version = action.metadata.version, full = false) {
   const example = action.readonly ? `<span class="studio-badge">${msg.studio.example}</span>` : '';
   const advanced = (action.metadata.speech?.model ?? action.example?.speechModel) === minimaxModel;
@@ -46,7 +46,7 @@ export function createMotionPlayer(sidebar) {
   for (const node of [sidebar, left, root, panel]) layout.observe(node);
   let key, controls, transition, captions, beat, loopTime, clipLoops;
   function render(clip, playlist, muted, busy) {
-    const next = clip && trackFor(clip) + ':' + playlist;
+    const next = clip && trackFor(clip) + ':' + playlist + ':' + clip.metadata.name;
     if (key === next) {
       const save = panel.querySelector('[data-studio="export"]');
       if (save) save.disabled = busy;

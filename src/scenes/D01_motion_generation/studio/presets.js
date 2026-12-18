@@ -7,8 +7,26 @@ export function presetRow(example) {
   return { id: example.id, readonly: true, metadata, example };
 }
 
-export function createPresetLoader(scene, robot) {
-  let worker;
+// The original scores were authored in a shared Python session. Supply their
+// inputs explicitly so run_file can reproduce them from the project directory.
+function exampleScripts(example) {
+  if (!example.scripts?.length) return;
+  const prelude = `import json
+from pathlib import Path
+import numpy as np
+from studio_motion import check_sync as measure_sync
+
+music = json.loads(Path(__file__).with_name("music.json").read_text())
+
+def check_sync(contacts):
+    return measure_sync(motion, robot, contacts)
+
+`;
+  return example.scripts.map((code, i) => (i ? '' : prelude) + code);
+}
+
+export function createPresetLoader(scene, robot, runtime) {
+  let worker, validations = Promise.resolve();
   const pending = new Map();
   function dispose(error = new DOMException(msg.loading.changed, 'AbortError')) {
     worker?.terminate(); worker = undefined;
@@ -24,7 +42,7 @@ export function createPresetLoader(scene, robot) {
       worker.onerror = event => dispose(new Error(event.message));
       worker.onmessage = ({ data }) => {
         const item = pending.get(data.id);
-        pending.delete(data.id);
+        if (!item) return;
         if (data.error) item.reject(new Error(data.error));
         else item.resolve(data.result);
       };
@@ -33,12 +51,20 @@ export function createPresetLoader(scene, robot) {
     item.promise = new Promise((resolve, reject) => {
       Object.assign(item, { resolve, reject });
       worker.postMessage({ id, key: `scenes/${scene}/presets/${id}.zip`, width: robot.joint_names.length });
-    }).then(({ speech, mix, ...result }) => {
+    }).then(async ({ speech, mix, revalidate, ...result }) => {
+      // A scene rebuild invalidates the cached trajectory, not the choreography.
+      if (revalidate && runtime) {
+        const task = validations.then(() => runtime.call('compile', { source: result.source }));
+        validations = task.catch(() => {});
+        const compiled = await task;
+        if (!compiled.report.passed) throw Error(JSON.stringify(compiled.report.errors).slice(0, 400));
+        Object.assign(result, compiled);
+      } else if (revalidate) throw Error(msg.studio.mismatch);
       Object.assign(metadata, { robot: robot.id, modelVersion: robot.version, interfaceVersion: packageVersion,
-        validation: result.report, speech, music: result.music?.meta, scripts: example.scripts, effects: example.effects });
-      Object.assign(action, result, { sound: soundBlob(mix ?? result.audio) });
+        validation: result.report, speech, music: result.music?.meta, scripts: exampleScripts(example), effects: example.effects });
+      Object.assign(action, result, { mix, sound: soundBlob(mix ?? result.audio) });
       return action;
-    });
+    }).finally(() => pending.delete(id));
     pending.set(id, item);
     return item.promise;
   }

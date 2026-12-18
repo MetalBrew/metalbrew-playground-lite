@@ -4,6 +4,7 @@ import { createPythonRuntime } from '../../../python/session.js';
 export function createStudioRuntime(environment, generation, handlers) {
   const runtime = createPythonRuntime(environment, () => new Worker(new URL('./compiler-worker.js', import.meta.url), { type: 'module', name: locale }));
   const player = new Worker(new URL('./worker.js', import.meta.url), { type: 'module', name: locale });
+  let mounted = false;
   let sequence = 0, pending, model, resolve, reject, compiler = 'idle';
   const ready = new Promise((ok, fail) => { resolve = ok; reject = fail; });
   function send(type, value = {}, transfer = []) {
@@ -11,6 +12,7 @@ export function createStudioRuntime(environment, generation, handlers) {
   }
   function startCompiler() {
     compiler = 'loading';
+    mounted = false;
     runtime.connect(generation, { message, error });
     const { port1, port2 } = new MessageChannel();
     send('compiler', { port: port1 }, [port1]);
@@ -51,7 +53,10 @@ export function createStudioRuntime(environment, generation, handlers) {
       pending = null;
       clearTimeout(item.timer);
       if (data.error) item.reject(Object.assign(new Error(data.error), { output: data.output }));
-      else item.resolve(data.value);
+      else {
+        if (item.method === 'python') mounted = true;
+        item.resolve(data.value);
+      }
       return;
     } else if (data.type === 'error') {
       error(new Error(data.message));
@@ -72,7 +77,9 @@ export function createStudioRuntime(environment, generation, handlers) {
     if (method === 'measure_pose') send('call', { request, method, value });
     else {
       const samples = method === 'mix' && value.music?.samples;
-      runtime.send('call', { request, method, value }, samples ? [samples.buffer] : []);
+      // After the first mount only send changed files, especially for audio and NPZ assets.
+      const payload = mounted && method === 'python' ? { ...value, files: undefined } : value;
+      runtime.send('call', { request, method, value: payload }, samples ? [samples.buffer] : []);
     }
   }
   function cancel() {

@@ -172,11 +172,24 @@ async function validate(result, port) {
   return result;
 }
 
+function configureValidation(mj, collision) {
+  const { model } = collision;
+  disableHandContacts(mj, model);
+  // The shoulder roll housings sit ~8.9 mm from the torso even when rotating
+  // freely. Keep a local 8 mm avoidance gap. Contact tests still use real distances.
+  const parts = Array.from(model.geom_bodyid, id => mj.mj_id2name(model, mj.mjtObj.mjOBJ_BODY.value, id));
+  const torso = parts.map(name => name === 'waist_pitch_link');
+  const shoulder = parts.map(name => name === 'left_shoulder_roll_link' || name === 'right_shoulder_roll_link');
+  collision.pairClearance = (a, b) => (torso[a] && shoulder[b] || torso[b] && shoulder[a]) ? .008 : undefined;
+}
+
 async function request(message) {
   if (message.type === 'load') {
     token = message.id;
     backend = await createApplicationBackend(message.scene, token, { poseIK: false });
     disableHandContacts(backend.mj, runtime().model);
+    // Validation queries a separate collision model with its own contact masks.
+    configureValidation(backend.mj, runtime().collision);
     ({ robot, measurePose } = studioRobot(backend.mj, runtime()));
     send('model-ready', { robot, simulation: runtime().meta.simulation });
     frame(); return;

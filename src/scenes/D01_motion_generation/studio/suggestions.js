@@ -1,3 +1,28 @@
+import HandUp from '@icon-park/svg/es/icons/HandUp';
+import Edit from '@icon-park/svg/es/icons/EditTwo';
+import Music from '@icon-park/svg/es/icons/Music';
+import Voice from '@icon-park/svg/es/icons/Voice';
+import Video from '@icon-park/svg/es/icons/Video';
+import Check from '@icon-park/svg/es/icons/CheckOne';
+
+const greetings = [
+  ['幕布拉开，先演哪一出？', 'Curtain up. What’s our first act?'],
+  ['今天让机器人演谁？', 'Who’s the robot playing today?'],
+  ['给机器人编段即兴秀？', 'Time for a little improv?'],
+  ['第一拍，先动哪只手？', 'First beat. Which hand moves?'],
+  ['灯光就位，怎么开场？', 'Lights up. How do we open?'],
+];
+
+// Each shortcut uses the same motion skill with a different editable brief.
+const recommendations = [
+  [HandUp, ['动作生成', 'New motion'], ['帮我编排一段动作，主题是', 'Choreograph a motion about ']],
+  [Edit, ['动作改编', 'Remix'], ['展示「挥手问候」的动作卡片，保留原版，改编成一次依依不舍的告别。', 'Show the greeting card and make a separate, reluctant farewell version.']],
+  [Video, ['视频模仿', 'From video'], ['从我上传的视频中提取上半身动作，检查遮挡和抖动，再编成可播放的动作。', 'Recreate the upper-body motion in my video, checking for occlusion and jitter.']],
+  [Music, ['节奏配乐', 'Music'], ['写一段八拍的原创配乐，让机器人跟着重拍打响指。', 'Compose eight beats of original music and sync finger snaps to the accents.']],
+  [Voice, ['台词配音', 'Voice'], ['为这句台词配音，按实际语速编排手势和停顿：', 'Voice this line and time the gestures and pauses to the recording: ']],
+  [Check, ['姿态检查', 'Pose check'], ['检查当前动作的验证报告，测量三个关键姿态的手掌位置，给出改进建议。', 'Read the validation report, measure palm positions at three key poses and suggest improvements.']],
+];
+
 // Keep each translation paired so a language switch preserves the current draw.
 const ideas = [
   ['假装拧开一瓶摇过的汽水', 'Open a soda someone shook'],
@@ -135,12 +160,11 @@ const ideas = [
 
 const normalize = text => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
-export function createSuggestionPicker() {
+export function createMotionWelcome(actions) {
   const seen = new Set();
   let previous = [];
-  return (actions, sessions) => {
-    const existing = new Set(actions.map(action => normalize(action.metadata.name)));
-    for (const session of sessions) existing.add(normalize(session.title));
+  function pick() {
+    const existing = new Set(actions().map(action => normalize(action.metadata.name)));
     const pool = ideas.filter(pair => !pair.some(text => existing.has(normalize(text))));
     const batch = [];
     while (batch.length < Math.min(3, pool.length)) {
@@ -156,5 +180,6 @@ export function createSuggestionPicker() {
     for (const pair of batch) seen.add(pair);
     previous = batch;
     return batch;
-  };
+  }
+  return { greetings, ideas: pick, recommendations, skill: 'motion' };
 }

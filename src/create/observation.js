@@ -1,0 +1,63 @@
+import { Matrix4, Vector3 } from 'three';
+
+export function virtualCamera({ position = [1.05, -.88, 1.36], target = [.32, 0, .76], fov = 52 } = {}) {
+  const eye = new Vector3(...position), center = new Vector3(...target);
+  if (eye.distanceTo(center) < .001) throw Error('Camera and target must be distinct');
+  const up = position[0] === target[0] && position[1] === target[1] ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1);
+  const m = new Matrix4().lookAt(eye, center, up).elements;
+  return { name: 'agent', fov, position, rotation: [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]] };
+}
+function canvas(width, height) {
+  const node = document.createElement('canvas');
+  node.width = width; node.height = height;
+  return node.getContext('2d');
+}
+export async function viewImage(value, limit = 1280) {
+  if (!(value instanceof Uint8Array)) throw Error('Expected an image file');
+  const bitmap = await createImageBitmap(new Blob([value]));
+  const scale = Math.min(1, limit / Math.max(bitmap.width, bitmap.height));
+  const view = canvas(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale));
+  view.drawImage(bitmap, 0, 0, view.canvas.width, view.canvas.height);
+  bitmap.close();
+  return { image: view.canvas.toDataURL('image/png'), width: view.canvas.width, height: view.canvas.height };
+}
+
+export async function observe(ctx, input, signal) {
+  if (ctx.status().backend !== 'sim') throw Error('Virtual cameras require SIM. Use Robot camera capture for REAL.');
+  const pose = input.camera ? await ctx.lab({ action: 'camera', camera: input.camera }) : virtualCamera(input);
+  const frame = await ctx.stage.captureCamera({ ...pose, depth: true });
+  signal.throwIfAborted();
+  const { width, height, rgb, depth } = frame;
+  const view = canvas(width, height), pixels = view.createImageData(width, height);
+  let x = 0, y = 0, count = 0;
+  const color = input.rgb;
+  for (let i = 0; i < width * height; i++) {
+    const [r, g, b] = rgb.subarray(i * 3, i * 3 + 3);
+    if (color && Math.hypot(r - color[0], g - color[1], b - color[2]) <= (input.tolerance ?? 48)) {
+      count++; x += i % width; y += Math.floor(i / width);
+    }
+    const gray = depth[i] ? 255 / (1 + depth[i]) : 0;
+    pixels.data.set(input.depth ? [gray, gray, gray, 255] : [r, g, b, 255], i * 4);
+  }
+  view.putImageData(pixels, 0, 0);
+  const point = input.pixel ?? (count ? [Math.round(x / count), Math.round(y / count)] : [width >> 1, height >> 1]);
+  const [u, v] = point;
+  if (u >= width || v >= height) throw Error('Pixel outside frame');
+  const z = depth[v * width + u];
+  const focal = height / (2 * Math.tan(pose.fov * Math.PI / 360));
+  const world = z ? pose.position.map((p, i) => p + z * (
+    pose.rotation[3 * i] * (u + .5 - width / 2) / focal + pose.rotation[3 * i + 1] * (height / 2 - v - .5) / focal - pose.rotation[3 * i + 2])) : null;
+  if (input.label || count) {
+    view.strokeStyle = '#00ffd5'; view.lineWidth = 2;
+    view.beginPath(); view.arc(u, v, 7, 0, Math.PI * 2); view.stroke();
+    view.fillStyle = 'white'; view.shadowBlur = 4; view.shadowColor = 'black'; view.font = 'bold 13px sans-serif';
+    view.fillText(input.label ?? 'RGB', u + 10, v);
+  }
+  if (input.save) {
+    const blob = await new Promise(resolve => view.canvas.toBlob(resolve));
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    signal.throwIfAborted();
+    ctx.project.write(input.save, bytes, 'agent');
+  }
+  return { image: view.canvas.toDataURL('image/png'), width, height, pose, depthMeters: z, point, world, matchedPixels: count };
+}

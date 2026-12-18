@@ -246,6 +246,7 @@ const gestureOptions = {
 };
 const ui = createUI({
   select,
+  setIntroductionMask(bounds, duration) { stage?.setIntroductionMask(bounds, duration); },
   method(method) { localStorage.setItem('metalbrew.input', method || ''); updateHandles(); },
   command,
   variant(value) { if (!ready || !sceneEntry(current)?.endEffectors || grippers === value) return; grippers = value; localStorage.setItem('metalbrew.eef', value ? 'gripper' : 'hand'); select(current); },
@@ -276,17 +277,6 @@ const navigation = document.querySelector('.left-panels');
 const workspaceRoot = panels.parentElement;
 let sheetPosition;
 function syncViewInsets() {
-  if (document.body.classList.contains('is-create')) {
-    const top = 56, bottom = (document.querySelector('.create-environment')?.offsetHeight || 0) + 16;
-    const height = Math.max(1, canvas.clientHeight - top - bottom);
-    const aspect = sceneEntry(current)?.minViewAspect ?? 1;
-    const zoom = Math.min(height, canvas.clientWidth / aspect) / Math.max(1, canvas.clientHeight);
-    sceneView.style.setProperty('--scene-preview-height', `${100 * zoom}%`);
-    sceneView.style.setProperty('--scene-offset-x', '0px');
-    document.body.style.setProperty('--cr-bottom', bottom + 'px');
-    stage?.setViewInsets({ top, bottom, zoom });
-    return;
-  }
   if (narrowWorkspace()) {
     sceneView.style.setProperty('--scene-offset-x', '0px');
     sceneView.style.removeProperty('--scene-preview-height');
@@ -307,7 +297,9 @@ function syncViewInsets() {
     const bottom = Math.max(0, height - top);
     const mobileMinAspect = demo ? 1 : (sceneEntry(current)?.mobileMinViewAspect ?? 1);
     const requiredWidth = height * (.82 - .28 * fraction) * mobileMinAspect;
-    stage.setViewInsets({ bottom, zoom: Math.min(1, width / requiredWidth) });
+    const sceneTop = document.body.classList.contains('is-notebook') ? parseFloat(getComputedStyle(workspaceRoot).getPropertyValue('--create-clearance')) || 0 : 0;
+    const zoom = Math.min(1, width / requiredWidth, sceneTop ? Math.max(.2, (top - sceneTop) / (height * .85)) : 1);
+    stage.setViewInsets({ top: sceneTop, bottom, zoom });
     return;
   }
   if (demoPlayer) return;
@@ -356,7 +348,6 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   if (!demo) immediateLoading ||= document.body.classList.contains('workspace-entry');
   const crossCategory = Boolean(current && id > 0 && sceneCategory(current) !== sceneCategory(name));
   const releaseRoboUI = roboSession?.dispose({ preserveUI: true }); roboSession = null;
-  const advanced = !!entry.notebook && document.body.classList.contains('is-create');
   const releaseNotebookUI = notebookSession?.dispose({ preserveUI: true }); notebookSession = null;
   const releaseUI = releaseRoboUI || releaseNotebookUI;
   disposeDynamics();
@@ -500,7 +491,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     const environment = studio ?? notebookRuntimeEnvironment(entry.notebook);
     const resources = notebookResources(environment);
     const steps = Object.entries(studio ? { simulation: resources.simulation } : resources).map(([id, resources]) => ({ id, label: resourceLabels[id] || id, resources }));
-    if (!studio) beginLoading(modelId, steps, 'Notebook Worker');
+    if (!studio) beginLoading(modelId, steps, 'Create Worker');
     try {
       const [module, page] = await Promise.all([authoringModule, sceneModule]);
       if (generation !== id) return;
@@ -511,7 +502,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
         client = module.createStudio({ ...options, environment: studio });
       } else {
         notebookRuntime ??= module.createNotebookRuntime(entry.notebook);
-        client = module.createNotebook({ ...options, wristCameras: ui.wristCameras, runtime: notebookRuntime, sim2real: observer ? null : entry.sim2real, canCreate: !observer && !mobileDevice, advanced, syncViewInsets });
+        client = module.createNotebook({ ...options, wristCameras: ui.wristCameras, runtime: notebookRuntime, sim2real: observer ? null : entry.sim2real });
       }
       notebookSession = client;
       const [nextVisual, , commitPanel] = await Promise.all([prepareVisual(modelId), client.ready, panel]);

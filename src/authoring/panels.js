@@ -8,8 +8,7 @@ import Plus from '@icon-park/svg/es/icons/Plus';
 import Close from '@icon-park/svg/es/icons/Close';
 import Send from '@icon-park/svg/es/icons/ArrowUp';
 import Square from '@icon-park/svg/es/icons/Square';
-import { sceneBreadcrumb, sceneIntroduction } from '../ui/scene-controls.js';
-import { featureTags } from '../scenes/features.js';
+import { sceneIntroduction, updateIntroduction } from '../ui/scene-controls.js';
 import { glyph, icon } from '../ui/lite-icons.js';
 
 import { sceneEntry } from '../scenes/index.js';
@@ -61,14 +60,14 @@ export function renderAttachments(form, attachments, busy) {
 let introductions;
 window.addEventListener('languagechange', () => {
   const article = document.getElementById('studio-introduction');
-  if (article) article.innerHTML = markdown.parse(introductions[locale]);
+  if (article) updateIntroduction(article, markdown.parse(introductions[locale]));
 });
 
 export function mountStudioPanels({ interaction, detail }, id, intro) {
   introductions = intro;
   const entry = sceneEntry(id);
   interaction.classList.add('studio-intro'); detail.classList.add('studio-window');
-  interaction.innerHTML = sceneBreadcrumb(entry) + sceneIntroduction(markdown.parse(intro[locale]), 'studio-introduction') + featureTags(entry);
+  interaction.innerHTML = sceneIntroduction(entry, markdown.parse(intro[locale]), 'studio-introduction');
 }
 
 export function insertStudioLibrary(interaction, title, items, actions = '') {

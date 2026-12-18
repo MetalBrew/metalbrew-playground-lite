@@ -6,8 +6,8 @@ import { normalizeLines, speechScript } from '../../../src/scenes/D01_motion_gen
 import { createPresetLoader, presetRow } from '../../../src/scenes/D01_motion_generation/studio/presets.js';
 import { formatDirect } from '../../../src/scenes/D01_motion_generation/studio/direct.js';
 import { packPreset } from './preset.js';
-import { createHarness } from '../../../src/scenes/D01_motion_generation/studio/harness.js';
-import { commitMotion, deliverMotion, studioState as state } from '../../../src/scenes/D01_motion_generation/studio/store.js';
+import { evaluationAgent } from './evaluation-agent.js';
+import { commitMotion, studioState as state } from '../../../src/scenes/D01_motion_generation/studio/store.js';
 import { sceneEntry, loadScene } from '../../../src/scenes/index.js';
 
 export async function evaluate(config, notify = () => {}, prepare = false) {
@@ -22,7 +22,7 @@ export async function evaluate(config, notify = () => {}, prepare = false) {
     else if (data.type === 'playback') playbackTime = data.time;
   }, error(error) { notify({ error: error.message }); } });
   const speech = createSpeechRuntime();
-  let presets;
+  let presets, agent;
   async function dialogueFor(example) {
     if (!example.speech) return;
     const saved = await presets.load(presetRow(example)).catch(() => null);
@@ -53,17 +53,17 @@ export async function evaluate(config, notify = () => {}, prepare = false) {
   }
   try {
     const { robot } = await runtime.ready;
-    presets = createPresetLoader(entry.id, robot);
+    presets = createPresetLoader(entry.id, robot, runtime);
     const motions = await (await fetch(new URL('./motions.json', import.meta.url))).json();
     for (const example of page.examples) example.source = formatDirect(motions[example.id.slice(5)]);
     const compile = source => runtime.call('compile', { source });
-    const transform = value => runtime.call('transform', value);
+    const python = source => runtime.call('python', { source, files: new Map(), changes: new Map() });
     const compose = value => runtime.call('music', value);
-    state.actions = []; state.drafts.clear();
-    const harnessOptions = { robot, skills: page.skills, robotGuide: page.robotGuide, examples: page.examples, actions: () => state.actions, compile, transform, compose, deliver: (input, signal) => deliverMotion(input, runtime, signal) };
+    state.actions = [];
     for (const example of page.examples) {
       const result = await compile(example.source);
       check(`demo:${example.id}`, result.report.passed, result.report.errors);
+      check(`tracking:${example.id}`, result.report.checks.tracking === 'passed', result.report.warnings);
       const dialogue = await dialogueFor(example);
       const duration = result.report.metrics.duration;
       const music = example.music && await compose({ ...example.music, duration });
@@ -74,7 +74,7 @@ export async function evaluate(config, notify = () => {}, prepare = false) {
       action.readonly = true;
     }
     for (const [name, code] of [['syntax', 'def generate(:'], ['runtime', 'motion = missing_name']]) {
-      const rejected = await transform({ code, motion: {}, reference: null }).then(() => false, () => true);
+      const rejected = !(await python(code)).success;
       check(`diagnostic:python-${name}`, rejected);
     }
     const track = (angle) => JSON.stringify({ duration: 6, loop: false, tracks: { right_shoulder_roll_joint: [[0, -.18], [3, angle], [6, -.18]] } });
@@ -90,12 +90,14 @@ export async function evaluate(config, notify = () => {}, prepare = false) {
     const touch = (angle, t) => compile(JSON.stringify({ duration: 1, loop: false, tracks: {
       right_shoulder_roll_joint: [[0, -.18], [t, angle], [1, -.18]],
     } }));
-    const gentle = await touch(-.01, .5);
+    // On the S8 hulls this shoulder angle gives about 0.5 mm of torso contact.
+    const shallow = .018;
+    const gentle = await touch(shallow, .5);
     check('contact:gentle', gentle.report.passed, gentle.report);
-    const fast = await touch(-.01, .01);
+    const fast = await touch(shallow, .01);
     check('contact:fast', fast.report.errors.some(e => e.code === 'collision' &&
       e.distance >= e.limit && e.closing_speed > e.speed_limit), fast.report);
-    const deep = await touch(.01, .5);
+    const deep = await touch(.04, .5);
     check('contact:deep', deep.report.errors.some(e => e.code === 'collision' &&
       e.distance < e.limit && e.closing_speed <= e.speed_limit), deep.report);
     const original = state.actions[0];
@@ -169,92 +171,74 @@ export async function evaluate(config, notify = () => {}, prepare = false) {
     let mismatchRejected = false;
     try { await runtime.call('import', altered); } catch { mismatchRejected = true; }
     check('package:source-mismatch-rejected', mismatchRejected);
-    const demo = state.actions[1];
-    let readonlyRejected = false;
-    try { commitMotion({ name: demo.metadata.name, source: demo.source, result: { ...demo }, actionId: demo.id, baseVersion: 1 }); } catch { readonlyRejected = true; }
-    check('delivery:readonly-demo', readonlyRejected);
     const editable = commitMotion({ name: '手动副本', source: original.source, result: original });
-    let conflictRejected = false;
-    try { commitMotion({ name: editable.metadata.name, source: editable.source, result: editable, actionId: editable.id, baseVersion: 0 }); } catch { conflictRejected = true; }
-    check('delivery:version-conflict', conflictRejected && editable.metadata.version === 1);
+    const revision = commitMotion({ name: editable.metadata.name, source: editable.source, result: editable, actionId: editable.id, version: 4 });
+    check('delivery:explicit-version', revision.metadata.version === 4);
     const beforeLoads = loads;
-    const hanging = transform({ code: 'while True:\n    pass', motion: {}, reference: null }).then(() => false, (error) => error.name === 'AbortError');
+    const hanging = python('while True:\n    pass').then(() => false, (error) => error.name === 'AbortError');
     setTimeout(() => runtime.cancel(), 120);
     check('cancel:reject-pending', await hanging);
     for (let i = 0; i < 200 && loads === beforeLoads; i++) await new Promise((resolve) => setTimeout(resolve, 100));
     check('cancel:worker-recovered', loads > beforeLoads);
     check('cancel:compile-after-recovery', (await compile(original.source)).report.passed);
-    const harness = createHarness({ ...harnessOptions, measure: (poses) => runtime.call('measure_pose', poses), synthesize: speech.synthesize });
-    const directTurn = author => harness.run({ session: { messages: [] }, signal: new AbortController().signal, event() {}, author });
-    const repaired = await directTurn(async call => {
-      const draft = { name: '避碰测试', action_id: '', base_version: 0 };
-      const feedback = await call('deliver_motion', { ...draft, ...JSON.parse(track(1.5)) });
-      check('agent:collision-feedback', feedback.errors.some(e =>
-        e.code === 'collision' && e.stage === 'reference' && e.first && e.second && Number.isFinite(e.time)));
-      await call('edit_tracks', { edits: [{ joint: 'right_shoulder_roll_joint', start: 0, end: 6, samples: [[0, -.18], [3, -.3], [6, -.18]] }] });
-      await call('deliver_motion', draft);
-    });
-    check('agent:collision-repair', repaired.delivered);
-    const nod = { name: '直写测试', action_id: '', base_version: 0, duration: 3, loop: false, tracks: {
+    agent = await evaluationAgent(entry.id, robot, runtime, speech);
+    const { call } = agent;
+    const path = 'draft.json';
+    const write = source => call('write_file', { path, source });
+    const send = (name, options) => call('deliver_motion', { path, name, version: 1, ...options });
+    await write(track(1.5));
+    const feedback = await send('避碰测试');
+    check('agent:collision-feedback', feedback.errors.some(e =>
+      e.code === 'collision' && e.stage === 'reference' && e.first && e.second && Number.isFinite(e.time)));
+    await write(track(-.3));
+    check('agent:collision-repair', !!(await send('避碰测试')).card);
+    const nod = { duration: 3, loop: false, tracks: {
       head_pitch_joint: [[0, 0], [.5, -.03], [1.15, .14], [1.35, .14], [2.1, -.02], [2.65, 0], [3, 0]],
       head_yaw_joint: [[0, 0], [1.5, -.04], [3, 0]],
     } };
-    const created = await directTurn(call => call('deliver_motion', nod));
-    check('agent:direct-create', created.delivered && state.actions[0].metadata.name === nod.name);
-    const updated = await directTurn(async call => {
-      const { actions } = await call('list_files', {});
-      const item = actions.find(a => a.name === nod.name);
-      const { content } = await call('read_file', { path: item.motion_path });
-      check('agent:direct-read', item.version === 1 && JSON.stringify(content.tracks) === JSON.stringify(nod.tracks));
-      await call('deliver_motion', { name: item.name, action_id: item.id, base_version: item.version,
-        edits: [{ joint: 'head_pitch_joint', start: 1, end: 1.5, samples: [[1.12, .11], [1.38, .11]] }] });
-    });
-    const revised = state.actions[0];
-    const expected = { ...nod.tracks, head_pitch_joint: [[0, 0], [.5, -.03], [1.12, .11], [1.38, .11], [2.1, -.02], [2.65, 0], [3, 0]] };
-    check('agent:direct-update', updated.delivered && revised.metadata.version === 2 && !revised.metadata.scripts &&
-      JSON.stringify(JSON.parse(revised.source).tracks) === JSON.stringify(expected));
-    await directTurn(async call => {
-      const times = [0, .72, 1.5, 2.1, 3];
-      const reach = { duration: 3, loop: false, tracks: {
-        right_shoulder_pitch_joint: [[0, 0], [.72, .06], [2.1, -.25], [3, -.25]],
-        right_elbow_joint: [[0, 0], [.83, .035], [2.35, -.1], [3, -.1]],
-      } };
-      await call('write_motion', reach);
-      const sample = await call('measure_pose', { times });
-      const heights = sample.poses.map(pose => pose.hands.right.palm[2]);
-      check('agent:anticipation-and-follow-through', heights[1] < heights[0] && heights[2] > heights[1] && heights[4] > heights[3], heights);
-      const pose = await call('measure_pose', { poses: [{ right_shoulder_pitch_joint: -.25, right_elbow_joint: -.1 }] });
-      check('agent:pose-endpoint', Math.abs(heights[4] - pose.poses[0].hands.right.palm[2]) < .001);
-      const saved = await call('measure_pose', { times, input_path: `/actions/${revised.id}/motion.json` });
-      check('agent:sample-existing', saved.poses.every(pose => pose.hands.right.palm[2] === heights[0]));
-      const invalid = await call('measure_pose', { times: [3.01] }).then(() => false, () => true);
-      check('agent:sample-range', invalid);
-    });
-    const mixed = await harness.run({
-      session: { messages: [] }, signal: new AbortController().signal, event() {},
-      async author(call) {
-        await call('run_python', { code: "assert reference is None\nmotion = dict(duration=3, loop=False, tracks={'head_pitch_joint': [[0,0],[3,0]]})" });
-        await call('edit_tracks', { edits: [{ joint: 'head_pitch_joint', start: 1, end: 2, samples: [[1.5, .08]] }] });
-        await call('run_python', { code: "motion['tracks']['head_pitch_joint'][1][1] *= .5" });
-        const { music_id } = await call('compose_music', { source: 'export default song({ bpm: 100, bars: 1 }, { keys: note("c4 ~ e4 g4").sound("keys").gain(.5) });' });
-        await call('run_python', { code: "assert music['tracks'] == ['keys'] and abs(music['events'][1][0] - 1.2) < .001\nassert check_sync([(1.5, 'head_pitch_joint', 'max')])['within_30ms'] == 1" });
-        await call('deliver_motion', { name: '合成测试', action_id: '', base_version: 0, music_id });
-      },
-    });
+    await write(JSON.stringify(nod));
+    const { card } = await send('直写测试');
+    const item = (await call('list_motions', {})).motions.find(a => a.id === card.id);
+    check('agent:direct-create', item.name === '直写测试' && item.version === 1);
+    const content = await call('read_file', { path: item.path });
+    check('agent:direct-read', JSON.stringify(JSON.parse(content).tracks) === JSON.stringify(nod.tracks));
+    nod.tracks.head_pitch_joint.splice(2, 2, [1.12, .11], [1.38, .11]);
+    await write(JSON.stringify(nod));
+    const revised = (await send(item.name, { id: item.id, version: 2 })).card;
+    check('agent:direct-update', revised.version === 2 && await call('read_file', { path: item.path }) === JSON.stringify(nod));
+    const times = [0, .72, 1.5, 2.1, 3];
+    await write(JSON.stringify({ duration: 3, loop: false, tracks: {
+      right_shoulder_pitch_joint: [[0, 0], [.72, .06], [2.1, -.25], [3, -.25]],
+      right_elbow_joint: [[0, 0], [.83, .035], [2.35, -.1], [3, -.1]],
+    } }));
+    const sample = await call('measure_pose', { times, path });
+    const heights = sample.poses.map(pose => pose.hands.right.palm[2]);
+    check('agent:anticipation-and-follow-through', heights[1] < heights[0] && heights[2] > heights[1] && heights[4] > heights[3], heights);
+    const pose = await call('measure_pose', { poses: [{ right_shoulder_pitch_joint: -.25, right_elbow_joint: -.1 }] });
+    check('agent:pose-endpoint', Math.abs(heights[4] - pose.poses[0].hands.right.palm[2]) < .001);
+    const saved = await call('measure_pose', { times, path: revised.path });
+    check('agent:sample-existing', saved.poses.every(pose => pose.hands.right.palm[2] === heights[0]));
+    check('agent:sample-range', await call('measure_pose', { times: [3.01], path }).then(() => false, () => true));
+    const scripts = [
+      "import json\nmotion = dict(duration=3, loop=False, tracks={'head_pitch_joint': [[0,0],[1.5,.08],[3,0]]})",
+      "motion['tracks']['head_pitch_joint'][1][1] *= .5\njson.dump(motion, open('draft.json', 'w'))",
+      "music = json.load(open('work/music.json'))\nassert music['tracks'] == ['keys'] and abs(music['events'][1][0] - 1.2) < .001",
+    ];
+    await call('write_file', { path: 'song.music.js', source: 'export default song({ bpm: 100, bars: 1 }, { keys: note("c4 ~ e4 g4").sound("keys").gain(.5) });' });
+    const { music_id } = await call('compose_music', { path: 'song.music.js' });
+    const paths = [];
+    for (const [i, source] of scripts.entries()) {
+      const path = 'step-' + i + '.py';
+      await call('write_file', { path, source });
+      const result = await call('run_file', { path });
+      check('agent:python-' + i, result.success, result.output);
+      paths.push(path);
+    }
+    const mixed = await send('合成测试', { music_id, scripts: paths });
     const action = state.actions[0];
-    check('agent:python-json-delivery', mixed.delivered && JSON.parse(action.source).tracks.head_pitch_joint[1][1] === .04);
-    await harness.run({
-      session: { messages: [] }, signal: new AbortController().signal, event() {},
-      async author(call) {
-        const code = "assert music['tracks'] == ['keys']";
-        await call('run_python', { input_path: `/actions/${action.id}/motion.json`, code });
-        await call('read_track', { input_path: `/actions/${demo.id}/motion.json`, joint: 'head_pitch_joint', start: 0, end: 1 });
-        await call('run_python', { input_path: '/work/motion.json', code });
-        await call('write_motion', JSON.parse(action.source));
-        await call('run_python', { code: 'assert music is None' });
-        check('agent:draft-music-context', true);
-      },
-    });
+    check('agent:python-json-delivery', mixed.card && JSON.parse(action.source).tracks.head_pitch_joint[1][1] === .04);
+    const timing = await call('read_file', { path: 'actions/' + action.id + '/music.json' });
+    check('agent:draft-music-context', JSON.parse(timing).tracks[0] === 'keys');
     const [restored] = await runtime.call('import', await runtime.call('export', [pack(action)]));
     const mix = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(restored.mix.slice().buffer);
     check('package:walzer-roundtrip', action.sound.type === 'audio/flac' && !action.music.samples &&
@@ -271,7 +255,7 @@ export async function evaluate(config, notify = () => {}, prepare = false) {
         session.messages.push({ role: 'user', content: prompt });
         const abort = new AbortController(), timer = setTimeout(() => { abort.abort(); runtime.cancel(); }, 240000);
         try {
-          const result = await harness.run({ config, session, signal: abort.signal, event(event) { if (event.type !== 'text') { session.events.push(event); notify({ turn: i + 1, type: event.type, name: event.name, state: event.state }); } } });
+          const result = await agent.run({ config, session, signal: abort.signal, event(event) { if (event.type !== 'text') { session.events.push(event); notify({ turn: i + 1, type: event.type, name: event.name, state: event.state }); } } });
           check(`agent:turn-${i + 1}`, result.delivered);
         } finally { clearTimeout(timer); }
       }
@@ -286,7 +270,7 @@ export async function evaluate(config, notify = () => {}, prepare = false) {
         sessions.push(handSession);
         const abort = new AbortController(), timer = setTimeout(() => { abort.abort(); runtime.cancel(); }, 240000);
         try {
-          const result = await harness.run({ config, session: handSession, signal: abort.signal, event(event) { if (event.type !== 'text') { handSession.events.push(event); notify({ side, type: event.type, name: event.name, state: event.state }); } } });
+          const result = await agent.run({ config, session: handSession, signal: abort.signal, event(event) { if (event.type !== 'text') { handSession.events.push(event); notify({ side, type: event.type, name: event.name, state: event.state }); } } });
           const action = state.actions.find((a) => a.metadata.name === name);
           check(`agent:hand-${side}-delivery`, result.delivered && action?.report.passed);
           const group = new Set(robot.groups[`${side}_hand`]), width = robot.joint_names.length;
@@ -304,5 +288,5 @@ export async function evaluate(config, notify = () => {}, prepare = false) {
     }
     return output();
   } catch (error) { return { passed: false, error: config?.apiKey ? error.message.replaceAll(config.apiKey, '[key]') : error.message, results, sessions }; }
-  finally { speech.dispose(); presets?.dispose(); runtime.dispose(); }
+  finally { agent?.dispose(); speech.dispose(); presets?.dispose(); runtime.dispose(); }
 }

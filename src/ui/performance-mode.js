@@ -2,7 +2,8 @@ import { harmony, mobileDevice } from './device.js';
 
 const key = 'metalbrew.performanceMode';
 const listeners = new Set();
-export let performanceMode = mobileDevice || harmony;
+export const defaultPerformanceMode = mobileDevice || harmony;
+export let performanceMode = defaultPerformanceMode;
 try {
   const saved = localStorage.getItem(key);
   if (saved === 'true' || saved === 'false') performanceMode = saved === 'true';

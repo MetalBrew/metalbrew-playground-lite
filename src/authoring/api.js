@@ -1,3 +1,4 @@
+import { nativeProvider } from './reasoning.js';
 import { msg } from '../locales/index.js';
 export { loadAPI, saveAPI } from './api-config.js';
 
@@ -5,13 +6,18 @@ const preferredModel = 'gpt-6.3-astra';
 export const selectModel = (models) => models.includes(preferredModel) ? preferredModel : models[0] || '';
 
 export function endpoint(config, path) {
-  const url = new URL(config.baseUrl.replace(/\/+$/, '') + '/' + path);
+  const url = new URL(config.baseUrl);
+  const native = nativeProvider(url);
+  if (url.pathname === '/' && native) url.pathname = native === 'google' ? '/v1beta' : '/v1';
+  url.pathname = url.pathname.replace(/\/+$/, '') + '/' + path;
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error(msg.api.invalidUrl);
   return url.href;
 }
 
 async function request(config, path, signal, body) {
-  const headers = { Authorization: `Bearer ${config.apiKey}` };
+  const native = nativeProvider(config.baseUrl);
+  const headers = native === 'anthropic' ? { 'x-api-key': config.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }
+    : native === 'google' ? { 'x-goog-api-key': config.apiKey } : { Authorization: 'Bearer ' + config.apiKey };
   if (body) headers['Content-Type'] = 'application/json';
   const response = await fetch(endpoint(config, path), {
     method: body ? 'POST' : 'GET', credentials: 'omit', signal, headers, body: JSON.stringify(body),
@@ -26,9 +32,13 @@ async function request(config, path, signal, body) {
 
 export async function listModels(config, signal) {
   const response = await request(config, 'models', signal);
-  const data = (await response.json())?.data;
+  const json = await response.json();
+  const data = json?.data ?? json?.models?.filter(m => m.supportedGenerationMethods?.includes('generateContent'))
+    .map(m => ({ ...m, id: m.name.replace(/^models\//, '') }));
   if (!Array.isArray(data)) throw new Error(msg.api.invalidList);
-  return [...new Set(data.map((item) => item.id).filter((id) => typeof id === 'string'))].sort();
+  return new Map(data.filter(item => typeof item.id === 'string').map(item => [
+    item.id, item,
+  ]));
 }
 
 export async function responses(config, body, signal) {
@@ -92,6 +102,11 @@ export async function completion(config, messages, tools, signal, onText = () =>
 }
 
 export async function testModel(config, signal) {
+  if (nativeProvider(config.baseUrl)) {
+    const { testNative } = await import('./language-model.js');
+    if (!await testNative(config, signal)) throw Error(msg.api.incompleteTool);
+    return msg.api.connected;
+  }
   const tools = [{ type: 'function', function: { name: 'check_connection', description: 'Confirm tool calling works.', parameters: { type: 'object', properties: {}, required: [] } } }];
   const first = await completion(config, [{ role: 'user', content: 'Call check_connection exactly once to test tool calling. Do not answer before calling it.' }], tools, signal);
   const calls = first.tool_calls;

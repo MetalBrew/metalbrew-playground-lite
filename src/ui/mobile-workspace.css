@@ -65,16 +65,8 @@
   min-height: 38px;
 }
 
-.mobile-workspace:not(.is-exploring) .site-brand :is(.brand-name, .brand-playground, .lite, .display-toggle) {
-  display: none;
-}
-
-.mobile-workspace:not(.is-exploring) .site-brand .brand-logo {
-  display: block;
-  width: 32px;
-  height: 32px;
-  aspect-ratio: 1;
-}
+.mobile-workspace:not(.is-exploring) .site-brand .brand-wordmark { display: none }
+.mobile-workspace:not(.is-exploring) .settings-trigger { margin: 0; width: 44px; height: 44px }
 
 .mobile-workspace:not(.is-exploring) .mobile-explore-back {
   position: absolute;
@@ -212,10 +204,6 @@ body.mobile-workspace #playground > .right-panels:has(> .notebook-window[data-sh
   overflow: clip;
   background: var(--mobile-panel);
   scroll-margin-top: 0;
-}
-
-.mobile-workspace .notebook-window::before {
-  display: none;
 }
 
 .mobile-workspace .notebook-toolbar {
@@ -373,27 +361,6 @@ body.mobile-workspace #playground > .right-panels:has(> .notebook-window[data-sh
 body.mobile-workspace:is(.is-loading, .is-switching, :not(.workspace-ready)) :is(.mobile-sheet-header, .sidebar-resize),
 .mobile-workspace #playground:has(.demo-loading) .mobile-sheet-header {
   visibility: hidden;
-}
-
-.mobile-workspace :is(.description, .studio-intro .description) {
-  --intro-collapsed-height: 150px;
-}
-
-.mobile-workspace #detail:has(> .mobile-demo-entry) .description {
-  margin-bottom: 26px;
-}
-
-.mobile-workspace .right-panels .description-text h1 {
-  margin-bottom: 10px;
-}
-
-.mobile-workspace .expand-intro {
-  min-height: 32px;
-  margin-top: -25px;
-}
-
-.mobile-workspace .breadcrumb {
-  margin-bottom: 6px;
 }
 
 .mobile-demo-entry {

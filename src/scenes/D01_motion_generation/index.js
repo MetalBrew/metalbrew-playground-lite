@@ -1,16 +1,10 @@
 import { msg } from '../../locales/index.js';
 import zhIntro from './zh/intro.md?raw';
 import enIntro from './en/intro.md?raw';
-import guide from './skill.md?raw';
-import motionDesign from './motion-design.md?raw';
-import robotGuide from './robot.md?raw';
 import { performances } from './performances.js';
 import { theatre } from './theatre.js';
 
 export const intro = { zh: zhIntro, en: enIntro };
-export { robotGuide };
-export const skills = `${guide}\n${motionDesign}`;
-
 export const examples = [
   ...performances,
   ...theatre,

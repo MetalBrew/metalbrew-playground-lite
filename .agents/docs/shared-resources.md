@@ -9,15 +9,15 @@
 | 需要 | 入口与用法 |
 | --- | --- |
 | 基础样式、主题、图标 | [lite-ui.css](../../src/ui/lite-ui.css)、[theme.css](../../src/ui/theme.css)、[theme.js](../../src/ui/theme.js)、[lite-icons.js](../../src/ui/lite-icons.js) 管常见布局、控件和颜色。场景样式继承变量，只定义自身差异。 |
-| 面包屑、简介、按钮和重置 | [scene-controls.js](../../src/ui/scene-controls.js) 的 `sceneBreadcrumb`、`sceneIntroduction`、`button`、`resetSceneButton`。能力统一用 [features.js](../../src/scenes/features.js) 的 `sceneFeatures`、`featureTags`、`featureIcon`。 |
+| 面包屑、简介、按钮和重置 | [scene-controls.js](../../src/ui/scene-controls.js) 的 `sceneIntroduction`、`button`、`resetSceneButton`。[介绍模块](../../src/ui/scene-introduction.js) 负责宽窄屏定位与折叠。[主视图遮罩](../../src/rendering/introduction-mask.js) 用当前视角的天空与地面淡化物体，仅在宽屏折叠态使用。目录图标与介绍区能力标签统一用 [features.js](../../src/scenes/features.js) 的 `sceneFeatures`、`featureTags`、`featureIcon`。 |
 | 侧栏、切换和窄屏 | [workspace.js](../../src/ui/workspace.js)、[sidebar.js](../../src/ui/sidebar.js)、[mobile-layout.js](../../src/ui/mobile-layout.js) 管工作台两侧栏、响应式区域和进入退出。规则和设备边界见 [手机与窄屏 UI](mobile-ui.md)。创作区域共用 [authoring/panels.js](../../src/authoring/panels.js) 和 [authoring/sidebar.js](../../src/authoring/sidebar.js)。 |
 | 列表与选择 | [list.js](../../src/ui/list.js) 的 `observeScrollEdges` 让渐变只覆盖被裁切边缘，`updateKeyedList` 按稳定键复用行。目录项、动作、工具和配置用同类数据生成。 [choice-state.js](../../src/ui/choice-state.js) 提供统一选择状态。 |
 | 对话框、弹层、开关 | [dialog.js](../../src/ui/dialog.js)、[overlays.js](../../src/ui/overlays.js)、[toggle-field.js](../../src/ui/toggle-field.js)。沿用组件的焦点、键盘、可访问名称和状态语义。 |
 | 动画时序 | [lite-motion.js](../../src/ui/lite-motion.js) 提供时长、缓动和减少动态效果等配置。[workspace.js](../../src/ui/workspace.js) 管工作台布局。 |
-| 展开、收起与背景渐变模糊 | Notebook 大图和环境详情共用 [focus-motion.js](../../src/ui/focus-motion.js) 的矩形弹簧过渡及 [focus-backdrop.js](../../src/ui/focus-backdrop.js) 的分层背景。各自定义展开、收回位置及交互。 |
+| 展开、收起与背景渐变模糊 | 探索页与 Create 顶栏复用 [brand.js](../../src/ui/brand.js) 的 `createHeaderBackdrop`，由各自主题设置渐变底色。Notebook 大图和环境详情共用 [focus-motion.js](../../src/ui/focus-motion.js) 的矩形弹簧过渡及 [focus-backdrop.js](../../src/ui/focus-backdrop.js) 的分层背景。各自定义展开、收回位置及交互。 |
 | 加载、进度和占位 | [loading-screen.js](../../src/ui/loading-screen.js)、[loading-progress.js](../../src/ui/loading-progress.js)、[loading-step.js](../../src/ui/loading-step.js) 管加载界面、百分比滚动与步骤。资源状态来自 [Downloads](../../src/scenes/resources.js) 与实际初始化状态。 |
 | 播放和姿态过渡 | [playback-controls.js](../../src/ui/playback-controls.js) 为播放、倍速和进度条，[demos/](../../src/demos/) 为录制播放，[pose-transition.js](../../src/simulation/pose-transition.js) 为动作进入、跳转和归位过渡。 |
-| 创作工作面板和设置 | [authoring/](../../src/authoring/) 共用 API 配置、模型字段、面板与样式。[python/editor.js](../../src/python/editor.js) 共用 Python 编辑器。私有 Harness、媒体流程和任务协议位于各自的 [例程目录](../../src/scenes/)。 |
+| 创作工作面板和设置 | [settings.js](../../src/ui/settings.js) 统一管理通用和模型设置。 [authoring/](../../src/authoring/) 共用 API 配置、模型字段、面板与样式。[python/editor.js](../../src/python/editor.js) 共用 Python 编辑器。私有 Harness、媒体流程和任务协议位于各自的 [例程目录](../../src/scenes/)。 |
 | 例程状态与控件 | [scenes/shared/](../../src/scenes/shared/) 放共享状态渲染、条码和液体等。[A07](../../src/scenes/A07_tangram/physics.js) 使用[离线模型](../../resources/scenes/shared/tangram/)。[自动化例程](sim2real-workcells.md)使用[公共 SDK](../../src/python/metalbrew_sdk/) 和[圆柱、杯垫模型](../../resources/scenes/C01_tag_pick/)。[teleop/controls.js](../../src/teleop/controls.js) 提供遥操的标准输入控件，手指共用 [hand-skills.js](../../src/teleop/hand-skills.js)。 |
 
 场景逻辑可在画面准备期间并行下载和初始化。进入工作台就显示左侧目录，场景就绪即开放交互，右侧栏缓动进入。百分比由真实下载与组件初始化驱动，个位和十位独立逐位滚动，进度跳跃时可以略过整圈。数字停在 100% 后与步骤列表一起退场，再淡出占位图和遮罩，让 3D 画面出现。动画只控制视觉呈现。快速切换取消旧动画，减少动态效果时直接应用终态。滚动遮罩只改变列表边缘，卡片背景与毛玻璃保持在共享样式中。

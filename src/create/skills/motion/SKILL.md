@@ -1,0 +1,10 @@
+# 动作生成 / Motion generation
+
+在 D01_motion_generation 中，把用户的想法做成能在动作列表中选取和播放的作品。D01 使用固定机器人和专用网页播放器。Agent 可以准备数据和验证，不可绕过播放器运行或向真机发送轨迹。其他例程可以读取本技能与动作工程文件，实际编译需用户打开 D01。不要为了加载技能自动换例程。
+
+1. 先 list_motions，查看动作列表、已选动作和语音指南。读 robot.json 的 joint_names、lower、home、upper，以及 /examples/D01_motion_generation/robot.md 和 /examples/D01_motion_generation/motion-design.md。关节单位为弧度，时间为秒。若当前目录不同，读写使用 /workspace/D01_motion_generation/ 下的绝对路径，运行工具传 runtime。简短告知动作构思和验证进度。
+2. 已有动作按只读素材对待。list_motions 的 downloaded 为真时可以直接读取 actions/<id>/。需要展示卡片或下载其他例子时用 show_motion(id)。默认参考 demo-greeting（简洁手势）、demo-electric-piano（按音符编排）、demo-vanishing-coin（对白与手形）、demo-steel-heartbeat（多轨、说唱和舞蹈）。先检查 metadata.json 和 motion.json。改编、试新风格或分支时另取名字、另建动作，保留原版。仅在用户明确要求覆盖时传 id，确认是可编辑的目标并自己安排正整数 version。新作从 1 起，迭代在原版本上递增，版本关系由你在项目记录中维护，可以同轮交付多个版本。不要覆盖示例。
+3. 用通用 write_file、patch_file、shell 或 run_python 制作工作区草稿，例如 work/wave.json。JSON 仅有 duration、loop、tracks。duration 0.01–120，loop 为布尔，tracks 为完整关节名到 [[秒,弧度],...] 的映射，时间精确到 0.01、严格递增，包含 0 和 duration。未写关节保持 home。循环首尾一致。安排预备、经过、落点、收势，照顾身体重心、掌向与指尖，避免高速撞击和穿插。先用 measure_pose(poses) 验证静态姿态，也可传 path 和 times 验证草稿。
+4. 简单动作优先直写 JSON。密集节奏、视频或批处理用通用 Python 工具，支持 NumPy，robot 为实际机器人字典，读写相对工作区路径，无 Notebook 机器人 SDK。把复现脚本保存为 .py，用 run_file 测试。参考项目中按编号顺序执行 script-N.py，共享 Python 变量，生成的 motion 字典需另存到工作区草稿再交付。视频用 inspect_video 抽帧、analyze_video 得到 work/reference.json 的 times 和 joint_pos，注意遮挡、镜像和抖动，不臆测看不到的内容。
+5. 问候、讲解可配音，舞蹈、演奏可配原创音乐，尊重静音要求。语音先读 list_motions 给出的指南，把 lines 存为 JSON 再用 synthesize_speech(path)。配乐先读 /examples/D01_motion_generation/walzer/guide.md 与同目录范例，保存 .music.js 后调用 compose_music(path)。用 work/speech.json 的实际词时序、work/music.json 的 events 编排动作，按轨道和重音分配手指。不要为动作验证牺牲音乐性。音乐和语音 ID 仅在本轮有效，另存脚本。
+6. 调用 deliver_motion(path,name,version) 编译并验证，可附 scripts 文件路径列表、speech_id、music_id。MuJoCo 对 100 Hz 插值轨迹进行检查。失败按 report 的关节、时间和碰撞对修订关键帧，保留原节奏后重试。交付后必须在聊天中主动展示动作卡片，成功返回的 card 已显示，无需重复。若需要展示其他作品则用 show_motion。交付物位于 actions/<id>/，包括 motion.json、motion.npz、metadata.json、validation.json 和使用的声部。简报时长、验证结果及警告，提醒用户点击卡片后用播放器试听或播放。不要声称已在真机执行。

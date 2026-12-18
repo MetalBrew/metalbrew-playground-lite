@@ -3,7 +3,7 @@ import { checkSpeech } from './speech-data.js';
 import { packageVersion } from './package-format.js';
 import { randomUUID } from '../../../authoring/uuid.js';
 
-export const studioState = { actions: [], playlist: [], sessions: [], drafts: new Map(), selected: null, session: null, panel: 'none', initialized: false };
+export const studioState = { actions: [], playlist: [], selected: null, panel: 'none' };
 
 export function soundBlob(bytes) {
   return bytes && new Blob([bytes], { type: 'audio/flac' });
@@ -33,11 +33,11 @@ export async function deliverMotion(input, runtime, signal) {
   return commitMotion(prepared);
 }
 
-export function commitMotion({ source, result, name, actionId = '', baseVersion = 0, speech, music, scripts, newId }) {
+export function commitMotion({ source, result, name, actionId = '', version = 1, speech, music, scripts, newId }) {
   name = String(name).trim();
   if (!name || name.length > 60) throw new Error(msg.studio.nameLength);
   const previous = actionId ? studioState.actions.find((a) => a.id === actionId) : null;
-  if (actionId && (!previous || previous.readonly || previous.metadata.version !== baseVersion)) throw new Error(msg.studio.invalidTarget);
+  if (!Number.isSafeInteger(version) || version < 1) throw new Error('Invalid version');
   if (studioState.actions.some((a) => a.id !== actionId && a.metadata.name === name)) throw new Error(msg.studio.duplicate);
   if (!result.report.passed) throw new Error(msg.studio.validationFailed);
   const dialogue = speech === undefined
@@ -45,14 +45,15 @@ export function commitMotion({ source, result, name, actionId = '', baseVersion 
     : speech;
   checkSpeech(dialogue?.meta, dialogue?.audio, result.report.metrics.duration);
   const now = new Date().toISOString(), id = previous?.id ?? newId ?? randomUUID();
-  const action = { id, source, positions: result.positions, npz: result.npz, loop: result.loop, audio: dialogue?.audio ?? null, report: result.report, metadata: { id, name, version: previous ? previous.metadata.version + 1 : 1, createdAt: previous?.metadata.createdAt || now, updatedAt: now, robot: result.robot ?? result.metadata?.robot, modelVersion: result.modelVersion ?? result.metadata?.modelVersion, interfaceVersion: packageVersion, ...(dialogue ? { speech: dialogue.meta } : {}), validation: result.report } };
+  const action = { id, source, positions: result.positions, npz: result.npz, loop: result.loop, audio: dialogue?.audio ?? null, report: result.report, metadata: { id, name, version, createdAt: previous?.metadata.createdAt || now, updatedAt: now, robot: result.robot ?? result.metadata?.robot, modelVersion: result.modelVersion ?? result.metadata?.modelVersion, interfaceVersion: packageVersion, ...(dialogue ? { speech: dialogue.meta } : {}), validation: result.report } };
   if (music === undefined) music = result.music ?? previous?.music;
   if (music) {
     action.music = music;
     action.metadata.music = music.meta;
   }
+  action.mix = result.mix ?? (result.sound ? previous?.mix : undefined);
   action.sound = result.sound ?? soundBlob(result.mix ?? action.audio);
-  const history = result.metadata?.scripts ?? [...(previous?.metadata.scripts ?? []), ...(scripts ?? [])];
+  const history = scripts ?? result.metadata?.scripts ?? previous?.metadata.scripts ?? [];
   if (history.length) action.metadata.scripts = history;
   const effects = result.metadata?.effects ?? previous?.metadata.effects;
   if (!dialogue && !music && effects) {

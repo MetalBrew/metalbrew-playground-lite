@@ -8,6 +8,10 @@ import { renderOutputImage } from './image-preview.js';
 const marked = new Marked(markedKatex({ throwOnError: false }));
 const sanitize = (html) => DOMPurify.sanitize(html, { ALLOW_DATA_ATTR: false, FORBID_TAGS: ['style', 'form', 'iframe'] });
 export const renderMarkdown = (source) => sanitize(marked.parse(source));
+export const renderAgentMarkdown = source => DOMPurify.sanitize(marked.parse(source), {
+  ALLOW_DATA_ATTR: false, FORBID_TAGS: ['style', 'form', 'iframe', 'img', 'video', 'audio', 'source', 'image', 'input', 'button'],
+  FORBID_ATTR: ['style', 'src', 'srcset', 'poster'],
+});
 export const widgetViewMime = 'application/vnd.jupyter.widget-view+json';
 const richMimes = ['image/png', 'image/jpeg', 'image/gif', 'image/svg+xml', 'text/markdown', 'text/html', 'application/json', 'text/plain'];
 const ansi = /\x1b\[[0-?]*[ -/]*[@-~]/g;

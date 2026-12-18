@@ -1,3 +1,4 @@
+import { createHeaderBackdrop } from '../ui/brand.js';
 import { msg } from '../locales/index.js';
 import Compass from '@icon-park/svg/es/icons/CompassOne';
 import Cube from '@icon-park/svg/es/icons/Cube';
@@ -32,7 +33,7 @@ function featuredCard(entry, index, sceneURL) {
 function galleryCard(entry, group, sceneURL) {
   return `<div class="explore-card-slot"><a class="explore-card" href="${sceneURL(entry.id)}" data-open-scene="${entry.id}">
     <span class="explore-card-visual"><span class="explore-card-image preview-placeholder"><img class="explore-thumbnail" data-model="${galleryModel(entry)}" alt="" width="720" height="480" loading="lazy" decoding="async"></span></span>
-    <div class="explore-card-copy"><span class="explore-card-category">${group.title} ${entry.number}</span><h3>${entry.title}</h3><p>${entry.summary}</p>${featureTags(entry, true)}</div>
+    <div class="explore-card-copy"><span class="explore-card-category">${group.title} ${entry.number}</span><h3>${entry.title}</h3><p>${entry.summary}</p>${featureTags(entry)}</div>
   </a></div>`;
 }
 
@@ -62,11 +63,7 @@ export function createExplore(sceneURL) {
     link.setAttribute('role', 'link');
     link.removeAttribute('href');
   }
-  const headerBackdrop = document.createElement('div');
-  headerBackdrop.className = 'explore-header-backdrop';
-  headerBackdrop.setAttribute('aria-hidden', 'true');
-  headerBackdrop.innerHTML = '<span></span><span></span><span></span>';
-  document.body.append(root, headerBackdrop);
+  document.body.append(root, createHeaderBackdrop('explore-header-backdrop'));
   root.addEventListener('scroll', () => {
     document.body.classList.toggle('explore-scrolled', root.scrollTop > 0);
   }, { passive: true });

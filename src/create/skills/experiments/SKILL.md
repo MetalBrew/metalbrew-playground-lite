@@ -1,0 +1,2 @@
+# 仿真实验 / Simulation experiments
+Inspect actual poses and contacts. Define measurable success independent of policy, fix the initial conditions and record a baseline. Use simulation save, forward, step, restore and experiment for candidate runs. Compare error, duration, success rate and failed seeds. Inspect trajectory and keyframes near failure. Change one cause at a time and repeat, then rerun best candidate from a clean reset. Never change scoring to hide failures. Report actual evidence and remaining failures.

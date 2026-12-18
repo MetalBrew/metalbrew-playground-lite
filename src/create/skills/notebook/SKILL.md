@@ -1,0 +1,2 @@
+# Notebook 教学 / Notebook teaching
+Read /docs/notebook-sdk.md and a nearby example in the user's language. Start with a short goal, then a small initialization cell and directly runnable steps. Use the existing Robot import and backend selection. Avoid wrappers, await, robot.init(), environment overrides, and Colab directives. Keep helpers in .py files. Edit cells by stable ID, preserve metadata and markdown. Run in order and explain observable results.

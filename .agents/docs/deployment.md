@@ -36,7 +36,7 @@ GitHub App 的仓库权限须包含组织中的私有仓库。配置自定义域
 - **手机配对。** 使用 Makers Blob 的强一致读取交换短期房间、独立角色凭证与 SDP/ICE。数据通道打开后停止轮询，IMU 和控制流走 WebRTC。局域网两端须互通，本站没有公共 STUN/TURN。线上二维码使用当前同源 HTTPS 地址，本地 WebSocket 适配按 [server.js](../../server.js) 配置。
 - **真机配对。** 入口位于 [cloud-functions/api/sim2real/](../../cloud-functions/api/sim2real/)。与手机配对分开命名和授权，设备状态与动作流走网关 WebRTC，机上职责见 [设备手册](devices.md)。
 - **RoboAPI。** 同源函数转发到配置固定的上游，用用户提供的 Bearer Key。转发保留站点许可、请求大小、接口范围和错误语义，不缓存响应、不记录 Key 或请求内容。
-- **演示配置。** 动作生成和 RoboAPI 共享 `/api/demo-config`，服务端校验站点许可、同源请求、PIN 和短期尝试额度。Blob 不可用时返回明确错误。演示配置与 Key 的客户端存储遵循相应创作模块。
+- **演示配置。** Create Agent（含动作生成）和 RoboAPI 共享 `/api/demo-config`，服务端校验站点许可、同源请求、PIN 和短期尝试额度。Blob 不可用时返回明确错误。演示配置与 Key 的客户端存储遵循相应创作模块。
 - **灵感投票。** 独立入口 `/ideas/`。数据与封面分别位于 [resources/ideas/](../../resources/ideas/) 和 [public/ideas/](../../public/ideas/)。线上记录使用独立 Blob 命名空间，本地适配数据留 `tmp/ideas/local-store/`。分享口令只留本地忽略目录，仓库保存验证值。已存在的分享链接可通过 `npm run ideas:share` 获取，轮换用 `--rotate` 并部署新校验值。导入或 ZIP 部署都需要包含独立 API 和访问许可。
 
 ## 部署

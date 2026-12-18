@@ -2,7 +2,7 @@ import { bindDialog } from '../ui/dialog.js';
 import { msg } from '../locales/index.js';
 import { button, element } from './controls.js';
 
-export function ask(title, description, action, initial) {
+export function ask(title, description, action, { initial, validate, alternative, signal, source } = {}) {
   return new Promise(resolve => {
     const dialog = element('dialog', 'cr-dialog');
     const form = element('form', '');
@@ -13,9 +13,11 @@ export function ask(title, description, action, initial) {
     dialog.append(form);
     form.append(element('strong', '', title));
     if (description) form.append(element('p', '', description));
+    if (source) form.append(element('pre', 'cr-approval-code', source));
     if (editing) {
       field.value = initial;
       field.required = true;
+      field.oninput = () => field.setCustomValidity('');
       field.setAttribute('aria-label', title);
       form.append(field);
     }
@@ -24,13 +26,23 @@ export function ask(title, description, action, initial) {
     submit.type = 'submit';
     submit.classList.add(editing ? 'primary' : 'danger-action');
     const footer = element('footer', '');
-    footer.append(cancel, submit);
+    footer.append(cancel);
+    if (alternative) footer.append(button(alternative, null, () => finish('alternative')));
+    footer.append(submit);
     form.append(footer);
     form.onsubmit = event => {
       event.preventDefault();
-      if (!editing || field.value.trim()) finish(editing ? field.value.trim() : true);
+      const name = field.value.trim();
+      if (editing) {
+        field.setCustomValidity(!name ? msg.createMode.invalidPath : validate?.(name) || '');
+        if (!field.reportValidity()) return;
+      }
+      finish(editing ? name : true);
     };
+    const abort = () => finish(null);
+    signal?.addEventListener('abort', abort, { once: true });
     function finish(result) {
+      signal?.removeEventListener('abort', abort);
       modal.close({ remove: true });
       resolve(result);
     }

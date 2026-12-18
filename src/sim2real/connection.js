@@ -74,7 +74,7 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
         if (error) reject(error); else resolve(result);
       };
       requests.set(id, { finish, camera: op === 'camera' });
-      try { control.send(JSON.stringify({ id, op, ...args })); } catch (error) { finish(error); }
+      try { control.send(JSON.stringify({ ...args, id, op })); } catch (error) { finish(error); }
     });
   }
 

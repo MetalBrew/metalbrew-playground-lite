@@ -115,7 +115,7 @@ export default defineConfig(({ command, mode }) => ({
     '@jupyter-widgets/base', '@jupyter-widgets/base-manager', '@jupyter-widgets/controls',
     '@jupyter-widgets/output', '@lumino/widgets',
   ] },
-  resolve: { alias: [{ find: /^three$/, replacement: join(root, 'node_modules/three/src/Three.js') }] },
+  resolve: { alias: [{ find: /^node:zlib$/, replacement: join(root, 'src/create/zlib.js') }, { find: /^three$/, replacement: join(root, 'node_modules/three/src/Three.js') }] },
   plugins: [command === 'serve' && apiDevelopment(loadEnv(mode, root, ['PLAYGROUND_DEMO_', 'PLAYGROUND_SIM2REAL_DEVICE_KEY'])), ideasDevelopment(root), resourceManifest(), {
     name: 'xr-demo-tools',
     resolveId(id) { if (['virtual:xr-demos', 'virtual:playground-observer'].includes(id)) return `\0${id}`; },

@@ -70,20 +70,20 @@ class WujiHand:
         ).to_py()
         return positions, efforts, error
 
-    def get_status(self):
-        self._check()
-        positions, _, error = self.feedback()
-        if error or len(positions) != 20:
-            raise RuntimeError(error or "Wuji Hand 2 feedback is unavailable")
-        return np.asarray(positions).reshape(5, 4)
-
-    def get_feedback(self, position, effort):
+    def _sample(self):
         self._check()
         positions, efforts, error = self.feedback()
         if error:
             raise RuntimeError(error)
         if len(positions) != 20 or len(efforts) != 20:
             raise RuntimeError("Incomplete Wuji Hand 2 feedback")
+        return positions, efforts
+
+    def get_status(self):
+        return np.asarray(self._sample()[0]).reshape(5, 4)
+
+    def get_feedback(self, position, effort):
+        positions, efforts = self._sample()
         np.copyto(position, positions)
         np.copyto(effort, efforts)
 

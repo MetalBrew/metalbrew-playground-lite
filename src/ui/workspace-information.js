@@ -14,13 +14,34 @@ import { createFocusBackdrop, renderFocusBackdrop } from './focus-backdrop.js';
 import { createFocusMotion, focusGeometry, focusPose } from './focus-motion.js';
 import { edgeViewport, observeScrollEdges, updateKeyedList } from './list.js';
 import { mobileWorkspace } from './mobile-layout.js';
-import { performanceMode, setPerformanceMode } from './performance-mode.js';
-import { toggleField } from './toggle-field.js';
 
 const build = __PLAYGROUND_BUILD__;
 const sectionMarkup = (kind, symbol, title, extra = '') => `<section class="workspace-info-section" data-info-section="${kind}" aria-labelledby="info-${kind}"><h3 id="info-${kind}"><span class="info-section-icon">${symbol}</span><span>${title}</span>${extra}</h3><div class="configuration-items"></div></section>`;
 const metricsMarkup = () => `<div class="simulation-metrics"><span><span>${msg.ui.duration}</span><strong data-config-time>—</strong></span><span class="simulation-rate">${glyph(Caution, 22)}<span class="simulation-rate-value"><span>${msg.ui.speed}</span><strong data-config-rate>—</strong></span></span></div>`;
 const anchoredBounds = ({ offsetWidth: width, offsetHeight: height }) => ({ left: 0, top: -height, width, height });
+
+function runtimeEnvironment(entry) {
+  const mode = (entry.notebook || entry.studio)?.mode;
+  return entry.runtime ?? (entry.videoImitation ? { label: msg.features.playback } : {
+    label: mode === 'dynamics' ? msg.engine.torque : msg.features.position, physics: mode !== 'python',
+  });
+}
+
+function simulationRows(entry, configuration) {
+  const environment = runtimeEnvironment(entry);
+  const rows = [
+    [msg.ui.runMode, environment.label],
+    ...(environment.physics ? [['MuJoCo', project.dependencies['@mujoco/mujoco'], 'https://mujoco.org/']] : []),
+    ...(entry.engines?.includes('Jolt') ? [['Jolt', project.dependencies['jolt-physics'], 'https://jrouwe.github.io/JoltPhysics/']] : []),
+  ];
+  if (configuration) rows.push(
+    [msg.ui.timestep, `${Number((configuration.timestep * 1000).toFixed(3))} ms`],
+    [msg.ui.solver, configuration.solver],
+    [msg.ui.integrator, configuration.integrator],
+    [msg.ui.drive, configuration.drive],
+  );
+  return rows;
+}
 
 function simulationDuration(time) {
   if (!Number.isFinite(time)) return '—';
@@ -55,7 +76,7 @@ export function createWorkspaceInformation(leftPanels) {
         <header><h2 id="workspace-info-heading">${msg.ui.runtimeDetails}</h2><button type="button" class="workspace-info-close panel-close" aria-label="${msg.ui.closeRuntimeDetails}" title="${msg.ui.closeRuntimeDetails}">${glyph(Close)}</button></header>
         ${edgeViewport('info-viewport', `<div class="workspace-info-content" tabindex="0">
           ${sectionMarkup('runtime', featureIcon('simulation'), msg.ui.simulation)}
-          ${sectionMarkup('notebook', glyph(Experiment), 'Notebook', '<span class="configuration-packages"></span>')}
+          ${sectionMarkup('notebook', glyph(Experiment), 'Create', '<span class="configuration-packages"></span>')}
           ${sectionMarkup('build', glyph(Box), msg.ui.buildDetails)}
         </div>`)}
       </div>
@@ -74,8 +95,6 @@ export function createWorkspaceInformation(leftPanels) {
     node, symbol: node.querySelector('.info-section-icon'), list: node.querySelector('.configuration-items'), rows: new Map(),
   }));
   const [runtime, notebook, buildSection] = sections;
-  runtime.node.insertAdjacentHTML('afterbegin', toggleField('performance-mode', msg.ui.performanceMode, { checked: performanceMode }));
-  runtime.node.querySelector('input').addEventListener('change', (event) => setPerformanceMode(event.target.checked));
   runtime.list.insertAdjacentHTML('beforebegin', metricsMarkup());
   const metrics = runtime.list.previousElementSibling;
   const durationValue = metrics.querySelector('[data-config-time]');
@@ -147,7 +166,7 @@ export function createWorkspaceInformation(leftPanels) {
   }
 
   function renderMetrics() {
-    if ((!open && !scroll.closest('.create-environment')) || !environment?.physics) return;
+    if (!open || !environment?.physics) return;
     const speed = status?.paused ? undefined : Number.isFinite(status?.rate) ? status.rate : rate;
     const duration = simulationDuration(status?.time), displayed = Number.isFinite(speed) ? speed.toFixed(1) : null;
     const speedText = displayed === null ? '—' : `${displayed}x`;
@@ -187,17 +206,7 @@ export function createWorkspaceInformation(leftPanels) {
   }
 
   function renderRuntime(configuration) {
-    renderRows(runtime, [
-      [msg.ui.runMode, environment.label],
-      ...(environment.physics ? [['MuJoCo', project.dependencies['@mujoco/mujoco'], 'https://mujoco.org/']] : []),
-      ...(entry.engines?.includes('Jolt') ? [['Jolt', project.dependencies['jolt-physics'], 'https://jrouwe.github.io/JoltPhysics/']] : []),
-      ...(configuration ? [
-        [msg.ui.timestep, `${Number((configuration.timestep * 1000).toFixed(3))} ms`],
-        [msg.ui.solver, configuration.solver],
-        [msg.ui.integrator, configuration.integrator],
-        [msg.ui.drive, configuration.drive],
-      ] : []),
-    ]);
+    renderRows(runtime, simulationRows(entry, configuration));
   }
 
   trigger.addEventListener('click', () => setOpen(!open));
@@ -225,10 +234,7 @@ export function createWorkspaceInformation(leftPanels) {
     render(next) {
       if (next === entry) return;
       entry = next;
-      const mode = (entry.notebook || entry.studio)?.mode;
-      environment = entry.runtime ?? (entry.videoImitation ? { label: msg.features.playback } : {
-        label: mode === 'dynamics' ? msg.engine.torque : msg.features.position, physics: mode !== 'python',
-      });
+      environment = runtimeEnvironment(entry);
       const physics = environment.physics;
       runtime.symbol.innerHTML = physics ? featureIcon('simulation') : glyph(Setting);
       runtime.symbol.nextElementSibling.textContent = physics ? msg.ui.simulation : msg.ui.configuration;
@@ -239,7 +245,7 @@ export function createWorkspaceInformation(leftPanels) {
         const studio = entry.studio || entry.poseModels;
         const versions = entry.poseModels || environmentVersions(entry.notebook ? notebookRuntimeEnvironment(entry.notebook) : entry.studio);
         notebook.symbol.innerHTML = glyph(studio ? Magic : Experiment);
-        notebook.symbol.nextElementSibling.textContent = studio ? 'Studio' : 'Notebook';
+        notebook.symbol.nextElementSibling.textContent = studio ? 'Studio' : 'Create';
         notebookCount.title = entry.poseModels ? msg.ui.models : msg.ui.libraryCount;
         const count = entry.poseModels ? versions.length : Math.max(0, versions.length - 2);
         notebookCount.innerHTML = `<b>${count}</b><span>${entry.poseModels ? msg.common.model : msg.ui.packages}</span>`;
@@ -262,13 +268,15 @@ export function createWorkspaceInformation(leftPanels) {
       status = next;
       if (Number.isFinite(status.time)) {
         const now = performance.now(), time = status.time;
-        if (!sample || time < sample.time || status.paused) sample = { time, now };
+        if (status.paused) sample = rate = undefined;
+        else if (!sample || time < sample.time) sample = { time, now };
         else if (now - sample.now >= 400) {
           rate = (time - sample.time) * 1000 / (now - sample.now);
           sample = { time, now };
         }
       }
       renderMetrics();
+      return status.paused ? undefined : status.rate ?? rate;
     },
     close() { setOpen(false); },
   };

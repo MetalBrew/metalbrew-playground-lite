@@ -124,22 +124,26 @@ export function createSidebarResize(root, sidebar, sheetTrack) {
         left: box.left + box.width / 2 - 12, top: top - offset - box.width / 2,
         marker: pointer ? box.right - pointer.x : box.width / 2 };
     }
-    // The Create transition translates the panels visually. Anchor the grip to the final layout.
     const box = panel === sidebar
       ? { left: panel.offsetLeft, top: panel.offsetTop, width: panel.offsetWidth, right: panel.offsetLeft + panel.offsetWidth, height: panel.offsetHeight }
       : panel.getBoundingClientRect();
     const catalog = root.querySelector('.left-panels');
-    const minimum = parseFloat(getComputedStyle(panel).getPropertyValue('--right-sidebar-min'));
-    const maximum = Math.max(minimum, Math.min(760, box.right - catalog.offsetLeft - catalog.offsetWidth - 120));
+    const style = getComputedStyle(panel);
+    const minimum = parseFloat(style.getPropertyValue('--right-sidebar-min'));
+    const sceneWidth = parseFloat(style.getPropertyValue('--scene-min-width')) || 120;
+    const maximum = Math.max(minimum, Math.min(760, box.right - catalog.offsetLeft - catalog.offsetWidth - sceneWidth));
     const length = panel === sidebar ? box.height : Math.max(0, sidebar.getBoundingClientRect().bottom - box.top);
-    return { horizontal, minimum, maximum, size: box.width, length, left: box.left - 26, top: box.top,
+    const rail = panel.querySelector(':scope > .cr-nav');
+    const extension = panel.querySelector('.cr-extension')?.offsetWidth ?? 0;
+    return { horizontal, minimum, maximum: Math.max(minimum, maximum - extension), size: box.width - extension, length, left: rail ? box.left + rail.offsetWidth : box.left - 26, top: box.top,
       marker: pointer ? pointer.y - box.top : length / 2 };
   }
   const { stop, schedule, horizontal } = createResizeHandle(root, geometry, (value, horizontal) => {
     const size = `${value}px`;
     if (horizontal) root.style.setProperty('--sheet-resized-height', size);
     else {
-      panel.style.width = size;
+      if (panel === sidebar) panel.style.setProperty('--resized-width', size);
+      else panel.style.width = size;
       panel.style.minWidth = '0';
     }
   }, { isUnavailable });
@@ -150,7 +154,7 @@ export function createSidebarResize(root, sidebar, sheetTrack) {
     if (isUnavailable() || horizontal() !== isHorizontal() || document.body.matches('.is-loading,.is-switching,.touch-workspace')) stop();
     schedule();
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  new MutationObserver(schedule).observe(sidebar, { attributes: true, attributeFilter: ['inert'] });
+  new MutationObserver(schedule).observe(sidebar, { attributes: true, attributeFilter: ['inert'], childList: true });
   return {
     setPanel(value) {
       stop();
@@ -164,7 +168,7 @@ export function createSidebarResize(root, sidebar, sheetTrack) {
     },
     reset() {
       stop();
-      sidebar.style.removeProperty('width'); sidebar.style.removeProperty('min-width');
+      sidebar.style.removeProperty('--resized-width'); sidebar.style.removeProperty('min-width');
       if (panel !== sidebar) { panel.style.removeProperty('width'); panel.style.removeProperty('min-width'); }
       schedule();
     },

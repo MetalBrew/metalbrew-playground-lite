@@ -42,6 +42,7 @@ class RobotState:
         dt,
         mode,
         position_control,
+        start_zero,
         gains,
         comp,
         source,
@@ -77,6 +78,7 @@ class RobotState:
         self.mode = mode
         self.dt = dt
         self.position_control = position_control
+        self.start_zero = start_zero
         self._lower = np.asarray(backend.metadata["lower"])
         self._upper = np.asarray(backend.metadata["upper"])
         self.feedback: tuple[np.ndarray, np.ndarray, np.ndarray | None] | None = None
@@ -148,6 +150,12 @@ class RobotState:
         self._backend.check()
         np.take(self.feedback[0], self.comp.act_qadr, out=self.target)
 
+    def check_target(self, name, angle):
+        """Validate a joint target in radians without changing the command."""
+        i = self._joint[name]
+        if not math.isfinite(angle) or not self._lower[i] <= angle <= self._upper[i]:
+            raise ValueError(f"Target outside joint limits: {name}")
+
     def _read(self):
         values = self._backend.read()
         if self._control_body:
@@ -172,10 +180,8 @@ class Joint:
     @target.setter
     def target(self, angle):
         state = self._state()
-        i = state._joint[self.name]
-        if not state._lower[i] <= angle <= state._upper[i]:
-            raise ValueError("Target outside joint limits")
-        state.target[i] = angle
+        state.check_target(self.name, angle)
+        state.target[state._joint[self.name]] = angle
 
     def _state(self):
         if not self.robot._active:
@@ -485,6 +491,7 @@ class Robot:
         if mode not in ("q", "qd", "none"):
             raise ValueError(f"Unknown compensation mode: {mode}")
         position_control = options.pop("position_control", True)
+        start_zero = options.pop("start_zero", False)
         hz = options.pop("control_hz", self.control_hz)
         if not 10 <= hz <= 1000:
             raise ValueError("Control frequency must be within [10, 1000] Hz")
@@ -513,6 +520,7 @@ class Robot:
             dt=1 / hz,
             mode=mode,
             position_control=position_control,
+            start_zero=start_zero,
             gains=defaults if gains is None else defaults | gains,
             comp=self.comp(),
             source=source,
@@ -558,10 +566,13 @@ class Robot:
             control._read()
             if body:
                 control.online = frozenset(control._requested_joints or control.names)
-                control.hold()
             if initialize is not None:
                 initialize(control)
             if body:
+                if control.start_zero:
+                    control.target.fill(0.0)
+                elif initialize is None:
+                    control.hold()
                 control.applied[:] = control.command
                 control.applied[2] = control.feedback[0][control.comp.act_qadr]
                 control.applied[3:] = 0
@@ -623,6 +634,8 @@ class Robot:
                 and self.state_machine_enabled
                 and control.phase == "idle"
             )
+            if control.start_zero and control._control_body:
+                control.command[2:4].fill(0.0)
             control.phase = "ramp_up" if ramp else self.application
             control.transitioning = ramp
             control.transition_target = self.application if ramp else None
@@ -755,11 +768,9 @@ class Robot:
             position_control="mit" not in backend.capabilities,
             joints=names if backend.environment == "real" else None,
         )
+        for name, target in zip(names, command[2], strict=True):
+            state.check_target(name, target)
         axes = state.indices(names)
-        if np.any(command[2] < state._lower[axes]) or np.any(
-            command[2] > state._upper[axes]
-        ):
-            raise ValueError("Target outside joint limits")
         if tau is not None:
             state.mode = None
         with self.session(standby=False):

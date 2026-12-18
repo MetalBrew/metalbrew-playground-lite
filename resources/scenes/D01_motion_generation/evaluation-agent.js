@@ -1,0 +1,62 @@
+import { mountAgent } from '../../../src/create/host.js';
+import { runAgent } from '../../../src/create/agent.js';
+import { createTools } from '../../../src/create/tools.js';
+import { openWorkspace } from '../../../src/create/workspace.js';
+import { chooseChat } from '../../../src/create/storage.js';
+import { deliverMotion, studioState } from '../../../src/scenes/D01_motion_generation/studio/store.js';
+import { motionExecution, saveMotion } from '../../../src/scenes/D01_motion_generation/studio/workspace.js';
+
+// The evaluation browser has a dedicated profile and no interactive workspace.
+export async function evaluationAgent(id, robot, runtime, speech) {
+  chooseChat(crypto.randomUUID(), id);
+  const project = openWorkspace(id, new Map([['robot.json', JSON.stringify(robot)]]));
+  project.reset();
+  const status = () => ({ ready: true, busy: false, backend: 'sim' });
+  const motion = {
+    call: runtime.call, robot: () => robot, synthesize: speech.synthesize,
+    load(id) {
+      const action = studioState.actions.find(a => a.id === id);
+      if (!action) throw Error('Missing motion');
+      saveMotion(project, action, 'runtime', false);
+      return action;
+    },
+    async deliver(input, signal) {
+      const result = await runtime.call('compile', { source: input.source });
+      if (!result.report.passed) return result.report;
+      const action = await deliverMotion({ ...input, result }, runtime, signal);
+      saveMotion(project, action, 'agent');
+      return action;
+    },
+  };
+  const context = { project, motion, status, detail: document.createElement('section'),
+    ...motionExecution(project, runtime, status, message => { throw Error(message); }) };
+  const host = mountAgent(context, { context: () => ({}) }, () => {}, () => ({
+    node: document.createElement('div'), refresh() {}, stop() {},
+  }));
+  const tools = await createTools((name, description, schema, execute) => [name, execute], new AbortController().signal);
+  return {
+    call: async (name, input) => tools[name](input, () => {}),
+    dispose: host.detach,
+    async run({ config, session, signal, event }) {
+      const item = { prompt: session.messages.at(-1).content, answer: '', scene: id, directory: id, calls: [], notes: [] };
+      const chat = session.turns ??= [];
+      chat.push(item);
+      let delivered = false;
+      function report(name, input) {
+        const call = { name, input };
+        item.calls.push(call);
+        event({ type: 'tool', name, state: 'start' });
+        const finish = (result, failed, image, card) => {
+          call.result = result;
+          if (name === 'deliver_motion' && card) delivered = true;
+          event({ type: 'tool', name, state: failed ? 'error' : 'done' });
+        };
+        finish.progress = () => {};
+        return finish;
+      }
+      await runAgent({ chat, item, turn: {}, selected: [], images: [], usage() {} },
+        config, signal, report, text => { item.answer += text; });
+      return { delivered };
+    },
+  };
+}

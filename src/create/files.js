@@ -1,3 +1,6 @@
+import DataFile from '@icon-park/svg/es/icons/DataFile';
+import AudioFile from '@icon-park/svg/es/icons/AudioFile';
+import { renderGlyph } from '../ui/lite-icons.js';
 import More from '@icon-park/svg/es/icons/More';
 import FolderPlus from '@icon-park/svg/es/icons/FolderPlus';
 import FolderOpen from '@icon-park/svg/es/icons/FolderOpen';
@@ -16,60 +19,77 @@ import { json } from '@codemirror/lang-json';
 import { createPythonEditor } from '../python/editor.js';
 import { button, element, menuButton } from './controls.js';
 import { msg } from '../locales/index.js';
-import { mainFile, download } from './workspace.js';
+import { isNotebook, download, uniquePath } from './workspace.js';
 import { fileContent } from './filesystem.js';
 
-export function createFiles({ project, detail, ui, runCode, status, editors, exportNotebook }, host) {
+function filePlaceholder(name, data) {
+  const panel = element('section', 'cr-file-placeholder');
+  const icon = element('div', 'cr-file-symbol');
+  const extension = /\.([a-z0-9]{1,12})$/i.exec(name)?.[1].toUpperCase();
+  const audio = ['FLAC', 'MP3', 'WAV', 'OGG', 'M4A'].includes(extension);
+  icon.innerHTML = renderGlyph(audio ? AudioFile : DataFile, 38);
+  const size = data.byteLength;
+  const unit = Math.min(3, Math.floor(Math.log2(Math.max(1, size)) / 10));
+  const bytes = (size / 1024 ** unit).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' ' + ['B', 'KB', 'MB', 'GB'][unit];
+  const title = element('strong', '', name);
+  title.translate = false;
+  const info = [extension, bytes].filter(Boolean).join(' · ');
+  panel.append(icon, title, element('small', '', info), element('span', '', msg.createMode.noTextPreview),
+    button(msg.createMode.downloadFile, Download, () => download(name, data), msg.createMode.downloadFile));
+  return panel;
+}
+
+export function createFiles({ project, detail, ui, runAll, runCode, status, editors, exportNotebook, library }, setColumn, picked) {
   const { files, state } = project;
+  const scroll = detail.querySelector('.cr-document-scroll');
   const toolbar = detail.querySelector('.notebook-toolbar');
-  const drawer = element('aside', 'cr-tree glass');
+  const drawer = element('aside', 'cr-tree');
   const tabs = element('div', 'cr-tabs');
   const body = element('div', 'cr-file');
   const tree = element('div', 'cr-paths');
   const actions = element('div', 'cr-tree-bar');
-  const scroller = detail.parentElement;
+  const empty = element('div', 'cr-empty');
+  empty.append(button(msg.createMode.openFile, FolderOpen, () => showTree(true), msg.createMode.openFile),
+    button(msg.createMode.newFile, Plus, () => add(false), msg.createMode.newFile));
+  body.append(empty);
   const opened = new Map();
   const label = msg.createMode.files;
-  const toggle = button(label, Folder, () => showTree(drawer.hidden), label);
+  const toggle = button(label, Folder, () => showTree(toggle.getAttribute('aria-expanded') !== 'true'), label);
   const input = element('input', '');
   input.type = 'file'; input.multiple = true; input.hidden = true;
   const run = toolbar.querySelector('[data-nb="run-all"]');
   const listeners = new AbortController();
   const { signal } = listeners;
-  const floating = () => host.classList.contains('cr-floating');
   let lastCell;
   detail.addEventListener('focusin', event => {
     lastCell = event.target.closest('[data-cell]')?.dataset.cell || lastCell;
   }, { signal });
-  document.addEventListener('pointerdown', event => {
-    if (!drawer.hidden && floating() && !drawer.contains(event.target) && !toggle.contains(event.target) && !event.target.closest('dialog')) showTree(false);
-  }, { signal });
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !drawer.hidden && !document.querySelector('dialog[open], :popover-open')) showTree(false);
-  }, { signal });
-  let active, notebookScroll = scroller.scrollTop, updating = false;
+  let active, updating = false;
   toolbar.insertAdjacentElement('afterend', tabs);
   detail.append(body);
   toolbar.append(toggle);
-  host.append(drawer);
   drawer.append(actions, tree, input);
   function showTree(show) {
-    drawer.hidden = !show;
+    setColumn(show ? drawer : null, toggle);
     toggle.setAttribute('aria-expanded', String(show));
-    state.view.tree = show;
-    host.classList.toggle('cr-tree-open', show);
   }
   function perform(action) {
     try { action(); } catch (error) { ui.toast(error.message); }
   }
   async function add(folder, parent = '') {
+    const initial = uniquePath(parent + (folder ? 'src' : 'main.py'), project.occupied);
     const path = await ask(folder ? msg.createMode.newFolder : msg.createMode.newFile,
-      msg.createMode.pathHint, msg.createMode.createItem, parent + (folder ? 'src' : 'main.py'));
-    if (!path) return;
+      msg.createMode.pathHint, msg.createMode.createItem, {
+        initial, validate: name => project.occupied(name) && msg.createMode.alreadyExists,
+      });
+    if (!path || signal.aborted) return;
     perform(() => {
-      if (files.has(path)) throw Error(msg.createMode.alreadyExists);
-      project.write(path, folder ? null : '');
-      if (!folder) { open(path); if (floating()) showTree(false); }
+      if (project.occupied(path)) throw Error(msg.createMode.alreadyExists);
+      const source = isNotebook(path) ? JSON.stringify({
+        nbformat: 4, nbformat_minor: 5, metadata: {}, cells: [],
+      }, null, 2) : '';
+      project.write(path, folder ? null : source);
+      if (!folder) { open(path); picked(); }
     });
   }
   actions.append(element('strong', '', label), button(msg.createMode.newFile, Plus, () => add(false)),
@@ -79,14 +99,22 @@ export function createFiles({ project, detail, ui, runCode, status, editors, exp
   input.onchange = async () => {
     for (const file of input.files) {
       if (signal.aborted) break;
-      if (files.has(file.name) && !await ask(msg.createMode.replaceFile, file.name, msg.createMode.replace)) continue;
       const data = fileContent(new Uint8Array(await file.arrayBuffer()));
-      if (!signal.aborted) perform(() => project.write(file.name, data));
+      if (signal.aborted) break;
+      let path = file.name;
+      if (project.occupied(path)) {
+        const choice = files.get(path) == null ? 'alternative' : await ask(
+          msg.createMode.replaceFile, path, msg.createMode.replace, { alternative: msg.createMode.keepBoth });
+        if (!choice) continue;
+        if (choice === 'alternative') path = uniquePath(path, project.occupied);
+      }
+      if (!signal.aborted) perform(() => project.write(path, data));
     }
     input.value = '';
   };
   const pathLabel = path => path.split('/').at(-1);
-  const collapsed = new Set();
+  const collapsed = new Set(), known = new Set();
+  const actionFolder = path => library && /^actions\/[^/]+$/.test(path);
   function renderTree() {
     tree.replaceChildren();
     const paths = new Map(files);
@@ -94,8 +122,12 @@ export function createFiles({ project, detail, ui, runCode, status, editors, exp
       path = path.slice(0, path.lastIndexOf('/'));
       paths.set(path, null);
     }
-    const sorted = [...paths.keys()].sort((a, b) => a === mainFile ? -1 : b === mainFile ? 1 : a.localeCompare(b));
+    const sorted = [...paths.keys()].sort((a, b) => a.localeCompare(b));
     for (const path of sorted) {
+      if (actionFolder(path) && !known.has(path)) {
+        known.add(path);
+        if (!active?.startsWith(path + '/')) collapsed.add(path);
+      }
       if ([...collapsed].some(folder => path.startsWith(folder + '/'))) continue;
       const folder = paths.get(path) === null;
       const row = element('div', 'cr-path');
@@ -103,11 +135,18 @@ export function createFiles({ project, detail, ui, runCode, status, editors, exp
       row.style.paddingLeft = (path.split('/').length - 1) * 10 + 'px';
       row.classList.toggle('active', active === path);
       const item = button(path, folder ? collapsed.has(path) ? Folder : FolderOpen : Page, () => {
-        if (!folder) { open(path); if (floating()) showTree(false); return; }
+        if (!folder) { open(path); picked(); return; }
         if (collapsed.has(path)) collapsed.delete(path); else collapsed.add(path);
         renderTree();
       });
-      item.append(element('span', '', pathLabel(path)));
+      let label = pathLabel(path);
+      if (folder && actionFolder(path)) {
+        try {
+          const { name } = JSON.parse(files.get(path + '/metadata.json'));
+          if (typeof name === 'string' && name) label = name;
+        } catch { /* Keep the folder name for incomplete actions. */ }
+      }
+      item.append(element('span', '', label));
       if (folder) item.setAttribute('aria-expanded', String(!collapsed.has(path)));
       row.append(item);
       const tools = menuButton(msg.createMode.fileActions, More, () => {
@@ -117,42 +156,45 @@ export function createFiles({ project, detail, ui, runCode, status, editors, exp
           addItem(msg.createMode.newFile, Plus, () => add(false, path + '/'));
           addItem(msg.createMode.newFolder, FolderPlus, () => add(true, path + '/'));
         } else addItem(msg.createMode.downloadFile, Download, async () => {
-          try { download(pathLabel(path), path === mainFile ? await exportNotebook() : files.get(path)); }
+          try { download(pathLabel(path), await exportNotebook(path) ?? files.get(path)); }
           catch (error) { ui.toast(error.message); }
         });
-        if (path !== mainFile) {
-          addItem(msg.createMode.renameOrMove, Edit, async () => {
-            const name = await ask(msg.createMode.newPath, '', msg.createMode.save, path);
-            if (name && name !== path) perform(() => {
-              const selected = active === path || active.startsWith(path + '/') ? name + active.slice(path.length) : null;
-              project.move(path, name);
-              if (selected) open(selected);
-            });
+        addItem(msg.createMode.renameOrMove, Edit, async () => {
+          const name = await ask(msg.createMode.newPath, msg.createMode.pathHint, msg.createMode.save, {
+            initial: path, validate: name => name !== path && project.occupied(name) && msg.createMode.alreadyExists,
           });
-          addItem(msg.createMode.delete, Delete, async () => {
-            if (await ask(folder ? msg.createMode.deleteFolder : msg.createMode.deleteFile, path, msg.createMode.delete)) perform(() => project.move(path));
-          });
-        }
+          if (name && name !== path && !signal.aborted) perform(() => project.move(path, name));
+        });
+        addItem(msg.createMode.delete, Delete, async () => {
+          if (await ask(folder ? msg.createMode.deleteFolder : msg.createMode.deleteFile, path, msg.createMode.delete) && !signal.aborted) perform(() => project.move(path));
+        });
         return items;
       });
       row.append(tools);
       tree.append(row);
     }
   }
-  function close(path) {
-    opened.get(path)?.editor?.destroy();
-    opened.get(path)?.node.remove();
+  function discard(path) {
+    const view = opened.get(path);
+    view?.editor?.destroy();
+    view?.node?.remove();
     opened.delete(path);
-    open(active === path ? mainFile : active);
+  }
+  function close(path) {
+    const keys = [...opened.keys()], index = keys.indexOf(path);
+    discard(path);
+    open(active === path ? keys[index + 1] ?? keys[index - 1] : active);
   }
   function renderTabs() {
     tabs.replaceChildren();
-    for (const path of [mainFile, ...opened.keys()]) {
+    const names = [...opened.keys()].map(pathLabel);
+    for (const path of opened.keys()) {
       const tab = element('div', 'cr-tab');
       tab.setAttribute('translate', 'no');
       tab.classList.toggle('active', active === path);
-      tab.append(button(path, null, () => open(path), path === mainFile ? 'Notebook' : pathLabel(path)));
-      if (path !== mainFile) tab.append(button(msg.createMode.close, Close, () => close(path)));
+      const name = pathLabel(path);
+      tab.append(button(path, null, () => open(path), names.indexOf(name) === names.lastIndexOf(name) ? name : path),
+        button(msg.createMode.close, Close, () => close(path)));
       tabs.append(tab);
     }
     state.view.tabs = [...opened.keys()];
@@ -160,17 +202,29 @@ export function createFiles({ project, detail, ui, runCode, status, editors, exp
     renderTree();
   }
   function open(path) {
-    if (files.get(path) == null) path = mainFile;
-    const file = path !== mainFile;
-    if (active === mainFile) notebookScroll = scroller.scrollTop;
+    if (files.get(path) == null) path = undefined;
+    if (!library && isNotebook(active) && opened.has(active)) {
+      opened.set(active, { scroll: scroll.scrollTop, lastCell });
+    }
     active = path;
+    if (active) for (const parent of collapsed) if (active.startsWith(parent + '/')) collapsed.delete(parent);
+    lastCell = opened.get(path)?.lastCell;
+    const file = !!library || !isNotebook(path);
+    if (!file) {
+      project.selectBook(path);
+      if (!opened.has(path)) opened.set(path, {});
+    }
+    empty.hidden = !!path;
     detail.classList.toggle('cr-code-view', file);
-    run.title = file ? msg.createMode.runCurrentScript : msg.notebook.runAll;
-    run.setAttribute('aria-label', run.title);
-    run.querySelector('span').textContent = run.title;
-    run.disabled = status().busy || (file && !path.endsWith('.py'));
-    run.hidden = file && !path.endsWith('.py');
-    if (file && !opened.has(path)) {
+    if (run) {
+      run.title = file ? msg.createMode.runCurrentScript : msg.notebook.runAll;
+      run.setAttribute('aria-label', run.title);
+      run.querySelector('span').textContent = run.title;
+      run.hidden = file && (!path?.endsWith('.py') || typeof files.get(path) !== 'string');
+      const { busy, ready } = status();
+      run.disabled = busy || !ready || run.hidden;
+    }
+    if (path && file && !opened.has(path)) {
       const source = files.get(path);
       const node = element('div', 'cr-source');
       body.append(node);
@@ -181,67 +235,70 @@ export function createFiles({ project, detail, ui, runCode, status, editors, exp
           extensions: [keymap.of(searchKeymap), ...(path.endsWith('.json') ? [json()] : [])],
           change(value) { if (!updating) project.write(path, value, 'editor'); },
         });
-      } else node.append(button(msg.createMode.downloadBinary, Download, () => download(pathLabel(path), source), pathLabel(path)));
+      } else node.append(filePlaceholder(pathLabel(path), source));
       opened.set(path, { editor, node });
     }
-    for (const [name, view] of opened) view.node.hidden = name !== path;
+    for (const [name, view] of opened) if (view.node) view.node.hidden = name !== path;
     renderTabs();
-    scroller.scrollTop = file ? 0 : notebookScroll;
-    if (file) opened.get(path).editor?.requestMeasure();
+    scroll.scrollTop = opened.get(path)?.scroll ?? 0;
+    measure();
+  }
+  function measure() {
+    opened.get(active)?.editor?.requestMeasure();
     const selected = tabs.querySelector('.active');
-    if (selected.offsetLeft < tabs.scrollLeft) tabs.scrollLeft = selected.offsetLeft;
-    if (selected.offsetLeft + selected.offsetWidth > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = selected.offsetLeft + selected.offsetWidth - tabs.clientWidth;
+    if (selected) tabs.scrollLeft = Math.max(selected.offsetLeft + selected.offsetWidth - tabs.clientWidth, Math.min(tabs.scrollLeft, selected.offsetLeft));
   }
-  function runFile(event) {
-    if (active === mainFile) return;
-    event.stopPropagation();
-    if (active.endsWith('.py')) runCode(files.get(active), active, 'user');
+  function runActive() {
+    if (isNotebook(active)) return runAll();
+    if (active?.endsWith('.py')) runCode(files.get(active), active, 'user');
   }
-  run.addEventListener('click', runFile);
-  const unsubscribe = project.subscribe((changes, origin) => {
+  run?.addEventListener('click', runActive, { signal });
+  const unsubscribe = project.subscribe((changes, origin, move) => {
+    if (origin === 'editor' || origin === 'markdown' || origin === 'select') return;
+    const previous = active;
+    const renamed = [];
     for (const [path, data] of changes) {
-      if (path === mainFile) continue;
       const view = opened.get(path);
-      if (view && (!files.has(path) || !!view.editor !== (typeof data === 'string'))) close(path);
-      else if (view && origin !== 'editor' && view.editor) {
+      if (!view) continue;
+      if (data == null) {
+        discard(path);
+        if (move) renamed.push([path, move.to + path.slice(move.from.length)]);
+      } else if (view.editor && typeof data === 'string') {
         updating = true;
         view.editor.dispatch({ changes: { from: 0, to: view.editor.state.doc.length, insert: data } });
         updating = false;
+      } else if (!isNotebook(path)) {
+        discard(path);
+        renamed.push([path, path]);
       }
     }
-    if (origin !== 'editor' && [...changes.keys()].some(path => path !== mainFile)) renderTree();
+    for (const [, path] of renamed) open(path);
+    if (renamed.length || previous && !opened.has(previous)) {
+      open(renamed.find(([path]) => path === previous)?.[1] ?? (opened.has(previous) ? previous : [...opened.keys()].at(-1)));
+    } else renderTree();
   });
   const saved = state.view.active;
-  for (const path of state.view.tabs || []) open(path);
-  open(saved || mainFile);
-  showTree(!!state.view.tree);
+  for (const path of state.view.tabs ?? (project.book ? [project.book] : [])) if (files.get(path) != null) open(path);
+  open(opened.has(saved) ? saved : [...opened.keys()].at(-1));
   return {
-    open,
+    open, measure, showTree,
     reset() {
-      for (const view of opened.values()) { view.editor?.destroy(); view.node.remove(); }
-      opened.clear(); collapsed.clear();
-      scroller.scrollTop = notebookScroll = 0; lastCell = null;
-      open(mainFile); showTree(false);
+      for (const path of opened.keys()) discard(path);
+      collapsed.clear();
+      scroll.scrollTop = 0; lastCell = null;
+      open(project.book);
     },
-    busy(value) { run.disabled = value || active !== mainFile && !active.endsWith('.py'); },
+    busy(value) { if (run) run.disabled = value || run.hidden; },
     context() {
-      const entry = active === mainFile && editors.has(lastCell) ? [lastCell, editors.get(lastCell)] : null;
+      const entry = isNotebook(active) && editors.has(lastCell) ? [lastCell, editors.get(lastCell)] : null;
       const editor = entry?.[1] || opened.get(active)?.editor;
       return { path: active, cell: entry?.[0], selection: editor?.state.sliceDoc(editor.state.selection.main.from, editor.state.selection.main.to).slice(0, 4000) };
     },
     dispose() {
       listeners.abort();
       unsubscribe();
-      run.title = msg.notebook.runAll;
-      run.querySelector('span').textContent = msg.notebook.runAll;
-      run.setAttribute('aria-label', msg.notebook.runAll);
-      run.removeEventListener('click', runFile);
       for (const view of opened.values()) view.editor?.destroy();
       detail.classList.remove('cr-code-view');
-      body.remove(); tabs.remove(); toggle.remove();
-      run.hidden = false;
-      run.disabled = status().busy;
-      scroller.scrollTop = notebookScroll;
     },
   };
 }

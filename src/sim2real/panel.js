@@ -1,13 +1,14 @@
 import { setPressed } from '../ui/choice-state.js';
 import { msg, updateLabels } from '../locales/index.js';
 import './style.css';
+import Down from '@icon-park/svg/es/icons/Down';
 import Connect from '@icon-park/svg/es/icons/Connect';
 import { renderGlyph as glyph } from '../ui/lite-icons.js';
 import { mobileWorkspace } from '../ui/mobile-layout.js';
 import { sessionEndButton } from '../teleop/controls.js';
 import { openRobot } from './connection.js';
 
-export function createRobotPanel({ interaction, change, state, control, motion = false, pairing, beforeDisconnect, prepare, switchMode }) {
+export function createRobotPanel({ interaction, host, change, state, control, motion = false, pairing, beforeDisconnect, prepare, switchMode }) {
   const panel = document.createElement('section');
   panel.dataset.languageGroup = 'robot';
   panel.className = 'sim2real-panel panel glass';
@@ -17,8 +18,8 @@ export function createRobotPanel({ interaction, change, state, control, motion =
         <span class="icon" aria-hidden="true">${glyph(Connect, 20)}</span><strong>${msg.robot.connectRobot}</strong>
       </button>
       <div class="notebook-environment" role="group" aria-label="${msg.robot.mode}">
-        <button type="button" data-mode="sim" aria-pressed="true">SIM</button>
-        <button type="button" data-mode="real" aria-pressed="false">REAL</button>
+        <button type="button" data-mode="sim" aria-pressed="true"><span>SIM</span></button>
+        <button type="button" data-mode="real" aria-pressed="false"><span>REAL</span></button>
       </div>
     </div>
     <div class="sim2real-expanded" id="sim2real-options" inert><div><div class="sim2real-body">
@@ -44,6 +45,7 @@ export function createRobotPanel({ interaction, change, state, control, motion =
       <div class="sim2real-section" inert><div><div class="sim2real-end">${sessionEndButton(msg.robot.disconnect)}</div></div></div>
     </div></div></div>`;
   const entry = panel.querySelector('.sim2real-entry'), expanded = panel.querySelector('.sim2real-expanded');
+  if (host) entry.insertAdjacentHTML('beforeend', glyph(Down, 15));
   const form = panel.querySelector('form'), code = form.querySelector('#sim2real-code');
   const slots = [...code.parentElement.querySelectorAll('span')];
   const verifyView = panel.querySelector('.sim2real-verify'), verifyButton = verifyView.querySelector('button');
@@ -77,9 +79,12 @@ export function createRobotPanel({ interaction, change, state, control, motion =
     focused?.focus({ preventScroll: true });
   }
   function mountPanel(anchor) {
-    sidebar = anchor.parentElement;
-    placePanel();
-    mobileWorkspace.addEventListener('change', placePanel);
+    if (host) host.prepend(panel);
+    else {
+      sidebar = anchor.parentElement;
+      placePanel();
+      mobileWorkspace.addEventListener('change', placePanel);
+    }
     document.addEventListener('pointerdown', dismissOutside, true);
     document.addEventListener('focusin', dismissOutside, true);
   }
@@ -107,6 +112,7 @@ export function createRobotPanel({ interaction, change, state, control, motion =
     if (!connected) title.textContent = pending ? msg.robot.connecting : msg.robot.connectRobot;
     else if (session.returning) title.textContent = msg.robot.returning;
     else if (motion) title.textContent = session.real ? msg.robot.tracking : msg.robot.holding;
+    else if (host && session.real && controlAllowed) title.textContent = msg.createMode.realControl;
     else title.textContent = controlAllowed ? msg.common.connected : msg.robot.readOnly;
     entry.title = device.textContent || msg.robot.connectRobot;
     for (const button of mode.querySelectorAll('button')) {
@@ -361,7 +367,8 @@ export function createRobotPanel({ interaction, change, state, control, motion =
     showCode();
     void start({ code: pairing.code }, pairing.address);
   }
-  return { updateMode, mount(anchor) {
+  return { updateMode, mount(anchor, nextHost) {
+    host = nextHost;
     if (detachedLanguage !== msg) updateLabels(detachedLanguage, panel);
     mountPanel(anchor);
   }, detach() { show(false); detachedLanguage = msg; unmountPanel(); }, disconnect: disconnectRobot, dispose() {

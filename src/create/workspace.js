@@ -1,28 +1,43 @@
-// Values are immutable UTF-8 strings, binary bytes or null (an empty directory).
-export const mainFile = 'notebook.ipynb';
-export const sourceText = source => Array.isArray(source) ? source.join('') : source;
-const saved = new Map();
-const chat = [];
+import { projects } from './storage.js';
+import { msg } from '../locales/index.js';
 
-function updateIndicator(id, state) {
-  const dirty = !!(state.changes.size || chat.some(turn => turn.scene === id));
-  if (dirty === saved.has(id)) return;
-  if (dirty) saved.set(id, state); else saved.delete(id);
-  if (saved.size) window.addEventListener('beforeunload', warn);
-  else window.removeEventListener('beforeunload', warn);
-  document.querySelectorAll('[data-scene="' + id + '"]').forEach(row => row.classList.toggle('has-work', dirty));
+export const isNotebook = path => path?.toLowerCase().endsWith('.ipynb');
+export const sourceText = source => Array.isArray(source) ? source.join('') : source;
+const modified = new Set();
+
+let delta;
+export function beginChanges() { delta = new Map(); }
+export function finishChanges() {
+  const changes = delta;
+  delta = undefined;
+  return changes;
 }
 
-function clearChat() {
-  chat.length = 0;
-  for (const [id, state] of saved) updateIndicator(id, state);
+function updateIndicator(id, state) {
+  const dirty = !!state.changes.size;
+  if (dirty || state.downloads.size) projects.set(id, state);
+  else projects.delete(id);
+  if (dirty === modified.has(id)) return;
+  if (dirty) modified.add(id); else modified.delete(id);
+  if (modified.size) window.addEventListener('beforeunload', warn);
+  else window.removeEventListener('beforeunload', warn);
+  document.querySelectorAll('[data-scene="' + id + '"]').forEach(row => row.classList.toggle('has-work', dirty));
 }
 
 const warn = event => { event.preventDefault(); event.returnValue = true; };
 
 export function normalizePath(path) {
-  if (!path || path.includes('\\') || path.includes('\0') || path.split('/').some(part => !part || part === '.' || part === '..' || part === '__pycache__')) throw Error('Invalid workspace path');
+  if (!path || path.includes('\\') || path.includes('\0') || path.split('/').some(part => !part || part === '.' || part === '..' || part === '__pycache__')) throw Error(msg.createMode.invalidPath);
   return path;
+}
+
+export function uniquePath(path, occupied) {
+  const dot = path.lastIndexOf('.');
+  const stem = dot > path.lastIndexOf('/') + 1 ? path.slice(0, dot) : path;
+  const suffix = path.slice(stem.length);
+  let candidate = path;
+  for (let n = 2; occupied(candidate); n++) candidate = stem + '-' + n + suffix;
+  return candidate;
 }
 
 export function equal(a, b) {
@@ -39,31 +54,45 @@ export function documentSource(notebook) {
 export function parseDocument(source) {
   const book = JSON.parse(source);
   const ids = new Set();
-  if (!book?.metadata?.metalbrew?.id || !Array.isArray(book.cells) || !book.cells.every(cell => {
+  if (!Array.isArray(book?.cells) || !book.cells.every((cell, index) => {
+    if (!cell || typeof cell !== 'object') return false;
+    cell.id ??= 'cell-' + index;
+    cell.metadata ??= {};
+    if (cell.cell_type === 'code') {
+      cell.outputs ??= [];
+      if (!Array.isArray(cell.outputs) || cell.outputs.some(item => !item || typeof item !== 'object')) return false;
+    }
     if (!['code', 'markdown'].includes(cell.cell_type) || typeof sourceText(cell.source) !== 'string' ||
         !/^[\w-]{1,100}$/.test(cell.id || '') || ids.has(cell.id)) return false;
     ids.add(cell.id);
     cell.source = sourceText(cell.source);
     return true;
   })) throw Error('Invalid notebook cells');
+  book.metadata ??= {};
   return book;
 }
 
+// Values are immutable UTF-8 strings, binary bytes or null (an empty directory).
 export function openWorkspace(id, base) {
-  const state = saved.get(id) ?? { changes: new Map(), chat, view: {} };
+  const state = projects.get(id) ?? { changes: new Map(), downloads: new Map(), view: {} };
+  // Lazy-loaded built-ins are part of the original workspace, including on a return visit.
+  const original = path => state.downloads.has(path) ? state.downloads.get(path) : base.get(path);
   const files = new Map(base);
+  for (const [path, value] of state.downloads) files.set(path, value);
   for (const [path, value] of state.changes) {
     if (value === undefined) files.delete(path); else files.set(path, value);
   }
   const listeners = new Set();
-  let recording;
+  const findBook = () => [...files.keys()].find(path => isNotebook(path) && files.get(path) != null);
+  state.view.book ??= findBook();
+  const occupied = path => files.has(path) || [...files.keys()].some(name => name.startsWith(path + '/'));
   function signal() { updateIndicator(id, state); }
-  function apply(changes, origin = 'user') {
+  function validate(changes) {
     const next = new Map(files);
     for (const [path, value] of changes) {
       normalizePath(path);
-      if (path === mainFile && origin !== 'editor' && origin !== 'markdown') {
-        if (parseDocument(value).metadata.metalbrew.id !== id) throw Error('Notebook belongs to another example');
+      if (isNotebook(path) && value != null) {
+        parseDocument(value);
       }
       if (value === undefined) next.delete(path); else next.set(path, value);
     }
@@ -71,67 +100,71 @@ export function openWorkspace(id, base) {
       let parent = path;
       while (parent.includes('/')) {
         parent = parent.slice(0, parent.lastIndexOf('/'));
-        if (next.has(parent) && next.get(parent) !== null) throw Error('Not a directory: ' + parent);
+        if (next.has(parent) && next.get(parent) !== null) throw Error(msg.createMode.invalidPath + ' · ' + parent);
       }
     }
+  }
+  function apply(changes, origin = 'user', move) {
+    const replacingText = (origin === 'editor' || origin === 'markdown') && [...changes].every(([path, value]) =>
+      typeof files.get(path) === 'string' && typeof value === 'string');
+    if (!replacingText) validate(changes);
     const changed = new Map();
     for (const [path, value] of changes) {
       const before = files.get(path);
       if (equal(before, value)) continue;
-      if (recording && origin === 'agent') {
-        const previous = recording.get(path);
-        recording.set(path, { before: previous && equal(previous.after, before) ? previous.before : before, after: value });
+      if (delta && origin === 'agent') {
+        const key = '/workspace/' + id + '/' + path;
+        const previous = delta.get(key);
+        const first = previous && equal(previous.after, before) ? previous.before : before;
+        if (equal(first, value)) delta.delete(key);
+        else delta.set(key, { before: first, after: value, from: move && path.startsWith(move.to) ? move.from + path.slice(move.to.length) : undefined });
       }
       if (value === undefined) files.delete(path); else files.set(path, value);
-      if (equal(base.get(path), value)) state.changes.delete(path); else state.changes.set(path, value);
+      if (origin === 'runtime' && value !== undefined) state.downloads.set(path, value);
+      if (equal(original(path), value)) state.changes.delete(path); else state.changes.set(path, value);
       changed.set(path, value);
     }
+    if (move && changed.has(state.view.book)) {
+      const dest = move.to + state.view.book.slice(move.from.length);
+      if (isNotebook(dest)) state.view.book = dest;
+    }
+    if (files.get(state.view.book) == null) state.view.book = findBook();
     signal();
-    if (changed.size) for (const listen of listeners) listen(changed, origin);
+    if (changed.size || origin === 'reset') for (const listen of listeners) listen(changed, origin, move);
   }
   return {
-    id, files, state, apply, signal,
+    id, files, state, apply, signal, occupied, validate,
+    get book() { return state.view.book; },
+    selectBook(path) {
+      if (path === state.view.book || !isNotebook(path) || files.get(path) == null) return;
+      state.view.book = path;
+      for (const listen of listeners) listen(new Map(), 'select');
+    },
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     write(path, value, origin) { apply(new Map([[path, value]]), origin); },
-    move(from, to) {
-      if (from === mainFile || to === mainFile || to?.startsWith(from + '/')) throw Error('Invalid destination');
+    move(from, to, origin) {
+      if (!occupied(from) || to?.startsWith(from + '/')) throw Error(msg.createMode.invalidPath);
+      if (to !== undefined && occupied(normalizePath(to))) throw Error(msg.createMode.alreadyExists);
       const changes = new Map();
       for (const [path, data] of files) if (path === from || path.startsWith(from + '/')) {
         if (to) {
           const dest = to + path.slice(from.length);
-          if (files.has(dest)) throw Error('Already exists: ' + dest);
           changes.set(dest, data);
         }
         changes.set(path, undefined);
       }
-      apply(changes);
+      apply(changes, origin, to && { from, to });
     },
-    begin() { recording = new Map(); },
-    finish() {
-      const diff = recording;
-      recording = null;
-      return diff;
-    },
-    undo(diff) {
-      const conflicts = [...diff].filter(([path, change]) => !equal(files.get(path), change.after));
-      if (conflicts.length) return conflicts.map(([path]) => path);
-      try { apply(new Map([...diff].map(([path, change]) => [path, change.before]))); }
-      catch { return [...diff.keys()]; }
-      return [];
-    },
-    clearChat,
     reset() {
-      recording = null;
-      clearChat();
       state.view = {};
-      apply(new Map([...state.changes.keys()].map(path => [path, base.get(path)])), 'reset');
+      apply(new Map([...state.changes.keys()].map(path => [path, original(path)])), 'reset');
     },
   };
 }
 
-export async function downloadWorkspace(workspace, notebook) {
+export async function downloadWorkspace(workspace, exportNotebook) {
   const files = new Map(workspace.files);
-  files.set(mainFile, notebook);
+  for (const [path, data] of files) if (isNotebook(path) && data != null) files.set(path, await exportNotebook(path) ?? data);
   const { zipSync, strToU8 } = await import('fflate');
   const entries = Object.create(null);
   for (const [path, data] of files) {

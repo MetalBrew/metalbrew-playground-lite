@@ -1,0 +1,1 @@
+<body name="green_cube" pos="0.309 -0.123 0.741"><freejoint /><geom type="box" size="0.016 0.016 0.016" pos="0 0 0.016" mass=".025" condim="4" friction="1.5 .01 .001" solref=".006 1" contype="256" conaffinity="511" rgba=".045 .60 .18 1" /></body>

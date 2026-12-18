@@ -1,4 +1,4 @@
-export function createNotebookFollow(container, toolbar) {
+export function createNotebookFollow(container) {
   const pending = [], visited = new Set();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let active = false, finished = false, frame = null, motion = null;
@@ -14,7 +14,7 @@ export function createNotebookFollow(container, toolbar) {
   function target(row) {
     const top = row.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
     const padding = parseFloat(getComputedStyle(container).scrollPaddingTop) || 0;
-    return Math.max(0, Math.min(top - toolbar.offsetHeight - padding - 14, container.scrollHeight - container.clientHeight));
+    return Math.max(0, Math.min(top - padding - 14, container.scrollHeight - container.clientHeight));
   }
   function advance(now) {
     frame = null;

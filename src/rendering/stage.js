@@ -10,6 +10,7 @@ import { createTeleopRuler } from './teleop-ruler.js';
 import { performanceMode, observePerformanceMode } from '../ui/performance-mode.js';
 import { currentTheme, observeTheme } from '../ui/theme.js';
 import { createAmbientOcclusion, createRenderState, emissionLayer, overlayLayer } from './render-state.js';
+import { createIntroductionMask } from './introduction-mask.js';
 import { modelMaterials } from './materials.js';
 
 class SceneOrbitControls extends OrbitControls {
@@ -345,7 +346,13 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   setHandleMode('mixed');
   camera.layers.enable(overlayLayer);
   camera.layers.enable(emissionLayer);
-  for (const light of [key, ambient, leftAccent, rightAccent]) light.layers.enable(overlayLayer);
+  const lights = [key, ambient, leftAccent, rightAccent];
+  for (const light of lights) light.layers.enable(overlayLayer);
+  let introductionMask;
+  function setIntroductionMask(bounds, duration) {
+    if (bounds) introductionMask ??= createIntroductionMask(renderer, scene, camera, floor, lights, invalidate);
+    introductionMask?.set(bounds, duration);
+  }
   const renderState = createRenderState(scene, camera);
   let occlusion = immersive || performanceMode ? null : createAmbientOcclusion(renderer, scene, camera);
   let shadowRevision = -1;
@@ -355,8 +362,11 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     const autoUpdate = scene.matrixWorldAutoUpdate;
     scene.matrixWorldAutoUpdate = false;
     try {
+      const masked = !renderer.getRenderTarget() && !renderer.xr.isPresenting &&
+        introductionMask?.prepare(revision, viewportWidth, viewportHeight);
       if (active && occlusion) occlusion.render(revision, active);
       else renderer.render(scene, camera);
+      if (masked) introductionMask.render();
       shadowRevision = revision.scene;
       if (!renderer.getRenderTarget()) afterRender?.(revision);
     } finally { scene.matrixWorldAutoUpdate = autoUpdate; }
@@ -549,6 +559,7 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     unobserveTheme();
     if (unobservePerformance) unobservePerformance();
     occlusion?.dispose();
+    introductionMask?.dispose();
     renderState.dispose();
     cancelCameraTransition();
     cancelAnimationFrame(frame);
@@ -592,13 +603,14 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
       grid.material.color.set(light ? '#183c40' : '#8c8c8c');
       grid.material.opacity = index ? 0.16 : 0.08;
     });
+    introductionMask?.refresh();
     teleopRuler.setTheme(theme);
     occlusion?.setTheme(theme);
     renderState.invalidate();
     renderer.shadowMap.needsUpdate = true;
     invalidate();
   });
-  return { setModel, setCamera, transitionCamera, setHandles, showWristMarkers, setHandleMode, setLoading, setTick, setPixelRatioLimit, update, invalidate, renderFrame, scene, camera, renderer, controls, dispose, viewRotation(result) { return result.copy(camera.quaternion).premultiply(viewBasis); }, setTeleopScale(value, active) { teleopRuler.setScale(value); teleopRuler.setActive(active); invalidate(); }, setViewInsets };
+  return { setIntroductionMask, setModel, setCamera, transitionCamera, setHandles, showWristMarkers, setHandleMode, setLoading, setTick, setPixelRatioLimit, update, invalidate, renderFrame, scene, camera, renderer, controls, dispose, viewRotation(result) { return result.copy(camera.quaternion).premultiply(viewBasis); }, setTeleopScale(value, active) { teleopRuler.setScale(value); teleopRuler.setActive(active); invalidate(); }, setViewInsets };
 }
 
 function createWristMarker(letter, color, shade) {

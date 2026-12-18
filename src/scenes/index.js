@@ -59,8 +59,7 @@ export const catalog = [
     { id: 'E02_palm_sensor', get title() { return msg.catalog.highFive; }, get summary() { return msg.catalog.highFiveHint; }, minViewAspect: 1.2, mobileMinViewAspect: 1.2, teleop: false, preview: 'E02_palm_sensor', simulationDemo: true,
       runtime: { get label() { return msg.highFive.impedanceControl; }, physics: true },
       features: [
-        { kind: 'simulation', get label() { return msg.features.simulation; }, get description() { return msg.features.physicsHint; }, supported: true },
-        { kind: 'torque', get label() { return msg.highFive.impedanceControl; }, get description() { return msg.highFive.impedanceHint; }, supported: true },
+        { kind: 'torque', get label() { return msg.highFive.impedanceControl; }, get description() { return msg.highFive.impedanceHint; } },
       ],
     },
   ] },
@@ -80,13 +79,14 @@ export async function loadScene(name) {
   if (!sceneEntry(name).notebook) return pages[`./${name}/index.js`]();
   const root = `./${name}/`;
   const modules = Object.entries(python).filter(([path]) => path.startsWith(root));
-  const [intro, source, ...files] = await Promise.all([
-    documents[`${root}${locale}/intro.md`](),
+  const [zh, en, source, ...files] = await Promise.all([
+    documents[`${root}zh/intro.md`](),
+    documents[`${root}en/intro.md`](),
     documents[`${root}${locale}/notebook.ipynb`](),
     ...modules.map(([, load]) => load()),
   ]);
   const pythonModules = Object.fromEntries(modules.map(([path], i) => [
     `metalbrew_playground.scenes.${name}.${path.slice(root.length, -3)}`, files[i],
   ]));
-  return { intro, notebook: JSON.parse(source), pythonModules };
+  return { intro: { zh, en }, notebook: JSON.parse(source), pythonModules };
 }

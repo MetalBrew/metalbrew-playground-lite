@@ -1,3 +1,4 @@
+import { createFilesystem } from '../../../create/filesystem.js';
 import { msg } from '../../../locales/index.js';
 import { Downloads } from '../../resources.js';
 import { loadPython } from '../../../python/runtime.js';
@@ -6,7 +7,7 @@ import { compressWave, renderAudio } from './audio-render.js';
 import { checkSpeech, sampleRate, wave } from './speech-data.js';
 import { packageVersion } from './package-format.js';
 
-let py, robot, token, port, receiveModel;
+let py, robot, token, port, receiveModel, filesystem, globals;
 const modelReady = new Promise((resolve) => { receiveModel = resolve; });
 const downloads = new Downloads((file) => send('download', file));
 const send = (type, value = {}, transfer = []) => self.postMessage({ type, id: token, ...value }, transfer);
@@ -121,7 +122,7 @@ async function request(message) {
     progress('worker', 'done');
     [py] = await Promise.all([loadPython(environment, downloads, progress), modelReady]);
     py.FS.writeFile('/home/pyodide/studio_motion.py', compiler);
-    await py.runPythonAsync('import json\nfrom studio_motion import compile_motion, transform_motion, export_package, import_package');
+    await py.runPythonAsync('import json\nfrom studio_motion import compile_motion, export_package, import_package');
     if (message.interrupt) py.setInterruptBuffer(new Uint8Array(message.interrupt));
     let output = '';
     py.setStdout({ batched: (value) => { output = (output + value + '\n').slice(-16000); } });
@@ -138,13 +139,31 @@ async function request(message) {
     if (message.method === 'compile') {
       value = await validate(await pythonCall('compile_motion', { source: message.value.source, robot }));
       value.output = request.output();
+    } else if (message.method === 'python') {
+      const { files, source } = message.value;
+      if (!filesystem) {
+        filesystem = createFilesystem(py);
+        filesystem.mount(files);
+        globals = py.runPython("dict(__name__='__main__', __SIM__=True, __REAL__=False)");
+        py.globals.set('_motion_robot', JSON.stringify(robot));
+        globals.set('robot', py.runPython('json.loads(_motion_robot)'));
+        py.globals.delete('_motion_robot');
+      } else filesystem.sync(message.value.changes);
+      py.FS.chdir('/workspace');
+      if (message.value.path) globals.set('__file__', '/workspace/' + message.value.path);
+      else if (globals.has('__file__')) globals.delete('__file__');
+      try {
+        const output = await py.runPythonAsync(source, { globals });
+        output?.destroy?.();
+        value = { success: true, output: request.output() };
+      } catch (error) {
+        value = { success: false, output: request.output() + error.message };
+      }
+      value.changes = filesystem.collect();
     } else if (message.method === 'mix') {
       value = await mixTrack(message.value);
     } else if (message.method === 'music') {
       value = await musicTrack(message.value);
-    } else if (message.method === 'transform') {
-      const source = await pythonCall('transform_motion', { ...message.value, robot });
-      value = { source, output: request.output() };
     } else if (message.method === 'export' || message.method === 'import') {
       value = await motionPackage(message.method, message.value);
     } else throw new Error(msg.studio.unknownTool);

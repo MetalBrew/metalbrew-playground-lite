@@ -53,7 +53,7 @@ export function createRemote(send, info, meta) {
   }
 
   function stop() {
-    const owned = lease || activation;
+    const owned = lease;
     lease = null;
     activation = null;
     latest = null;
@@ -61,7 +61,7 @@ export function createRemote(send, info, meta) {
     jaws = {};
     hands = {};
     fault = null;
-    if (owned) send('remote-release');
+    if (owned) send('remote-release', { lease: owned });
     for (const task of pending.values()) task.reject(new Error(msg.robot.ended));
     pending.clear();
   }

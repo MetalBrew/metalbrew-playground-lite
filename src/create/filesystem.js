@@ -1,4 +1,4 @@
-import { equal, mainFile, normalizePath, parseDocument } from './workspace.js';
+import { equal, normalizePath } from './workspace.js';
 
 const root = '/workspace';
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
@@ -111,12 +111,6 @@ del _refresh
         }
       }
       scan('');
-      if (!equal(next.get(mainFile), mirror.get(mainFile))) {
-        try {
-          if (parseDocument(next.get(mainFile)).metadata.metalbrew.id !== parseDocument(mirror.get(mainFile)).metadata.metalbrew.id) throw Error();
-        }
-        catch { write(mainFile, mirror.get(mainFile)); throw Error('Invalid or missing notebook.ipynb'); }
-      }
       for (const path of new Set([...next.keys(), ...mirror.keys()])) {
         if (equal(mirror.get(path), next.get(path))) continue;
         changes.set(path, next.get(path));

@@ -7,7 +7,7 @@ import Arrow from '@icon-park/svg/es/icons/ArrowRight';
 import Check from '@icon-park/svg/es/icons/CheckOne';
 import Drag from '@icon-park/svg/es/icons/ScreenshotOne';
 import Info from '@icon-park/svg/es/icons/Info';
-import Key from '@icon-park/svg/es/icons/Key';
+import { openSettings } from '../../ui/settings.js';
 import Loading from '@icon-park/svg/es/icons/Loading';
 import Robot from '@icon-park/svg/es/icons/RobotOne';
 import Square from '@icon-park/svg/es/icons/Square';
@@ -24,7 +24,8 @@ import { hasEnglishText, instructionLanguageError, maxRoboTurns, roboTaskTimeout
 import { prepareInstruction } from './language.js';
 import recordings from './recordings.json';
 import { createRoboRecording, createRoboReplay, loadRoboDemo, roboRunStatus } from './recording.js';
-import { createSettings } from './settings.js';
+import { createRoboAPI } from './api.js';
+import { loadRoboConfig, saveRoboConfig, observeAPI } from '../../authoring/api-config.js';
 import { createRoboSimulation } from './simulation.js';
 import { compileCondition, presets } from './tasks.js';
 
@@ -51,8 +52,8 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
   const forceInput = createForceInput(stage, () => visual, (value) => send('inputs', { inputs: [{ type: 'drag', value }] }), {
     allows: (body) => allowed.has(body.userData.mujoco_body), planar: true,
   });
-  let elements, library, list, sidebarLayout, newButton, work, execution, replayPage, player, settings, dragHint, reset;
-  let instruction, inputError, apiTab, translate, judge, submit, camera, stop, backToTask, details, progress, elapsed, calls, stopReason, englishText, originalText, conditionBox, notice, warning, runStatus, runIcon;
+  let elements, library, list, sidebarLayout, newButton, work, execution, replayPage, player, unobserveAPI, dragHint, reset;
+  let instruction, inputError, translate, judge, submit, camera, stop, backToTask, details, progress, elapsed, calls, stopReason, englishText, originalText, conditionBox, notice, warning, runStatus, runIcon;
   let task, shown, replayed, demoLoad, currentPage, clock, flashTimer, captureBegan, viewRevision = 0, lastPreview = -Infinity;
   let ready = false, resetting = false, disposed = false, live = false, hadLLM = false, hadJudge = false;
 
@@ -62,16 +63,14 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
   }
   function refresh() {
     if (!elements || disposed) return;
-    const inSettings = currentPage === settings.page;
     const text = instruction.value.trim(), isPIN = isDemoPIN(instruction.value);
     submit.disabled = !ready || resetting || (!text && !isPIN);
     newButton.disabled = !ready || !!task || resetting;
     reset.disabled = newButton.disabled || currentPage === replayPage;
-    const composing = currentPage === work || inSettings;
+    const composing = currentPage === work;
     newButton.classList.toggle('active', composing);
     setPressed(newButton, composing);
     for (const demo of work.querySelectorAll('[data-demo]')) demo.disabled = !ready || resetting;
-    apiTab.disabled = !ready || resetting;
     const hasLLM = !!configuredLLM();
     const canJudge = hasLLM || !!draft.preset;
     translate.disabled = !hasLLM || !!draft.preset;
@@ -91,7 +90,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
     instruction.placeholder = translate.checked ? msg.common.prompt : msg.roboapi.englishPrompt;
     stop.disabled = !task || task.signal.aborted;
     for (const item of list.querySelectorAll('button')) {
-      item.disabled = !ready || !!task || resetting || inSettings;
+      item.disabled = !ready || !!task || resetting;
       const active = currentPage === replayPage && item.dataset.studio === replayed?.id;
       item.classList.toggle('active', active);
       setPressed(item, active);
@@ -99,7 +98,6 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
   }
   function show(next, focus) {
     if (next !== replayPage) demoLoad?.abort();
-    if (next === settings.page && currentPage !== next) settings.open();
     const revision = ++viewRevision;
     if (currentPage !== next) {
       if (currentPage === replayPage) { player.close(); replayed = null; }
@@ -236,13 +234,14 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
     }
     const text = input.trim();
     if (!text) return;
-    const modelConfig = settings.config;
+    const saved = loadRoboConfig();
+    const modelConfig = saved.apiKey ? { ...saved, client: createRoboAPI(saved.apiKey) } : null;
     const preset = draft.preset, llm = configuredLLM(), english = hasEnglishText(text);
     const wantsTranslation = !!llm && translate.checked && !preset;
     if (!english && !wantsTranslation) {
       refresh(); instruction.focus(); return;
     }
-    if (!modelConfig) { show(settings.page, settings.focus); return; }
+    if (!modelConfig) { openSettings('models', 'robo'); return; }
     const wantsJudge = judge.checked && (!!llm || !!preset);
     const controller = new AbortController(), signal = anySignal([controller.signal, simulation.signal]);
     const recording = createRoboRecording();
@@ -285,7 +284,8 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
         if (!model) throw new Error(msg.roboapi.noModels);
         signal.throwIfAborted();
         modelConfig.model = model;
-        settings.rememberModel(modelConfig.apiKey, model);
+        const current = loadRoboConfig();
+        if (current.apiKey === modelConfig.apiKey && !current.model) saveRoboConfig({ ...current, model });
       }
       const schema = await modelConfig.client.schema(modelConfig.model, signal);
       if (schema.session?.output?.columns !== 8 || !schema.image?.formats?.includes('JPEG')) throw new Error(msg.roboapi.incompatible);
@@ -379,9 +379,9 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
         finally { if (demoLoad === request) demoLoad = null; }
       });
       const suggestions = `<div class="studio-messages"><div class="studio-welcome robo-suggestions"><h2>${msg.roboapi.goal}</h2><div class="studio-suggestions">${presets.map(({ id, text }) => `<button type="button" data-demo="${id}"><span>${escape(text)}</span>${glyph(Arrow, 20)}</button>`).join('')}</div></div></div>`;
-      work = page('robo-work', `<header class="studio-heading studio-welcome-heading"><div class="studio-heading-actions">${button('settings', msg.common.settings, Key, 'studio-tab')}</div></header><div class="studio-chat is-empty">${edgeViewport('chat-viewport', suggestions)}${composer(`<textarea rows="1" aria-label="${msg.roboapi.instruction}" aria-describedby="robo-language-warning" placeholder="${msg.common.prompt}" maxlength="4096"></textarea>`, sendButton(false, msg.roboapi.send), `<p class="robo-language-warning" id="robo-language-warning" role="status"></p><div class="robo-options">${toggle('translate', msg.roboapi.translate)}${toggle('judge', msg.roboapi.autoStop)}</div>`)}</div>`);
+      work = page('robo-work', `<div class="studio-chat is-empty">${edgeViewport('chat-viewport', suggestions)}${composer(`<textarea rows="1" aria-label="${msg.roboapi.instruction}" aria-describedby="robo-language-warning" placeholder="${msg.common.prompt}" maxlength="4096"></textarea>`, sendButton(false, msg.roboapi.send), `<p class="robo-language-warning" id="robo-language-warning" role="status"></p><div class="robo-options">${toggle('translate', msg.roboapi.translate)}${toggle('judge', msg.roboapi.autoStop)}</div>`)}</div>`);
       instruction = work.querySelector('textarea'); instruction.value = draft.text; submit = work.querySelector('[type="submit"]');
-      inputError = work.querySelector('.robo-language-warning'); apiTab = work.querySelector('[data-studio="settings"]');
+      inputError = work.querySelector('.robo-language-warning');
       translate = work.querySelector('[name="translate"]'); judge = work.querySelector('[name="judge"]');
       for (const option of [translate, judge]) option.closest('label').dataset.featureTooltip = tooltip[option.name];
       translate.addEventListener('change', () => { refresh(); sidebarLayout.resizeComposer(); });
@@ -406,8 +406,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
       instruction.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); }
       });
-      apiTab.addEventListener('click', () => show(settings.page, settings.focus));
-      settings = createSettings(() => show(work, instruction), () => show(work, apiTab), refresh, elements.ui.enhanceSelect);
+      unobserveAPI = observeAPI(refresh);
       execution = page('robo-execution', pageHeading(msg.roboapi.run, msg.roboapi.back) + `<div class="studio-body robo-execution-body"><div class="robo-camera-frame"><span class="robo-camera-indicator" aria-hidden="true">${msg.roboapi.captured}</span></div>
         <section class="robo-condition" hidden><h3>${msg.roboapi.completionRule} <small data-condition-source></small></h3><pre tabindex="0"><code></code></pre><p data-condition-warning></p></section><aside class="robo-notice" hidden><div>${glyph(Info, 36)}<span><small>${msg.roboapi.note}</small><strong>${msg.roboapi.noAutoStop}</strong></span></div><p>${msg.roboapi.stopHint(maxRoboTurns, guardTime)}</p><p data-warning></p></aside>
         <section class="robo-execution-card"><div class="robo-run-status" role="status"><span class="robo-run-icon" aria-hidden="true"></span><strong></strong></div><div class="robo-command"><p></p><small></small></div><div class="robo-metrics"><span><strong></strong> ${msg.roboapi.elapsed}</span><span><b></b>${msg.roboapi.callsSuffix(maxRoboTurns)}</span></div><div class="robo-run-controls"><div class="robo-progress" role="progressbar" aria-label="${msg.roboapi.modelCalls}" aria-valuemin="0" aria-valuemax="${maxRoboTurns}">${'<span></span>'.repeat(maxRoboTurns)}</div>${sendButton(true, '', msg.roboapi.stop)}</div><p class="studio-api-status" data-stop-reason></p></section></div>`);
@@ -429,7 +428,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
     dispose({ preserveUI = false } = {}) {
       disposed = true; clearFlash(); clearInterval(clock);
       document.removeEventListener('visibilitychange', onVisibility);
-      demoLoad?.abort(); sidebarLayout?.dispose(); settings?.dispose(); forceInput.dispose(); player?.close(); task?.abort(); simulation.dispose();
+      demoLoad?.abort(); sidebarLayout?.dispose(); unobserveAPI?.(); forceInput.dispose(); player?.close(); task?.abort(); simulation.dispose();
       const release = () => { library?.remove(); dragHint?.remove(); reset?.remove(); };
       if (preserveUI) return release;
       release();

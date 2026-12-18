@@ -1,0 +1,5 @@
+<body name="cylinder" pos="0.38 -0.233 0.7701">
+      <inertial pos="0 0 0" mass="0.045" diaginertia="1.998e-05 1.998e-05 1.296e-05" />
+      <joint type="free" />
+      <geom size="0.024 0.03" type="cylinder" contype="128" conaffinity="511" condim="4" group="3" friction="1.5 0.003" solref="0.004" solimp="0.99 0.999 0.0002" mass="0.045" />
+    </body>

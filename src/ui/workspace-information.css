@@ -22,6 +22,7 @@
   transition: --info-shift-x var(--motion-panel) var(--ease), --info-shift-y var(--motion-panel) var(--ease);
 }
 
+.catalog-collapsed .workspace-information { --info-gap: 0px }
 .workspace-information > .focus-backdrop {
   --focus-origin-x: var(--info-left);
   --focus-origin-y: calc(100dvh - var(--info-bottom));
@@ -50,7 +51,7 @@
 }
 
 .workspace-information .workspace-info-trigger {
-  transition: var(--control-transition), opacity .24s var(--ease), translate .24s var(--ease);
+  transition: var(--control-transition), opacity .24s var(--ease), translate .24s var(--ease), left var(--motion-panel) var(--ease);
 }
 
 body:is(.is-exploring, .is-loading, .is-switching, .is-finishing-load) .workspace-info-trigger,
@@ -158,12 +159,6 @@ body:is(.is-loading, .is-switching, .is-finishing-load) .workspace-info-trigger 
   border-top: 1px solid var(--border-soft);
   margin-top: 11px;
   padding-top: 11px;
-}
-.workspace-info-section .toggle-field {
-  min-height: 42px;
-  margin-bottom: 12px;
-  padding-inline: 12px 9px;
-  font-size: var(--text-body);
 }
 .workspace-info-section h3 {
   display: flex;

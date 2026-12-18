@@ -41,15 +41,14 @@ export function createWristCameraPanels(root, controls, left, right, redraw) {
   const animations = new Set();
   let ready = false, level = true, active = false, queued = false, arranging = false, disposed = false;
   let drag = null, bounds, space = null, revision = 0;
-  let demoPanel, liveMounts, dock, showDock;
-  const grid = document.createElement('div');
-  grid.className = 'wrist-camera-grid';
+  let demoPanel, liveMounts, sceneControls = controls;
 
   function measure() {
     const a = left.getBoundingClientRect(), b = right.getBoundingClientRect();
     const narrow = document.body.classList.contains('mobile-workspace');
     const playback = narrow && demoPanel && root.querySelector('.demo-playback:not([inert])');
-    const top = narrow ? document.querySelector('.mobile-explore-back')?.getBoundingClientRect().bottom ?? 0 : Math.max(0, b.top - inset);
+    const header = sceneControls.closest('.cr-instruments') ?? document.querySelector('.mobile-explore-back');
+    const top = narrow ? header?.getBoundingClientRect().bottom ?? 0 : Math.max(0, b.top - inset);
     const bottom = narrow ? (playback?.offsetTop ?? demoPanel?.parentElement.offsetTop ?? right.offsetTop) : Math.min(innerHeight, b.bottom + inset);
     const edge = demoPanel?.getBoundingClientRect().left ?? b.left;
     const width = narrow ? innerWidth : Math.max(0, edge - a.right), height = Math.max(0, bottom - top);
@@ -180,12 +179,12 @@ export function createWristCameraPanels(root, controls, left, right, redraw) {
   async function reflow() {
     arranging = true;
     try {
-      while (queued && !disposed && !drag && !dock) {
+      while (queued && !disposed && !drag) {
         queued = false;
         const version = revision;
         const desired = active && space ? panels.filter(({ enabled, mount }) => enabled && mount) : [];
         await Promise.all(panels.filter((view) => view.canvas && !desired.includes(view)).map((view) => hide(view, version)));
-        if (queued || version !== revision || !space || dock) continue;
+        if (queued || version !== revision || !space) continue;
 
         const targets = placements(desired);
         const movers = desired.filter((view) => view.canvas && distance(view.point, targets.get(view)) > .01);
@@ -202,7 +201,7 @@ export function createWristCameraPanels(root, controls, left, right, redraw) {
           place(view, targets.get(view));
           await movement;
         }
-        if (queued || version !== revision || dock) continue;
+        if (queued || version !== revision) continue;
         await Promise.all(desired.filter(({ canvas }) => !canvas).map((view) => reveal(view, targets.get(view))));
       }
     } finally {
@@ -216,47 +215,12 @@ export function createWristCameraPanels(root, controls, left, right, redraw) {
     if (!arranging && !drag) void reflow();
   }
 
-  function setDock(container, visible = false) {
-    if (dock === container && showDock === visible) return;
-    if (dock !== container) {
-      revision++;
-      for (const animation of animations) animation.cancel();
-      if (drag) endDrag(drag.id);
-      panels.forEach(remove);
-      dock = container;
-      if (dock) {
-        dock.append(grid);
-        area.hidden = true;
-        for (const view of panels) grid.append(view.panel);
-      } else {
-        for (const view of panels) area.append(view.panel);
-        grid.remove();
-        bounds = null;
-      }
-    }
-    showDock = visible;
-    grid.hidden = !visible;
-    sync(true);
-  }
-
   function sync(refreshLayout = false) {
     const wasActive = active;
-    const host = demoPanel ?? controls;
+    const host = demoPanel ?? sceneControls;
     const buttons = [...host.querySelectorAll('[data-wrist-camera-side]')];
     const available = !document.body.classList.contains('mobile-device') && (!!demoPanel || ready && !right.inert);
     active = available && buttons.length > 0;
-    if (dock) {
-      active &&= showDock;
-      for (const view of panels) {
-        if (active && view.mount) {
-          attachCanvas(view);
-          view.panel.hidden = false;
-          view.panel.inert = false;
-        } else if (view.canvas) remove(view);
-      }
-      if (refreshLayout || wasActive !== active) redraw();
-      return;
-    }
     if (active) area.hidden = false;
     const resized = active && syncBounds();
     for (const view of panels) {
@@ -353,10 +317,11 @@ export function createWristCameraPanels(root, controls, left, right, redraw) {
   return {
     controls: cameraControls(false),
     notebookControls: cameraControls(true),
-    sync, dock: setDock,
+    sync,
 
     setReady(value) { ready = value; sync(); },
-    setScene(mounts) {
+    setScene(mounts, host = controls) {
+      sceneControls = host;
       liveMounts = mounts;
       if (!demoPanel) useMounts(mounts);
     },
@@ -374,7 +339,7 @@ export function createWristCameraPanels(root, controls, left, right, redraw) {
     },
     setLevel(value) { level = value; redraw(); },
     get level() { return level; },
-    get views() { return active && (dock || space) ? panels.filter(({ canvas, mount, enabled }) => canvas && mount && !mount.stream && (dock || enabled)) : []; },
+    get views() { return active && space ? panels.filter(({ canvas, mount, enabled }) => canvas && mount && !mount.stream && enabled) : []; },
     dispose() {
       disposed = true;
       revision++;

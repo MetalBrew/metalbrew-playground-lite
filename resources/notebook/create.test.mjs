@@ -2,32 +2,87 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { createServer } from 'vite';
-import { mainFile, openWorkspace, parseDocument } from '../../src/create/workspace.js';
-import { importAttachments } from '../../src/create/attachments.js';
+import { chooseChat, directory, turns } from '../../src/create/storage.js';
+import { createPermission } from '../../src/create/permission.js';
+import { beginChanges, finishChanges, openWorkspace, parseDocument, uniquePath } from '../../src/create/workspace.js';
+import { importAttachments, attachmentImages } from '../../src/create/attachments.js';
 import { createExecution } from '../../src/create/session.js';
 
+const mainFile = 'notebook.ipynb';
 const base = new Map([['src/script.py', 'print(1)']]);
-const open = id => openWorkspace(id, base);
+function open(id, initial = base) {
+  globalThis.window ??= new EventTarget();
+  globalThis.document ??= { querySelectorAll: () => [] };
+  return openWorkspace(id, initial);
+}
+test.afterEach(() => {
+  delete globalThis.window;
+  delete globalThis.document;
+});
 const unloading = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 
-test('Only changed examples retain editor state. Chat spans examples and reset clears it.', () => {
-  globalThis.window = new EventTarget();
-  globalThis.document = { querySelectorAll: () => [] };
+test('Only changed examples retain editor state. Chat spans examples and survives project reset.', () => {
   const a = open('A'), b = open('B');
   a.state.view.scroll = 80;
   assert.equal(open('A').state.view.scroll, undefined);
   a.write('a.py', 'import os');
   assert.equal(open('A').state.view.scroll, 80);
   assert.equal(b.files.has('a.py'), false);
-  b.state.chat.push({ scene: 'B', prompt: 'hello' });
+  chooseChat('test-session', 'B');
+  turns().push({ scene: 'B', prompt: 'hello' });
   b.signal();
-  assert.equal(open('A').state.chat.length, 1);
+  chooseChat('another-session', 'A');
+  assert.equal(turns().length, 0);
+  chooseChat('test-session', 'A');
+  assert.equal(directory(), 'B');
   b.reset();
-  assert.equal(a.state.chat.length, 0);
+  assert.equal(turns().length, 1);
   assert.ok(unloading());
   a.reset();
   assert.equal(unloading(), false);
   assert.deepEqual(a.files, base);
+});
+
+test('Built-in downloads are clean and edited projects warn until all changes are reverted', t => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: {} });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'indexedDB', original);
+    else delete globalThis.indexedDB;
+  });
+  const studio = open('studio-test', new Map());
+  const path = 'actions/demo/motion.json';
+  studio.write(path, '{}', 'runtime');
+  assert.equal(unloading(), false);
+  const reopened = open('studio-test', new Map());
+  assert.equal(reopened.files.get(path), '{}');
+  reopened.write(path, '{"duration":1}', 'agent');
+  assert.ok(unloading());
+  const other = open('another-example');
+  other.write('src/script.py', 'print(2)', 'editor');
+  reopened.reset();
+  assert.equal(reopened.files.get(path), '{}');
+  assert.ok(unloading());
+  other.write('src/script.py', 'print(1)', 'editor');
+  assert.equal(unloading(), false);
+  reopened.move(path);
+  assert.ok(unloading());
+  reopened.reset();
+  assert.equal(unloading(), false);
+});
+
+test('Empty sessions follow the current scene until their first turn', () => {
+  chooseChat('draft', 'B01_feedback');
+  const draft = turns();
+  chooseChat('draft', 'D01_motion_generation');
+  assert.equal(turns(), draft);
+  assert.equal(directory(), 'D01_motion_generation');
+  draft.push({ directory: directory(), prompt: 'wave' });
+  chooseChat('draft', 'B02_joints');
+  assert.equal(directory(), 'D01_motion_generation');
+  chooseChat('another-draft', 'B01_feedback');
+  chooseChat('another-draft', 'B02_joints');
+  assert.equal(directory(), 'B02_joints');
 });
 
 test('Attachments keep original bytes, avoid overwrites and reset with the example', async () => {
@@ -36,16 +91,17 @@ test('Attachments keep original bytes, avoid overwrites and reset with the examp
   const image = new Uint8Array([137, 80, 78, 71, 0]);
   const file = new File([image], 'shape.png', { type: 'image/png' });
   const note = new File(['中文'], 'note.txt');
-  project.write('attachments/shape.png', 'existing');
-  const { paths, images } = await importAttachments(project, [{ file }, { file: note }, { file }], controller.signal);
-  assert.deepEqual(paths, ['attachments/shape-2.png', 'attachments/note.txt', 'attachments/shape-3.png']);
-  assert.equal(project.files.get('attachments/shape.png'), 'existing');
+  project.write('upload/shape.png', 'existing');
+  const paths = await importAttachments(project, [file, note, file], controller.signal);
+  const images = attachmentImages(project, paths);
+  assert.deepEqual(paths, ['upload/shape-2.png', 'upload/note.txt', 'upload/shape-3.png']);
+  assert.equal(project.files.get('upload/shape.png'), 'existing');
   assert.deepEqual(project.files.get(paths[0]), image);
   assert.equal(project.files.get(paths[1]), '中文');
-  assert.deepEqual(images.map(part => part.type), ['text', 'image', 'text', 'image']);
+  assert.deepEqual(images.map(part => part.type), ['text', 'file', 'text', 'file']);
   controller.abort();
-  await assert.rejects(importAttachments(project, [{ file: note }], controller.signal), { name: 'AbortError' });
-  assert.equal(project.files.has('attachments/note-2.txt'), false);
+  await assert.rejects(importAttachments(project, [note], controller.signal), { name: 'AbortError' });
+  assert.equal(project.files.has('upload/note-2.txt'), false);
   project.reset();
   assert.deepEqual(project.files, base);
 });
@@ -66,11 +122,98 @@ test('Moves preserve nested and binary files, invalid edits leave the workspace 
   assert.equal(unloading(), false);
 });
 
-test('A tool turn can undo Python writes, but keeps subsequent human changes', async () => {
+test('Notebooks can move, disappear, reopen and reset like other project files', () => {
+  const source = JSON.stringify({ nbformat: 4, metadata: {}, cells: [{ cell_type: 'code', source: ['print(1)'] }] });
+  const original = new Map([[mainFile, source]]);
+  const project = open('books', original);
+  assert.equal(project.book, mainFile);
+  assert.equal(parseDocument(source).cells[0].source, 'print(1)');
+  project.move(mainFile, 'labs/example.ipynb');
+  project.move('labs', 'src');
+  assert.equal(project.book, 'src/example.ipynb');
+  project.write('next.ipynb', source);
+  project.selectBook('next.ipynb');
+  assert.equal(project.book, 'next.ipynb');
+  project.move('next.ipynb');
+  assert.equal(project.book, 'src/example.ipynb');
+  project.move('src');
+  const reopened = open('books', original);
+  assert.equal(reopened.book, undefined);
+  assert.equal(reopened.files.size, 0);
+  reopened.write(mainFile, null);
+  reopened.write(mainFile + '/test.py', 'print(1)');
+  reopened.reset();
+  assert.equal(reopened.book, mainFile);
+  assert.deepEqual(reopened.files, original);
+  assert.equal(unloading(), false);
+});
+
+test('Suggested names handle compound extensions, dotfiles and implicit directories', () => {
+  const project = open('suggestions', new Map([
+    ['src/main.py', ''], ['src/main-2.py/a.txt', ''], ['src/.env', ''], ['v1.1/data.tar.gz', ''],
+  ]));
+  assert.equal(uniquePath('src/main.py', project.occupied), 'src/main-3.py');
+  assert.equal(uniquePath('src/.env', project.occupied), 'src/.env-2');
+  assert.equal(uniquePath('v1.1/data.tar.gz', project.occupied), 'v1.1/data.tar-2.gz');
+  assert.equal(uniquePath('v1.1/data', project.occupied), 'v1.1/data');
+});
+
+test('Output tracks its source when switching, moving and deleting notebook files', () => {
+  const source = JSON.stringify({ cells: [{ cell_type: 'code', id: 'same', source: '' }] });
+  const project = open('output', new Map([[mainFile, source], ['other.ipynb', source]]));
+  const execution = createExecution(project, assert.fail);
+  execution.begin('user');
+  project.selectBook('other.ipynb');
+  const message = { cell: 'same', kind: 'stream', content: { text: 'result' } };
+  execution.receive(message);
+  assert.equal(execution.log[0].path, mainFile);
+  project.move(mainFile, 'src/file.ipynb');
+  project.move('src', 'lib');
+  execution.receive(message);
+  execution.finish(true);
+  assert.deepEqual(execution.log.map(item => item.path), ['lib/file.ipynb', 'lib/file.ipynb']);
+  project.move('lib');
+  assert(execution.log.every(item => !item.path));
+  project.reset();
+});
+
+test('Implicit folders cannot be overwritten or merged by a rename', () => {
+  const project = open('names');
+  project.write('other/data.py', '1');
+  const before = new Map(project.files);
+  assert(project.occupied('src'));
+  assert.throws(() => project.move('other', 'src'));
+  assert.throws(() => project.move('other', 'other/sub'));
+  assert.throws(() => project.move('other/data.py', 'src/script.py'));
+  assert.throws(() => project.move('other/data.py', 'src/script.py/nested'));
+  assert.deepEqual(project.files, before);
+  project.reset();
+});
+
+test('Kernel and agent changes can remove the original notebook without recreating it', () => {
+  const source = JSON.stringify({ metadata: {}, cells: [] });
+  const project = open('changes', new Map([[mainFile, source]]));
+  const execution = createExecution(project, assert.fail);
+  beginChanges();
+  project.move(mainFile, 'edited.ipynb', 'agent');
+  const diff = finishChanges();
+  assert.equal(diff.get('/workspace/changes/edited.ipynb').from, mainFile);
+  assert.equal(diff.get('/workspace/changes/' + mainFile).after, undefined);
+  project.reset();
+  assert.equal(project.book, mainFile);
+  execution.begin('user');
+  execution.receive({ type: 'files', changes: new Map([[mainFile, undefined]]) });
+  execution.finish(true);
+  assert(!project.files.has(mainFile));
+  assert.equal(project.book, undefined);
+  project.reset();
+});
+
+test('A tool turn records Python writes and preserves concurrent human edits', async () => {
   const project = open('D');
   const alerts = [];
   const execution = createExecution(project, message => alerts.push(message));
-  project.begin();
+  beginChanges();
   project.write('model.py', 'first', 'agent');
   const { done, changes } = execution.begin('agent', 'model.py');
   assert.equal(changes.get('model.py'), 'first');
@@ -80,12 +223,15 @@ test('A tool turn can undo Python writes, but keeps subsequent human changes', a
   execution.finish(true);
   assert.equal((await done).output, 'hello');
   assert.equal(alerts.length, 1);
-  const diff = project.finish();
-  assert.deepEqual(project.undo(diff), ['model.py']);
+  const diff = finishChanges();
+  assert.equal(diff.get('/workspace/D/result.txt').after, 'ok');
   assert.equal(project.files.get('model.py'), 'manual');
   assert.equal(project.files.get('result.txt'), 'ok');
-  project.write('model.py', 'first');
-  assert.deepEqual(project.undo(diff), []);
+  beginChanges();
+  project.write('result.txt', 'temp', 'agent');
+  project.write('result.txt', 'ok', 'agent');
+  assert.equal(finishChanges().size, 0);
+  project.reset();
   assert.deepEqual(project.files, base);
   assert.equal(unloading(), false);
 });
@@ -135,4 +281,71 @@ test('Every bundled notebook has its private files and statically imported helpe
       }
     }
   }
+});
+
+test('REAL approval covers one execution on one device and cannot survive revocation', async () => {
+  const device = { info: { id: 'mock' } };
+  let approvals = 0, stops = 0, resolve, signal;
+  const permission = createPermission((id, code, request, abort) => {
+    assert.equal(id, 'mock');
+    assert.equal(code, 'test');
+    signal = abort;
+    approvals++;
+    return new Promise(done => { resolve = done; });
+  }, () => stops++);
+  permission.begin('agent', 'test', device);
+  assert.equal(await permission.acquire(device), false);
+  permission.end();
+  permission.set('ask');
+  permission.begin('agent', 'test', device);
+  const denied = permission.acquire(device);
+  resolve(false);
+  assert.equal(await denied, false);
+  assert.equal(await permission.acquire(device), false);
+  assert.equal(approvals, 1);
+  permission.begin('agent', 'test', device);
+  const agreed = permission.acquire(device);
+  resolve(true);
+  assert.equal(await agreed, true);
+  assert.equal(await permission.acquire(device), true);
+  assert.equal(await permission.acquire({ ...device }), false);
+  assert.equal(approvals, 2);
+  permission.begin('agent', 'test', device);
+  const stale = permission.acquire(device);
+  permission.revoke();
+  assert(signal.aborted);
+  resolve(true);
+  assert.equal(await stale, false);
+  assert.equal(permission.allowed(device), false);
+  assert.equal(stops, 1);
+  permission.set('full');
+  permission.begin('agent', 'test', device);
+  assert.equal(await permission.acquire(device), true);
+  permission.end();
+  assert.equal(await permission.acquire(device), false);
+  permission.revoke();
+  permission.begin('user', 'manual', device);
+  assert.equal(await permission.acquire(device), true);
+  assert.equal(approvals, 3);
+});
+
+test('Browser shell supports pipelines and treats SDK mounts as read-only', async t => {
+  let result;
+  globalThis.self = { postMessage(message) { result = message; } };
+  t.after(() => { delete globalThis.self; });
+  await import('../../src/create/shell-worker.js');
+  const cwd = '/workspace/example';
+  const entries = new Map([[cwd + '/notes.txt', 'hello'], ['/sdk/reference.py', 'unchanged']]);
+  const run = async command => {
+    result = undefined;
+    await self.onmessage({ data: { entries, cwd, command } });
+    return result;
+  };
+  const valid = await run('cat notes.txt | tr a-z A-Z > out.txt; cat /sdk/reference.py');
+  assert.equal(valid.exitCode, 0);
+  assert.equal(valid.stdout, 'unchanged');
+  assert.equal(valid.entries.get(cwd + '/out.txt'), 'HELLO');
+  const invalid = await run('echo changed > /sdk/reference.py; cat /sdk/reference.py');
+  assert.match(invalid.error || invalid.stderr, /Read-only mount/);
+  assert.equal((await run('cat /sdk/reference.py')).stdout, 'unchanged');
 });

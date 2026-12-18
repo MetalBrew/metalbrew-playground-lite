@@ -64,6 +64,15 @@ MOTION_MESSAGES = {
 }[os.getenv("PLAYGROUND_LANGUAGE", "zh")]
 
 
+def check_sync(motion, robot, contacts):
+    result = compile_motion(json.dumps(motion, allow_nan=False), robot)
+    if "positions" not in result:
+        return result["report"]
+    names = robot["joint_names"]
+    frames = np.asarray(result["positions"]).reshape(-1, len(names))
+    return sync_report(frames, names, contacts)
+
+
 def sync_report(frames, names, contacts):
     """Match each requested audio cue to a distinct joint extremum at 100 Hz."""
     peaks = {}
@@ -77,8 +86,11 @@ def sync_report(frames, names, contacts):
             delta = np.diff(y)
             # Pick the start of a hold and include the endpoints of an attack.
             edges = np.flatnonzero(delta)
-            peaks[key] = [int(i + 1) for i in edges if delta[i] > 0 and
-                          (i + 1 == len(delta) or delta[i + 1] <= 0)]
+            peaks[key] = [
+                int(i + 1)
+                for i in edges
+                if delta[i] > 0 and (i + 1 == len(delta) or delta[i + 1] <= 0)
+            ]
             if len(edges) and delta[edges[0]] < 0:
                 peaks[key].insert(0, 0)
         options = peaks[key]
@@ -90,26 +102,14 @@ def sync_report(frames, names, contacts):
             offsets.append((round(float(nearest * 10 - at * 1000), 2), at, joint))
     errors = [abs(row[0]) for row in offsets]
     return {
-        "total": len(contacts), "within_30ms": sum(e <= 30 for e in errors),
+        "total": len(contacts),
+        "within_30ms": sum(e <= 30 for e in errors),
         "median_ms": float(np.median(errors)) if errors else None,
-        "max_ms": max(errors, default=None), "unmatched": len(misses),
-        "missing": misses[:8], "worst_signed_ms": sorted(offsets, key=lambda r: -abs(r[0]))[:8],
+        "max_ms": max(errors, default=None),
+        "unmatched": len(misses),
+        "missing": misses[:8],
+        "worst_signed_ms": sorted(offsets, key=lambda r: -abs(r[0]))[:8],
     }
-
-
-def transform_motion(code, robot, motion, reference, music=None, speech=None):
-    scope = {"robot": robot, "motion": motion, "reference": reference, "np": np, "json": json}
-    def check_sync(contacts):
-        result = compile_motion(json.dumps(scope["motion"], allow_nan=False), robot)
-        if "positions" not in result:
-            return result["report"]
-        names = robot["joint_names"]
-        frames = np.asarray(result["positions"]).reshape(-1, len(names))
-        return sync_report(frames, names, list(contacts))
-
-    scope.update(music=music, speech=speech, check_sync=check_sync)
-    exec(compile(code, "edit_motion.py", "exec"), scope)
-    return json.dumps(scope["motion"], allow_nan=False)
 
 
 def interpolate_samples(samples, angles, loop):
@@ -327,7 +327,11 @@ def export_package(records, directory):
                 directory / f"{index}.npz", prefix + "motion.npz", zipfile.ZIP_STORED
             )
             if record["metadata"].get("speech") is not None:
-                archive.write(directory / f"{index}.flac", prefix + "speech.flac", zipfile.ZIP_STORED)
+                archive.write(
+                    directory / f"{index}.flac",
+                    prefix + "speech.flac",
+                    zipfile.ZIP_STORED,
+                )
 
 
 def import_package(directory):
@@ -354,7 +358,11 @@ def import_package(directory):
             filename = "motion.json"
             if prefix + filename not in by_name or prefix + "motion.npz" not in by_name:
                 raise ValueError(MOTION_MESSAGES["missing"].format(filename))
-            tracks = [prefix + name for name in ("speech.flac", "speech.wav") if prefix + name in by_name]
+            tracks = [
+                prefix + name
+                for name in ("speech.flac", "speech.wav")
+                if prefix + name in by_name
+            ]
             if len(tracks) != int(metadata.get("speech") is not None):
                 raise ValueError(MOTION_MESSAGES["speech"])
             if tracks:

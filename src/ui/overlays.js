@@ -33,11 +33,19 @@ export function createUIOverlays(root) {
 
   function positionTooltip() {
     moveFrame = 0;
+    const tab = feature?.matches('[role="tab"]') && feature.getBoundingClientRect();
     const bounds = tooltip.getBoundingClientRect();
-    const width = Math.max(tooltipWidth, bounds.width);
-    const height = Math.max(tooltipHeight, bounds.height);
-    const x = clamp(pointer.x + 16, 12, window.innerWidth - width - 12);
-    const y = pointer.y + 20 + height > window.innerHeight - 12 ? pointer.y - height - 16 : pointer.y + 20;
+    const width = tab ? tooltipWidth : Math.max(tooltipWidth, bounds.width);
+    const height = tab ? tooltipHeight : Math.max(tooltipHeight, bounds.height);
+    let x = pointer.x + 16;
+    let y = pointer.y + 20 + height > window.innerHeight - 12 ? pointer.y - height - 16 : pointer.y + 20;
+    if (tab) {
+      x = tab.left - width - 15;
+      y = tab.top + (tab.height - height) / 2;
+      // The compact sheet can put the rail against the viewport edge.
+      if (x < 12) y = tab.top - height - 10;
+    }
+    x = clamp(x, 12, window.innerWidth - width - 12);
     tooltip.style.transform = `translate3d(${x}px,${clamp(y, 12, window.innerHeight - height - 12)}px,0)`;
   }
   function finishTooltipExit() {
@@ -278,7 +286,7 @@ export function createUIOverlays(root) {
     const target = event.target.closest('[data-feature-tooltip]');
     if (!target || (target !== feature && target !== pendingFeature)) return;
     pointer = { x: event.clientX, y: event.clientY };
-    if (feature && !moveFrame) moveFrame = requestAnimationFrame(positionTooltip);
+    if (feature && !moveFrame && !feature.matches('[role="tab"]')) moveFrame = requestAnimationFrame(positionTooltip);
   });
   root.addEventListener('pointerout', (event) => {
     const target = event.target.closest('[data-feature-tooltip]');

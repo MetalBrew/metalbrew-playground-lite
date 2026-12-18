@@ -59,7 +59,7 @@ export function createMotionStream(scene) {
   return {
     get tracking() { return active === scene && !!session?.tracking; },
     get returning() { return active === scene && !!session?.returning; },
-    mount(interaction) {
+    mount(interaction, host) {
       const url = new URL(location.href);
       const code = url.searchParams.get('pair')?.toUpperCase();
       const pairing = /^[A-Z0-9]{4}$/.test(code || '') ? { code, address: url.searchParams.get('address') } : null;
@@ -73,11 +73,11 @@ export function createMotionStream(scene) {
       if (session) {
         parked?.remove();
         parked = null;
-        panel.mount(interaction);
+        panel.mount(interaction, host);
         session.attach(scene);
       } else {
         panel = createRobotPanel({
-          interaction, motion: true, change, pairing,
+          interaction, host, motion: true, change, pairing,
           prepare: () => active.prepare(),
           switchMode: (real) => session?.switchMode(real),
         });

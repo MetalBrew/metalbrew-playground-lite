@@ -27,7 +27,7 @@ for (const query of [...Object.values(narrowWorkspace), touchLandscape]) {
 
 export function setMobileWorkspaceScene(name, demo) {
   const entry = sceneEntry(name);
-  workspaceWidth = narrowWorkspace[demo && demoFor(name) ? 'demo' : entry?.videoImitation ? 'video' : entry?.notebook ? 'notebook' : 'standard'];
+  workspaceWidth = narrowWorkspace[demo && demoFor(name) ? 'demo' : entry?.videoImitation ? 'video' : (entry?.notebook || entry?.studio) ? 'notebook' : 'standard'];
   updateMobileWorkspace();
 }
 
@@ -189,10 +189,12 @@ export function createMobileSheet(root, sidebar) {
   function measure() {
     if (!mobileWorkspace.matches || !track.getClientRects().length) return;
     const style = getComputedStyle(panel);
-    visibleCards = [...panel.children].filter((card) => card !== anchor && card.offsetHeight > 0);
+    // The Create rail shares a row with a tab panel that scrolls independently.
+    const tabbed = panel.classList.contains('cr-sidebar');
+    visibleCards = [...panel.children].filter(card => card !== anchor && card.offsetHeight > 0 && !card.matches('[role="tablist"]'));
     const spacing = Math.max(0, visibleCards.length - 1) * (parseFloat(style.rowGap) || 0) + (parseFloat(style.paddingBottom) || 0);
     if (!enabled()) {
-      const content = visibleCards.reduce((height, card) => height + card.offsetHeight, spacing);
+      const content = tabbed ? window.innerHeight : visibleCards.reduce((height, card) => height + card.offsetHeight, spacing);
       root.style.setProperty('--sheet-content-height', `${Math.ceil(content)}px`);
       return;
     }
@@ -201,7 +203,7 @@ export function createMobileSheet(root, sidebar) {
     gripHeight = parseFloat(style.getPropertyValue('--sheet-grip-height'));
     panelRadius = parseFloat(style.getPropertyValue('--panel-radius'));
     syncHeader();
-    const content = visibleCards.reduce((height, card) => height + card.offsetHeight - (insets.get(card) ?? 0), gripSpace + spacing);
+    const content = tabbed ? window.innerHeight : visibleCards.reduce((height, card) => height + card.offsetHeight - (insets.get(card) ?? 0), gripSpace + spacing);
     const height = window.innerHeight;
     const playback = sheetPlayback(root);
     const reserved = playback ? playback.offsetHeight + parseFloat(style.getPropertyValue('--sheet-playback-gap')) : 0;

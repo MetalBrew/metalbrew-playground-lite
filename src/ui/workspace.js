@@ -1,4 +1,5 @@
-import { button, copyText, resetSceneButton, sceneBreadcrumb, sceneIntroduction } from './scene-controls.js';
+import { button, copyText, resetSceneButton, sceneIntroduction } from './scene-controls.js';
+import { createSceneIntroduction } from './scene-introduction.js';
 import { switchInput } from './toggle-field.js';
 import { createKeyboardMotion, handKeys, tap, hold } from '../teleop/keyboard.js';
 import { setCurrent } from './choice-state.js';
@@ -12,6 +13,7 @@ import { createUIOverlays } from './overlays.js';
 import { loadingStepRows, updateLoadingSteps } from './loading-step.js';
 import { createLoadingScreen, finishLoadingScreen, setLoadingScreenVisible, setLoadingSteps, showLoadingPhase } from './loading-screen.js';
 import { loadingProgress, loadingProgressMarkup } from './loading-progress.js';
+import LeftBar from '@icon-park/svg/es/icons/LeftBar';
 import Compass from '@icon-park/svg/es/icons/CompassOne';
 import { createBrand } from './brand.js';
 import { createWristCameraPanels } from '../teleop/wrist-camera-panels.js';
@@ -21,7 +23,7 @@ import { edgeViewport, observeScrollEdges } from './list.js';
 import { createWorkspaceInformation } from './workspace-information.js';
 import { motion } from './lite-motion.js';
 
-import { icon, statusDot } from './lite-icons.js';
+import { glyph, icon, statusDot } from './lite-icons.js';
 import { manifest } from '../scenes/resources.js';
 
 const scaleSlider = (id, value) => `<label class="teleop-scale" for="${id}"><span>${msg.ui.scale} <output id="${id}-value" for="${id}">${scaleText(value)}</output></span><input id="${id}" class="range-detents" type="range" min="0.5" max="1.5" step="0.01" value="${value}" aria-label="${msg.ui.scale}" aria-valuetext="${scaleText(value)}" title="${msg.ui.scaleHint}"></label>`;
@@ -53,8 +55,8 @@ function keyboardGuide() {
 export function createUI(actions, { standalone = true } = {}) {
   const root = document.createElement('div');
   root.id = 'playground';
-  const catalogContent = `<div class="catalog-scroll">${catalog.map((group) => `<details class="catalog-group" open><summary>${group.title}${icon('up', 16)}</summary><div class="catalog-items">${group.items.map((item) => `<button class="catalog-item" data-scene="${item.id}" type="button"><span class="catalog-number">${item.number}</span><span class="catalog-label">${item.title}</span>${featureTags(item, true)}</button>`).join('')}</div></details>`).join('')}</div>`;
-  root.innerHTML = `<aside class="left-panels" aria-label="${msg.ui.environment}"><nav class="catalog glass panel" aria-label="${msg.ui.catalog}"><h2>${msg.ui.examples}</h2>${edgeViewport('catalog-viewport', catalogContent)}</nav></aside>
+  const catalogContent = `<div class="catalog-scroll">${catalog.map((group) => `<details class="catalog-group" open><summary>${group.title}${icon('up', 16)}</summary><div class="catalog-items">${group.items.map((item) => `<button class="catalog-item" data-scene="${item.id}" type="button"><span class="catalog-number">${item.number}</span><span class="catalog-label">${item.title}</span>${featureTags(item)}</button>`).join('')}</div></details>`).join('')}</div>`;
+  root.innerHTML = `<aside class="left-panels" aria-label="${msg.ui.environment}"><button type="button" class="catalog-toggle" aria-expanded="true" aria-label="${msg.ui.collapseCatalog}" title="${msg.ui.collapseCatalog}" aria-controls="example-catalog">${glyph(LeftBar, 22)}<span class="catalog-toggle-label">${msg.ui.examples}</span></button><nav id="example-catalog" class="catalog glass panel" aria-label="${msg.ui.catalog}"><h2>${msg.ui.examples}</h2>${edgeViewport('catalog-viewport', catalogContent)}</nav></aside>
     <aside id="workspace-panels" class="right-panels mobile-sheet-panels" aria-label="${msg.ui.details}"><section id="interaction" class="glass panel"></section><section id="detail" class="glass panel"></section></aside>
     <div id="scene-state" class="scene-state" role="status" aria-live="polite"></div><div id="toast" role="status" aria-live="polite"></div>`;
   const loadingScreen = document.getElementById('loading-screen') || createLoadingScreen();
@@ -74,43 +76,21 @@ export function createUI(actions, { standalone = true } = {}) {
   const releaseSidebarBottom = anchorSidebarBottom(rightPanels);
   const leftPanels = root.querySelector('.left-panels');
   const wristCameras = createWristCameraPanels(root, interaction, leftPanels, rightPanels, actions.redrawWristCameras);
+  const toggleCatalog = leftPanels.querySelector('.catalog-toggle');
+  const catalogPanel = leftPanels.querySelector('.catalog');
+  toggleCatalog.onclick = () => {
+    const collapsed = root.classList.toggle('catalog-collapsed');
+    catalogPanel.inert = collapsed;
+    toggleCatalog.setAttribute('aria-expanded', String(!collapsed));
+    toggleCatalog.title = collapsed ? msg.ui.expandCatalog : msg.ui.collapseCatalog;
+    toggleCatalog.setAttribute('aria-label', toggleCatalog.title);
+  };
   const catalogueList = leftPanels.querySelector('.catalog-scroll');
   observeScrollEdges(catalogueList);
   const information = createWorkspaceInformation(leftPanels);
   const sidebar = createSidebarResize(root, rightPanels, sheet?.track);
   let sidebarLayout = 'default';
-  const introductionObserver = new ResizeObserver((entries) => {
-    for (const description of new Set(entries.map(({ target }) => target.closest('.description')))) {
-      if (description?.isConnected) measureIntroduction(description);
-    }
-  });
-  function measureIntroduction(description) {
-    const article = description.querySelector('.description-text');
-    const toggle = description.querySelector('.expand-intro');
-    const limit = parseFloat(getComputedStyle(description).getPropertyValue('--intro-collapsed-height'));
-    const contents = document.createRange();
-    contents.selectNodeContents(article);
-    const collapsible = contents.getBoundingClientRect().bottom - article.getBoundingClientRect().top > limit + 1;
-    description.classList.toggle('is-collapsible', collapsible);
-    toggle.hidden = !collapsible;
-    if (!collapsible && description.classList.contains('expanded')) {
-      description.classList.remove('expanded');
-      toggle.setAttribute('aria-expanded', 'false');
-      toggle.innerHTML = msg.ui.expandNamed(icon('down', 14));
-    }
-  }
-  function observeIntroductions() {
-    introductionObserver.disconnect();
-    rightPanels.querySelectorAll('.description').forEach((description) => {
-      measureIntroduction(description);
-      const article = description.querySelector('.description-text');
-      introductionObserver.observe(article);
-      for (const child of article.children) introductionObserver.observe(child);
-    });
-  }
-  new MutationObserver((records) => {
-    if (records.some(({ target, addedNodes, removedNodes }) => target.closest('.description') || [...addedNodes, ...removedNodes].some((node) => node.nodeType === 1 && (node.matches('.description') || node.querySelector('.description'))))) observeIntroductions();
-  }).observe(rightPanels, { childList: true, subtree: true });
+  const introduction = createSceneIntroduction({ leftPanels, rightPanels, narrow, animateLayout, setMask: actions.setIntroductionMask });
   const progressBar = loadingScreen.querySelector('.loading-progress');
   const progressNumber = loadingProgress(progressBar);
   let loadingSteps = [], loadingShown = false;
@@ -152,7 +132,7 @@ export function createUI(actions, { standalone = true } = {}) {
     root.classList.remove('is-revealing-workspace');
   }
   function revealSidebar() {
-    if (motion.reduced() || document.body.matches('.is-exploring,.is-demo,.is-create')) return;
+    if (motion.reduced() || document.body.matches('.is-exploring,.is-demo')) return;
     root.classList.add('is-revealing-workspace');
     const translate = narrow() ? '0 36px' : '24px 0';
     const panes = root.querySelectorAll(':scope > :is(.right-panels, .sim2real-panel)');
@@ -276,6 +256,7 @@ export function createUI(actions, { standalone = true } = {}) {
   }
   function leave() {
     selection++;
+    introduction.clear();
     information.close();
     sceneCleanups.splice(0).forEach((release) => release());
     setReady(false);
@@ -330,7 +311,7 @@ export function createUI(actions, { standalone = true } = {}) {
         layoutAnimations.get(element)?.cancel();
         layoutAnimations.delete(element);
       }
-      update(); observeIntroductions(); return;
+      update(); return;
     }
     const changing = elements.filter((element) => !measuringLayout.has(element));
     if (!changing.length) { update(); return; }
@@ -343,7 +324,6 @@ export function createUI(actions, { standalone = true } = {}) {
     });
     try {
       update();
-      observeIntroductions();
       const after = changing.map((element) => element.getBoundingClientRect().height);
       changing.forEach((element, i) => animateHeight(element, before[i], after[i]));
       if (scroll !== undefined && scroll !== rightPanels.scrollTop) rightPanels.scrollTop = scroll;
@@ -354,12 +334,13 @@ export function createUI(actions, { standalone = true } = {}) {
   function changeScenePanel(update, mount) {
     overlays.close();
     const panels = [...rightPanels.children];
-    const animated = !document.body.classList.contains('is-create') && !narrow() && !motion.reduced() && !document.body.classList.contains('is-loading');
+    const animated = !narrow() && !motion.reduced() && !document.body.classList.contains('is-loading');
     const before = animated ? panels.map((panel) => panel.getBoundingClientRect()) : null;
     panels.forEach((panel) => panelTransitions.get(panel)?.cancel());
+    introduction.clear();
     update();
     mount?.(detail);
-    observeIntroductions();
+    introduction.mount();
     sheet?.measure();
     if (!animated) return;
     panels.forEach((panel, i) => {
@@ -670,13 +651,13 @@ export function createUI(actions, { standalone = true } = {}) {
     thumbFrame = requestAnimationFrame(continueThumb);
   }
   function renderDetail() {
-    const intro = sceneBreadcrumb(current) + sceneIntroduction(definition.intro);
+    const intro = sceneIntroduction(current, definition.intro);
     if (readOnly && isTeleopScene(current)) {
-      animatePanel(detail, intro + button('demo', `${icon('ppt', 34)}<span><strong>${msg.ui.watch}</strong><small>${msg.ui.desktopOnly}</small></span>${icon('arrow', 21)}`, 'mobile-demo-entry'));
+      detail.innerHTML = intro + button('demo', `${icon('ppt', 34)}<span><strong>${msg.ui.watch}</strong><small>${msg.ui.desktopOnly}</small></span>${icon('arrow', 21)}`, 'mobile-demo-entry');
       return;
     }
     const extras = definition.panel({ button, icon });
-    animatePanel(detail, `${intro}${featureTags(current)}<label class="solver field"><span>${msg.ui.namedSolver(icon('sum', 20))}</span><div class="solver-choice"><span class="solver-copy"><strong id="solver-name">${state.backend}</strong><small id="solver-description">${solverDescriptions[state.backend]}</small></span>${icon('down', 18)}<select id="solver" aria-label="${msg.ui.ik}" aria-describedby="solver-description"><option value="KeyIK">KeyIK</option><option value="SuperSonicLite">SuperSonicLite</option><option value="DAQP">DAQP</option></select></div></label>${resetSceneButton()}${extras}`);
+    detail.innerHTML = `${intro}<label class="solver field"><span>${msg.ui.namedSolver(icon('sum', 20))}</span><div class="solver-choice"><span class="solver-copy"><strong id="solver-name">${state.backend}</strong><small id="solver-description">${solverDescriptions[state.backend]}</small></span>${icon('down', 18)}<select id="solver" aria-label="${msg.ui.ik}" aria-describedby="solver-description"><option value="KeyIK">KeyIK</option><option value="SuperSonicLite">SuperSonicLite</option><option value="DAQP">DAQP</option></select></div></label>${resetSceneButton()}${extras}`;
     const solver = detail.querySelector('#solver');
     solver.value = state.backend;
     setReady(ready);
@@ -686,7 +667,7 @@ export function createUI(actions, { standalone = true } = {}) {
     ready = value;
     wristCameras.setReady(value);
     if (!value) clearPressed();
-    detail.querySelectorAll('button,select,input').forEach((el) => { if (el.dataset.action !== 'expand-intro') el.disabled = !value; });
+    detail.querySelectorAll('button,select,input').forEach((el) => { if (!el.matches('.expand-intro')) el.disabled = !value; });
     interaction.classList.toggle('preparing', !value);
     if (method === 'gesture') updateGestureKeys(actions.gestureSide());
     if (method === 'mouse') updateTeleopGrips(interaction, state.grips, true, ready);
@@ -694,7 +675,7 @@ export function createUI(actions, { standalone = true } = {}) {
   function prepareSceneLayout(id) {
     const entry = sceneEntry(id), studio = !!(entry?.studio || entry?.automation);
     const notebook = !!(entry?.notebook || studio), video = !!entry?.videoImitation;
-    document.body.classList.toggle('is-notebook', !!entry?.notebook);
+    document.body.classList.toggle('is-notebook', !!(entry?.notebook || entry?.studio));
     document.body.classList.toggle('is-studio', studio);
     document.body.classList.toggle('is-authoring', notebook || video);
     document.body.classList.toggle('is-video-imitation', video);
@@ -729,7 +710,7 @@ export function createUI(actions, { standalone = true } = {}) {
         if (entry.simulationDemo) {
           current = entry;
           interaction.hidden = false;
-          interaction.innerHTML = sceneBreadcrumb(entry) + sceneIntroduction(page.intro()) + featureTags(entry);
+          interaction.innerHTML = sceneIntroduction(entry, page.intro());
           detail.replaceChildren();
           return;
         }
@@ -776,16 +757,6 @@ export function createUI(actions, { standalone = true } = {}) {
     if (action.startsWith('xr-mapping-')) {
       const value = action.slice('xr-mapping-'.length);
       if (actions.xrMapping() !== value) { actions.xrMapping(value); renderInteraction(); }
-      return;
-    }
-    if (action === 'expand-intro') {
-      const description = el.closest('.description');
-      if (!description.classList.contains('is-collapsible')) return;
-      animateLayout([description.closest('.panel'), description.querySelector('.description-text')], () => {
-        const expanded = description.classList.toggle('expanded');
-        el.innerHTML = `${expanded ? msg.ui.collapse : msg.ui.expand} ${icon(expanded ? 'up' : 'down', 14)}`;
-        el.setAttribute('aria-expanded', String(expanded));
-      });
       return;
     }
     if (action === 'copy-install' || action === 'copy-agent') { copyText(action === 'copy-install' ? installation : agentPrompt).then(() => toast(msg.ui.copied)).catch(() => toast(msg.ui.manualCopy)); return; }

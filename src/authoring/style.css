@@ -1,5 +1,3 @@
-.studio-intro .description{--intro-collapsed-height:160px}
-.studio-intro .description-text>p{color:var(--text)}
 .studio-library-heading{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;margin:0 5px 9px}
 .right-panels .studio-library-heading h2{font-size:var(--text-section);font-weight:var(--weight-heading);line-height:1.5;margin:0}
 .studio-heading-actions,.studio-settings-actions{display:flex;align-items:center;gap:8px}
@@ -40,7 +38,6 @@
 .studio-send{display:grid;place-items:center;border-radius:50%;width:38px;height:38px;padding:0;flex-shrink:0}
 .studio-stop>span:not(.icon){display:none}
 .studio-settings{display:grid;gap:13px;padding-top:8px}
-.studio-model-settings{display:contents}
 .studio-settings label{display:grid;gap:6px;font-size:var(--text-compact);font-weight:var(--weight-control)}
 .studio-settings input,.studio-settings select{min-width:0;width:100%;border:0;border-radius:11px;padding:8px 10px;color:var(--ink);background:var(--surface-inset);font-size:var(--text-caption);font-weight:var(--weight-body);box-sizing:border-box}
 .studio-settings select{padding:7px;outline-offset:2px}
@@ -60,7 +57,6 @@
 .studio-new.active,.studio-new.active:hover:not(:disabled){background:#fff;color:#006b53}
 .studio-new .icon svg{width:20px;height:20px}
 .right-panels>.studio-intro{padding-bottom:var(--panel-padding-x)}
-.studio-intro .feature-support{margin-bottom:0}
 .studio-composer textarea:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 .studio-settings-actions{flex-wrap:wrap}
 @media(any-pointer:coarse){

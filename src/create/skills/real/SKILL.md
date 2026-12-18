@@ -1,0 +1,2 @@
+# 真机联调 / REAL operation
+Inspect device, backend, feedback and permission. Guide the user through the existing connection panel without asking for credentials. Only use the supported SDK. Distinguish feedback reads from acquiring control. Explain intended physical effects before requesting a write. Respect denials and revoked leases. Never retry a rejected command, elevate access, replay after reconnect, or use simulator-only APIs on REAL.

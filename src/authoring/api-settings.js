@@ -1,14 +1,12 @@
 import { anySignal } from '../abort.js';
 import { msg } from '../locales/index.js';
-import { observeDemoAPI } from './api-config.js';
 import { listModels, selectModel, loadAPI, saveAPI, testModel } from './api.js';
 import { apiIndicator, bindApiIndicator, button } from './panels.js';
 import { apiKeyField, setModelOptions } from './model-fields.js';
 
-export function createModelSettings({ onChange = () => {}, submit = '', capability } = {}) {
+export function createModelSettings({ capability } = {}) {
   const fields = document.createElement('div');
-  fields.className = 'studio-model-settings';
-  fields.innerHTML = `<label>Base URL<input type="url" name="baseUrl" placeholder="https://api.openai.com/v1" required></label>${apiKeyField('apiKey', msg.api.key)}<label>${msg.common.model}<select name="model" size="4" aria-label="${msg.api.select}"></select></label><div class="studio-settings-actions">${apiIndicator(msg.api.untested)}${button('test-api', msg.api.test)}${submit}</div><p class="studio-api-status" role="status"></p>`;
+  fields.innerHTML = `<label>Base URL<input type="url" name="baseUrl" placeholder="https://api.openai.com/v1" required></label>${apiKeyField('apiKey', msg.api.key)}<label>${msg.common.model}<select name="model" translate="no" aria-label="${msg.api.select}"></select></label><div class="studio-settings-actions">${apiIndicator(msg.api.untested)}${button('test-api', msg.api.test)}</div><p class="studio-api-status" role="status"></p>`;
   const baseUrl = fields.querySelector('[name="baseUrl"]'), apiKey = fields.querySelector('[name="apiKey"]'), model = fields.querySelector('[name="model"]');
   const status = fields.querySelector('.studio-api-status'), test = fields.querySelector('[data-studio="test-api"]');
   const indicator = bindApiIndicator(fields);
@@ -42,9 +40,9 @@ export function createModelSettings({ onChange = () => {}, submit = '', capabili
       if (current === probe) showCapability('unknown');
     }
   }
-  let timer, request, loading, verified = false, failed = false;
+  let models, timer, request, loading, verified = false, failed = false;
   const read = () => ({ baseUrl: baseUrl.value.trim(), apiKey: apiKey.value.trim(), model: model.value });
-  const persist = (config = read()) => { saveAPI(config); onChange(); };
+  const persist = () => saveAPI(read(), models);
   const showModels = (ids, selected) => setModelOptions(model, ids, selected, msg.api.automatic);
   function update() {
     const state = loading ? 'loading' : failed ? 'error' : verified ? 'success' : 'idle';
@@ -61,9 +59,11 @@ export function createModelSettings({ onChange = () => {}, submit = '', capabili
       if (current !== request) return;
       if (kind === 'test') { verified = true; return; }
       const selected = model.value;
-      const next = result.includes(selected) ? selected : selectModel(result);
+      models = result;
+      const ids = [...models.keys()].sort();
+      const next = models.has(selected) ? selected : selectModel(ids);
       if (next !== selected) { verified = false; resetCapability(); }
-      showModels(result, next); persist();
+      showModels(ids, next); persist();
     }).catch((error) => {
       if (current === request) { failed = true; status.textContent = error.message; }
     }).finally(() => {
@@ -80,7 +80,9 @@ export function createModelSettings({ onChange = () => {}, submit = '', capabili
     if (target === model) {
       if (loading === 'test') cancel();
     } else {
-      cancel(); timer = setTimeout(refreshModels, 650);
+      if (target === baseUrl) apiKey.value = '';
+      showModels([], '');
+      models = null; cancel(); timer = setTimeout(refreshModels, 650);
     }
     persist(); update();
   });
@@ -92,23 +94,15 @@ export function createModelSettings({ onChange = () => {}, submit = '', capabili
     if (capability) void checkCapability(config);
     verified = false; void run('test', config, testModel);
   });
-  function restore(config) {
-    cancel(); resetCapability();
-    verified = failed = false; status.textContent = ''; update();
-    baseUrl.value = config.baseUrl;
-    apiKey.value = config.apiKey;
-    showModels(config.model ? [config.model] : [], config.model);
-  }
-  restore(loadAPI());
-  const unobserve = observeDemoAPI(() => { restore(loadAPI()); onChange(); });
   return {
     fields,
-    save: () => persist(),
     open() {
-      const config = loadAPI(), current = read();
-      if (Object.keys(current).some((key) => current[key] !== config[key])) restore(config);
-      if (!loading) refreshModels();
+      const config = loadAPI();
+      baseUrl.value = config.baseUrl;
+      apiKey.value = config.apiKey;
+      showModels(config.model ? [config.model] : [], config.model);
+      refreshModels();
     },
-    dispose() { unobserve(); cancel(); resetCapability(); apiKey.value = ''; },
+    dispose() { cancel(); resetCapability(); apiKey.value = ''; },
   };
 }

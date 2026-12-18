@@ -10,10 +10,11 @@ import { ask } from './dialog.js';
 import { randomUUID } from '../authoring/uuid.js';
 import { button, element, menuButton } from './controls.js';
 import { msg } from '../locales/index.js';
-import { mainFile, parseDocument } from './workspace.js';
+import { parseDocument } from './workspace.js';
 
-export function editCell(project, { action, id, type, source, index }, origin) {
-  const book = parseDocument(project.files.get(mainFile));
+export function editCell(project, { action, id, type, source, index, path = project.book }, origin) {
+  if (!path) throw Error(msg.createMode.noNotebook);
+  const book = parseDocument(project.files.get(path));
   const cells = book.cells;
   const i = cells.findIndex(cell => cell.id === id);
   if (action !== 'insert' && i === -1) throw Error('Missing cell');
@@ -24,7 +25,7 @@ export function editCell(project, { action, id, type, source, index }, origin) {
   } else if (action === 'delete') cells.splice(i, 1);
   else if (action === 'move') cells.splice(index, 0, ...cells.splice(i, 1));
   else if (action === 'edit') cells[i].source = source;
-  project.write(mainFile, JSON.stringify(book, null, 2), origin);
+  project.write(path, JSON.stringify(book, null, 2), origin);
   return id;
 }
 
@@ -35,15 +36,16 @@ export function createCellControls({ project, detail, editors }) {
   function markdown(row, id) {
     if (row.querySelector('textarea')) return;
     const field = element('textarea', 'cr-md');
-    field.value = parseDocument(project.files.get(mainFile)).cells.find(c => c.id === id).source;
+    field.value = parseDocument(project.files.get(project.book)).cells.find(c => c.id === id).source;
     const initial = field.value;
     field.rows = Math.min(18, Math.max(5, field.value.split('\n').length + 3));
     row.replaceChildren(field);
     field.oninput = () => editCell(project, { action: 'edit', id, source: field.value }, 'markdown');
     field.onblur = () => {
       field.remove();
-      const latest = parseDocument(project.files.get(mainFile)).cells.find(c => c.id === id);
-      if (!latest || !row.isConnected || row.childNodes.length) return;
+      if (!row.isConnected || !project.book) return;
+      const latest = parseDocument(project.files.get(project.book)).cells.find(c => c.id === id);
+      if (!latest || row.childNodes.length) return;
       row.innerHTML = renderMarkdown(latest.source);
       decorate();
     };
@@ -91,7 +93,7 @@ export function createCellControls({ project, detail, editors }) {
     }
   }
   decorate();
-  const unsubscribe = project.subscribe((changes, origin) => { if (origin !== 'editor' && changes.has(mainFile)) decorate(); });
+  const unsubscribe = project.subscribe((changes, origin) => { if (origin !== 'editor') decorate(); });
   return () => {
     unsubscribe();
     footer.remove();

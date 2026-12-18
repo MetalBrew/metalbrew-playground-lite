@@ -199,20 +199,6 @@ export function inspectVideo({ file, id }, signal, { start = 0, end, count = 8 }
   });
 }
 
-export async function prepareInput(config, prompt, attachments, signal, progress) {
-  if (!attachments.length) return prompt;
-  const content = [textPart(prompt)];
-  for (const media of attachments) {
-    if (media.file.type.startsWith('image/')) content.push(imagePart(await readDataURL(media.file, signal)));
-    else {
-      const result = await inspectVideo(media, signal, {}, config, prompt);
-      content.push(...result.parts);
-      progress(result.native ? 'native_video' : 'inspect_video', { video_id: media.id, frames: result.frames });
-    }
-  }
-  return content;
-}
-
 export async function analyzeVideo(file, mirrored, signal) {
   const { estimateVideo, retargetVideo } = await import('../../D03_video_imitation/estimate.js');
   const { prepareRobotMotion } = await import('../../D03_video_imitation/motion.js');

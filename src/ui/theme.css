@@ -35,7 +35,6 @@
   --slider-track:#ffffff0d;
   --slider-detent:#ffffff24;
   --control-thumb:linear-gradient(#d8d8d8,#d8d8d8) center/4px 10px no-repeat,#fff;
-  --feature-well:#0000001c;
   --feature-ink:#f4f8f7;
   --feature-accent:#00e2b2;
   --feature-accent-bg:#009e7c55;
@@ -45,8 +44,6 @@
   --feature-teleop-bg:#8260bb77;
   --feature-torque:#a7d0ff;
   --feature-torque-bg:#467ca477;
-  --feature-off:#c5c9c8;
-  --feature-off-bg:#ffffff15;
   --danger:#ff7575;
   --error-ink:#ffa5a5;
   --warning:#f4c733;
@@ -60,7 +57,6 @@
   --control-shadow:none;
   --loading-idle:#ffffff40;
   --loading-active:#ffffffb8;
-  --expand-bg:rgba(122,122,122,.38);
   --menu-bg:rgba(29,33,32,.88);
   --menu-selected:#8ee9d2;
   --menu-shadow:0 8px 30px #0004;
@@ -129,7 +125,6 @@
   --slider-track:#54736338;
   --slider-detent:#46635385;
   --control-thumb:linear-gradient(#789184,#789184) center/4px 10px no-repeat,#fff;
-  --feature-well:#ffffff45;
   --feature-ink:#34564a;
   --feature-accent:#008261;
   --feature-accent-bg:linear-gradient(#00a87e18,#00a87e18),#ffffffc2;
@@ -139,8 +134,6 @@
   --feature-teleop-bg:linear-gradient(#9560bb19,#9560bb19),#ffffffc2;
   --feature-torque:#376d9a;
   --feature-torque-bg:linear-gradient(#467ca41c,#467ca41c),#ffffffc2;
-  --feature-off:#7d8882;
-  --feature-off-bg:#ffffff80;
   --danger:#ce484c;
   --error-ink:#ad3d40;
   --warning:#8f6819;
@@ -154,7 +147,6 @@
   --control-shadow:0 1px 5px #24463630;
   --loading-idle:#6e837780;
   --loading-active:#3d574ccc;
-  --expand-bg:rgba(232,239,235,.8);
   --menu-bg:rgba(250,253,251,.92);
   --menu-selected:#007b5d;
   --menu-shadow:0 8px 30px #24463624;
@@ -192,5 +184,5 @@
 .display-toggle{display:grid;place-items:center;pointer-events:auto;width:32px;height:32px;flex:0 0 32px;padding:6px;margin-left:5px;border-radius:50%;background:transparent;color:var(--muted)}
 .display-toggle:hover:not(:disabled){background:var(--card-hover);color:var(--ink)}
 .display-toggle:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
-.language-toggle,.repository-link{margin-left:0}
+.language-toggle{margin-left:0}
 :root[data-theme=light] .xr-browser-switch img{filter:brightness(0) saturate(100%) opacity(.72)}

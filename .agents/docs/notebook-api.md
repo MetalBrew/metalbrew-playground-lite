@@ -103,11 +103,12 @@ robot.model.NAME
 | `robot.model`、`robot.available_joints()` | 查看型号、总线、增益、参考位置和已注册关节名。 |
 | `robot.read(name=None)` | 如 `robot.read("right_elbow")` 返回角度、角速度、力矩。省略名字返回按完整关节名索引的字典。本体控制会话内只返回本周期已选关节的反馈，受控关节反馈缺失会中止控制。真机会话外只返回有反馈的关节。约束位置后端力矩为 `None`。 |
 | `robot.write(*, kp=None, kd=None, dq=None, tau=None, duration=1.0, **joints)` | 如 `robot.write(right_elbow=0.8, left_elbow=0.9)` 同时设置两肘，按参数顺序返回实测角度。时长用秒。动力学支持增益、速度和前馈力矩，显式 `tau` 替代自动补偿。REAL 只发目标角，不接受 `kp`、`kd`、`dq`、`tau`，由机上计算增益、速度和补偿。 |
-| `state = robot.prepare()` | 准备控制器。可设置 `joints`、`gains`、`control_hz`（默认 100）、`compensation_source`。`gains`、`compensation_source` 仅用于动力学仿真。动力学仿真支持 `position_control=False` 和 `mode`（`q`、`qd`、`none`）。 |
+| `state = robot.prepare()` | 准备控制器。可设置 `start_zero=False`、`joints`、`gains`、`control_hz`（默认 100）、`compensation_source`。`gains`、`compensation_source` 仅用于动力学仿真。动力学仿真支持 `position_control=False` 和 `mode`（`q`、`qd`、`none`）。 |
 | `robot.run(step=None, *, duration=None, **session)` | 自动开关会话，循环调用同步函数 `step(state)`，回调返回 `False` 结束。省略回调时保持目标。 |
-| `with robot.session() as state`、`robot.loop(step=None, *, duration=None)` | 在同一次会话内分段运行。用 `robot.request_shutdown()` 请求停止，`robot.stopped()` 查询停止状态。 |
+| `with robot.session() as state`、`robot.loop(step=None, *, duration=None)` | 默认以当前反馈保持姿态。传入 `initialize=回调` 时由回调设置初始目标，需保留其他轴时先调用 `state.hold()`。`start_zero=True` 时在初始化后将目标角清零，每段循环开始时将目标角和目标角速度清零。该选项会改变实际运动目标。用 `robot.request_shutdown()` 请求停止，`robot.stopped()` 查询停止状态。 |
 | `state.names`、`state.indices(names)`、`state.q` | 关节顺序、按完整名称查下标、当前角度向量。跨周期保存数组用 `.copy()`。REAL 子集控制时，未受控且无反馈的轴以 `NaN` 标记。 |
 | `state.read(group=None)`、`state.hold()` | 会话内读取单关节三元组或关节组反馈。批量读取要求力矩反馈。`hold()` 把当前关节角写入位置目标。 |
+| `state.check_target(name, angle)` | 按完整关节名校验弧度值。非有限值或超出关节范围时抛出 `ValueError`，不改变目标。 |
 | `state.target`、`state.command` | 目标指向五行指令 kp、kd、q、dq、tau 的 q 行。REAL 只发送 q 行。周期、运行时间和序号用 `state.dt`、`state.active_elapsed`、`state.index`。 |
 | `robot.comp()`、`state.comp.tau(mode="q")` | 获得补偿器或从控制器计算重力补偿。默认 `mode="qd"` 包含速度效应。用 `state.comp.act_dofs` 将完整自由度结果映射到关节顺序。 |
 
