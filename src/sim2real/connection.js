@@ -41,6 +41,7 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
   const pc = new RTCPeerConnection({ iceServers: [] });
   const control = pc.createDataChannel('session');
   const state = pc.createDataChannel(motion ? 'motion' : 'state', { ordered: false, maxRetransmits: 0 });
+  const version = motion ? 1 : 2;
   const camera = motion ? null : pc.createDataChannel('camera');
   const channels = camera ? [control, camera, state] : [control, state];
   const abort = new AbortController();
@@ -156,12 +157,12 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
           for (const channel of channels) channel.onopen = check;
           check();
         });
-        info = await request('hello', { version: 1, verify: proof, ...(motion ? { mode: 'motion' } : {}) });
+        info = await request('hello', { version, verify: proof, ...(motion ? { mode: 'motion' } : {}) });
       } finally {
         signal.onabort = null;
         for (const channel of channels) channel.onopen = null;
       }
-      if (info.version !== 1 || (motion && info.mode !== 'motion')) throw new Error(msg.robot.protocol);
+      if (info.version !== version || (motion && info.mode !== 'motion')) throw new Error(msg.robot.protocol);
       if (address && address !== info.link?.address) throw new Error(msg.robot.addressMismatch);
       inSync = true;
       return info;

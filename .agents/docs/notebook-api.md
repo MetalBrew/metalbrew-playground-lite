@@ -8,7 +8,7 @@
 
 ```python
 # 导入机器人
-from metalbrew_sdk.sync import Robot
+from metalbrew_sdk.robot import Robot
 
 # 创建机器人，使用面板选中的仿真或真机
 robot = Robot()
@@ -19,9 +19,9 @@ robot.model.NAME
 
 `Robot()` 自动绑定面板选择的后端，无需再调 `init()`。切换环境后重跑初始化格。下文默认使用 Lite 的同步接口。动作和拍照完成后才执行下一行，直接在单元格末尾写调用即可看到返回值。
 
-同步等待依赖 WebAssembly JSPI 和可挂起的 Python 执行上下文。浏览器或回调不支持时，等待类调用会在执行前报错，读取当前快照不受影响。需要异步控制时使用同一对象的 `robot.aio`，例如 `await robot.aio.right.move(target)` 或 `async with robot.aio.motion()`。也可从 `metalbrew_sdk.robot` 导入原生异步入口 `sim` 和 `real`。同一机器人只开一个控制会话。不要对同步方法写 `await`，否则动作会先执行，随后等待普通返回值时报错。
+同步等待依赖 WebAssembly JSPI 和可挂起的 Python 执行上下文。浏览器或回调不支持时，等待类调用会在执行前报错，读取当前快照不受影响。可显式导入 `sim` 或 `real`，必须与面板选择一致。同一机器人只开一个控制会话。不要对同步方法写 `await`，否则动作会先执行，随后等待普通返回值时报错。
 
-浏览器仍提供 `__SIM__` 和 `__REAL__`。下载文件通过 `METALBREW_BACKEND` 设置这两个标记。`metalbrew_sdk.sync` 是 Lite 的浏览器入口，在原生 OS 运行下载文件仍需适配。
+浏览器仍提供 `__SIM__` 和 `__REAL__`。下载文件通过 `METALBREW_BACKEND` 设置这两个标记。两端共用 `metalbrew_sdk.robot` 入口。REAL 需要 Notebook 协议 v2 的 Gateway，旧版握手会被拒绝。原生 OS 默认仿真，真机需显式选择 `real`；Lite 专有的教学和浏览器功能不能直接在 OS 运行。
 
 | 能力 | SIM | REAL |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ robot.model.NAME
 
 ## Lite 新增接口
 
-以 OS Beta 的 `metalbrew_sdk.robot` 为基线。Lite 增加了按部位选择设备、位姿与正解、连续末端动作和相机定位。OS 已有的 `robot.pose()` 在 Lite 采用本地求解器，和正解一起列在下面。关节与会话沿用 OS 的对象结构。同步和异步写法共用底层控制、参数和反馈。
+以 OS Beta 的 `metalbrew_sdk.robot` 为基线。Lite 增加了按部位选择设备、位姿与正解、连续末端动作和相机定位。OS 已有的 `robot.pose()` 在 Lite 采用本地求解器，和正解一起列在下面。关节与会话沿用 OS 的对象结构。
 
 ### 手臂和关节
 
@@ -41,7 +41,7 @@ robot.model.NAME
 | --- | --- |
 | `arm = robot.right`、`robot.left` | 选择整条手臂，提供 `elbow`、`tcp`、`move`、`gripper`、`hand` 和 `camera`。 |
 | `elbow = arm.elbow` | 选择该侧肘关节。左右两侧分别对应 OS 的 `robot.left_elbow`、`robot.right_elbow`。用 `elbow.name` 取带 `_joint` 的完整名称。 |
-| `elbow.angle`、`elbow.q`、`elbow.move(angle)` | 入门例程优先用 `elbow.angle`。前两种写法读取当前快照，均不保证等待下一帧。第三种移动单个关节并返回实测角度，单位 rad。 |
+| `elbow.angle`、`elbow.move(angle, duration=1.0)` | 读取当前角度，不等待下一帧；移动到绝对目标并返回实测角度（rad）。时长单位为秒。 |
 | `elbow.target` | 读写当前控制会话里的目标角度（rad）。写入后用 `robot.loop(duration=1)` 运行一秒。 |
 | `elbow.gravity` | 当前姿势下该关节抵消重力需要的力矩（N·m）。 |
 
@@ -101,14 +101,14 @@ robot.model.NAME
 | --- | --- |
 | `robot.init(model=None, ip=None)` | 可选初始化。可核对型号，连接地址由面板设置，`ip` 保持默认值。 |
 | `robot.model`、`robot.available_joints()` | 查看型号、总线、增益、参考位置和已注册关节名。 |
-| `robot.read(name=None)` | 如 `robot.read("right_elbow")` 返回角度、角速度、力矩。省略名字返回按完整关节名索引的字典。约束位置后端力矩为 `None`。 |
-| `robot.write(*, kp=None, kd=None, dq=None, tau=None, duration=1.0, **joints)` | 如 `robot.write(right_elbow=0.8, left_elbow=0.9)` 同时设置两肘，按参数顺序返回实测角度。时长用秒。动力学支持增益、速度和前馈力矩，显式 `tau` 替代自动补偿。REAL 不接受非零 `dq` 或 `tau`。 |
-| `state = robot.prepare()` | 准备控制器。可设置 `joints`、`gains`、`control_hz`（默认 100）、`compensation_source`。动力学支持 `position_control=False` 和 `mode`（`q`、`qd`、`none`）。 |
+| `robot.read(name=None)` | 如 `robot.read("right_elbow")` 返回角度、角速度、力矩。省略名字返回按完整关节名索引的字典。本体控制会话内只返回本周期已选关节的反馈，受控关节反馈缺失会中止控制。真机会话外只返回有反馈的关节。约束位置后端力矩为 `None`。 |
+| `robot.write(*, kp=None, kd=None, dq=None, tau=None, duration=1.0, **joints)` | 如 `robot.write(right_elbow=0.8, left_elbow=0.9)` 同时设置两肘，按参数顺序返回实测角度。时长用秒。动力学支持增益、速度和前馈力矩，显式 `tau` 替代自动补偿。REAL 只发目标角，不接受 `kp`、`kd`、`dq`、`tau`，由机上计算增益、速度和补偿。 |
+| `state = robot.prepare()` | 准备控制器。可设置 `joints`、`gains`、`control_hz`（默认 100）、`compensation_source`。`gains`、`compensation_source` 仅用于动力学仿真。动力学仿真支持 `position_control=False` 和 `mode`（`q`、`qd`、`none`）。 |
 | `robot.run(step=None, *, duration=None, **session)` | 自动开关会话，循环调用同步函数 `step(state)`，回调返回 `False` 结束。省略回调时保持目标。 |
 | `with robot.session() as state`、`robot.loop(step=None, *, duration=None)` | 在同一次会话内分段运行。用 `robot.request_shutdown()` 请求停止，`robot.stopped()` 查询停止状态。 |
-| `state.names`、`state.indices(names)`、`state.q` | 关节顺序、按完整名称查下标、当前角度向量。跨周期保存数组用 `.copy()`。 |
+| `state.names`、`state.indices(names)`、`state.q` | 关节顺序、按完整名称查下标、当前角度向量。跨周期保存数组用 `.copy()`。REAL 子集控制时，未受控且无反馈的轴以 `NaN` 标记。 |
 | `state.read(group=None)`、`state.hold()` | 会话内读取单关节三元组或关节组反馈。批量读取要求力矩反馈。`hold()` 把当前关节角写入位置目标。 |
-| `state.target`、`state.command` | 目标指向五行指令 kp、kd、q、dq、tau 的 q 行。周期、运行时间和序号用 `state.dt`、`state.active_elapsed`、`state.index`。 |
+| `state.target`、`state.command` | 目标指向五行指令 kp、kd、q、dq、tau 的 q 行。REAL 只发送 q 行。周期、运行时间和序号用 `state.dt`、`state.active_elapsed`、`state.index`。 |
 | `robot.comp()`、`state.comp.tau(mode="q")` | 获得补偿器或从控制器计算重力补偿。默认 `mode="qd"` 包含速度效应。用 `state.comp.act_dofs` 将完整自由度结果映射到关节顺序。 |
 
 ## 设备层
@@ -116,5 +116,5 @@ robot.model.NAME
 - `arm.gripper` 的开合动作和 `hand.move()`、`hand.bend()` 会自动配置对应末端。直接使用底层控制时，在控制会话前用 `robot.eef.init("gripper")` 或 `robot.eef.init("wuji_hand2")` 配置匹配的末端。会话中使用 `position`、`effort` 和 `command`。真机灵巧手可传 `hands=` 配置左右手。
 - [灵巧手](../../src/python/metalbrew_sdk/eef/wuji_hand2.py)用 `available_hands()` 枚举，`WujiHand("right", control=False)` 只读。控制用 `robot.eef.hand("right")` 的 `get_status()` 和 `control_pos(target)`，角度按五行四列排列。底层夹爪见 [DMGripper](../../src/python/metalbrew_sdk/eef/gripper.py)。
 - [升降台](../../src/python/metalbrew_sdk/lift/lift.py)用 `LiftControl("can2")` 创建对象，`read_height()` 返回行程（m）。可动仿真模型用 `enable()`、`control_height(height)` 和 `disable()`，调节期间需要推进仿真。
-- [原始相机](../../src/python/metalbrew_sdk/camera/camera.py)可从 `metalbrew_sdk.sync` 导入 `Cameras`，用 `with Cameras(name) as cameras` 和 `cameras.next_frame(name)` 读取序号及 JPEG。`metalbrew_sdk.camera.camera.Cameras` 保留异步用法。原始头部流是双目拼图。`decode_jpeg(data)` 返回 BGR，高层 `capture()` 返回 RGB。
+- [原始相机](../../src/python/metalbrew_sdk/camera/camera.py)可从 `metalbrew_sdk.camera.camera` 导入 `Cameras`，用 `with Cameras(name) as cameras` 和 `cameras.next_frame(name, after_sequence=None, timeout=None)` 读取序号及 JPEG。等待超时（秒）或已关闭时返回 `None`。REAL 可指定上次序号，SIM 每次请求渲染。原始头部流是双目拼图。`decode_jpeg(data)` 返回 BGR，高层 `capture()` 返回 RGB。
 - REAL 诊断入口有 `client.available_devices()`、`motor.DM_CANFD.MotorControl` 和 `waist_encoder.waist_encoder.ExoSystem`。详见[设备说明](devices.md)。

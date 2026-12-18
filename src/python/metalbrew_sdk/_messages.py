@@ -2,7 +2,7 @@ import os
 
 messages = {
     "zh": {
-        "sync": "当前浏览器或回调不支持同步等待。请在支持 WebAssembly JSPI 的浏览器中运行，或使用 metalbrew_sdk.robot 异步接口。",
+        "sync": "当前浏览器或回调不支持同步等待。请在支持 WebAssembly JSPI 的浏览器中运行。",
         "model": "机器人型号与当前场景不一致",
         "expired": "机器人对象所属的会话已结束",
         "service": "请更新核心板通信服务以查询已注册关节",
@@ -12,7 +12,7 @@ messages = {
         "output": "单次输出不得超过 8 MB，请缩小图像或减少数据",
     },
     "en": {
-        "sync": "Synchronous calls need a WebAssembly JSPI browser and a suspendable context. Use the async metalbrew_sdk.robot API otherwise.",
+        "sync": "Synchronous calls need a WebAssembly JSPI browser and a suspendable context.",
         "model": "Robot model does not match the scene",
         "expired": "Robot session ended",
         "service": "Update the core board service to query registered joints",

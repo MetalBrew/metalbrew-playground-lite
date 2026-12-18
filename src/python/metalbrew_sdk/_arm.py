@@ -109,7 +109,7 @@ class Arm:
                     raise ValueError("Path would cause a self-collision")
         return np.array(path), distance, angle
 
-    async def move(
+    def move(
         self,
         target,
         *,
@@ -124,7 +124,7 @@ class Arm:
             for v in (speed, acceleration, tolerance, timeout)
         ):
             raise ValueError("Motion parameters must be positive and finite")
-        async with self._robot._motion() as state:
+        with self._robot._motion() as state:
             start = state.q.copy()
             goal = _target(target, self._pose(start))
             path, distance, angle = self._path(start, goal, linear)
@@ -149,7 +149,7 @@ class Arm:
                 state.target[axes] = path[k, axes] + (t - k) * (
                     path[k + 1, axes] - path[k, axes]
                 )
-                await self._robot._tick()
+                self._robot._tick()
                 if i >= frames:
                     actual = self._pose(state.q)
                     if (
@@ -172,14 +172,14 @@ class Hand:
         self._robot._connect()
         return WujiHand(self._side, control=False).get_status()
 
-    async def bend(self, finger, angle, *, duration=0.8):
+    def bend(self, finger, angle, *, duration=0.8):
         """Set the last two joints of one finger and return its four angles."""
         index = ("thumb", "index", "middle", "ring", "little").index(finger)
         target = self.angles
         target[index, 2:] = angle
-        return (await self.move(target, duration=duration))[index]
+        return self.move(target, duration=duration)[index]
 
-    async def move(self, angles, *, duration=0.8):
+    def move(self, angles, *, duration=0.8):
         """Send a 5 × 4 pose and return the measured finger angles in radians."""
         robot = self._robot
         if robot._eef is None:
@@ -188,9 +188,9 @@ class Hand:
         if robot._running:
             raise RuntimeError("A control loop is already running")
 
-        async with nullcontext() if robot._active else robot.session():
+        with nullcontext() if robot._active else robot.session():
             hand.control_pos(angles)
-            await robot.loop(duration=duration)
+            robot.loop(duration=duration)
             return hand.get_status()
 
 
@@ -212,20 +212,20 @@ class Gripper:
     def effort(self):
         return self._feedback()[1][0]
 
-    async def open(self):
-        return await self._drive(0)
+    def open(self):
+        return self._drive(0)
 
-    async def close(self):
-        return await self._drive(1.05)
+    def close(self):
+        return self._drive(1.05)
 
-    async def _drive(self, goal):
+    def _drive(self, goal):
         start = self._feedback()[0][0]
-        async with self._robot._motion() as state:
+        with self._robot._motion() as state:
             tool = self._robot.eef
             for i in range(1, math.ceil(0.45 / state.dt) + 1):
                 # Limit preload as soon as the fingers meet resistance.
                 tool.command[self._index] = min(
                     goal, start + i * state.dt * 3, tool.position[self._index] + 0.18
                 )
-                await self._robot._tick()
+                self._robot._tick()
             return self.width

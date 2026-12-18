@@ -258,7 +258,6 @@ const ui = createUI({
   releasePreview,
   renderXR: (...args) => xr.render(...args),
   stopXR: () => xr.stop(),
-  reference: () => xr.reference(),
   xrScale: (value) => value === undefined ? xr.scale : xr.setScale(value),
   xrMapping: (value) => value === undefined ? xr.mapping : xr.setMapping(value),
   renderXRPreview: (container) => xr.mountPreview(container),
@@ -440,7 +439,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   ui.holdInputs();
   ui.wristCameras.setScene(null);
   phone.setScene(null, null);
-  gesture.hold(); xr.setScene(null, null);
+  gesture.hold(); xr.setScene(null);
   stage?.setTick(null);
   stage?.setHandles(false);
   stage?.setModel(null);
@@ -610,7 +609,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
   ui.setGrippers(grippers);
   beginLoading(key, [
     { id: 'simulation', label: msg.loading.simulation, resources: ['mujoco', ...scenePhysicsFiles(key)] },
-    { id: 'ik', label: msg.loading.locus, resources: runtimeResources.filter((key) => key !== 'mujoco') },
+    { id: 'ik', label: msg.loading.keyik, resources: runtimeResources.filter((key) => key !== 'mujoco') },
     ...scenePhysicsGroups(key),
   ], workerStarted ? undefined : msg.loading.worker);
   try {
@@ -633,7 +632,7 @@ async function select(name, { demo = null, demoAssets = null, playerModule = nul
     ready = true;
     ui.wristCameras.setScene(metadata.wristCameras);
     ui.observe(first.status);
-    xr.setScene(metadata, targets);
+    xr.setScene(metadata);
     phone.setScene(metadata, targets);
     phone.setPaused(first.status.paused); gesture.setPaused(first.status.paused);
     updateHandles();
@@ -716,7 +715,6 @@ function draw() {
   roboSession?.preview(frame);
   targets = frame.targets;
   for (const input of Object.values(pendingInputs)) if (input.type === 'target') targets[input.side] = input.pose;
-  xr.updateTargets(targets);
   xr.updateFrame(frame);
   observer?.snapshot(frame);
   phone.updateTargets(targets);
@@ -758,7 +756,7 @@ async function exitDemo() {
   visual.update(snapshot); stage.update();
   ready = true; ui.setReady(true); ui.observe(snapshot.status);
   if (ui.method === 'gesture') ui.setMethod('gesture');
-  phone.setScene(metadata, targets); xr.setScene(metadata, targets);
+  phone.setScene(metadata, targets); xr.setScene(metadata);
   updateHandles(); stage?.setTick(draw);
   worker.postMessage({ type: 'activate', id });
   setWorkspaceURL(current, false);
@@ -874,7 +872,7 @@ function leaveWorkspace() {
   notebookRuntime?.dispose(); notebookRuntime = null;
   videoSession?.dispose(); videoSession = null;
   worker?.terminate(); worker = null;
-  xr.stop(); xr.setScene(null, null);
+  xr.stop(); xr.setScene(null);
   phone.stop(); phone.setScene(null, null); gesture.stop();
   ui.wristCameras.setScene(null);
   stage?.setHandles(false);

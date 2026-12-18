@@ -96,7 +96,7 @@ def configure(spec):
     spec.actuator("right/dm_right_gripper_drive_joint").gainprm[0] = 3.0
     for geom in spec.geoms:
         if geom.name.startswith("right/") and (geom.contype or geom.conaffinity):
-            geom.contype, geom.conaffinity = 64, 385
+            geom.contype, geom.conaffinity = 64, 385 | 4 | 8 | 16 | 32
             geom.group, geom.condim = 3, 4
             geom.solref = (0.006, 1.0)
             if "finger_collision" in geom.name:
@@ -104,7 +104,12 @@ def configure(spec):
 
 
 def build():
-    return load_model(SCENE_XML, joint_prefix=("right_", "waist_"), configure=configure)
+    return load_model(
+        SCENE_XML,
+        max_hull_vertices=64,
+        joint_prefix=("right_", "waist_"),
+        configure=configure,
+    )
 
 
 def setup():

@@ -328,11 +328,7 @@ class AutomaticSimulation:
             desired = hand.limits[0, 1] * np.clip(self.command.gripper[side], 0, 1)
             if state.grasped[side]:
                 desired = min(desired, state.gripper[side])
-            hand.command[0] += np.clip(
-                desired - hand.command[0],
-                -hand.speed * scene.control_dt,
-                hand.speed * scene.control_dt,
-            )
+            hand.command[0] = desired
         if scene.data.time - self.last_flush >= 1:
             self.log.flush()
             self.last_flush = scene.data.time

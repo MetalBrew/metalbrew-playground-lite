@@ -82,11 +82,10 @@ class WujiHand:
         positions, efforts, error = self.feedback()
         if error:
             raise RuntimeError(error)
-        if len(positions) != 20:
-            return False
+        if len(positions) != 20 or len(efforts) != 20:
+            raise RuntimeError("Incomplete Wuji Hand 2 feedback")
         np.copyto(position, positions)
         np.copyto(effort, efforts)
-        return True
 
     def control_pos(self, value):
         self._check()

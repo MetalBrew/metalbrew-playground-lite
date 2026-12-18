@@ -10,7 +10,9 @@ export const previewResource = (name, theme) => {
 export const modelResources = (name) => scenes[name].resources;
 export const resourceIdentity = (keys) => JSON.stringify(keys.map((key) => manifest[key].url).sort());
 export const dynamicsResources = (name) => ['mujoco', `scenes/${name}/dynamics.mjb`, `scenes/${name}/dynamics.json`];
-export const runtimeResources = ['mujoco', 'ort', 'physics/daqp.mjs', 'physics/daqp.wasm', 'physics/locus.mjb', 'physics/locus.json', 'physics/locus-semi_lv1.onnx'];
+export const ikResources = ['physics/keyik.mjb', 'physics/keyik.json'];
+export const keyikWeights = 'physics/keyik_hands.onnx';
+export const runtimeResources = ['mujoco', 'ort', 'physics/daqp.mjs', 'physics/daqp.wasm', ...ikResources, keyikWeights];
 const physicsResources = import.meta.glob('./*/physics-resources.js', { eager: true, import: 'default' });
 export const sceneIdForModel = (modelId) => modelId.split('/', 1)[0];
 export const scenePhysicsFiles = (modelId) => [`scenes/${modelId}/physics.mjb`, `scenes/${modelId}/physics.json`];

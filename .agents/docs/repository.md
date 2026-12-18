@@ -37,13 +37,10 @@ npm run dev
 
 同一前端服务于本地 Vite/Node 和 EdgeOne。需要局域网调试时可给 Vite 加 `--host 0.0.0.0 --port 5173 --strictPort`，手机配对另运行 `npm run dev:phone`。浏览器和部署只依赖本仓库。Python wheels 由准备脚本在安装、开发和构建阶段按锁文件校验、补齐，页面从本站取资源。
 
-原生导出使用 [统一入口](../../resources/native.py) 显式只读引用相邻 `../metalbrew_os_beta`，也可设置 `METALBREW_OS_ROOT`。离线使用 OS 的机器人源模型和 `core`、`wbc`、`visualization` 等基础库。离线导出使用与 npm 锁定的 WASM 兼容的原生 MuJoCo。以下命令可查看模型导出入口或生成 Notebook 模型。使用现有模型开发网页时可直接引用。
+原生导出使用 [统一入口](../../resources/native.py) 显式只读引用相邻 `../metalbrew_os_beta`，也可设置 `METALBREW_OS_ROOT`。离线使用 OS 的机器人源模型和 `core`、`wbc`、`visualization` 等基础库。离线导出使用与 npm 锁定的 WASM 兼容的原生 MuJoCo。以下命令可同步 KeyIK Hands 权重与运动学模型，或生成 Notebook 模型。使用现有模型开发网页时可直接引用。
 
 ```bash
-mkdir -p tmp/os-locus
-git -C ../metalbrew_os_beta archive d26f7b4d382bdebcbadb23418b16f8514ab21efa core wbc visualization input_devices | tar -x -C tmp/os-locus
-export METALBREW_OS_ROOT="$PWD/tmp/os-locus"
-uv run --project ../metalbrew_os_beta --no-sync --with mujoco==4.2.0 python resources/native.py resources.models.export --help
+uv run --project ../metalbrew_os_beta --no-sync --with mujoco==4.2.0 python resources/native.py resources.models.export --weights
 uv run --project ../metalbrew_os_beta --no-sync --with mujoco==4.2.0 python resources/native.py resources.notebook.model
 ```
 

@@ -1,6 +1,8 @@
+import math
+
 from pyodide.ffi import jsnull
 
-from .._browser import BrowserBackend
+from .._browser import BrowserBackend, require_sync
 
 
 class LiftControl:
@@ -27,6 +29,7 @@ class LiftControl:
                 and state["stroke_valid"]
                 and not state["stroke_calibrating"]
                 and not state["faults"]
+                and math.isfinite(state["height"])
             ):
                 return state["height"]
             return None
@@ -84,14 +87,17 @@ class Lift(LiftControl):
         super().__init__(interface)
         self._robot = robot
 
-    async def move(self, height, *, duration=2):
+    def move(self, height, *, duration=2):
         """Set the stroke in metres and return the measured stroke after duration."""
         if self._robot._active:
             raise RuntimeError("Move the lift outside a robot session")
+        if not math.isfinite(duration) or duration <= 0:
+            raise ValueError("Duration must be finite and positive")
+        require_sync()
         self.enable()
         try:
             self.control_height(height)
-            await self._robot.run(duration=duration)
+            self._robot.run(duration=duration)
         finally:
             self.disable()
         return self.read_height()

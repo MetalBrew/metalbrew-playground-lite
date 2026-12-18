@@ -56,30 +56,36 @@ class Cameras:
         self._sequence = dict.fromkeys(self.names, 0)
         self._closed = False
 
-    async def __aenter__(self):
+    def __enter__(self):
         if self._closed:
             raise RuntimeError("Camera session must be opened once")
         return self
 
-    async def __aexit__(self, *_):
+    def __exit__(self, *_):
         self.close()
 
     def snapshot(self):
         self._backend.check()
         return self._frames.copy()
 
-    async def next_frame(self, name):
+    def next_frame(self, name, after_sequence=None, timeout=None):
         if name not in self.names:
             raise KeyError(name)
         if self._closed:
-            raise RuntimeError("Camera session is closed")
+            return None
+        if timeout is not None and not 0 <= timeout <= (2**31 - 1) / 1000:
+            raise ValueError("Invalid camera timeout")
         if self._backend.environment == "real":
-            sequence, packet = await self._backend.camera_frame(name)
-            self._sequence[name] = sequence
+            frame = self._backend.camera_frame(name, after_sequence, timeout)
+            if frame is None:
+                return None
+            sequence, packet = frame
         else:
-            packet = await self._backend.camera_jpeg(self._cameras[name])
-            self._sequence[name] += 1
-            sequence = self._sequence[name]
+            packet = self._backend.camera_jpeg(self._cameras[name], timeout)
+            if packet is None:
+                return None
+            sequence = self._sequence[name] + 1
+        self._sequence[name] = sequence
         self._frames[name] = packet, perf_counter()
         return sequence, packet
 

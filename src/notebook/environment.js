@@ -1,5 +1,5 @@
 import { msg } from '../locales/index.js';
-import { manifest, resourceIdentity } from '../scenes/resources.js';
+import { ikResources, manifest, resourceIdentity } from '../scenes/resources.js';
 import lock from 'pyodide/pyodide-lock.json';
 import notebookPackages from '../../resources/notebook/notebook-python.json';
 import project from '../../package.json';
@@ -33,7 +33,7 @@ export function notebookResources(environment) {
   })]));
   return {
     ...(environment.mode === 'python' ? {} : { simulation: ['mujoco', environment.model, environment.metadata, ...(environment.mode === 'kinematic' ? ['physics/daqp.mjs', 'physics/daqp.wasm'] : [])] }),
-    ...(environment.mode === 'kinematic' && environment.poseIK !== false ? { ik: ['physics/locus.mjb', 'physics/locus.json'] } : {}),
+    ...(environment.mode === 'kinematic' && environment.poseIK !== false ? { ik: ikResources } : {}),
     python: python.filter((key) => !key.endsWith('.whl')),
     ...groups,
   };

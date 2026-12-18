@@ -21,8 +21,14 @@
     <mesh name="waist_yaw_link" file="waist_yaw_link.STL" />
     <mesh name="waist_roll_link" file="waist_roll_link.STL" />
     <mesh name="waist_pitch_link" file="waist_pitch_link.STL" />
+    <mesh name="waist_pitch_link_0_collision" file="waist_pitch_link_0_collision.STL" />
+    <mesh name="waist_pitch_link_1_collision" file="waist_pitch_link_1_collision.STL" />
+    <mesh name="waist_pitch_link_2_collision" file="waist_pitch_link_2_collision.STL" />
+    <mesh name="waist_pitch_link_3_collision" file="waist_pitch_link_3_collision.STL" />
     <mesh name="right_shoulder_pitch_link" file="right_shoulder_pitch_link.STL" />
     <mesh name="right_shoulder_roll_link" file="right_shoulder_roll_link.STL" />
+    <mesh name="right_shoulder_roll_link_0_collision" file="right_shoulder_roll_link_0_collision.STL" />
+    <mesh name="right_shoulder_roll_link_1_collision" file="right_shoulder_roll_link_1_collision.STL" />
     <mesh name="right_shoulder_yaw_link" file="right_shoulder_yaw_link.STL" />
     <mesh name="right_elbow_link" file="right_elbow_link.STL" />
     <mesh name="right_wrist_roll_link" file="right_wrist_roll_link.STL" />
@@ -30,6 +36,8 @@
     <mesh name="right_wrist_pitch_link" file="right_wrist_pitch_link.STL" />
     <mesh name="left_shoulder_pitch_link" file="left_shoulder_pitch_link.STL" />
     <mesh name="left_shoulder_roll_link" file="left_shoulder_roll_link.STL" />
+    <mesh name="left_shoulder_roll_link_0_collision" file="left_shoulder_roll_link_0_collision.STL" />
+    <mesh name="left_shoulder_roll_link_1_collision" file="left_shoulder_roll_link_1_collision.STL" />
     <mesh name="left_shoulder_yaw_link" file="left_shoulder_yaw_link.STL" />
     <mesh name="left_elbow_link" file="left_elbow_link.STL" />
     <mesh name="left_wrist_roll_link" file="left_wrist_roll_link.STL" />
@@ -58,7 +66,11 @@
           <body name="waist_pitch_link" pos="0 0 0" quat="1 0 0 0">
             <joint class="closed_chain_waist_motor" name="waist_pitch_joint" type="hinge" range="-0.211 0.211" axis="0 1 0" armature="0.6524928" />
             <inertial mass="6.649020164601885" pos="-0.002109230581770906 1.754797265861722e-05 0.2282066195082053" quat="0.6991019007394182 7.447522647729133e-05 0.7150220266261113 0.0001681530912035319" diaginertia="0.03031501559253586 0.1292490697159143 0.1450972968626049" />
-            <geom type="mesh" mesh="waist_pitch_link" quat="1 0 0 0" contype="4" conaffinity="26" group="0" />
+            <geom type="mesh" mesh="waist_pitch_link" quat="1 0 0 0" contype="0" conaffinity="0" group="0" />
+            <geom type="mesh" mesh="waist_pitch_link_0_collision" quat="1 0 0 0" contype="4" conaffinity="26" group="5" />
+            <geom type="mesh" mesh="waist_pitch_link_1_collision" quat="1 0 0 0" contype="4" conaffinity="26" group="5" />
+            <geom type="mesh" mesh="waist_pitch_link_2_collision" quat="1 0 0 0" contype="4" conaffinity="26" group="5" />
+            <geom type="mesh" mesh="waist_pitch_link_3_collision" quat="1 0 0 0" contype="4" conaffinity="26" group="5" />
             <body name="right_shoulder_pitch_link" pos="-4.62891362101323e-09 -0.1031014344077762 0.327857393083628" quat="0.9990482215818577 -0.0436193873653361 0 2.478805572908606e-16">
               <joint class="arm_motor" name="right_shoulder_pitch_joint" type="hinge" range="-3.14 1.5708" axis="0 1 0" />
               <inertial mass="1.0148839430075254" pos="0.004758342635053731 -0.05359661915419899 0.000257892390563958" quat="-0.01353847659819589 0.6515189259485585 0.7585103821963459 -0.00134122428772885" diaginertia="0.0007277368958575457 0.0008364678117756077 0.0008857548442054219" />
@@ -66,7 +78,9 @@
               <body name="right_shoulder_roll_link" pos="0.03519526778999998 -0.05900473221558918 8.209362744969395e-09" quat="0.9990482215818577 0.0436193873653361 3.738274720671853e-18 -3.991186885754963e-17">
                 <joint class="arm_motor" name="right_shoulder_roll_joint" type="hinge" range="-2.2515 2.2515" axis="1 0 0" />
                 <inertial mass="1.0627926047715008" pos="-0.0315074521501402 -0.004646920809529957 -0.08995178777509677" quat="-0.4997048122436527 0.5029454245732636 0.4984262079994072 0.4989111300629471" diaginertia="0.0009773497852330634 0.001540356985876082 0.001741716323158277" />
-                <geom type="mesh" mesh="right_shoulder_roll_link" quat="1 0 -1.280618349210512e-17 -2.076076870708918e-16" contype="8" conaffinity="50" group="0" />
+                <geom type="mesh" mesh="right_shoulder_roll_link" quat="1 0 -1.280618349210512e-17 -2.076076870708918e-16" contype="0" conaffinity="0" group="0" />
+                <geom type="mesh" mesh="right_shoulder_roll_link_0_collision" quat="1 0 -1.280618349210512e-17 -2.076076870708918e-16" contype="8" conaffinity="50" group="5" />
+                <geom type="mesh" mesh="right_shoulder_roll_link_1_collision" quat="1 0 -1.280618349210512e-17 -2.076076870708918e-16" contype="8" conaffinity="50" group="5" />
                 <body name="right_shoulder_yaw_link" pos="-0.03149526779 -0.004353682719999989 -0.13228220096" quat="1 6.938893903907201e-18 -1.446451676663422e-16 -2.076076870708918e-16">
                   <joint class="arm_motor" name="right_shoulder_yaw_joint" type="hinge" range="-2.618 2.618" axis="0 0 1" />
                   <inertial mass="1.1231572098121336" pos="0.0008568186336754855 -0.001769337387677679 -0.09847224704180627" quat="0.008072187703434859 0.683995168766614 0.01358653172312609 0.7293153330661218" diaginertia="0.001097651687903111 0.002601144211616135 0.002852859819707196" />
@@ -105,7 +119,9 @@
               <body name="left_shoulder_roll_link" pos="0.03519526779000001 0.05900473221558915 8.209362748438842e-09" quat="0.9990482215818577 -0.04361938736533608 1.130503224996442e-17 4.024224062603858e-17">
                 <joint class="arm_motor" name="left_shoulder_roll_joint" type="hinge" range="-2.2515 2.2515" axis="1 0 0" />
                 <inertial mass="1.0627918456081116" pos="-0.03150745743728231 0.004646922194769641 -0.08995178060899023" quat="0.5029455769623757 -0.4997048507132225 -0.4989110212388697 -0.4984261245902417" diaginertia="0.0009773491565828558 0.001540355832758686 0.001741715168298441" />
-                <geom type="mesh" mesh="left_shoulder_roll_link" quat="1 0 -1.280618349210512e-17 3.413533942151157e-17" contype="16" conaffinity="42" group="0" />
+                <geom type="mesh" mesh="left_shoulder_roll_link" quat="1 0 -1.280618349210512e-17 3.413533942151157e-17" contype="0" conaffinity="0" group="0" />
+                <geom type="mesh" mesh="left_shoulder_roll_link_0_collision" quat="1 0 -1.280618349210512e-17 3.413533942151157e-17" contype="16" conaffinity="42" group="5" />
+                <geom type="mesh" mesh="left_shoulder_roll_link_1_collision" quat="1 0 -1.280618349210512e-17 3.413533942151157e-17" contype="16" conaffinity="42" group="5" />
                 <body name="left_shoulder_yaw_link" pos="-0.03149526779 0.00435368272 -0.13228220096" quat="1 -3.469447200107794e-17 -1.446451676663422e-16 3.413533942151157e-17">
                   <joint class="arm_motor" name="left_shoulder_yaw_joint" type="hinge" range="-2.618 2.618" axis="0 0 1" />
                   <inertial mass="1.1231564875220161" pos="0.0008568115604026344 0.00176933525417642 -0.09847223044521053" quat="-0.683995199049969 -0.008072206907688055 0.7293153054282492 0.01358647932071309" diaginertia="0.001097651200888134 0.002601143210638011 0.002852858833282514" />

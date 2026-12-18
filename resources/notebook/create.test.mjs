@@ -114,7 +114,7 @@ test('Every bundled notebook has its private files and statically imported helpe
         const code = book.cells.filter(cell => cell.cell_type === 'code');
         assert.equal(code[0].metadata.metalbrew?.collapsed, true, name);
         assert(!code[1].metadata.metalbrew?.collapsed, name);
-        assert.match(code[0].source, /^from metalbrew_sdk\.sync import Robot$/m, name);
+        assert.match(code[0].source, /^from metalbrew_sdk\.robot import Robot$/m, name);
         for (const cell of code) {
           assert.doesNotMatch(cell.source, /#\s*@(param|title)\b|\bawait\b|\brobot\.init\(/, cell.id);
         }

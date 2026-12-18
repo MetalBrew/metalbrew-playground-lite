@@ -40,7 +40,7 @@ const worker = new Worker(new URL('../simulation/worker.js', import.meta.url), {
 const files = new Map(), steps = new Map();
 let generation = 0, current, currentAsset, visual, metadata, snapshot, pendingLoad, framePending = false, ready = false;
 let session, supported = false, supportChecked = false, entering = false, tracking = false, failure = '', message = msg.webxr.preparing, resetPhase = '';
-let backend = 'Locus', lastUI = 0, lastTime = 0, renderFrames = 0, rateStarted = 0, fps = 0, rate = 1, simulationTime = 0;
+let backend = 'KeyIK', lastUI = 0, lastTime = 0, renderFrames = 0, rateStarted = 0, fps = 0, rate = 1, simulationTime = 0;
 const inputs = new Map();
 let previousCamera;
 const eye = new Vector3(), headPosition = new Vector3(), orientation = new Quaternion(), worldOrientation = new Quaternion(), matrix = new Matrix4();
@@ -145,11 +145,11 @@ function action(id) {
   if (id === 'eef') { endEffectorChoice.value = endEffectorChoice.value === 'hand' ? 'gripper' : 'hand'; void select(current); return; }
   if (id === 'start') {
     if (!tracking || !mapping.calibrated || resetPhase || session?.visibilityState !== 'visible') return;
-    inputs.clear(); mapping.start(performance.now()); message = msg.webxr.active; refresh(); return;
+    inputs.clear(); mapping.start(); message = msg.webxr.active; refresh(); return;
   }
-  if (id === 'mapping') { inputs.clear(); mapping.setMode(mapping.mode === 'absolute' ? 'relative' : 'absolute', performance.now()); refresh(); return; }
-  if (id === 'solver') { backend = ({ Locus: 'SuperSonicLite', SuperSonicLite: 'DAQP', DAQP: 'Locus' })[backend]; post('backend', { value: backend }); refresh(); return; }
-  if (id === 'scale-down' || id === 'scale-up') { mapping.setScale(mapping.scale + (id === 'scale-up' ? .1 : -.1), performance.now()); refresh(); return; }
+  if (id === 'mapping') { inputs.clear(); mapping.setMode(mapping.mode === 'absolute' ? 'relative' : 'absolute'); refresh(); return; }
+  if (id === 'solver') { backend = ({ KeyIK: 'SuperSonicLite', SuperSonicLite: 'DAQP', DAQP: 'KeyIK' })[backend]; post('backend', { value: backend }); refresh(); return; }
+  if (id === 'scale-down' || id === 'scale-up') { mapping.setScale(mapping.scale + (id === 'scale-up' ? .1 : -.1)); refresh(); return; }
   if (id === 'reference') { hold(msg.webxr.aligned); calibrationRequested = true; return; }
   if (id === 'reset' && !resetPhase) { hold(msg.webxr.resetting); resetPhase = 'suspending'; post('suspend'); }
 }
@@ -273,7 +273,7 @@ function render(time, frame) {
     if (ready && (!mapping.calibrated || calibrationRequested)) { mapping.calibrate(viewer.transform); calibrationRequested = false; panels.reset(); }
     if (mapping.enabled && (!tracking || session.visibilityState !== 'visible')) hold(msg.webxr.interrupted);
     buttons(time, delta);
-    if (ready && tracking) mapping.update(viewer.transform, controllers, time);
+    if (ready && tracking) mapping.update(viewer.transform, controllers);
     rig.quaternion.copy(mapping.rotation);
     headPosition.set(viewer.transform.position.x, viewer.transform.position.y, viewer.transform.position.z).applyQuaternion(rig.quaternion);
     rig.position.copy(eye).sub(headPosition); rig.updateMatrixWorld(true);

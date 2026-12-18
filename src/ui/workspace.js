@@ -29,7 +29,7 @@ const thumbGrid = Array.from({ length: 81 }, (_, index) => {
   const x = index % 9 - 4, y = Math.floor(index / 9) - 4;
   return `<span class="thumb-mark${x === 0 || y === 0 ? ' axis' : ''}${x === 0 && y === 0 ? ' center' : ''}" data-x="${x / 4}" data-y="${y / 4}" style="left:${(x + 4) * 12.5}%;top:${(4 - y) * 12.5}%"></span>`;
 }).join('');
-const solverDescriptions = { Locus: msg.ui.neural, SuperSonicLite: msg.ui.policy, DAQP: msg.ui.constrained };
+const solverDescriptions = { KeyIK: msg.ui.keyik, SuperSonicLite: msg.ui.policy, DAQP: msg.ui.constrained };
 const installerUrl = 'https://raw.githubusercontent.com/MetalBrew/metalbrew_os_beta/master/install.sh';
 const installation = `installer=$(curl -fsSL ${installerUrl}) && bash -c "$installer" --`;
 const agentPrompt = msg.ui.installPrompt(installerUrl);
@@ -124,7 +124,7 @@ export function createUI(actions, { standalone = true } = {}) {
     }
   }
   root.querySelectorAll('.catalog-group summary').forEach((summary) => summary.setAttribute('aria-expanded', String(summary.parentElement.open)));
-  const state = { grips: [false, false], pinch: [false, false], wrap: [false, false], thumbs: [[0, 0], [0, 0]], backend: 'Locus', handle: 'mixed', fullKeyboard: false };
+  const state = { grips: [false, false], pinch: [false, false], wrap: [false, false], thumbs: [[0, 0], [0, 0]], backend: 'KeyIK', handle: 'mixed', fullKeyboard: false };
   const pressed = new Set();
   let paused = false;
   const keyboard = createKeyboardMotion({
@@ -432,8 +432,6 @@ export function createUI(actions, { standalone = true } = {}) {
     root.querySelector('#xr-session-name').textContent = xrSession.name || msg.ui.headset;
     root.querySelector('#xr-session-serial').textContent = xrSession.serial || '';
     status.innerHTML = `<span>${xrSession.connected ? msg.ui.usbConnected : msg.ui.usbDisconnected}${statusDot(xrSession.connected ? 'green' : 'red')}</span><span>${tracking}${statusDot(color)}</span>`;
-    const reference = interaction.querySelector('[data-action=xr-reference]');
-    if (reference) reference.disabled = !xrSession.connected;
     interaction.querySelectorAll('#xr-scale,[data-action^="xr-mapping-"],.eef-switch button').forEach((element) => { element.disabled = !xrSession.connected; });
     status.title = xrSession.detail || '';
     status.setAttribute('aria-label', `${xrSession.connected ? msg.ui.usbConnected : msg.ui.usbDisconnected} · ${tracking} · ${xrSession.detail || ''}`);
@@ -537,7 +535,7 @@ export function createUI(actions, { standalone = true } = {}) {
       const modes = `<h3 class="xr-mapping-title">${msg.ui.mapping}</h3><div class="segmented xr-mapping" role="group" aria-label="${msg.ui.mappingMode}">${[['relative', 'cones', msg.ui.relative], ['absolute', 'coordinate-system', msg.ui.absolute]].map(([value, symbol, label]) => button(`xr-mapping-${value}`, `${icon(symbol, 30)}<span>${label}</span>`, mapping === value ? 'selected' : '', `aria-pressed="${mapping === value}"`)).join('')}</div>`;
       const previews = grippers ? `<div class="xr-pose-previews" id="xr-pose-previews">${['L', 'R'].map((label, side) => `<div class="xr-pose-preview" data-xr-side="${side}" data-tracked="false" data-enabled="false"><strong>${label}</strong><span class="xr-pose-state" data-waiting="${msg.xr.awaitController}" data-holding="${msg.xr.holding}" data-active="${msg.xr.controlling}"><span class="xr-pose-position" title="${msg.ui.coordinates}"></span></span></div>`).join('')}</div>` : '';
       const controls = relative ? `${previews}<div class="hint xr-relative-hint">${icon('command', 25)}<span>${grippers ? `${msg.ui.gripHint}<br>${msg.ui.disableHint}` : `${msg.ui.controllerHint}<br>${msg.ui.gestureHint}`}</span></div>` : scaleSlider('xr-scale', actions.xrScale());
-      animateInteraction(interaction, `<div class="xr-session-icon">${icon('headset', 64)}</div><h1>${msg.ui.headsetTitle}</h1><p>${msg.ui.headsetHint}</p>${endEffectorSwitch()}<div class="xr-session-device"><div class="xr-session-name"><strong id="xr-session-name"></strong><small id="xr-session-serial"></small></div><div id="xr-status" role="status" aria-live="polite"></div></div>${wristCameras.controls}${modes}${controls}<div class="xr-session-actions">${relative ? '' : button('xr-reference', msg.ui.recenter(icon('refresh', 19)), 'xr-reference', `title="${msg.ui.realign}"`)}${sessionEndButton(msg.phone.end, 'data-action="xr-stop"')}</div>`, () => {
+      animateInteraction(interaction, `<div class="xr-session-icon">${icon('headset', 64)}</div><h1>${msg.ui.headsetTitle}</h1><p>${msg.ui.headsetHint}</p>${endEffectorSwitch()}<div class="xr-session-device"><div class="xr-session-name"><strong id="xr-session-name"></strong><small id="xr-session-serial"></small></div><div id="xr-status" role="status" aria-live="polite"></div></div>${wristCameras.controls}${modes}${controls}<div class="xr-session-actions">${sessionEndButton(msg.phone.end, 'data-action="xr-stop"')}</div>`, () => {
         renderXRStatus();
         actions.renderXRPreview(interaction.querySelector('#xr-pose-previews'));
       });
@@ -678,7 +676,7 @@ export function createUI(actions, { standalone = true } = {}) {
       return;
     }
     const extras = definition.panel({ button, icon });
-    animatePanel(detail, `${intro}${featureTags(current)}<label class="solver field"><span>${msg.ui.namedSolver(icon('sum', 20))}</span><div class="solver-choice"><span class="solver-copy"><strong id="solver-name">${state.backend}</strong><small id="solver-description">${solverDescriptions[state.backend]}</small></span>${icon('down', 18)}<select id="solver" aria-label="${msg.ui.ik}" aria-describedby="solver-description"><option value="Locus">Locus</option><option value="SuperSonicLite">SuperSonicLite</option><option value="DAQP">DAQP</option></select></div></label>${resetSceneButton()}${extras}`);
+    animatePanel(detail, `${intro}${featureTags(current)}<label class="solver field"><span>${msg.ui.namedSolver(icon('sum', 20))}</span><div class="solver-choice"><span class="solver-copy"><strong id="solver-name">${state.backend}</strong><small id="solver-description">${solverDescriptions[state.backend]}</small></span>${icon('down', 18)}<select id="solver" aria-label="${msg.ui.ik}" aria-describedby="solver-description"><option value="KeyIK">KeyIK</option><option value="SuperSonicLite">SuperSonicLite</option><option value="DAQP">DAQP</option></select></div></label>${resetSceneButton()}${extras}`);
     const solver = detail.querySelector('#solver');
     solver.value = state.backend;
     setReady(ready);
@@ -775,7 +773,6 @@ export function createUI(actions, { standalone = true } = {}) {
     }
     if (action === 'demo') { actions.startDemo(current.id).catch((error) => toast(error.message)); return; }
     if (action === 'xr-stop') { actions.stopXR(); method = 'vr-setup'; actions.method(method); renderInteraction(); return; }
-    if (action === 'xr-reference') { actions.reference(); toast(msg.ui.requested); return; }
     if (action.startsWith('xr-mapping-')) {
       const value = action.slice('xr-mapping-'.length);
       if (actions.xrMapping() !== value) { actions.xrMapping(value); renderInteraction(); }

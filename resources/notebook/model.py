@@ -88,7 +88,7 @@ def export():
         captured.append(spec.copy())
 
     model = load_model(
-        robot.SCENE_XML, joint_prefix=None, configure=configure, floor_collision=True
+        robot.SCENE_XML, max_hull_vertices=64, configure=configure, floor_collision=True
     )
     actuator_ids = np.array([model.actuator(name).id for name in position_gains])
     lift = model.actuator("lift").id

@@ -76,6 +76,7 @@ def main():
 
     model = load_model(
         semi_lv1.SCENE_XML,
+        max_hull_vertices=64,
         joint_prefix=("right_", "left_", "waist_", "head_"),
         configure=configure,
     )
@@ -101,13 +102,11 @@ def main():
         "controlled_q": qadr,
         "driven_q": qadr,
         "driven_v": dofs,
-        "arm_speed": np.full(len(names), 30.0),
         "motion_eq": [model.equality(f"motion/{joint}").id for joint in names],
         "servo_a": [],
         "hand_a": [],
         "hand_q": [],
         "hand_commands": [],
-        "hand_speeds": [],
         "targets": [],
         "objects": [],
         "object_q": [],

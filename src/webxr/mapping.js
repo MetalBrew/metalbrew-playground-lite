@@ -12,7 +12,7 @@ const unit = new Vector3(1, 1, 1), up = new Vector3(0, 1, 0);
 
 export function createMapping(send) {
   let meta, visual, head, eyeLocal, torso;
-  let calibrated = false, enabled = false, mode = readMappingMode(), scale = 1, started = 0;
+  let calibrated = false, enabled = false, mode = readMappingMode(), scale = 1;
   const robot = new Matrix4(), body = new Matrix4(), fixedBody = new Matrix4(), grip = new Matrix4(), input = new Matrix4(), result = new Matrix4();
   const position = new Vector3(), eyeWorld = new Vector3(), direction = new Vector3(), humanYaw = new Quaternion(), robotYaw = new Quaternion();
   const rotation = new Quaternion(), initialRotation = new Quaternion(), initialPosition = new Vector3();
@@ -42,10 +42,9 @@ export function createMapping(send) {
     viewRotation.setFromRotationMatrix(input);
     calibrated = true;
   }
-  function start(time) {
+  function start() {
     if (!calibrated) return;
-    stop(); enabled = true; started = time;
-    sides.forEach((state, side) => actual(side, state.origin));
+    stop(); enabled = true;
   }
   return {
     get enabled() { return enabled; },
@@ -65,9 +64,9 @@ export function createMapping(send) {
     calibrate,
     start,
     stop,
-    setMode(value, time) { mode = value; saveMappingMode(mode); if (enabled) start(time); },
-    setScale(value, time) { scale = teleopScale(value); if (enabled) start(time); },
-    update(view, sources, time) {
+    setMode(value) { mode = value; saveMappingMode(mode); if (enabled) start(); },
+    setScale(value) { scale = teleopScale(value); if (enabled) start(); },
+    update(view, sources) {
       if (!calibrated) calibrate(view);
       if (!enabled) return;
       body.compose(position.set(view.position.x, view.position.y - .35, view.position.z), humanYaw, unit).invert();
@@ -86,14 +85,11 @@ export function createMapping(send) {
           if (!state.active) { send(side, null, trigger); continue; }
           position.setFromMatrixPosition(input).sub(initialPosition.setFromMatrixPosition(state.reference)).add(initialPosition.setFromMatrixPosition(state.origin));
           rotation.setFromRotationMatrix(input).multiply(state.inverse).multiply(initialRotation.setFromRotationMatrix(state.origin));
+          result.compose(position, rotation.normalize(), unit);
         } else {
           position.setFromMatrixPosition(input).sub(initialPosition.setFromMatrixPosition(robot)).multiplyScalar(scale).add(initialPosition);
-          input.setPosition(position).multiply(state.offset);
-          const t = Math.min(1, (time - started) / 400), smooth = t * t * (3 - 2 * t);
-          position.setFromMatrixPosition(state.origin).lerp(initialPosition.setFromMatrixPosition(input), smooth);
-          rotation.setFromRotationMatrix(state.origin).slerp(initialRotation.setFromRotationMatrix(input), smooth);
+          result.multiplyMatrices(input.setPosition(position), state.offset);
         }
-        result.compose(position, rotation.normalize(), unit);
         send(side, writeTarget(result, state.output), trigger);
       }
     },

@@ -40,7 +40,7 @@
 | 机器人视觉网格、各物理后端与 SDK 环境 | [public/models/](../../public/models/)、[public/physics/](../../public/physics/)、[public/notebook/](../../public/notebook/)、[public/python/](../../public/python/)。共享场景环境见 [public/scenes/shared/](../../public/scenes/shared/)，包括 `position`、`lift`。 |
 | 机器人升降台与末端 | B01–B07 使用[可动升降台和夹爪](../../resources/notebook/model.py)。固定高度场景通过 [mount_lift](../../resources/models/lift.py) 保持原基座高度和关节索引。左右腕按变体各装一种[末端](../../resources/scenes/A01_basic/end_effectors.py)，检查占位块是否已移除。 |
 | 教学场景分配 | B08 使用 `A01_basic/hand`。B09、B10 和 C01 共用 [C01_tag_pick](../../resources/scenes/C01_tag_pick/scene.py) 的圆柱、杯垫和相机配置。注册入口见 [catalog](../../src/scenes/index.js)。 |
-| 原生模型导出、打包和压缩 | [resources/native.py](../../resources/native.py)、[export.py](../../resources/models/export.py)、[pack.py](../../resources/models/pack.py)、[compress-models.mjs](../../resources/models/compress-models.mjs)。需要更新 Locus 时显式使用 `--weights`，按 [实际脚本](../../resources/models/supersonic_lite.py) 生成 SuperSonicLite。 |
+| 原生模型导出、打包和压缩 | [resources/native.py](../../resources/native.py)、[export.py](../../resources/models/export.py)、[pack.py](../../resources/models/pack.py)、[compress-models.mjs](../../resources/models/compress-models.mjs)。需要更新 KeyIK Hands 时显式使用 `--weights`，按 [实际脚本](../../resources/models/supersonic_lite.py) 生成 SuperSonicLite。 |
 | 场景封面和加载预览 | [capture.mjs](../../resources/previews/capture.mjs)、[convert.py](../../resources/previews/convert.py)、[preview.js](../../resources/previews/preview.js)。构图和交付规则见 [新例程工作流](new-scene.md#缩略图和加载占位)。 |
 | XR 录制和产品内播放 | [resources/recorder/](../../resources/recorder/) 采集和整合，[src/demos/](../../src/demos/) 运行产品内播放。录制需与模型版本、物体顺序和形变布局匹配。见 [设备与录制开发](devices.md#xr-录制)。 |
 

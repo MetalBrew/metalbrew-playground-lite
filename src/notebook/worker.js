@@ -26,7 +26,7 @@ let liftTarget = null, deadline, positionMode = false;
 let owner = null, ownerSerial = 0;
 let remote, remotePort, remoteVisual, backendRoute = 0;
 
-function requestCamera(names, depth, jpeg = false) {
+function requestCamera(names, depth, jpeg = false, timeout) {
   if (stopRequested) throw new Error(msg.kernel.stopped);
   if (capture) throw new Error(msg.kernel.pending);
   const cameras = names.map((name) => {
@@ -44,7 +44,9 @@ function requestCamera(names, depth, jpeg = false) {
   const request = ++captureSerial;
   send('camera', { request, ...(jpeg ? { cameras: poses } : { camera: poses[0] }) });
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => finishCapture(msg.kernel.cameraTimeout), environment.workcell ? 15000 : 5000);
+    const timer = timeout == null
+      ? setTimeout(() => finishCapture(msg.kernel.cameraTimeout), environment.workcell ? 15000 : 5000)
+      : setTimeout(() => finishCapture(null, null), timeout * 1000);
     capture = { request, resolve, reject, timer };
   });
 }
@@ -175,7 +177,7 @@ const bridge = {
   get meta() { return meta; },
   get environment() { return remote ? 'real' : 'sim'; },
   get capabilities() {
-    const base = remote ? ['mit', 'remote'] : application ? ['joint_position'] : ['mit'];
+    const base = remote ? ['joint_position', 'remote'] : application ? ['joint_position'] : ['mit'];
     if (Object.keys(meta.cameras).length) base.push('camera');
     if (remote) {
       if (remote.info.grippers?.length) base.push('gripper');
@@ -211,6 +213,7 @@ const bridge = {
     return { time: data.time, qpos: Array.from(data.qpos), qvel: Array.from(data.qvel), torque: application ? null : meta.dofs.map((dof, i) => data.qfrc_actuator[dof] + (running && positionMode ? commands[4][i] : 0)) };
   },
   positionCommand(q, torque) {
+    if (remote) return remote.write(toArray(q));
     if (!running || !positionMode) throw new Error(msg.kernel.positionRequired);
     const bounded = vector(q, meta.home.length).map((value, i) => Math.max(meta.lower[i], Math.min(meta.upper[i], value)));
     if (application) {
@@ -257,14 +260,13 @@ const bridge = {
   camera(name, depth) {
     return requestCamera([name], depth);
   },
-  cameraJpeg(names) { return requestCamera(toArray(names), false, true); },
-  cameraFrame(name) { return remote.camera(name); },
+  cameraJpeg(names, timeout) { return requestCamera(toArray(names), false, true, timeout); },
+  cameraFrame(name, after, timeout) { return remote.camera(name, after, timeout); },
   deviceInfo() { return remote.info; },
   deviceSnapshot() { return remote.deviceSnapshot(); },
   control(kp, kd, position, velocity, feedforward) {
-    if (!remote && (!running || application)) throw new Error(msg.kernel.dynamicsRequired);
+    if (remote || !running || application) throw new Error(msg.kernel.dynamicsRequired);
     commands = [kp, kd, position, velocity, feedforward].map((row) => vector(row, meta.home.length));
-    if (remote) remote.write(commands);
   },
   async cycle() {
     if (remote) return remote.cycle(period);

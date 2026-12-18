@@ -24,7 +24,7 @@
 
 ```python
 # 导入机器人
-from metalbrew_sdk.sync import Robot
+from metalbrew_sdk.robot import Robot
 
 # 创建机器人，使用面板选中的仿真或真机
 robot = Robot()
@@ -40,7 +40,7 @@ robot.model.NAME
 robot.right.elbow.angle
 ```
 
-- 入门例程用 `metalbrew_sdk.sync.Robot`。创建时自动连接，省略 `robot.init()`。方法会等待动作完成，直接写 `elbow.move(1.0)`。分段控制用 `with robot.session()` 和 `robot.loop()`，连续夹取用 `with robot.motion()`。只有讲解异步控制时才使用 `robot.aio` 和 `await`。手臂、位姿、工具中心运动和视觉的用法见 [Lite 新增接口](notebook-api.md#lite-新增接口)。[Create Agent](../../src/create/agent.js) 的 `read_sdk` 直接读取这份速查。修改接口时同步参数、返回值、单位和后端支持范围。
+- 入门例程用 `metalbrew_sdk.robot.Robot`。创建时自动连接，省略 `robot.init()`。方法会等待动作完成，直接写 `elbow.move(1.0)`。分段控制用 `with robot.session()` 和 `robot.loop()`，连续夹取用 `with robot.motion()`。手臂、位姿、工具中心运动和视觉的用法见 [Lite 新增接口](notebook-api.md#lite-新增接口)。[Create Agent](../../src/create/agent.js) 的 `read_sdk` 直接读取这份速查。修改接口时同步参数、返回值、单位和后端支持范围。
 - 每课开头按面板选择一次机器人，切换环境后重新运行。SIM 和 REAL 共用后面的读取、计算与动作代码。不要在单元格里按设备跳过动作或换成无关输出。设备能力由后端判断，支持的动作会驱动所选机器人。下载的 Notebook 使用 `METALBREW_BACKEND` 设置环境标记。原生 OS 需适配 Lite 的同步入口。设备接入见 [设备与录制开发](devices.md)。
 
 ## Notebook 语法与风格：最小抽象

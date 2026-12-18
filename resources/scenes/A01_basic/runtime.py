@@ -9,11 +9,7 @@ import numpy as np
 from core.process import DISPLAY_HZ, GracefulExit
 from input_devices.vr.vr import UDP_IP, UDP_PORT
 from playground_lite.resources.scenes.A01_basic.controllers import (
-    SIDES,
     RelativeHands,
-)
-from playground_lite.resources.scenes.A01_basic.transition import (
-    TargetTransition,
 )
 
 
@@ -76,22 +72,13 @@ class DesktopControl:
         self.scene = scene
         self.closure = np.zeros(2)
         self.targets = scene.ik_targets.copy()
-        self.transition = TargetTransition(
-            scene.model, tuple(f"{side}_wrist_pitch_link" for side in SIDES)
-        )
-        self.goals = {}
-        self.quaternions = np.zeros((2, 4))
-        self.positions = np.zeros((2, 3))
         self.rotation = np.zeros(9)
-        self.desired = [np.zeros_like(hand.command) for hand in scene.hands]
 
     def reset(self):
         self.closure.fill(0)
-        self.transition.reset()
 
     def take_over(self):
         scene = self.scene
-        self.transition.reset()
         for side, hand in enumerate(scene.hands):
             mid, wrist = scene.target_mocap[side], scene.wrists[side]
             scene.data.mocap_pos[mid] = scene.data.xpos[wrist]
@@ -101,24 +88,15 @@ class DesktopControl:
 
     def update(self):
         scene = self.scene
-        for side, name in enumerate(SIDES):
-            mid = scene.target_mocap[side]
-            self.positions[side] = scene.data.mocap_pos[mid]
-            self.goals[f"{name}_pos"] = self.positions[side]
-            self.quaternions[side] = scene.data.mocap_quat[mid]
-            self.goals[f"{name}_quat"] = self.quaternions[side]
-        self.transition.enter(self.goals, scene.data.qpos, perf_counter())
-        for side, name in enumerate(SIDES):
-            self.targets[side, :3, 3] = self.goals[f"{name}_pos"]
-            mujoco.mju_quat2Mat(self.rotation, self.goals[f"{name}_quat"])
+        for side, mid in enumerate(scene.target_mocap):
+            self.targets[side, :3, 3] = scene.data.mocap_pos[mid]
+            mujoco.mju_quat2Mat(self.rotation, scene.data.mocap_quat[mid])
             self.targets[side, :3, :3] = self.rotation.reshape(3, 3)
         scene.control_arms(self.targets, (True, True))
         for side, hand in enumerate(scene.hands):
-            desired = self.desired[side]
-            desired.fill(0)
+            desired = hand.command
             if scene.grippers:
                 desired[0] = self.closure[side] * hand.limits[0, 1]
-                speed = hand.speed
             else:
                 desired.reshape(5, 4)[1:] = hand.closed * self.closure[side]
                 desired[:4] = (
@@ -126,12 +104,6 @@ class DesktopControl:
                     * self.closure[side]
                 )
                 np.clip(desired, hand.limits[:, 0], hand.limits[:, 1], out=desired)
-                speed = 2
-            hand.command += np.clip(
-                desired - hand.command,
-                -speed * scene.control_dt,
-                speed * scene.control_dt,
-            )
 
 
 def run_simulation(scene, args, automatic_factory=None):
@@ -173,7 +145,10 @@ def run_simulation(scene, args, automatic_factory=None):
             81: "退出",
             **scene.action_labels,
         }
-        choices = (("IK 解算器", {"WBC": 87, "Mink": 77}, "WBC"), *scene.viewer_choices)
+        choices = (
+            ("IK 解算器", {"KeyIK": 87, "QP": 77}, "KeyIK"),
+            *scene.viewer_choices,
+        )
         for _, options, _ in choices:
             keys.update({code: label for label, code in options.items()})
         if scene.start_key is not None:
@@ -210,7 +185,6 @@ def run_simulation(scene, args, automatic_factory=None):
                         exiting.stop = True
                     elif code == 32:
                         paused = not paused
-                        desktop.transition.reset()
                         if relative is not None:
                             relative.space = None
                     elif code == 259:
@@ -221,7 +195,7 @@ def run_simulation(scene, args, automatic_factory=None):
                         if relative is not None:
                             relative.space = None
                     elif code in (87, 77):
-                        scene.ik.set_backend("wbc" if code == 87 else "mink")
+                        scene.ik.backend = "keyik" if code == 87 else "qp"
                         scene.target[:] = scene.data.qpos[scene.controlled_q]
                     elif code == scene.start_key and automatic_factory is not None:
                         commands[code]()
@@ -240,10 +214,8 @@ def run_simulation(scene, args, automatic_factory=None):
                         scene.reset_hands(open_hand=True)
                     elif code in (74, 75) and active_automatic is None:
                         desktop.closure[code - 74] = desktop.closure[code - 74] < 0.5
-                    elif code == 82:
-                        desktop.transition.reset()
-                        if relative is not None:
-                            relative.space = None
+                    elif code == 82 and relative is not None:
+                        relative.space = None
                     elif code in commands:
                         commands[code]()
                         if code == 79 and automatic is not None:

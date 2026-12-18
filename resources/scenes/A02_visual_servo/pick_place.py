@@ -5,7 +5,6 @@ from time import monotonic
 
 import mujoco
 import numpy as np
-from metalbrew_sdk.robot import LocusTracking
 
 from core.process import GracefulExit
 from playground_lite.resources.scenes.A02_visual_servo.scene import (
@@ -19,6 +18,7 @@ from playground_lite.resources.scenes.A02_visual_servo.scene import (
     setup,
 )
 from visualization.web import simulation_viewer
+from wbc.keyik.solver import HandsTracking
 from wbc.robots import semi_lv1
 
 DT = 0.02
@@ -30,15 +30,17 @@ class TargetLost(RuntimeError):
 
 class ArmServo:
     def __init__(self, model, data):
-        self.m, self.d, self.ik = model, data, LocusTracking(semi_lv1, dt=DT)
-        self.frames = np.array([model.body(name).id for name in self.ik.frames])
-        self.row = self.ik.frames.index("right_wrist_pitch_link")
+        self.m, self.d, self.ik = model, data, HandsTracking(semi_lv1, dt=DT)
+        self.left, self.wrist = (model.body(name).id for name in self.ik.frames)
         self.yaw = int(model.joint("waist_yaw_joint").qposadr[0])
-        self.site, self.wrist = model.site("grasp_tcp").id, self.frames[self.row]
+        self.site = model.site("grasp_tcp").id
         names = tuple(model.actuator(i).name for i in range(model.nu))
         controlled = [name for name in self.ik.names if name in names]
         self.act = np.array([names.index(name) for name in controlled])
         self.nn = np.array([self.ik.names.index(name) for name in controlled])
+        self.ik_q = np.array(
+            [self.ik.model.joint(name).qposadr[0] for name in controlled]
+        )
         joints = model.actuator_trnid[self.act, 0]
         self.qids, self.vids = model.jnt_qposadr[joints], model.jnt_dofadr[joints]
         self.low, self.high = model.actuator_ctrlrange[self.act].T
@@ -55,7 +57,10 @@ class ArmServo:
         self.probe, self.force = mujoco.MjData(model), np.empty(6)
         self.gripper = model.actuator("right/dm_right_gripper_drive_joint").id
         self.cube = model.geom("cube_geom").id
-        names = [model.geom(i).name for i in range(model.ngeom)]
+        self.names = names = [
+            model.geom(i).name or model.body(body).name
+            for i, body in enumerate(model.geom_bodyid)
+        ]
         self.fingers = tuple(
             i for i, name in enumerate(names) if "finger_collision" in name
         )
@@ -73,7 +78,10 @@ class ArmServo:
         return self.d.site_xpos[self.site]
 
     def reset(self):
-        self.ik.network.reset()
+        self.ik.ik.reset()
+        self.ik.data.qpos[:] = self.ik.model.qpos0
+        self.ik.data.qpos[self.ik_q] = self.d.qpos[self.qids]
+        mujoco.mj_kinematics(self.ik.model, self.ik.data)
         self.d.ctrl[:] = self.d.qpos[self.m.jnt_qposadr[self.m.actuator_trnid[:, 0]]]
         self.command[:] = self.goal[:] = self.d.ctrl[self.act]
         self.position = self.tcp().copy()
@@ -87,10 +95,9 @@ class ArmServo:
     def track(self):
         mujoco.mju_mulQuat(self.wrist_quat, self.quat, self.conjugate)
         mujoco.mju_quat2Mat(self.matrix, self.wrist_quat)
-        left = self.frames[self.ik.frames.index("left_wrist_pitch_link")]
         self.goal[:] = self.ik.solve(
-            left_pos=self.d.xpos[left],
-            left_quat=self.d.xquat[left],
+            left_pos=self.d.xpos[self.left],
+            left_quat=self.d.xquat[self.left],
             right_pos=self.position - self.matrix.reshape(3, 3) @ self.offset,
             right_quat=self.wrist_quat,
             body_yaw=self.d.qpos[self.yaw],
@@ -108,9 +115,7 @@ class ArmServo:
                 continue
             limit = -0.005 if finger and (self.floor[a] or self.floor[b]) else -0.001
             if contact.dist < limit:
-                raise RuntimeError(
-                    f"碰撞保护：{self.m.geom(a).name} / {self.m.geom(b).name}"
-                )
+                raise RuntimeError(f"碰撞保护：{self.names[a]} / {self.names[b]}")
 
     def contacts(self):
         fingers = 0

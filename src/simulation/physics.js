@@ -4,25 +4,26 @@ import { wristCameraMounts } from './wrist-camera-mounts.js';
 import { initQP } from './qp.js';
 import { loadModels, initMujoco, simulationConfiguration } from './engine.js';
 import { PhysicsClock } from './physics-clock.js';
-import { loadInference, Locus } from './robot-inference.js';
+import { loadKeyIK, KeyIKHands } from './robot-inference.js';
 import { Matrix as M } from 'ml-matrix';
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import { Downloads, runtimeResources, sceneResources, sceneIdForModel, scenePhysicsFiles, scenePhysicsGroups, resourceIdentity } from '../scenes/resources.js';
+import { Downloads, ikResources, keyikWeights, runtimeResources, sceneResources, sceneIdForModel, scenePhysicsFiles, scenePhysicsGroups, resourceIdentity } from '../scenes/resources.js';
 
 const mat = (a,r,c) => M.from1DArray(r,c,Array.from(a));
 const arr = a => Array.from(a);
 const clamp = (x,a,b) => Math.min(b,Math.max(a,x));
+const keyikInterval = .01;
 
 class Kinematics {
   constructor(model,meta,session,qp) {
-    this.model=model;this.meta=meta;this.session=session;this.qp=qp;
+    this.model=model;this.meta=meta;this.qp=qp;
     this.data=new mj.MjData(model);
     this.jp=new mj.DoubleBuffer(3*model.nv);this.jr=new mj.DoubleBuffer(3*model.nv);
     this.quat=new mj.DoubleBuffer(4);
     this.targetRotation=Array(9).fill(0);
     this.identity=Float64Array.from(M.eye(meta.joints.length).to1DArray());
     this.sense = new Int32Array(meta.joints.length);
-    this.locus = session ? new Locus(mj, model, this.data, meta, session) : null;
+    this.keyik = session ? new KeyIKHands(mj, this, session) : null;
     this.ptr=[6,36,7,7].map(n=>qp.mod._malloc(n*8));
   }
   setTargetRotation(target) {
@@ -33,15 +34,6 @@ class Kinematics {
     const {data, meta} = this;
     data.qpos.set(joints);
     for (const j of meta.joints) data.qpos[j] = clamp(data.qpos[j], meta.lower[j], meta.upper[j]);
-  }
-  async solve(targets, joints, policy, yaw) {
-    const { meta } = this;
-    this.setJoints(joints);
-    policy.previous ??= meta.network_joints.map((joint) => this.data.qpos[joint]);
-    const targetYaw = Number.isFinite(yaw) ? clamp(yaw, meta.lower[meta.yaw_q], meta.upper[meta.yaw_q]) : undefined;
-    const result = await this.locus.solve(targets, this.data.qpos.slice(), policy, targetYaw);
-    for (const q of meta.network_joints) result[q] = clamp(result[q], meta.lower[q], meta.upper[q]);
-    return result;
   }
   update(){mj.mj_kinematics(this.model,this.data);mj.mj_comPos(this.model,this.data);}
   frameTerms(target,side){
@@ -127,7 +119,7 @@ class Collision {
     this.point = [0, 0, 0];
     this.relative = new mj.DoubleBuffer(model.nv);
     this.segment = new mj.DoubleBuffer(6);
-    this.closest = new Map();
+    this.seen = new Uint32Array(Math.ceil(model.ngeom * model.ngeom / 32));
     const n = meta.driven_v.length;
     this.identity = new Float64Array(n * n);
     for (let i = 0; i < n; i++) this.identity[i * n + i] = 1;
@@ -140,8 +132,13 @@ class Collision {
     const n = this.linear.length;
     this.matrix = new Float64Array(capacity * n);
     this.matrix.set(this.identity);
-    this.lower = new Float64Array(capacity);
-    this.upper = new Float64Array(capacity).fill(Infinity);
+    const lower = new Float64Array(capacity), upper = new Float64Array(capacity).fill(Infinity);
+    if (this.lower) {
+      lower.set(this.lower.subarray(0, n));
+      upper.set(this.upper.subarray(0, n));
+    }
+    this.lower = lower;
+    this.upper = upper;
     this.sense = new Int32Array(capacity);
   }
 
@@ -175,12 +172,20 @@ class Collision {
   }
 
   constrain(data, velocity, position, torqueControl) {
-    const { model, meta, data: query, dt, closest } = this;
+    const { model, meta, data: query, dt, seen } = this;
     const gain = torqueControl ? 5 : meta.approach_gain;
     const clearance = meta.clearance + (torqueControl ? .003 : 0);
     const n = velocity.length, qpos = data.qpos;
     if (!qpos.every(Number.isFinite) || !data.qvel.every(Number.isFinite) || !position.every(Number.isFinite) || !velocity.every(Number.isFinite)) throw new Error(msg.physics.invalidConstraints);
-    if (velocity.every(value => value === 0)) return velocity;
+    let moving = false;
+    for (let i = 0; i < n; i++) {
+      const limit = meta.speed[i];
+      this.lower[i] = Math.max(-limit, Math.min(meta.lower[i] - position[i], 0) / dt);
+      this.upper[i] = Math.min(limit, Math.max(meta.upper[i] - position[i], 0) / dt);
+      velocity[i] = clamp(velocity[i], this.lower[i], this.upper[i]);
+      if (velocity[i] !== 0) moving = true;
+    }
+    if (!moving) return velocity;
     const pose = query.qpos, speed = query.qvel, active = query.eq_active;
     pose.set(qpos);
     speed.set(data.qvel);
@@ -197,34 +202,21 @@ class Collision {
       speed[followerV] = scale * speed[driverV];
     }
     this.detect();
+    if (!query.ncon) return velocity;
     const required = n + query.ncon;
     if (required > this.lower.length) this.allocate(Math.max(required, this.lower.length * 2));
-    let feasible = true;
-    for (let i = 0; i < n; i++) {
-      this.lower[i] = Math.max(-meta.speed[i], Math.min(meta.lower[i] - position[i], 0) / dt);
-      this.upper[i] = Math.min(meta.speed[i], Math.max(meta.upper[i] - position[i], 0) / dt);
-      if (velocity[i] < this.lower[i] || velocity[i] > this.upper[i]) feasible = false;
-    }
-    let count = n;
-    if (query.ncon) {
-      const contacts = query.contact;
-      try {
-        for (let i = 0; i < query.ncon; i++) {
-          const contact = contacts.get(i);
+    let feasible = true, count = n;
+    seen.fill(0);
+    const contacts = query.contact;
+    try {
+      for (let i = 0; i < query.ncon; i++) {
+        const contact = contacts.get(i);
+        try {
           const a = contact.geom1, b = contact.geom2;
-          if (a < 0 || b < 0 || !(meta.robot[a] || meta.robot[b])) {
-            contact.delete();
-            continue;
-          }
-          const pair = Math.min(a, b) * model.ngeom + Math.max(a, b);
-          const previous = closest.get(pair);
-          if (previous && previous.dist <= contact.dist) contact.delete();
-          else {
-            previous?.delete();
-            closest.set(pair, contact);
-          }
-        }
-        for (const contact of closest.values()) {
+          if (a < 0 || b < 0 || !(meta.robot[a] || meta.robot[b])) continue;
+          const pair = Math.min(a, b) * model.ngeom + Math.max(a, b), bit = 1 << (pair & 31);
+          if (seen[pair >>> 5] & bit) continue;
+          seen[pair >>> 5] |= bit;
           let distance = contact.dist, segment;
           if (distance <= 1e-8 || distance >= contact.includemargin) {
             distance = mj.mj_geomDistance(model, query, contact.geom1, contact.geom2, 1e6, this.segment);
@@ -248,13 +240,9 @@ class Collision {
           if (norm < 1e-16 || lower <= minimum) continue;
           this.lower[count++] = lower;
           if (projected < lower) feasible = false;
-        }
-      } finally {
-        for (const contact of closest.values()) contact.delete();
-        closest.clear();
-        contacts.delete();
+        } finally { contact.delete(); }
       }
-    }
+    } finally { contacts.delete(); }
     if (feasible) return velocity;
     for (let i = 0; i < n; i++) this.linear[i] = -velocity[i];
     return this.qp.solve(this.identity, this.linear, this.matrix.subarray(0, count * n), this.upper.subarray(0, count), this.lower.subarray(0, count), this.sense.subarray(0, count), msg.physics.avoidance);
@@ -277,34 +265,35 @@ let selected;
 let token = 0;
 let running = false;
 let ikTask;
-let requestedBackend = 'Locus';
+let requestedBackend = 'KeyIK';
 let qp, ik;
 const matrix = new Matrix4(), inverse = new Matrix4();
 const p = new Vector3(), q = new Quaternion(), unit = new Vector3(1, 1, 1);
 const downloads = new Downloads((file) => self.postMessage({ type: 'download', id: token, ...file }));
 const progress = (step, status, id = token) => { if (id === token) self.postMessage({ type: 'progress', id, step, status }); };
 
-async function initialize(id, solver = 'Locus') {
+async function initialize(id, solver = 'KeyIK') {
   engineReady ??= initMujoco(downloads).then((engine) => { self.mj = engine; });
   solverReady ??= initQP(downloads).then((solver) => { qp = solver; return solver; });
   if (!solver) { await Promise.all([engineReady, solverReady]); return; }
   progress('ik', 'active', id);
-  const metadataTask = downloads.load(['physics/locus.json']).then(() => downloads.json('physics/locus.json'));
-  const sessionTask = solver === 'Locus' ? metadataTask.then((meta) => loadInference(downloads, meta.weights)) : Promise.resolve(null);
-  const modelTask = (async () => {
-    const [, [bytes]] = await Promise.all([engineReady, downloads.load(['physics/locus.mjb'])]);
-    return loadModels(mj, bytes, msg.physics.locusFailed)[0];
-  })();
-  const tasks = [solverReady, sessionTask, modelTask, metadataTask];
+  const sessionTask = solver === 'KeyIK' ? loadKeyIK(downloads, keyikWeights) : Promise.resolve(null);
+  const modelTask = Promise.all([engineReady, downloads.load(ikResources)]).then(([, [bytes]]) => {
+    const meta = downloads.json(ikResources[1]);
+    const [model] = loadModels(mj, bytes, msg.physics.keyikFailed);
+    return { model, meta };
+  });
+  const tasks = [solverReady, sessionTask, modelTask];
   const results = await Promise.allSettled(tasks.map((task) => task.catch((error) => { downloads.cancel(); throw error; })));
+  downloads.release(runtimeResources);
   const failed = results.find((result) => result.status === 'rejected');
   if (failed) {
     if (results[1].status === 'fulfilled') await results[1].value?.release();
-    if (results[2].status === 'fulfilled') results[2].value.delete();
+    if (results[2].status === 'fulfilled') results[2].value.model.delete();
     throw failed.reason;
   }
-  ik = new Kinematics(results[2].value, results[3].value, results[1].value, qp);
-  downloads.release(runtimeResources);
+  const { model, meta } = results[2].value;
+  ik = new Kinematics(model, meta, results[1].value, qp);
 }
 
 async function prepare(name, id) {
@@ -315,8 +304,7 @@ async function prepare(name, id) {
   meta.simulation = simulationConfiguration(model, meta);
   for (const [key, value] of Object.entries(meta.collision_masks)) collisionModel[key].set(value);
   delete meta.collision_masks;
-  const runtime = { name, model, meta, data: new mj.MjData(model), collision: new Collision(collisionModel, meta.collision_meta, qp), position: new Float64Array(meta.driven_q.length), velocity: new Float64Array(meta.driven_q.length), paused: false, targets: structuredClone(meta.targets), hands: structuredClone(meta.hand_commands), target: new Float64Array(meta.controlled_q.length), joints: new Float64Array(meta.controlled_q.length), dirty: true, revision: 0, layout: 0, stable: Array(5).fill(NaN) };
-  runtime.servo = meta.servo_a?.length ? { position: new Float64Array(meta.controlled_q.length), velocity: new Float64Array(meta.controlled_q.length) } : null;
+  const runtime = { name, model, meta, data: new mj.MjData(model), collision: new Collision(collisionModel, meta.collision_meta, qp), position: new Float64Array(meta.driven_q.length), velocity: new Float64Array(meta.driven_q.length), paused: false, targets: structuredClone(meta.targets), hands: structuredClone(meta.hand_commands), target: new Float64Array(meta.controlled_q.length), dirty: true, revision: 0, layout: 0, stable: Array(5).fill(NaN) };
   selected = runtime;
   runtime.skin = meta.skin.map((skin) => ({
     size: skin.vertices.length * 3,
@@ -368,9 +356,8 @@ function reset(runtime, objectsOnly = false, initial = false) {
     meta.object_v.forEach((index) => { data.qvel[index] = 0; });
   } else {
     runtime.bodyYaw = null;
-    runtime.locusPolicy = null;
     resetSuperSonic(runtime);
-    runtime.lastLocusStep = -Infinity;
+    runtime.lastSolve = -Infinity;
     mj.mj_resetData(model, data);
     Object.entries(meta.initial).forEach(([key, value]) => data[key].set(value.flat()));
     runtime.targets = structuredClone(meta.targets);
@@ -386,9 +373,8 @@ function reset(runtime, objectsOnly = false, initial = false) {
 
 function resetMotion(runtime) {
   runtime.bodyYaw = null;
-  runtime.locusPolicy = null;
   resetSuperSonic(runtime);
-  runtime.lastLocusStep = -Infinity;
+  runtime.lastSolve = -Infinity;
   runtime.revision++;
   const { model, data, meta } = runtime;
   data.qpos.set(meta.initial.qpos.slice(0, meta.object_q[0]));
@@ -414,49 +400,38 @@ function resetActuation(runtime) {
   const { data, meta, position } = runtime;
   meta.driven_q.forEach((index, i) => { position[i] = data.qpos[index]; });
   applyMotionTargets(runtime);
-  applyServos(runtime, true);
+  applyServos(runtime);
   meta.hand_a.forEach((actuators, side) => actuators.forEach((a, i) => { data.ctrl[a] = data.qpos[meta.hand_q[side][i]]; }));
 }
 
-function applyServos(runtime, reset = false) {
-  const { servo, model, data, meta, position } = runtime;
-  if (!servo) return;
-  const alpha = meta.dt / (.025 + meta.dt);
+function applyServos({ model, data, meta, position }, velocity) {
   const feedforward = meta.servo_velocity_feedforward ?? 1;
-  meta.servo_a.forEach((a, i) => {
-    if (reset) servo.velocity[i] = 0;
-    else servo.velocity[i] += alpha * ((position[i] - servo.position[i]) / meta.dt - servo.velocity[i]);
-    servo.position[i] = position[i];
-    data.ctrl[a] = position[i] + (data.qfrc_bias[meta.driven_v[i]] - model.actuator_biasprm[a * 10 + 2] * servo.velocity[i] * feedforward) / model.actuator_gainprm[a * 10];
-  });
+  for (let i = 0; i < meta.servo_a.length; i++) {
+    const a = meta.servo_a[i], speed = velocity ? velocity[i] * feedforward : 0;
+    data.ctrl[a] = position[i] + (data.qfrc_bias[meta.driven_v[i]] - model.actuator_biasprm[a * 10 + 2] * speed) / model.actuator_gainprm[a * 10];
+  }
 }
 
 function step(runtime, horizon = runtime.meta.dt) {
   const { data, model, meta } = runtime, dt = meta.dt;
-  const positions = runtime.position, qpos=data.qpos;
-  const sonic = !!runtime.superSonicServos;
-  for (let i = 0; i < meta.controlled_q.length; i++) {
-    const q = qpos[meta.controlled_q[i]], error = meta.arm_speed[i] * dt;
-    positions[i] = sonic ? q : clamp(positions[i], q - error, q + error);
-  }
+  const { position: positions, target, hands, superSonicServos: sonic } = runtime;
   let velocity = runtime.velocity, scale = horizon;
-  runtime.target.forEach((value, i) => {
-    const delta = value - positions[i];
+  const coordinated = runtime !== active || requestedBackend !== 'KeyIK';
+  for (let i = 0; i < target.length; i++) {
     if (sonic) {
-      const { kp, kd } = runtime.superSonicActuators[i];
-      const limit = meta.arm_speed[i] * .5;
-      velocity[i] = clamp((kp * delta - data.qfrc_bias[meta.driven_v[i]]) / kd, -limit, limit);
+      positions[i] = data.qpos[meta.controlled_q[i]];
+      const { kp, kd } = runtime.superSonicActuators[i], limit = meta.collision_meta.speed[i] * .5;
+      velocity[i] = clamp((kp * (target[i] - positions[i]) - data.qfrc_bias[meta.driven_v[i]]) / kd, -limit, limit);
     } else {
-      velocity[i] = delta;
-      scale = Math.max(scale, Math.abs(delta) / meta.arm_speed[i]);
+      velocity[i] = target[i] - positions[i];
+      if (coordinated) scale = Math.max(scale, Math.abs(velocity[i]) / meta.collision_meta.speed[i]);
     }
-  });
-  if (!sonic) for (let i = 0; i < runtime.target.length; i++) velocity[i] /= scale;
-  let offset = runtime.target.length;
-  runtime.hands.forEach((hand, side) => {
-    hand.forEach((value, i) => { velocity[offset + i] = clamp((value - positions[offset + i]) / horizon, -meta.hand_speeds[side], meta.hand_speeds[side]); });
-    offset += hand.length;
-  });
+  }
+  if (!sonic) for (let i = 0; i < target.length; i++) velocity[i] /= scale;
+  let offset = target.length;
+  for (const hand of hands) {
+    for (let i = 0; i < hand.length; i++, offset++) velocity[offset] = (hand[i] - positions[offset]) / horizon;
+  }
   velocity = runtime.collision.constrain(data, velocity, positions, sonic);
   for (let i = 0; i < positions.length; i++) positions[i] += velocity[i] * dt;
   applyMotionTargets(runtime);
@@ -466,12 +441,11 @@ function step(runtime, horizon = runtime.meta.dt) {
       const torque = data.qfrc_bias[dof] + kd * (velocity[i] - data.qvel[dof]);
       data.qfrc_applied[dof] = clamp(torque, force[0], force[1]);
     });
-  } else applyServos(runtime);
+  } else applyServos(runtime, velocity);
   offset = meta.controlled_q.length;
-  meta.hand_a.forEach((actuators) => {
-    actuators.forEach((a, i) => { data.ctrl[a] = positions[offset + i]; });
-    offset += actuators.length;
-  });
+  for (const actuators of meta.hand_a) {
+    for (const a of actuators) data.ctrl[a] = positions[offset++];
+  }
   runtime.extension.beforeStep?.(runtime);
   mj.mj_step(model, data);
   if(runtime.extension.step){mj.mj_kinematics(model,data);runtime.extension.step(runtime);}
@@ -570,37 +544,37 @@ async function solveSuperSonic(runtime, targets, isCurrent) {
   return runtime.superSonicOrder.map(index => joints[index]);
 }
 
-const superSonicDue = runtime => runtime.data.time + 1e-9 >= runtime.lastLocusStep + (runtime.superSonic?.config.dt ?? .02);
+const superSonicDue = runtime => runtime.data.time + 1e-9 >= runtime.lastSolve + (runtime.superSonic?.config.dt ?? .02);
 
 function solveTargets() {
   if (ikTask || !running || !active || active.paused || (!active.dirty && requestedBackend !== 'SuperSonicLite')) return;
-  const current = active, id = token;
-  const revision = current.revision, targets = structuredClone(current.targets);
+  const current = active, id = token, revision = current.revision;
+  const tracking = requestedBackend === 'KeyIK', sonic = requestedBackend === 'SuperSonicLite';
+  if (sonic ? !superSonicDue(current) : tracking && current.data.time + 1e-9 < current.lastSolve + keyikInterval) return;
   const isCurrent = () => id === token && running && revision === current.revision;
-  const tracking = requestedBackend === 'Locus', sonic = requestedBackend === 'SuperSonicLite', yaw = current.bodyYaw;
-  if (sonic ? !superSonicDue(current) : tracking && current.data.time + 1e-9 < current.lastLocusStep + .01) return;
-  const policy = tracking ? { ...current.locusPolicy } : null;
-  if (tracking || sonic) current.lastLocusStep = current.data.time;
-  if (tracking) current.meta.controlled_q.forEach((j, i) => { current.joints[i] = current.data.qpos[j]; });
+  const { targets, target, bodyYaw } = current;
+  if (tracking || sonic) current.lastSolve = current.data.time;
   current.dirty = false;
   ikTask = Promise.resolve().then(async () => {
-    const result = sonic ? await solveSuperSonic(current, targets, isCurrent) : tracking ? await ik.solve(targets, current.joints, policy, yaw) : ik.solveDaqp(targets, current.target, !!current.extension.precisionIK, .15);
+    const result = sonic ? await solveSuperSonic(current, structuredClone(targets), isCurrent)
+      : tracking ? await ik.keyik.solve(targets, target, bodyYaw)
+      : ik.solveDaqp(targets, target, !!current.extension.precisionIK, .15);
     if (result && isCurrent()) {
       if (sonic) setSuperSonicActuation(current, true);
-      if (tracking) current.locusPolicy = policy;
-      const refine = (tracking || ik.needsRefinement) && result.some((q, i) => Math.abs(q - current.target[i]) > (tracking ? 1e-4 : 1e-5));
-      current.target.set(result); current.dirty ||= refine;
+      else current.dirty ||= (tracking || ik.needsRefinement) && result.some((q, i) => Math.abs(q - target[i]) > (tracking ? 1e-4 : 1e-5));
+      target.set(result);
     }
   }).catch((error) => { if (isCurrent()) failPhysics(error); }).finally(() => {
     ikTask = null;
     if (!isCurrent() && requestedBackend === 'SuperSonicLite') {
-      if (current === active && revision === current.revision) current.lastLocusStep = -Infinity;
+      if (current === active && revision === current.revision) current.lastSolve = -Infinity;
       solveTargets();
     }
   });
 }
 
 const clock = new PhysicsClock({
+  interval: () => requestedBackend === 'KeyIK' ? keyikInterval : .008,
   catchUp: () => active.extension.catchUp === true,
   canStep: () => requestedBackend !== 'SuperSonicLite' || (!ikTask && !superSonicDue(active)),
   timestep: () => active.meta.dt,
@@ -743,12 +717,11 @@ export async function handlePhysicsMessage({ data: message }) {
   }
   else if (message.type === 'reset') { reset(current, message.objectsOnly); clock.stop(); startClock(); }
   else if (message.type === 'reset-motion') { resetMotion(current); clock.stop(); startClock(); }
-  else if (message.type === 'backend' && ['Locus', 'DAQP', 'SuperSonicLite'].includes(message.value) && requestedBackend !== message.value) {
+  else if (message.type === 'backend' && ['KeyIK', 'DAQP', 'SuperSonicLite'].includes(message.value) && requestedBackend !== message.value) {
     requestedBackend = message.value;
     current.revision++;
-    current.locusPolicy = null;
     resetSuperSonic(current);
-    current.lastLocusStep = -Infinity;
+    current.lastSolve = -Infinity;
     current.dirty = true;
     solveTargets();
   }
@@ -769,8 +742,8 @@ export async function createApplicationBackend(name, id, { poseIK = true } = {})
   return {
     runtime, mj: self.mj, qp,
     createValidationState() {
-      const { model, meta, collision, position, velocity, target, servo } = runtime;
-      return { model, meta, collision, data: new mj.MjData(model), position: position.slice(), velocity: velocity.slice(), target: target.slice(), servo: structuredClone(servo), extension: {}, revision: 0 };
+      const { model, meta, collision, position, velocity, target } = runtime;
+      return { model, meta, collision, data: new mj.MjData(model), position: position.slice(), velocity: velocity.slice(), target: target.slice(), extension: {}, revision: 0 };
     },
     restoreMotionTargets() { applyMotionTargets(runtime); },
     resumeDynamics() {

@@ -331,8 +331,7 @@ class PopcornScene(BasicOperationScene):
         self.model.vis.quality.shadowsize = 2048
         self.data = mujoco.MjData(self.model)
         mujoco.mju_threadpool(self.data, 2)
-        for hand in self.hands:
-            hand.speed = 2
+        self.joint_speed[len(self.controlled_q) :] = 2
         super().reset()
         self.popcorn = np.array(
             [

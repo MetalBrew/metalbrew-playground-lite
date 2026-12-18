@@ -1172,7 +1172,7 @@
       "scenario": "桌面上放着杯子和瓶子，使用 Semi LV1 腰部、双臂与 WUJI Hand2 灵巧手完成抓取、换位与双手协作。可以对比不同接近方向、手指包覆与释放时机。",
       "implementation": [
         "浏览器内运行 MuJoCo 接触仿真和 Three.js 三维展示。",
-        "Locus 或 DAQP 逆运动学把末端目标转换为关节位置，支持双手分别控制。"
+        "KeyIK 或 DAQP 逆运动学把末端目标转换为关节位置，支持双手分别控制。"
       ],
       "assets": [
         "Semi LV1 机器人、WUJI Hand2 灵巧手、桌子、杯子和瓶子。"

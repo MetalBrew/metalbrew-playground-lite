@@ -4,22 +4,37 @@ from importlib.util import find_spec
 import numpy as np
 from _metalbrew import bridge
 from metalbrew_sdk._messages import messages
-from pyodide.ffi import jsnull
+from pyodide.ffi import JsException, can_run_sync, jsnull, run_sync
 
 
-async def ensure_package(module):
-    """Load optional camera dependencies in lessons that did not preload them."""
+async def _result(operation):
+    try:
+        return await operation, None
+    except JsException as error:
+        return None, error
+
+
+def require_sync():
+    if not can_run_sync():
+        raise RuntimeError(messages["sync"])
+
+
+def wait(method, *args):
+    require_sync()
+    value, error = run_sync(_result(method(*args)))
+    if error is not None:
+        raise error
+    return value
+
+
+def ensure_package(module):
     if find_spec(module) is None:
         from _metalbrew_notebook import loadImports
 
-        await loadImports(f"import {module}")
+        wait(loadImports, f"import {module}")
 
 
 class BrowserBackend:
-    @staticmethod
-    def environment_name():
-        return str(bridge.environment)
-
     def __init__(self, model=None):
         if (
             model is not None
@@ -28,7 +43,7 @@ class BrowserBackend:
         ):
             raise ValueError(messages["model"])
         self._session = None
-        self.environment = self.environment_name()
+        self.environment = str(bridge.environment)
         self.generation = bridge.generation
         self.metadata = bridge.meta.to_py()
         self.capabilities = frozenset(bridge.capabilities.to_py())
@@ -46,7 +61,7 @@ class BrowserBackend:
     def running(self):
         return bool(self.transport.running)
 
-    async def start(
+    def start(
         self,
         dt,
         position_control,
@@ -56,7 +71,8 @@ class BrowserBackend:
         body=True,
         joints=None,
     ):
-        self._session = await self.transport.start(
+        self._session = wait(
+            self.transport.start,
             dt,
             position_control,
             end_effector,
@@ -67,9 +83,10 @@ class BrowserBackend:
 
     def stop(self, *, release=True):
         if self._session is not None:
-            self.transport.stop(self._session, release)
+            session = self._session
             if release:
                 self._session = None
+            self.transport.stop(session, release)
 
     def read(self):
         value = self.transport.read().to_py()
@@ -82,8 +99,8 @@ class BrowserBackend:
             for key, item in value.items()
         }
 
-    async def cycle(self):
-        await self.transport.cycle()
+    def cycle(self):
+        wait(self.transport.cycle)
 
     def control_mit(self, *command):
         self.transport.control(*(np.asarray(row).tolist() for row in command))
@@ -138,12 +155,15 @@ class BrowserBackend:
     def jacobian(self, site, q):
         return np.array(self.transport.jacobian(site, np.asarray(q).tolist()).to_py())
 
-    async def capture(self, name, *, depth=True):
-        return (await self.transport.camera(name, depth)).to_py()
+    def capture(self, name, *, depth=True):
+        return wait(self.transport.camera, name, depth).to_py()
 
-    async def camera_frame(self, name):
-        frame = await self.transport.cameraFrame(name)
+    def camera_frame(self, name, after, timeout):
+        frame = wait(self.transport.cameraFrame, name, after, timeout)
+        if frame is None or frame is jsnull:
+            return None
         return int(frame.sequence), bytes(frame.jpeg.to_py())
 
-    async def camera_jpeg(self, names):
-        return bytes((await self.transport.cameraJpeg(list(names))).to_py())
+    def camera_jpeg(self, names, timeout):
+        jpeg = wait(self.transport.cameraJpeg, list(names), timeout)
+        return None if jpeg is None or jpeg is jsnull else bytes(jpeg.to_py())

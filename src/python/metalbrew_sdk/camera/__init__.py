@@ -9,7 +9,7 @@ class Camera:
     def __init__(self, robot, name):
         self._robot, self._name = robot, name
 
-    async def capture(self, *, depth=True):
+    def capture(self, *, depth=True):
         backend = self._robot._connect()
         if backend.environment == "real":
             key = "observation.images." + (
@@ -17,9 +17,12 @@ class Camera:
                 if self._name.startswith("head")
                 else self._name.removesuffix("_camera")
             )
-            await ensure_package("PIL")
-            async with Cameras(key) as cameras:
-                _, jpeg = await cameras.next_frame(key)
+            ensure_package("PIL")
+            with Cameras(key) as cameras:
+                frame = cameras.next_frame(key, timeout=2)
+                if frame is None:
+                    raise TimeoutError(key)
+                _, jpeg = frame
             rgb = decode_jpeg(jpeg)[:, :, ::-1]
             if key == "observation.images.global":
                 rgb = rgb[:, : rgb.shape[1] // 2]  # Left eye of the stereo pair.
@@ -31,7 +34,7 @@ class Camera:
         if name is None:
             raise ValueError(f"Unavailable camera: {self._name}")
         origin, R = backend.base()
-        value = await backend.capture(name, depth=depth)
+        value = backend.capture(name, depth=depth)
         size = value["height"], value["width"]
         return CameraFrame(
             np.asarray(value["rgb"], np.uint8).reshape(*size, 3),
@@ -42,9 +45,9 @@ class Camera:
             value["time"],
         )
 
-    async def tags(self, *, size=0.024, family="36h11", samples=1, frame=None):
+    def tags(self, *, size=0.024, family="36h11", samples=1, frame=None):
         self._robot._simulation()
-        await ensure_package("cv2")
+        ensure_package("cv2")
         from ._tags import detect
 
         if (
@@ -55,7 +58,7 @@ class Camera:
             raise ValueError("Supply one frame or a positive sample count")
         detections = {}
         for _ in range(samples):
-            image = frame if frame is not None else await self.capture()
+            image = frame if frame is not None else self.capture()
             for key, pose in detect(image, size, family).items():
                 detections.setdefault(key, []).append(pose)
         result = {}

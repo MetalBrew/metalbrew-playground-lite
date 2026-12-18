@@ -52,8 +52,8 @@ export function createXR(actions) {
   const devices = new Map(history().map((device) => [device.serial, { ...device, adb: null }]));
   let selected = localStorage.getItem(selectionKey) || devices.keys().next().value || '';
   let busy = false, refreshPending = false, disposed = false;
-  let channel, connecting, inputGrippers, generation = 0, lastPacket = 0, calibration, rawSession, rawEpoch, sequence = 0;
-  let meta, targets, statusTimer, wristOffsets;
+  let channel, connecting, inputGrippers, generation = 0, lastPacket = 0, rawSession, rawEpoch, sequence = 0;
+  let meta, statusTimer, wristOffsets;
   let scale = 1, mapping = readMappingMode(), paused = false, preview, previewContainer, previewGeneration = 0, relativeFrame;
   const previewDownloads = new Downloads(() => {});
   const actual = [new Matrix4(), new Matrix4()], actualValid = [false, false];
@@ -64,7 +64,7 @@ export function createXR(actions) {
   const handNodes = [0, 1].map(() => Array.from({ length: 26 }, makeJoint));
   const handTargets = [Array(20).fill(0), Array(20).fill(0)], gripTargets = [[0], [0]];
   const inputTargets = [0, 1].map(() => [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]);
-  const inverseHead = new Matrix4(), relative = new Matrix4(), target = new Matrix4(), anchor = new Vector3();
+  const inverseHead = new Matrix4(), target = new Matrix4(), anchor = new Vector3();
   const position = new Vector3(), rotation = new Quaternion(), targetPosition = new Vector3(), targetRotation = new Quaternion(), unit = new Vector3(1, 1, 1);
   const inverseWrist = new Quaternion(), handRotation = new Quaternion(), previousBone = new Quaternion(), nextBone = new Quaternion();
   function matrixOf(node, matrix) {
@@ -74,7 +74,7 @@ export function createXR(actions) {
   const notify = (text) => helpers?.toast(text);
   const effectiveScale = () => mapping === 'relative' ? 1 : scale;
   function resetMapping() {
-    calibration = null; relativeFrame = null;
+    relativeFrame = null;
     if (preview) for (let side = 0; side < 2; side++) preview.input(side, inputPose, false, false);
   }
   function disposePreview() {
@@ -307,20 +307,15 @@ export function createXR(actions) {
     }
     if (mapping === 'relative') updatePreview(flags, enabled, rawControllers);
     if (!enabled) {
-      calibration = null;
       actions.status({ tracking: flags & ENABLED ? 'paused' : 'disabled', detail: msg.xr.enable });
       return;
     }
     const appRelative = mapping === 'relative';
     if (!appRelative && (!tracked(nodes[0]) || (isHands && !gesture))) {
-      calibration = null;
       actions.status({ tracking: 'waiting', detail: isHands ? msg.xr.absolute : msg.xr.waitingHead });
       return;
     }
-    if (!appRelative) {
-      calibration ??= [null, null];
-      matrixOf(nodes[0], inverseHead).invert();
-    }
+    if (!appRelative) matrixOf(nodes[0], inverseHead).invert();
     const [w, x, y, z] = nodes[0].quaternionWXYZ;
     const forwardX = 1 - 2 * (y * y + z * z), forwardY = 2 * (w * z + x * y);
     const yaw = appRelative && (nodes[0].flags & 2) && Math.hypot(forwardX, forwardY) > 1e-6 ? Math.atan2(forwardY, forwardX) : null;
@@ -330,7 +325,6 @@ export function createXR(actions) {
       const wrist = appRelative ? control : isHands ? joint(view, offset + 26, handNodes[side][1]) : controllers[side];
       if (appRelative ? (wrist.flags & ACTIVE_POSE) !== ACTIVE_POSE : !tracked(wrist)) {
         if (appRelative && meta.grippers && (control.flags & ACTIVE)) updateHand(view, side, control, flags);
-        if (calibration && (!appRelative || gesture)) calibration[side] = null;
         continue;
       }
       count++;
@@ -348,22 +342,9 @@ export function createXR(actions) {
         targetRotation.setFromRotationMatrix(home).premultiply(rotation);
         target.compose(targetPosition, targetRotation, unit);
       } else {
-        matrixOf(wrist, relative).premultiply(inverseHead);
-        position.setFromMatrixPosition(relative).multiplyScalar(effectiveScale()).add(anchor);
-        relative.setPosition(position).multiply(wristOffsets[isHands ? 'hands' : 'controllers'][side]);
-        position.setFromMatrixPosition(relative);
-        target.copy(relative);
-      }
-      calibration ??= [null, null];
-      if (!calibration[side]) {
-        inputPose.set(...targets[side].flat());
-        calibration[side] = { time: lastPacket, position: new Vector3().setFromMatrixPosition(inputPose), rotation: new Quaternion().setFromRotationMatrix(inputPose) };
-      }
-      const reference = calibration[side], t = Math.min(1, (lastPacket - reference.time) / (appRelative ? 600 : 5000));
-      if (t < 1) {
-        position.setFromMatrixPosition(target);
-        rotation.setFromRotationMatrix(target);
-        target.compose(targetPosition.copy(reference.position).lerp(position, t), targetRotation.copy(reference.rotation).slerp(rotation, t), unit);
+        matrixOf(wrist, target).premultiply(inverseHead);
+        position.setFromMatrixPosition(target).multiplyScalar(scale).add(anchor);
+        target.setPosition(position).multiply(wristOffsets[isHands ? 'hands' : 'controllers'][side]);
       }
       actions.target(side, writeTarget(target, inputTargets[side]), yaw);
       updateHand(view, side, control, flags);
@@ -453,7 +434,7 @@ export function createXR(actions) {
       if (!['relative', 'absolute'].includes(value) || value === mapping) return mapping;
       mapping = value; saveMappingMode(mapping); resetMapping(); disposePreview();
       actions.scale(effectiveScale(), !!channel);
-      actions.status({ tracking: 'waiting', detail: mapping === 'relative' ? msg.xr.drag : msg.xr.blend });
+      actions.status({ tracking: 'waiting', detail: mapping === 'relative' ? msg.xr.drag : msg.xr.waitingHead });
       return mapping;
     },
     async mountPreview(container) {
@@ -478,13 +459,9 @@ export function createXR(actions) {
       actions.scale(effectiveScale(), !!channel);
       return scale;
     },
-    reference() {
-      calibration = null;
-      actions.status({ tracking: 'waiting', detail: msg.xr.recenter });
-    },
     hold: resetMapping,
-    setScene(value, currentTargets) {
-      meta = value; targets = currentTargets; resetMapping(); actualValid.fill(false); paused = false;
+    setScene(value) {
+      meta = value; resetMapping(); actualValid.fill(false); paused = false;
       if (meta) {
         sceneHome.forEach((pose, side) => pose.set(...meta.targets[side].flat()));
         anchor.fromArray(meta.head_position); anchor.z -= 0.35;
@@ -504,7 +481,6 @@ export function createXR(actions) {
         }
       }
     },
-    updateTargets(value) { targets = value; },
     updateFrame(frame) {
       if (!meta) return;
       for (let side = 0; side < 2; side++) {

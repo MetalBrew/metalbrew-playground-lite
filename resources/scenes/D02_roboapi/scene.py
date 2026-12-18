@@ -36,17 +36,11 @@ def tune_servos(scene):
         name = actuator.name.removeprefix("left_").removeprefix("right_")
         kp, kd, limit, speed = ARM_SERVOS[name]
         set_servo(actuator, kp, kd, limit)
-        scene.arm_speed[i] = speed
-    for hand, actuators in zip(scene.hands, scene.hand_a):
-        hand.speed = 7.0
+        scene.joint_speed[i] = speed
+    scene.joint_speed[len(scene.controlled_q) :] = 7.0
+    for actuators in scene.hand_a:
         for index in actuators:
             set_servo(scene.model.actuator(index), 6, 0.35, 1.5)
-    scene.joint_speed[:] = np.concatenate(
-        (
-            scene.arm_speed,
-            *(np.full(len(hand.command), hand.speed) for hand in scene.hands),
-        )
-    )
 
 
 def roboapi_scene():

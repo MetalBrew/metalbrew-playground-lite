@@ -17,7 +17,7 @@ from trimesh.visual import TextureVisuals
 from trimesh.visual.material import PBRMaterial
 
 from core.process import ROBOT_ROOT
-from core.robots import semi_lv1, semi_lv1_lift
+from core.robots import semi_lv1
 from playground_lite.resources.scenes.A01_basic.scene import (
     BasicOperationScene,
 )
@@ -715,14 +715,12 @@ def export_runtime(scene, asset):
         ],
         "driven_q": scene.driven_q,
         "driven_v": scene.driven_v,
-        "arm_speed": scene.arm_speed,
         "motion_eq": scene.motion_eq,
         "servo_a": scene.servo_a,
         "hand_a": scene.hand_a,
         "hand_q": scene.hand_q,
         "hand_limits": [hand.limits for hand in scene.hands],
         "hand_commands": [hand.command.copy() for hand in scene.hands],
-        "hand_speeds": [hand.speed if scene.grippers else 2 for hand in scene.hands],
         "ik_body_pos": scene.ik.model.body_pos,
         "targets": scene.ik_targets,
         "wrists": scene.wrists,
@@ -910,96 +908,43 @@ def export_runtime(scene, asset):
     return result
 
 
-def locus_metadata(model, network, workspace, wrists, *, base, weights):
-    yaw_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "waist_yaw_joint")
-    yaw_joint = model.joint(yaw_id) if yaw_id >= 0 else None
-    return {
-        "home": model.qpos0,
-        "wrists": wrists,
-        "base": base,
-        "yaw_joint": None if yaw_joint is None else yaw_joint.id,
-        "yaw_q": None if yaw_joint is None else int(yaw_joint.qposadr[0]),
-        "shoulders": [joint for joint, _ in workspace.limits],
-        "reach": [radius for _, radius in workspace.limits],
-        "network_names": network.joint_names,
-        "network_joints": [
-            int(model.joint(name).qposadr[0]) for name in network.joint_names
-        ],
-        "model_signature": network.model_signature,
-        "network_home": network.home,
-        "weights_inputs": [node.name for node in network.session.get_inputs()],
-        "weights": f"physics/{weights.name}",
-        "weights_sha256": sha256(weights.read_bytes()).hexdigest(),
-        "mujoco": mujoco.__version__,
-    }
-
-
-def export_locus():
-    from wbc.locus.tracking import LOCUS_ROBOTS, LocusTracking
-
-    weight_assets = {}
-    for name, robot in (
-        ("semi_lv1", semi_lv1),
-        ("semi_lv1_lift", semi_lv1_lift),
-    ):
-        mujoco.MjSpec.compile = capture_spec
-        try:
-            solver = LocusTracking(robot)
-        finally:
-            mujoco.MjSpec.compile = COMPILE
-        source = LOCUS_ROBOTS[robot.NAME].WEIGHTS
-        asset = f"locus-{name}"
-        if source not in weight_assets:
-            weight_assets[source] = PHYSICS / f"{asset}.onnx"
-            copyfile(source, weight_assets[source])
-        compact(solver.model, PHYSICS / f"{asset}.mjb")
-        lift = (
-            solver.model.joint(robot.LIFT_JOINT)
-            if solver.lift_qadr is not None
-            else None
-        )
-        save(
-            asset,
-            {
-                **locus_metadata(
-                    solver.model,
-                    solver.network,
-                    solver.workspace,
-                    [body for _, body in solver._wrists],
-                    base=solver._upper_base if lift is not None else None,
-                    weights=weight_assets[source],
-                ),
-                "initial": solver.data.qpos,
-                "lift_q": solver.lift_qadr,
-                "lift_range": None if lift is None else lift.range,
-                "xml": model_source(robot.SCENE_XML),
-            },
-            target=PHYSICS,
-        )
-
-    mujoco.MjSpec.compile = capture_spec
-    try:
-        scene = BasicOperationScene(grippers=True)
-    finally:
-        mujoco.MjSpec.compile = COMPILE
+def export_keyik():
+    scene = BasicOperationScene(grippers=True)
     try:
         ik = scene.ik
-        compact(ik.model, PHYSICS / "locus.mjb")
+        network = ik.network
+        weights = PHYSICS / network.path.name
+        copyfile(network.path, weights)
+        mujoco.mj_saveModel(ik.model, str(PHYSICS / "keyik.mjb"))
+        scales = iter(ik.gmr.weights[::3])
+        frames = [
+            (body, next(scales) if jacp is not None else 0, next(scales))
+            for _, _, _, jacp, _, body in ik.gmr.rotations
+        ]
         save(
-            "locus",
+            "keyik",
             {
-                **locus_metadata(
-                    ik.model,
-                    ik.network,
-                    ik.workspace,
-                    ik.wrists,
-                    base=ik.base,
-                    weights=weight_assets[LOCUS_ROBOTS[semi_lv1.NAME].WEIGHTS],
-                ),
+                "frames": frames,
+                "roll": ik.gmr.shoulders,
+                "shoulders": [joint for joint, _ in ik.workspace.limits],
+                "reach": [radius for _, radius in ik.workspace.limits],
+                "weights": f"physics/{weights.name}",
+                "weights_sha256": sha256(weights.read_bytes()).hexdigest(),
+                "mujoco": mujoco.__version__,
                 "xml": model_source(semi_lv1.SCENE_XML),
                 **{
                     key: getattr(ik, key)
-                    for key in ("lower", "upper", "joints", "dofs", "task_weights")
+                    for key in (
+                        "base",
+                        "yaw_joint",
+                        "yaw_q",
+                        "wrists",
+                        "lower",
+                        "upper",
+                        "joints",
+                        "dofs",
+                        "task_weights",
+                    )
                 },
             },
             target=PHYSICS,
@@ -1052,7 +997,7 @@ def main():
     if args.publish and args.scene is None:
         parser.error("--publish 需要指定场景")
     if args.weights:
-        export_locus()
+        export_keyik()
     if args.scene is None:
         if args.weights:
             return
