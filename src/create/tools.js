@@ -15,6 +15,7 @@ import { scene } from './scene.js';
 import { observe, viewImage } from './observation.js';
 import { experiment, replay } from './experiments.js';
 import { skills } from './skills.js';
+import { loadSpeechKey } from '../authoring/api-config.js';
 import symbols from './reference/symbols.json';
 
 const path = z.string().min(1), source = z.string(), index = z.number().int().nonnegative();
@@ -53,6 +54,16 @@ function configure(input) {
     if (entry.getAttribute('aria-expanded') !== 'true') entry.click();
   } else if (input.panel) openSettings(input.panel);
   return settings();
+}
+
+export function skillText(id, ctx) {
+  const text = skills.find(skill => skill.id === id)?.text;
+  if (id !== 'motion' || !ctx.motion) return text;
+  const robot = ctx.motion.robot();
+  const joints = robot?.joint_names.map((name, i) => [name, robot.lower[i], robot.home[i], robot.upper[i]]);
+  const speech = loadSpeechKey() ? 'minimax' : 'speech';
+  return [text, joints ? '当前关节表，依次为完整名称、下限、home、上限（rad）\n' + JSON.stringify(joints) : '机器人加载完成后读取 robot.json 核对关节范围。',
+    reference.get('/examples/D01_motion_generation/studio/' + speech + '-guide.md')].join('\n');
 }
 
 export async function createTools(action, signal) {
@@ -116,7 +127,7 @@ export async function createTools(action, signal) {
       camera: index.max(2).optional(), visible: z.boolean().optional(), panel: z.enum(['general','models','connection']).optional(),
     }, configure),
     action('skill', 'Load a built-in skill by ID or list available skills.', { id: path.optional() }, ({ id }) =>
-      id ? skills.find(s => s.id === id)?.text ?? 'Unknown skill' : skills.map(s => [s.id, s.en])),
+      id ? skillText(id, ctx) ?? 'Unknown skill' : skills.map(s => [s.id, s.en])),
     action('list_files', 'List files recursively, default chat directory. Pass / for all mounts.', { path: path.optional(), offset: index.optional() }, async ({ path, offset = 0 }) => {
       const prefix = path === '/' ? '/' : (path ? absolute(path.replace(/\/$/, '')) : cwd()) + '/';
       const rows = [...await tree()].filter(([key]) => key.startsWith(prefix)).sort(([a],[b]) => a.localeCompare(b));
@@ -215,7 +226,7 @@ export async function createTools(action, signal) {
       return [...changes.keys()];
     }),
     action('view_image', 'Inspect an image from disk, including a saved frame.', { path }, async input => viewImage(await read(input.path))),
-    action('observe', 'Capture a private virtual camera, Z up, metres. Or choose a named SIM camera. Optional depth view, RGB centroid, pixel to world, label and PNG path.', {
+    action('observe', 'Capture a private virtual camera, Z up, metres. Or choose a named SIM camera. Optional depth view, RGB centroid, pixel to world and PNG path. Leave label unset for clean images. Only label an explicit pixel or matched RGB centroid when asked to mark it.', {
       ...access, ...camera, camera: path.optional(), pixel: z.array(index).length(2).optional(), depth: z.boolean().optional(),
       rgb: z.array(index.max(255)).length(3).optional(), tolerance: z.number().positive().optional(), label: path.optional(), save: path.optional(),
     }, input => observe(active(input), input, signal)),

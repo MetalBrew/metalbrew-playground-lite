@@ -2,7 +2,7 @@ import { languageModel } from '../authoring/language-model.js';
 import { ToolLoopAgent, tool, generateText, isStepCount, experimental_createSteering } from 'ai';
 import { z } from 'zod';
 import { historyLimit } from './session.js';
-import { createTools } from './tools.js';
+import { createTools, skillText } from './tools.js';
 import { runtime } from './host.js';
 import { skills, selectSkills } from './skills.js';
 
@@ -90,14 +90,19 @@ export async function runAgent(ctx, config, signal, report, text) {
   }
   const tools = await createTools(action, signal);
   signal.throwIfAborted();
-  const loaded = selectSkills(item.prompt, ctx.selected, item.directory);
-  const system = [instructions, 'Conversation directory: /workspace/' + item.directory,
-    'Available skills: ' + skills.map(skill => skill.id).join(', ')].join('\n');
-  const context = JSON.stringify({ ...runtime().status(), editor: runtime().editor.context() });
-  item.context = '\nRuntime snapshot: ' + context + '\n' + loaded.map(s => s.text).join('\n');
+  const live = runtime();
+  const prefix = [instructions, 'Conversation directory: /workspace/' + item.directory,
+    'Available skills: ' + skills.map(skill => skill.id).join(', ')];
+  const context = JSON.stringify({ ...live.status(), editor: live.editor.context() });
+  item.context = '\nRuntime snapshot: ' + context + '\n';
+  for (const skill of selectSkills(item.prompt, ctx.selected, item.directory)) {
+    // Keep the full D01 guides in the shared prefix, outside the bounded turn history.
+    if (skill.id === 'motion') prefix.push(skillText(skill.id, live));
+    else item.context += skill.text + '\n';
+  }
   const messages = history(ctx.chat, ctx.images);
   const agent = new ToolLoopAgent({
-    ...await languageModel(config), instructions: system, tools, stopWhen: isStepCount(64),
+    ...await languageModel(config), instructions: prefix.join('\n'), tools, stopWhen: isStepCount(64),
     prepareStep({ messages }) {
       const next = compact([...messages]);
       if (images.length) next.push({ role: 'user', content: [{ type: 'text', text: 'Tool observations' }, ...images.splice(0)] });

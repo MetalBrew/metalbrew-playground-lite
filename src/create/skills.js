@@ -1,7 +1,12 @@
+import motionDesign from '../scenes/D01_motion_generation/motion-design.md?raw';
+import robotGuide from '../scenes/D01_motion_generation/robot.md?raw';
+
 const sources = import.meta.glob('./skills/*/SKILL.md', { eager: true, query: '?raw', import: 'default' });
 export const skills = Object.entries(sources).map(([path, text]) => {
   const [zh, en] = text.split('\n')[0].slice(2).split(' / ');
-  return { id: path.split('/')[2], zh, en, text };
+  const id = path.split('/')[2];
+  if (id === 'motion') text = [text, motionDesign, robotGuide].join('\n');
+  return { id, zh, en, text };
 });
 const triggers = {
   sdk: /sdk|api|接口|文档|函数|参数|单位/i,
@@ -14,5 +19,8 @@ const triggers = {
   real: /真机|设备|联调|real|device|connect/i,
 };
 export function selectSkills(prompt, selected, directory) {
-  return skills.filter(s => selected.includes(s.id) || (s.id === 'motion' ? directory === 'D01_motion_generation' : triggers[s.id]?.test(prompt)));
+  // D01 has its own player and Python runtime. Words like 节拍 and 手臂
+  // should not inject camera or Notebook controller instructions into a performance.
+  const studio = directory === 'D01_motion_generation';
+  return skills.filter(s => selected.includes(s.id) || (studio ? s.id === 'motion' : triggers[s.id]?.test(prompt)));
 }

@@ -236,6 +236,26 @@ test('A tool turn records Python writes and preserves concurrent human edits', a
   assert.equal(unloading(), false);
 });
 
+test('D01 loads the full performance skill without unrelated Notebook instructions', async t => {
+  const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
+  t.after(() => server.close());
+  const { selectSkills } = await server.ssrLoadModule('/src/create/skills.js');
+  const studio = 'D01_motion_generation';
+  const prompt = '让手臂跟着节拍完成动作编排';
+  const loaded = selectSkills(prompt, [], studio);
+  assert.deepEqual(loaded.map(s => s.id), ['motion']);
+  const [motion] = loaded;
+  for (const file of ['motion-design.md', 'robot.md']) {
+    assert.ok(motion.text.includes(readFileSync('src/scenes/' + studio + '/' + file, 'utf8')), file);
+  }
+  assert.match(motion.text, /check_sync\(motion, robot, contacts\)/);
+  assert.ok(selectSkills(prompt, ['vision'], studio).some(s => s.id === 'vision'));
+  const ordinary = selectSkills(prompt, [], 'B01_feedback');
+  assert.ok(ordinary.some(s => s.id === 'control'));
+  assert.ok(!ordinary.includes(motion));
+  assert.ok(selectSkills('', ['motion'], 'B01_feedback').includes(motion));
+});
+
 test('Every bundled notebook has its private files and statically imported helpers', async t => {
   const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
   t.after(() => server.close());

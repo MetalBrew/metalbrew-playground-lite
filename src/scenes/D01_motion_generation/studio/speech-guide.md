@@ -4,7 +4,7 @@
 
 ## 配音导演
 
-通过 `synthesize_speech` 合成台词。每句填 `text` 和 `start`（从动作零点开始的秒数），按开始时间排序。每句可独立设置：
+将 lines 数组或包含它的 JSON 对象写入项目，调用 `synthesize_speech(path)` 合成台词，默认将实际时序写入 work/speech.json。每句填 `text` 和 `start`（从动作零点开始的秒数），按开始时间排序。每句可独立设置：
 
 - `voice`：`EN_F1` Wren，温暖偏低的女声；`EN_F2` Ada，灵动、明亮的女声；`EN_M1` Emmett，沉稳、低沉的男声。
 - `style`：预设 `neutral`、`happy`、`sad`、`angry`、`loud`、`soft`、`slow`、`fast`、`tender`、`excited`、`tired`、`whisper`。也可以混合人物情绪与说法，例如 `{"tender":0.65,"tired":0.2}`，权重合计不超过 1。风格包含音高、能量和时长的联合变化；`whisper` 还会切换到气声激励。

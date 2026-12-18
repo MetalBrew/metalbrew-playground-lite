@@ -45,7 +45,7 @@ export function motionTools({ action, active, access, signal, read, text, editab
       const clip = await motion.load(id);
       return { card: summary(clip) };
     }),
-    tool('deliver_motion', 'Compile a workspace JSON, validate in MuJoCo, publish to the library and display its card. Choose version and optional target id. Empty audio ID removes a track. Never plays it.', {
+    tool('deliver_motion', 'Compile a workspace JSON, validate in MuJoCo, publish to the library and display its card. For instrumental performances, check_sync against the final draft and measure_pose before delivery. Choose version and optional target id. Empty audio ID removes a track. Never plays it.', {
       path, name: path.max(60), id: path.optional(), version: z.number().int().positive(),
       scripts: z.array(path).optional(), music_id: z.string().optional(), speech_id: z.string().optional(),
     }, async (input, progress) => {
@@ -74,7 +74,7 @@ export function motionTools({ action, active, access, signal, read, text, editab
       });
       return { times, poses: await motion.call('measure_pose', samples) };
     }),
-    tool('compose_music', 'Render Walzer from a workspace .music.js file. Returns music_id and writes the timing JSON.', {
+    tool('compose_music', 'Read the Walzer guide and a relevant example first. Render a saved .music.js file. Inspect counts, levels and timing. Use the full saved events for note-by-note sync.', {
       path, intensity: number.min(0).max(1).optional(), output: path.optional(),
     }, async ({ path, intensity, output = 'work/music.json' }) => {
       const ref = await editable(output);
@@ -82,7 +82,10 @@ export function motionTools({ action, active, access, signal, read, text, editab
       const music_id = crypto.randomUUID();
       music.set(music_id, result);
       const { events, ...timing } = result.timeline;
-      return { music_id, path: write(ref, JSON.stringify(result.timeline)), ...timing, notes: events.length, onsets: events.slice(0, 48) };
+      const counts = timing.tracks.map(() => 0);
+      for (const event of events) counts[event[2]]++;
+      return { music_id, path: write(ref, JSON.stringify(result.timeline)), ...timing, ...result.levels,
+        rendered_seconds: result.samples.length / (2 * result.sampleRate), notes: events.length, counts, onsets: events.slice(0, 96) };
     }),
     tool('synthesize_speech', 'Synthesize lines from a workspace JSON array or {lines}. Read the speech guide returned by list_motions. Returns speech_id and timing JSON.', {
       path, output: path.optional(),

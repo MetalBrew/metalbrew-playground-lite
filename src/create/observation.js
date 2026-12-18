@@ -47,11 +47,11 @@ export async function observe(ctx, input, signal) {
   const focal = height / (2 * Math.tan(pose.fov * Math.PI / 360));
   const world = z ? pose.position.map((p, i) => p + z * (
     pose.rotation[3 * i] * (u + .5 - width / 2) / focal + pose.rotation[3 * i + 1] * (height / 2 - v - .5) / focal - pose.rotation[3 * i + 2])) : null;
-  if (input.label || count) {
+  if (input.label && (input.pixel || count)) {
     view.strokeStyle = '#00ffd5'; view.lineWidth = 2;
     view.beginPath(); view.arc(u, v, 7, 0, Math.PI * 2); view.stroke();
     view.fillStyle = 'white'; view.shadowBlur = 4; view.shadowColor = 'black'; view.font = 'bold 13px sans-serif';
-    view.fillText(input.label ?? 'RGB', u + 10, v);
+    view.fillText(input.label, u + 10, v);
   }
   if (input.save) {
     const blob = await new Promise(resolve => view.canvas.toBlob(resolve));

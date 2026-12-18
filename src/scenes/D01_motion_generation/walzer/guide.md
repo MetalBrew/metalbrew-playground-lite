@@ -4,15 +4,15 @@
 
 原创时先决定作品独有的节奏重心、旋律轮廓、和声色彩和段落转折。按情境选择速度、拍感、小节数和音色，不套用范例的音符或参数。特别避免反复用中速 Dm9 电钢琴铺底、A–C–D 拨弦起句和同一套鼓点。短曲也要有发展和收束。
 
-使用 compose_music 提交 source 长字符串（完整 .music.js）。先查 /skills/walzer.md。按风格选读 /walzer/melange-astra.music.js（钢琴与舞曲）、/walzer/dahoam-fable.music.js（木质旋律与拨弦）、/walzer/kanal-neon.music.js（合成器、琶音和动态分层）。借鉴编配，写原创动机。让动作时长覆盖完整乐句与余音，四拍一小节，秒数为 bars * 240 / bpm。乐曲默认循环。单次演奏可设 loop: false, tail: .3，尾音占用动作时间。
+将完整 .music.js 写入项目，再调用 compose_music(path)。按风格从 /examples/D01_motion_generation/walzer/ 选读 melange-astra.music.js（钢琴与舞曲）、dahoam-fable.music.js（木质旋律与拨弦）、kanal-neon.music.js（合成器、琶音和动态分层）。借鉴编配，写原创动机。让动作时长覆盖完整乐句与余音，四拍一小节，秒数为 bars * 240 / bpm。乐曲默认循环。单次演奏可设 loop: false, tail: .3，尾音占用动作时间。
 
 使用 walzerjs 的命名导入，const、简单表达式、无副作用的箭头函数和 export default song(options, tracks)。不要用浏览器 API、其他包、可变状态、循环语句、远程 samples 或文件访问。每轨一个简短有意义的名字。用 stack 叠加同一声部，保留鼓、低音、旋律等独立轨道。seed 保持固定。intensity 默认 1。
 
-先设计乐句和重拍，再让动作回应。给主奏留频段，低音和底鼓居中，和声轻微左右展开，辅奏做问答，结尾解决和弦并留呼吸。按乐器选择 velocity、accent、humanize、数毫秒的 nudge、swing、gate、包络、滤波与空间，控制总线，避免机械地复制每小节。共用房间参数或分 bus。总线示例 master: { gain: 1, ceiling: -1.2, compressor: { threshold: -15, ratio: 2, attack: .018, release: .14 } }。有台词时少用高密度主旋律。查看返回的各轨音符数、峰值、RMS、时长和警告，静音、失真、音量失衡或音色缺失时修改重试，交付携带最新 music_id。
+先设计乐句和重拍，再让动作回应。给主奏留频段，低音和底鼓居中，和声轻微左右展开，辅奏做问答，结尾解决和弦并留呼吸。按乐器选择 velocity、accent、humanize、数毫秒的 nudge、swing、gate、包络、滤波与空间，控制总线，避免机械地复制每小节。共用房间参数或分 bus。总线示例 master: { gain: 1, ceiling: -1.2, compressor: { threshold: -15, ratio: 2, attack: .018, release: .14 } }。有台词时少用高密度主旋律。查看返回的各轨音符数、峰值、RMS、渲染时长，静音、失真、音量失衡或音色缺失时修改重试，交付携带最新 music_id。
 
-普通配乐、舞蹈和台词表演按 compose_music 返回的 onsets 与语音重音直接用 deliver_motion 编排，无需运行 Python。
+普通配乐、舞蹈和台词表演按实际起音与语音重音直接写 JSON 关键帧，无需运行 Python。compose_music 返回的 onsets 只展示前 96 个事件，完整时间轴默认保存到 work/music.json。seconds 是循环周期，rendered_seconds 是本次渲染的时长，包含单次播放的尾音。
 
-仅在机器人实际演奏乐器、需要逐音符对齐时，把具体声部交给具体的手指或鼓槌。先编译，再用 music['events'] 中的实际起音、时值、音高和力度驱动预备、接触和释放。将重要音节、乐句重音与手势对齐。交付前用 run_python 中的 check_sync 核对，参照 /skills/motion.md。修改节奏或配音后重测。
+仅在机器人实际演奏乐器、需要逐音符对齐时，把具体声部交给具体的手指或鼓槌。先编译，在 Python 中读取 work/music.json 得到 music 字典，再用 music['events'] 中的实际起音、时值、音高和力度驱动预备、接触和释放。将重要音节、乐句重音与手势对齐。交付前在 Python 中用 from studio_motion import check_sync 导入并调用 check_sync(motion, robot, contacts)，参照 /skills/motion/SKILL.md 的逐音符演奏章节。修改节奏或配音后重测。
 
 本地包含全部 Walzer 内置音色，另有 gm_epiano1、gm_acoustic_guitar_nylon、gm_acoustic_guitar_steel、gm_electric_guitar_clean、gm_acoustic_bass、gm_violin、gm_cello、gm_string_ensemble_1、gm_trumpet、gm_alto_sax、gm_clarinet、gm_flute。不要使用其他外部音色。优先为真实乐器选采样，鼓用 sound("bd ~ sd ~")，定音旋律用 note("c4 e4 g4 ~").sound("grand")。以下为 Walzer 官方 API 节选。
 ## Notation
