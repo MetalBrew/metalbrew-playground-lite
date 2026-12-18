@@ -55,6 +55,7 @@ export function createFiles({ project, detail, ui, runAll, runCode, status, edit
   const opened = new Map();
   const label = msg.createMode.files;
   const toggle = button(label, Folder, () => showTree(toggle.getAttribute('aria-expanded') !== 'true'), label);
+  toggle.setAttribute('aria-expanded', 'false');
   const input = element('input', '');
   input.type = 'file'; input.multiple = true; input.hidden = true;
   const run = toolbar.querySelector('[data-nb="run-all"]');
@@ -71,7 +72,6 @@ export function createFiles({ project, detail, ui, runAll, runCode, status, edit
   drawer.append(actions, tree, input);
   function showTree(show) {
     setColumn(show ? drawer : null, toggle);
-    toggle.setAttribute('aria-expanded', String(show));
   }
   function perform(action) {
     try { action(); } catch (error) { ui.toast(error.message); }
@@ -248,11 +248,11 @@ export function createFiles({ project, detail, ui, runAll, runCode, status, edit
     const selected = tabs.querySelector('.active');
     if (selected) tabs.scrollLeft = Math.max(selected.offsetLeft + selected.offsetWidth - tabs.clientWidth, Math.min(tabs.scrollLeft, selected.offsetLeft));
   }
-  function runActive() {
-    if (isNotebook(active)) return runAll();
-    if (active?.endsWith('.py')) runCode(files.get(active), active, 'user');
+  function runActive(owner) {
+    if (isNotebook(active)) return runAll(owner);
+    if (active?.endsWith('.py')) return runCode(files.get(active), active, owner);
   }
-  run?.addEventListener('click', runActive, { signal });
+  run?.addEventListener('click', () => runActive('user'), { signal });
   const unsubscribe = project.subscribe((changes, origin, move) => {
     if (origin === 'editor' || origin === 'markdown' || origin === 'select') return;
     const previous = active;
@@ -281,7 +281,7 @@ export function createFiles({ project, detail, ui, runAll, runCode, status, edit
   for (const path of state.view.tabs ?? (project.book ? [project.book] : [])) if (files.get(path) != null) open(path);
   open(opened.has(saved) ? saved : [...opened.keys()].at(-1));
   return {
-    open, measure, showTree,
+    open, measure, runActive,
     reset() {
       for (const path of opened.keys()) discard(path);
       collapsed.clear();

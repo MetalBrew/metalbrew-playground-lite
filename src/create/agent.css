@@ -197,7 +197,26 @@
   .cr-welcome .studio-suggestions button:hover svg:last-child { transform: translateX(3px) }
   @keyframes agent-arrive { from { opacity: 0; translate: 0 8px } }
 }
-.cr-chat .agent-card { width:100%; padding:15px 16px; margin:10px 0; display:flex; align-items:center; gap:14px; border-radius:16px; color:var(--accent-ink); background:var(--surface-active); text-align:start }
-.agent-card span { display:grid; gap:4px; flex:1; min-width:0 }
-.agent-card strong { color:var(--ink); font-size:var(--text-body); overflow-wrap:anywhere }
+.cr-chat .agent-card {
+  display:flex; align-items:center; gap:4px; margin:10px 0; border-radius:16px;
+  background:var(--surface-active); color:var(--accent-ink);
+}
+.agent-card > .cr-button:first-child {
+  flex:1; min-width:0; padding:13px 14px; gap:10px; border-radius:inherit;
+  text-align:start; color:inherit;
+}
+.agent-card > .cr-button:first-child > svg:first-child { width:21px; height:21px }
+.agent-card span { display:grid; gap:3px; flex:1; min-width:0 }
+.agent-card strong, .agent-card small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.agent-card strong { color:var(--ink); font-size:var(--text-body) }
 .agent-card small { color:var(--muted); font-size:var(--text-caption) }
+.agent-card b { font-weight:550 }
+.cr-chat .agent-run {
+  flex:none; margin-inline-end:12px; min-height:32px; padding-inline:12px; border-radius:18px;
+  background:var(--accent); color:var(--on-accent); font-weight:600;
+}
+.cr-chat .agent-run:not(:disabled):hover { background:var(--accent-ink); color:var(--page-bg) }
+@media (prefers-reduced-motion:no-preference) {
+  .agent-card .cr-button { transition:background var(--motion-feedback), color var(--motion-feedback), transform var(--motion-feedback) }
+  .agent-card .agent-run:active { transform:scale(.96) }
+}

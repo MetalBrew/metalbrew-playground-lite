@@ -209,7 +209,6 @@ body.mobile-workspace #playground > .right-panels.cr-sidebar { height: calc(100d
 
 @property --cr-extra { syntax: '<length>'; inherits: false; initial-value: 0px }
 .cr-sidebar {
-  --column-size: 190px;
   --base-width: var(--resized-width, clamp(var(--right-sidebar-min), var(--right-sidebar-fluid), var(--right-sidebar-max)));
 }
 body.is-notebook:not(.mobile-workspace) #playground > .cr-sidebar {

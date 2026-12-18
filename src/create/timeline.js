@@ -1,5 +1,5 @@
 import Motion from '@icon-park/svg/es/icons/AssemblyLine';
-import { runtime, openScene } from './host.js';
+import Play from '@icon-park/svg/es/icons/PlayOne';
 import Camera from '@icon-park/svg/es/icons/Camera';
 import FileText from '@icon-park/svg/es/icons/FileText';
 import Edit from '@icon-park/svg/es/icons/FileEditing';
@@ -13,7 +13,9 @@ import { renderGlyph } from '../ui/lite-icons.js';
 import { renderOutputImage } from '../notebook/image-preview.js';
 import { renderAgentMarkdown } from '../notebook/output.js';
 import { msg } from '../locales/index.js';
-import { element } from './controls.js';
+import { sceneEntry } from '../scenes/index.js';
+import { runtime, openScene } from './host.js';
+import { button, element } from './controls.js';
 
 const operations = {
   list_motions: ['motions', Motion], show_motion: ['motion', Motion], deliver_motion: ['regenerate', Motion],
@@ -22,13 +24,58 @@ const operations = {
   list_files: ['listFiles', Search], read_file: ['readFile', FileText], search: ['search', Search],
   write_file: ['writeFile', Edit], move_file: ['moveOrDeleteFile', Edit], read_sdk: ['readSdk', Search],
   read_notebook: ['readNotebook', FileText], edit_cell: ['editCell', Edit], run_notebook: ['runNotebook', Terminal],
-  run_python: ['runPython', Terminal], run_file: ['runFile', Terminal], inspect_environment: ['inspectEnvironment', Search],
+  show_run_card: ['showRunCard', Play], run_python: ['runPython', Terminal], run_file: ['runFile', Terminal], inspect_environment: ['inspectEnvironment', Search],
   list_scenes: ['listScenes', Search], open_scene: ['openScene', Setting], playground: ['adjustPlayground', Setting],
   skill: ['useSkill', Magic], shell: ['runShell', Terminal], patch_file: ['patchFile', Edit],
   check_python: ['checkPython', Search], archive: ['archiveProject', FileText], view_image: ['viewImage', Camera],
   observe: ['observe', Camera], detect_tags: ['detectTags', Camera], scene: ['customScene', Experiment],
   simulation: ['simulation', Experiment], experiment: ['experiment', Experiment], replay: ['replay', Experiment],
 };
+
+function entryCard({ name: tool, card }) {
+  const motion = tool !== 'show_run_card';
+  const scene = motion ? 'D01_motion_generation' : card.scene;
+  const local = runtime()?.project.id === scene;
+  const t = msg.createMode;
+  const row = element('div', 'agent-card');
+  const title = motion ? t.openMotion : local ? t.openFile : t.openScene;
+  const open = button(title + ' · ' + card.name, motion ? Motion : FileText, async () => {
+    const { ui } = runtime();
+    open.disabled = true;
+    try {
+      await openScene(scene, AbortSignal.timeout(90000));
+      const ctx = runtime();
+      if (ctx?.project.id !== scene) return;
+      if (motion) await ctx.motion.select(card.id, card.version);
+      else if (ctx.project.files.get(card.path) != null) ctx.editor.open(card.path);
+      else ui.toast(t.entryMissing);
+    } catch (error) { ui.toast(error.message); }
+    finally { open.disabled = false; }
+  });
+  const subtitle = motion ? 'V' + card.version + ' · ' + msg.studio.duration(card.duration, card.frames) : card.path;
+  const info = element('span', '');
+  const detail = element('small', '', local ? subtitle : sceneEntry(scene).title + ' · ' + subtitle);
+  detail.title = detail.textContent;
+  info.append(element('strong', '', card.name), detail);
+  open.append(info);
+  row.append(open);
+  if (motion || !local) {
+    open.append(element('b', '', title));
+    open.insertAdjacentHTML('beforeend', renderGlyph(Right, 15));
+  } else {
+    const run = button(t.runEntry + ' · ' + card.path, Play, () => {
+      const ctx = runtime();
+      if (ctx?.project.id !== scene) return;
+      try {
+        if (!ctx.editor.run(card.path)) ctx.ui.toast(t.noEntryCode);
+      } catch (error) { ctx.ui.toast(error.message); }
+    }, t.runEntry);
+    run.classList.add('agent-run');
+    row.append(run);
+  }
+  return row;
+}
+
 function group(box) {
   const section = element('details', 'agent-steps');
   const heading = element('summary', '');
@@ -68,24 +115,7 @@ function group(box) {
         image.querySelector('img').alt = title.title;
         box.append(image);
       }
-      if (call.card) {
-        const { id, version, name, duration, frames } = call.card;
-        const card = element('button', 'agent-card');
-        card.type = 'button';
-        card.innerHTML = renderGlyph(Motion, 24);
-        const info = element('span', '');
-        info.append(element('strong', '', name), element('small', '', 'V' + version + ' · ' + msg.studio.duration(duration, frames)));
-        card.append(info);
-        card.insertAdjacentHTML('beforeend', renderGlyph(Right, 17));
-        card.onclick = async () => {
-          const ui = runtime().ui;
-          try {
-            await openScene('D01_motion_generation', AbortSignal.timeout(90000));
-            await runtime().motion.select(id, version);
-          } catch (error) { ui.toast(error.message); }
-        };
-        box.append(card);
-      }
+      if (call.card) box.append(entryCard(call));
     }
     update();
     return update;

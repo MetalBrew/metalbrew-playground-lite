@@ -558,7 +558,7 @@ to{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){input[role=switch],input[role=switch]::after{transition:none}}
 
 .is-authoring .right-panels{--right-sidebar-min:360px;--right-sidebar-max:520px}
-.is-notebook .right-panels{--right-sidebar-fluid:calc(42vw - 34px);--right-sidebar-max:620px}
+.is-notebook .right-panels{--right-sidebar-fluid:calc(40vw - 34px);--right-sidebar-max:590px}
 
 
 .right-panels{scroll-padding-block:8px}

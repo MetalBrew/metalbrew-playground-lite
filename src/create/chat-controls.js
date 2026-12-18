@@ -42,6 +42,7 @@ export function chatControls(header, actions, stop, change) {
       search.focus({ preventScroll: true });
     }
   });
+  history.setAttribute('aria-expanded', 'false');
   header.append(history);
   const bar = element('div', 'cr-tree-bar');
   bar.append(element('strong', '', t().chats), button(t().close, Close, () => runtime().setColumn(null)));

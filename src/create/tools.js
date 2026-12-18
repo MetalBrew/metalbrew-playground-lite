@@ -8,7 +8,7 @@ import { editCell } from './cells.js';
 import { absolute, cwd, reference, scenes, target, tree, resolveProject } from './tree.js';
 import { directory } from './storage.js';
 import { runtime, openScene } from './host.js';
-import { parseDocument, normalizePath, downloadWorkspace, equal } from './workspace.js';
+import { isNotebook, parseDocument, normalizePath, downloadWorkspace, equal } from './workspace.js';
 import { fileContent } from './filesystem.js';
 import { shell } from './shell.js';
 import { scene } from './scene.js';
@@ -176,6 +176,18 @@ export async function createTools(action, signal) {
     }),
     action('run_python', 'Run Python in live IPython, including assertions and plots.', { source, ...access }, input => run(input, input.source)),
     action('run_file', 'Execute a Python file in the active runtime.', { path, ...access }, async input => run(input, await text(input.path), input.path)),
+    action('show_run_card', 'Insert a clickable chat card for a saved .py or .ipynb workflow in the active project. Does not execute it. Prefer a short action title.', {
+      path, title: path.trim().min(1).max(60).optional(),
+    }, async input => {
+      const ref = await file(input.path);
+      if (ref.project !== ctx.project) throw Error('Use the active project path: /workspace/' + ctx.project.id + '/');
+      const source = ref.project.files.get(ref.path);
+      if (typeof source !== 'string' || !(isNotebook(ref.path) || ref.path.endsWith('.py'))) throw Error('Expected an existing Python script or notebook');
+      if (isNotebook(ref.path) ? !parseDocument(source).cells.some(cell => cell.cell_type === 'code' && cell.source.trim()) : !source.trim()) {
+        throw Error('Entry file has no code');
+      }
+      return { card: { scene: ref.project.id, path: ref.path, name: input.title || ref.path.split('/').pop() } };
+    }),
     action('run_notebook', 'Run a notebook or one cell by stable ID in the active project.', { path: path.optional(), id: path.optional(), ...access }, async input => {
       const ref = await file(input.path ?? project.book);
       if (ref.project.id !== ctx.project.id) throw Error('Open the notebook project before running it');
@@ -233,7 +245,7 @@ export async function createTools(action, signal) {
   ];
   const available = Object.fromEntries(tools);
   if (ctx.motion) {
-    for (const name of ['run_notebook','detect_tags','scene','simulation','experiment','replay']) delete available[name];
+    for (const name of ['run_notebook','show_run_card','detect_tags','scene','simulation','experiment','replay']) delete available[name];
     const { motionTools } = await import('../scenes/D01_motion_generation/studio/tools.js');
     Object.assign(available, motionTools({ action, active, access, signal, read, text, editable, write, ctx }));
   }

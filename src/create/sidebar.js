@@ -28,12 +28,19 @@ export function createSidebar(context) {
   column.inert = true;
   panels.append(column);
   const disposeColumn = resizeColumn(panels, column);
-  let opener;
+  const columns = [];
+  let current;
   function setColumn(content, button) {
-    opener?.setAttribute('aria-expanded', 'false');
-    opener = content ? button : null;
-    opener?.setAttribute('aria-expanded', 'true');
-    opener?.setAttribute('aria-controls', column.id);
+    columns[current]?.button.setAttribute('aria-expanded', 'false');
+    columns[current] = content ? { content, button } : null;
+    if (content) {
+      button.setAttribute('aria-expanded', 'true');
+      button.setAttribute('aria-controls', column.id);
+    }
+    displayColumn();
+  }
+  function displayColumn() {
+    const content = columns[current]?.content;
     column.inert = !content;
     if (content) column.replaceChildren(content);
     panels.classList.toggle('has-column', !!content);
@@ -42,6 +49,7 @@ export function createSidebar(context) {
     if (document.body.classList.contains('mobile-workspace') || matchMedia('(max-width: 1000px)').matches) setColumn(null);
   }
   function escape(event) {
+    const opener = columns[current]?.button;
     if (event.key !== 'Escape' || !opener || document.querySelector('dialog[open], :popover-open')) return;
     if (event.isComposing || (event.target.type === 'search' && event.target.value)) return;
     opener.focus({ preventScroll: true });
@@ -54,7 +62,15 @@ export function createSidebar(context) {
     choose(1);
     files.open(path); picked();
   }
-  const chat = mountAgent(context, { open: reveal, context: files.context }, () => choose(0), createChat, setColumn, picked);
+  function runEntry(path) {
+    if (context.library || typeof project.files.get(path) !== 'string') throw Error(msg.createMode.entryMissing);
+    const state = status();
+    if (!state.ready || state.busy) throw Error(msg.studio.busy);
+    reveal(path);
+    if (log.inert) toggleOutput();
+    return files.runActive('agent');
+  }
+  const chat = mountAgent(context, { open: reveal, run: runEntry, context: files.context }, () => choose(0), createChat, setColumn, picked);
   chat.node.id = 'create-chat';
   detail.before(chat.node);
   const pages = [chat.node, detail];
@@ -97,12 +113,10 @@ export function createSidebar(context) {
     if (!detail.hidden && !log.hidden) log.scrollTop = log.scrollHeight;
   }
   execution.listen(print);
-  let current;
   function choose(index) {
     if (current === index) return;
     current = index;
-    if (index === 1) files.showTree(true);
-    else setColumn(null);
+    displayColumn();
     panels.querySelectorAll(':popover-open').forEach(menu => menu.hidePopover());
     pages.forEach((page, i) => {
       const active = i === index;
@@ -144,7 +158,7 @@ export function createSidebar(context) {
     choose(next);
     buttons[next].focus();
   };
-  choose(order[0]);
+  choose(context.library ? 2 : 1);
   function sync() {
     const { busy, ready } = status();
     files.busy(busy || !ready);
@@ -168,8 +182,9 @@ export function createSidebar(context) {
         page.removeAttribute('aria-labelledby');
       }
       document.removeEventListener('keydown', escape);
-      setColumn(null); disposeColumn(); column.remove(); tabs.remove();
-      panels.classList.remove('cr-sidebar');
+      for (const entry of columns) entry?.button.setAttribute('aria-expanded', 'false');
+      disposeColumn(); column.remove(); tabs.remove();
+      panels.classList.remove('cr-sidebar', 'has-column');
     },
   };
 }

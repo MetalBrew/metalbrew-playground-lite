@@ -2,7 +2,7 @@ import { createResizeHandle } from '../ui/sidebar.js';
 import { msg } from '../locales/index.js';
 
 const storageKey = 'playground.explorerWidth';
-const minimum = 164, maximum = 360, initial = 190;
+const minimum = 164, maximum = 360, initial = 185;
 let width = initial;
 try {
   const saved = Number(localStorage.getItem(storageKey));

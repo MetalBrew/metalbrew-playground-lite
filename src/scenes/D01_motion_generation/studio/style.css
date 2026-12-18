@@ -1,4 +1,4 @@
-.is-studio.is-notebook .right-panels{--right-sidebar-min:360px;--right-sidebar-max:620px;min-width:0}
+.is-studio.is-notebook .right-panels{--right-sidebar-min:360px;min-width:0}
 .studio-action-row{position:relative;display:grid;min-width:0}
 .studio-library-heading:has([data-studio="playlist"]){flex-wrap:wrap;gap:6px}
 .studio-library-heading .studio-heading-actions{margin-left:auto;gap:4px}
