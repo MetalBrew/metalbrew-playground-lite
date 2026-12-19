@@ -146,174 +146,168 @@
  [
   "metalbrew_sdk/_browser.py",
   10,
-  "_result(operation)",
-  ""
- ],
- [
-  "metalbrew_sdk/_browser.py",
-  17,
   "require_sync()",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  22,
+  15,
   "wait(method, *args)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  30,
+  20,
   "ensure_package(module)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  37,
+  27,
   "BrowserBackend",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  38,
+  28,
   "BrowserBackend.__init__(self, model=None)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  51,
+  41,
   "BrowserBackend.check(self)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  56,
+  46,
   "BrowserBackend.transport(self)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  61,
+  51,
   "BrowserBackend.running(self)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  64,
+  54,
   "BrowserBackend.start(self, dt, position_control, end_effector=None, options=None, *, body=True, joints=None)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  84,
+  74,
   "BrowserBackend.stop(self, *, release=True)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  91,
+  81,
   "BrowserBackend.read(self)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  102,
+  92,
   "BrowserBackend.cycle(self)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  105,
+  95,
   "BrowserBackend.control_mit(self, *command)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  108,
+  98,
   "BrowserBackend.position_command(self, q, torque=None)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  114,
+  104,
   "BrowserBackend.hand(self, side, value)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  117,
+  107,
   "BrowserBackend.device_state(self, side, kind=None)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  120,
+  110,
   "BrowserBackend.device_info(self)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  125,
+  115,
   "BrowserBackend.device_snapshot(self)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  129,
+  118,
   "BrowserBackend.lift(self, height)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  132,
+  121,
   "BrowserBackend.lift_height(self)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  135,
+  124,
   "BrowserBackend.bias(self, qpos, qvel, mode, command)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  145,
+  134,
   "BrowserBackend.base(self)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  149,
+  138,
   "BrowserBackend.self_collision(self, q)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  152,
+  141,
   "BrowserBackend.pose(self, site, q)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  155,
+  144,
   "BrowserBackend.jacobian(self, site, q)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  158,
+  147,
   "BrowserBackend.capture(self, name, *, depth=True)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  161,
+  150,
   "BrowserBackend.camera_frame(self, name, after, timeout)",
   ""
  ],
  [
   "metalbrew_sdk/_browser.py",
-  167,
+  156,
   "BrowserBackend.camera_jpeg(self, names, timeout)",
   ""
  ],
@@ -361,43 +355,43 @@
  ],
  [
   "metalbrew_sdk/camera/__init__.py",
-  48,
+  46,
   "Camera.tags(self, *, size=0.024, family='36h11', samples=1, frame=None)",
   ""
  ],
  [
   "metalbrew_sdk/camera/__init__.py",
-  72,
+  70,
   "CameraFrame",
   ""
  ],
  [
   "metalbrew_sdk/camera/__init__.py",
-  73,
+  71,
   "CameraFrame.__init__(self, rgb, depth=None, position=None, rotation=None, focal=None, time=None)",
   ""
  ],
  [
   "metalbrew_sdk/camera/__init__.py",
-  80,
+  78,
   "CameraFrame._repr_png_(self)",
   "Show a small color preview without resizing the captured arrays."
  ],
  [
   "metalbrew_sdk/camera/__init__.py",
-  96,
+  92,
   "CameraFrame.center(self)",
   "Pixel coordinates (x, y) at the center of the original image."
  ],
  [
   "metalbrew_sdk/camera/__init__.py",
-  101,
+  97,
   "CameraFrame.rays(self, uv)",
   ""
  ],
  [
   "metalbrew_sdk/camera/__init__.py",
-  106,
+  102,
   "CameraFrame.deproject(self, uv)",
   ""
  ],
@@ -416,48 +410,54 @@
  [
   "metalbrew_sdk/camera/camera.py",
   15,
+  "_jpeg_rgb(data)",
+  ""
+ ],
+ [
+  "metalbrew_sdk/camera/camera.py",
+  26,
   "decode_jpeg(data: bytes)",
   ""
  ],
  [
   "metalbrew_sdk/camera/camera.py",
-  29,
+  30,
   "Cameras",
   ""
  ],
  [
   "metalbrew_sdk/camera/camera.py",
-  30,
+  31,
   "Cameras.__init__(self, *names, address=None)",
   ""
  ],
  [
   "metalbrew_sdk/camera/camera.py",
-  59,
+  60,
   "Cameras.__enter__(self)",
   ""
  ],
  [
   "metalbrew_sdk/camera/camera.py",
-  64,
+  65,
   "Cameras.__exit__(self, *_)",
   ""
  ],
  [
   "metalbrew_sdk/camera/camera.py",
-  67,
+  68,
   "Cameras.snapshot(self)",
   ""
  ],
  [
   "metalbrew_sdk/camera/camera.py",
-  71,
+  72,
   "Cameras.next_frame(self, name, after_sequence=None, timeout=None)",
   ""
  ],
  [
   "metalbrew_sdk/camera/camera.py",
-  92,
+  93,
   "Cameras.close(self)",
   ""
  ],
@@ -973,133 +973,133 @@
  ],
  [
   "metalbrew_sdk/robot.py",
-  314,
+  310,
   "Robot._simulation(self)",
   ""
  ],
  [
   "metalbrew_sdk/robot.py",
-  322,
+  318,
   "Robot._angles(self)",
   ""
  ],
  [
   "metalbrew_sdk/robot.py",
-  326,
+  322,
   "Robot.fk(self, side, joints=None)",
   "Wrist pose in the robot base frame, with optional angle overrides."
  ],
  [
   "metalbrew_sdk/robot.py",
-  339,
+  335,
   "Robot.pose(self, *, left=None, right=None, lift_height=None)",
   "Solve for wrist angles without commanding either arm."
  ],
  [
   "metalbrew_sdk/robot.py",
-  360,
+  356,
   "Robot.motion(self)",
   ""
  ],
  [
   "metalbrew_sdk/robot.py",
-  374,
+  370,
   "Robot._motion(self)",
   ""
  ],
  [
   "metalbrew_sdk/robot.py",
-  384,
+  380,
   "Robot._tick(self)",
   ""
  ],
  [
   "metalbrew_sdk/robot.py",
-  390,
+  386,
   "Robot._connect(self)",
   ""
  ],
  [
   "metalbrew_sdk/robot.py",
-  394,
+  390,
   "Robot._model(self, name=None)",
   ""
  ],
  [
   "metalbrew_sdk/robot.py",
-  433,
+  429,
   "Robot.available_joints(self)",
   ""
  ],
  [
   "metalbrew_sdk/robot.py",
-  442,
+  438,
   "Robot.prepare(self, args=None, *, robot=None, torque_actuator=None, gains=None, body=True, joints=None, **options)",
   ""
  ],
  [
   "metalbrew_sdk/robot.py",
-  534,
+  530,
   "Robot.session(self, *, observe=None, running=None, before_enable=None, initialize=None, position_filter=None, standby=True)",
   ""
  ],
  [
   "metalbrew_sdk/robot.py",
-  607,
+  603,
   "Robot.request_shutdown(self)",
   ""
  ],
  [
   "metalbrew_sdk/robot.py",
-  612,
+  608,
   "Robot.stopped(self)",
   ""
  ],
  [
   "metalbrew_sdk/robot.py",
-  615,
+  611,
   "Robot.run(self, step=None, *, duration=None, **session)",
   ""
  ],
  [
   "metalbrew_sdk/robot.py",
-  619,
+  615,
   "Robot.loop(self, step=None, *, duration=None)",
   ""
  ],
  [
   "metalbrew_sdk/robot.py",
-  680,
+  676,
   "Robot._blend(fraction)",
   ""
  ],
  [
   "metalbrew_sdk/robot.py",
-  684,
+  680,
   "Robot._standby(self, control)",
   ""
  ],
  [
   "metalbrew_sdk/robot.py",
-  699,
+  695,
   "Robot._write(self, control, command)",
   ""
  ],
  [
   "metalbrew_sdk/robot.py",
-  741,
+  737,
   "Robot.home(self, *, duration=1.0)",
   "Move body joints to the scene's starting pose without resetting props."
  ],
  [
   "metalbrew_sdk/robot.py",
-  747,
+  743,
   "Robot.write(self, *, kp=None, kd=None, dq=None, tau=None, duration=1.0, **joints)",
   ""
  ],
  [
   "metalbrew_sdk/robot.py",
-  796,
+  792,
   "Robot.comp(self)",
   ""
  ],

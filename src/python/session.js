@@ -1,26 +1,33 @@
 import { environmentIdentity } from '../notebook/environment.js';
 
 export function createPythonRuntime(environment, createWorker) {
-  let worker, interrupt, connection, current, loaded = false, healthy = true, reuseTimer, modules = {}, checkpoint;
+  let worker, interrupt, connection, current, reusable = false, reuseTimer, modules = {}, checkpoint;
   function send(type, value = {}, transfer = []) { worker?.postMessage({ type, id: current, ...value }, transfer); }
   function stop(type = 'stop') {
     if (interrupt) interrupt[0] = 2;
     send(type);
   }
+  function fail(error) {
+    clearTimeout(reuseTimer);
+    worker.terminate();
+    worker = null;
+    reusable = false;
+    connection?.error(error);
+  }
   function start(preserve = false) {
     clearTimeout(reuseTimer);
     worker?.terminate();
-    loaded = false; healthy = true;
+    reusable = false;
     interrupt = self.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined' ? new Uint8Array(new SharedArrayBuffer(1)) : null;
     worker = createWorker();
     worker.onmessage = ({ data }) => {
       if (data.id !== current) return;
       if (data.type === 'checkpoint') { checkpoint = data.value; return; }
-      if (data.type === 'loaded') { loaded = true; clearTimeout(reuseTimer); }
-      if (data.type === 'error') { healthy = false; clearTimeout(reuseTimer); }
+      if (data.type === 'loaded') { reusable = true; clearTimeout(reuseTimer); }
+      if (data.type === 'error') { reusable = false; clearTimeout(reuseTimer); }
       connection?.message(data);
     };
-    worker.onerror = (event) => { healthy = false; clearTimeout(reuseTimer); connection?.error(event); };
+    worker.onerror = fail;
     send('load', { environment, modules, checkpoint: preserve ? checkpoint : null, interrupt: interrupt?.buffer });
   }
   return {
@@ -29,12 +36,11 @@ export function createPythonRuntime(environment, createWorker) {
       modules = sources; checkpoint = null;
       stop('suspend');
       connection = handlers;
-      const reusable = worker && loaded && healthy;
       current = id;
       if (!reusable) { start(); return; }
-      loaded = false;
+      reusable = false;
       send('reuse', { modules });
-      reuseTimer = setTimeout(start, 800);
+      reuseTimer = setTimeout(() => fail(new Error('Python worker did not suspend')), 800);
     },
     disconnect(id) {
       if (id !== current) return;
@@ -46,7 +52,7 @@ export function createPythonRuntime(environment, createWorker) {
     dispose() {
       clearTimeout(reuseTimer);
       worker?.terminate(); worker = null;
-      connection = null; loaded = false;
+      connection = null; reusable = false;
     },
   };
 }

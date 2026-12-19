@@ -4,14 +4,7 @@ from importlib.util import find_spec
 import numpy as np
 from _metalbrew import bridge
 from metalbrew_sdk._messages import messages
-from pyodide.ffi import JsException, can_run_sync, jsnull, run_sync
-
-
-async def _result(operation):
-    try:
-        return await operation, None
-    except JsException as error:
-        return None, error
+from pyodide.ffi import can_run_sync, jsnull, run_sync
 
 
 def require_sync():
@@ -21,10 +14,7 @@ def require_sync():
 
 def wait(method, *args):
     require_sync()
-    value, error = run_sync(_result(method(*args)))
-    if error is not None:
-        raise error
-    return value
+    return run_sync(method(*args))
 
 
 def ensure_package(module):
@@ -123,8 +113,7 @@ class BrowserBackend:
         return self.transport.deviceInfo().to_py()
 
     def device_snapshot(self):
-        value = self.transport.deviceSnapshot()
-        return {} if value is None or value is jsnull else value.to_py()
+        return self.transport.deviceSnapshot().to_py()
 
     def lift(self, height):
         self.transport.lift(height)

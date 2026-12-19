@@ -10,13 +10,13 @@ export function createRemote(send, info, meta) {
   function request(op, args) {
     const id = ++serial;
     return new Promise((resolve, reject) => {
-      pending.set(id, { resolve, reject });
       send('remote-request', { request: id, op, args });
+      pending.set(id, { resolve, reject });
     });
   }
 
-  function status(checkControl = true) {
-    if (checkControl && fault) throw fault;
+  function status() {
+    if (fault) throw fault;
     if (!sample) throw new Error(msg.robot.incomplete);
     return sample;
   }
@@ -27,24 +27,22 @@ export function createRemote(send, info, meta) {
     return row;
   }
 
-  function read(data, checkControl = true) {
-    const snapshot = status(checkControl);
-    if (checkControl && lease && !body) return { time: snapshot.t };
-    if (checkControl && lease) {
-      for (const index of controlled) jointRow(snapshot, index);
+  function copyJoints(snapshot, qpos, qvel, torque) {
+    for (let i = 0; i < sources.length; i++) {
+      const row = snapshot.joints[sources[i]];
+      if (!row && !torque) continue;
+      qpos[meta.qadr[i]] = row?.[0] ?? NaN;
+      qvel[meta.dofs[i]] = row?.[1] ?? NaN;
+      if (torque) torque[i] = row?.[2] ?? NaN;
     }
-    const qpos = Array.from(data.qpos), qvel = Array.from(data.qvel);
-    const torque = sources.map((index, i) => {
-      const row = snapshot.joints[index];
-      if (!row) {
-        if (!checkControl) return 0;
-        qpos[meta.qadr[i]] = qvel[meta.dofs[i]] = NaN;
-        return NaN;
-      }
-      qpos[meta.qadr[i]] = row[0];
-      qvel[meta.dofs[i]] = row[1];
-      return row[2];
-    });
+  }
+
+  function read(data) {
+    const snapshot = status();
+    if (lease && !body) return { time: snapshot.t };
+    if (lease) for (const index of controlled) jointRow(snapshot, index);
+    const qpos = Array.from(data.qpos), qvel = Array.from(data.qvel), torque = new Array(sources.length);
+    copyJoints(snapshot, qpos, qvel, torque);
     return { time: snapshot.t, qpos, qvel, torque };
   }
 
@@ -68,7 +66,11 @@ export function createRemote(send, info, meta) {
 
   return {
     info, status, read, stop, get active() { return !!lease && !activation; },
-    deviceSnapshot() { return sample ?? null; },
+    preview(data) {
+      if (sample) copyJoints(sample, data.qpos, data.qvel);
+      return sample;
+    },
+    joint(name) { return jointRow(status(), info.joints.indexOf(name)).slice(0, 3); },
     receive(state) {
       if (!Number.isFinite(state.t) || state.t <= sample?.t) return;
       sample = state;
@@ -120,11 +122,10 @@ export function createRemote(send, info, meta) {
         endEffector = kind;
         latest = controlled.map((index) => jointRow(feedback, index)[0]);
         sendCommand();
+        activation = null;
       } catch (error) {
         if (activation === attempt) stop();
         throw error;
-      } finally {
-        if (activation === attempt) activation = null;
       }
     },
     write(positions) {
@@ -142,12 +143,14 @@ export function createRemote(send, info, meta) {
       else throw new Error(msg.robot.invalidTarget);
     },
     handFeedback(side) {
-      return this.deviceSnapshot()?.hands?.[sides[side]] ?? [[], [], ''];
+      const row = status().hands?.[sides[side]];
+      if (!row) throw new Error(msg.robot.noHand);
+      return row;
     },
     deviceState(side, kind) {
       if ((kind ?? endEffector) === 'wuji_hand2') {
         const row = this.handFeedback(side);
-        if (!row || row[2] || row[0].length !== 20) throw new Error(row?.[2] || msg.robot.noHand);
+        if (row[2] || row[0].length !== 20 || row[1].length !== 20) throw new Error(row[2] || msg.robot.noHand);
         return row.slice(0, 2);
       }
       const values = status().grippers[sides[side]];

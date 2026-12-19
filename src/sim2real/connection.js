@@ -1,4 +1,3 @@
-import { anySignal } from '../abort.js';
 import { locale, msg } from '../locales/index.js';
 import { gatherICE } from '../phone/signal.js';
 
@@ -66,22 +65,21 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
   };
 
   function request(op, args = {}) {
-    if (control.readyState !== 'open') return Promise.reject(new Error(msg.mobile.ended));
     const id = ++serial;
     return new Promise((resolve, reject) => {
+      control.send(JSON.stringify({ ...args, id, op }));
       const finish = (error, result) => {
         requests.delete(id);
         if (error) reject(error); else resolve(result);
       };
       requests.set(id, { finish, camera: op === 'camera' });
-      try { control.send(JSON.stringify({ ...args, id, op })); } catch (error) { finish(error); }
     });
   }
 
-  function disconnect() {
-    if (closed || !inSync) { close(); return Promise.resolve(); }
-    try { if (control.readyState === 'open') control.send(JSON.stringify({ id: ++serial, op: 'disconnect' })); } finally { close(); }
-    return Promise.resolve();
+  async function disconnect() {
+    try {
+      if (inSync && control.readyState === 'open') control.send(JSON.stringify({ id: ++serial, op: 'disconnect' }));
+    } finally { close(); }
   }
   control.onmessage = ({ data }) => {
     const message = JSON.parse(data);
@@ -98,12 +96,16 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
     const header = new DataView(data), id = header.getUint32(0), sequence = header.getUint32(4),
       offset = header.getUint32(8), length = header.getUint32(12);
     const task = requests.get(id);
-    if (!task?.camera || length <= 0 || length > 8 * 1024 * 1024 || offset + data.byteLength - 16 > length) return;
-    if (offset === 0) { task.image = new Uint8Array(length); task.received = 0; }
-    if (!task.image || task.image.length !== length) return;
+    if (!task?.camera) return;
+    if (data.byteLength === 16 || length > 8 * 1024 * 1024 || offset + data.byteLength - 16 > length ||
+        offset !== (task.received ?? 0) || (offset && (task.image.length !== length || task.sequence !== sequence))) {
+      task.finish(new Error(msg.robot.incomplete));
+      return;
+    }
+    if (!offset) { task.image = new Uint8Array(length); task.sequence = sequence; }
     task.image.set(new Uint8Array(data, 16), offset);
-    task.received += data.byteLength - 16;
-    if (task.received >= length) task.finish(null, { sequence, jpeg: task.image });
+    task.received = offset + data.byteLength - 16;
+    if (task.received === length) task.finish(null, { sequence, jpeg: task.image });
   };
 
   async function connect({ ip, code, verify, selectPath }) {
@@ -111,7 +113,7 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
     try {
       const base = !ip && new URL('api/sim2real/', new URL(import.meta.env.BASE_URL, location.origin));
       if (base) {
-        const signal = anySignal([abort.signal, AbortSignal.timeout(10000)]);
+        const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(10000)]);
         const { paths } = await exchange(new URL('paths', base), { code }, signal);
         abort.signal.throwIfAborted();
         paths.sort((a, b) => Number(b.ethernet) - Number(a.ethernet));
@@ -126,14 +128,14 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
       if (ip) {
         const local = lanEndpoint(ip);
         try {
-          ({ sdp: answer } = await exchange(local, { sdp }, anySignal([abort.signal, AbortSignal.timeout(8000)]), null, true));
+          ({ sdp: answer } = await exchange(local, { sdp }, AbortSignal.any([abort.signal, AbortSignal.timeout(8000)]), null, true));
         } catch (error) {
           if (error instanceof TypeError) throw new Error(msg.robot.unreachable);
           throw error;
         }
         proof = await verify(await confirmation(sdp, answer));
       } else {
-        const signal = anySignal([abort.signal, AbortSignal.timeout(25000)]);
+        const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(25000)]);
         const { room, claim, peer } = await exchange(new URL('join', base), { code, sdp, address }, signal);
         while (!answer) {
           ({ sdp: answer } = await exchange(new URL('result', base), { room, claim }, signal, peer));
@@ -142,7 +144,7 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
       }
       await pc.setRemoteDescription({ type: 'answer', sdp: answer });
       abort.signal.throwIfAborted();
-      const signal = anySignal([abort.signal, AbortSignal.timeout(10000)]);
+      const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(10000)]);
       let info;
       try {
         await new Promise((resolve, reject) => {
@@ -174,8 +176,7 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
   }
 
   return {
-    connect, disconnect, request,
-    close(error) { close(error); },
+    connect, disconnect, request, close,
     command(value) {
       if (state.readyState !== 'open') return false;
       state.send(JSON.stringify(value));

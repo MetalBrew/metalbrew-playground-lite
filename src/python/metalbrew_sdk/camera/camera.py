@@ -12,18 +12,19 @@ _CAMERA_NAMES = {
 }
 
 
-def decode_jpeg(data: bytes):
+def _jpeg_rgb(data):
     from PIL import Image
 
     if not data or len(data) > 8 << 20:
         raise ValueError("JPEG image is empty or beyond 8 MiB")
-    try:
-        with Image.open(BytesIO(data), formats=("JPEG",)) as image:
-            if any(not 1 <= value <= 4096 for value in image.size):
-                raise ValueError("JPEG image size invalid or beyond 4096")
-            return np.asarray(image.convert("RGB"))[:, :, ::-1].copy()
-    except OSError as error:
-        raise ValueError("Invalid JPEG image") from error
+    with Image.open(BytesIO(data), formats=("JPEG",)) as image:
+        if any(not 1 <= value <= 4096 for value in image.size):
+            raise ValueError("JPEG image size invalid or beyond 4096")
+        return np.asarray(image if image.mode == "RGB" else image.convert("RGB"))
+
+
+def decode_jpeg(data: bytes):
+    return _jpeg_rgb(data)[:, :, ::-1].copy()
 
 
 class Cameras:

@@ -5,8 +5,8 @@ export function createStudioRuntime(environment, generation, handlers) {
   const runtime = createPythonRuntime(environment, () => new Worker(new URL('./compiler-worker.js', import.meta.url), { type: 'module', name: locale }));
   const player = new Worker(new URL('./worker.js', import.meta.url), { type: 'module', name: locale });
   let mounted = false;
-  let sequence = 0, pending, model, resolve, reject, compiler = 'idle';
-  const ready = new Promise((ok, fail) => { resolve = ok; reject = fail; });
+  let sequence = 0, pending, model, compiler = 'idle';
+  const { promise: ready, resolve, reject } = Promise.withResolvers();
   function send(type, value = {}, transfer = []) {
     player.postMessage({ type, id: generation, ...value }, transfer);
   }

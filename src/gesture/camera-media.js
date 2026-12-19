@@ -1,4 +1,3 @@
-import { msg } from '../locales/index.js';
 import { bindHandOverlay } from './hand-overlay.js';
 
 const fillBleed = 36;
@@ -50,13 +49,12 @@ function mirrorFill(context, source, picture, width, height) {
 
 export function bindCameraMedia(media) {
   const video = media.querySelector('video');
-  const photo = media.querySelector('[data-camera-frame]');
   const fill = media.querySelector('[data-camera-fill]');
   const overlay = media.querySelector('[data-camera-overlay]');
   const draw = overlay && bindHandOverlay(overlay, Boolean(video));
   let width = 0, height = 0, sourceWidth = 0, sourceHeight = 0, stroke = 0, handSize = 0;
   let picture, landmarks, lastFill = -Infinity;
-  let photoContext, fillContext;
+  let fillContext;
   if (video) {
     video.muted = true;
     media.style.setProperty('--camera-fill-bleed', `${fillBleed}px`);
@@ -98,31 +96,12 @@ export function bindCameraMedia(media) {
   return {
     video,
     mirror(value) { media.classList.toggle('mirrored', value); },
-    showFrame(source, now) {
-      if (photo) {
-        const showPhoto = Boolean(source && source !== video);
-        if (photo.hidden === showPhoto) photo.hidden = !showPhoto;
-        if (showPhoto) {
-          if (photo.width !== source.width) photo.width = source.width;
-          if (photo.height !== source.height) photo.height = source.height;
-          photoContext ??= photo.getContext('2d', { alpha: false });
-          photoContext.drawImage(source, 0, 0);
-        }
-      }
-      if (!source) {
-        setSource(0, 0);
-        return;
-      }
-      setSource(source === video ? video.videoWidth : source.width, source === video ? video.videoHeight : source.height);
+    showFrame(now) {
+      setSource(video.videoWidth, video.videoHeight);
       if (!picture || (picture.x < .5 && picture.y < .5) || now - lastFill < fillInterval) return;
       lastFill = now;
       fillContext ??= fill.getContext('2d', { alpha: false });
-      if (!fillContext) return;
-      try { mirrorFill(fillContext, source, picture, width, height); }
-      catch (error) {
-        if (error.name !== 'InvalidStateError') console.warn(msg.camera.mirrorFailed, error);
-        return;
-      }
+      mirrorFill(fillContext, video, picture, width, height);
       if (fill.hidden) fill.hidden = false;
     },
     drawHand(points, frameWidth, frameHeight) {
@@ -132,7 +111,6 @@ export function bindCameraMedia(media) {
     },
     clear() {
       landmarks = null;
-      if (photo) photo.hidden = true;
       setSource(0, 0);
       paintHand();
     },

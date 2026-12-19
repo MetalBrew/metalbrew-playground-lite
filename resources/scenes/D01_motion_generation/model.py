@@ -19,6 +19,7 @@ from playground_lite.resources.models.export import (
 from playground_lite.resources.models.lift import mount_lift
 from playground_lite.resources.models.pack import pack_scenes
 from playground_lite.resources.scenes.A01_basic.end_effectors import (
+    WRIST_YAW,
     attach_end_effector,
     end_effector_geoms,
     prepare_end_effector,
@@ -81,8 +82,9 @@ def main():
         configure=configure,
     )
     data = mujoco.MjData(model)
-    for side, roll in (("left", 0.18), ("right", -0.18)):
-        data.joint(f"{side}_shoulder_roll_joint").qpos[0] = roll
+    for side, sign in (("left", 1), ("right", -1)):
+        data.joint(f"{side}_shoulder_roll_joint").qpos[0] = sign * 0.18
+        data.joint(f"{side}_wrist_yaw_joint").qpos[0] = -sign * WRIST_YAW
     mujoco.mj_forward(model, data)
     joints = np.array([model.joint(joint).id for joint in names])
     qadr, dofs = model.jnt_qposadr[joints], model.jnt_dofadr[joints]

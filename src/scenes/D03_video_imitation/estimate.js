@@ -44,20 +44,10 @@ export async function hasAudioTrack(source, signal) {
   }
 }
 
-export async function estimateVideo(url, signal, progress, source, mirrored) {
-  const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }).catch(() => null);
+export async function estimateVideo(url, signal, report, source, mirrored) {
+  const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
   signal.throwIfAborted();
-  if (adapter && !adapter.info?.isFallbackAdapter) {
-    try { return await estimate(url, signal, progress, source, true, mirrored); }
-    catch (error) {
-      signal.throwIfAborted();
-      console.warn(msg.imitation.gpuFailed, error);
-    }
-  }
-  return estimate(url, signal, progress, source, false, mirrored);
-}
-
-async function estimate(url, signal, report, source, gpu, mirrored) {
+  const gpu = adapter && !adapter.info.isFallbackAdapter;
   const video = document.createElement('video');
   video.preload = 'auto'; video.muted = true; video.playsInline = true;
   let worker, pending;
@@ -91,16 +81,10 @@ async function estimate(url, signal, report, source, gpu, mirrored) {
       worker.postMessage(message, transfer);
     });
     progress('models', 0);
-    const { handError: loadHandError } = await ask({ type: 'load', count, mirrored });
-    let handTracking = loadHandError ? 'unavailable' : 'ready';
-    if (loadHandError) console.warn(msg.imitation.handStart, loadHandError);
+    await ask({ type: 'load', count, mirrored });
     const size = { resizeWidth, resizeHeight };
     const decoded = framesFromFile(source, count, duration, size, signal);
-    const decode = () => decoded.next().catch((error) => {
-      if (!signal.aborted) console.warn(msg.imitation.format, error);
-      return { done: true };
-    });
-    let pendingFrame = decode();
+    let pendingFrame = decoded.next();
     progress('image', 0);
     try {
       for (let frame = 0; frame < count; frame++) {
@@ -118,17 +102,13 @@ async function estimate(url, signal, report, source, gpu, mirrored) {
         }
         if (signal.aborted) { image.close(); signal.throwIfAborted(); }
         const inference = ask({ type: 'frame', image }, [image]);
-        if (next && !next.done && frame + 1 < count) pendingFrame = decode();
-        const { handError } = await inference;
-        if (handError) {
-          handTracking = 'unavailable';
-          console.warn(msg.imitation.handInterrupted, handError);
-        }
+        if (next && !next.done && frame + 1 < count) pendingFrame = decoded.next();
+        await Promise.all([inference, pendingFrame]);
         progress('image', (frame + 1) / count);
       }
     } finally {
-      (await pendingFrame)?.value?.close();
-      await decoded.return();
+      try { (await pendingFrame)?.value?.close(); }
+      finally { await decoded.return(); }
     }
     progress('lift', 0);
     const { xy, xyz, handFrames, handPoints } = await ask({ type: 'lift', aspect: height / width });
@@ -138,8 +118,7 @@ async function estimate(url, signal, report, source, gpu, mirrored) {
     if (Math.abs(video.currentTime - posterTime) > .0001) await mediaEvent(video, 'seeked', signal, () => { video.currentTime = posterTime; });
     poster.getContext('2d').drawImage(video, 0, 0, resizeWidth, resizeHeight);
     const thumbnail = await new Promise((resolve) => poster.toBlob(resolve, 'image/webp', .85));
-    if (handFrames) handTracking = 'detected';
-    else if (handTracking === 'ready') handTracking = 'missing';
+    const handTracking = handFrames ? 'detected' : 'missing';
     return { xy, xyz, handFrames, handPoints, handTracking, duration, thumbnail, aspect: width / height, rate: poseRate, frames: count, backend };
   } finally {
     signal.removeEventListener('abort', abort);

@@ -7,7 +7,21 @@ export function fileContent(bytes) {
   catch { return bytes; }
 }
 
-// Only mirror the project tree. Never enumerate package caches or follow links.
+export function fileChanges(before, after, prefix = '') {
+  const changes = new Map();
+  for (const path of before.keys()) {
+    if (path.startsWith(prefix) && !after.has(path.slice(prefix.length))) changes.set(path, undefined);
+  }
+  for (const [path, value] of after) if (!equal(before.get(prefix + path), value)) changes.set(prefix + path, value);
+  return changes;
+}
+
+export function update(files, changes) {
+  for (const [path, value] of changes) {
+    if (value === undefined) files.delete(path); else files.set(path, value);
+  }
+}
+
 export function createFilesystem(py) {
   const fs = py.FS;
   let mirror = new Map(), invalidate = false;
@@ -92,7 +106,7 @@ del _refresh
     },
     sync,
     collect() {
-      const next = new Map(), changes = new Map();
+      const next = new Map();
       function scan(dir) {
         const names = fs.readdir(root + '/' + dir).filter(name => !['.', '..', '__pycache__'].includes(name));
         if (dir && (!names.length || mirror.has(dir.slice(0, -1)))) next.set(dir.slice(0, -1), null);
@@ -111,10 +125,9 @@ del _refresh
         }
       }
       scan('');
-      for (const path of new Set([...next.keys(), ...mirror.keys()])) {
-        if (equal(mirror.get(path), next.get(path))) continue;
-        changes.set(path, next.get(path));
-        if (!next.has(path)) stamps.delete(path);
+      const changes = fileChanges(mirror, next);
+      for (const [path, value] of changes) {
+        if (value === undefined) stamps.delete(path);
         if (path.endsWith('.py')) invalidate = true;
       }
       mirror = next;

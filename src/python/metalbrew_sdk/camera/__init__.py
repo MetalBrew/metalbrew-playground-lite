@@ -2,7 +2,7 @@ import numpy as np
 
 from .._browser import ensure_package
 from ..geometry import Pose
-from .camera import Cameras, decode_jpeg
+from .camera import _jpeg_rgb
 
 
 class Camera:
@@ -18,14 +18,12 @@ class Camera:
                 else self._name.removesuffix("_camera")
             )
             ensure_package("PIL")
-            with Cameras(key) as cameras:
-                frame = cameras.next_frame(key, timeout=2)
-                if frame is None:
-                    raise TimeoutError(key)
-                _, jpeg = frame
-            rgb = decode_jpeg(jpeg)[:, :, ::-1]
+            frame = backend.camera_frame(key, None, 2)
+            if frame is None:
+                raise TimeoutError(key)
+            rgb = _jpeg_rgb(frame[1])
             if key == "observation.images.global":
-                rgb = rgb[:, : rgb.shape[1] // 2]  # Left eye of the stereo pair.
+                rgb = rgb[:, : rgb.shape[1] // 2]
             return CameraFrame(rgb.copy())
         name = next(
             (n for n in backend.metadata["cameras"] if n.split("/")[-1] == self._name),
@@ -81,10 +79,8 @@ class CameraFrame:
         """Show a small color preview without resizing the captured arrays."""
         from io import BytesIO
 
-        try:
-            from PIL import Image
-        except ImportError:
-            return None
+        ensure_package("PIL")
+        from PIL import Image
 
         preview = Image.fromarray(self.rgb)
         preview.thumbnail((384, 288))

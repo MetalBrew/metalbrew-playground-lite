@@ -15,7 +15,7 @@ export function cameraPreview({ label, retry = false, overlay = false, remote = 
   const placeholder = `${gestureGlyph(Camera, 40)}<strong>${msg.camera.accessRequired}</strong>`;
   const tracking = overlay || remote;
   const media = remote ? `<div class="gesture-remote-status">${gestureGlyph(Camera, 36)}<strong>${label}</strong></div>`
-    : `<canvas data-camera-fill hidden aria-hidden="true"></canvas><video autoplay playsinline muted aria-label="${label}"></video><canvas data-camera-frame hidden aria-hidden="true"></canvas>`;
+    : `<canvas data-camera-fill hidden aria-hidden="true"></canvas><video autoplay playsinline muted aria-label="${label}"></video>`;
   return `<div class="gesture-preview${tracking ? ' gesture-tracking-preview' : ''}${remote ? ' gesture-remote-preview' : ''}" data-state="loading">
     <div class="gesture-preview-media">${media}${tracking ? '<canvas data-camera-overlay aria-hidden="true"></canvas>' : ''}</div>
     ${retry ? `<button type="button" class="gesture-preview-placeholder" data-gesture-start>${placeholder}</button>` : `<div class="gesture-preview-placeholder">${placeholder}</div>`}

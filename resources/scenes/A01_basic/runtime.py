@@ -7,7 +7,7 @@ import mujoco
 import numpy as np
 
 from core.process import DISPLAY_HZ, GracefulExit
-from input_devices.vr.vr import UDP_IP, UDP_PORT
+from input_devices.vr.vr import UDP_IP, UDP_PORT, VRTeleop
 from playground_lite.resources.scenes.A01_basic.controllers import (
     RelativeHands,
 )
@@ -127,14 +127,10 @@ def run_simulation(scene, args, automatic_factory=None):
             automatic_runner(automatic_factory)
         active_automatic = automatic
         if args.xr:
-            from input_devices.vr.vr import VRController
-
             relative = RelativeHands(scene, args.view_to_head)
-            receiver = VRController(
-                args.ip, args.port, hand_tracking=not scene.grippers
+            receiver = resources.enter_context(
+                VRTeleop(args.ip, args.port, hand_tracking=not scene.grippers)
             )
-            resources.callback(receiver.close)
-            receiver.start()
         exiting = resources.enter_context(GracefulExit())
         camera, option = mujoco.MjvCamera(), mujoco.MjvOption()
         scene.configure_viewer(SimpleNamespace(cam=camera, opt=option))
@@ -260,8 +256,6 @@ def run_simulation(scene, args, automatic_factory=None):
                     else "desktop"
                 )
                 message = f"{scene.title}\n{scene.instructions}\n{scene.viewer_text()}\nMode: {mode} | Realtime: {realtime:.2f}x | IK: {scene.ik.backend.upper()} {scene.error}"
-                if receiver is not None:
-                    message += f" | UDP: {receiver.error}"
                 viewer.publish(message, images)
                 published = now
             deadline += scene.model.opt.timestep

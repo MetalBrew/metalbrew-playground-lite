@@ -4,7 +4,7 @@
 .gesture-preview[data-active=true]::after{border-color:var(--success);box-shadow:inset 0 0 13px color-mix(in srgb,var(--success) 50%,transparent)}
 .gesture-preview-media,.gesture-preview-placeholder,.gesture-preview-loading{position:absolute;inset:0;border-radius:inherit;opacity:0;visibility:hidden;transition:opacity .2s var(--ease,ease),visibility 0s .2s}
 .gesture-preview-media{display:grid;place-items:center;overflow:hidden;background:#111;pointer-events:none}
-.gesture-preview-media :is(video,[data-camera-frame]){grid-area:1/1;width:var(--camera-image-width,100%);height:var(--camera-image-height,100%);min-width:0;min-height:0;object-fit:contain;position:relative}
+.gesture-preview-media video{grid-area:1/1;width:var(--camera-image-width,100%);height:var(--camera-image-height,100%);min-width:0;min-height:0;object-fit:contain;position:relative}
 .gesture-preview-media [data-camera-fill]{position:absolute;inset:calc(-1 * var(--camera-fill-bleed));width:calc(100% + 2 * var(--camera-fill-bleed));height:calc(100% + 2 * var(--camera-fill-bleed));filter:blur(12px)}
 .gesture-preview-media [data-camera-overlay]{position:absolute;inset:0;width:100%;height:100%;font-size:.15625rem}
 .gesture-preview-media.mirrored :is(video,canvas){transform:scaleX(-1)}

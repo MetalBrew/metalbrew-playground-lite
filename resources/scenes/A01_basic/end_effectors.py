@@ -5,6 +5,8 @@ import numpy as np
 
 from core.robots.eef import END_EFFECTOR_MODELS, set_wuji_mount
 
+WRIST_YAW = 0.12
+
 
 def end_effector_geoms(model):
     return [

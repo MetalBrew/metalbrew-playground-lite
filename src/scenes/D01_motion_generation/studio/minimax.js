@@ -1,4 +1,3 @@
-import { anySignal } from '../../../abort.js';
 import { msg } from '../../../locales/index.js';
 import { encodeFlac } from './audio-render.js';
 import { minimaxModel, normalizeMinimax } from './minimax-spec.js';
@@ -76,7 +75,7 @@ export async function synthesizeMinimax(input, apiKey, signal) {
     const startSample = start === undefined ? sampleCount + Math.round(gap * sampleRate) : Math.round(start * sampleRate);
     if (startSample < sampleCount) throw new Error(msg.speech.overlap(lines.length + 1, (sampleCount / sampleRate).toFixed(4)));
     if (startSample >= 120 * sampleRate) throw new Error(msg.speech.tooLong);
-    const timeout = anySignal([signal, AbortSignal.timeout(60_000)]);
+    const timeout = AbortSignal.any([signal, AbortSignal.timeout(60_000)]);
     const { hex, subtitles } = await requestLine(spec, key, timeout);
     const buffer = await decoder.decodeAudioData(wavBytes(hex).buffer);
     signal.throwIfAborted();

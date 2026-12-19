@@ -6,7 +6,7 @@ def check_xr(scene):
     import struct
     from time import perf_counter, sleep
 
-    from input_devices.vr.vr import VRController
+    from input_devices.vr.vr import VRTeleop
     from playground_lite.resources.scenes.A01_basic.controllers import (
         RelativeHands,
     )
@@ -22,7 +22,7 @@ def check_xr(scene):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    receiver = VRController("127.0.0.1", port)
+    receiver = VRTeleop("127.0.0.1", port)
     node = struct.Struct("<6hB6hB")
     sequence = 0
 
@@ -41,8 +41,12 @@ def check_xr(scene):
         nonlocal sequence
         sequence += 1
         flags = 127 if tracked else 67
-        payload = bytearray(2099)
-        struct.pack_into("<I", payload, 0, 4)
+        payload = bytearray(260)
+        app_flags = 1 | 8 | (2 if enabled else 0)
+        struct.pack_into(
+            "<IIQBB", payload, 0, 17, sequence, sequence * 10000000, app_flags, 8
+        )
+        struct.pack_into("<BBI5f", payload, 18, 15, 0, 4, 0, 0, 0, trigger, trigger)
         head = np.array((0.0, 0.0, 1.6)) + world_shift
         rotation = (
             np.array(((0, -1, 0), (1, 0, 0), (0, 0, 1))) if rotated else np.eye(3)
@@ -62,16 +66,20 @@ def check_xr(scene):
                 node_flags,
             )
 
-        write_node(4, head, rotated, flags)
+        half = np.sqrt(0.5)
+        q = (half, 0, 0, half) if rotated else (1, 0, 0, 0)
+        struct.pack_into("<7f", payload, 44, *head, *q)
+        payload[140] = flags
         for index, position in enumerate(
             ((0.231, 0.167, 0.148), (0.231, -0.167, 0.148)), 1
         ):
-            offset = 4 + index * 39
-            write_node(offset, position, False, flags | (128 if held else 0))
+            struct.pack_into("<7f", payload, 44 + index * 28, *position, 1, 0, 0, 0)
+            offset = 140 + index * 26
+            payload[offset] = flags | (128 if held else 0)
             struct.pack_into(
                 "<HHB4h",
                 payload,
-                offset + 26,
+                offset + 1,
                 0,
                 0,
                 7,
@@ -80,24 +88,14 @@ def check_xr(scene):
                 round(trigger * 32767),
                 round(grip * 32767),
             )
-        for offset, lateral in ((121, 0.167), (797, -0.167)):
+        for offset, lateral in ((208, 0.167), (234, -0.167)):
             position = head + rotation @ np.array((0.3, lateral, -0.35)) + hand_shift
             write_node(offset, position, rotated, flags)
-        app_flags = 1 | 8 | (2 if enabled else 0)
-        for stream, (offset, length) in enumerate(
-            ((0, 121), (121, 676), (797, 676), (1473, 626))
-        ):
-            packet = (
-                struct.pack(
-                    "<IIQH", 17, sequence, sequence * 10000000, app_flags | stream << 8
-                )
-                + payload[offset : offset + length]
-            )
-            sender.sendto(packet, ("127.0.0.1", port))
+        sender.sendto(payload, ("127.0.0.1", port))
         deadline = perf_counter() + 1
         while perf_counter() < deadline:
             raw = receiver.read()
-            if raw is not None and raw.seq == sequence:
+            if raw.key == (17, sequence):
                 targets.update(raw)
                 return
             sleep(0.001)

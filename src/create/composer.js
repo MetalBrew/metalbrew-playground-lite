@@ -1,7 +1,6 @@
 import Setting from '@icon-park/svg/es/icons/SettingTwo';
 import { modelLabel, modelMenu } from './model-menu.js';
 import { reasoningProfile } from '../authoring/reasoning.js';
-import { anySignal } from '../abort.js';
 import { msg } from '../locales/index.js';
 import { listModels } from '../authoring/api.js';
 import { loadAPI, saveAPI, observeAPI } from '../authoring/api-config.js';
@@ -66,7 +65,7 @@ export function createComposerControls({ actions, configure, attachments }) {
     if (!config.apiKey || !config.baseUrl || !config.model || catalog || request) return;
     const current = request = new AbortController();
     try {
-      const result = await listModels(config, anySignal([current.signal, AbortSignal.timeout(20000)]));
+      const result = await listModels(config, AbortSignal.any([current.signal, AbortSignal.timeout(20000)]));
       if (request === current) { catalog = result; refresh(); }
     } catch { /* The saved model remains usable if listing fails. */ }
     finally { if (request === current) request = null; }

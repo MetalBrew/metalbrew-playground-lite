@@ -1,4 +1,4 @@
-import { locale, msg } from '../locales/index.js';
+import { locale } from '../locales/index.js';
 const sampleInterval = 175;
 const targetDuration = 3000;
 const calibrationTimeout = 5000;
@@ -59,21 +59,16 @@ export function calibrateCamera(width, height, onStatus) {
     busy = false;
     if (performance.now() - started >= targetDuration) settle();
   };
-  worker.onerror = (event) => { console.error(msg.camera.calibrationFailed, event.message); finish(null); };
+  worker.onerror = () => finish(null);
   function sample(source, now) {
     if (busy || stopped || now - lastSample < sampleInterval) return;
-    try {
-      lastSample = now;
-      context.drawImage(source, 0, 0, canvas.width, canvas.height);
-      const frame = context.getImageData(0, 0, canvas.width, canvas.height);
-      busy = true;
-      attempted++;
-      worker.postMessage(frame, [frame.data.buffer]);
-      onStatus({ state: 'sampling', attempted });
-    } catch (error) {
-      console.error(msg.camera.calibrationImage, error);
-      finish(null);
-    }
+    lastSample = now;
+    context.drawImage(source, 0, 0, canvas.width, canvas.height);
+    const frame = context.getImageData(0, 0, canvas.width, canvas.height);
+    busy = true;
+    attempted++;
+    worker.postMessage(frame, [frame.data.buffer]);
+    onStatus({ state: 'sampling', attempted });
   }
   const target = setTimeout(settle, targetDuration);
   const deadline = setTimeout(() => finish(fuseFocalSamples(samples)), calibrationTimeout);

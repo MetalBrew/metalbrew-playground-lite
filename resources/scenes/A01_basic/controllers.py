@@ -3,8 +3,6 @@ import os
 import mujoco
 import numpy as np
 
-from input_devices.vr.vr import HAND_TO_MEDIAPIPE, VRPose
-
 SIDES = ("left", "right")
 
 
@@ -13,14 +11,13 @@ class RelativeHands:
         self.scene = scene
         self.frame = None
         self.anchor = scene.head_position - view_to_head
-        self.hand_tracking = not scene.grippers
         if self.anchor.shape != (3,) or not np.isfinite(self.anchor).all():
             raise ValueError("头部参考位置必须是有限的三维向量")
         self.offsets, self.space = scene.wrist_offsets, None
         self.targets = np.tile(np.eye(4), (2, 1, 1))
         self.valid = [False, False]
         self.points: list[np.ndarray | None] = [None, None]
-        self.controls: list[VRPose | None] = [None, None]
+        self.controls: list[float | None] = [None, None]
         self.mode = "waiting"
         self._poses = np.tile(np.eye(4), (3, 1, 1))
         self._tracked = np.zeros(3, dtype=bool)
@@ -30,7 +27,7 @@ class RelativeHands:
             np.zeros(9),
             np.zeros(3),
         )
-        if self.hand_tracking:
+        if not scene.grippers:
             os.environ["WUJI_TELEMETRY_DISABLE"] = "1"
             from wuji_sdk import Handedness, HandModel, RetargetSession, set_log_level
 
@@ -41,32 +38,18 @@ class RelativeHands:
                 hand.retargeter = RetargetSession.for_hand(
                     HandModel.WujiHand2, side=side
                 )
-        self._points = np.zeros((2, 21, 3), dtype=np.float32)
 
     def update(self, raw):
         self.valid[:] = [False, False]
         self.points[:] = self.controls[:] = [None, None]
-        if raw is None or raw.hand_tracking != self.hand_tracking:
+        if not raw.tracking_enabled:
             return
         self.mode = "hands" if raw.hand_tracking else "controllers"
-        space = raw.session, raw.space_epoch, self.mode
-        if space != self.space:
-            self.space = space
+        if raw.tracking_epoch != self.space:
+            self.space = raw.tracking_epoch
             self.scene.reset_hands()
-        if not raw.focused or not raw.tracking_enabled:
-            return
-        hands = raw.hand_joints
-        if self.hand_tracking and not all(hands):
-            return
-        nodes = (
-            tuple(hand[1] for hand in hands)
-            if raw.hand_tracking
-            else raw.raw_controllers
-        )
-        if len(nodes) != 2:
-            return
         self._tracked.fill(False)
-        for index, node in enumerate((raw.head, *nodes)):
+        for index, node in enumerate((raw.head, *raw.wrists)):
             if node.flags & 15 != 15:
                 continue
             self._quaternion[:] = node.quaternion
@@ -95,17 +78,10 @@ class RelativeHands:
             np.matmul(relative, self.offsets[self.mode][side], out=target)
             target[:3, 3] += self.anchor
             self.valid[side] = True
-            if not raw.hand_tracking:
-                self.controls[side] = (raw.left_hand, raw.right_hand)[side]
-                continue
-            points = self._points[side]
-            for index, joint in enumerate(HAND_TO_MEDIAPIPE):
-                node = hands[side][joint]
-                if node.flags & 0x41 != 0x41:
-                    break
-                points[index] = node.position
+            if raw.hand_tracking:
+                self.points[side] = raw.hand_points[side]
             else:
-                self.points[side] = points
+                self.controls[side] = (raw.left_hand, raw.right_hand)[side].gripper
 
     def drive(self, receiver):
         raw = receiver.read()
@@ -164,11 +140,9 @@ class GripperController:
         self.reason = "夹爪复位" if open_hand else "保持夹爪目标"
 
     def update(self, points, control):
-        if control is not None and control.flags & 64 and control.axes_supported & 6:
-            trigger = control.axes[2 if control.axes_supported & 2 else 3]
-            if np.isfinite(trigger):
-                self.command[0] = self.limits[0, 1] * np.clip(trigger, 0, 1)
-                self.reason = "扳机控制夹爪"
+        if control is not None:
+            self.command[0] = self.limits[0, 1] * control
+            self.reason = "扳机控制夹爪"
         else:
             self.reason = "保持夹爪目标"
         return self.command

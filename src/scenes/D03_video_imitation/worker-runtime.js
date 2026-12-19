@@ -42,8 +42,6 @@ export function runInferenceWorker(ort, runtime, executionProviders) {
       ]);
       wasmBinaryPath = URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' }));
       handDetector = await createHandLandmarker(mirrored, { wasmLoaderPath, wasmBinaryPath }, weights);
-    } catch (error) {
-      return error.message;
     } finally {
       if (wasmBinaryPath) URL.revokeObjectURL(wasmBinaryPath);
       downloads.release(handFiles);
@@ -53,36 +51,29 @@ export function runInferenceWorker(ort, runtime, executionProviders) {
   self.onmessage = async ({ data }) => {
     try {
       if (data.type === 'load') {
-        const [, handError] = await Promise.all([prepare(data.count, data.mirrored), prepareHands(data.mirrored)]);
-        self.postMessage({ result: { handError } });
+        await Promise.all([prepare(data.count, data.mirrored), prepareHands(data.mirrored)]);
+        self.postMessage({ result: true });
         return;
       }
       if (data.type === 'frame') {
-        let detections, handError;
         try {
           const points = await estimate(data.image);
           xy.set(points, frame * 51);
-          if (handDetector) {
-            try { detections = await handDetector.detect(data.image, points); }
-            catch (error) {
-              handDetector.dispose(); handDetector = null;
-              handError = error.message;
-            }
-          }
-          hands.add(frame++, detections ?? [], points, data.image.width, data.image.height);
+          const detections = await handDetector.detect(data.image, points);
+          hands.add(frame++, detections, points, data.image.width, data.image.height);
         } finally { data.image.close(); }
-        self.postMessage({ result: { handError } });
+        self.postMessage({ result: true });
         return;
       }
       if (data.type === 'lift') {
-        handDetector?.dispose();
+        handDetector.dispose();
         await Promise.all([sessions[0].release(), sessions[1].release()]);
         const xyz = await liftPose(ort, sessions[2], xy, data.aspect, (fraction) => self.postMessage({ stage: 'lift', fraction }));
         const tracked = hands.finish();
         const transfer = [xy.buffer, xyz.buffer];
         if (tracked) transfer.push(tracked.frames.buffer, tracked.projected.buffer);
         self.postMessage({ result: { xy, xyz, handFrames: tracked?.frames, handPoints: tracked?.projected } }, transfer);
-      } else self.postMessage({ result: true });
+      } else throw Error('Unknown inference request: ' + data.type);
     } catch (error) { self.postMessage({ error: error.message }); }
   };
 }

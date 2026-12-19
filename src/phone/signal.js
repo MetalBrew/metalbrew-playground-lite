@@ -1,4 +1,3 @@
-import { anySignal } from '../abort.js';
 import { locale, msg } from '../locales/index.js';
 export function openPhoneSignal({ role, token, onOpen, onMessage, onError, onClose }) {
   const base = new URL('api/phone/', new URL(import.meta.env.BASE_URL, location.origin));
@@ -32,7 +31,7 @@ export function openPhoneSignal({ role, token, onOpen, onMessage, onError, onClo
   };
   async function exchange(method, message) {
     const response = await fetch(endpoint, {
-      method, cache: 'no-store', signal: anySignal([controller.signal, AbortSignal.timeout(12000)]),
+      method, cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
       headers: { 'X-Playground-Language': locale, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(message),
     });

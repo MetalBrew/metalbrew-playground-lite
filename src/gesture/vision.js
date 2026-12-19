@@ -5,33 +5,14 @@ import { calibrateCamera } from './focal-calibration.js';
 import { cameraError } from './camera.js';
 import { createHandDetector } from './detector.js';
 
-const frameCallbackTimeout = 450;
-const directCaptureDelay = 1000;
-const firstBitmapTimeout = 900;
 const startupTimeout = 8000;
-
-function waitForFirstBitmap(pending) {
-  let expired = false, timer;
-  const bitmap = pending.then((image) => {
-    if (!expired) return image;
-    image.close();
-    return null;
-  });
-  const deadline = new Promise((resolve) => {
-    timer = setTimeout(() => { expired = true; resolve(null); }, firstBitmapTimeout);
-  });
-  return Promise.race([bitmap, deadline]).finally(() => clearTimeout(timer));
-}
 
 export function createGestureVision({ video, onCameraReady, onModelReady, onFov, onPose, onError, onFrame, onPreviewFrame }) {
   const control = new RelativeHandControl();
   const [track] = video.srcObject.getVideoTracks();
   let stopped = false, detector, detecting = false, frame, timer, calibrator, calibration;
-  let useVideoFrame = Boolean(video.requestVideoFrameCallback && video.cancelVideoFrameCallback);
-  let frameRequestedAt, ready = false, cameraReady = false, modelReadyAt, captureContext;
-  let directAttempted = false, directCapture, directError, playbackError;
+  let ready = false, cameraReady = false, modelReadyAt;
   let width = 0, height = 0, focal = referenceFocalLength, previous = null;
-  let mediaTime = NaN, decodedFrames, submittedVideoFrame = false;
   let startedAt = performance.now(), lastFrame = startedAt, lastHand = -Infinity;
   let generation = 0, resetDetector = false, missingVideo = false;
 
@@ -44,8 +25,7 @@ export function createGestureVision({ video, onCameraReady, onModelReady, onFov,
     if (stopped || !ready) return;
     calibrator?.stop();
     reportFov({ state: 'sampling', attempted: 0 });
-    try { calibrator = calibrateCamera(width, height, reportFov); }
-    catch (error) { console.error(msg.camera.calibrationStart, error); reportFov({ state: 'failed' }); }
+    calibrator = calibrateCamera(width, height, reportFov);
   }
 
   function reset(state = 'searching') {
@@ -56,17 +36,10 @@ export function createGestureVision({ video, onCameraReady, onModelReady, onFov,
     lastHand = -Infinity;
   }
 
-  function cancelFrame() {
-    if (frame == null) return;
-    if (useVideoFrame && !directCapture) video.cancelVideoFrameCallback(frame);
-    else cancelAnimationFrame(frame);
-    frame = null;
-  }
-
   function stop() {
     if (stopped) return;
     stopped = true;
-    cancelFrame();
+    if (frame != null) video.cancelVideoFrameCallback(frame);
     clearInterval(timer);
     calibrator?.stop();
     document.removeEventListener('visibilitychange', resumePlayback);
@@ -89,30 +62,13 @@ export function createGestureVision({ video, onCameraReady, onModelReady, onFov,
       startedAt = performance.now();
       if (detector) modelReadyAt = startedAt;
     }
-    if (video.paused) {
-      video.play().then(() => { playbackError = null; }, (error) => { playbackError = error; });
-    }
+    if (video.paused) video.play().catch(error => {
+      if (!stopped && !document.hidden) fail(error.name === 'NotAllowedError' ? msg.camera.playbackBlocked : cameraError(error));
+    });
   }
 
   function schedule() {
-    frameRequestedAt = performance.now();
-    frame = useVideoFrame && !directCapture
-      ? video.requestVideoFrameCallback(capture)
-      : requestAnimationFrame(capture);
-  }
-
-  function acceptVideoFrame(now, metadata) {
-    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) return false;
-    if (!metadata) {
-      const time = video.currentTime;
-      const frames = video.getVideoPlaybackQuality?.().totalVideoFrames;
-      if (time === mediaTime && frames === decodedFrames && (!detector || submittedVideoFrame)) return false;
-      mediaTime = time;
-      decodedFrames = frames;
-    }
-    receivedFrame(now);
-    onPreviewFrame(video, now);
-    return true;
+    frame = video.requestVideoFrameCallback(capture);
   }
 
   function receivedFrame(now) {
@@ -135,58 +91,16 @@ export function createGestureVision({ video, onCameraReady, onModelReady, onFov,
     }
   }
 
-  async function capture(now, metadata) {
-    if (stopped) return;
+  async function capture(now) {
     frame = null;
     if (document.hidden || track.muted) { schedule(); return; }
-    const direct = directCapture;
-    if (direct ? cameraReady && !detector : !acceptVideoFrame(now, metadata) || !detector) { schedule(); return; }
-
-    let bitmap;
+    let source;
     try {
-      let source;
-      if (direct) {
-        try { bitmap = await direct.grabFrame(); }
-        catch (error) {
-          if (!stopped) {
-            directError = error;
-            directCapture = null;
-            onPreviewFrame(null);
-          }
-          return;
-        }
-        if (stopped || document.hidden || track.muted || !bitmap.width || !bitmap.height) return;
-        now = performance.now();
-        receivedFrame(now);
-        onPreviewFrame(bitmap, now);
-        source = bitmap;
-        if (!detector) return;
-      } else {
-        submittedVideoFrame = true;
-        const { videoWidth, videoHeight } = video;
-        if (!captureContext) {
-          let captureError;
-          try {
-            const pending = createImageBitmap(video, { colorSpaceConversion: 'none' });
-            bitmap = await (ready ? pending : waitForFirstBitmap(pending));
-          } catch (error) { captureError = error; }
-          if (stopped) return;
-          if (!bitmap) {
-            captureContext = document.createElement('canvas').getContext('2d', { alpha: false });
-            if (!captureContext) throw captureError ?? new Error(msg.camera.readFailed);
-          }
-        }
-        if (stopped || document.hidden || track.muted || video.videoWidth !== videoWidth || video.videoHeight !== videoHeight) return;
-        source = bitmap;
-        if (captureContext) {
-          source = captureContext.canvas;
-          if (source.width !== videoWidth) source.width = videoWidth;
-          if (source.height !== videoHeight) source.height = videoHeight;
-          captureContext.drawImage(video, 0, 0, videoWidth, videoHeight);
-        }
-        if (source.width !== videoWidth || source.height !== videoHeight) return;
-      }
-
+      receivedFrame(now);
+      onPreviewFrame(now);
+      if (!detector) return;
+      source = await createImageBitmap(video, { colorSpaceConversion: 'none' });
+      if (stopped || document.hidden || track.muted || source.width !== video.videoWidth || source.height !== video.videoHeight) return;
       updateDimensions(source.width, source.height);
       if (calibration?.state === 'pending' && !control.pinched) {
         focal = calibration.result.focalLength;
@@ -198,7 +112,7 @@ export function createGestureVision({ video, onCameraReady, onModelReady, onFov,
       const attempt = generation;
       detecting = true;
       const [hand] = await detector.detect(source);
-      if (stopped || attempt !== generation || document.hidden || track.muted || !direct && (video.videoWidth !== width || video.videoHeight !== height)) return;
+      if (stopped || attempt !== generation || document.hidden || track.muted || video.videoWidth !== width || video.videoHeight !== height) return;
       if (!ready) {
         ready = true;
         onFrame();
@@ -217,7 +131,7 @@ export function createGestureVision({ video, onCameraReady, onModelReady, onFov,
     } catch (error) {
       if (!stopped) fail(cameraError(error));
     } finally {
-      bitmap?.close();
+      source?.close();
       detecting = false;
       if (stopped) disposeDetector();
       else schedule();
@@ -225,15 +139,8 @@ export function createGestureVision({ video, onCameraReady, onModelReady, onFov,
   }
 
   function startupFailure() {
-    console.warn(msg.camera.startFailed, {
-      trackState: track.readyState, muted: track.muted, playbackState: video.readyState,
-      paused: video.paused, width: video.videoWidth, height: video.videoHeight,
-      directAttempted, directError, playbackError,
-    });
     if (detecting) return msg.camera.frameTimeout;
     if (track.muted) return msg.camera.background;
-    if (playbackError?.name === 'NotAllowedError') return msg.camera.playbackBlocked;
-    if (directAttempted) return msg.camera.emptyTrack;
     if (cameraReady) return msg.camera.noUsableFrames;
     return msg.camera.displayFailed;
   }
@@ -256,23 +163,6 @@ export function createGestureVision({ video, onCameraReady, onModelReady, onFov,
   schedule();
   timer = setInterval(() => {
     const now = performance.now();
-    if (!document.hidden && frame != null && !directCapture) {
-      if (!directAttempted && typeof ImageCapture === 'function' && now - lastFrame > directCaptureDelay) {
-        directAttempted = true;
-        try {
-          const capture = new ImageCapture(track);
-          cancelFrame();
-          directCapture = capture;
-          reset('lost');
-          width = height = 0;
-          schedule();
-        } catch (error) { directError = error; }
-      } else if (useVideoFrame && now - frameRequestedAt > frameCallbackTimeout) {
-        cancelFrame();
-        useVideoFrame = false;
-        schedule();
-      }
-    }
     if (!ready) {
       if (!document.hidden && (!cameraReady && now - startedAt > startupTimeout || detector && now - modelReadyAt > startupTimeout)) fail(startupFailure());
       return;

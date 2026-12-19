@@ -298,6 +298,14 @@ function suspend() {
   clearTimeout(remoteVisual); remoteVisual = null;
   stopRequested = true; clearControl();
 }
+async function yieldControl() {
+  await (globalThis.scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0)));
+  lastYield = performance.now();
+  if (stopRequested) throw Error(msg.kernel.stopped);
+}
+function jointTorque(dof, i) {
+  return data.qfrc_actuator[dof] + (running && positionMode ? commands[4][i] : 0);
+}
 const bridge = {
   get generation() { return generation; },
   get meta() { return meta; },
@@ -334,9 +342,16 @@ const bridge = {
     clearControl({ devices: false }); snapshot();
     if (release) owner = null;
   },
+  joint(name) {
+    if (remote) return remote.joint(name);
+    const i = meta.joints.indexOf(name);
+    if (i < 0) throw new Error(msg.robot.mismatch);
+    const dof = meta.dofs[i];
+    return [data.qpos[meta.qadr[i]], data.qvel[dof], application ? null : jointTorque(dof, i)];
+  },
   read() {
     if (remote) return remote.read(data);
-    return { time: data.time, qpos: Array.from(data.qpos), qvel: Array.from(data.qvel), torque: application ? null : meta.dofs.map((dof, i) => data.qfrc_actuator[dof] + (running && positionMode ? commands[4][i] : 0)) };
+    return { time: data.time, qpos: Array.from(data.qpos), qvel: Array.from(data.qvel), torque: application ? null : meta.dofs.map(jointTorque) };
   },
   positionCommand(q, torque) {
     if (remote) return remote.write(toArray(q));
@@ -389,7 +404,7 @@ const bridge = {
   cameraJpeg(names, timeout) { return requestCamera(toArray(names), false, true, timeout); },
   cameraFrame(name, after, timeout) { return remote.camera(name, after, timeout); },
   deviceInfo() { return remote.info; },
-  deviceSnapshot() { return remote.deviceSnapshot(); },
+  deviceSnapshot() { return remote.status(); },
   control(kp, kd, position, velocity, feedforward) {
     if (remote || !running || application) throw new Error(msg.kernel.dynamicsRequired);
     commands = [kp, kd, position, velocity, feedforward].map((row) => vector(row, meta.home.length));
@@ -407,15 +422,11 @@ const bridge = {
           const previous = data.time;
           stepPhysics();
           if (!(data.time > previous) || !Number.isFinite(deadline) || ++steps > 100000) throw Error(msg.kernel.unstable);
-          if (steps % 128 === 0) await new Promise(resolve => setTimeout(resolve, 0));
-          if (stopRequested) throw Error(msg.kernel.stopped);
+          if (steps % 128 === 0) await yieldControl();
         }
         mj.mj_forward(model, data);
       } finally { cycleWait = null; }
-      if (performance.now() - lastYield > 16) {
-        lastYield = performance.now();
-        await new Promise(resolve => setTimeout(resolve, 0));
-      }
+      if (performance.now() - lastYield > 16) await yieldControl();
       return;
     }
     await new Promise((resolve, reject) => { cycleWait = { resolve, reject, time: deadline }; });
@@ -697,8 +708,7 @@ self.onmessage = async ({ data: message }) => {
       send('reset');
     }
   } catch (error) {
-    console.error(error);
-    send('error', { message: error?.message || String(error) });
+    self.postMessage({ type: 'error', id: message.id, message: error.message || String(error) });
   }
 };
 
@@ -713,19 +723,17 @@ function updateRemote(message) {
 
 function renderRemote() {
   remoteVisual = null;
-  if (!remote?.deviceSnapshot()) return;
   try {
-    const state = remote.read(data, false);
-    data.qpos.set(state.qpos); data.qvel.set(state.qvel);
-    const feedback = remote.deviceSnapshot();
-    if (meta.lift && Number.isFinite(feedback?.lift?.height)) data.qpos[meta.lift.qadr] = feedback.lift.height;
+    const feedback = remote?.preview(data);
+    if (!feedback) return;
+    if (meta.lift && Number.isFinite(feedback.lift?.height)) data.qpos[meta.lift.qadr] = feedback.lift.height;
     if (meta.end_effector === 'gripper') ['left', 'right'].forEach((side, i) => {
-      const angle = feedback?.grippers?.[side]?.[0];
+      const angle = feedback.grippers?.[side]?.[0];
       if (Number.isFinite(angle)) data.qpos[meta.hand_q[i][0]] = angle;
     });
     if (meta.end_effector === 'wuji_hand2') meta.hand_q.forEach((indices, side) => {
-      const [positions, , error] = remote.handFeedback(side);
-      if (!error && positions.length === indices.length) indices.forEach((q, i) => { data.qpos[q] = positions[i]; });
+      const row = feedback.hands?.[side ? 'right' : 'left'];
+      if (row && !row[2] && row[0].length === indices.length) indices.forEach((q, i) => { data.qpos[q] = row[0][i]; });
     });
     mj.mj_forward(model, data); snapshot();
   } catch (error) {

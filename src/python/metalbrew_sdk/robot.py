@@ -270,7 +270,7 @@ class Robot:
         raise AttributeError(name)
 
     def read(self, name=None):
-        backend = self._connect()
+        backend = self._backend
         key = None if name is None else name.removesuffix("_joint") + "_joint"
         if self._active and self._control._control_body:
             state = self._control
@@ -283,14 +283,12 @@ class Robot:
                 for joint in state.names
                 if joint in state.online
             }
+        if key is not None:
+            q, dq, torque = backend.transport.joint(key).to_py()
+            return q, dq, None if torque is jsnull else torque
         if backend.environment == "real":
             names = backend.device_info()["joints"]
             rows = backend.device_snapshot()["joints"]
-            if key is not None:
-                row = rows[names.index(key)]
-                if row is None or row is jsnull:
-                    raise RuntimeError(f"Joint feedback unavailable: {key}")
-                return tuple(row[:3])
             return {
                 joint: tuple(row[:3])
                 for joint, row in zip(names, rows, strict=True)
@@ -307,8 +305,6 @@ class Robot:
                 None if torque is None else float(torque[index]),
             )
 
-        if key is not None:
-            return sample(meta["joints"].index(key))
         return {joint: sample(i) for i, joint in enumerate(meta["joints"])}
 
     def _simulation(self):

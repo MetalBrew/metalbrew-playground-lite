@@ -1,4 +1,3 @@
-import { anySignal } from '../../abort.js';
 import { msg } from '../../locales/index.js';
 import { receipt } from './api.js';
 
@@ -11,7 +10,7 @@ export async function runRoboTask({ api, model, instruction, observe, play, stop
   if (!hasEnglishText(instruction)) throw new Error(instructionLanguageError);
   let session, pendingTurn, stopping, history = [];
   const timer = AbortSignal.timeout(roboTaskTimeout);
-  const active = signal ? anySignal([signal, timer]) : timer;
+  const active = signal ? AbortSignal.any([signal, timer]) : timer;
   const halt = () => stopping ??= Promise.resolve().then(stop).catch((error) => onEvent({ phase: 'stop-error', error: error.message }));
   active.addEventListener('abort', halt, { once: true });
   try {

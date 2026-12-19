@@ -574,6 +574,7 @@ def environment():
 
 class ThermosFillingScene(BasicOperationScene):
     wrist_home_offset = (-0.07, 0, 0.07)
+    hand_home_offset = (-0.14, 0, 0.04)
 
     title = "Thermos filling | simulation"
 

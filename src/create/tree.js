@@ -3,6 +3,7 @@ import { projects, directory } from './storage.js';
 import { createProject } from './project.js';
 import { activeProject } from './host.js';
 import { normalizePath, openWorkspace, equal } from './workspace.js';
+import { update } from './filesystem.js';
 import { skills } from './skills.js';
 
 export const scenes = catalog.flatMap(group => group.items).filter(scene => scene.notebook || scene.studio);
@@ -49,15 +50,13 @@ export async function tree() {
   }));
   return entries;
 }
-export async function applyTree(before, after, signal) {
+export async function applyTree(before, changes, signal) {
   const writes = new Map();
-  for (const key of new Set([...before.keys(), ...after.keys()])) {
-    if (equal(before.get(key), after.get(key))) continue;
+  for (const [key, value] of changes) {
     if (!key.startsWith('/workspace/')) throw Error('Read-only mount: ' + key);
     const [, , id, ...parts] = key.split('/');
-    const changes = writes.get(id) ?? new Map();
-    changes.set(normalizePath(parts.join('/')), after.get(key));
-    writes.set(id, changes);
+    if (!writes.has(id)) writes.set(id, new Map());
+    writes.get(id).set(normalizePath(parts.join('/')), value);
   }
   const pending = await Promise.all([...writes].map(async ([id, changes]) => [await resolveProject(id), changes]));
   signal.throwIfAborted();
@@ -68,4 +67,5 @@ export async function applyTree(before, after, signal) {
     project.validate(changes);
   }
   for (const [project, changes] of pending) project.apply(changes, 'agent');
+  update(before, changes);
 }

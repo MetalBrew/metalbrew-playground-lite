@@ -1,4 +1,3 @@
-import { anySignal } from '../../abort.js';
 import { msg } from '../../locales/index.js';
 import { loadRoboConfig, saveRoboConfig } from '../../authoring/api-config.js';
 import { apiIndicator, bindApiIndicator, button } from '../../authoring/panels.js';
@@ -35,7 +34,7 @@ export function createRoboSettings() {
   async function verify() {
     if (controller || test.disabled) return;
     const { apiKey, model } = read();
-    const request = controller = new AbortController(), signal = anySignal([request.signal, AbortSignal.timeout(20_000)]);
+    const request = controller = new AbortController(), signal = AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]);
     health.textContent = ''; verified = failed = false; refresh();
     try {
       const ids = await createRoboAPI(apiKey).models(signal);

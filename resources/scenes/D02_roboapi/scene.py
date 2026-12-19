@@ -54,6 +54,7 @@ def roboapi_scene():
     </worldbody></mujoco>""")
     scene = BasicOperationScene(
         grippers=True,
+        wrist_yaw=0,
         position_servos=True,
         environment=environment,
         object_names=[item["name"] for item in config["objects"]],

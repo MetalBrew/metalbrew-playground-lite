@@ -1,9 +1,7 @@
 import { Bash, defineCommand, InMemoryFs } from 'just-bash/browser';
-import { fileContent } from './filesystem.js';
+import { fileChanges, fileContent } from './filesystem.js';
 
 const fs = new InMemoryFs();
-// Commands may copy references into a project, but cannot modify the reference
-// mounts, even transiently between two commands in the same pipeline.
 const protectedMount = /^\/(sdk|docs|assets|skills|examples)(?:\/|$)/;
 const destination = new Set(['cp', 'mv', 'link', 'symlink']);
 const writes = new Set(['writeFile', 'appendFile', 'mkdir', 'createExclusive', 'rm', 'chmod', 'utimes', 'mv', 'link']);
@@ -22,41 +20,41 @@ const commandFs = new Proxy(fs, {
     };
   },
 });
-const mounted = /^\/(workspace|sdk|docs|assets|skills|examples)\//;
-let initial;
-async function sync(entries) {
-  for (const path of initial?.keys() ?? []) if (!entries.has(path)) await fs.rm(path, { recursive: true, force: true });
-  for (const [path, value] of entries) {
-    await fs.mkdir(path.slice(0, path.lastIndexOf('/')), { recursive: true });
-    if (value === null) await fs.mkdir(path, { recursive: true });
-    else await fs.writeFile(path, value);
+let initial = new Map();
+async function sync(changes) {
+  for (const [path, value] of changes) {
+    const old = initial.get(path);
+    if (value === undefined || old !== undefined && (old === null) !== (value === null)) {
+      await fs.rm(path, { recursive: true, force: true });
+    }
+    if (value === undefined) { initial.delete(path); continue; }
+    await fs.mkdir(value === null ? path : path.slice(0, path.lastIndexOf('/')), { recursive: true });
+    if (value !== null) await fs.writeFile(path, value);
+    if (path.startsWith('/workspace/')) initial.set(path, value);
   }
-  initial = entries;
 }
 async function snapshot() {
   const files = new Map();
-  for (const path of fs.getAllPaths().filter(path => mounted.test(path))) {
+  for (const path of fs.getAllPaths()) {
+    if (!path.startsWith('/workspace/')) continue;
     const stat = await fs.lstat(path);
     if (stat.isSymbolicLink) throw Error('Project symlinks are unsupported');
     if (stat.isFile) files.set(path, fileContent(await fs.readFileBuffer(path)));
     else if (initial.get(path) === null || (path.split('/').length > 3 && !(await fs.readdir(path)).length)) files.set(path, null);
   }
-  return files;
+  const changes = fileChanges(initial, files);
+  initial = files;
+  return changes;
 }
 async function python(args, ctx) {
   const source = args[0] === '-c' ? args[1] : args.length && args[0] !== '-' ?
     await fs.readFile(fs.resolvePath(ctx.cwd, args[0]), 'utf8') : ctx.stdin;
-  const entries = await snapshot();
-  self.postMessage({ source, entries, python: true });
-  return new Promise(resolve => {
-    self.onmessage = async ({ data }) => {
-      initial = entries;
-      try {
-        await sync(data.entries);
-        resolve({ exitCode: data.success ? 0 : 1, stdout: data.output || '', stderr: data.reason || '' });
-      } catch (error) { resolve({ exitCode: 1, stdout: '', stderr: error.message }); }
-    };
-  });
+  const { promise, resolve } = Promise.withResolvers();
+  self.onmessage = event => resolve(event.data);
+  self.postMessage({ source, entries: await snapshot(), python: true });
+  const { success, output, reason, changes } = await promise;
+  await sync(changes);
+  return { exitCode: success ? 0 : 1, stdout: output || '', stderr: reason || '' };
 }
 self.onmessage = async ({ data: { entries, cwd, command } }) => {
   try {

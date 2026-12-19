@@ -1,4 +1,3 @@
-import { anySignal } from '../../abort.js';
 import { locale, msg } from '../../locales/index.js';
 const prefix = '/api/roboapi';
 const requestTimeout = 30_000;
@@ -35,7 +34,7 @@ export function createRoboAPI(key) {
     },
     async schema(model, signal) { return (await request('GET', `/models/${encodeURIComponent(model)}/schema`, null, signal)).value; },
     async open(model, signal) {
-      const { value } = await request('POST', '/sessions', { model }, anySignal([signal, AbortSignal.timeout(requestTimeout)]));
+      const { value } = await request('POST', '/sessions', { model }, AbortSignal.any([signal, AbortSignal.timeout(requestTimeout)]));
       const turn = Number(value.next_turn ?? 1);
       if (typeof value.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(value.id) || !Number.isSafeInteger(turn) || turn < 1) throw new Error(msg.roboapi.invalidSession);
       return { model, id: value.id, turn };
@@ -48,7 +47,7 @@ export function createRoboAPI(key) {
           { type: 'text', text: JSON.stringify({ instruction, state }) },
           { type: 'image_url', image_url: { url: image } },
         ] }],
-      }, anySignal([signal, AbortSignal.timeout(requestTimeout)]));
+      }, AbortSignal.any([signal, AbortSignal.timeout(requestTimeout)]));
       const meta = value.metadata, block = readActionMessage(value);
       if (!block || meta?.session_id !== session.id || Number(meta.turn) !== session.turn || Number(meta.next_turn) !== session.turn + 1) throw new Error(msg.roboapi.invalidTool(requestId));
       session.turn++;

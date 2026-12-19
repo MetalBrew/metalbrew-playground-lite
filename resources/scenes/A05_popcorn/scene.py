@@ -290,6 +290,7 @@ class PopcornScene(BasicOperationScene):
         self.next_drop = 0.0
         super().__init__(
             grippers=grippers,
+            wrist_yaw=0,
             environment=popcorn_spec(seed, warp=self.warp, base_x=base_x),
             base_x=base_x,
             object_names=["carton"] if fixed_scoop else ["scoop", "carton"],

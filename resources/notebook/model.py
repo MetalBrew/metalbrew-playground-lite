@@ -15,6 +15,7 @@ from playground_lite.resources.models.export import (
 )
 from playground_lite.resources.models.pack import pack_scenes
 from playground_lite.resources.scenes.A01_basic.end_effectors import (
+    WRIST_YAW,
     add_gripper_tcp,
     attach_end_effector,
     prepare_end_effector,
@@ -109,12 +110,11 @@ def export():
     qadr, dofs = model.jnt_qposadr[joint_ids], model.jnt_dofadr[joint_ids]
     data = mujoco.MjData(model)
     data.joint("lift_joint").qpos[0] = height
-    for side in ("right", "left"):
+    for side, sign in (("left", 1), ("right", -1)):
         data.joint(f"{side}_shoulder_pitch_joint").qpos[0] = -0.4
-        data.joint(f"{side}_shoulder_roll_joint").qpos[0] = (
-            -0.1 if side == "right" else 0.1
-        )
+        data.joint(f"{side}_shoulder_roll_joint").qpos[0] = sign * 0.1
         data.joint(f"{side}_elbow_joint").qpos[0] = 0.8
+        data.joint(f"{side}_wrist_yaw_joint").qpos[0] = -sign * WRIST_YAW
     mujoco.mj_forward(model, data)
     name = "shared/lift"
     visual = export_scene(SimpleNamespace(model=model, data=data), name)

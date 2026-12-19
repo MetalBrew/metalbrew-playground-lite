@@ -8,7 +8,7 @@ export function remoteCameraMounts({ connection, info }, toast) {
 
     function stream(canvas) {
       const context = canvas.getContext('2d');
-      let stopped = false, timer, failed = false;
+      let stopped = false, timer;
       async function update() {
         let bitmap;
         try {
@@ -22,15 +22,14 @@ export function remoteCameraMounts({ connection, info }, toast) {
           if (canvas.width !== width) canvas.width = width;
           if (canvas.height !== bitmap.height) canvas.height = bitmap.height;
           context.drawImage(bitmap, 0, 0, width, bitmap.height, 0, 0, width, bitmap.height);
-          failed = false;
         } catch (error) {
           if (stopped) return;
+          stopped = true;
           context.clearRect(0, 0, canvas.width, canvas.height);
-          if (!failed) toast(msg.wrist.previewError(error.message));
-          failed = true;
+          toast(msg.wrist.previewError(error.message));
         } finally {
           bitmap?.close();
-          if (!stopped) timer = setTimeout(update, failed || document.hidden ? 1000 : 120);
+          if (!stopped) timer = setTimeout(update, document.hidden ? 1000 : 120);
         }
       }
       void update();

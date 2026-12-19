@@ -492,7 +492,7 @@ export function createVideoImitation({ stage, visual, model, onError }) {
       });
       entry.before(card);
       entryState('add');
-      if (handTracking !== 'detected') onError(handTracking === 'unavailable' ? msg.video.handUnavailable : msg.video.noHands);
+      if (handTracking === 'missing') onError(msg.video.noHands);
       if (!selection) card.querySelector('.video-imitation-thumbnail').focus();
     } catch (error) {
       const cancelled = own.signal.aborted;

@@ -109,6 +109,7 @@ class TagPick(BasicOperationScene):
             )
         super().__init__(
             grippers=True,
+            wrist_yaw=0,
             environment=spec,
             object_names=["cylinder", "pad"],
             keep_cameras=True,

@@ -1,4 +1,3 @@
-import { anySignal } from '../../abort.js';
 import { setPressed } from '../../ui/choice-state.js';
 import { edgeViewport, updateKeyedList } from '../../ui/list.js';
 import { locale, msg } from '../../locales/index.js';
@@ -243,7 +242,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
     }
     if (!modelConfig) { openSettings('models', 'robo'); return; }
     const wantsJudge = judge.checked && (!!llm || !!preset);
-    const controller = new AbortController(), signal = anySignal([controller.signal, simulation.signal]);
+    const controller = new AbortController(), signal = AbortSignal.any([controller.signal, simulation.signal]);
     const recording = createRoboRecording();
     const record = { recording, frames: recording.frames, calls: recording.calls, id: randomUUID(), text: preset?.text ?? text, original: preset?.text ?? text, english: english ? text : '', turn: 0, started: performance.now(), preparing: wantsJudge, status: wantsTranslation || wantsJudge ? msg.roboapi.preparing : msg.roboapi.starting };
     task = controller; shown = record; live = true; lastPreview = -Infinity;
@@ -257,7 +256,7 @@ export function createRoboPanel({ send, stage, visual, metadata }) {
           signal.throwIfAborted();
           if (preset && !llm) condition = compileCondition(preset.condition, config, initial);
           else {
-            const requestSignal = anySignal([signal, AbortSignal.timeout(30_000)]);
+            const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(30_000)]);
             const prepared = await prepareInstruction(llm, { text, translate: wantsTranslation, judge: wantsJudge, scene: config, initial }, requestSignal);
             record.english = prepared.english;
             condition = prepared.condition;

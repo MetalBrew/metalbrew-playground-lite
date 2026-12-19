@@ -1,5 +1,4 @@
 import { msg } from '../locales/index.js';
-import { handSkill } from './hand-skills.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { Downloads, manifest } from '../scenes/resources.js';
 import { icon, statusDot as dot } from '../ui/lite-icons.js';
@@ -13,43 +12,45 @@ const apkRevision = new URL(apkURL).searchParams.get('asset');
 
 const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const makeJoint = () => ({ position: new Float64Array(3), quaternionWXYZ: new Float64Array(4), flags: 0 });
-function joint(view, offset, result) {
-  const largest = view.getUint8(offset + 12), q = result.quaternionWXYZ;
+function readRotation(view, offset, q) {
+  const largest = view.getUint8(offset + 6);
   if (largest > 3) throw new Error(msg.xr.protocol);
-  let sum = 0, cursor = offset + 6;
-  for (let i = 0; i < 4; i++) if (i !== largest) { q[i] = view.getInt16(cursor, true) / 46339.5358; sum += q[i] * q[i]; cursor += 2; }
-  q[largest] = Math.sqrt(Math.max(0, 1 - sum));
-  for (let i = 0; i < 3; i++) result.position[i] = view.getInt16(offset + i * 2, true) * 0.001;
-  result.flags = view.getUint8(offset + 25);
-  if (result.axes) {
-    result.buttons = view.getUint16(offset + 26, true);
-    result.axesSupported = view.getUint8(offset + 30);
-    for (let i = 0; i < 4; i++) result.axes[i] = Math.max(-1, view.getInt16(offset + 31 + i * 2, true) / 32767);
+  let sum = 0;
+  for (let i = 0; i < 4; i++) if (i !== largest) {
+    q[i] = view.getInt16(offset, true) / 46339.5358;
+    sum += q[i] * q[i];
+    offset += 2;
   }
-  return result;
+  if (sum > 1) throw new Error(msg.xr.protocol);
+  q[largest] = Math.sqrt(1 - sum);
 }
-const FOCUSED = 1, ENABLED = 2, HAND_TRACKING = 4, RAW_CONTROLLERS = 8, GESTURE_MODE = 16, HAND_SKILL = 32;
-const ACTIVE = 0x40, ACTIVE_POSE = ACTIVE | 3, TRACKED_POSE = 0x4f, HELD = 0x80;
-const skeletonOffset = [157, 851];
+function readPosition(view, offset, position) {
+  for (let i = 0; i < 3; i++) {
+    const value = view.getFloat32(offset + i * 4, true);
+    if (!(Math.abs(value) <= 32.768)) throw new Error(msg.xr.protocol);
+    position[i] = value;
+  }
+}
+const FOCUSED = 1, ENABLED = 2, HAND_TRACKING = 4, RAW_CONTROLLERS = 8, GESTURE_MODE = 16, SUSPENDED = 32;
+const ACTIVE_POSE = 0x43, TRACKED_POSE = 0x4f, HELD = 0x80;
+const inputTimeout = 100;
+const prefix = 208, pointsBytes = 21 * 12, skeletonBytes = 26 * 8 + 5 * 6;
+const gripBytes = prefix + 2 * 26, bodyBytes = 24 * 14, handBytes = prefix + 2 * (pointsBytes + skeletonBytes);
 const appHome = [[.2306, .167, .1483753], [.2306, -.167, .1483753]];
 const tracked = (node) => (node.flags & TRACKED_POSE) === TRACKED_POSE;
-const fingerChains = [[2, 3, 4], [7, 8, 9], [12, 13, 14], [17, 18, 19], [22, 23, 24]];
 
 const historyKey = 'metalbrew.xr.usb-devices';
 const selectionKey = 'metalbrew.xr.usb-device';
 const deviceStates = {
   disconnected: [msg.common.disconnected, 'red'], missing: [msg.xr.notInstalled, 'yellow'], update: [msg.xr.update, 'blue'], ready: [msg.xr.ready, 'green'],
 };
-function history() {
-  try { return JSON.parse(localStorage.getItem(historyKey) || '[]'); }
-  catch { return []; }
-}
 const stateOf = (device) => !device.adb ? 'disconnected' : !device.versionCode ? 'missing' : device.versionCode === app.code && device.apkRevision === apkRevision ? 'ready' : 'update';
 const stateLabel = (device) => { const [text, color] = deviceStates[stateOf(device)]; return `<span class="xr-device-state">${dot(color)}${text}</span>`; };
 
 export function createXR(actions) {
-  let library, initialization, observer, panel, helpers;
-  const devices = new Map(history().map((device) => [device.serial, { ...device, adb: null }]));
+  let initialization, observer, panel, helpers;
+  const history = JSON.parse(localStorage.getItem(historyKey) ?? '[]');
+  const devices = new Map(history.map(device => [device.serial, { ...device, adb: null }]));
   let selected = localStorage.getItem(selectionKey) || devices.keys().next().value || '';
   let busy = false, refreshPending = false, disposed = false;
   let channel, connecting, inputGrippers, generation = 0, lastPacket = 0, rawSession, rawEpoch, sequence = 0;
@@ -59,9 +60,9 @@ export function createXR(actions) {
   const actual = [new Matrix4(), new Matrix4()], actualValid = [false, false];
   const sceneHome = [new Matrix4(), new Matrix4()];
   const inputPose = new Matrix4();
-  const nodes = Array.from({ length: 3 }, () => ({ ...makeJoint(), axes: new Float64Array(4) }));
+  const nodes = Array.from({ length: 3 }, makeJoint);
   const controllers = [makeJoint(), makeJoint()];
-  const handNodes = [0, 1].map(() => Array.from({ length: 26 }, makeJoint));
+  const bone = new Float64Array(4);
   const handTargets = [Array(20).fill(0), Array(20).fill(0)], gripTargets = [[0], [0]];
   const inputTargets = [0, 1].map(() => [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]);
   const inverseHead = new Matrix4(), target = new Matrix4(), anchor = new Vector3();
@@ -93,7 +94,6 @@ export function createXR(actions) {
   function disconnected(record, adb) {
     if (record.adb !== adb) return;
     record.adb = null;
-    record.installed = null;
     if (channel?.record === record) {
       stop();
       actions.status({ connected: false, tracking: 'disconnected', detail: msg.xr.disconnected });
@@ -126,7 +126,7 @@ export function createXR(actions) {
     if (versionCode === app.code && record.adb === adb) {
       const apk = /^[ \t]*codePath=(\/data\/app\/[\w~./=+-]+)[ \t]*$/m.exec(version)?.[1];
       if (apk) {
-        const digest = await lib.shell(adb, `sha256sum '${apk}/base.apk'`).catch(() => '');
+        const digest = await lib.shell(adb, `sha256sum '${apk}/base.apk'`);
         revision = /^([a-f0-9]{16})[a-f0-9]{48}\s/.exec(digest)?.[1] ?? null;
       }
     }
@@ -136,8 +136,7 @@ export function createXR(actions) {
     record.name = friendly && friendly !== record.model ? friendly : marketName.trim() || friendly || record.model;
     record.versionName = /versionName=(\S+)/.exec(version)?.[1] || '';
     record.versionCode = versionCode;
-    if (versionCode !== app.code || (revision && revision !== apkRevision)) record.installed = null;
-    record.apkRevision = revision ?? (record.installed === adb ? apkRevision : null);
+    record.apkRevision = revision;
     if (!selected) selected = record.serial;
     save();
   }
@@ -221,7 +220,6 @@ export function createXR(actions) {
       const adb = record.adb;
       await lib.install(adb, notify);
       if (record.adb !== adb) throw new Error(msg.xr.reconnect);
-      record.installed = adb;
       await inspect(record.device);
       if (stateOf(record) !== 'ready') throw new Error(msg.xr.verify);
       notify(msg.xr.installed);
@@ -260,7 +258,7 @@ export function createXR(actions) {
   }
   function watchPacket() {
     statusTimer = undefined;
-    const remaining = 300 - (performance.now() - lastPacket);
+    const remaining = inputTimeout - (performance.now() - lastPacket);
     if (remaining > 0) statusTimer = setTimeout(watchPacket, remaining);
     else {
       resetMapping();
@@ -270,28 +268,55 @@ export function createXR(actions) {
   async function receive(connection) {
     try {
       while (channel === connection) {
-        const frame = await connection.reader.readExactly(2171);
+        const length = await connection.reader.readExactly(2);
+        const size = length[0] | (length[1] << 8);
+        if (size !== gripBytes && size !== gripBytes + bodyBytes && size !== handBytes) throw new Error(msg.xr.protocol);
+        const frame = await connection.reader.readExactly(size);
         if (channel === connection && meta) decode(frame);
       }
     } catch (error) {
       if (channel === connection) {
         stop();
         actions.status({ connected: false, tracking: 'disconnected', detail: msg.xr.closed });
-        notify(msg.xr.lost);
+        notify(error.message === msg.xr.protocol ? msg.xr.protocol : msg.xr.lost);
       }
     }
   }
   function decode(buffer) {
     const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-    const session = view.getUint32(0, true), seq = view.getUint32(4, true), flags = view.getUint16(16, true) & 255, epoch = view.getUint32(18, true);
-    if (session !== rawSession || epoch !== rawEpoch) { resetMapping(); rawSession = session; rawEpoch = epoch; sequence = 0; }
-    if (seq <= sequence) return;
-    sequence = seq; lastPacket = performance.now();
-    statusTimer ??= setTimeout(watchPacket, 300);
-    for (let i = 0; i < 3; i++) joint(view, 22 + i * 39, nodes[i]);
-    const isHands = !!(flags & HAND_TRACKING);
-    const rawControllers = !isHands && !!(flags & RAW_CONTROLLERS);
-    if (rawControllers) controllers.forEach((controller, side) => joint(view, skeletonOffset[side], controller));
+    const session = view.getUint32(0, true), seq = view.getUint32(4, true), epoch = view.getUint32(20, true);
+    const flags = view.getUint8(16), valid = view.getUint8(18), status = view.getUint8(206);
+    const mode = flags & (HAND_TRACKING | RAW_CONTROLLERS | GESTURE_MODE);
+    const rawControllers = mode === RAW_CONTROLLERS, isHands = !rawControllers;
+    const hasBody = status === 1 || status === 2, appRelative = mapping === 'relative';
+    const size = isHands ? handBytes : gripBytes + (hasBody ? bodyBytes : 0);
+    if (!session || !seq || view.getUint8(17) !== 8 || buffer.byteLength !== size || status > 3 || view.getUint8(207) > 1 ||
+        (isHands && mode !== HAND_TRACKING && mode !== (HAND_TRACKING | GESTURE_MODE)) || (flags & 0xc0) ||
+        (flags & 3) === ENABLED || ((flags & SUSPENDED) && (flags & 3)) || (valid & 0xc0)) throw new Error(msg.xr.protocol);
+    if (session === rawSession && seq <= sequence) return;
+    const heading = view.getFloat32(24, true), left = view.getFloat32(36, true), right = view.getFloat32(40, true);
+    if (!(Math.abs(heading) <= Math.PI + 1e-6 && left >= 0 && left <= 1 && right >= 0 && right <= 1)) throw new Error(msg.xr.protocol);
+    for (let i = 0; i < 3; i++) {
+      const node = nodes[i], offset = 44 + i * 28, q = node.quaternionWXYZ;
+      readPosition(view, offset, node.position);
+      for (let k = 0; k < 4; k++) q[k] = view.getFloat32(offset + 12 + k * 4, true);
+      const norm = q[0] ** 2 + q[1] ** 2 + q[2] ** 2 + q[3] ** 2;
+      if (!(norm >= .999 && norm <= 1.001)) throw new Error(msg.xr.protocol);
+      node.flags = view.getUint8(140 + i * 26);
+    }
+    for (let side = 0; side < 2; side++) {
+      if (rawControllers) {
+        const node = controllers[side], offset = prefix + side * 26;
+        for (let i = 0; i < 3; i++) node.position[i] = view.getInt16(offset + i * 2, true) * .001;
+        readRotation(view, offset + 6, node.quaternionWXYZ);
+        node.flags = view.getUint8(offset + 25);
+      } else if (!appRelative) {
+        readPosition(view, prefix + side * pointsBytes, nodes[side + 1].position);
+      }
+    }
+    if (session !== rawSession || epoch !== rawEpoch || (!(flags & FOCUSED) && relativeFrame)) resetMapping();
+    rawSession = session; rawEpoch = epoch; sequence = seq; lastPacket = performance.now();
+    statusTimer ??= setTimeout(watchPacket, inputTimeout);
     actions.pose?.({ head: flags & FOCUSED ? nodes[0] : null, controllers: flags & FOCUSED && rawControllers ? controllers : null, session, epoch, time: lastPacket });
     if (isHands === meta.grippers) {
       resetMapping();
@@ -300,33 +325,26 @@ export function createXR(actions) {
     }
     const gesture = !!(flags & GESTURE_MODE);
     const enabled = (flags & (FOCUSED | ENABLED)) === (FOCUSED | ENABLED) && !document.hidden && !paused;
-    if (meta.grippers && !rawControllers) {
-      resetMapping();
-      actions.status({ tracking: 'waiting', detail: msg.xr.installBundled });
-      return;
-    }
-    if (mapping === 'relative') updatePreview(flags, enabled, rawControllers);
+    if (appRelative) updatePreview(flags, enabled, rawControllers);
     if (!enabled) {
       actions.status({ tracking: flags & ENABLED ? 'paused' : 'disabled', detail: msg.xr.enable });
       return;
     }
-    const appRelative = mapping === 'relative';
     if (!appRelative && (!tracked(nodes[0]) || (isHands && !gesture))) {
       actions.status({ tracking: 'waiting', detail: isHands ? msg.xr.absolute : msg.xr.waitingHead });
       return;
     }
     if (!appRelative) matrixOf(nodes[0], inverseHead).invert();
-    const [w, x, y, z] = nodes[0].quaternionWXYZ;
-    const forwardX = 1 - 2 * (y * y + z * z), forwardY = 2 * (w * z + x * y);
-    const yaw = appRelative && (nodes[0].flags & 2) && Math.hypot(forwardX, forwardY) > 1e-6 ? Math.atan2(forwardY, forwardX) : null;
+    const yaw = appRelative && (nodes[0].flags & 2) && (valid & 1) ? heading : null;
     let count = 0;
     for (let side = 0; side < 2; side++) {
-      const control = nodes[side + 1], offset = skeletonOffset[side];
-      const wrist = appRelative ? control : isHands ? joint(view, offset + 26, handNodes[side][1]) : controllers[side];
-      if (appRelative ? (wrist.flags & ACTIVE_POSE) !== ACTIVE_POSE : !tracked(wrist)) {
-        if (appRelative && meta.grippers && (control.flags & ACTIVE)) updateHand(view, side, control, flags);
-        continue;
+      const wrist = appRelative || isHands ? nodes[side + 1] : controllers[side];
+      if (!appRelative && !tracked(wrist)) continue;
+      if (rawControllers && (valid & (4 << side))) {
+        gripTargets[side][0] = (side ? right : left) * meta.hand_limits[side][0][1];
+        actions.hand(side, gripTargets[side]);
       }
+      if (appRelative && (wrist.flags & ACTIVE_POSE) !== ACTIVE_POSE) continue;
       count++;
       if (appRelative && gesture) {
         matrixOf(wrist, target);
@@ -347,7 +365,7 @@ export function createXR(actions) {
         target.setPosition(position).multiply(wristOffsets[isHands ? 'hands' : 'controllers'][side]);
       }
       actions.target(side, writeTarget(target, inputTargets[side]), yaw);
-      updateHand(view, side, control, flags);
+      if (isHands && (valid & (16 << side)) && (!gesture || tracked(wrist))) retarget(view, side, wrist, gesture);
     }
     actions.status({ tracking: count ? 'enabled' : 'waiting', detail: count ? (appRelative ? (gesture ? msg.xr.gestures : msg.xr.relative) : msg.xr.chest) : msg.xr.waitingHands });
   }
@@ -361,53 +379,34 @@ export function createXR(actions) {
       preview.input(side, inputPose, valid && enabled && !!(nodes[side + 1].flags & HELD), valid, raw.position);
     }
   }
-  function updateHand(view, side, control, flags) {
-    if (meta.grippers) {
-      if (!(control.axesSupported & 6)) return;
-      const grip = control.axesSupported & 2 ? control.axes[2] : control.axes[3];
-      gripTargets[side][0] = Math.max(0, Math.min(1, grip)) * meta.hand_limits[side][0][1];
-      actions.hand(side, gripTargets[side]);
-      return;
-    }
-    const points = handNodes[side], start = skeletonOffset[side];
-    joint(view, start + 26, points[1]);
-    const gesture = flags & GESTURE_MODE;
-    const wristMask = gesture ? TRACKED_POSE : ACTIVE_POSE;
-    if ((points[1].flags & wristMask) !== wristMask) return;
-    const boneMask = gesture ? 0x0a : 0x02;
-    for (const chain of fingerChains) for (const i of chain) {
-      joint(view, start + i * 26, points[i]);
-      if ((points[i].flags & boneMask) !== boneMask) return;
-    }
-    const limits = meta.hand_limits[side];
-    if (flags & HAND_SKILL) {
-      const [x, y, pinch, wrap] = control.axes;
-      actions.hand(side, handSkill(side, { pinch, wrap, thumb: [x, y] }, limits));
-    } else actions.hand(side, retarget(points, side, limits, handTargets[side]));
-  }
-  function retarget(nodes, side, limits, result) {
-    const q = nodes[1].quaternionWXYZ, mirror = side ? 1 : -1;
+  function retarget(view, side, wrist, gesture) {
+    const q = wrist.quaternionWXYZ, mirror = side ? 1 : -1, limits = meta.hand_limits[side], result = handTargets[side];
+    const mask = gesture ? 0x0a : 0x02;
+    const thumb = prefix + 2 * pointsBytes + side * skeletonBytes + 14 + 8;
     inverseWrist.set(q[1], q[2], q[3], q[0]).normalize().invert();
-    for (let finger = 0; finger < fingerChains.length; finger++) {
-      const chain = fingerChains[finger];
-      const base = nodes[chain[0]].quaternionWXYZ;
-      previousBone.set(base[1], base[2], base[3], base[0]).normalize();
+    for (let finger = 0; finger < 5; finger++) {
+      const start = thumb + finger * (5 * 8 + 6);
+      if ((view.getUint8(start + 7) & mask) !== mask) return;
+      readRotation(view, start, bone);
+      previousBone.set(bone[1], bone[2], bone[3], bone[0]);
       handRotation.copy(inverseWrist).multiply(previousBone).normalize();
       const { x, y, z, w } = handRotation;
       const curl = Math.atan2(2 * (w * y - x * z), 1 - 2 * (x * x + y * y));
       const spread = mirror * Math.atan2(2 * (w * z - x * y), 1 - 2 * (x * x + z * z));
       result[finger * 4] = finger ? curl : spread - .7;
       result[finger * 4 + 1] = finger ? spread : curl;
-      for (let i = 1; i < chain.length; i++) {
-        const bone = nodes[chain[i]].quaternionWXYZ;
-        nextBone.set(bone[1], bone[2], bone[3], bone[0]).normalize();
+      for (let i = 1; i < 3; i++) {
+        const offset = start + i * 8;
+        if ((view.getUint8(offset + 7) & mask) !== mask) return;
+        readRotation(view, offset, bone);
+        nextBone.set(bone[1], bone[2], bone[3], bone[0]);
         handRotation.copy(previousBone).invert().multiply(nextBone).normalize();
         result[finger * 4 + i + 1] = Math.atan2(2 * handRotation.w * handRotation.y, handRotation.w ** 2 - handRotation.y ** 2);
         previousBone.copy(nextBone);
       }
     }
     for (let i = 0; i < 20; i++) result[i] = Math.max(limits[i][0], Math.min(limits[i][1], result[i]));
-    return result;
+    actions.hand(side, result);
   }
   function stop() {
     generation++;
@@ -506,7 +505,7 @@ function adbLibrary() {
   return usb ??= Promise.all([
     import('@yume-chan/adb'), import('@yume-chan/adb-daemon-webusb'),
     import('@yume-chan/adb-credential-web'), import('@yume-chan/android-bin'), import('./xr-stream.js'),
-  ]).then(([{ Adb, AdbDaemonTransport }, { AdbDaemonWebUsbDeviceManager }, { default: AdbWebCredentialStore }, { PackageManager }, { openXRStream }]) => {
+  ]).then(([{ Adb, AdbDaemonTransport }, { AdbDaemonWebUsbDeviceManager }, { default: AdbWebCredentialStore }, { PackageManager }, { openStream }]) => {
 
     const packageName = 'com.metalbrew.teleop.openxr';
     const manager = AdbDaemonWebUsbDeviceManager.BROWSER;
@@ -544,7 +543,6 @@ function adbLibrary() {
       const output = await shell(adb, `am start -W -n ${packageName}/com.metalbrew.teleop.TeleopActivity --ei input_mode ${grippers ? 0 : 3}`);
       if (/Error|Exception/.test(output)) throw new Error(output);
     }
-    const openStream = (adb, signal) => openXRStream(adb, app.protocol, signal);
 
     return { packageName, manager, connectUSB, shell, install, launch, openStream };
   });

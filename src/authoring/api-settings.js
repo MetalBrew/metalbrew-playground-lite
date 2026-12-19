@@ -1,4 +1,3 @@
-import { anySignal } from '../abort.js';
 import { msg } from '../locales/index.js';
 import { listModels, selectModel, loadAPI, saveAPI, testModel } from './api.js';
 import { apiIndicator, bindApiIndicator, button } from './panels.js';
@@ -34,7 +33,7 @@ export function createModelSettings({ capability } = {}) {
     const current = probe = new AbortController();
     showCapability('checking');
     try {
-      const state = await capability.check(config, anySignal([current.signal, AbortSignal.timeout(25_000)]));
+      const state = await capability.check(config, AbortSignal.any([current.signal, AbortSignal.timeout(25_000)]));
       if (current === probe) showCapability(state);
     } catch {
       if (current === probe) showCapability('unknown');
@@ -55,7 +54,7 @@ export function createModelSettings({ capability } = {}) {
     cancel();
     const current = request = new AbortController();
     loading = kind; failed = false; status.textContent = ''; update();
-    return action(config, anySignal([current.signal, AbortSignal.timeout(20_000)])).then((result) => {
+    return action(config, AbortSignal.any([current.signal, AbortSignal.timeout(20_000)])).then((result) => {
       if (current !== request) return;
       if (kind === 'test') { verified = true; return; }
       const selected = model.value;
