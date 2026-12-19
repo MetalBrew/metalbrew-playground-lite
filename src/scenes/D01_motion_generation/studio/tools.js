@@ -59,7 +59,7 @@ export function motionTools({ action, active, access, signal, read, text, editab
       if (!result.id) return result;
       return { card: summary(result), warnings: result.report.warnings };
     }),
-    tool('measure_pose', 'Measure hands and fingertips for joint maps in radians, or sample a motion JSON at times in seconds.', {
+    tool('measure_pose', 'Measure head position and forward direction, palms and fingertips for joint maps in radians, or sample a motion JSON at times in seconds.', {
       poses: z.array(z.record(z.string(), number)).min(1).max(8).optional(), path: path.optional(),
       times: z.array(seconds).min(1).max(8).optional(),
     }, async ({ poses, path, times }) => {

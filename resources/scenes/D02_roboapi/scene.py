@@ -4,6 +4,7 @@ from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
 from playground_lite.resources.scenes.A01_basic.scene import (
+    FORWARD_ARM,
     BasicOperationScene,
 )
 
@@ -54,7 +55,7 @@ def roboapi_scene():
     </worldbody></mujoco>""")
     scene = BasicOperationScene(
         grippers=True,
-        wrist_yaw=0,
+        arm_home=FORWARD_ARM,
         position_servos=True,
         environment=environment,
         object_names=[item["name"] for item in config["objects"]],

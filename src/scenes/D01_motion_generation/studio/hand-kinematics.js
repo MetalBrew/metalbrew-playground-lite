@@ -112,7 +112,12 @@ export function studioRobot(mj, { model, data, meta: { robot, controlled_q } }) 
         ])),
       }];
     }));
-    return { landmarks: Object.fromEntries(Object.entries(landmarks).map(([name, id]) => [name, position(xpos, id)])), hands: sides };
+    const head = 9 * landmarks.head;
+    return {
+      landmarks: Object.fromEntries(Object.entries(landmarks).map(([name, id]) => [name, position(xpos, id)])),
+      head_forward: round(new Vector3(xmat[head], xmat[head + 3], xmat[head + 6])),
+      hands: sides,
+    };
   }
 
   return { robot: { ...robot, hands }, measurePose };

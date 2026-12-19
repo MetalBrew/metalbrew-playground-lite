@@ -1,5 +1,6 @@
 import { msg } from '../../locales/index.js';
 import heartbeat from './walzer/steel-heartbeat.json';
+import heartbeatMotion from './walzer/steel-heartbeat.py?raw';
 import piano from './walzer/electric-piano.music.js?raw';
 import pianoMotion from './walzer/electric-piano.py?raw';
 import drumGroove from './walzer/drum-groove.music.js?raw';
@@ -13,7 +14,7 @@ import origamiScore from './walzer/origami-phoenix.music.js?raw';
 import interstellarScore from './walzer/interstellar-dj.music.js?raw';
 
 export const performances = [
-  { id: 'demo-steel-heartbeat', get name() { return msg.motions.heartbeat; }, ...heartbeat },
+  { id: 'demo-steel-heartbeat', get name() { return msg.motions.heartbeat; }, ...heartbeat, scripts: [heartbeatMotion] },
   { id: 'demo-electric-piano', get name() { return msg.motions.piano; }, music: { source: piano }, scripts: [pianoMotion] },
   { id: 'demo-drum-groove', get name() { return msg.motions.drumGroove; }, music: { source: drumGroove }, scripts: [drumGrooveMotion] },
   { id: 'demo-acoustic-guitar', get name() { return msg.motions.guitar; }, music: { source: guitar }, scripts: [guitarMotion] },

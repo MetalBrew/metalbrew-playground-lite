@@ -134,7 +134,7 @@ export function createUpperBodyMotion(mj, model, data, limits, kinematics, hands
     return { shoulder: joint(names[1]), elbow: joint(names[3]), bounds: names.map(limits), hand: hands[i] };
   });
   const bounds = [...orientation, ...arms.flatMap(({ bounds, hand }) => [...bounds, ...hand.wrist])];
-  const rest = [.012, .018, .018, ...arms.flatMap(() => [0, 0, .008, 0, .022, .018, .018])];
+  const rest = [.012, .018, .018, ...arms.flatMap(() => [0, 0, .006, 0, .008, .006, .006])];
   function measure() {
     const anchors = data.xanchor, positions = data.xpos, matrices = data.xmat;
     const shoulders = arms.map(({ shoulder }) => read(anchors, shoulder));
@@ -170,14 +170,14 @@ export function createUpperBodyMotion(mj, model, data, limits, kinematics, hands
     const target = makeTargets(sourceFrame(xyz, frame * 51), human, robot, observations);
     if (!target) return;
     const features = (pose, goal = false) => {
-      const values = [...scale(pose.lateral, .62), ...scale(pose.up, .72)];
+      const values = [...scale(pose.lateral, .86), ...scale(pose.up, .96)];
       for (const [side, arm] of pose.arms.entries()) {
-        values.push(...scale(arm.elbow, .95), ...scale(arm.wrist, 2.05 + target.strength));
+        values.push(...scale(arm.elbow, 1.12), ...scale(arm.wrist, 2.35 + target.strength));
         const observation = observations[side];
         if (observation) {
-          const weight = .12 + .16 * observation.score;
+          const weight = .09 + .33 * observation.score;
           for (const axis of arm.axes) values.push(...scale(axis, weight));
-          values.push(...scale(arm.palm, .78 + 1.25 * target.strength));
+          values.push(...scale(arm.palm, .72 + .85 * observation.score + 1.5 * target.strength));
         }
       }
       if (target.strength > 0) {
@@ -196,7 +196,7 @@ export function createUpperBodyMotion(mj, model, data, limits, kinematics, hands
       ...arm, axes: observations[i]?.axes, palm: arm.palmOffset && add(arm.wrist, arm.palmOffset),
     })) };
     const task = { bounds, target: features(desired, true), measure: () => features(relative()),
-      damping: .026, continuity: .018, rest };
+      damping: .022, continuity: .012, rest };
     fitDirections(data, kinematics, [task], previous, frame === 0 ? 11 : 5);
     return desired;
   }

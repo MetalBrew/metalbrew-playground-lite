@@ -9,7 +9,26 @@ import { cameraToRobot, createUpperBodyMotion } from './upper-body-motion.js';
 
 export const poseRate = 24;
 const joints = 17 * 3;
-const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+function headDirection({ xy, xyz, aspect }, offset) {
+  const neck = unit(cameraToRobot(difference(xyz, offset + 30, offset + 24)));
+  const face = cameraToRobot(difference(xyz, offset + 27, offset + 30));
+  const leftEar = offset + 9, rightEar = offset + 12;
+  const dx = (xy[leftEar] - xy[rightEar]) * .5;
+  const dy = (xy[leftEar + 1] - xy[rightEar + 1]) * .5 / aspect;
+  const confidence = Math.min(xy[offset + 2], xy[leftEar + 2], xy[rightEar + 2]);
+  const weight = dx > .005 ? clamp((confidence - .3) / .5, 0, 1) : 0;
+  let yaw = Math.atan2(face[1], Math.max(.04, face[0]));
+  let pitch = Math.atan2(neck[0], Math.max(.3, neck[2]));
+  if (weight) {
+    const span = dx * dx + dy * dy;
+    const x = xy[offset] - xy[leftEar] + dx;
+    const y = (xy[offset + 1] - xy[leftEar + 1]) / aspect + dy;
+    yaw += weight * (Math.atan2(x * dx + y * dy, span) - yaw);
+    pitch += .8 * weight * (Math.atan2(y * dx - x * dy, span) - .16 - pitch);
+  }
+  return [Math.cos(yaw), Math.sin(yaw), -Math.tan(clamp(pitch, -.85, .85))];
+}
 
 function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivisions } = {}) {
   const { controlled_q: addresses, robot } = meta;
@@ -20,8 +39,8 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
     return [addresses[index], robot.lower[index] + jointMargin, robot.upper[index] - jointMargin];
   };
   const kinematics = () => mj.mj_kinematics(model, data);
-  const orientation = ['head_yaw', 'head_pitch'].map((name) => limits(name + '_joint'));
-  const [waistYaw, waistPitch] = ['waist_yaw_joint', 'waist_pitch_joint'].map((name) => limits(name)[0]);
+  const [headYaw, headPitch] = ['head_yaw_joint', 'head_pitch_joint'].map(name => limits(name)[0]);
+  const torso = 9 * mj.mj_name2id(model, mj.mjtObj.mjOBJ_BODY.value, 'waist_pitch_link');
   const previous = init.slice();
   data.qpos.set(init);
   const handConstraints = [];
@@ -39,12 +58,12 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
     const i = addresses.indexOf(address);
     lower[i] = min;
     upper[i] = max;
-    maxStep[i] = .21;
+    maxStep[i] = robot.joint_names[i].includes('/') ? .42 : .29;
   }
   const collision = createCollisionFit(mj, model, data, meta, qp, { lower, upper, maxStep, coupled: handConstraints, subdivisions });
   const positions = collision.home.slice();
   let lastPose = collision.home, retargeted = false;
-  function retarget(xyz, angles, start, end, hands, onFrame) {
+  function retarget(source, angles, start, end, onFrame) {
     retargeted = true;
     if (start === 0) {
       previous.set(init);
@@ -53,14 +72,15 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
     for (let frame = start; frame < end; frame++) {
       const offset = frame * joints;
       data.qpos.set(previous);
-      const observations = observe(hands, frame);
-      const target = upperBody.fit(xyz, frame, observations, previous);
-      const yaw = data.qpos[waistYaw], pitch = data.qpos[waistPitch];
-      const head = unit(cameraToRobot(difference(xyz, offset + 30, offset + 24)));
-      const face = unit(cameraToRobot(difference(xyz, offset + 27, offset + 30)));
-      const values = [clamp(wrap(Math.atan2(face[1], Math.max(.1, face[0])) - yaw) * .6, -.58, .58),
-        clamp((Math.atan2(head[0], Math.max(.3, head[2])) - pitch) * .78, -.46, .46)];
-      orientation.forEach(([address, min, max], i) => { data.qpos[address] = clamp(values[i], min, max); });
+      const observations = observe(source.handFrames, frame);
+      const target = upperBody.fit(source.xyz, frame, observations, previous);
+      kinematics();
+      const [x, y, z] = headDirection(source, offset);
+      const rotation = data.xmat;
+      const local = (i) => x * rotation[torso + i] + y * rotation[torso + 3 + i] + z * rotation[torso + 6 + i];
+      const forward = local(0), lateral = local(1);
+      data.qpos[headYaw] = clamp(Math.atan2(lateral, Math.max(.1, forward)), -1.1, 1.1);
+      data.qpos[headPitch] = clamp(Math.atan2(-local(2), Math.hypot(forward, lateral)), -.72, .72);
       fitFingers(observations, previous);
       lastPose = collision.fit(lastPose);
       previous.set(data.qpos);

@@ -351,6 +351,7 @@ class ParcelWorkstation(BasicOperationScene):
 
 class ParcelScene(ParcelWorkstation):
     title = "Parcel sorting | simulation only"
+    hand_home_offset = (-0.045, 0, 0.015)
     action_labels: ClassVar[dict[int, str]] = {66: "启动 / 停止传送带"}
     instructions = (
         "Drag wrist targets | J/K: left/right grip | Space: pause | H: open\n"

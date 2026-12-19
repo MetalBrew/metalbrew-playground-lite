@@ -617,6 +617,7 @@ def align_wrist_home(scene, offset):
                         data.xmat[body].reshape(3, 3) @ rotation.T
                     ).as_rotvec(),
                     0.001 * (angles - initial),
+                    [0.01 * (angles[5] - initial[5])],
                 )
             )
 

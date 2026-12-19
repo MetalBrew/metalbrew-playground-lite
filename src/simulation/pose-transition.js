@@ -1,4 +1,4 @@
-export function jointMotionLimits(name) {
+function jointMotionLimits(name) {
   if (name.startsWith('head_')) return { speed: Infinity, acceleration: 10 };
   if (name.startsWith('waist_')) return { speed: 1, acceleration: 2.5 };
   return { speed: 5, acceleration: name.includes('/') ? 50 : 2.5 };

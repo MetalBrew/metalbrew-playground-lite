@@ -290,7 +290,6 @@ class PopcornScene(BasicOperationScene):
         self.next_drop = 0.0
         super().__init__(
             grippers=grippers,
-            wrist_yaw=0,
             environment=popcorn_spec(seed, warp=self.warp, base_x=base_x),
             base_x=base_x,
             object_names=["carton"] if fixed_scoop else ["scoop", "carton"],
@@ -306,13 +305,11 @@ class PopcornScene(BasicOperationScene):
             if fixed_scoop
             else (),
         )
-        for side in ("left", "right"):
-            self.home[self.model.joint(f"{side}_shoulder_pitch_joint").qposadr] = 0
-            self.home[self.model.joint(f"{side}_elbow_joint").qposadr] = 1.5
+        self.home[self.controlled_q[10:17]] = (0, 0.33, 0, 1.45, 0, -0.26, 0)
         if fixed_scoop:
             for name, value in (
                 ("right_shoulder_pitch_joint", -0.8),
-                ("right_shoulder_roll_joint", -0.7),
+                ("right_shoulder_roll_joint", -0.62),
                 ("right_elbow_joint", 1.0),
             ):
                 self.home[self.model.joint(name).qposadr] = value

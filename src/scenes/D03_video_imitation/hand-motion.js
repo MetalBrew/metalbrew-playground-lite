@@ -99,18 +99,18 @@ export function createHandMotion(mj, model, data, limits, initial, kinematics, a
         return;
       }
       const { points, axes, score } = observation;
-      const continuity = .10 + (1 - score) * .30;
+      const continuity = .045 + (1 - score) * .46;
       digits.forEach(({ bounds, measure }, i) => {
         const chain = fingerChains[i];
         const bones = chain.slice(1).map((joint, j) => difference(points, joint * 3, chain[j] * 3));
         if (bones.some((bone) => Math.hypot(...bone) < .035) || bones.reduce((sum, bone) => sum + Math.hypot(...bone), 0) > 2.45) return;
-        const projectionWeight = .85 * score;
+        const projectionWeight = 1.3 * score;
         const target = fingerObjective(bones, axes, projectionWeight);
         const measureFinger = () => {
           const observed = measure();
           return fingerObjective(observed.bones, observed.axes, projectionWeight);
         };
-        fingers.push({ bounds, target, measure: measureFinger, damping: .06, continuity, rest: [.006, .022, .004, .004] });
+        fingers.push({ bounds, target, measure: measureFinger, damping: .06, continuity, rest: [.004, .009, .003, .003] });
       });
     });
     fitDirections(data, kinematics, fingers, previous, 5);

@@ -142,7 +142,7 @@ def workcell():
 
 class SupermarketScene(BasicOperationScene):
     gripper_home_offset = (-0.14, 0, 0.14)
-    hand_home_offset = (-0.24, 0, 0.14)
+    hand_home_offset = (-0.24, 0, 0.105)
     ray_meshes = RAY_MESHES
 
     def __init__(self, *, grippers=True):

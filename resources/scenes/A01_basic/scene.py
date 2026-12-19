@@ -14,7 +14,6 @@ from playground_lite.resources.scenes.A01_basic.controllers import (
     HandController,
 )
 from playground_lite.resources.scenes.A01_basic.end_effectors import (
-    WRIST_YAW,
     attach_end_effector,
     end_effector_geoms,
     prepare_end_effector,
@@ -30,6 +29,10 @@ from playground_lite.resources.scenes.A01_basic.runtime import (
     add_viewer_arguments,
     run_simulation,
 )
+
+
+TABLETOP_ARM = (-0.56, 0.33, -0.4, 0.65, -0.26, -0.26, -0.07)
+FORWARD_ARM = (-0.6, 0.15, 0, 0.8, 0, 0, 0)
 
 
 class BasicOperationScene:
@@ -76,7 +79,7 @@ class BasicOperationScene:
         body_attachments=(),
         keep_cameras=False,
         head_camera_pitch=None,
-        wrist_yaw=WRIST_YAW,
+        arm_home=TABLETOP_ARM,
         position_servos=False,
         base_x=0,
         base_z=0.72,
@@ -127,12 +130,11 @@ class BasicOperationScene:
         self.ik = ArmKinematics(spec.copy())
         names = self.ik.joint_names
         home = self.ik.model.qpos0.copy()
-        joint = self.ik.model.joint
         for side, sign in (("left", 1), ("right", -1)):
-            home[joint(f"{side}_shoulder_pitch_joint").qposadr] = -0.6
-            home[joint(f"{side}_shoulder_roll_joint").qposadr] = sign * 0.15
-            home[joint(f"{side}_elbow_joint").qposadr] = 0.8
-            home[joint(f"{side}_wrist_yaw_joint").qposadr] = -sign * wrist_yaw
+            start = self.ik.model.joint(f"{side}_shoulder_pitch_joint").qposadr[0]
+            np.multiply(
+                arm_home, (1, sign, sign, 1, sign, sign, 1), out=home[start : start + 7]
+            )
         self.ik_targets = np.tile(np.eye(4), (2, 1, 1))
         self.error = ""
         for side, mount, asset in zip(SIDES, mounts, assets, strict=True):

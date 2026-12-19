@@ -28,7 +28,7 @@ try {
   if ([hands, handPoints].some((points) => points && (points.length !== frames * handFrameSize || !points.every(Number.isFinite)))) {
     throw new Error('手部关键点数据与视频帧数不一致');
   }
-  robot.retarget(xyz, angles, 0, frames, hands);
+  robot.retarget({ xy, xyz, aspect: widthOverHeight, handFrames: hands }, angles, 0, frames);
   if (!angles.every(Number.isFinite)) throw new Error('机器人轨迹含有无效关节角');
   const skeleton = projectSkeleton(xy, xyz, widthOverHeight, handPoints);
   writeFileSync(destination, encodeTrack({ rate: fps, angles: await robot.smoothTrack({ rate: fps, frames, angles }), ...skeleton }));

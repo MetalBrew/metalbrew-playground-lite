@@ -1,12 +1,20 @@
-import { jointMotionLimits, quinticEase } from '../../simulation/pose-transition.js';
+import { quinticEase } from '../../simulation/pose-transition.js';
+
+function videoLimits(name) {
+  if (name.includes('/')) return [10, 115];
+  if (name.includes('_wrist_')) return [7, 52];
+  if (name.startsWith('waist_')) return [2.6, 11];
+  if (name.startsWith('head_')) return [4, 22];
+  return [5, 24];
+}
 
 export async function smoothVideoTrajectory({ angles, frames, rate }, joints, correct, progress) {
   const width = joints.length, result = new Float32Array(angles.length);
   const distance = new Int32Array(frames);
   let pose = new Float64Array(frames), filtered = new Float64Array(frames);
   for (let j = 0; j < width; j++) {
-    const limits = jointMotionLimits(joints[j]);
-    const speed = limits.speed / rate, acceleration = limits.acceleration / (rate * rate);
+    const [velocity, accel] = videoLimits(joints[j]);
+    const speed = velocity / rate, acceleration = accel / (rate * rate);
     for (let i = 0; i < frames; i++) pose[i] = angles[i * width + j];
     if (frames <= 3) pose.fill(pose.reduce((sum, value) => sum + value, 0) / frames);
     else {
@@ -25,7 +33,7 @@ export async function smoothVideoTrajectory({ angles, frames, rate }, joints, co
       let sum = pose[1];
       for (let k = 1; k <= radius; k++) sum += pose[k] + pose[1 + k];
       for (let i = 1; i < frames - 1; i++) {
-        const weight = quinticEase(1 - distance[i] / (3 * radius));
+        const weight = quinticEase(Math.max(0, 1 - distance[i] / (3 * radius)));
         filtered[i] = pose[i] + weight * (sum / (2 * radius + 1) - pose[i]);
         const left = i - radius, right = i + radius + 1;
         sum += pose[right >= frames - 1 ? 2 * frames - 3 - right : right] - pose[left < 1 ? 1 - left : left];

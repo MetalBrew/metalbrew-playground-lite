@@ -128,24 +128,24 @@ export async function estimateVideo(url, signal, report, source, mirrored) {
 }
 
 export async function retargetVideo(estimated, robot, signal, progress) {
-  const { xy, xyz, handFrames, handPoints, handTracking, thumbnail, aspect, ...track } = estimated;
-  const angles = new Float32Array(track.frames * robot.count);
+  const { frames, rate, duration, backend } = estimated;
+  const angles = new Float32Array(frames * robot.count);
   let lastYield = performance.now();
   async function advance(fraction) {
     signal.throwIfAborted();
     if (performance.now() - lastYield < 6) return;
-    progress('robot', fraction, track.backend);
+    progress('robot', fraction, backend);
     await (globalThis.scheduler?.yield?.() ?? new Promise(requestAnimationFrame));
     signal.throwIfAborted();
     lastYield = performance.now();
   }
-  for (let i = 0; i < track.frames; i++) {
-    robot.retarget(xyz, angles, i, i + 1, handFrames);
-    await advance(.8 * (i + 1) / track.frames);
+  for (let i = 0; i < frames; i++) {
+    robot.retarget(estimated, angles, i, i + 1);
+    await advance(.8 * (i + 1) / frames);
   }
   signal.throwIfAborted();
   if (!angles.every(Number.isFinite)) throw new Error(msg.video.invalidMotion);
-  track.angles = await robot.smoothTrack({ ...track, angles }, (fraction) => advance(.8 + .2 * fraction));
-  progress('robot', 1, track.backend);
-  return track;
+  const smoothed = await robot.smoothTrack({ frames, rate, angles }, (fraction) => advance(.8 + .2 * fraction));
+  progress('robot', 1, backend);
+  return { frames, rate, duration, backend, angles: smoothed };
 }

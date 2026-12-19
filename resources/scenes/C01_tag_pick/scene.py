@@ -8,7 +8,10 @@ import mujoco as mj
 import numpy as np
 
 from playground_lite.resources.scenes.A01_basic.end_effectors import add_gripper_tcp
-from playground_lite.resources.scenes.A01_basic.scene import BasicOperationScene
+from playground_lite.resources.scenes.A01_basic.scene import (
+    FORWARD_ARM,
+    BasicOperationScene,
+)
 from playground_lite.resources.scenes.shared.worktable import TABLE_TOP, add_worktable
 
 
@@ -109,7 +112,7 @@ class TagPick(BasicOperationScene):
             )
         super().__init__(
             grippers=True,
-            wrist_yaw=0,
+            arm_home=FORWARD_ARM,
             environment=spec,
             object_names=["cylinder", "pad"],
             keep_cameras=True,

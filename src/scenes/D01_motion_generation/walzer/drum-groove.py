@@ -36,77 +36,55 @@ for s, d in [("right", 1), ("left", -1)]:
     )
     w = wave(p)
     f = wave([(0, 0), (7.2, 0), (8.35, 1), (9, 0)])
-    for k, y in {
-        "shoulder_pitch": -0.32 + 0.105 * w,
-        "elbow": 0.085 + 0.118 * w,
-        "wrist_pitch": 0.18 + 0.12 * w,
-        "shoulder_roll": -d * (0.32 + 0.046 * z + 0.09 * f),
-        "shoulder_yaw": d * (0.24 + 0.07 * z - 0.06 * f),
-        "wrist_roll": -d * (0.23 + 0.102 * w),
-        "wrist_yaw": d * (0.05 + 0.077 * w),
-    }.items():
-        put(s + "_" + k + "_joint", y)
-    # Finger pressure follows each contact, even when the arm follows a longer arc.
     events = [
-        e
-        for e in music["events"]
-        if music["tracks"][e[2]] in (("hats", "cymbals") if d == 1 else ("snare",))
+        e for e in music["events"]
+        if music["tracks"][e[2]] in (("hats", "cymbals") if d == 1 else ("snare", "ghosts", "toms"))
     ]
     hits = [(0 if e[0] < 0.025 else e[0], e[4]) for e in events]
-    g = sum((0.6 + 0.4 * v) * np.exp(-(((t - at) / 0.112) ** 2)) for at, v in hits)
+
+    def strike(offset, width):
+        return np.maximum.reduce([
+            (0.42 + 0.58 * v) * np.exp(-(((t - at - offset) / width) ** 2)) for at, v in hits
+        ])
+
+    g = strike(0, 0.073)
+    rebound = strike(0.115, 0.095)
+    for k, y in {
+        "shoulder_pitch": -0.43 + 0.16 * w,
+        "elbow": 0.045 + 0.15 * w + 0.08 * (g - rebound),
+        "wrist_pitch": 0.065 + 0.11 * w + 0.29 * g - 0.19 * rebound,
+        "shoulder_roll": -d * (0.32 + 0.088 * z + 0.18 * f),
+        "shoulder_yaw": d * (0.24 + 0.135 * z - 0.06 * f),
+        "wrist_roll": -d * (0.23 + 0.21 * w),
+        "wrist_yaw": d * (0.05 + 0.16 * w),
+    }.items():
+        put(s + "_" + k + "_joint", y)
     h = s + "/" + s[0] + "_"
-    # One stick attack can trigger layered cymbal samples.
     for i, e in enumerate(events):
         if i == 0 or e[0] - events[i - 1][0] > 0.015:
             contacts.append((e[0], h + "index_finger_mcp_flex", "max"))
     for k, v in zip(["cmc_flex", "cmc_abd", "mcp", "ip"], [0.92, 0.33, 0.51, 0.63]):
-        put(h + "thumb_" + k, v + 0.047 * g)
-    for i, n in enumerate(["index", "middle", "ring", "pinky"]):
+        put(h + "thumb_" + k, v + 0.135 * g)
+    for i, n in enumerate(["index_finger", "middle_finger", "ring_finger", "pinky"]):
+        put(h + n + "_mcp_abd", (i - 1.5) * (0.016 + 0.045 * rebound))
         for k, v in zip(
             ["mcp_flex", "pip", "dip"],
-            [0.86 + 0.056 * i, 1.21 + 0.064 * i, 0.63 + 0.05 * i],
+            [0.72 + 0.056 * i, 1.07 + 0.064 * i, 0.53 + 0.05 * i],
         ):
-            put(h + n + "_finger_" + k, v + 0.10 * g)
-put("waist_yaw_joint", 0.105 * z)
-put("waist_roll_joint", -0.038 * z)
-put("waist_pitch_joint", 0.073 + 0.041 * np.cos(np.pi * t / 0.6))
+            put(h + n + "_" + k, v + (0.25 + 0.035 * i) * g - 0.07 * i * rebound)
+put("waist_yaw_joint", 0.209 * z)
+put("waist_roll_joint", -0.086 * z)
+put("waist_pitch_joint", 0.073 + 0.076 * np.cos(np.pi * t / 0.6))
 put(
     "head_pitch_joint",
     wave(
         [
-            (i * 0.3, 0.216 if i % 4 == 0 else 0.19 if i % 2 == 0 else 0.071)
+            (i * 0.3, 0.32 if i % 4 == 0 else 0.235 if i % 2 == 0 else 0.045)
             for i in range(31)
         ]
         + [(9.47, 0.035)]
     ),
 )
-put("head_yaw_joint", -0.13 * z)
-
-motion["tracks"] = {
-    k.replace("pinky_finger", "pinky"): v for k, v in motion["tracks"].items()
-}
-
-for k, v in motion["tracks"].items():
-    if "/" in k:
-        continue
-    x = np.arange(961)
-    y = np.interp(x, np.arange(241) * 4, np.array(v)[:, 1])
-    a = 7 if "head" in k else 12
-    b = np.exp(-0.5 * (np.arange(-48, 49) / a) ** 2)
-    y = np.convolve(np.pad(y, 48, "reflect"), b / b.sum(), "valid")
-    motion["tracks"][k] = [[i / 100, round(float(y[i]), 7)] for i in range(0, 961, 2)]
-
-for k, v in motion["tracks"].items():
-    if "/" in k:
-        continue
-    for n, r in [
-        ("shoulder_pitch", 0.84),
-        ("elbow", 0.74),
-        ("wrist_pitch", 0.73),
-        ("wrist_roll", 0.85),
-    ]:
-        if n in k:
-            m = np.mean(np.array(v)[:, 1])
-            motion["tracks"][k] = [[t, round(float(m + (a - m) * r), 7)] for t, a in v]
+put("head_yaw_joint", -0.235 * z)
 
 print(check_sync(contacts))

@@ -220,8 +220,7 @@ def workcell():
 
 
 class ShippingLabelScene(BasicOperationScene):
-    gripper_home_offset = (0, 0, 0.045)
-    hand_home_offset = (-0.05, 0, 0.08)
+    wrist_home_offset = (-0.05, 0, 0.08)
 
     box_texture_atlases: ClassVar = {"objects/carton": CARTON_ATLAS}
 
