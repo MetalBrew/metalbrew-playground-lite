@@ -1,0 +1,136 @@
+import { createExecution } from '../create/session.js';
+import { createPermission } from '../create/permission.js';
+import { randomUUID } from '../authoring/uuid.js';
+import { sourceText } from '../workspace/store.js';
+import { msg } from '../locales/index.js';
+
+export function agentTasks({ project, send, confirm, devices, notebook, hasCellDirective, report, release, changed }) {
+  const tasks = new Map(), signals = new WeakMap();
+  let permissions = new WeakMap();
+  function permissionFor(chat) {
+    if (!permissions.has(chat)) permissions.set(chat, createPermission(confirm, () => chat.task?.stop()));
+    return permissions.get(chat);
+  }
+  function end(signal) {
+    const task = signals.get(signal);
+    if (!task) return;
+    signals.delete(signal);
+    task.permission.end();
+    task.execution.finish(false, 'Interrupted');
+    task.execution.dispose();
+    if (task.interrupt) task.interrupt[0] = 2;
+    release(task.id);
+    tasks.delete(task.id);
+    changed?.();
+    if (task.submitted) send('end-task', { session: task.id });
+  }
+  function begin(signal, chat, live) {
+    const id = randomUUID(), permission = permissionFor(chat);
+    const execution = createExecution(project, report, true);
+    const interrupt = globalThis.crossOriginIsolated ? new Uint8Array(new SharedArrayBuffer(1)) : null;
+    const task = { id, signal, chat, execution, permission, interrupt, selected: chat.binding?.id ?? live.status().selected };
+    tasks.set(id, task);
+    signals.set(signal, task);
+    function stop() {
+      if (!execution.owner) return;
+      execution.cancel();
+      if (interrupt) interrupt[0] = 2;
+      send('stop', { session: id });
+    }
+    function run({ cells, name, fast, restart, rua }) {
+      signal.throwIfAborted();
+      const state = live.status();
+      if (!tasks.has(id) || !state.ready || execution.owner || !rua && !cells?.length) throw Error(msg.studio.busy);
+      const binding = chat.binding;
+      if (binding && (!rua || binding.project !== project.id || state.backend !== binding.backend ||
+          !state.robots.some(r => r.id === binding.id && r.identity === binding.identity))) throw Error(msg.createMode.ruaUnavailable);
+      const target = binding?.id;
+      const owner = target ? 'rua' : 'agent';
+      const { changes, done } = execution.begin(owner, name);
+      if (state.backend === 'real') permission.begin(owner, cells?.map(c => c.source).join('\n\n') ?? '',
+        devices().filter(d => !target || d.id === target));
+      const files = !target && !task.mounted ? project.files : undefined;
+      send('run', { session: id, selected: task.selected, target, rua, files, changes, cells, fast, restart, interrupt: interrupt?.buffer });
+      task.submitted = true;
+      changed?.();
+      return done;
+    }
+    function releaseForEdit() {
+      signal.throwIfAborted();
+      const state = live.status();
+      if (state.backend !== 'sim' || state.busy || execution.owner || chat.binding || !tasks.has(id)) throw Error('Requires idle SIM');
+      const blockers = Object.entries(state.simulation?.robots ?? {})
+        .filter(([robot, status]) => status.task && !chat.robots?.has(robot))
+        .map(([robot, status]) => robot + ' (' + status.task + ')');
+      if (blockers.length) throw Error('Requires idle SIM · ' + blockers.join(', '));
+      for (const other of tasks.values()) {
+        if (other !== task && (other.execution.owner || other.chat.robots?.size)) throw Error('Requires idle SIM · another task is active');
+      }
+      if (!chat.robots?.size) return;
+      send('release-control', { session: id });
+      release(id);
+    }
+    const code = c => ({ id: c.id, source: sourceText(c.source) });
+    return {
+      execution, permission, stop,
+      resetScene() {
+        releaseForEdit();
+        return live.resetScene();
+      },
+      lab(input) {
+        if (input.action === 'apply' || input.action === 'reset') releaseForEdit();
+        return live.lab(input);
+      },
+      async ruaSession(input, sender) {
+        signal.throwIfAborted();
+        if (!chat.binding && input.action === 'send' && live.status().backend === 'real') {
+          const device = devices().find(d => d.id === input.robot);
+          if (!device) throw Error(msg.createMode.ruaUnavailable);
+          const allowed = permission.mode === 'full' || permission.mode === 'ask' &&
+            await confirm(device.id + ' · ' + device.info.id, input.text, { op: 'rua_session' }, signal);
+          signal.throwIfAborted();
+          if (!allowed || permission.mode === 'read') throw Error('REAL control permission required');
+          if (!tasks.has(id) || live.status().backend !== 'real' || !devices().includes(device)) throw Error(msg.createMode.ruaUnavailable);
+        }
+        return live.ruaSession(input, sender);
+      },
+      async selectRobot(backend, robot) {
+        const result = await live.selectRobot(backend, robot, signal);
+        task.selected = result.selected;
+        return result;
+      },
+      status: () => ({ ...live.status(), busy: !!execution.owner, permission: permission.mode }),
+      runAll() {
+        const all = notebook().cells.filter(c => c.cell_type === 'code');
+        const cells = all.filter(c => !hasCellDirective(c, 'skip_run_all')).map(code);
+        return run({ cells, restart: cells.length === all.length });
+      },
+      runCell(cell) { return run({ cells: notebook().cells.filter(c => c.id === cell).map(code) }); },
+      runCode(source, name, owner, fast) { return run({ cells: [{ id: 'script', source }], name, fast }); },
+      async rua(payload, binding) {
+        if (!chat.binding || binding !== chat.binding) throw Error(msg.createMode.ruaUnavailable);
+        const result = await run({ rua: payload, name: 'RUA' });
+        if (!result.success || !result.reply) throw Error(result.reason || result.output || 'Robot operation interrupted');
+        return result.reply;
+      },
+    };
+  }
+  function receive(data) {
+    const task = tasks.get(data.session);
+    if (!task) return;
+    if (data.type === 'finished') {
+      if (data.mounted) task.mounted = true;
+      task.execution.finish(data.success && !data.stopped, data.stopped ? 'Stopped' : data.reason, data.reply);
+      changed?.();
+    } else if (data.type === 'output') task.execution.receive({ content: data });
+    else task.execution.receive(data);
+  }
+  return {
+    begin, end, receive, permissionFor, get: id => tasks.get(id),
+    get busy() { return [...tasks.values()].some(t => t.execution.owner || t.chat.robots?.size); },
+    dispose(clearPermissions = true) {
+      for (const task of tasks.values()) end(task.signal);
+      if (clearPermissions) permissions = new WeakMap();
+    },
+  };
+}

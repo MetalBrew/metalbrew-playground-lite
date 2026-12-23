@@ -1,0 +1,5 @@
+SlimSAM-77-uniform (Zigeng Chen et al.), quantized ONNX export by Xenova.
+Apache-2.0, included LICENSE. Unmodified model bytes, filenames shortened.
+https://huggingface.co/Xenova/slimsam-77-uniform/tree/5850ab45f587c112167512ffef949107115e26a0/onnx
+vision_encoder_quantized.onnx -> vision_encoder.onnx
+prompt_encoder_mask_decoder_quantized.onnx -> prompt_encoder_mask_decoder.onnx

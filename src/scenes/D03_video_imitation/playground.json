@@ -1,0 +1,36 @@
+{
+  "lab": "video",
+  "model": "D01_motion_generation",
+  "teleop": false,
+  "real": true,
+  "title": {
+    "zh": "视频模仿",
+    "en": "Video Imitation"
+  },
+  "summary": {
+    "zh": "让机器人模仿视频中的上半身和手部动作。",
+    "en": "Let the robot imitate upper body and hand movements from a video."
+  },
+  "gallery": {
+    "highlight": 2,
+    "mobileMinViewAspect": 1.48
+  },
+  "poseModels": [
+    [
+      "YOLOX-Nano",
+      "detection"
+    ],
+    [
+      "RTMPose-t",
+      "pose2d"
+    ],
+    [
+      "MotionAGFormer-S",
+      "pose3d"
+    ],
+    [
+      "micro-handpose",
+      "landmarks"
+    ]
+  ]
+}

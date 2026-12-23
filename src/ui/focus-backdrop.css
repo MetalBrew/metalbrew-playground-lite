@@ -1,0 +1,48 @@
+.focus-backdrop {
+  --focus-appearance: 0;
+  --focus-x: calc(var(--focus-center-x) + var(--focus-origin-x, 0px));
+  --focus-y: calc(var(--focus-center-y) + var(--focus-origin-y, 0px));
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.focus-backdrop > div {
+  position: absolute;
+  opacity: var(--focus-appearance);
+  mask-image: var(--focus-gradient);
+}
+
+.focus-backdrop-shade {
+  inset: 0;
+  background: color-mix(in srgb, var(--page-bg) 82%, transparent);
+  --focus-gradient: radial-gradient(ellipse var(--focus-halo-x) var(--focus-halo-y)
+    at var(--focus-x) var(--focus-y), #000 16%, #000b 43%, #0003 75%, transparent 100%);
+}
+
+.focus-backdrop-blur {
+  --blur-radius: 4px;
+  --blur-extent: 1;
+  --blur-x: calc(var(--focus-halo-x) * var(--blur-extent));
+  --blur-y: calc(var(--focus-halo-y) * var(--blur-extent));
+  --blur-left: max(0px, var(--focus-x) - var(--blur-x));
+  --blur-top: max(0px, var(--focus-y) - var(--blur-y));
+  inset: var(--blur-top) max(0px, 100% - var(--focus-x) - var(--blur-x))
+    max(0px, 100% - var(--focus-y) - var(--blur-y)) var(--blur-left);
+  -webkit-backdrop-filter: blur(var(--blur-radius));
+  backdrop-filter: blur(var(--blur-radius));
+  --focus-gradient: radial-gradient(ellipse var(--blur-x) var(--blur-y)
+    at calc(var(--focus-x) - var(--blur-left)) calc(var(--focus-y) - var(--blur-top)),
+    #000 18%, #000a 50%, transparent 100%);
+}
+
+.focus-backdrop-blur-middle { --blur-radius: 9px; --blur-extent: .73 }
+.focus-backdrop-blur-center { --blur-radius: 16px; --blur-extent: .49 }
+
+body > .focus-backdrop { position:fixed; z-index:12 }
+.focus-backdrop.clear-trigger > div {
+  mask-image:var(--focus-gradient), radial-gradient(circle var(--trigger-radius)
+    at calc(var(--trigger-x) - var(--blur-left, 0px)) calc(var(--trigger-y) - var(--blur-top, 0px)),
+    transparent 100%, #000 150%);
+  mask-composite:intersect;
+}

@@ -1,0 +1,16 @@
+[package]
+name = "lite-cad-pose"
+version = "0.0.1"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+cad-pose = { git = "https://github.com/el-j/cad-pose", rev = "04e96385eb03f1ffb8e3a21625ba2af82d03c455", default-features = false }
+nalgebra = "0.35"
+
+[profile.release]
+lto = true
+strip = true

@@ -1,0 +1,101 @@
+"""Run the multi-robot SDK and workspace round trip against local Lite SIM."""
+
+import os
+
+from playwright.sync_api import sync_playwright
+
+PROGRAM = """
+from metalbrew_sdk.robot import Pose, Robot, sim
+from metalbrew_playground import scene
+import numpy as np
+
+a, b = sim(), sim()
+assert a.instance == 'Cyan' and a.instance != b.instance
+assert b.head.capture(resolution=(128, 128)).instance == b.instance
+lift = Robot(instance=a.instance).lift
+assert lift.status == dict(height=a.lift.height, position_valid=True, motor_enabled=False, faults=[])
+a.lift.enable()
+assert lift.status["motor_enabled"] and not b.lift.status["motor_enabled"]
+a.lift.disable()
+assert not lift.status["motor_enabled"]
+point = Pose([.1, .2, .3])
+assert np.allclose(scene.local_pose(b, scene.world_pose(b, point)).position, point.position)
+
+def step(left, right):
+    assert left.index == right.index and left.elapsed == right.elapsed
+    for state, angle in ((left, .15), (right, .25)):
+        state.target[state.names.index('right_elbow_joint')] = angle
+
+scene.run([a, b], step, duration=1)
+assert abs(a.right_elbow.angle - .15) < .01
+assert abs(b.right_elbow.angle - .25) < .01
+print(b.instance)
+"""
+
+AFTER_RELOAD = """
+from metalbrew_playground import scene
+from metalbrew_playground.scenes.test.geometry import offset
+try:
+    a.read()
+except Exception:
+    pass
+else:
+    raise AssertionError('Deleted handle still usable')
+robot = Robot(instance=b.instance)
+assert abs(scene.world_pose(robot, Pose([0,0,0])).position[1] - offset) < .001
+assert abs(robot.right_elbow.move(.32) - .32) < .01
+"""
+
+
+def exercise(page):
+    port = int(os.getenv("VITE_PORT", "5173"))
+    page.route_web_socket("**/*", lambda ws: None)
+    page.add_init_script("performance.setResourceTimingBufferSize(5000)")
+    page.goto(
+        f"http://127.0.0.1:{port}/?scene=B01_feedback", wait_until="domcontentloaded"
+    )
+    page.wait_for_selector(".cr-nav", timeout=150000)
+    page.evaluate("""async () => {
+        const module = performance.getEntriesByType('resource').find(e => e.name.includes('/src/create/host.js'));
+        window.host = await import(module.name);
+    }""")
+    page.wait_for_function("() => !!host.runtime()?.status().ready", timeout=150000)
+    page.evaluate(
+        """async ([code, after]) => {
+        const runtime = host.runtime();
+        if (runtime.status().backend !== 'sim') throw Error('Expected SIM');
+        const result = await runtime.runCode(code, 'multi-robot', 'user', true);
+        if (!result.success) throw Error(result.output);
+        const manifest = 'playground.json';
+        const settings = JSON.parse(runtime.project.files.get(manifest));
+        const peer = settings.robots.find(robot => robot.id === result.output.trim());
+        settings.robots = [{ ...peer, pos: [0, 1.6, 0] }];
+        runtime.project.write(manifest, JSON.stringify(settings), 'agent');
+        runtime.project.write('scene/metalbrew_playground/scenes/test/geometry.py', 'offset = 1.6', 'agent');
+        const reload = await runtime.resetScene();
+        if (reload.error) throw Error(reload.error);
+        const current = host.runtime();
+        const active = current.status().robots;
+        if (active.length !== 1 || active[0].id !== peer.id) throw Error('Stale robot list');
+        const check = await current.runCode(after, 'after-reload', 'user');
+        if (!check.success) throw Error(check.output);
+        const { pack } = await import('/resources/workshop/archive.mjs');
+        const { readArchive } = await import('/src/workspace/archive.js');
+        const files = await readArchive(pack(current.project.files));
+        const robots = JSON.parse(files.get('playground.json')).robots;
+        if (robots.length !== 1 || robots[0].id !== result.output.trim() || robots[0].pos[1] !== 1.6)
+            throw Error('Robot layout changed after import');
+    }""",
+        [PROGRAM, AFTER_RELOAD],
+    )
+
+
+if __name__ == "__main__":
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(
+            executable_path=os.getenv("CHROMIUM"), args=["--enable-unsafe-swiftshader"]
+        )
+        try:
+            exercise(browser.new_page())
+        finally:
+            browser.close()
