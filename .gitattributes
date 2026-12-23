@@ -1,0 +1,4 @@
+src/scenes/D01_motion_generation/*.py text eol=lf
+src/scenes/D01_motion_generation/*.json text eol=lf
+src/scenes/D01_motion_generation/runtime/physics.json text eol=lf
+resources/edgeone/build-commit.txt export-subst

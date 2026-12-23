@@ -1,0 +1,4 @@
+builtins = ["__SIM__", "__REAL__"]
+
+[lint.isort]
+known-first-party = ["core", "input_devices", "playground_lite", "visualization", "wbc"]

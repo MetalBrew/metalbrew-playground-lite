@@ -1,0 +1,18 @@
+<h1>动作生成工作室</h1>
+
+<p>想让机器人站在门口迎接来宾？先点动作左侧的播放键，在 3D 视图里看看它怎样抬手、转头和收势。再点<strong>新动作</strong>，试着为它编排一段自己的开场白。</p>
+<a class="guide-card" href="#library"><i data-icon="PlayOne"></i><span><strong>打开动作列表</strong></span><i data-icon="Right"></i></a>
+
+<h2><i data-icon="Magic"></i>写一段能演出来的动作</h2>
+
+<a class="guide-card" href="#chat"><i data-icon="Message"></i><span><strong>用四秒钟向来宾打招呼。先转头看向左边，右手挥两次，说“欢迎光临”，最后把手放回身侧。</strong></span><i data-icon="Right"></i></a>
+
+<p>把图片或视频拖进会话，指定希望参考的片段。模型可以逐段查看素材，用视频模仿提取关节轨迹，或配上台词和 Walzer 多轨音乐。默认使用本地英文配音。要合成中文台词，在<strong>设置 → 模型 → 语音合成</strong>中配置 MiniMax API Key。</p>
+
+<h2><i data-icon="Edit"></i>看节奏，也看关节</h2>
+
+<p>播放时打开关节数据，观察手腕在哪一刻换向。觉得动作太急，可以让模型只延长挥手间隔，保留转头和收势。自选循环会按你选择的顺序播放，适合检查两段动作能否自然衔接。</p>
+
+<p>工作区的 <a class="guide-inline" href="#workspace"><code>actions</code></a> 目录保存已下载的示例和生成文件，修改后可回到动作列表重新生成。每段动作都会生成 100 Hz 的 <code>.npz</code> 轨迹并在 MuJoCo 中验证。仿真不检查手掌和手指碰撞，真机运行由设备控制程序负责。</p>
+
+<aside class="guide-note"><i data-icon="Download"></i><p><strong>刷新前记得导出动作包。</strong> 刷新或关闭页面会清空工作区和会话。</p></aside>
