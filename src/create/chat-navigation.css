@@ -1,0 +1,107 @@
+.chat-top { position:absolute; inset:0 0 auto; z-index:2 }
+.chat-top .cr-heading [aria-expanded=true] { background:var(--surface-active); color:var(--accent-ink) }
+.chat-shortcuts { height:56px; overflow:clip }
+.chat-top:has(.cr-heading [aria-expanded=true]:not([aria-haspopup])) .chat-shortcuts {
+  height:0; opacity:0; visibility:hidden; pointer-events:none; translate:0 -5px
+}
+.chat-tabs { position:relative; display:flex; gap:7px; width:max-content; padding:2px 14px 9px }
+.chat-tabs .cr-button {
+  flex:none; border-radius:13px; background:var(--card); box-shadow:inset 0 0 0 1px var(--border-soft);
+  height:44px; padding:0 12px; font-size:var(--text-compact); white-space:nowrap
+}
+.chat-tabs .chat-row { max-width:clamp(120px,38cqi,190px) }
+.chat-tabs .chat-open { width:100%; min-width:0 }
+.chat-tabs .cr-button > svg { width:17px; height:17px }
+.chat-tabs .chat-robot .chat-open {
+  background:color-mix(in srgb,var(--robot-color) 11%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--robot-color) 25%,transparent)
+}
+.chat-tabs .chat-robot .chat-open:hover { background:var(--surface-active) }
+.chat-tabs .chat-row .chat-open[aria-pressed=true] {
+  color:var(--accent-ink); font-weight:600;
+  background:color-mix(in srgb,var(--tab-color,var(--accent)) 26%,var(--card));
+  box-shadow:inset 0 0 0 2px var(--tab-color,var(--accent))
+}
+.chat-tabs .chat-robot { --tab-color:color-mix(in srgb,var(--robot-color) 84%,var(--ink)) }
+.chat-history .chat-start {
+  width:100%; justify-content:flex-start; padding:0 9px; gap:7px; min-height:38px;
+  color:var(--ink); border-radius:11px; background:var(--card); font-size:var(--text-compact)
+}
+.chat-history .chat-start svg { color:var(--accent-ink) }
+.chat-history .chat-start:hover { color:var(--accent-ink); background:var(--surface-active) }
+.chat-row { display:flex; align-items:center; min-width:0; border-radius:12px }
+.chat-open { min-width:0; text-align:left }
+.chat-robot {
+  --accent-ink:color-mix(in srgb,var(--robot-color) 55%,var(--ink));
+  --surface-active:color-mix(in srgb,var(--robot-color) 16%,transparent)
+}
+.chat-row .robot-avatar { width:27px; height:27px; margin-left:-4px }
+.chat-row .robot-avatar svg { width:100%; height:100% }
+.chat-copy { display:grid; min-width:0; gap:1px; line-height:1.45 }
+.chat-name { font-weight:600; color:var(--accent-ink); overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.chat-subject { overflow:hidden; white-space:nowrap }
+.chat-subject > span { display:block; width:max-content }
+@property --subject-offset {
+  syntax:"<length>";
+  inherits:true;
+  initial-value:0px;
+}
+.chat-subject.is-long {
+  --start-fade:clamp(0px,var(--subject-offset),16px);
+  --end-fade:clamp(0px,var(--travel) - var(--subject-offset),16px);
+  mask-image:linear-gradient(to right,transparent,black var(--start-fade),black calc(100% - var(--end-fade)),transparent)
+}
+.chat-subject.is-long > span { transform:translateX(calc(-1 * var(--subject-offset))) }
+.chat-sections { flex:1; --edge-space:14px; --edge-bottom:var(--edge-tail,0px) }
+.chat-sections > div { overflow:auto; overscroll-behavior:contain; scrollbar-width:none; padding:0 8px }
+.chat-section-title { margin:12px 6px 7px; padding-top:13px; border-top:1px solid var(--border-soft) }
+.chat-section-title:first-child { border:0; padding-top:0; margin-top:4px }
+.chat-section-title h3 { margin:0; font-size:var(--text-compact); line-height:1.45; font-weight:600; color:var(--ink) }
+.chat-section-title p { margin:3px 0 0; font-size:var(--text-caption); line-height:1.5; color:var(--muted); text-wrap:pretty }
+.chat-sections strong { display:block; font-size:var(--text-caption); font-weight:500; color:var(--muted); margin:9px 7px 4px; overflow-wrap:anywhere }
+.chat-history .chat-row { min-height:38px; margin-block:2px; gap:1px; padding-right:3px }
+.chat-history .chat-row:has([aria-pressed=true]) {
+  background:var(--surface-active); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent-ink) 36%,transparent)
+}
+.chat-history .chat-row:not(:has([aria-pressed=true])):hover { background:var(--surface-hover) }
+.chat-history .chat-row .chat-open:not(:disabled) {
+  flex:1; align-self:stretch; justify-content:flex-start; min-width:0; color:var(--ink);
+  background:none; font-size:var(--text-compact); gap:6px; padding:6px 3px 6px 8px
+}
+.chat-history .chat-open > svg { width:15px; height:15px; color:var(--muted) }
+.chat-history .chat-copy { flex:1 }
+.chat-history .chat-row .chat-open[aria-pressed=true]:not(:disabled), .chat-history .chat-open[aria-pressed=true] > svg { color:var(--accent-ink) }
+.chat-history .chat-robot { min-height:56px }
+.chat-history .chat-robot .chat-subject { color:var(--muted); font-size:var(--text-caption) }
+.chat-history .robot-avatar { width:34px; height:34px; margin-left:-3px }
+.chat-action svg { width:15px; height:15px }
+.chat-action { opacity:.76 }
+.chat-action:hover { opacity:1 }
+.chat-row:not(.chat-robot) .chat-action:hover { color:var(--error-ink) }
+@media (hover:hover) {
+  .chat-history .chat-row:not(.chat-robot) .chat-action {
+    width:28px; min-width:0; padding-inline:0; overflow:clip
+  }
+  .chat-history .chat-row:not(.chat-robot,:hover,:has(:focus-visible)) .chat-action {
+    width:0; opacity:0; pointer-events:none
+  }
+}
+.mobile-workspace .chat-history .chat-row .cr-button { min-height:44px }
+.mobile-workspace .chat-history .chat-action { min-width:42px }
+.mobile-workspace .chat-history .chat-start { min-height:44px }
+.has-keyboard .mobile-workspace .chat-top { display:none }
+@media (prefers-reduced-motion:no-preference) {
+  .chat-shortcuts { transition:height var(--motion-panel) var(--ease), opacity .18s, translate .24s var(--ease), visibility var(--motion-panel) }
+  .chat-history .chat-action { transition:width var(--motion-feedback) var(--ease), opacity var(--motion-feedback), background var(--motion-feedback), color var(--motion-feedback) }
+  .chat-row, .chat-tabs .cr-button, .chat-history .chat-start { transition:background var(--motion-feedback), box-shadow var(--motion-feedback), opacity var(--motion-feedback) }
+  .chat-row .robot-avatar, .chat-action svg { transition:transform var(--motion-panel) var(--ease) }
+  .chat-row:hover .robot-avatar { transform:translateY(-1px) rotate(-7deg) }
+  .chat-robot .chat-action:hover svg { transform:rotate(60deg) }
+  .chat-open:is(:hover,:focus-visible,[aria-pressed=true]) .is-long {
+    animation:chat-title-scroll var(--duration) linear infinite alternate
+  }
+  @keyframes chat-title-scroll {
+    0%,15% { --subject-offset:0px }
+    90%,100% { --subject-offset:var(--travel) }
+  }
+}

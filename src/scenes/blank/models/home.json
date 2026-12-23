@@ -1,0 +1,31 @@
+{
+  "lift": 0.3,
+  "camera": {
+    "position": [
+      2.04,
+      1.65,
+      1.58
+    ],
+    "target": [
+      0.18,
+      0.83,
+      0
+    ]
+  },
+  "pose": {
+    "right_shoulder_pitch_joint": -0.56,
+    "right_shoulder_roll_joint": -0.33,
+    "right_shoulder_yaw_joint": 0.4,
+    "right_elbow_joint": 0.32,
+    "right_wrist_roll_joint": 0.26,
+    "right_wrist_yaw_joint": 0.26,
+    "right_wrist_pitch_joint": -0.07,
+    "left_shoulder_pitch_joint": -0.56,
+    "left_shoulder_roll_joint": 0.33,
+    "left_shoulder_yaw_joint": -0.4,
+    "left_elbow_joint": 0.32,
+    "left_wrist_roll_joint": -0.26,
+    "left_wrist_yaw_joint": -0.26,
+    "left_wrist_pitch_joint": -0.07
+  }
+}

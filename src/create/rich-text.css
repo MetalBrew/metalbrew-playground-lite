@@ -1,0 +1,33 @@
+.rich-document { min-height:100%; color:var(--ink); line-height:1.65; outline:0; overflow-wrap:anywhere }
+.rich-document img { max-width:100%; height:auto }
+.rich-document table { border-collapse:collapse; width:100% }
+.rich-document :is(td,th) { padding:5px; border:1px solid var(--border) }
+.rich-document :is(ul,ol) { padding-left:1.45em }
+.rich-document ul { list-style:disc }
+.rich-document ol { list-style:decimal }
+.rich-document pre { white-space:pre-wrap }
+.rich-tools,.rich-blocks { margin:0; border:none; padding:4px; background:color-mix(in srgb,var(--surface-solid) 90%,transparent); backdrop-filter:blur(16px); color:var(--ink); box-shadow:0 3px 18px #0002; border-radius:14px; overflow:visible }
+.rich-tools:popover-open { display:flex; align-items:center; gap:2px; position:fixed; inset:auto; font-size:13px }
+.rich-tools .cr-button { display:flex; align-items:center; gap:6px; padding:7px; border-radius:10px; color:inherit; background:transparent; min-height:32px; font:inherit }
+.rich-tools .cr-button:is(:hover,[aria-pressed=true]) { background:var(--surface-hover); color:var(--accent-ink) }
+.rich-blocks { position:absolute; right:0; top:calc(100% + 5px); min-width:140px }
+.rich-blocks.above { top:auto; bottom:calc(100% + 5px) }
+.rich-blocks .cr-button { width:100%; padding:7px 12px }
+.rich-blocks .cr-button:nth-child(2) { font-size:19px; font-weight:650 }
+.rich-blocks .cr-button:nth-child(3) { font-size:16px; font-weight:600 }
+.rich-blocks .cr-button:nth-child(4) { font-size:14px; font-weight:600 }
+.rich-blocks .cr-button:nth-child(5) { border-top:1px solid var(--border-soft) }
+.agent-field { position:relative; white-space:normal; padding:4px 6px; max-height:min(26dvh,230px); overflow:auto; scrollbar-width:none }
+.agent-field .rich-document { font:inherit; font-size:var(--text-body); line-height:1.45; min-height:46px }
+.agent-field .rich-document:focus { outline:none }
+.agent-field .rich-document :is(p,ul,ol,blockquote,pre,h1,h2,h3) { margin:0; line-height:1.45 }
+.agent-field .rich-document h1 { font-size:1.3em }
+.agent-field .rich-document h2 { font-size:1.2em }
+.agent-field .rich-document h3 { font-size:1.1em }
+.agent-field[data-empty=true]::before { content:attr(data-placeholder); color:var(--faint-ink); pointer-events:none; position:absolute; font-size:var(--text-body) }
+.cr-markdown { display:flex; flex-direction:column; min-height:0 }
+.cr-markdown>.cr-button { align-self:flex-end; margin:3px 12px; padding:6px 10px; display:flex; align-items:center; gap:6px; border-radius:12px; color:var(--muted); font-size:13px }
+.cr-markdown>.cr-button:hover { color:var(--ink); background:var(--surface-hover) }
+.cr-markdown>section { flex:1; min-height:0; overflow:auto; scrollbar-width:thin }
+.cr-markdown .rich-document { padding:4px 20px 48px; user-select:text }
+.rich-blocks .cr-button[aria-checked=true]::after { content:'✓'; margin-left:auto }

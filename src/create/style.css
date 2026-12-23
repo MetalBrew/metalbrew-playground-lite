@@ -1,0 +1,423 @@
+body.is-notebook #playground > .right-panels.cr-sidebar {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / calc(var(--workspace-control-size) + var(--sidebar-resize-width)) minmax(0, 1fr) var(--cr-extra);
+  gap: 0;
+  overflow: clip;
+}
+.is-notebook:not(.mobile-workspace) #playground {
+  --rail-shift: calc(var(--sidebar-resize-width) - 8px);
+}
+.is-notebook:not(.mobile-workspace) .cr-nav {
+  justify-self: end; margin-inline-end: var(--sidebar-resize-width);
+  translate: var(--rail-shift) 0;
+}
+.is-notebook:not(.mobile-workspace) .cr-sidebar:has(~ .sidebar-resize:not(.left-resize):is(.is-hovered, :focus-visible, .is-dragging)) .cr-nav {
+  translate: 0 0;
+}
+.is-notebook:not(.mobile-workspace) .sidebar-resize {
+  --rail-end: calc(3 * var(--workspace-control-size));
+  --rail-overlap: var(--rail-shift);
+  clip-path: polygon(var(--rail-overlap) 0, 100% 0, 100% 100%, 0 100%, 0 var(--rail-end), var(--rail-overlap) var(--rail-end));
+}
+.is-notebook:not(.mobile-workspace) .sidebar-resize:is(.is-hovered, :focus-visible, .is-dragging) { --rail-overlap: 0px }
+.is-notebook:not(.mobile-workspace) .sidebar-resize-grip { inset-inline: 2px }
+.is-notebook:not(.mobile-workspace) .sidebar-resize-grip i { width: 5px; height: 12px; background: var(--accent-ink) }
+.is-notebook:not(.mobile-workspace) .sidebar-resize::before,
+.is-notebook:not(.mobile-workspace) .sidebar-resize::after {
+  background: radial-gradient(ellipse 6px 160px at 50% var(--resize-y), var(--accent-ink), color-mix(in srgb, var(--accent-ink) 9%, transparent));
+}
+.cr-sidebar > [hidden], .cr-sidebar :is(.cr-chat, .cr-output, .notebook-toolbar, .cr-file) [hidden] { display: none !important }
+body.is-notebook #playground > .cr-sidebar > [role=tabpanel] {
+  grid-area: 2 / 2;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden auto;
+  container-type: inline-size;
+}
+.cr-sidebar > #example-page, .cr-sidebar #interaction { padding:22px }
+body.is-notebook:not(.mobile-workspace) #playground > .cr-sidebar:has(> #interaction:not([hidden]) > .teleop-heading) {
+  bottom:auto;
+  max-height:calc(100% - var(--right-sidebar-content-top) - var(--sidebar-bottom));
+}
+.cr-sidebar .cr-extension[inert] { contain:size }
+
+.cr-nav, .cr-topbar .notebook-environment {
+  --switch-gap: 4px;
+  --switch-fill: var(--accent-ink);
+  --switch-ink: var(--page-bg);
+  display: grid;
+  isolation: isolate;
+  padding: var(--workspace-control-inset);
+  gap: var(--switch-gap);
+  border-radius: var(--workspace-control-radius);
+  background: var(--workspace-control-bg);
+  box-shadow: var(--workspace-control-shadow);
+  backdrop-filter: var(--glass-filter);
+}
+:root[data-theme=light] :is(.cr-nav, .cr-topbar .notebook-environment) {
+  --switch-fill: var(--selected);
+  --switch-ink: var(--selected-ink);
+}
+.cr-nav::before, .cr-topbar .notebook-environment::before {
+  content: '';
+  grid-area: 1 / 1;
+  z-index: -1;
+  border-radius: var(--workspace-item-radius);
+  background: var(--switch-fill);
+  box-shadow: 0 1px 5px #101d301f;
+  pointer-events: none;
+}
+.cr-nav {
+  background: var(--glass);
+  grid-area: 2 / 1; justify-self: start;
+  grid-template: repeat(var(--cr-count), var(--workspace-item-size)) / minmax(0, 1fr);
+  z-index: 1; width: max-content; max-width: calc(var(--workspace-control-size) + var(--nav-expanded, 0) * 6rem);
+  align-self: start;
+  max-height: 100%;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+@media (hover: hover) {
+  .cr-nav:hover { --nav-expanded: 1 }
+}
+.cr-nav:has(:focus-visible) { --nav-expanded: 1 }
+.cr-nav::before { transform: translateY(calc(var(--cr-index, 0) * (100% + var(--switch-gap)))) }
+.cr-nav .cr-button {
+  grid-area: var(--tab-position) / 1; justify-content: start; padding: 0; gap: 0; border-radius: var(--workspace-item-radius);
+  font-size: var(--text-compact); white-space: nowrap; --control-focus-offset: -2px;
+}
+.cr-nav .cr-button svg { width: 22px; height: 22px; margin-inline: calc((var(--workspace-item-size) - 22px) / 2) }
+.cr-sidebar {
+  --teleop-ink:color-mix(in srgb,var(--teleop-color) 48%,var(--ink));
+  --teleop-fill:color-mix(in srgb,var(--teleop-color) 48%,#10191e);
+}
+.cr-nav:has(.teleop-tab) { max-width:calc(var(--workspace-control-size) + var(--nav-expanded, 0) * 11rem) }
+.cr-nav .teleop-tab[aria-selected=false]:enabled { color:var(--teleop-ink) }
+.teleop-tab .cr-nav-label { display:flex; align-items:center; gap:6px; padding-inline-end:9px }
+.teleop-name {
+  max-width:6rem; padding:2px 7px; overflow:hidden; text-overflow:ellipsis; border-radius:99px;
+  font-size:var(--text-caption); font-weight:var(--weight-control); background:color-mix(in srgb,var(--teleop-color) 16%,transparent);
+}
+.teleop-tab[aria-selected=true] .teleop-name { background:#ffffff26 }
+:root .cr-sidebar .cr-nav:has(.teleop-tab[aria-selected=true]) {
+  --switch-fill:var(--teleop-fill);
+  --switch-ink:white;
+}
+#interaction:has(> .teleop-heading) {
+  --accent-ink:var(--teleop-ink);
+  --accent:var(--teleop-fill);
+  --selected:var(--teleop-fill);
+  --selected-hover:color-mix(in srgb,var(--selected) 90%,black);
+  --selected-ink:white;
+  --focus:var(--teleop-ink);
+  --surface-active:color-mix(in srgb,var(--teleop-color) 17%,transparent);
+  background-image:linear-gradient(color-mix(in srgb,var(--teleop-color) 9%,transparent),transparent 46%);
+}
+#interaction .teleop-body input[role=switch]:checked { background:var(--teleop-fill) }
+.teleop-body .hint > .icon { color:var(--teleop-ink) }
+.cr-nav-label { padding-inline-end: 14px; opacity: var(--nav-expanded, 0) }
+.cr-nav .cr-button[aria-selected=true]:enabled { background: transparent; color: var(--switch-ink) }
+@media (prefers-reduced-motion: no-preference) {
+  .is-notebook:not(.mobile-workspace) .sidebar-resize {
+    transition: clip-path var(--motion-feedback) var(--ease), opacity var(--motion-feedback) var(--ease);
+  }
+  .cr-nav { transition: translate var(--motion-feedback) var(--ease), max-width var(--motion-panel) var(--ease) }
+  .cr-nav-label { transition: opacity var(--motion-feedback) }
+  .cr-nav::before, .cr-topbar .notebook-environment::before { transition: transform var(--motion-panel) var(--ease), background var(--motion-feedback) }
+  .cr-nav .cr-button { transition: color var(--motion-feedback), background var(--motion-feedback) }
+}
+.cr-heading, .cr-tree-bar { display: flex; align-items: center; gap: 6px; padding: 9px 10px }
+.cr-document-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none }
+.cr-output { flex: none; background: var(--code-bg); border-top: 1px solid var(--border-soft) }
+.cr-output > .cr-button {
+  width: 100%; height: 40px; border-radius: 0; gap: 8px; justify-content: start; padding-inline: 15px;
+  color: var(--ink); font-size: var(--text-compact);
+}
+.cr-origin { font-size: 11px; padding: 1px 6px; border-radius: 5px; background: var(--sim2real-tint); color: var(--sim2real-accent) }
+.cr-origin:empty { display: none }
+.cr-chevron { display: flex; margin-left: auto; transition: transform var(--motion-feedback) var(--ease) }
+[aria-expanded=false] > .cr-chevron { transform: rotate(-180deg) }
+.cr-log { padding: 0 15px 10px; height: clamp(60px, 12dvh, 145px); overflow: auto; overscroll-behavior: contain; scrollbar-width: none }
+.cr-log button:hover { background: var(--surface-hover) }
+.cr-sidebar .notebook-toolbar>.cr-button { margin-left: auto; flex-shrink: 0 }
+.cr-sidebar .notebook-toolbar>.cr-button[aria-expanded=true] { color: var(--accent-ink); background: var(--surface-active) }
+.cr-sidebar .notebook-window-actions { overflow: hidden }
+body.is-notebook #playground > .cr-sidebar > #detail, body.is-notebook #playground > .cr-sidebar > .cr-chat { overflow: hidden }
+.cr-chat { position: relative; --chat-header: 50px; border-radius: var(--panel-radius); display: flex; flex-direction: column }
+.cr-chat .studio-compose-surface { background: var(--card); border: 1px solid var(--border-soft); border-radius: 18px; padding: 7px; gap: 4px }
+.cr-chat .studio-composer { padding: 10px; width: 100%; flex: none }
+.cr-chat .studio-compose-row { align-items: center; gap: 3px }
+.cr-chat .studio-compose-row [data-studio=attach] { background: var(--surface-hover); flex: none }
+.cr-chat .cr-context { margin-left: auto; border-radius: 50%; flex: none; width: 32px; height: 32px }
+.cr-context span {
+  width: 15px; height: 15px; border-radius: 50%;
+  background: conic-gradient(var(--accent-ink) var(--used), var(--border) 0);
+  mask: radial-gradient(circle, transparent 46%, black 51%);
+}
+.cr-chat .cr-model { min-width: 0; gap: 6px; padding: 6px 10px; border-radius: 24px; background: var(--surface-low); color: var(--ink) }
+.cr-model span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.cr-model small { white-space: nowrap; color: var(--muted); font-size: inherit }
+.cr-chat .studio-send { margin-left: 4px }
+.cr-popover {
+  position: fixed; inset: auto; margin: 0; padding: 14px; width: min(300px, 100vw - 20px);
+  max-height: calc(100dvh - 32px); background: var(--surface-solid); color: var(--ink); font-size: var(--text-compact);
+  border-radius: 18px; border: 1px solid var(--border-soft); box-shadow: var(--menu-shadow);
+}
+.cr-popover:popover-open, .cr-instruments .cr-popover { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px }
+.cr-popover select { width: 100%; min-width: 0; border: 0; padding: 8px; border-radius: 9px; background: var(--card); color: inherit; font: inherit }
+.cr-popover dl { display: grid; grid-template-columns: auto 1fr; gap: 8px; margin: 0 }
+.cr-popover dd { margin: 0; text-align: end; overflow-wrap: anywhere }
+.cr-popover :is(dt,small) { color: var(--muted) }
+.cr-popover pre { overflow: auto; white-space: pre-wrap; margin: 0; max-height: 140px }
+@container (max-width: 360px) {
+  .cr-chat .studio-composer { padding: 6px }
+  .cr-chat .studio-compose-surface { padding: 6px }
+}
+@media (any-pointer: coarse) {
+  .cr-sidebar .cr-path .cr-menu-group, .cr-sidebar .notebook-document>article>.cr-cell-tools { opacity: 1 }
+}
+.cr-code-view .cr-document-scroll, .notebook-window:not(.cr-code-view) .cr-file { display: none }
+.cr-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-width: 28px; min-height: 28px; padding: 5px; border-radius: 8px;
+  background: transparent; color: var(--muted); font-size: var(--text-caption);
+}
+.cr-button svg { flex: none }
+.cr-button:hover { color: var(--ink) }
+.cr-line { display: block; width: 100%; color: var(--ink); background: transparent; padding: 1px; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; font: 12px/1.6 'JetBrains Mono Variable', monospace }
+.cr-line.error, .cr-error { color: var(--error-ink) }
+.cr-tree-bar { gap: 0; font-size: var(--text-caption); border-bottom: 1px solid var(--border-soft); min-height: 48px }
+.cr-tree-bar strong { margin-right: auto }
+.cr-paths { flex: 1; overflow: auto; padding: 8px 6px }
+.cr-path { display: flex; position: relative; align-items: center; border-radius: 7px }
+.cr-path.active { background: var(--surface-hover) }
+.cr-path>.cr-button { min-width: 0; justify-content: flex-start; flex: 1; color: var(--ink); font-size: 12px; padding-block: 7px }
+.cr-path>.cr-button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.cr-tabs { scrollbar-width: thin; display: flex; overflow: auto; align-items: stretch; background: var(--surface-low); position: relative; z-index: 3; backdrop-filter: var(--glass-filter); flex: none; border-bottom: 1px solid var(--border-soft) }
+.cr-tab { display: flex; gap: 0; padding: 0; flex: none }
+.cr-tab.active { box-shadow: inset 0 -2px var(--accent-ink) }
+.cr-tab.active button { color: var(--ink) }
+.cr-tab .cr-button { font-size: 12px; border-radius: 0; min-height: 36px; padding-inline: 10px }
+.cr-tab svg { width: 13px }
+.cr-file { flex: 1; min-height: 0 }
+.cr-source, .cr-file .cm-editor { height: 100% }
+.cr-file .cm-scroller { overflow: auto !important }
+.cr-add, .cr-cell-tools { display: flex; justify-content: center; align-items: center }
+.cr-add { margin: 0 0 18px; gap: 6px }
+.cr-add button { background: var(--surface-hover); padding: 8px 12px }
+.notebook-document>article { position: relative }
+.cr-md { width: 100%; border: 0; border-radius: 10px; background: var(--code-bg); color: var(--ink); padding: 14px; font: 13px/1.6 monospace; resize: vertical }
+.cr-heading { height: var(--chat-header); padding-inline: 16px 10px; z-index: 1 }
+.cr-heading strong { font-size: var(--text-section) }
+.cr-badge { padding: 3px 6px; font-size: 11px; font-weight: 650; color: var(--accent-ink); line-height: 14px; background: var(--surface-active); border-radius: 6px }
+.cr-chat .studio-messages { padding-inline: 16px; overflow-wrap: anywhere }
+.cr-welcome { margin-block: auto }
+.cr-welcome h2 { font-size: 20px; font-weight: var(--weight-heading); margin: 6px 0 20px }
+.cr-welcome small { color: var(--muted); font-size: var(--text-caption) }
+.cr-button:not(:disabled):hover { background: var(--surface-hover); color: var(--ink) }
+.cr-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px }
+.cr-button:disabled { opacity: .4 }
+.cr-log:empty:after { content: attr(data-empty); color: var(--muted); display: block; padding: 12px 0; font-size: var(--text-compact) }
+.cr-previous { font-size: var(--text-caption); color: var(--muted); text-align: center }
+.cr-sidebar .notebook-toolbar>.cr-button { height: 32px; padding-inline: 10px; background: var(--card) }
+.cr-sidebar .cell-heading { min-width: 0; overflow: hidden }
+.cr-tab button:first-child { padding-left: 14px; display: block; max-width: 215px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.cr-menu { position: fixed; inset: auto; margin: 0; padding: 5px; max-height: calc(100dvh - 24px); width: max-content; min-width: 166px; background: var(--surface-solid); border-radius: 12px; border: 1px solid var(--border-soft); box-shadow: var(--menu-shadow); color: var(--ink) }
+.cr-menu:popover-open { display: grid }
+.cr-menu .cr-button { width: 100%; white-space: nowrap; color: var(--ink); justify-content: start; font-size: var(--text-compact); padding: 9px 12px; gap: 10px }
+:is(.cr-path,.cr-cell-tools) .cr-menu .cr-button:last-child:not(:only-child) { color: var(--danger) }
+.cr-cell-tools>.cr-button { min-height: 24px; padding: 2px 5px; height: 24px }
+.notebook-document>article>.cr-cell-tools { position: absolute; right: 0; top: 0; opacity: 0; background: var(--surface-solid); border-radius: 9px; box-shadow: var(--control-shadow) }
+.notebook-document>article:is(:hover,:focus-within,:has(:popover-open))>.cr-cell-tools { opacity: 1 }
+.cr-sidebar .notebook-document>article { min-height: 26px; overflow-wrap: anywhere }
+.cr-path>.cr-button { font-size: var(--text-compact); gap: 7px }
+.cr-path .cr-menu-group { opacity: 0 }
+.cr-path:is(:hover,:focus-within,:has(:popover-open)) .cr-menu-group { opacity: 1 }
+.cr-path .cr-button[aria-expanded] svg { color: var(--accent-ink) }
+.cr-heading > .cr-button { width: 32px; height: 32px }
+@media (prefers-reduced-motion: no-preference) {
+  .cr-menu:popover-open { animation: cr-pop .18s var(--ease) }
+  @keyframes cr-pop { from { opacity: 0; transform: translateY(6px) } }
+}
+
+@property --cr-extra { syntax: '<length>'; inherits: false; initial-value: 0px }
+.cr-sidebar {
+  --base-width: var(--resized-width, clamp(var(--right-sidebar-min), var(--right-sidebar-fluid), var(--right-sidebar-max)));
+}
+body.is-notebook:not(.mobile-workspace) #playground > .cr-sidebar {
+  width: calc(var(--base-width) + var(--cr-extra));
+  max-width: max(calc(var(--right-sidebar-min) + var(--cr-extra)), 100% - var(--left-sidebar-inset) - var(--right-sidebar-inset) - 522px);
+  overflow: visible;
+  --sidebar-width-transition: --cr-extra var(--motion-panel) var(--ease);
+}
+.cr-sidebar::before {
+  content: ""; grid-area: 2 / 2 / 3 / -1; border-radius: var(--panel-radius);
+  background: var(--glass); backdrop-filter: var(--glass-filter); pointer-events: none;
+}
+body.is-notebook #playground > .cr-sidebar > [role=tabpanel].glass {
+  position: relative; isolation: isolate; background: transparent; box-shadow: none; backdrop-filter: none;
+}
+body.is-notebook #playground > .cr-sidebar.has-column > [role=tabpanel].glass {
+  border-end-end-radius: 0; border-start-end-radius: 0;
+}
+.cr-extension {
+  border-start-end-radius: var(--panel-radius); border-end-end-radius: var(--panel-radius);
+}
+.cr-splitter {
+  position: absolute; width: 12px; z-index: 6; cursor: ew-resize; touch-action: none;
+  opacity: 0; --resize-y: 50%; transition: opacity var(--motion-feedback) var(--ease);
+}
+.cr-splitter:is(.is-hovered, :focus-visible, .is-dragging) { opacity: 1 }
+.cr-splitter::before {
+  content: ""; position: absolute; inset: 0 5px;
+  background: radial-gradient(ellipse 3px 140px at center var(--resize-y), var(--accent-ink), transparent);
+}
+.cr-splitter .sidebar-resize-grip { inset-inline: -3px }
+.cr-splitter .sidebar-resize-grip i { width: 5px; height: 11px; background: var(--accent-ink) }
+.cr-sidebar:not(.has-column) .cr-splitter, .mobile-workspace .cr-splitter { display: none }
+body.is-notebook:not(.mobile-workspace) #playground > .cr-sidebar:has(.cr-splitter.is-dragging) {
+  --sidebar-width-transition: width 0s;
+}
+.cr-sidebar.has-column { --cr-extra: var(--column-size) }
+.cr-sidebar .notebook-toolbar > .cr-button:first-child { margin-left: 0 }
+.cr-extension {
+  grid-area: 2 / 3; position: relative; min-height: 0; min-width: 0; overflow: clip; display: flex;
+  transition: opacity var(--motion-panel) var(--ease);
+}
+.cr-extension[inert] { opacity: 0; pointer-events: none }
+.cr-tree {
+  width: var(--column-size); container-type: inline-size; background: var(--surface-low); border-inline-start: 1px solid var(--border-soft); flex: none; display: flex; flex-direction: column;
+  min-height: 0; overflow: hidden; color: var(--ink);
+}
+.cr-tree-bar { flex: none; padding: 9px 7px 9px 14px; border: none; height: 50px }
+.cr-tree .cr-tree-bar .cr-button { padding: 5px; min-width: 28px; min-height: 30px; color: var(--ink) }
+.cr-tree-bar strong { font-size: var(--text-compact); white-space: nowrap }
+@container (max-width: 181px) {
+  .cr-tree .cr-tree-bar { padding-inline: 9px 4px }
+  .cr-tree .cr-tree-bar .cr-button { min-width: 24px; padding-inline: 3px }
+}
+.cr-paths { padding-top: 0; scrollbar-width: thin }
+.cr-path { overflow: hidden; align-items: stretch }
+.cr-path .cr-button, .cr-path .cr-menu-group > .cr-button { height: 100%; border-radius: 0 }
+.cr-path .cr-menu-group { display: flex }
+.cr-path.active, .cr-tab.active { background: var(--surface-active) }
+.cr-sidebar .notebook-toolbar > .cr-button { color: var(--ink); background: var(--surface-hover); border-radius: 16px; font-weight: 550; padding-inline: 12px }
+.cr-empty { display: grid; grid-template-columns: repeat(2,minmax(0,144px)); place-content: center; height: 100%; padding: 15px; gap: 12px }
+.cr-empty .cr-button {
+  flex-direction: column; gap: 11px; min-height: 100px; background: var(--card); border-radius: 16px;
+  box-shadow: inset 0 0 0 1px var(--border-soft); color: var(--ink); font-size: var(--text-body);
+}
+.cr-empty .cr-button svg { width: 24px; height: 24px; color: var(--accent-ink) }
+.cr-empty .cr-button:enabled:hover { background: var(--surface-active); translate: 0 -2px }
+.cr-log[inert] { height: 0; padding-bottom: 0; opacity: 0 }
+@media (prefers-reduced-motion: no-preference) {
+  .cr-log { transition: height var(--motion-panel) var(--ease), padding var(--motion-panel) var(--ease), opacity var(--motion-feedback) }
+  .cr-button, .cr-path, .cr-menu-group, .cr-tab { transition: background .16s, color .16s, opacity .16s, translate .2s var(--ease), box-shadow .16s }
+  .cr-source:not([hidden]), .cr-empty:not([hidden]), .cr-document-scroll { animation: cr-pop var(--motion-feedback) var(--ease) }
+  :is(.cr-popover,.cr-menu)[popover] {
+    opacity: 0; translate: 0 4px;
+    transition: opacity .16s, translate .2s var(--ease), display .2s allow-discrete, overlay .2s allow-discrete;
+  }
+  :is(.cr-popover,.cr-menu)[popover]:popover-open {
+    opacity: 1; translate: none;
+    @starting-style { opacity: 0; translate: 0 5px }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.is-notebook #playground > .cr-sidebar { transition: none }
+  .cr-extension { transition: none }
+}
+.cr-file-placeholder {
+  height: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center;
+  gap: 6px; padding: 22px; text-align: center; color: var(--muted); font-size: var(--text-compact);
+}
+.cr-file-symbol {
+  flex: none; display: grid; place-items: center; margin: auto 0 10px; width: 72px; height: 72px;
+  border-radius: 22px; color: var(--accent-ink); background: var(--surface-active);
+}
+.cr-file-placeholder strong { max-width: 100%; overflow-wrap: anywhere; font-size: var(--text-panel-title); color: var(--ink) }
+.cr-file-placeholder small { font-size: var(--text-caption); font-variant-numeric: tabular-nums }
+.cr-file-placeholder > span { margin-top: 8px }
+.cr-file-placeholder .cr-button {
+  margin: 12px 0 auto; padding: 10px 18px; border-radius: 22px; color: var(--accent-ink);
+  background: var(--card); box-shadow: inset 0 0 0 1px var(--border-soft); gap: 7px;
+}
+.cr-file-placeholder .cr-button:enabled:hover { background: var(--surface-active); translate: 0 -1px }
+
+.cr-mesh-list { height: 100%; overflow: auto; padding: 16px; font-size: var(--text-compact); color: var(--ink) }
+.cr-mesh-list strong { font-size: var(--text-panel-title) }
+.cr-mesh-list p { margin: 6px 0 12px; color: var(--muted); line-height: 1.6 }
+.cr-mesh-list .cr-button {
+  justify-content: flex-start; width: 100%; height: auto; gap: 8px; padding: 10px;
+  white-space: normal; overflow-wrap: anywhere; text-align: left;
+}
+.cr-mesh-list .cr-button svg { flex: none; color: var(--accent-ink) }
+.cr-mesh-list small { margin-left: auto; color: var(--muted); font-size: var(--text-caption) }
+.cr-media { display:grid; grid-template-rows:minmax(0,1fr); place-items:center }
+.cr-media :is(img,video) { width:100%; height:100%; min-height:0; object-fit:contain }
+
+body.mobile-workspace.is-notebook #playground > .cr-sidebar {
+  --cr-extra:0px; grid-template:auto minmax(0,1fr) auto / minmax(0,1fr); overflow:clip;
+}
+.mobile-workspace .cr-sidebar::before { content:none }
+body.mobile-workspace.is-notebook #playground > .cr-sidebar > [role=tabpanel],
+.mobile-workspace .cr-sidebar .cr-extension { grid-area:2 / 1; border-radius:0; overscroll-behavior:contain }
+.mobile-workspace .cr-sidebar .cr-tree { width:100%; border:none }
+.mobile-workspace .cr-sidebar.has-column > [role=tabpanel], .mobile-workspace .cr-extension[inert] { visibility:hidden }
+.mobile-workspace .cr-sidebar .cr-nav {
+  --switch-gap:4px; --switch-fill:var(--surface-active); --switch-ink:var(--accent-ink);
+  grid-area:3 / 1; grid-template:44px / repeat(var(--cr-count), minmax(0,1fr));
+  width:100%; max-width:none; height:52px; max-height:none; padding:4px 10px;
+  box-shadow:none; backdrop-filter:none; background:var(--mobile-panel); border-radius:0;
+}
+.mobile-workspace .cr-nav::before { transform:translateX(calc(var(--cr-index,0) * (100% + var(--switch-gap)))); border-radius:14px }
+.mobile-workspace .cr-nav .cr-button {
+  grid-area:1 / var(--tab-position); min-width:0; height:44px; justify-content:center;
+  --button-hover-background:transparent; color:var(--muted); border-radius:14px;
+}
+.mobile-workspace .cr-nav .cr-button svg { margin:0; width:22px; height:22px }
+.mobile-workspace .cr-nav-label { display:none }
+.mobile-workspace .cr-sidebar > .notebook-window { padding:0 }
+.mobile-workspace .cr-sidebar .notebook-toolbar { padding:4px 10px; gap:4px }
+.mobile-workspace .cr-sidebar .notebook-toolbar .notebook-traffic > span { display:none }
+.mobile-workspace .cr-sidebar .cr-tab .cr-button { min-height:40px; min-width:40px }
+.mobile-workspace .notebook-document .cr-cell-tools > .cr-button { width:40px; height:40px }
+.mobile-workspace .notebook-document > article > .cr-cell-tools {
+  position:relative; float:right; margin-left:6px; opacity:1; box-shadow:none; background:var(--surface-low);
+}
+.mobile-workspace .cr-sidebar .notebook-document { min-width:0; padding:0 14px 20px }
+.mobile-workspace .cr-sidebar .notebook-markdown h3 { margin:11px 0 8px }
+.mobile-workspace .cr-sidebar :is(.cr-tree-bar,.cr-heading,.notebook-toolbar,.cr-path) .cr-button,
+.mobile-workspace .cr-menu .cr-button { min-height:40px; min-width:40px }
+.mobile-workspace .cr-sidebar .cr-path { min-height:44px }
+.mobile-workspace .cr-sidebar .cr-path .cr-menu-group { opacity:1 }
+.mobile-workspace .cr-sidebar .cr-tree-bar { gap:2px; padding:4px 8px 4px 14px }
+.mobile-workspace .cr-sidebar .cr-log { height:clamp(56px,10dvh,112px) }
+.mobile-workspace .cr-sidebar .cr-log[inert] { height:0 }
+.mobile-workspace #playground > .cr-sidebar > :is(#interaction,#example-page) { padding:4px var(--panel-padding-x) 20px }
+.split-workspace #playground > .cr-sidebar > :is(#interaction,#example-page) { padding-top:18px }
+@media(prefers-reduced-motion:no-preference) {
+  .mobile-workspace .cr-sidebar > [role=tabpanel]:not([hidden]), .mobile-workspace .cr-extension:not([inert]) {
+    animation:sheet-tab-in var(--motion-panel) var(--ease);
+  }
+  @keyframes sheet-tab-in { from { opacity:0; translate:0 8px } }
+}
+
+.workspace-robots, .agent-robots {
+  display:flex; align-items:center; min-width:0;
+}
+.robot-chips { display:flex; gap:4px; width:max-content }
+.workspace-robots:not(:has(.robot-chip)) { display:none }
+.workspace-robots:has(.robot-chip) { margin-inline-start:8px }
+.robot-chip {
+  display:inline-block; flex:none; max-width:15ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  border-radius:999px; padding:2px 8px; font-size:var(--text-caption); font-weight:600; line-height:16px;
+  color:color-mix(in srgb,var(--robot-color) 44%,var(--ink));
+  border:1px solid color-mix(in srgb,var(--robot-color) 72%,transparent);
+  background:color-mix(in srgb,var(--robot-color) 15%,transparent);
+}
+.notebook-window-actions:has(.robot-chip) .notebook-execution { flex-shrink:0 }
+@container (max-width: 460px) {
+  .notebook-window-actions:has(.robot-chip) .notebook-running-label { display:none }
+  .is-running .notebook-window-actions:has(.robot-chip) .notebook-running { padding-inline-start:var(--stop-inset) }
+}
