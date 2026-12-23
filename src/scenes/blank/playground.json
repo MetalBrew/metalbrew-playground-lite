@@ -1,0 +1,17 @@
+{
+  "model": "shared/lift",
+  "models": {
+    "benchy": { "source": "scene/models/benchy.obj", "scale": 0.002, "description": "3DBenchy" }
+  },
+  "mode": "dynamics",
+  "teleop": false,
+  "real": false,
+  "title": { "zh": "空例程", "en": "Blank project" },
+  "summary": {
+    "zh": "从一张工作台和一艘 3DBenchy 小船开始，搭建自己的机器人场景。",
+    "en": "Build a robot scene around an LV1, a worktable and a 3DBenchy boat."
+  },
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "objects": "scene/models/objects.xml"
+}

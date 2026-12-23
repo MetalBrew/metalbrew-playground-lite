@@ -1,0 +1,762 @@
+import { loadAPI } from '../authoring/api-config.js';
+import Copy from '@icon-park/svg/es/icons/Copy';
+import Check from '@icon-park/svg/es/icons/Check';
+import Edit from '@icon-park/svg/es/icons/Edit';
+import Close from '@icon-park/svg/es/icons/Close';
+import Refresh from '@icon-park/svg/es/icons/Refresh';
+import { renderGlyph } from '../ui/lite-icons.js';
+import { copyText } from '../ui/scene-controls.js';
+import { imageBytes, mediaThrough } from './media.js';
+import { viewImage } from '../workspace/observation.js';
+import { edgeViewport, observeScrollEdges } from '../ui/list.js';
+import { motion } from '../ui/lite-motion.js';
+import { welcome } from './welcome.js';
+import { createImagePreview } from '../notebook/image-preview.js';
+import { recordActivity, finishActivity } from './rua/activity.js';
+import { timeline, showFiles } from './timeline.js';
+import { commandMenu } from './commands.js';
+import { updateBadges } from './occupancy.js';
+import { chatControls } from './chat-controls.js';
+import { conversations, activeId, turns, directory, chooseChat, resetChat, ruaId } from './storage.js';
+import { showChanges } from './diff.js';
+import { activeProject, runtime } from './host.js';
+import { sceneEntry } from '../scenes/index.js';
+import './style.css';
+import './agent.css';
+import '../notebook/style.css';
+import { isGiftCode, decodeCode } from '../authoring/gift-format.js';
+import { redeemGift } from '../authoring/gifts.js';
+import { openSettings } from '../ui/settings.js';
+import { createMentions, highlight, selectedSkills, boundProject } from './mentions.js';
+import { importAttachments, attachmentImages } from './attachments.js';
+import { attachmentComposer, renderAttachments, sendButton } from '../authoring/panels.js';
+import { createComposerControls } from './composer.js';
+import { button, element } from '../ui/controls.js';
+import { locale, msg } from '../locales/index.js';
+import { randomUUID } from '../authoring/uuid.js';
+import { requestPanel } from './request.js';
+import { ask } from '../ui/prompt.js';
+import { draftField } from './draft.js';
+import { downloadWorkspace, beginChanges, finishChanges, undoChanges } from '../workspace/store.js';
+
+function copyButton(label, value) {
+  let timer;
+  const copy = button(label, Copy, async () => {
+    try {
+      await copyText(value);
+      copy.innerHTML = renderGlyph(Check, 16);
+      clearTimeout(timer);
+      timer = setTimeout(() => { copy.innerHTML = renderGlyph(Copy, 16); }, 1400);
+    } catch { runtime().ui.toast(msg.ui.copyFailed); }
+  });
+  return copy;
+}
+
+export function createChat() {
+  let chat = turns();
+  const title = () => sceneEntry(directory())?.title ?? 'Playground';
+  const node = element('aside', 'cr-chat glass');
+  const header = element('header', 'cr-heading');
+  const badges = element('div', 'agent-badges');
+  const messages = element('div', 'studio-messages');
+  messages.setAttribute('aria-live', 'polite');
+  let following = true;
+  createImagePreview(messages, () => { following = false; });
+  messages.addEventListener('load', () => { if (following) messages.scrollTop = messages.scrollHeight; }, true);
+  messages.onscroll = () => {
+    following = messages.scrollHeight - messages.clientHeight - messages.scrollTop < 48;
+  };
+  const template = document.createElement('template');
+  template.innerHTML = attachmentComposer({ attach: msg.createMode.attach });
+  const form = template.content.firstElementChild;
+  const input = draftField(form.querySelector('.agent-field'), message => runtime()?.ui.toast(message));
+  const picker = form.querySelector('.studio-media');
+  const actions = form.querySelector('.studio-compose-row');
+  actions.before(input.host);
+  let attachments = [], uploading;
+  const empty = () => !!uploading || (!input.value.trim() && !isGiftCode(input.value) && !attachments.length);
+  async function selectFile(path) {
+    const id = '/workspace/' + directory() + '/' + path;
+    if (chat.binding) return;
+    if (attachments.some(a => a.id === id)) return;
+    const item = { id, path, folder: directory(), file: { name: path.split('/').pop() } };
+    attachments.push(item);
+    controls();
+    if (!/\.(png|jpe?g|gif|webp)$/i.test(path)) return;
+    try {
+      const project = await boundProject();
+      item.bytes = project.files.get(path);
+      item.preview = (await viewImage(item.bytes, 720)).image;
+      if (attachments.includes(item)) controls();
+    } catch (error) { runtime().ui.toast(error.message); }
+  }
+  createMentions(form, input, selectFile, name => command(name, input.value));
+  const hideCommands = commandMenu(form, input, command);
+  function command(name, draft = '') {
+    hideCommands();
+    input.value = '';
+    if (name === 'delete') void menus.removeChat();
+    else if (name === 'stop') stop();
+    else if (['compact', 'reset', 'download'].includes(name)) void executeCommand(name);
+    else if (name === 'rua' || name === 'new') {
+      if (name === 'new') menus.newChat();
+      else if (!menus.openRua()) {
+        input.value = draft;
+        return false;
+      }
+      if (draft) input.value = draft;
+    } else runtime().ui.toast(msg.createMode.unknownCommand);
+    controls();
+    input.focus();
+  }
+  const anyEditing = () => [...conversations.values()].some(c => !c.binding && c.task);
+  let compacting = false;
+  async function executeCommand(name) {
+    if (compacting) return runtime().ui.toast(msg.createMode.compacting);
+    const ctx = runtime(), item = chat.findLast(entry => entry.messages);
+    try {
+      if (name === 'download') return await downloadWorkspace(ctx.project, ctx.exportNotebook);
+      if (task || ctx.status().busy) throw Error(msg.studio.busy);
+      if (name === 'reset') {
+        if (!ctx.resetScene) throw Error(msg.kernel.resetSim);
+        const result = await ctx.resetScene();
+        if (result?.error) throw Error(result.error);
+        return;
+      }
+      if (!item) return ctx.ui.toast(msg.createMode.noContext);
+      const config = composer.config();
+      if (!config.apiKey || !config.model) return configure();
+      const history = item.messages;
+      compacting = true;
+      ctx.ui.toast(msg.createMode.compacting);
+      const { compactHistory } = await import('./engine.js');
+      const next = await compactHistory(history, config, !chat.binding);
+      if (!next || item.messages !== history || chat.at(-1) !== item || task) return;
+      item.messages = next;
+      if (item.usage) delete item.usage.totalTokens;
+      composer.refreshUsage();
+      ctx.ui.toast(msg.createMode.compacted);
+    } catch (error) { ctx.ui.toast(error.message.replaceAll(loadAPI().apiKey || '\0', '[key]')); }
+    finally { compacting = false; }
+  }
+  async function attach(files) {
+    if (task || uploading || !files.length) return;
+    uploading = new AbortController();
+    const { signal } = uploading;
+    const batch = [...files];
+    controls();
+    try {
+      if (chat.binding) {
+        for (const file of batch) {
+          const frame = imageBytes({ data: new Uint8Array(await file.arrayBuffer()) });
+          const { image } = await viewImage(frame.data, 720);
+          signal.throwIfAborted();
+          attachments.push({ id: file.name + '-' + randomUUID(), file, frame, preview: image });
+        }
+        return;
+      }
+      const workspace = await boundProject();
+      signal.throwIfAborted();
+      const paths = await importAttachments(workspace, batch, signal);
+      if (!signal.aborted) for (const path of paths) selectFile(path);
+    } catch (error) {
+      if (!signal.aborted) runtime()?.ui.toast(error.message);
+    } finally {
+      if (!signal.aborted) {
+        uploading = null;
+        controls();
+        input.focus();
+      }
+    }
+  }
+  form.onclick = event => {
+    const removal = event.target.closest('[data-remove-media]');
+    if (removal && !task) {
+      attachments = attachments.filter(media => media.id !== removal.dataset.removeMedia);
+      controls();
+    }
+  };
+  picker.onchange = () => { attach(picker.files); picker.value = ''; };
+  input.host.addEventListener('paste', event => {
+    if (!task && event.clipboardData.files.length && !event.clipboardData.types.includes('text/html')) {
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      attach(event.clipboardData.files);
+    }
+  }, true);
+  node.ondragover = event => {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    if (!task) node.classList.add('is-dropping');
+  };
+  node.ondragleave = event => {
+    if (!node.contains(event.relatedTarget)) node.classList.remove('is-dropping');
+  };
+  node.ondrop = event => {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    node.classList.remove('is-dropping');
+    attach(event.dataTransfer.files);
+  };
+  let cancelEdit;
+  function edit(item, user, trigger) {
+    if (task || uploading) return;
+    cancelEdit?.();
+    const editor = element('form', 'agent-editor');
+    const field = draftField(element('div', 'agent-field'), message => runtime()?.ui.toast(message));
+    field.value = item.prompt;
+    field.placeholder = msg.createMode.editPrompt;
+    const buttons = element('div', '');
+    const cancel = button(msg.createMode.cancel, Close, () => cancelEdit());
+    buttons.append(cancel);
+    buttons.insertAdjacentHTML('beforeend', sendButton(false));
+    const send = buttons.lastElementChild;
+    editor.append(field.host);
+    showFiles(editor, item);
+    editor.append(buttons);
+    user.append(editor);
+    cancelEdit = () => {
+      field.destroy();
+      editor.remove();
+      cancelEdit = undefined;
+      trigger.focus({ preventScroll: true });
+    };
+    field.host.addEventListener('draftchange', () => {
+      send.disabled = !field.value.trim() && !isGiftCode(field.value) && !item.paths.length;
+    });
+    field.host.addEventListener('keydown', event => {
+      if (event.isComposing || event.shiftKey || !['Enter', 'Escape'].includes(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === 'Escape') cancelEdit();
+      else send.click();
+    }, true);
+    editor.onsubmit = event => {
+      event.preventDefault();
+      if (send.disabled) return;
+      const code = decodeCode(field.value);
+      if (!isGiftCode(code)) return submit(field.value, item);
+      cancelEdit();
+      return redeemGift(code, runtime().ui.toast);
+    };
+    field.focus();
+    editor.scrollIntoView({ block: 'nearest' });
+  }
+  function changes(item, box) {
+    showChanges(item, box, async () => {
+      const current = runtime();
+      if (anyEditing() || !await ask(msg.createMode.undoTurn, msg.createMode.undoConfirm, msg.createMode.undoTurn)) return;
+      try {
+        const { resolveProject } = await import('./tree.js');
+        await undoChanges(item.diff, resolveProject, () => !anyEditing() && current === runtime() && !current.status().busy);
+        current.permission.revoke();
+        delete item.diff;
+        item.messages?.push({ role: 'user', content: 'Workspace files restored to the start of the last turn. Runtime state and external effects were not reverted.' });
+        render();
+      } catch (error) { current.ui.toast(error.message); }
+    });
+  }
+  let task, shown = false;
+  const configure = () => openSettings('models');
+  const heading = element('strong', 'agent-title');
+  const subject = element('span', '');
+  const example = element('small', '');
+  const rua = element('span', 'cr-badge', 'RUA');
+  heading.append(subject, rua, example);
+  header.append(heading, badges);
+  function indicators() {
+    rua.hidden = !chat.binding;
+    if (chat.binding) {
+      const active = chat.robots?.has(chat.binding.id);
+      rua.classList.toggle('is-idle', !active);
+      rua.title = locale === 'zh' ? active ? '控制中' : '空闲' : active ? 'In control' : 'Idle';
+    }
+    updateBadges(badges, chat, runtime()?.status().backend, node);
+    menus.updateHistory();
+  }
+  function visible(conversation) {
+    return chat === conversation && !node.hidden && node.isConnected && !document.hidden;
+  }
+  function markRead() {
+    if (chat.unread && visible(chat)) {
+      chat.unread = false;
+      indicators();
+    }
+  }
+  document.addEventListener('visibilitychange', markRead);
+  function updateTitle() {
+    const topic = chat[0]?.subject || chat[0]?.prompt.slice(0, 64);
+    subject.textContent = chat.binding?.id || topic || 'Agent';
+    example.hidden = !!chat.binding;
+    example.textContent = title();
+    indicators();
+    heading.title = chat.binding ? [chat.binding.id, topic].filter(Boolean).join(' · ') :
+      subject.textContent + ' · /workspace/' + directory();
+  }
+  const menus = chatControls(header, actions, previousId => {
+    hideCommands();
+    if (chat !== turns()) {
+      uploading?.abort();
+      uploading = null;
+      if (!chat.length && input.value && input.value !== chat.draft) chat.activity = Date.now();
+      chat.draft = input.value;
+      chat.attachments = attachments;
+      if (!chat.binding && !chat.length && !chat.draft && !attachments.length && conversations.get(previousId) === chat) resetChat(previousId);
+      chat = turns();
+      task = chat.task;
+      input.value = chat.draft ?? '';
+      attachments = chat.attachments ?? [];
+      if (visible(chat)) chat.unread = false;
+      for (const panel of node.querySelectorAll('.cr-request')) panel.hidden = panel !== chat.request;
+    }
+    render(true);
+  });
+  const composer = createComposerControls({ actions, configure });
+  const top = element('div', 'chat-top');
+  top.append(header, menus.shortcuts);
+  node.append(top);
+  node.insertAdjacentHTML('beforeend', edgeViewport('agent-stream', ''));
+  node.lastElementChild.prepend(messages);
+  observeScrollEdges(messages, top);
+  node.append(form);
+  function controls() {
+    menus.refresh();
+    updateTitle();
+    composer.refreshUsage();
+    input.placeholder = chat.binding ? msg.createMode.ruaPrompt(chat.binding.id) : msg.createMode.placeholder;
+    picker.accept = chat.binding ? 'image/png,image/jpeg,image/webp,image/gif' : '';
+    renderAttachments(form, attachments, !!task || !!uploading);
+    form.querySelectorAll('[data-remove-media]').forEach((button, i) => {
+      const attachment = attachments[i];
+      if (!attachment.preview) return;
+      const thumbnail = element('img', '');
+      thumbnail.src = attachment.preview;
+      thumbnail.alt = attachment.file.name;
+      button.firstElementChild.replaceWith(thumbnail);
+    });
+    form.querySelectorAll('.studio-send').forEach(button => button.remove());
+    if (task) {
+      actions.insertAdjacentHTML('beforeend', sendButton(true));
+      form.querySelector('.studio-stop').onclick = () => stop();
+    }
+    actions.insertAdjacentHTML('beforeend', sendButton(false, task ? msg.createMode.steer : msg.studio.send));
+    updateSend();
+  }
+  function updateSend() {
+    const send = form.querySelector('.studio-send[type=submit]');
+    send.hidden = !!task && !input.value.trim();
+    send.disabled = empty();
+  }
+  function responseActions(item, box) {
+    const actions = element('div', 'agent-actions');
+    if (item.answer.trim()) actions.append(copyButton(msg.createMode.copyAnswer, item.answer));
+    if (!item.sender) {
+      const retry = button(msg.createMode.retryTurn, Refresh, () => submit(item.prompt, item));
+      retry.classList.add('agent-retry');
+      actions.append(retry);
+    }
+    if (actions.childElementCount) box.append(actions);
+  }
+  function userMessage(item) {
+    const user = element('article', 'studio-message user');
+    const bubble = element('div', 'agent-prompt');
+    const prompt = item.prompt ?? item.text;
+    highlight(bubble, prompt);
+    if (item.sender) bubble.prepend(element('strong', 'agent-sender', item.sender));
+    if (item.photo) showFiles(bubble, { paths: ['photo'], previews: [item.photo] });
+    const tools = element('div', 'agent-actions');
+    const sent = new Date(item.sent);
+    const time = element('time', '', sent.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }));
+    time.dateTime = sent.toISOString();
+    time.title = sent.toLocaleString(locale);
+    tools.append(time, copyButton(msg.createMode.copyPrompt, prompt));
+    if (item.state) {
+      const status = element('span', 'agent-delivery', msg.createMode[item.state]);
+      if (item.state === 'queued') item.update = state => {
+        item.state = state;
+        status.textContent = msg.createMode[state];
+      };
+      tools.append(status);
+    } else if (!item.sender) {
+      showFiles(bubble, item);
+      const change = button(msg.createMode.editPrompt, Edit, () => edit(item, user, change));
+      change.classList.add('agent-change');
+      tools.append(change);
+    }
+    user.append(bubble, tools);
+    return user;
+  }
+  function message(item, attach = true) {
+    const user = userMessage(item);
+    const turn = element('section', 'agent-turn');
+    if (attach) messages.append(user, turn);
+    const flow = timeline(turn, item, userMessage);
+    function finish() {
+      const box = flow.finish();
+      if (item.error) box.append(element('p', 'cr-error', item.error));
+      changes(item, box);
+      responseActions(item, box);
+    }
+    if (item.elapsed != null) finish();
+    return { ...flow, user, turn, bubble: user.firstElementChild, finish };
+  }
+  let leaving;
+  function render(switching = false) {
+    cancelEdit?.();
+    controls();
+    if (!switching || motion.reduced() || !visible(chat) || !messages.offsetHeight) return renderMessages();
+    if (leaving) return;
+    messages.inert = true;
+    leaving = messages.animate([{ opacity: 1 }, { opacity: 0, translate: '0 -6px' }],
+      { duration: 115, easing: 'ease-in', fill: 'forwards' });
+    leaving.onfinish = renderMessages;
+  }
+  function renderMessages() {
+    if (leaving) {
+      leaving.onfinish = null;
+      leaving.cancel();
+      leaving = null;
+      messages.inert = false;
+    }
+    following = true;
+    messages.replaceChildren();
+    if (!chat.length) {
+      messages.append(welcome(title(), chat.binding ? null : runtime()?.motion?.welcome, input, chat.binding));
+    } else for (const item of chat) {
+      if (item === task?.item) messages.append(task.view.user, task.view.turn);
+      else message(item);
+    }
+    messages.scrollTop = chat.length ? messages.scrollHeight : 0;
+  }
+  function finish(turn, error) {
+    const { item, view, conversation } = turn;
+    if (conversation.task !== turn) return;
+    if (turn.diff && turn.diff === finishChanges()) item.diff = turn.diff;
+    cancelAnimationFrame(turn.frame);
+    for (const call of item.calls) if (!call.result) {
+      call.failed = true; call.result = error || msg.createMode.interrupted;
+      turn.updates.get(call)?.();
+    }
+    item.error = error;
+    item.elapsed = Math.round((Date.now() - item.sent) / 1000);
+    view.finish();
+    for (const note of item.notes) {
+      if (note.state === 'queued') note.update('unsent');
+      delete note.update;
+    }
+    const unsent = item.notes.filter(n => !n.sender && n.state === 'unsent').map(n => n.text);
+    if (unsent.length) {
+      const draft = [...unsent, chat === conversation ? input.value : conversation.draft].filter(Boolean).join('\n');
+      if (chat === conversation) input.value = draft;
+      else conversation.draft = draft;
+    }
+    delete conversation.task;
+    conversation.robots.clear();
+    conversation.unread = !turn.cancelled && !visible(conversation);
+    if (conversation.unread) conversation.activity = Date.now();
+    if (chat !== conversation) return menus.updateHistory();
+    task = null;
+    controls();
+    if (following) messages.scrollTop = messages.scrollHeight;
+  }
+  function interrupt(turn) {
+    turn.controller.abort();
+    runtime()?.endAgentTask?.(turn.controller.signal);
+  }
+  function stop(turn = task) {
+    if (!turn) return;
+    turn.cancelled = true;
+    interrupt(turn);
+    finish(turn, msg.createMode.agentStopped);
+  }
+  function stopAll(except) {
+    uploading?.abort();
+    uploading = null;
+    for (const conversation of conversations.values()) if (conversation.task && conversation.task.controller.signal !== except) stop(conversation.task);
+  }
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (empty()) return;
+    const code = decodeCode(input.value);
+    const slash = input.value.trim().match(/^\/([a-z]*)(?:\s+([\s\S]*))?$/i);
+    if (slash && (!isGiftCode(code) || /^\/stop$/i.test(input.value))) {
+      const [, name, draft] = slash;
+      if (draft && !/^(rua|new)$/i.test(name)) return runtime().ui.toast(msg.createMode.unknownCommand);
+      if (command(name.toLowerCase(), draft) === false) return;
+      if (draft) submit(draft);
+      return;
+    }
+    if (isGiftCode(code)) {
+      input.value = '';
+      controls();
+      return redeemGift(code, runtime().ui.toast);
+    }
+    if (task) {
+      const note = input.value.trim();
+      if (note) {
+        enqueue(task, { text: note });
+        following = true;
+        messages.scrollTop = messages.scrollHeight;
+        input.value = '';
+        controls();
+      }
+      return;
+    }
+    submit(input.value);
+  };
+  function enqueue(turn, note) {
+    const { item, view } = turn;
+    const entry = { ...note, state: 'queued', sent: Date.now(), at: item.answer.length, after: item.calls.length };
+    item.notes.push(entry);
+    view.note(entry);
+    turn.wake?.();
+    if (turn.conversation === chat && following) messages.scrollTop = messages.scrollHeight;
+  }
+  function ruaSession({ action, robot, text, photo }, sender = 'Agent') {
+    const live = runtime();
+    const { backend, robots, ready, switching } = live.status();
+    if (!ready || switching) throw Error('Robot runtime unavailable');
+    const status = c => c.task?.wake ? 'sleeping' : c.task ? 'running' : 'idle';
+    const lookup = id => {
+      const target = conversations.get(ruaId(id, backend));
+      if (!target || target.binding.project !== live.project.id ||
+          !robots.some(r => r.id === id && r.identity === target.binding.identity)) throw Error('RUA unavailable: ' + id);
+      return target;
+    };
+    if (action === 'list') return robots.map(({ id }) => ({ id, backend, status: status(lookup(id)) }));
+    const target = lookup(robot);
+    if (action === 'read') return {
+      robot, backend, status: status(target),
+      turns: target.slice(-5).map(item => ({
+        sender: item.sender ?? 'user', prompt: item.prompt, answer: item.answer, error: item.error,
+        notes: item.notes.map(n => ({ sender: n.sender ?? 'user', text: n.text })),
+      })),
+    };
+    if (action === 'stop') {
+      target.task?.stop();
+      return { robot, status: status(target) };
+    }
+    if (action !== 'send' || !text?.trim()) throw Error('Expected a message');
+    const config = composer.config();
+    if (!config.apiKey || !config.model) throw Error('Configure a model first');
+    if (target.task) enqueue(target.task, { text, sender, photo });
+    else void launch(target, text, config, [], { sender, photo });
+    return { robot, status: status(target) };
+  }
+  async function submit(draft, editing) {
+    if (task || uploading) return;
+    if (leaving) renderMessages();
+    const project = activeProject();
+    if (chat.binding) {
+      const { backend, robots } = runtime().status();
+      const { id, identity } = chat.binding;
+      if (backend !== chat.binding.backend || project.id !== chat.binding.project ||
+          !robots?.some(r => r.id === id && r.identity === identity)) return runtime().ui.toast(msg.createMode.ruaUnavailable);
+    }
+    const prompt = draft.trim() || msg.createMode.attachmentPrompt, config = composer.config();
+    if (!config.apiKey || !config.model) { configure(); return; }
+    let pending = attachments;
+    if (editing) {
+      pending = editing.photos ?? editing.paths.map(id => {
+        const [, , folder, ...parts] = id.split('/');
+        return { id, folder, path: parts.join('/') };
+      });
+      const branch = chat.slice(0, chat.indexOf(editing));
+      if (chat.binding) branch.binding = chat.binding;
+      branch.media = mediaThrough(chat.media, branch.length);
+      const id = chat.binding ? activeId : randomUUID();
+      conversations.set(id, branch);
+      chooseChat(id, directory());
+      chat = branch;
+      render();
+    } else {
+      cancelEdit?.();
+      attachments = [];
+      delete chat.draft;
+      delete chat.attachments;
+      input.value = '';
+    }
+    return launch(chat, prompt, config, pending, { editing });
+  }
+  async function launch(conversation, prompt, config, pending, { editing, sender, photo }) {
+    const project = activeProject();
+    const focused = chat === conversation;
+    if (focused) {
+      messages.querySelector('.cr-welcome')?.remove();
+      for (const group of messages.querySelectorAll('.agent-steps[open]')) group.open = false;
+      for (const toggle of messages.querySelectorAll('.agent-duration[aria-expanded=true]')) toggle.click();
+      messages.querySelector('.agent-diff')?.remove();
+    }
+    const item = { prompt, sender, photo, sent: Date.now(), directory: conversation.binding?.project ?? directory(),
+      paths: [], scene: project.id, backend: runtime().status().backend, calls: [], notes: [], answer: '' };
+    conversation.push(item);
+    conversation.activity = item.sent;
+    const diff = conversation.binding ? null : beginChanges(!anyEditing());
+    const view = message(item, focused);
+    conversation.robots = new Map();
+    const turn = conversation.task = { item, view, conversation, diff, stop: () => stop(turn), changed: indicators,
+      controller: new AbortController(), updates: new Map() };
+    const { signal } = turn.controller;
+    if (focused) {
+      task = turn;
+      following = true;
+      controls();
+      messages.scrollTop = messages.scrollHeight;
+    } else menus.updateHistory();
+    function report(name, args, toolCallId) {
+      const hint = args.command || args.symbol || args.query || args.action || args.id || args.camera || args.panel;
+      const call = { name, toolCallId, at: item.answer.length, path: args.path, hint: String(hint ?? '').slice(0, 160),
+        code: String(args.source || args.code || args.command || JSON.stringify(args, null, 2)).slice(0, 2500), result: '' };
+      item.calls.push(call);
+      view.thinking.hidden = true;
+      const render = view.operation(call);
+      let frame;
+      const update = () => {
+        cancelAnimationFrame(frame);
+        frame = undefined;
+        if (call.result) finishActivity(call);
+        render();
+      };
+      turn.updates.set(call, update);
+      if (chat === conversation && following) messages.scrollTop = messages.scrollHeight;
+      const doneCall = (output, failed, card, frames) => {
+        if (conversation.task !== turn) return;
+        turn.updates.delete(call);
+        Object.assign(call, { card, frames, result: output, failed });
+        update();
+        view.resume();
+        if (chat === conversation && following) messages.scrollTop = messages.scrollHeight;
+      };
+      doneCall.progress = value => {
+        if (conversation.task !== turn) return;
+        if (conversation.binding) recordActivity(call, value);
+        else call.progress = value;
+        frame ??= requestAnimationFrame(() => {
+          update();
+          if (chat === conversation && following) messages.scrollTop = messages.scrollHeight;
+        });
+      };
+      return doneCall;
+    }
+    try {
+      const workspaces = new Map();
+      for (const { folder } of pending) {
+        if (!folder) continue;
+        if (!workspaces.has(folder)) workspaces.set(folder, await boundProject(folder));
+        signal.throwIfAborted();
+      }
+      if (conversation.binding && pending.length) item.photos = pending;
+      const images = photo ? [photo] : pending.flatMap(({ folder, path, frame }) => frame ?? attachmentImages(workspaces.get(folder), [path]));
+      item.previews = await Promise.all(pending.map(async attachment => {
+        if (attachment.frame) return attachment.preview;
+        const bytes = workspaces.get(attachment.folder).files.get(attachment.path);
+        if (!images.some(part => part.data === bytes)) return null;
+        if (attachment.bytes === bytes && attachment.preview) return attachment.preview;
+        return (await viewImage(bytes, 720)).image;
+      }));
+      signal.throwIfAborted();
+      item.paths = pending.map(a => a.id);
+      showFiles(view.bubble, item);
+      const { runAgent, generateTitle } = await import('./agent.js');
+      signal.throwIfAborted();
+      function usage({ totalTokens, inputTokens, outputTokens }) {
+        item.usage = { totalTokens, input: inputTokens == null ? undefined : (item.usage?.input || 0) + inputTokens,
+          output: outputTokens == null ? undefined : (item.usage?.output || 0) + outputTokens, model: config.model, baseUrl: config.baseUrl };
+        if (chat === conversation) composer.refreshUsage();
+      }
+      await runAgent({ item, chat: conversation, images, usage, selected: selectedSkills(prompt) }, config, signal, report, delta => {
+        view.thinking.hidden = true;
+        if (!delta) view.rollback();
+        item.answer += delta;
+        if (!turn.frame) turn.frame = requestAnimationFrame(() => {
+          turn.frame = null;
+          view.markdown();
+          if (chat === conversation && following) messages.scrollTop = messages.scrollHeight;
+        });
+      });
+      signal.throwIfAborted();
+      finish(turn, item.reason === 'length' ? msg.createMode.truncated : item.reason === 'content-filter' ? msg.createMode.filtered :
+        item.reason !== 'stop' ? msg.createMode.interrupted : item.final?.trim() ? null : msg.createMode.noReply);
+      const first = conversation[0];
+      if (!item.error && conversation.find(turn => !turn.error && turn.answer.trim()) === item) {
+        void generateTitle(config, item).then(subject => {
+          if (!subject || !runtime()) return;
+          first.subject = subject;
+          if (chat === conversation) updateTitle(); else menus.updateHistory();
+        }).catch(() => {   });
+      }
+    } catch (error) {
+      if (signal.aborted) return;
+      interrupt(turn);
+      if (chat === conversation && !editing && pending.length && !item.paths.length) {
+        attachments = pending;
+        if (!input.value) input.value = prompt;
+      }
+      const cause = error.lastError || error;
+      const request = cause.responseHeaders?.['x-request-id'];
+      const message = [cause.statusCode && 'HTTP ' + cause.statusCode, cause.message || error, request].filter(Boolean).join(' · ');
+      finish(turn, message.replaceAll(config.apiKey, '[key]').slice(0, 500));
+    }
+  }
+  input.host.addEventListener('draftchange', updateSend);
+  input.host.addEventListener('keydown', event => {
+    if (!event.defaultPrevented && event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); event.stopPropagation(); form.requestSubmit(); }
+  }, true);
+  function refresh() {
+    if (!runtime()) return;
+    menus.robots();
+    if (!task) render();
+    else controls();
+  }
+  window.addEventListener('languagechange', refresh);
+  render();
+  return {
+    node, stop: stopAll, ruaSession,
+    async sleep(conversation, signal) {
+      const turn = conversation.task;
+      signal.throwIfAborted();
+      if (!turn || turn.controller.signal !== signal) throw Error('RUA turn ended');
+      if (!turn.item.notes.some(n => n.state === 'queued')) {
+        const { promise, resolve } = Promise.withResolvers();
+        turn.wake = resolve;
+        indicators();
+        signal.addEventListener('abort', resolve, { once: true });
+        await promise;
+        signal.removeEventListener('abort', resolve);
+        delete turn.wake;
+        indicators();
+        signal.throwIfAborted();
+      }
+      return 'Awake. Read the incoming message before continuing.';
+    },
+    requestPanel(title, done, conversation) {
+      const panel = requestPanel(form, title, value => {
+        delete conversation.request;
+        done(value);
+      });
+      conversation.request = panel.dialog;
+      panel.dialog.hidden = conversation !== chat;
+      return panel;
+    },
+    newChat: menus.newChat, running: () => !!task, refresh,
+    suggest(text, general = false) {
+      if (directory() !== runtime().project.id || general && chat.binding) menus.newChat();
+      if (text && input.value.trim() !== text) {
+        input.value = [input.value.trimEnd(), text].filter(Boolean).join('\n');
+        input.host.dispatchEvent(new Event('draftchange'));
+      }
+      input.focus();
+    },
+    show() {
+      markRead();
+      void input.load();
+      if (!shown) { shown = true; composer.open(); }
+      if (following && chat.length) messages.scrollTop = messages.scrollHeight;
+    },
+    backend() {
+      menus.robots();
+      menus.refresh();
+      indicators();
+    },
+  };
+}

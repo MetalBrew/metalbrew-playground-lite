@@ -1,0 +1,24 @@
+.cr-popover.rua-team {
+  width:min(350px,100vw - 20px); grid-template-rows:auto auto minmax(0,1fr);
+  height:min(408px,60dvh); padding:12px; overflow:clip; white-space:normal
+}
+.rua-team-bar, .rua-channels { display:flex; align-items:center; gap:6px }
+.rua-team-bar { justify-content:space-between; padding-left:4px }
+.rua-team-bar strong, .rua-team article bdi { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-weight:600 }
+.rua-channels { width:max-content }
+.rua-channels .cr-button { padding:7px 10px; border-radius:10px; background:var(--card); color:var(--ink) }
+.rua-team-list { --edge-bottom:var(--edge-tail,0px) }
+.rua-team-list > div { overflow:auto; overscroll-behavior:contain; scrollbar-width:none }
+.rua-team article { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:3px 7px; align-items:center; padding:9px 6px }
+.rua-team article + article { border-top:1px solid var(--border-soft) }
+.rua-team article p { grid-column:2/-1; white-space:pre-wrap; margin:0; line-height:1.55; overflow-wrap:anywhere }
+.rua-team .robot-avatar, .rua-team .robot-avatar svg { width:24px; height:24px }
+.rua-team time { color:var(--muted); font-size:var(--text-caption); line-height:1.5 }
+.rua-team-empty {
+  display:grid; justify-items:center; align-content:center; gap:12px; min-height:100%;
+  margin:0; color:var(--muted); font-size:var(--text-compact)
+}
+.rua-team-empty svg { color:color-mix(in srgb,var(--accent-ink) 45%,var(--muted)); opacity:.72 }
+.mobile-workspace .rua-team .cr-button { min-height:42px; min-width:42px }
+.rua-team article .notebook-output-image { grid-column:2/-1; justify-self:start; max-width:100% }
+.rua-team article .notebook-output-image img { max-width:100%; max-height:152px; object-fit:contain }

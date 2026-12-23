@@ -1,0 +1,84 @@
+import { chooseChat, activeId, turns } from './storage.js';
+
+let live, session, previousScene, reloading;
+export const activeProject = () => live?.project;
+const scopes = new WeakMap();
+export const runtime = signal => {
+  const scope = scopes.get(signal);
+  return scope && scope.live === live ? scope.context : live;
+};
+
+export async function reloadWorkspace(id, rebuild) {
+  if (reloading?.id === id) return reloading.done;
+  if (live?.project.id !== id || live.status().backend !== 'sim') return rebuild();
+  const state = { id, chat: !session.node.hidden };
+  reloading = state;
+  state.done = Promise.resolve().then(rebuild).finally(() => {
+    if (reloading !== state) return;
+    reloading = null;
+    if (!live) session.stop();
+  });
+  return state.done;
+}
+
+export async function readyRuntime(id, signal, chat) {
+  if (reloading?.id === id) await reloading.done;
+  signal.throwIfAborted();
+  if (live?.project.id !== id) throw Error('Scene changed');
+  const scope = scopes.get(signal);
+  if (scope?.live === live && scope.backend === live.status().backend) return scope.context;
+  chat ??= scope?.chat;
+  if (!chat) return live;
+  const current = live;
+  const context = { ...current, ...current.beginAgentTask?.(signal, chat, current),
+    requestPanel: (title, done) => current.requestPanel(title, done, chat) };
+  if (chat.binding) context.sleep = () => session.sleep(chat, signal);
+  scopes.set(signal, { live, context, chat, backend: live.status().backend });
+  return context;
+}
+
+export function mountAgent(context, editor, showChat, createChat, setColumn, picked) {
+  const instance = live = { ...context, editor, showChat, setColumn, picked };
+  if (context.permissionFor) Object.defineProperty(instance, 'permission', { get: () => context.permissionFor(turns()) });
+  const id = context.project.id;
+  if (!session) {
+    chooseChat(activeId, id);
+    session = createChat();
+  } else if (previousScene !== id) {
+    session.newChat();
+  }
+  instance.ruaSession = session.ruaSession;
+  instance.requestPanel = (title, done, chat = turns()) => {
+    if (live !== instance) throw Error('Scene changed');
+    if (turns() === chat) showChat();
+    return session.requestPanel(title, done, chat);
+  };
+  previousScene = id;
+  session.node.id = 'create-chat';
+  context.detail.before(session.node);
+  session.refresh();
+  return {
+    node: session.node, stop: session.stop, restoreChat: reloading?.id === id && reloading.chat, show: session.show, suggest: session.suggest, newChat: session.newChat,
+    backend() { if (live === instance) session.backend(); },
+    reset() { session.stop(); session.refresh(); },
+    detach() {
+      if (live !== instance) return;
+      if (reloading?.id !== id) session.stop();
+      context.permission?.revoke();
+      session.node.remove();
+      live = null;
+    },
+  };
+}
+
+export async function openScene(id, signal) {
+  const [{ sceneEntry }, { canOpenOnDevice }] = await Promise.all([import('../scenes/index.js'), import('../ui/mobile-layout.js')]);
+  const entry = sceneEntry(id);
+  if (!(entry?.workspace || entry?.studio) || !canOpenOnDevice(id)) throw Error('Select a workspace');
+  if (live?.project.id === id) return id;
+  if (live?.status().backend === 'real') throw Error('Switch to SIM before changing scenes');
+  const { app } = await import('../main.js');
+  signal.throwIfAborted();
+  await app.select(id);
+  return id;
+}

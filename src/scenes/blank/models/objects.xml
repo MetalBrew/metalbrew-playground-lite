@@ -1,0 +1,12 @@
+<mujoco>
+  <asset>
+    <mesh name="hull" file="benchy.obj" scale=".002 .002 .002"/>
+  </asset>
+  <worldbody>
+    <include file="/assets/worktable.xml"/>
+    <body name="benchy" pos=".42 .08 .744" euler="0 0 -.65">
+      <freejoint/>
+      <geom name="boat" type="mesh" mesh="hull" mass=".065" rgba=".98 .32 .075 1" friction="1 .01 .001"/>
+    </body>
+  </worldbody>
+</mujoco>
