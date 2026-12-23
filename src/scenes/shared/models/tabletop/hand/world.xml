@@ -1,0 +1,896 @@
+<mujoco model="Semi_MetalBrew_LV1_S8_scene">
+  <compiler angle="radian" />
+  <option timestep="0.001" tolerance="1e-10" integrator="implicitfast" jacobian="sparse" iterations="150" />
+  <statistic extent="1" center="0.15 0 0.3" />
+  <visual>
+    <global azimuth="140" elevation="-20" />
+    <headlight ambient="0.4 0.4 0.4" diffuse="0.6 0.6 0.6" specular="0.1 0.1 0.1" />
+    <scale framelength="0.08" framewidth="0.003" />
+    <rgba haze="0.15 0.25 0.35 1" />
+  </visual>
+  <default>
+    <geom condim="1" density="0" />
+    <default class="waist_motor">
+      <joint armature="0.163123" damping="0.51" frictionloss="1.21" />
+    </default>
+    <default class="closed_chain_waist_motor">
+      <joint armature="0.248832" damping="1.02" frictionloss="2.42" />
+    </default>
+    <default class="arm_motor">
+      <joint armature="0.0066048" damping="0.035" frictionloss="0.29" />
+    </default>
+    <default class="wrist_motor">
+      <joint armature="0.00211" damping="0.00769" frictionloss="0.0947" />
+    </default>
+    <default class="left/main">
+      <joint armature="0.0002" />
+      <geom condim="3" density="1000" />
+    </default>
+    <default class="right/main">
+      <joint armature="0.0002" />
+      <geom condim="3" density="1000" />
+    </default>
+    <default class="objects/main">
+      <geom condim="3" density="1000" />
+    </default>
+  </default>
+  <asset>
+    <include file="/assets/models/meshes/body.xml" />
+    <include file="/assets/models/meshes/hand.xml" />
+    <include file="meshes.xml" />
+  </asset>
+  <worldbody>
+    <geom name="floor" size="0 0 0.05" type="plane" contype="2" conaffinity="511" condim="4" priority="1" friction="0.8" />
+    <light pos="0 0 2.5" type="directional" />
+    <include file="/assets/models/robot/hand.xml" />
+    <body name="left_wrist_target" mocap="true">
+      <geom size="0.012" contype="0" conaffinity="0" group="4" rgba="0.2 0.8 0.4 0.5" />
+    </body>
+    <body name="right_wrist_target" mocap="true">
+      <geom size="0.012" contype="0" conaffinity="0" group="4" rgba="0.2 0.8 0.4 0.5" />
+    </body>
+    <geom name="objects/tabletop" size="0.41 0.625 0.025" pos="0.49 0 0.715" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg0" size="0.022 0.345" pos="0.14 -0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg1" size="0.022 0.345" pos="0.84 -0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg2" size="0.022 0.345" pos="0.14 0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg3" size="0.022 0.345" pos="0.84 0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/worktable_surface" size="0.001" pos="0.49 0 0.715" contype="0" conaffinity="0" condim="3" density="1000" />
+    <body name="objects/bottle" pos="0.25 0.25 0.742">
+      <inertial pos="0.000801113 6.86859e-05 0.0443357" quat="0.94844 -0.000880512 0.00233183 -0.316947" mass="0.12" diaginertia="9.9771e-05 9.85395e-05 3.93083e-05" />
+      <joint name="objects/bottle" type="free" />
+      <geom size="0.001" pos="-2.95e-05 5e-07 -2e-05" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_0" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_1" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_2" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_3" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_4" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_5" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_6" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_7" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_8" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_9" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_10" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_11" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_12" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_13" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_14" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_15" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_16" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_17" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_18" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_19" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_20" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_21" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_22" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_23" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_24" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_25" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_26" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_27" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_28" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_29" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_30" />
+      <geom pos="-2.95e-05 5e-07 -2e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/bottle/model_collision_31" />
+    </body>
+    <body name="objects/mug" pos="0.4 0 0.742">
+      <inertial pos="-0.0106175 0.00159573 0.0515872" quat="0.526797 0.386204 0.518103 0.552179" mass="0.25" diaginertia="0.000485663 0.000437624 0.000405119" />
+      <joint name="objects/mug" type="free" />
+      <geom size="0.001" pos="0.000155 0.0045795 1.1e-05" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_0" />
+      <geom pos="0.000155 0.0045795 1.1e-05" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_1" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_2" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_3" />
+      <geom pos="0.000155 0.0045795 1.1e-05" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_4" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_5" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_6" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_7" />
+      <geom pos="0.000155 0.0045795 1.1e-05" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_8" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_9" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_10" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_11" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_12" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_13" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_14" />
+      <geom pos="0.000155 0.0045795 1.1e-05" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_15" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_16" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_17" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_18" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_19" />
+      <geom pos="0.000155 0.0045795 1.1e-05" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_20" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_21" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_22" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_23" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_24" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_25" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_26" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_27" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_28" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_29" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_30" />
+      <geom pos="0.000155 0.0045795 1.1e-05" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1" mesh="objects/mug/model_collision_31" />
+    </body>
+  </worldbody>
+  <contact>
+    <exclude body1="left/l_index_palm_cover" body2="left/l_adductor_pollicis_cover" />
+    <exclude body1="left/l_adductor_pollicis_cover" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_adductor_pollicis_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_adductor_pollicis_cover" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_adductor_pollicis_cover" />
+    <exclude body1="left/l_thumb_proximal" body2="left/l_adductor_pollicis_cover" />
+    <exclude body1="left/l_thumb_proximal_abd" body2="left/l_adductor_pollicis_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_adductor_pollicis_cover" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_middle_finger_middle" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_midpalm_cover" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_mount" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_hypothenar_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_pinky_distal" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_pinky_middle" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_pinky_proximal" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_pinky_proximal_abd" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_pinky_proximal_abd_cover" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_pinky_proximal_cover" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_pinky_tip_sensor_frame" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_ring_finger_distal" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_ring_finger_middle" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_ring_finger_middle_cover" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_ring_finger_tip_sensor_frame" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_ring_palm_cover" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_thenar_cover" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_index_finger_distal" body2="left/l_index_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_distal" body2="left/l_index_finger_tip_sensor_frame" />
+    <exclude body1="left/l_index_finger_distal" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_index_finger_distal" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_distal" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_index_finger_distal" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_index_finger_distal" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_index_finger_distal" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_distal" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_index_finger_distal" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_index_finger_distal" />
+    <exclude body1="left/l_index_finger_middle" body2="left/l_index_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_middle" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_middle" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_middle" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_middle" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_index_finger_middle" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_index_finger_middle" />
+    <exclude body1="left/l_index_finger_proximal_abd" body2="left/l_index_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_tip_sensor_frame" body2="left/l_index_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_middle_finger_distal" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_middle_finger_middle" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_middle_finger_proximal_abd" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_middle_finger_tip_sensor_frame" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_ring_finger_distal" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_ring_finger_middle" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_ring_finger_tip_sensor_frame" />
+    <exclude body1="left/l_index_finger_proximal" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_proximal" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_index_finger_proximal" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_index_finger_proximal" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_index_finger_proximal" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_index_finger_proximal" />
+    <exclude body1="left/l_wrist" body2="left/l_index_finger_proximal" />
+    <exclude body1="left/l_index_finger_proximal_abd" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_index_finger_proximal_abd" />
+    <exclude body1="left/l_wrist" body2="left/l_index_finger_proximal_abd" />
+    <exclude body1="left/l_index_finger_tip_sensor_frame" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd_cover" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd_cover" body2="left/l_middle_finger_middle" />
+    <exclude body1="left/l_index_finger_proximal_abd_cover" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd_cover" body2="left/l_middle_finger_proximal" />
+    <exclude body1="left/l_index_finger_proximal_abd_cover" body2="left/l_middle_finger_proximal_abd" />
+    <exclude body1="left/l_index_finger_proximal_abd_cover" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd_cover" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd_cover" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_thumb_proximal_abd" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_tip_sensor_frame" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_index_finger_tip_sensor_frame" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_tip_sensor_frame" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_index_finger_tip_sensor_frame" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_index_finger_tip_sensor_frame" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_index_finger_tip_sensor_frame" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_tip_sensor_frame" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_index_finger_tip_sensor_frame" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_index_finger_tip_sensor_frame" />
+    <exclude body1="left/l_index_palm_cover" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_palm_cover" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_index_palm_cover" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_index_palm_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_index_palm_cover" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_thumb_proximal_abd" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_middle_finger_tip_sensor_frame" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_middle_finger_distal" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_middle_finger_distal" />
+    <exclude body1="left/l_middle_finger_middle" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_middle" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_middle" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_middle_finger_middle" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_middle_finger_middle" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_middle" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_tip_sensor_frame" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_pinky_distal" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_pinky_middle" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_pinky_tip_sensor_frame" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_ring_finger_distal" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_ring_finger_middle" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_ring_finger_proximal" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_ring_finger_proximal_abd" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_ring_finger_tip_sensor_frame" />
+    <exclude body1="left/l_middle_finger_proximal" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_proximal" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_middle_finger_proximal" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_middle_finger_proximal" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_middle_finger_proximal" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_proximal" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_middle_finger_proximal" />
+    <exclude body1="left/l_wrist" body2="left/l_middle_finger_proximal" />
+    <exclude body1="left/l_middle_finger_proximal_abd" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_middle_finger_proximal_abd" />
+    <exclude body1="left/l_middle_finger_tip_sensor_frame" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_pinky_distal" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_pinky_middle" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_ring_finger_middle" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_ring_finger_proximal" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_ring_finger_proximal_abd" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_tip_sensor_frame" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_middle_finger_tip_sensor_frame" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_middle_finger_tip_sensor_frame" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_middle_finger_tip_sensor_frame" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_middle_finger_tip_sensor_frame" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_tip_sensor_frame" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_tip_sensor_frame" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_middle_finger_tip_sensor_frame" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_middle_finger_tip_sensor_frame" />
+    <exclude body1="left/l_middle_palm_cover" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_middle_palm_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_middle_palm_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_middle_palm_cover" body2="left/l_ring_finger_proximal" />
+    <exclude body1="left/l_middle_palm_cover" body2="left/l_ring_finger_proximal_abd" />
+    <exclude body1="left/l_middle_palm_cover" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_palm_cover" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_midpalm_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_midpalm_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_ring_finger_distal" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_ring_finger_tip_sensor_frame" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_ring_palm_cover" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_thenar_cover" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_thumb_proximal_abd" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_mount" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_mount" body2="left/l_thumb_middle_cover" />
+    <exclude body1="left/l_mount" body2="left/l_thumb_palm_cover" />
+    <exclude body1="left/l_palm_index_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thenar_cover" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_thumb_proximal_abd" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_palm_middle_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_ring_finger_proximal" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_ring_palm_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thumb_proximal_abd" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_pinky_proximal" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_pinky_proximal_abd" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_pinky_proximal_abd_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_pinky_proximal_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_ring_finger_distal" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_ring_finger_proximal" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_ring_finger_tip_sensor_frame" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_ring_palm_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_pinky_distal" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_pinky_distal" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_pinky_distal" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_pinky_distal" body2="left/l_pinky_tip_sensor_frame" />
+    <exclude body1="left/l_ring_finger_middle_cover" body2="left/l_pinky_distal" />
+    <exclude body1="left/l_pinky_middle" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_pinky_middle" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_middle_cover" body2="left/l_pinky_middle" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_pinky_middle" />
+    <exclude body1="left/l_pinky_proximal_abd" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_pinky_middle_cover" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_pinky_tip_sensor_frame" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_ring_finger_distal" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_ring_finger_middle" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_ring_finger_middle_cover" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_ring_finger_tip_sensor_frame" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_pinky_proximal" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_pinky_proximal" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_ring_finger_middle_cover" body2="left/l_pinky_proximal" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_pinky_proximal" />
+    <exclude body1="left/l_ring_palm_cover" body2="left/l_pinky_proximal" />
+    <exclude body1="left/l_wrist" body2="left/l_pinky_proximal" />
+    <exclude body1="left/l_pinky_proximal_abd" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_pinky_proximal_abd" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_ring_finger_middle_cover" body2="left/l_pinky_proximal_abd" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_pinky_proximal_abd" />
+    <exclude body1="left/l_ring_palm_cover" body2="left/l_pinky_proximal_abd" />
+    <exclude body1="left/l_wrist" body2="left/l_pinky_proximal_abd" />
+    <exclude body1="left/l_pinky_proximal_abd_cover" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_pinky_tip_sensor_frame" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_distal" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_middle" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_middle_cover" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_proximal" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_tip_sensor_frame" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_ring_palm_cover" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_pinky_tip_sensor_frame" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_ring_finger_distal" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_ring_finger_proximal" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_ring_finger_tip_sensor_frame" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_ring_palm_cover" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_ring_finger_middle_cover" body2="left/l_pinky_tip_sensor_frame" />
+    <exclude body1="left/l_ring_finger_distal" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_ring_finger_distal" body2="left/l_ring_finger_tip_sensor_frame" />
+    <exclude body1="left/l_ring_finger_distal" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_ring_finger_middle" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_ring_finger_middle" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_ring_finger_middle_cover" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_tip_sensor_frame" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_ring_finger_proximal" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_proximal" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_ring_finger_proximal" />
+    <exclude body1="left/l_ring_finger_proximal_abd" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_ring_finger_proximal_abd" />
+    <exclude body1="left/l_ring_finger_tip_sensor_frame" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_tip_sensor_frame" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_thumb_proximal" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_thumb_proximal_abd" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_thumb_middle_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_thumb_palm_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_thumb_tip_sensor_frame" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_thumb_middle_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_thumb_palm_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_thumb_palm_cover" />
+    <exclude body1="left/l_thumb_proximal_abd" body2="left/l_thumb_middle_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_thumb_middle_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_thumb_middle_cover" />
+    <exclude body1="left/l_thumb_proximal" body2="left/l_thumb_palm_cover" />
+    <exclude body1="left/l_thumb_proximal_abd" body2="left/l_thumb_palm_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_thumb_palm_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_thumb_palm_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_thumb_proximal" />
+    <exclude body1="left/l_wrist" body2="left/l_thumb_proximal_abd" />
+    <exclude body1="right/r_index_palm_cover" body2="right/r_adductor_pollicis_cover" />
+    <exclude body1="right/r_adductor_pollicis_cover" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_adductor_pollicis_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_adductor_pollicis_cover" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_adductor_pollicis_cover" />
+    <exclude body1="right/r_thumb_proximal" body2="right/r_adductor_pollicis_cover" />
+    <exclude body1="right/r_thumb_proximal_abd" body2="right/r_adductor_pollicis_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_adductor_pollicis_cover" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_middle_finger_middle" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_midpalm_cover" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_mount" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_hypothenar_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_pinky_distal" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_pinky_middle" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_pinky_proximal" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_pinky_proximal_abd" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_pinky_proximal_abd_cover" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_pinky_proximal_cover" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_pinky_tip_sensor_frame" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_ring_finger_distal" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_ring_finger_middle" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_ring_finger_middle_cover" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_ring_finger_tip_sensor_frame" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_ring_palm_cover" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_thenar_cover" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_index_finger_distal" body2="right/r_index_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_distal" body2="right/r_index_finger_tip_sensor_frame" />
+    <exclude body1="right/r_index_finger_distal" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_index_finger_distal" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_distal" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_index_finger_distal" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_index_finger_distal" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_index_finger_distal" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_distal" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_index_finger_distal" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_index_finger_distal" />
+    <exclude body1="right/r_index_finger_middle" body2="right/r_index_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_middle" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_middle" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_middle" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_middle" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_index_finger_middle" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_index_finger_middle" />
+    <exclude body1="right/r_index_finger_proximal_abd" body2="right/r_index_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_tip_sensor_frame" body2="right/r_index_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_middle_finger_distal" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_middle_finger_middle" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_middle_finger_proximal_abd" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_middle_finger_tip_sensor_frame" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_ring_finger_distal" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_ring_finger_middle" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_ring_finger_tip_sensor_frame" />
+    <exclude body1="right/r_index_finger_proximal" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_proximal" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_index_finger_proximal" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_index_finger_proximal" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_index_finger_proximal" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_index_finger_proximal" />
+    <exclude body1="right/r_wrist" body2="right/r_index_finger_proximal" />
+    <exclude body1="right/r_index_finger_proximal_abd" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_index_finger_proximal_abd" />
+    <exclude body1="right/r_wrist" body2="right/r_index_finger_proximal_abd" />
+    <exclude body1="right/r_index_finger_tip_sensor_frame" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd_cover" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd_cover" body2="right/r_middle_finger_middle" />
+    <exclude body1="right/r_index_finger_proximal_abd_cover" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd_cover" body2="right/r_middle_finger_proximal" />
+    <exclude body1="right/r_index_finger_proximal_abd_cover" body2="right/r_middle_finger_proximal_abd" />
+    <exclude body1="right/r_index_finger_proximal_abd_cover" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd_cover" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd_cover" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_thumb_proximal_abd" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_tip_sensor_frame" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_index_finger_tip_sensor_frame" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_tip_sensor_frame" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_index_finger_tip_sensor_frame" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_index_finger_tip_sensor_frame" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_index_finger_tip_sensor_frame" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_tip_sensor_frame" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_index_finger_tip_sensor_frame" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_index_finger_tip_sensor_frame" />
+    <exclude body1="right/r_index_palm_cover" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_palm_cover" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_index_palm_cover" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_index_palm_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_index_palm_cover" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_thumb_proximal_abd" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_middle_finger_tip_sensor_frame" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_middle_finger_distal" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_middle_finger_distal" />
+    <exclude body1="right/r_middle_finger_middle" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_middle" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_middle" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_middle_finger_middle" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_middle_finger_middle" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_middle" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_tip_sensor_frame" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_pinky_distal" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_pinky_middle" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_pinky_tip_sensor_frame" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_ring_finger_distal" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_ring_finger_middle" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_ring_finger_proximal" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_ring_finger_proximal_abd" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_ring_finger_tip_sensor_frame" />
+    <exclude body1="right/r_middle_finger_proximal" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_proximal" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_middle_finger_proximal" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_middle_finger_proximal" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_middle_finger_proximal" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_proximal" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_middle_finger_proximal" />
+    <exclude body1="right/r_wrist" body2="right/r_middle_finger_proximal" />
+    <exclude body1="right/r_middle_finger_proximal_abd" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_middle_finger_proximal_abd" />
+    <exclude body1="right/r_middle_finger_tip_sensor_frame" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_pinky_distal" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_pinky_middle" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_ring_finger_middle" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_ring_finger_proximal" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_ring_finger_proximal_abd" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_tip_sensor_frame" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_middle_finger_tip_sensor_frame" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_middle_finger_tip_sensor_frame" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_middle_finger_tip_sensor_frame" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_middle_finger_tip_sensor_frame" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_tip_sensor_frame" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_tip_sensor_frame" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_middle_finger_tip_sensor_frame" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_middle_finger_tip_sensor_frame" />
+    <exclude body1="right/r_middle_palm_cover" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_middle_palm_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_middle_palm_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_middle_palm_cover" body2="right/r_ring_finger_proximal" />
+    <exclude body1="right/r_middle_palm_cover" body2="right/r_ring_finger_proximal_abd" />
+    <exclude body1="right/r_middle_palm_cover" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_palm_cover" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_midpalm_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_midpalm_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_ring_finger_distal" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_ring_finger_tip_sensor_frame" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_ring_palm_cover" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_thenar_cover" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_thumb_proximal_abd" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_mount" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_mount" body2="right/r_thumb_middle_cover" />
+    <exclude body1="right/r_mount" body2="right/r_thumb_palm_cover" />
+    <exclude body1="right/r_palm_index_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thenar_cover" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_thumb_proximal_abd" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_palm_middle_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_ring_finger_proximal" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_ring_palm_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thumb_proximal_abd" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_pinky_proximal" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_pinky_proximal_abd" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_pinky_proximal_abd_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_pinky_proximal_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_ring_finger_distal" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_ring_finger_proximal" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_ring_finger_tip_sensor_frame" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_ring_palm_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_pinky_distal" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_pinky_distal" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_pinky_distal" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_pinky_distal" body2="right/r_pinky_tip_sensor_frame" />
+    <exclude body1="right/r_ring_finger_middle_cover" body2="right/r_pinky_distal" />
+    <exclude body1="right/r_pinky_middle" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_pinky_middle" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_middle_cover" body2="right/r_pinky_middle" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_pinky_middle" />
+    <exclude body1="right/r_pinky_proximal_abd" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_pinky_middle_cover" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_pinky_tip_sensor_frame" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_ring_finger_distal" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_ring_finger_middle" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_ring_finger_middle_cover" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_ring_finger_tip_sensor_frame" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_pinky_proximal" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_pinky_proximal" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_ring_finger_middle_cover" body2="right/r_pinky_proximal" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_pinky_proximal" />
+    <exclude body1="right/r_ring_palm_cover" body2="right/r_pinky_proximal" />
+    <exclude body1="right/r_wrist" body2="right/r_pinky_proximal" />
+    <exclude body1="right/r_pinky_proximal_abd" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_pinky_proximal_abd" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_ring_finger_middle_cover" body2="right/r_pinky_proximal_abd" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_pinky_proximal_abd" />
+    <exclude body1="right/r_ring_palm_cover" body2="right/r_pinky_proximal_abd" />
+    <exclude body1="right/r_wrist" body2="right/r_pinky_proximal_abd" />
+    <exclude body1="right/r_pinky_proximal_abd_cover" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_pinky_tip_sensor_frame" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_distal" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_middle" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_middle_cover" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_proximal" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_tip_sensor_frame" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_ring_palm_cover" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_pinky_tip_sensor_frame" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_ring_finger_distal" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_ring_finger_proximal" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_ring_finger_tip_sensor_frame" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_ring_palm_cover" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_ring_finger_middle_cover" body2="right/r_pinky_tip_sensor_frame" />
+    <exclude body1="right/r_ring_finger_distal" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_ring_finger_distal" body2="right/r_ring_finger_tip_sensor_frame" />
+    <exclude body1="right/r_ring_finger_distal" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_ring_finger_middle" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_ring_finger_middle" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_ring_finger_middle_cover" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_tip_sensor_frame" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_ring_finger_proximal" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_proximal" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_ring_finger_proximal" />
+    <exclude body1="right/r_ring_finger_proximal_abd" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_ring_finger_proximal_abd" />
+    <exclude body1="right/r_ring_finger_tip_sensor_frame" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_tip_sensor_frame" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_thumb_proximal" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_thumb_proximal_abd" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_thumb_middle_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_thumb_palm_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_thumb_tip_sensor_frame" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_thumb_middle_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_thumb_palm_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_thumb_palm_cover" />
+    <exclude body1="right/r_thumb_proximal_abd" body2="right/r_thumb_middle_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_thumb_middle_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_thumb_middle_cover" />
+    <exclude body1="right/r_thumb_proximal" body2="right/r_thumb_palm_cover" />
+    <exclude body1="right/r_thumb_proximal_abd" body2="right/r_thumb_palm_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_thumb_palm_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_thumb_palm_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_thumb_proximal" />
+    <exclude body1="right/r_wrist" body2="right/r_thumb_proximal_abd" />
+  </contact>
+  <equality>
+    <joint name="motion/waist_yaw_joint" joint1="waist_yaw_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/waist_roll_joint" joint1="waist_roll_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/waist_pitch_joint" joint1="waist_pitch_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_shoulder_pitch_joint" joint1="right_shoulder_pitch_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_shoulder_roll_joint" joint1="right_shoulder_roll_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_shoulder_yaw_joint" joint1="right_shoulder_yaw_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_elbow_joint" joint1="right_elbow_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_wrist_roll_joint" joint1="right_wrist_roll_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_wrist_yaw_joint" joint1="right_wrist_yaw_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_wrist_pitch_joint" joint1="right_wrist_pitch_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_shoulder_pitch_joint" joint1="left_shoulder_pitch_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_shoulder_roll_joint" joint1="left_shoulder_roll_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_shoulder_yaw_joint" joint1="left_shoulder_yaw_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_elbow_joint" joint1="left_elbow_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_wrist_roll_joint" joint1="left_wrist_roll_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_wrist_yaw_joint" joint1="left_wrist_yaw_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_wrist_pitch_joint" joint1="left_wrist_pitch_joint" solref="0.004" solimp="0.999 0.999" />
+  </equality>
+  <actuator>
+    <general name="left/l_THJ0" joint="left/l_thumb_cmc_flex" ctrlrange="-1.187 1.291" forcerange="-0.6204 0.6204" input="pos" biastype="affine" gainprm="2.8099" biasprm="0 -2.8099 -0.08944" />
+    <general name="left/l_THJ1" joint="left/l_thumb_cmc_abd" ctrlrange="-1.484 0.698" forcerange="-0.53175 0.53175" input="pos" biastype="affine" gainprm="2.7503" biasprm="0 -2.7503 -0.08755" />
+    <general name="left/l_THJ2" joint="left/l_thumb_mcp" ctrlrange="-1.047 1.57" forcerange="-0.3324 0.3324" input="pos" biastype="affine" gainprm="0.9767" biasprm="0 -0.9767 -0.03109" />
+    <general name="left/l_THJ3" joint="left/l_thumb_ip" ctrlrange="-1.047 1.57" forcerange="-0.19935 0.19935" input="pos" biastype="affine" gainprm="0.8017" biasprm="0 -0.8017 -0.02552" />
+    <general name="left/l_FFJ0" joint="left/l_index_finger_mcp_flex" ctrlrange="-1.047 1.57" forcerange="-0.6204 0.6204" input="pos" biastype="affine" gainprm="2.9012" biasprm="0 -2.9012 -0.09235" />
+    <general name="left/l_FFJ1" joint="left/l_index_finger_mcp_abd" ctrlrange="-0.698 0.698" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="1.3541" biasprm="0 -1.3541 -0.0431" />
+    <general name="left/l_FFJ2" joint="left/l_index_finger_pip" ctrlrange="-1.047 2.094" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.882" biasprm="0 -0.882 -0.02807" />
+    <general name="left/l_FFJ3" joint="left/l_index_finger_dip" ctrlrange="-1.047 1.57" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.7951" biasprm="0 -0.7951 -0.02531" />
+    <general name="left/l_MFJ0" joint="left/l_middle_finger_mcp_flex" ctrlrange="-1.047 1.57" forcerange="-0.6204 0.6204" input="pos" biastype="affine" gainprm="2.9016" biasprm="0 -2.9016 -0.09236" />
+    <general name="left/l_MFJ1" joint="left/l_middle_finger_mcp_abd" ctrlrange="-0.698 0.698" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="1.3541" biasprm="0 -1.3541 -0.0431" />
+    <general name="left/l_MFJ2" joint="left/l_middle_finger_pip" ctrlrange="-1.047 2.094" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.882" biasprm="0 -0.882 -0.02807" />
+    <general name="left/l_MFJ3" joint="left/l_middle_finger_dip" ctrlrange="-1.047 1.57" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.7951" biasprm="0 -0.7951 -0.02531" />
+    <general name="left/l_RFJ0" joint="left/l_ring_finger_mcp_flex" ctrlrange="-1.047 1.57" forcerange="-0.6204 0.6204" input="pos" biastype="affine" gainprm="2.901" biasprm="0 -2.901 -0.09234" />
+    <general name="left/l_RFJ1" joint="left/l_ring_finger_mcp_abd" ctrlrange="-0.698 0.698" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="1.3541" biasprm="0 -1.3541 -0.0431" />
+    <general name="left/l_RFJ2" joint="left/l_ring_finger_pip" ctrlrange="-1.047 2.094" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.882" biasprm="0 -0.882 -0.02807" />
+    <general name="left/l_RFJ3" joint="left/l_ring_finger_dip" ctrlrange="-1.047 1.57" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.7951" biasprm="0 -0.7951 -0.02531" />
+    <general name="left/l_LFJ0" joint="left/l_pinky_mcp_flex" ctrlrange="-1.047 1.57" forcerange="-0.66915 0.66915" input="pos" biastype="affine" gainprm="2.7113" biasprm="0 -2.7113 -0.0863" />
+    <general name="left/l_LFJ1" joint="left/l_pinky_mcp_abd" ctrlrange="-0.698 0.698" forcerange="-0.16725 0.16725" input="pos" biastype="affine" gainprm="1.2229" biasprm="0 -1.2229 -0.03893" />
+    <general name="left/l_LFJ2" joint="left/l_pinky_pip" ctrlrange="-1.047 2.094" forcerange="-0.16725 0.16725" input="pos" biastype="affine" gainprm="0.8682" biasprm="0 -0.8682 -0.02764" />
+    <general name="left/l_LFJ3" joint="left/l_pinky_dip" ctrlrange="-1.047 1.57" forcerange="-0.16725 0.16725" input="pos" biastype="affine" gainprm="0.7951" biasprm="0 -0.7951 -0.02531" />
+    <general name="right/r_THJ0" joint="right/r_thumb_cmc_flex" ctrlrange="-1.187 1.291" forcerange="-0.6204 0.6204" input="pos" biastype="affine" gainprm="2.8099" biasprm="0 -2.8099 -0.08944" />
+    <general name="right/r_THJ1" joint="right/r_thumb_cmc_abd" ctrlrange="-1.484 0.698" forcerange="-0.53175 0.53175" input="pos" biastype="affine" gainprm="2.7503" biasprm="0 -2.7503 -0.08755" />
+    <general name="right/r_THJ2" joint="right/r_thumb_mcp" ctrlrange="-1.047 1.57" forcerange="-0.3324 0.3324" input="pos" biastype="affine" gainprm="0.9767" biasprm="0 -0.9767 -0.03109" />
+    <general name="right/r_THJ3" joint="right/r_thumb_ip" ctrlrange="-1.047 1.57" forcerange="-0.19935 0.19935" input="pos" biastype="affine" gainprm="0.8017" biasprm="0 -0.8017 -0.02552" />
+    <general name="right/r_FFJ0" joint="right/r_index_finger_mcp_flex" ctrlrange="-1.047 1.57" forcerange="-0.6204 0.6204" input="pos" biastype="affine" gainprm="2.9012" biasprm="0 -2.9012 -0.09235" />
+    <general name="right/r_FFJ1" joint="right/r_index_finger_mcp_abd" ctrlrange="-0.698 0.698" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="1.3541" biasprm="0 -1.3541 -0.0431" />
+    <general name="right/r_FFJ2" joint="right/r_index_finger_pip" ctrlrange="-1.047 2.094" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.882" biasprm="0 -0.882 -0.02807" />
+    <general name="right/r_FFJ3" joint="right/r_index_finger_dip" ctrlrange="-1.047 1.57" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.7951" biasprm="0 -0.7951 -0.02531" />
+    <general name="right/r_MFJ0" joint="right/r_middle_finger_mcp_flex" ctrlrange="-1.047 1.57" forcerange="-0.6204 0.6204" input="pos" biastype="affine" gainprm="2.9016" biasprm="0 -2.9016 -0.09236" />
+    <general name="right/r_MFJ1" joint="right/r_middle_finger_mcp_abd" ctrlrange="-0.698 0.698" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="1.3541" biasprm="0 -1.3541 -0.0431" />
+    <general name="right/r_MFJ2" joint="right/r_middle_finger_pip" ctrlrange="-1.047 2.094" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.882" biasprm="0 -0.882 -0.02807" />
+    <general name="right/r_MFJ3" joint="right/r_middle_finger_dip" ctrlrange="-1.047 1.57" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.7951" biasprm="0 -0.7951 -0.02531" />
+    <general name="right/r_RFJ0" joint="right/r_ring_finger_mcp_flex" ctrlrange="-1.047 1.57" forcerange="-0.6204 0.6204" input="pos" biastype="affine" gainprm="2.901" biasprm="0 -2.901 -0.09234" />
+    <general name="right/r_RFJ1" joint="right/r_ring_finger_mcp_abd" ctrlrange="-0.698 0.698" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="1.3541" biasprm="0 -1.3541 -0.0431" />
+    <general name="right/r_RFJ2" joint="right/r_ring_finger_pip" ctrlrange="-1.047 2.094" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.882" biasprm="0 -0.882 -0.02807" />
+    <general name="right/r_RFJ3" joint="right/r_ring_finger_dip" ctrlrange="-1.047 1.57" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.7951" biasprm="0 -0.7951 -0.02531" />
+    <general name="right/r_LFJ0" joint="right/r_pinky_mcp_flex" ctrlrange="-1.047 1.57" forcerange="-0.66915 0.66915" input="pos" biastype="affine" gainprm="2.7113" biasprm="0 -2.7113 -0.0863" />
+    <general name="right/r_LFJ1" joint="right/r_pinky_mcp_abd" ctrlrange="-0.698 0.698" forcerange="-0.16725 0.16725" input="pos" biastype="affine" gainprm="1.2229" biasprm="0 -1.2229 -0.03893" />
+    <general name="right/r_LFJ2" joint="right/r_pinky_pip" ctrlrange="-1.047 2.094" forcerange="-0.16725 0.16725" input="pos" biastype="affine" gainprm="0.8682" biasprm="0 -0.8682 -0.02764" />
+    <general name="right/r_LFJ3" joint="right/r_pinky_dip" ctrlrange="-1.047 1.57" forcerange="-0.16725 0.16725" input="pos" biastype="affine" gainprm="0.7951" biasprm="0 -0.7951 -0.02531" />
+  </actuator>
+  <sensor>
+    <accelerometer site="left/l_wrist_imu_frame" name="left/l_wrist_imu_acc" />
+    <gyro site="left/l_wrist_imu_frame" name="left/l_wrist_imu_gyro" />
+    <accelerometer site="right/r_wrist_imu_frame" name="right/r_wrist_imu_acc" />
+    <gyro site="right/r_wrist_imu_frame" name="right/r_wrist_imu_gyro" />
+  </sensor>
+  <custom>
+    <numeric name="right_hand_mount" size="3" data="0.11879 -0.029552 -1.2824e-05" />
+    <numeric name="left_hand_mount" size="3" data="0.11879 0.029552 -1.2824e-05" />
+    <numeric name="left_hand_mount_inertia" size="11" data="0.0643098 0.0235027 -0.0049926 -0.00539664 -0.22618 0.958624 -0.0258835 -0.170918 3.11534e-05 3.41114e-05 5.48477e-05" />
+    <numeric name="right_hand_mount_inertia" size="11" data="0.0643057 0.0235032 0.00496643 -0.00539705 0.224135 0.95866 0.03292 -0.172195 3.12017e-05 3.41388e-05 5.48605e-05" />
+  </custom>
+</mujoco>

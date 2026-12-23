@@ -1,0 +1,20 @@
+{
+  "lab": "motion",
+  "model": "D01_motion_generation",
+  "teleop": false,
+  "real": true,
+  "title": {
+    "zh": "动作生成",
+    "en": "Motion Generation"
+  },
+  "summary": {
+    "zh": "用文字、图片或视频生成机器人动作，在仿真中播放和验证。",
+    "en": "Create robot motions from text, images or video and test them in simulation."
+  },
+  "gallery": {
+    "highlight": 5,
+    "galleryCamera": "articulated",
+    "minViewAspect": 1.03,
+    "mobileMinViewAspect": 1.48
+  }
+}

@@ -1,0 +1,12 @@
+.mobile-camera{display:grid;gap:12px;padding:16px;border-radius:22px;background:var(--card)}
+.mobile-camera h1{display:flex;align-items:center;gap:8px;margin:0;font-size:var(--text-panel-title);font-weight:var(--weight-display)}
+.mobile-camera h1>.icon{color:var(--accent-ink)}
+.mobile-camera .gesture-preview{--camera-radius:16px;aspect-ratio:4/3}
+.mobile-camera [hidden]{display:none}
+.mobile-camera-sources{gap:6px;padding:5px;border-radius:16px;background:var(--surface-inset)}
+.mobile-camera-sources button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border-radius:var(--radius-control);background:transparent;font-size:var(--text-body)}
+@media(orientation:landscape) and (max-height:560px) {
+  .mobile-camera { min-width:0; gap:6px; padding:8px }
+  .mobile-camera h1 { display:none }
+  .mobile-camera .gesture-preview { width:min(100%,(100dvh - 108px) * 4 / 3); margin:auto }
+}

@@ -1,0 +1,676 @@
+<body name="base_link" pos="0 0 0.72">
+  <inertial pos="-0.000111497 4.60884e-07 0.0343765" quat="-0.411791 0.411889 0.574241 0.575346" mass="0.895993" diaginertia="0.000756861 0.000762026 0.000763485" />
+  <geom pos="1.11808e-19 -6.91179e-19 -2.77556e-16" quat="1 0 0 0" type="mesh" conaffinity="450" condim="4" mesh="base_link" />
+  <geom name="mast_outer" size="0.075 0.115 0.1775" pos="0 0 -0.4875" type="box" contype="0" conaffinity="0" rgba="0.78 0.76 0.7 1" />
+  <geom name="mast_rail_left" size="0.008 0.008 0.12" pos="0.075 0.1 -0.43" type="box" contype="0" conaffinity="0" rgba="0.35 0.37 0.4 1" />
+  <geom name="mast_rail_right" size="0.008 0.008 0.12" pos="0.075 -0.1 -0.43" type="box" contype="0" conaffinity="0" rgba="0.35 0.37 0.4 1" />
+  <geom name="carriage_plate" size="0.06 0.1 0.025" pos="0 0 -0.025" type="box" contype="0" conaffinity="0" rgba="0.35 0.37 0.4 1" />
+  <geom name="carriage_connector" size="0.075 0.075 0.0015" pos="0 0 0.0015" type="box" contype="0" conaffinity="0" rgba="0.35 0.37 0.4 1" />
+  <geom name="carriage_slider" size="0.045 0.075 0.17" pos="0 0 -0.195" type="box" contype="0" conaffinity="0" rgba="0.35 0.37 0.4 1" />
+  <geom name="lift_plinth" size="0.075 0.115 0.0275" pos="0 0 -0.6925" type="box" contype="0" conaffinity="0" rgba="0.35 0.37 0.4 1" />
+  <body name="waist_yaw_link" pos="0 0 0.0754581" quat="1 0 0 0">
+    <inertial pos="0.00723533 1.64335e-06 0.0156465" quat="0.706805 0.706535 -0.0247786 0.0249154" mass="0.153687" diaginertia="4.06598e-05 7.95837e-05 8.02444e-05" />
+    <joint name="waist_yaw_joint" class="waist_motor" range="-2.618 2.618" />
+    <geom quat="1 0 0 0" type="mesh" contype="4" conaffinity="450" condim="4" mesh="waist_yaw_link" />
+    <body name="waist_roll_link" pos="-1.09502e-12 -1.21591e-12 0.0349041" quat="1 0 0 0">
+      <inertial pos="1.0983e-12 1.25264e-12 -3.33067e-16" quat="0.5 0.5 0.5 0.5" mass="0.0430132" diaginertia="4.53607e-06 4.73671e-06 4.76563e-06" />
+      <joint name="waist_roll_joint" class="closed_chain_waist_motor" range="-0.211 0.211" armature="0.652493" axis="1 0 0" />
+      <geom quat="1 0 0 0" type="mesh" contype="4" conaffinity="450" condim="4" mesh="waist_roll_link" />
+      <body name="waist_pitch_link">
+        <inertial pos="-0.00210923 1.7548e-05 0.228207" quat="0.699102 7.44752e-05 0.715022 0.000168153" mass="6.64902" diaginertia="0.030315 0.129249 0.145097" />
+        <joint name="waist_pitch_joint" class="closed_chain_waist_motor" range="-0.211 0.211" armature="0.652493" axis="0 1 0" />
+        <geom size="0.001" contype="0" conaffinity="0" />
+        <geom pos="-4.33681e-18 -2.57498e-19 -3.33067e-16" quat="1 0 0 0" type="mesh" contype="4" conaffinity="474" condim="4" group="3" mesh="waist_pitch_link_0_collision" />
+        <geom pos="-1.25767e-17 1.96512e-19 -1.05471e-15" quat="1 0 0 0" type="mesh" contype="4" conaffinity="474" condim="4" group="3" mesh="waist_pitch_link_1_collision" />
+        <geom pos="6.07153e-18 7.28448e-20 -1.13798e-15" quat="1 0 0 0" type="mesh" contype="4" conaffinity="474" condim="4" group="3" mesh="waist_pitch_link_2_collision" />
+        <geom pos="1.0842e-17 -1.55854e-19 -1.94289e-15" quat="1 0 0 0" type="mesh" contype="4" conaffinity="474" condim="4" group="3" mesh="waist_pitch_link_3_collision" />
+        <body name="right_shoulder_pitch_link" pos="-4.62891e-09 -0.103101 0.327857" quat="0.999048 -0.0436194 0 0">
+          <inertial pos="0.00475834 -0.0535966 0.000257892" quat="-0.0135385 0.651519 0.75851 -0.00134122" mass="1.01488" diaginertia="0.000727737 0.000836468 0.000885755" />
+          <joint name="right_shoulder_pitch_joint" class="arm_motor" range="-3.14 1.5708" axis="0 1 0" />
+          <geom quat="0.999048 0.0436194 0 0" type="mesh" contype="8" conaffinity="498" condim="4" mesh="right_shoulder_pitch_link" />
+          <body name="right_shoulder_roll_link" pos="0.0351953 -0.0590047 8.20936e-09" quat="0.999048 0.0436194 0 0">
+            <inertial pos="-0.0315075 -0.00464692 -0.0899518" quat="-0.499705 0.502945 0.498426 0.498911" mass="1.06279" diaginertia="0.00097735 0.00154036 0.00174172" />
+            <joint name="right_shoulder_roll_joint" class="arm_motor" range="-2.2515 2.2515" axis="1 0 0" />
+            <geom size="0.001" contype="0" conaffinity="0" />
+            <geom pos="2.67147e-16 5.46438e-17 7.49401e-16" quat="1 0 0 0" type="mesh" contype="8" conaffinity="498" condim="4" group="3" mesh="right_shoulder_roll_link_0_collision" />
+            <geom quat="1 0 0 0" type="mesh" contype="8" conaffinity="498" condim="4" group="3" mesh="right_shoulder_roll_link_1_collision" />
+            <body name="right_shoulder_yaw_link" pos="-0.0314953 -0.00435368 -0.132282">
+              <inertial pos="0.000856819 -0.00176934 -0.0984722" quat="0.00807219 0.683995 0.0135865 0.729315" mass="1.12316" diaginertia="0.00109765 0.00260114 0.00285286" />
+              <joint name="right_shoulder_yaw_joint" class="arm_motor" range="-2.618 2.618" />
+              <geom type="mesh" contype="8" conaffinity="498" condim="4" mesh="right_shoulder_yaw_link" />
+              <body name="right_elbow_link" pos="0.00300001 -0.0314953 -0.121005" quat="0.995793 0 0.0916292 0">
+                <inertial pos="0.0899343 0.0322824 -0.00611538" quat="0.998938 0.0361966 -0.00666136 -0.0277141" mass="1.15399" diaginertia="0.000915287 0.00231246 0.00233969" />
+                <joint name="right_elbow_joint" class="arm_motor" range="-1.0472 1.5708" axis="0 1 0" />
+                <geom pos="-3.88578e-16 -1.8735e-16 8.67362e-18" quat="0.995793 0 -0.0916292 0" type="mesh" contype="8" conaffinity="498" condim="4" mesh="right_elbow_link" />
+                <body name="right_wrist_roll_link" pos="0.136996 0.0314953 0" quat="0.995793 0 -0.0916292 0">
+                  <inertial pos="0.0482044 -1.4239e-05 0.00431696" quat="0.706705 0.706121 -0.0311661 0.0314584" mass="0.646373" diaginertia="0.000537933 0.000789733 0.000963486" />
+                  <joint name="right_wrist_roll_joint" class="arm_motor" range="-2.67 2.67" axis="1 0 0" />
+                  <geom pos="-3.46945e-16 -6.81014e-18 -1.34441e-17" quat="1 0 0 0" type="mesh" contype="8" conaffinity="498" condim="4" mesh="right_wrist_roll_link" />
+                  <body name="right_wrist_yaw_link" pos="0.115505 -4.63e-09 0.032">
+                    <inertial pos="2.36591e-05 0.00229614 -0.0320871" quat="0.507965 0.491087 -0.501072 0.499731" mass="0.387603" diaginertia="0.000147493 0.000187463 0.000194983" />
+                    <joint name="right_wrist_yaw_joint" class="wrist_motor" range="-0.7854 0.7854" />
+                    <geom quat="1 0 0 0" type="mesh" contype="8" conaffinity="498" condim="4" mesh="right_wrist_yaw_link" />
+                    <body name="right_wrist_pitch_link" pos="0 0.0235 -0.032" quat="1 0 0 0">
+                      <inertial pos="0.0984354 -0.0269682 -0.00792711" quat="0.948225 -0.298081 0.07673 -0.0782945" mass="0.862393" diaginertia="0.000327103 0.00149255 0.00153612" />
+                      <joint name="right_wrist_pitch_joint" class="wrist_motor" range="-1.309 1.309" axis="0 1 0" />
+                      <body name="right_wrist_camera_link" pos="0.0510932 0.0388302 -0.0433404" quat="0.920361 -0.381235 -0.0333525 -0.0805242">
+                        <geom name="right_wrist_camera_lens" size="0.005 0.003" pos="-0.003 0 0" quat="0.707107 0 0.707107 0" type="cylinder" contype="0" conaffinity="0" rgba="0.06 0.08 0.1 1" />
+                        <camera name="right_wrist_camera" quat="-0.5 -0.5 0.5 0.5" resolution="640 480" fovy="100" />
+                      </body>
+                      <frame pos="0.0414901 -0.0155205 -1.2824e-05" quat="0.707107 0 -0.707107 0" />
+                      <frame pos="0.0414901 -0.0155205 -1.2824e-05" quat="0.707107 0 -0.707107 0" />
+                      <body name="right/r_mount" pos="0.0414901 -0.0155205 -1.2824e-05" quat="0.707107 0 -0.707107 0">
+                        <inertial pos="-0.00285189 -0.00108477 -0.0169638" quat="-0.518244 -0.181127 0.833641 0.0604885" mass="0.069" diaginertia="2.60454e-05 2.50848e-05 1.69269e-05" />
+                        <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                        <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_mount" />
+                        <body name="right/r_wrist" pos="0.00300045 0 -0.0284983" quat="1 0 0 8.16918e-06">
+                          <inertial pos="-0.00231824 -0.00322568 -0.0364213" quat="0.154352 0.684846 0.706515 0.0894271" mass="0.2323" diaginertia="0.00014995 9.35604e-05 7.76712e-05" />
+                          <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                          <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_wrist" />
+                          <site name="right/r_wrist_imu_frame" size="0.002" pos="-0.0132114 -0.00915809 -0.0308059" quat="0.558379 0.410857 -0.574623 0.434991" group="4" />
+                          <site name="right_tcp" size="0.001" rgba="0 0 0 0" />
+                          <body name="right/r_thumb_proximal" pos="0.0177344 0.00843768 -0.0158922" quat="0.617674 -0.0652634 -0.73022 0.2846">
+                            <inertial pos="-0.000478066 -0.000999253 -0.00724417" quat="0.213839 -0.136316 0.963902 0.0811411" mass="0.011" diaginertia="8.28158e-07 7.73456e-07 6.26375e-07" />
+                            <joint name="right/r_thumb_cmc_flex" range="-1.187 1.291" actuatorfrcrange="-0.6204 0.6204" armature="0.0005" axis="1 0 0" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_thumb_proximal" />
+                            <body name="right/r_thumb_proximal_abd" pos="0.000247878 -0.000536583 -0.0147535" quat="0.934711 0.0919298 0.342518 -0.023367">
+                              <inertial pos="-0.000160556 -0.000312098 -0.0130905" quat="0.502713 0.017703 0.00532854 0.864256" mass="0.0336" diaginertia="4.15346e-06 4.02386e-06 1.27783e-06" />
+                              <joint name="right/r_thumb_cmc_abd" range="-1.484 0.698" actuatorfrcrange="-0.53175 0.53175" armature="0.0005" axis="0 1 0" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_thumb_proximal_abd" />
+                              <body name="right/r_thumb_middle" pos="-4.20091e-05 -2.67627e-05 -0.0324956" quat="0.959136 -0.012206 0.0418768 0.279563">
+                                <inertial pos="3.99291e-05 8.73848e-09 -0.0174991" quat="1.08e-05 0.0201841 1.58e-06 0.999796" mass="0.0381" diaginertia="6.39541e-06 6.36e-06 1.2815e-06" />
+                                <joint name="right/r_thumb_mcp" range="-1.047 1.57" actuatorfrcrange="-0.3324 0.3324" armature="0.0002" axis="1 0 0" />
+                                <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_thumb_middle" />
+                                <body name="right/r_thumb_distal" pos="5e-05 0 -0.035">
+                                  <inertial pos="0.000925083 -0.00340775 -0.00899853" quat="0.0447443 0.689532 0.707618 -0.147719" mass="0.0057" diaginertia="6.48857e-07 5.49638e-07 1.84348e-07" />
+                                  <joint name="right/r_thumb_ip" range="-1.047 1.57" actuatorfrcrange="-0.19935 0.19935" armature="0.0002" axis="1 0 0" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom name="right/visual_nail_r_thumb_distal" size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_thumb_distal" />
+                                  <site name="right/r_thumb_tip" size="0.002" pos="0.000441886 -0.00147203 -0.0298672" group="3" />
+                                  <body name="right/r_thumb_tip_sensor_frame">
+                                    <inertial pos="4.02788e-06 0.00146057 -0.0167777" quat="0.112246 0.698591 0.69739 -0.114099" mass="0.006" diaginertia="3.78766e-07 3.03771e-07 2.24575e-07" />
+                                    <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                    <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" friction="4 0.02 0.0001" density="1000" mesh="right/r_thumb_tip_sensor_frame" />
+                                  </body>
+                                </body>
+                                <body name="right/r_thumb_middle_cover">
+                                  <inertial pos="4.86153e-05 0.00807155 -0.0123895" quat="0.0340637 0.706466 -0.706116 0.0338321" mass="0.004" diaginertia="5.34306e-07 4.37539e-07 1.6641e-07" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_thumb_middle_cover" />
+                                </body>
+                              </body>
+                            </body>
+                            <body name="right/r_thumb_palm_cover">
+                              <inertial pos="0.00367457 0.0146026 -0.00661045" quat="-0.434874 0.637627 0.494366 -0.399898" mass="0.01365" diaginertia="5.30884e-06 3.821e-06 1.94394e-06" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_thumb_palm_cover" />
+                            </body>
+                          </body>
+                          <body name="right/r_index_finger_proximal" pos="0.0249179 -0.00302555 -0.069205" quat="0.995012 -0.0171758 -0.0855119 0.0484133">
+                            <inertial pos="0.000867834 -0.00162683 -0.00715627" quat="0.106221 0.159189 0.0861288 0.977731" mass="0.0116" diaginertia="9.41143e-07 8.91028e-07 7.28081e-07" />
+                            <joint name="right/r_index_finger_mcp_flex" range="-1.047 1.57" actuatorfrcrange="-0.6204 0.6204" armature="0.0005" axis="1 0 0" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_index_finger_proximal" />
+                            <body name="right/r_index_finger_proximal_abd" pos="0 -0.0012 -0.0145">
+                              <inertial pos="-1.50525e-07 5.67231e-08 -0.0187995" quat="-4.21e-06 -0.307954 0.951401 -1.767e-05" mass="0.0339" diaginertia="7.0143e-06 7.01376e-06 9.14678e-07" />
+                              <joint name="right/r_index_finger_mcp_abd" range="-0.698 0.698" actuatorfrcrange="-0.25095 0.25095" armature="0.0002" axis="0 1 0" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_index_finger_proximal_abd" />
+                              <body name="right/r_index_finger_middle" pos="0 0 -0.0376">
+                                <inertial pos="4.21336e-08 -0.000247739 -0.0190362" quat="0.0107874 -0.706748 0.707301 0.0108036" mass="0.0212" diaginertia="2.47796e-06 2.40526e-06 6.52508e-07" />
+                                <joint name="right/r_index_finger_pip" range="-1.047 2.094" actuatorfrcrange="-0.25095 0.25095" armature="0.0002" axis="1 0 0" />
+                                <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_index_finger_middle" />
+                                <body name="right/r_index_finger_distal" pos="0 0 -0.0295">
+                                  <inertial pos="4.4072e-05 -0.00274489 -0.0071888" quat="0.699984 -0.0998863 -0.106453 -0.69908" mass="0.0049" diaginertia="4.62766e-07 3.64186e-07 1.75928e-07" />
+                                  <joint name="right/r_index_finger_dip" range="-1.047 1.57" actuatorfrcrange="-0.25095 0.25095" armature="0.0002" axis="1 0 0" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom name="right/visual_nail_r_index_finger_distal" size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_index_finger_distal" />
+                                  <site name="right/r_index_finger_tip" size="0.002" pos="-3.35366e-05 0.000137601 -0.0245946" group="3" />
+                                  <body name="right/r_index_finger_tip_sensor_frame">
+                                    <inertial pos="-1.14915e-07 0.00116187 -0.0149691" quat="-0.691304 0.148445 0.148382 0.691409" mass="0.0029" diaginertia="1.1728e-07 9.67777e-08 6.31006e-08" />
+                                    <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                    <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" friction="4 0.02 0.0001" density="1000" mesh="right/r_index_finger_tip_sensor_frame" />
+                                  </body>
+                                </body>
+                                <body name="right/r_index_finger_middle_cover">
+                                  <inertial pos="0.000155973 0.00568467 -0.0142967" quat="-0.482743 0.523429 0.474332 -0.517678" mass="0.0018" diaginertia="1.03391e-07 8.86909e-08 5.92919e-08" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_index_finger_middle_cover" />
+                                </body>
+                              </body>
+                              <body name="right/r_index_finger_proximal_abd_cover">
+                                <inertial pos="0.000104892 0.00680675 -0.0140117" quat="-0.0120393 -0.703857 0.710089 -0.0146356" mass="0.0047" diaginertia="5.19099e-07 3.96886e-07 2.51038e-07" />
+                                <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_index_finger_proximal_abd_cover" />
+                              </body>
+                            </body>
+                            <body name="right/r_index_palm_cover">
+                              <inertial pos="0.00371531 0.00912802 -0.0016982" quat="-0.398103 -0.284604 0.64582 0.58603" mass="0.00245" diaginertia="2.10827e-07 1.49049e-07 1.09039e-07" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_index_palm_cover" />
+                            </body>
+                          </body>
+                          <body name="right/r_middle_finger_proximal" pos="0.00334816 -0.00800304 -0.0738467" quat="0.999799 -0.0169472 -0.0106886 -0.000547002">
+                            <inertial pos="0.000867834 -0.00162683 -0.00715627" quat="0.106221 0.159189 0.0861288 0.977731" mass="0.0116" diaginertia="9.41143e-07 8.91028e-07 7.28081e-07" />
+                            <joint name="right/r_middle_finger_mcp_flex" range="-1.047 1.57" actuatorfrcrange="-0.6204 0.6204" armature="0.0005" axis="1 0 0" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_middle_finger_proximal" />
+                            <body name="right/r_middle_finger_proximal_abd" pos="0 -0.0012 -0.0145">
+                              <inertial pos="-1.50525e-07 5.67231e-08 -0.0187995" quat="-4.21e-06 -0.307954 0.951401 -1.767e-05" mass="0.0339" diaginertia="7.0143e-06 7.01376e-06 9.14678e-07" />
+                              <joint name="right/r_middle_finger_mcp_abd" range="-0.698 0.698" actuatorfrcrange="-0.25095 0.25095" armature="0.0002" axis="0 1 0" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_middle_finger_proximal_abd" />
+                              <body name="right/r_middle_finger_middle" pos="0 0 -0.0376">
+                                <inertial pos="4.21336e-08 -0.000247739 -0.0190362" quat="0.0107874 -0.706748 0.707301 0.0108036" mass="0.0212" diaginertia="2.47796e-06 2.40526e-06 6.52508e-07" />
+                                <joint name="right/r_middle_finger_pip" range="-1.047 2.094" actuatorfrcrange="-0.25095 0.25095" armature="0.0002" axis="1 0 0" />
+                                <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_middle_finger_middle" />
+                                <body name="right/r_middle_finger_distal" pos="0 0 -0.0295">
+                                  <inertial pos="4.4072e-05 -0.00274489 -0.0071888" quat="0.699984 -0.0998863 -0.106453 -0.69908" mass="0.0049" diaginertia="4.62766e-07 3.64186e-07 1.75928e-07" />
+                                  <joint name="right/r_middle_finger_dip" range="-1.047 1.57" actuatorfrcrange="-0.25095 0.25095" armature="0.0002" axis="1 0 0" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom name="right/visual_nail_r_middle_finger_distal" size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_middle_finger_distal" />
+                                  <site name="right/r_middle_finger_tip" size="0.002" pos="-3.35366e-05 0.000137601 -0.0245946" group="3" />
+                                  <body name="right/r_middle_finger_tip_sensor_frame">
+                                    <inertial pos="-1.14915e-07 0.00116187 -0.0149691" quat="-0.691304 0.148445 0.148382 0.691409" mass="0.0029" diaginertia="1.1728e-07 9.67777e-08 6.31006e-08" />
+                                    <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                    <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" friction="4 0.02 0.0001" density="1000" mesh="right/r_middle_finger_tip_sensor_frame" />
+                                  </body>
+                                </body>
+                                <body name="right/r_middle_finger_middle_cover">
+                                  <inertial pos="0.000155973 0.00568467 -0.0142967" quat="-0.482743 0.523429 0.474332 -0.517678" mass="0.0018" diaginertia="1.03391e-07 8.86909e-08 5.92919e-08" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_middle_finger_middle_cover" />
+                                </body>
+                              </body>
+                              <body name="right/r_middle_finger_proximal_abd_cover">
+                                <inertial pos="0.000104892 0.00680675 -0.0140117" quat="-0.0120393 -0.703857 0.710089 -0.0146356" mass="0.0047" diaginertia="5.19099e-07 3.96886e-07 2.51038e-07" />
+                                <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_middle_finger_proximal_abd_cover" />
+                              </body>
+                            </body>
+                            <body name="right/r_middle_palm_cover">
+                              <inertial pos="0.00022597 0.0132244 -0.00173664" quat="0.709013 -0.190763 0.0925267 -0.672569" mass="0.0021" diaginertia="1.34115e-07 8.32152e-08 7.86451e-08" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_middle_palm_cover" />
+                            </body>
+                          </body>
+                          <body name="right/r_ring_finger_proximal" pos="-0.0176129 -0.00529262 -0.066007" quat="0.997917 -0.00534081 0.0548242 -0.0335767">
+                            <inertial pos="0.000867834 -0.00162683 -0.00715627" quat="0.106221 0.159189 0.0861288 0.977731" mass="0.0116" diaginertia="9.41143e-07 8.91028e-07 7.28081e-07" />
+                            <joint name="right/r_ring_finger_mcp_flex" range="-1.047 1.57" actuatorfrcrange="-0.6204 0.6204" armature="0.0005" axis="1 0 0" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_ring_finger_proximal" />
+                            <body name="right/r_ring_finger_proximal_abd" pos="0 -0.0012 -0.0145">
+                              <inertial pos="-1.50525e-07 5.67231e-08 -0.0187995" quat="-4.21e-06 -0.307954 0.951401 -1.767e-05" mass="0.0339" diaginertia="7.0143e-06 7.01376e-06 9.14678e-07" />
+                              <joint name="right/r_ring_finger_mcp_abd" range="-0.698 0.698" actuatorfrcrange="-0.25095 0.25095" armature="0.0002" axis="0 1 0" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_ring_finger_proximal_abd" />
+                              <body name="right/r_ring_finger_middle" pos="0 0 -0.0376">
+                                <inertial pos="4.21336e-08 -0.000247739 -0.0190362" quat="0.0107874 -0.706748 0.707301 0.0108036" mass="0.0212" diaginertia="2.47796e-06 2.40526e-06 6.52508e-07" />
+                                <joint name="right/r_ring_finger_pip" range="-1.047 2.094" actuatorfrcrange="-0.25095 0.25095" armature="0.0002" axis="1 0 0" />
+                                <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_ring_finger_middle" />
+                                <body name="right/r_ring_finger_distal" pos="0 0 -0.0295">
+                                  <inertial pos="4.4072e-05 -0.00274489 -0.0071888" quat="0.699984 -0.0998863 -0.106453 -0.69908" mass="0.0049" diaginertia="4.62766e-07 3.64186e-07 1.75928e-07" />
+                                  <joint name="right/r_ring_finger_dip" range="-1.047 1.57" actuatorfrcrange="-0.25095 0.25095" armature="0.0002" axis="1 0 0" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom name="right/visual_nail_r_ring_finger_distal" size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_ring_finger_distal" />
+                                  <site name="right/r_ring_finger_tip" size="0.002" pos="-3.35366e-05 0.000137601 -0.0245946" group="3" />
+                                  <body name="right/r_ring_finger_tip_sensor_frame">
+                                    <inertial pos="-1.14915e-07 0.00116187 -0.0149691" quat="-0.691304 0.148445 0.148382 0.691409" mass="0.0029" diaginertia="1.1728e-07 9.67777e-08 6.31006e-08" />
+                                    <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                    <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" friction="4 0.02 0.0001" density="1000" mesh="right/r_ring_finger_tip_sensor_frame" />
+                                  </body>
+                                </body>
+                                <body name="right/r_ring_finger_middle_cover">
+                                  <inertial pos="0.000155973 0.00568467 -0.0142967" quat="-0.482743 0.523429 0.474332 -0.517678" mass="0.0018" diaginertia="1.03391e-07 8.86909e-08 5.92919e-08" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_ring_finger_middle_cover" />
+                                </body>
+                              </body>
+                              <body name="right/r_ring_finger_proximal_abd_cover">
+                                <inertial pos="0.000104892 0.00680675 -0.0140117" quat="-0.0120393 -0.703857 0.710089 -0.0146356" mass="0.0047" diaginertia="5.19099e-07 3.96886e-07 2.51038e-07" />
+                                <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_ring_finger_proximal_abd_cover" />
+                              </body>
+                            </body>
+                            <body name="right/r_ring_palm_cover">
+                              <inertial pos="-0.000724553 0.012621 -0.00206888" quat="-0.0242521 0.735777 0.67189 -0.0812865" mass="0.0015" diaginertia="9.41816e-08 6.58237e-08 4.85599e-08" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_ring_palm_cover" />
+                            </body>
+                          </body>
+                          <body name="right/r_pinky_proximal" pos="-0.035538 -0.000433166 -0.0564795" quat="0.991884 -0.00528714 0.108745 -0.0656783">
+                            <inertial pos="0.00088231 -0.00163613 -0.0071537" quat="0.110156 0.158136 0.0868828 0.9774" mass="0.0116" diaginertia="9.42422e-07 8.91212e-07 7.27831e-07" />
+                            <joint name="right/r_pinky_mcp_flex" range="-1.047 1.57" actuatorfrcrange="-0.66915 0.66915" armature="0.0005" axis="1 0 0" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_pinky_proximal" />
+                            <body name="right/r_pinky_proximal_abd" pos="0 -0.0012 -0.0145">
+                              <inertial pos="1.16014e-06 -4.0742e-07 -0.0167849" quat="-2.723e-05 -0.65969 0.751538 -1.298e-05" mass="0.0304" diaginertia="5.3796e-06 5.37871e-06 8.17801e-07" />
+                              <joint name="right/r_pinky_mcp_abd" range="-0.698 0.698" actuatorfrcrange="-0.16725 0.16725" armature="0.0002" axis="0 1 0" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_pinky_proximal_abd" />
+                              <body name="right/r_pinky_middle" pos="0 0 -0.0336">
+                                <inertial pos="-1.2755e-07 -0.000264377 -0.0178858" quat="0.0112871 -0.706942 0.707091 0.0112786" mass="0.0188" diaginertia="2.05984e-06 1.98686e-06 5.84993e-07" />
+                                <joint name="right/r_pinky_pip" range="-1.047 2.094" actuatorfrcrange="-0.16725 0.16725" armature="0.0002" axis="1 0 0" />
+                                <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_pinky_middle" />
+                                <body name="right/r_pinky_distal" pos="0 0 -0.0275">
+                                  <inertial pos="4.4072e-05 -0.00292889 -0.00711581" quat="0.698642 -0.108881 -0.115436 -0.697653" mass="0.0049" diaginertia="4.62766e-07 3.64186e-07 1.75928e-07" />
+                                  <joint name="right/r_pinky_dip" range="-1.047 1.57" actuatorfrcrange="-0.16725 0.16725" armature="0.0002" axis="1 0 0" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom name="right/visual_nail_r_pinky_distal" size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_pinky_distal" />
+                                  <site name="right/r_pinky_tip" size="0.002" pos="-3.35366e-05 -0.000495058 -0.02459" group="3" />
+                                  <body name="right/r_pinky_tip_sensor_frame">
+                                    <inertial pos="-1.14918e-07 0.000776454 -0.014994" quat="-0.689337 0.157324 0.157262 0.689443" mass="0.0029" diaginertia="1.1728e-07 9.67777e-08 6.31006e-08" />
+                                    <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                    <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" friction="4 0.02 0.0001" density="1000" mesh="right/r_pinky_tip_sensor_frame" />
+                                  </body>
+                                </body>
+                                <body name="right/r_pinky_middle_cover">
+                                  <inertial pos="-0.000100288 0.0055919 -0.0133982" quat="0.474571 -0.524186 -0.47455 0.524226" mass="0.0013" diaginertia="6.69492e-08 6.21445e-08 3.58445e-08" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_pinky_middle_cover" />
+                                </body>
+                              </body>
+                              <body name="right/r_pinky_proximal_abd_cover">
+                                <inertial pos="9.5952e-07 0.00669186 -0.0120933" quat="0.706865 -0.0196418 -0.0194395 -0.706808" mass="0.0036" diaginertia="3.27252e-07 2.36941e-07 1.83192e-07" />
+                                <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_pinky_proximal_abd_cover" />
+                              </body>
+                            </body>
+                            <body name="right/r_pinky_proximal_cover">
+                              <inertial pos="-0.00357239 0.0104085 -0.00293758" quat="0.335545 -0.376225 -0.58797 0.632579" mass="0.0026" diaginertia="2.17189e-07 1.73253e-07 9.40782e-08" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_pinky_proximal_cover" />
+                            </body>
+                          </body>
+                          <body name="right/r_adductor_pollicis_cover">
+                            <inertial pos="0.0376481 0.000697465 -0.0307021" quat="-0.00119327 0.395869 0.917404 -0.0406945" mass="0.0043" diaginertia="4.54285e-07 3.6213e-07 1.5145e-07" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_adductor_pollicis_cover" />
+                          </body>
+                          <body name="right/r_thenar_cover">
+                            <inertial pos="0.0148239 0.0232476 -0.0189804" quat="0.747006 -0.00047749 -0.198387 -0.634527" mass="0.01365" diaginertia="4.98355e-06 4.05641e-06 1.38849e-06" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_thenar_cover" />
+                          </body>
+                          <body name="right/r_midpalm_cover">
+                            <inertial pos="-0.00387908 0.0121462 -0.0424933" quat="0.696681 0.081256 -0.267971 -0.660473" mass="0.003" diaginertia="3.01193e-07 2.18781e-07 1.21842e-07" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_midpalm_cover" />
+                          </body>
+                          <body name="right/r_hypothenar_cover">
+                            <inertial pos="-0.0273108 0.0164067 -0.0216632" quat="-0.0698895 0.559313 0.803134 -0.193028" mass="0.0181" diaginertia="5.63514e-06 4.46413e-06 2.00644e-06" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_hypothenar_cover" />
+                          </body>
+                          <body name="right/r_palm_index_cover">
+                            <inertial pos="0.028737 0.00778168 -0.0642198" quat="-0.366732 0.795689 0.321541 -0.359163" mass="0.00245" diaginertia="2.43433e-07 1.8173e-07 1.20997e-07" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom pos="-1.73472e-16 -3.81639e-17 4.02456e-16" quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_palm_index_cover" />
+                          </body>
+                          <body name="right/r_palm_middle_cover">
+                            <inertial pos="0.00402351 0.0103283 -0.0635875" quat="0.532555 -0.408475 -0.51002 0.537971" mass="0.0021" diaginertia="1.08262e-07 6.96966e-08 5.2188e-08" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom pos="-2.68882e-17 -6.59195e-17 4.30211e-16" quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_palm_middle_cover" />
+                          </body>
+                          <body name="right/r_palm_ring_cover">
+                            <inertial pos="-0.017213 0.00779561 -0.0664298" quat="-0.0385146 0.749389 0.630228 -0.199363" mass="0.0015" diaginertia="1.04123e-07 7.80125e-08 4.68376e-08" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="right/r_palm_ring_cover" />
+                          </body>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+        <body name="left_shoulder_pitch_link" pos="-4.62891e-09 0.103101 0.327857" quat="0.999048 0.0436194 0 0">
+          <inertial pos="0.00475834 0.0535966 0.000257891" quat="-0.00134145 0.75851 0.651519 -0.0135387" mass="1.01488" diaginertia="0.000727736 0.000836467 0.000885754" />
+          <joint name="left_shoulder_pitch_joint" class="arm_motor" range="-3.14 1.5708" axis="0 1 0" />
+          <geom quat="0.999048 -0.0436194 0 0" type="mesh" contype="16" conaffinity="490" condim="4" mesh="left_shoulder_pitch_link" />
+          <body name="left_shoulder_roll_link" pos="0.0351953 0.0590047 8.20936e-09" quat="0.999048 -0.0436194 0 0">
+            <inertial pos="-0.0315075 0.00464692 -0.0899518" quat="0.502946 -0.499705 -0.498911 -0.498426" mass="1.06279" diaginertia="0.000977349 0.00154036 0.00174172" />
+            <joint name="left_shoulder_roll_joint" class="arm_motor" range="-2.2515 2.2515" axis="1 0 0" />
+            <geom size="0.001" contype="0" conaffinity="0" />
+            <geom pos="2.42861e-16 -4.51028e-17 6.38378e-16" quat="1 0 0 0" type="mesh" contype="16" conaffinity="490" condim="4" group="3" mesh="left_shoulder_roll_link_0_collision" />
+            <geom quat="1 0 0 0" type="mesh" contype="16" conaffinity="490" condim="4" group="3" mesh="left_shoulder_roll_link_1_collision" />
+            <body name="left_shoulder_yaw_link" pos="-0.0314953 0.00435368 -0.132282">
+              <inertial pos="0.000856812 0.00176934 -0.0984722" quat="-0.683995 -0.00807221 0.729315 0.0135865" mass="1.12316" diaginertia="0.00109765 0.00260114 0.00285286" />
+              <joint name="left_shoulder_yaw_joint" class="arm_motor" range="-2.618 2.618" />
+              <geom type="mesh" contype="16" conaffinity="490" condim="4" mesh="left_shoulder_yaw_link" />
+              <body name="left_elbow_link" pos="0.00300001 0.0314953 -0.121005" quat="0.995793 0 0.0916292 0">
+                <inertial pos="0.0899343 -0.0322824 -0.00611538" quat="0.998938 -0.0361965 -0.00666133 0.0277141" mass="1.15399" diaginertia="0.000915286 0.00231246 0.00233969" />
+                <joint name="left_elbow_joint" class="arm_motor" range="-1.0472 1.5708" axis="0 1 0" />
+                <geom pos="-4.44089e-16 2.15106e-16 1.04083e-17" quat="0.995793 0 -0.0916292 0" type="mesh" contype="16" conaffinity="490" condim="4" mesh="left_elbow_link" />
+                <body name="left_wrist_roll_link" pos="0.136996 -0.0314953 0" quat="0.995793 0 -0.0916292 0">
+                  <inertial pos="0.0482044 1.42387e-05 0.00431696" quat="0.706705 -0.706121 -0.0311661 -0.0314584" mass="0.646373" diaginertia="0.000537933 0.000789733 0.000963486" />
+                  <joint name="left_wrist_roll_joint" class="arm_motor" range="-2.67 2.67" axis="1 0 0" />
+                  <geom pos="-3.747e-16 -2.92735e-18 -2.1684e-17" quat="1 0 0 0" type="mesh" contype="16" conaffinity="490" condim="4" mesh="left_wrist_roll_link" />
+                  <body name="left_wrist_yaw_link" pos="0.115505 4.64e-09 0.032" quat="1 0 0 0">
+                    <inertial pos="2.36591e-05 -0.00229614 -0.0320871" quat="0.491087 0.507965 -0.499731 0.501072" mass="0.387603" diaginertia="0.000147493 0.000187463 0.000194983" />
+                    <joint name="left_wrist_yaw_joint" class="wrist_motor" range="-0.7854 0.7854" />
+                    <geom quat="1 0 0 0" type="mesh" contype="16" conaffinity="490" condim="4" mesh="left_wrist_yaw_link" />
+                    <body name="left_wrist_pitch_link" pos="0 -0.0235 -0.032" quat="1 0 0 0">
+                      <inertial pos="0.0984354 0.0269682 -0.00792711" quat="-0.298081 0.948225 0.0782945 -0.07673" mass="0.862393" diaginertia="0.000327103 0.00149255 0.00153612" />
+                      <joint name="left_wrist_pitch_joint" class="wrist_motor" range="-1.309 1.309" axis="0 1 0" />
+                      <body name="left_wrist_camera_link" pos="0.0510932 -0.0388302 -0.0433404" quat="0.920361 0.381235 -0.0333525 0.0805242">
+                        <geom name="left_wrist_camera_lens" size="0.005 0.003" pos="-0.003 0 0" quat="0.707107 0 0.707107 0" type="cylinder" contype="0" conaffinity="0" rgba="0.06 0.08 0.1 1" />
+                        <camera name="left_wrist_camera" quat="-0.5 -0.5 0.5 0.5" resolution="640 480" fovy="100" />
+                      </body>
+                      <frame pos="0.0414901 0.0155205 -1.2824e-05" quat="0.707107 0 -0.707107 0" />
+                      <frame pos="0.0414901 0.0155205 -1.2824e-05" quat="0.707107 0 -0.707107 0" />
+                      <body name="left/l_mount" pos="0.0414901 0.0155205 -1.2824e-05" quat="0.707107 0 -0.707107 0">
+                        <inertial pos="-0.00285228 0.00108479 -0.0169638" quat="0.0606868 0.833558 -0.181407 -0.518257" mass="0.069" diaginertia="2.60473e-05 2.50881e-05 1.69285e-05" />
+                        <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                        <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_mount" />
+                        <body name="left/l_wrist" pos="0.00300066 0 -0.0285015" quat="1 0 0 -8.16918e-06">
+                          <inertial pos="-0.00231819 0.00322549 -0.0364146" quat="-0.684841 -0.154274 0.0893339 0.706549" mass="0.2323" diaginertia="0.00014996 9.35662e-05 7.76783e-05" />
+                          <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                          <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_wrist" />
+                          <site name="left/l_wrist_imu_frame" size="0.002" pos="-0.0128367 0.00768247 -0.0309845" quat="0.403346 0.563726 -0.442107 0.569268" group="4" />
+                          <site name="left_tcp" size="0.001" rgba="0 0 0 0" />
+                          <body name="left/l_thumb_proximal" pos="0.0177342 -0.00843768 -0.015889" quat="0.617674 0.0652634 -0.73022 -0.2846">
+                            <inertial pos="-0.000478235 0.000999068 -0.00724395" quat="0.0810548 0.963902 -0.136334 0.213861" mass="0.011" diaginertia="8.28216e-07 7.7349e-07 6.26397e-07" />
+                            <joint name="left/l_thumb_cmc_flex" range="-1.187 1.291" actuatorfrcrange="-0.6204 0.6204" armature="0.0005" axis="-1 0 0" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_thumb_proximal" />
+                            <body name="left/l_thumb_proximal_abd" pos="0.000247878 0.000536583 -0.0147535" quat="0.934711 -0.0919298 0.342518 0.023367">
+                              <inertial pos="-0.000160945 0.000312786 -0.01309" quat="0.863259 0.0053859 0.0176988 0.504422" mass="0.0336" diaginertia="4.1533e-06 4.02389e-06 1.2778e-06" />
+                              <joint name="left/l_thumb_cmc_abd" range="-1.484 0.698" actuatorfrcrange="-0.53175 0.53175" armature="0.0005" axis="0 1 0" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_thumb_proximal_abd" />
+                              <body name="left/l_thumb_middle" pos="-4.20091e-05 2.67627e-05 -0.0324956" quat="0.959136 0.012206 0.0418768 -0.279563">
+                                <inertial pos="3.99334e-05 4.24938e-09 -0.0174991" quat="0.999796 2.13e-06 0.0201841 6.527e-05" mass="0.0381" diaginertia="6.39541e-06 6.36e-06 1.2815e-06" />
+                                <joint name="left/l_thumb_mcp" range="-1.047 1.57" actuatorfrcrange="-0.3324 0.3324" armature="0.0002" axis="-1 0 0" />
+                                <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_thumb_middle" />
+                                <body name="left/l_thumb_distal" pos="5e-05 0 -0.035">
+                                  <inertial pos="0.000924917 0.00340721 -0.00899802" quat="-0.147718 0.707632 0.689516 0.0447552" mass="0.0057" diaginertia="6.48868e-07 5.49639e-07 1.84353e-07" />
+                                  <joint name="left/l_thumb_ip" range="-1.047 1.57" actuatorfrcrange="-0.19935 0.19935" armature="0.0002" axis="-1 0 0" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom name="left/visual_nail_l_thumb_distal" size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_thumb_distal" />
+                                  <site name="left/l_thumb_tip" size="0.002" pos="0.000441886 0.00147203 -0.0298672" group="3" />
+                                  <body name="left/l_thumb_tip_sensor_frame">
+                                    <inertial pos="4.48194e-06 -0.00146056 -0.0167776" quat="0.698604 0.112318 0.114026 -0.697378" mass="0.006" diaginertia="3.78781e-07 3.03766e-07 2.2458e-07" />
+                                    <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                    <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" friction="4 0.02 0.0001" density="1000" mesh="left/l_thumb_tip_sensor_frame" />
+                                  </body>
+                                </body>
+                                <body name="left/l_thumb_middle_cover">
+                                  <inertial pos="4.93553e-05 -0.00807061 -0.0123895" quat="0.033944 -0.706173 0.706408 0.0339869" mass="0.004" diaginertia="5.34263e-07 4.37492e-07 1.66452e-07" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_thumb_middle_cover" />
+                                </body>
+                              </body>
+                            </body>
+                            <body name="left/l_thumb_palm_cover">
+                              <inertial pos="0.00367378 -0.0146022 -0.00660999" quat="0.43485 0.637667 -0.494375 -0.399848" mass="0.01365" diaginertia="5.30895e-06 3.82133e-06 1.9439e-06" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_thumb_palm_cover" />
+                            </body>
+                          </body>
+                          <body name="left/l_index_finger_proximal" pos="0.0249177 0.00302555 -0.0692018" quat="0.995012 0.0171758 -0.0855119 -0.0484133">
+                            <inertial pos="0.000867682 0.00162696 -0.00715622" quat="0.97773 0.0861216 0.159194 0.106229" mass="0.0116" diaginertia="9.41146e-07 8.91019e-07 7.2808e-07" />
+                            <joint name="left/l_index_finger_mcp_flex" range="-1.047 1.57" actuatorfrcrange="-0.6204 0.6204" armature="0.0005" axis="-1 0 0" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_index_finger_proximal" />
+                            <body name="left/l_index_finger_proximal_abd" pos="0 0.0012 -0.0145">
+                              <inertial pos="8.23908e-08 -1.25842e-07 -0.0187998" quat="2.73e-06 -0.260009 0.965606 1.729e-05" mass="0.0339" diaginertia="7.01477e-06 7.01412e-06 9.14585e-07" />
+                              <joint name="left/l_index_finger_mcp_abd" range="-0.698 0.698" actuatorfrcrange="-0.25095 0.25095" armature="0.0002" axis="0 1 0" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_index_finger_proximal_abd" />
+                              <body name="left/l_index_finger_middle" pos="0 0 -0.0376">
+                                <inertial pos="1.4272e-07 0.000247724 -0.0190365" quat="-0.0107866 -0.706713 0.707335 -0.0108028" mass="0.0212" diaginertia="2.47796e-06 2.40526e-06 6.52493e-07" />
+                                <joint name="left/l_index_finger_pip" range="-1.047 2.094" actuatorfrcrange="-0.25095 0.25095" armature="0.0002" axis="-1 0 0" />
+                                <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_index_finger_middle" />
+                                <body name="left/l_index_finger_distal" pos="0 0 -0.0295">
+                                  <inertial pos="4.36335e-05 0.00274527 -0.00718945" quat="-0.0999079 0.699974 0.699091 0.106426" mass="0.0049" diaginertia="4.6276e-07 3.64189e-07 1.7592e-07" />
+                                  <joint name="left/l_index_finger_dip" range="-1.047 1.57" actuatorfrcrange="-0.25095 0.25095" armature="0.0002" axis="-1 0 0" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom name="left/visual_nail_l_index_finger_distal" size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_index_finger_distal" />
+                                  <site name="left/l_index_finger_tip" size="0.002" pos="-3.35366e-05 -0.000137601 -0.0245946" group="3" />
+                                  <body name="left/l_index_finger_tip_sensor_frame">
+                                    <inertial pos="1.03985e-06 -0.00116187 -0.0149688" quat="0.14843 -0.691297 0.691412 0.148414" mass="0.0029" diaginertia="1.17274e-07 9.67783e-08 6.3096e-08" />
+                                    <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                    <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" friction="4 0.02 0.0001" density="1000" mesh="left/l_index_finger_tip_sensor_frame" />
+                                  </body>
+                                </body>
+                                <body name="left/l_index_finger_middle_cover">
+                                  <inertial pos="0.000157247 -0.00568382 -0.0142974" quat="-0.517729 0.474089 0.523591 -0.482751" mass="0.0018" diaginertia="1.034e-07 8.87051e-08 5.93035e-08" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_index_finger_middle_cover" />
+                                </body>
+                              </body>
+                              <body name="left/l_index_finger_proximal_abd_cover">
+                                <inertial pos="0.000104033 -0.00680689 -0.0140113" quat="-0.0146634 0.710134 -0.703812 -0.0119662" mass="0.0047" diaginertia="5.1905e-07 3.9683e-07 2.51007e-07" />
+                                <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_index_finger_proximal_abd_cover" />
+                              </body>
+                            </body>
+                            <body name="left/l_index_palm_cover">
+                              <inertial pos="0.00371468 -0.00912825 -0.00169804" quat="-0.398091 0.284653 0.645829 -0.586005" mass="0.00245" diaginertia="2.10845e-07 1.49075e-07 1.09033e-07" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_index_palm_cover" />
+                            </body>
+                          </body>
+                          <body name="left/l_middle_finger_proximal" pos="0.00334795 0.00800304 -0.0738435" quat="0.999799 0.0169472 -0.0106886 0.000547002">
+                            <inertial pos="0.000867682 0.00162696 -0.00715622" quat="0.97773 0.0861216 0.159194 0.106229" mass="0.0116" diaginertia="9.41146e-07 8.91019e-07 7.2808e-07" />
+                            <joint name="left/l_middle_finger_mcp_flex" range="-1.047 1.57" actuatorfrcrange="-0.6204 0.6204" armature="0.0005" axis="-1 0 0" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_middle_finger_proximal" />
+                            <body name="left/l_middle_finger_proximal_abd" pos="0 0.0012 -0.0145">
+                              <inertial pos="8.23908e-08 -1.25842e-07 -0.0187998" quat="2.73e-06 -0.260009 0.965606 1.729e-05" mass="0.0339" diaginertia="7.01477e-06 7.01412e-06 9.14585e-07" />
+                              <joint name="left/l_middle_finger_mcp_abd" range="-0.698 0.698" actuatorfrcrange="-0.25095 0.25095" armature="0.0002" axis="0 1 0" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_middle_finger_proximal_abd" />
+                              <body name="left/l_middle_finger_middle" pos="0 0 -0.0376">
+                                <inertial pos="1.4272e-07 0.000247724 -0.0190365" quat="-0.0107866 -0.706713 0.707335 -0.0108028" mass="0.0212" diaginertia="2.47796e-06 2.40526e-06 6.52493e-07" />
+                                <joint name="left/l_middle_finger_pip" range="-1.047 2.094" actuatorfrcrange="-0.25095 0.25095" armature="0.0002" axis="-1 0 0" />
+                                <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_middle_finger_middle" />
+                                <body name="left/l_middle_finger_distal" pos="0 0 -0.0295">
+                                  <inertial pos="4.36335e-05 0.00274527 -0.00718945" quat="-0.0999079 0.699974 0.699091 0.106426" mass="0.0049" diaginertia="4.6276e-07 3.64189e-07 1.7592e-07" />
+                                  <joint name="left/l_middle_finger_dip" range="-1.047 1.57" actuatorfrcrange="-0.25095 0.25095" armature="0.0002" axis="-1 0 0" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom name="left/visual_nail_l_middle_finger_distal" size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_middle_finger_distal" />
+                                  <site name="left/l_middle_finger_tip" size="0.002" pos="-3.35366e-05 -0.000137601 -0.0245946" group="3" />
+                                  <body name="left/l_middle_finger_tip_sensor_frame">
+                                    <inertial pos="1.03985e-06 -0.00116187 -0.0149688" quat="0.14843 -0.691297 0.691412 0.148414" mass="0.0029" diaginertia="1.17274e-07 9.67783e-08 6.3096e-08" />
+                                    <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                    <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" friction="4 0.02 0.0001" density="1000" mesh="left/l_middle_finger_tip_sensor_frame" />
+                                  </body>
+                                </body>
+                                <body name="left/l_middle_finger_middle_cover">
+                                  <inertial pos="0.000157247 -0.00568382 -0.0142974" quat="-0.517729 0.474089 0.523591 -0.482751" mass="0.0018" diaginertia="1.034e-07 8.87051e-08 5.93035e-08" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_middle_finger_middle_cover" />
+                                </body>
+                              </body>
+                              <body name="left/l_middle_finger_proximal_abd_cover">
+                                <inertial pos="0.000104033 -0.00680689 -0.0140113" quat="-0.0146634 0.710134 -0.703812 -0.0119662" mass="0.0047" diaginertia="5.1905e-07 3.9683e-07 2.51007e-07" />
+                                <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_middle_finger_proximal_abd_cover" />
+                              </body>
+                            </body>
+                            <body name="left/l_middle_palm_cover">
+                              <inertial pos="0.000226759 -0.0132241 -0.00173646" quat="-0.191502 0.708816 0.672478 -0.0931707" mass="0.0021" diaginertia="1.34129e-07 8.32193e-08 7.86561e-08" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_middle_palm_cover" />
+                            </body>
+                          </body>
+                          <body name="left/l_ring_finger_proximal" pos="-0.0176131 0.00529263 -0.0660038" quat="0.997917 0.00534081 0.0548242 0.0335767">
+                            <inertial pos="0.000867682 0.00162696 -0.00715622" quat="0.97773 0.0861216 0.159194 0.106229" mass="0.0116" diaginertia="9.41146e-07 8.91019e-07 7.2808e-07" />
+                            <joint name="left/l_ring_finger_mcp_flex" range="-1.047 1.57" actuatorfrcrange="-0.6204 0.6204" armature="0.0005" axis="-1 0 0" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_ring_finger_proximal" />
+                            <body name="left/l_ring_finger_proximal_abd" pos="0 0.0012 -0.0145">
+                              <inertial pos="8.23908e-08 -1.25842e-07 -0.0187998" quat="2.73e-06 -0.260009 0.965606 1.729e-05" mass="0.0339" diaginertia="7.01477e-06 7.01412e-06 9.14585e-07" />
+                              <joint name="left/l_ring_finger_mcp_abd" range="-0.698 0.698" actuatorfrcrange="-0.25095 0.25095" armature="0.0002" axis="0 1 0" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_ring_finger_proximal_abd" />
+                              <body name="left/l_ring_finger_middle" pos="0 0 -0.0376">
+                                <inertial pos="1.4272e-07 0.000247724 -0.0190365" quat="-0.0107866 -0.706713 0.707335 -0.0108028" mass="0.0212" diaginertia="2.47796e-06 2.40526e-06 6.52493e-07" />
+                                <joint name="left/l_ring_finger_pip" range="-1.047 2.094" actuatorfrcrange="-0.25095 0.25095" armature="0.0002" axis="-1 0 0" />
+                                <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_ring_finger_middle" />
+                                <body name="left/l_ring_finger_distal" pos="0 0 -0.0295">
+                                  <inertial pos="4.36335e-05 0.00274527 -0.00718945" quat="-0.0999079 0.699974 0.699091 0.106426" mass="0.0049" diaginertia="4.6276e-07 3.64189e-07 1.7592e-07" />
+                                  <joint name="left/l_ring_finger_dip" range="-1.047 1.57" actuatorfrcrange="-0.25095 0.25095" armature="0.0002" axis="-1 0 0" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom name="left/visual_nail_l_ring_finger_distal" size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_ring_finger_distal" />
+                                  <site name="left/l_ring_finger_tip" size="0.002" pos="-3.35366e-05 -0.000137601 -0.0245946" group="3" />
+                                  <body name="left/l_ring_finger_tip_sensor_frame">
+                                    <inertial pos="1.03986e-06 -0.00116187 -0.0149688" quat="0.14843 -0.691297 0.691412 0.148414" mass="0.0029" diaginertia="1.17274e-07 9.67783e-08 6.3096e-08" />
+                                    <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                    <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" friction="4 0.02 0.0001" density="1000" mesh="left/l_ring_finger_tip_sensor_frame" />
+                                  </body>
+                                </body>
+                                <body name="left/l_ring_finger_middle_cover">
+                                  <inertial pos="0.000157247 -0.00568382 -0.0142974" quat="-0.517729 0.474089 0.523591 -0.482751" mass="0.0018" diaginertia="1.034e-07 8.87051e-08 5.93035e-08" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_ring_finger_middle_cover" />
+                                </body>
+                              </body>
+                              <body name="left/l_ring_finger_proximal_abd_cover">
+                                <inertial pos="0.000104033 -0.00680689 -0.0140113" quat="-0.0146634 0.710134 -0.703812 -0.0119662" mass="0.0047" diaginertia="5.1905e-07 3.9683e-07 2.51007e-07" />
+                                <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_ring_finger_proximal_abd_cover" />
+                              </body>
+                            </body>
+                            <body name="left/l_ring_palm_cover">
+                              <inertial pos="-0.000724526 -0.0126208 -0.00206943" quat="0.735779 -0.0242982 0.0813766 -0.671875" mass="0.0015" diaginertia="9.41812e-08 6.5823e-08 4.85573e-08" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_ring_palm_cover" />
+                            </body>
+                          </body>
+                          <body name="left/l_pinky_proximal" pos="-0.0355382 0.000433168 -0.0564763" quat="0.991884 0.00528714 0.108745 0.0656783">
+                            <inertial pos="0.000882017 0.0016363 -0.00715363" quat="0.977396 0.0868712 0.158158 0.110164" mass="0.0116" diaginertia="9.42399e-07 8.91189e-07 7.27819e-07" />
+                            <joint name="left/l_pinky_mcp_flex" range="-1.047 1.57" actuatorfrcrange="-0.66915 0.66915" armature="0.0005" axis="-1 0 0" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_pinky_proximal" />
+                            <body name="left/l_pinky_proximal_abd" pos="0 0.0012 -0.0145">
+                              <inertial pos="1.15975e-06 4.56539e-07 -0.0167852" quat="5.18e-06 -0.63159 0.775302 2.745e-05" mass="0.0304" diaginertia="5.37984e-06 5.37905e-06 8.17725e-07" />
+                              <joint name="left/l_pinky_mcp_abd" range="-0.698 0.698" actuatorfrcrange="-0.16725 0.16725" armature="0.0002" axis="0 1 0" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_pinky_proximal_abd" />
+                              <body name="left/l_pinky_middle" pos="0 0 -0.0336">
+                                <inertial pos="-2.8724e-08 0.000264301 -0.0178856" quat="-0.0112711 -0.706777 0.707256 -0.0112957" mass="0.0188" diaginertia="2.05981e-06 1.98682e-06 5.85023e-07" />
+                                <joint name="left/l_pinky_pip" range="-1.047 2.094" actuatorfrcrange="-0.16725 0.16725" armature="0.0002" axis="-1 0 0" />
+                                <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_pinky_middle" />
+                                <body name="left/l_pinky_distal" pos="0 0 -0.0275">
+                                  <inertial pos="4.36335e-05 0.00292929 -0.00711646" quat="-0.108903 0.698631 0.697664 0.115409" mass="0.0049" diaginertia="4.6276e-07 3.64189e-07 1.7592e-07" />
+                                  <joint name="left/l_pinky_dip" range="-1.047 1.57" actuatorfrcrange="-0.16725 0.16725" armature="0.0002" axis="-1 0 0" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom name="left/visual_nail_l_pinky_distal" size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_pinky_distal" />
+                                  <site name="left/l_pinky_tip" size="0.002" pos="-3.35366e-05 0.000495058 -0.02459" group="3" />
+                                  <body name="left/l_pinky_tip_sensor_frame">
+                                    <inertial pos="1.03985e-06 -0.000776458 -0.0149938" quat="0.157309 -0.689331 0.689446 0.157294" mass="0.0029" diaginertia="1.17274e-07 9.67783e-08 6.3096e-08" />
+                                    <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                    <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" friction="4 0.02 0.0001" density="1000" mesh="left/l_pinky_tip_sensor_frame" />
+                                  </body>
+                                </body>
+                                <body name="left/l_pinky_middle_cover">
+                                  <inertial pos="-0.000101159 -0.00559214 -0.0133981" quat="-0.524076 0.474655 0.524111 -0.474715" mass="0.0013" diaginertia="6.69475e-08 6.21382e-08 3.58419e-08" />
+                                  <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                  <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_pinky_middle_cover" />
+                                </body>
+                              </body>
+                              <body name="left/l_pinky_proximal_abd_cover">
+                                <inertial pos="-1.06899e-06 -0.00669258 -0.0120938" quat="0.0195284 -0.706794 0.706879 0.0195602" mass="0.0036" diaginertia="3.27205e-07 2.36923e-07 1.83143e-07" />
+                                <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                                <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_pinky_proximal_abd_cover" />
+                              </body>
+                            </body>
+                            <body name="left/l_pinky_proximal_cover">
+                              <inertial pos="-0.00357147 -0.0104083 -0.00293772" quat="0.632541 -0.587949 -0.376268 0.335604" mass="0.0026" diaginertia="2.1719e-07 1.73245e-07 9.40768e-08" />
+                              <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                              <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_pinky_proximal_cover" />
+                            </body>
+                          </body>
+                          <body name="left/l_adductor_pollicis_cover">
+                            <inertial pos="0.0376481 -0.000697613 -0.0306996" quat="-0.00122595 -0.395871 0.917401 0.040735" mass="0.0043" diaginertia="4.54372e-07 3.62201e-07 1.51467e-07" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_adductor_pollicis_cover" />
+                          </body>
+                          <body name="left/l_thenar_cover">
+                            <inertial pos="0.0148238 -0.0232481 -0.0189733" quat="-0.634537 -0.198392 -0.00045907 0.746996" mass="0.01365" diaginertia="4.98354e-06 4.05654e-06 1.38855e-06" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_thenar_cover" />
+                          </body>
+                          <body name="left/l_midpalm_cover">
+                            <inertial pos="-0.00388029 -0.0121458 -0.0424906" quat="0.0813163 0.696696 0.660426 0.268029" mass="0.003" diaginertia="3.01178e-07 2.18763e-07 1.21829e-07" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_midpalm_cover" />
+                          </body>
+                          <body name="left/l_hypothenar_cover">
+                            <inertial pos="-0.0273107 -0.0164068 -0.0216597" quat="-0.193026 0.803136 0.559311 -0.0698979" mass="0.0181" diaginertia="5.63491e-06 4.46424e-06 2.00611e-06" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_hypothenar_cover" />
+                          </body>
+                          <body name="left/l_palm_index_cover">
+                            <inertial pos="0.0287364 -0.00778221 -0.0642172" quat="0.366744 0.795695 -0.321491 -0.359183" mass="0.00245" diaginertia="2.43453e-07 1.81745e-07 1.21009e-07" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom pos="-1.63064e-16 3.55618e-17 3.747e-16" quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_palm_index_cover" />
+                          </body>
+                          <body name="left/l_palm_middle_cover">
+                            <inertial pos="0.00402355 -0.0103283 -0.063587" quat="-0.532644 -0.408365 0.509969 0.538016" mass="0.0021" diaginertia="1.08291e-07 6.96996e-08 5.22089e-08" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom pos="-2.25514e-17 5.37764e-17 3.46945e-16" quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_palm_middle_cover" />
+                          </body>
+                          <body name="left/l_palm_ring_cover">
+                            <inertial pos="-0.0172129 -0.00779572 -0.0664263" quat="0.749379 -0.0385081 0.199377 -0.630236" mass="0.0015" diaginertia="1.04138e-07 7.80217e-08 4.68395e-08" />
+                            <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+                            <geom quat="1 0 0 0" type="mesh" contype="64" conaffinity="511" condim="4" group="3" density="1000" mesh="left/l_palm_ring_cover" />
+                          </body>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+        <body name="head_yaw_link" pos="1.08638e-12 -1.71778e-09 0.379568">
+          <inertial pos="0.00544186 0.00291473 0.0367862" quat="-0.0550759 -0.614334 0.120012 0.777919" mass="0.201377" diaginertia="0.000205252 0.000324718 0.000391314" />
+          <geom type="mesh" contype="32" conaffinity="474" condim="4" mesh="head_yaw_link" />
+          <body name="head_pitch_link" pos="0.03 0.0235 0.0785">
+            <inertial pos="-0.00220383 -0.0225881 0.034454" quat="0.703716 0.271692 0.607505 -0.248808" mass="0.664887" diaginertia="0.00133133 0.00240858 0.00244485" />
+            <geom pos="4.68375e-17 9.71445e-17 -2.91434e-16" quat="1 0 0 0" type="mesh" contype="32" conaffinity="474" condim="4" mesh="head_pitch_link" />
+            <geom pos="-1.52656e-16 7.97973e-17 -2.77556e-16" quat="1 0 0 0" type="mesh" contype="32" conaffinity="474" condim="4" rgba="0 0 0 1" mesh="head_brows_eyes" />
+            <body name="head_camera_link" pos="0.0483626 0.0247 0.119842">
+              <camera name="head_camera" quat="-0.5 -0.5 0.5 0.5" resolution="640 480" fovy="107.923" />
+            </body>
+            <body name="head_left_camera_link" pos="0.0446962 0.0005 0.0895" quat="0.965926 0 0.258819 0">
+              <camera name="head_left_camera" quat="-0.5 -0.5 0.5 0.5" resolution="640 480" fovy="125" />
+            </body>
+            <body name="head_right_camera_link" pos="0.0446962 -0.0465 0.0895" quat="0.965926 0 0.258819 0">
+              <camera name="head_right_camera" quat="-0.5 -0.5 0.5 0.5" resolution="640 480" fovy="125" />
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </body>
+</body>

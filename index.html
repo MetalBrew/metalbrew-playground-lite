@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#141414" />
+    <title>MetalBrew Playground Lite</title>
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/brand/favicon.svg" />
+    <script>
+      (() => {
+        let mode = 'auto';
+        try { const saved = localStorage.getItem('metalbrew-theme'); if (['auto', 'dark', 'light'].includes(saved)) mode = saved; } catch {}
+        document.documentElement.dataset.themeMode = mode;
+        document.documentElement.dataset.theme = mode === 'auto' ? matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' : mode;
+      })();
+    </script>
+  </head>
+  <body>
+    <script type="module">
+      import { msg } from './src/locales/index.js';
+      if (/\/phone\/?$/.test(location.pathname)) {
+        document.title = msg.site.phoneTitle;
+        document.body.insertAdjacentHTML('afterbegin', '<main id="phone-app"></main>');
+        if (new URLSearchParams(location.search).get('mode') === 'camera') import('./src/gesture/mobile.js');
+        else import('./src/phone/mobile.js');
+      } else if (new URLSearchParams(location.search).has('admin')) {
+        import('./src/admin/index.js');
+      } else {
+        document.body.insertAdjacentHTML('afterbegin', `<div id="scene-view"><canvas id="scene" aria-label="${msg.site.canvas}"></canvas><div id="scene-sprites"></div><canvas id="scene-fade" aria-hidden="true"></canvas><img id="scene-preview" alt="" aria-hidden="true"></div>`);
+        import('./src/site.js');
+      }
+    </script>
+  </body>
+</html>
