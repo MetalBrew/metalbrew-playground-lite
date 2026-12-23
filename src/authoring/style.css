@@ -1,0 +1,98 @@
+.right-panels>.panel.studio-library{position:relative;padding:0}
+.studio-library>header{position:absolute;inset:0 0 auto;z-index:1;padding:14px var(--panel-padding-x) 9px;pointer-events:none}
+.studio-library>header button{pointer-events:auto}
+.studio-library-heading{display:flex;align-items:center;justify-content:space-between;margin-inline:5px}
+.right-panels .studio-library-heading h2{font-size:var(--text-section);font-weight:var(--weight-heading);line-height:1.5;margin:0}
+.studio-heading-actions,.studio-settings-actions{display:flex;align-items:center;gap:8px}
+.studio-icon{display:inline-flex;justify-content:center;align-items:center;padding:7px;background:transparent;flex-shrink:0}
+.studio-icon>span:not(.icon){display:none}
+.library-viewport>.catalog-items{--edge-gap:8px;display:flex;flex-direction:column;gap:var(--edge-gap);min-height:0;padding-inline:var(--panel-padding-x);--edge-space:var(--panel-padding-x);overflow:auto;scrollbar-width:none}
+.library-viewport>.catalog-items>*{flex:none}
+.studio-actions{--motion-row-height:33px}
+.studio-actions>*{min-height:var(--motion-row-height)}
+.studio-badge{display:inline-block;flex-shrink:0;font-size:var(--text-caption);line-height:1.4;padding:1px 7px;border-radius:8px;color:var(--on-accent);background:var(--accent);vertical-align:middle;font-weight:var(--weight-control);letter-spacing:0}
+.studio-danger{color:var(--danger)}
+.studio-api-indicator[data-state=success]{color:var(--success)}
+.studio-messages{--edge-gap:12px;--studio-message-start:22px;display:flex;flex-direction:column;gap:var(--edge-gap);padding-inline:13px;min-height:0;overflow:auto;overscroll-behavior-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.studio-messages>*{flex-shrink:0}
+.studio-suggestions{display:grid;gap:7px}
+.studio-suggestions>button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:8px 11px;min-height:40px;font-size:var(--text-body);line-height:1.5;border-radius:var(--radius-control);background:var(--card)}
+.studio-messages>:first-child{margin-block-start:var(--studio-message-start)}
+.studio-composer{grid-area:2 / 1 / 4 / 2;align-self:end;position:sticky;bottom:0;padding:6px}
+.studio-compose-surface{display:grid;gap:7px;padding:6px;border-radius:24px;background:var(--surface-inset)}
+.studio-compose-row{display:flex;align-items:flex-end;gap:5px}
+.studio-send{display:grid;place-items:center;border-radius:50%;width:38px;height:38px;padding:0;flex-shrink:0}
+.studio-stop>span:not(.icon){display:none}
+.studio-settings{display:grid;gap:13px;padding-top:8px}
+.studio-settings label{display:grid;gap:6px;font-size:var(--text-compact);font-weight:var(--weight-control)}
+.studio-settings input,.studio-settings select{min-width:0;width:100%;border:0;border-radius:11px;padding:8px 10px;color:var(--ink);background:var(--surface-inset);font-size:var(--text-caption);font-weight:var(--weight-body);box-sizing:border-box}
+.studio-settings select{padding:7px;outline-offset:2px}
+.studio-settings select option{padding:4px 7px;border-radius:6px;overflow:hidden;text-overflow:ellipsis}
+.studio-settings-actions{justify-content:flex-end;gap:9px}
+.studio-settings-actions>button{font-size:var(--text-compact);display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 12px}
+.studio-settings-actions>[data-studio="test-api"]>.icon{display:none}
+.studio-api-indicator[data-state=error]{color:var(--danger)}
+.studio-api-indicator:has([data-api-icon]:empty){gap:0}
+.studio-settings-actions button[aria-disabled=true]{opacity:.5;cursor:default}
+.studio-api-indicator{color:var(--muted);display:inline-flex;align-items:center;gap:5px;font-size:var(--text-caption);line-height:1.4;margin-right:auto}
+.right-panels .studio-api-status{font-size:var(--text-caption);color:var(--link);line-height:1.6;overflow-wrap:anywhere;margin:0}
+.studio-api-status:empty{display:none}
+.studio-api-indicator[data-state=loading] .icon{animation:studio-loading .9s linear infinite}
+@keyframes studio-loading{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.studio-api-indicator[data-state=loading] .icon{animation:none}}
+.studio-new .icon svg{width:20px;height:20px}
+.right-panels>.studio-intro{padding-bottom:var(--panel-padding-x)}
+.studio-settings-actions{flex-wrap:wrap}
+@media(any-pointer:coarse){
+  .studio-send{width:44px;height:44px}
+  .studio-settings-actions>button{min-height:44px}
+}
+.studio-message{font-size:var(--text-caption);line-height:1.75;min-width:0}
+.studio-message.user{align-self:flex-end;max-width:92%;background:var(--selected);color:var(--selected-ink);border-radius:11px;padding:7px 12px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 8px}
+.studio-message.assistant{padding:2px}
+.studio-message .notebook-markdown{font-size:var(--text-body)}
+.studio-message .notebook-markdown pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--code-bg);border-radius:9px;padding:12px;font-size:var(--text-caption)}
+.studio-compose-row [data-studio=attach]{width:38px;height:38px;border-radius:50%;background:var(--card)}
+.studio-attachments{display:flex;overflow:auto;gap:6px}
+.studio-attachments:empty{display:none}
+.studio-attachments button{flex:none;display:flex;align-items:center;gap:4px;padding:6px 9px;font-size:var(--text-caption)}
+.studio-attachments button>span:first-child{max-width:144px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.studio-message.user small{display:block;padding-inline:6px;font-size:var(--text-caption);opacity:.8}
+.cr-chat.is-dropping{outline:2px dashed var(--accent);outline-offset:-4px}
+.cr-chat .studio-compose-surface{grid-template-columns:minmax(0,1fr)}
+
+.is-studio.is-notebook .right-panels{--right-sidebar-min:360px;min-width:0}
+.cr-sidebar > .studio-library { display:flex; flex-flow:column; min-height:0 }
+.right-panels.cr-sidebar .library-viewport{flex:1}
+.studio-library-buttons{
+  position:absolute;inset:auto 0 0;z-index:1;display:flex;justify-content:flex-end;gap:9px;
+  padding:0 16px 15px;pointer-events:none;border-radius:0 0 var(--panel-radius) var(--panel-radius)
+}
+.studio-library-buttons>button{position:relative;z-index:1;pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;padding-inline:18px;white-space:nowrap;font-weight:var(--weight-control);border-radius:24px;transition:background .2s,transform .24s var(--ease),box-shadow .24s;box-shadow:0 5px 15px #0003,0 2px 5px #0002,inset 0 0 0 1px #ffffff35}
+.studio-library-buttons>.studio-import-button{background:var(--surface-solid);--button-hover-background:color-mix(in srgb,var(--surface-solid),white 18%)}
+.studio-library-buttons>.primary{--button-hover-background:color-mix(in srgb,var(--action-bg),#00ce9c 12%)}
+.studio-library-buttons .icon svg{width:19px;height:19px}
+@media(hover:hover){
+  .studio-library-buttons>button:hover:not(:disabled){box-shadow:0 7px 20px #0004,0 2px 6px #0002,inset 0 0 0 1px #ffffff50}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .studio-library-buttons>button:hover:not(:disabled,:active){transform:scale(1.055)}
+}
+.library-viewport:has(+.studio-library-buttons:not([hidden])){--edge-bottom:84px}
+.library-viewport:has(+.studio-library-buttons:not([hidden])) .catalog-items{--edge-space:calc(var(--edge-bottom) + 2px)}
+@container (width < 480px){
+  .studio-library-buttons{display:grid;grid-template-columns:repeat(2,max-content)}
+}
+@container (width < 310px){
+  .studio-library-buttons{gap:9px 6px;padding-inline:10px}
+  .studio-library-buttons>button{padding-inline:10px;gap:5px;font-size:var(--text-compact)}
+}
+
+.mobile-workspace .studio-library-buttons:not([hidden]) {
+  position:static; flex:none; display:flex; gap:8px; padding:8px 14px; flex-wrap:wrap;
+}
+.mobile-workspace .studio-library-buttons > button { flex:1; min-height:44px; padding-inline:10px; box-shadow:none }
+.mobile-workspace .studio-library-buttons > .studio-import-button { background:var(--card) }
+.mobile-workspace .studio-library .library-viewport:has(+.studio-library-buttons) { --edge-bottom:0px }
+.mobile-workspace .studio-library .library-viewport .catalog-items { --edge-space:8px }
+.mobile-workspace .studio-library > header { padding-block:4px 8px }

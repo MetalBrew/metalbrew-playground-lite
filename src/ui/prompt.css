@@ -1,0 +1,15 @@
+.cr-dialog {
+  margin:auto; width:min(420px,92vw); max-height:90dvh; padding:24px; border:0; border-radius:22px;
+  background:var(--surface-solid); color:var(--ink); box-shadow:0 20px 80px #0004; font:inherit
+}
+.cr-dialog strong { display:block; font-size:var(--text-card-title); line-height:1.45 }
+.cr-dialog p { margin:10px 0 0; color:var(--text); font-size:var(--text-body); line-height:1.75; overflow-wrap:anywhere }
+.cr-dialog input { width:100%; background:var(--card); color:var(--ink); border:1px solid var(--border); padding:11px 14px; border-radius:10px; margin-top:16px; font:inherit }
+.cr-approval-code { margin:12px 0 0; max-height:40dvh; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px }
+.cr-dialog footer { display:flex; flex-wrap:wrap; justify-content:end; gap:9px; margin-top:24px }
+.cr-dialog footer button { border-radius:22px; padding:10px 18px; font-size:var(--text-body); line-height:20px; font-weight:600 }
+.cr-dialog footer button[type=button] { color:var(--ink); background:var(--surface-soft) }
+.cr-dialog footer button[type=button]:hover { background:var(--card-hover) }
+.cr-warning form>.icon { width:44px; height:44px; margin-bottom:14px; background:var(--ws-wash); color:var(--ws-orange); border-radius:15px }
+.cr-warning footer .ws-primary { color:var(--ws-ink); background:var(--ws-fill) }
+.cr-warning footer .ws-primary:hover { background:color-mix(in srgb,var(--ws-fill) 92%,var(--ink)) }

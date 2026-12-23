@@ -1,0 +1,25 @@
+{
+  "comm": {
+    "version": "0.2.3",
+    "file_name": "comm-0.2.3-py3-none-any.whl",
+    "imports": ["comm"],
+    "depends": [],
+    "sha256": "c615d91d75f7f04f095b30d1c1711babd43bdc6419c1be9886a85f2f4e489417",
+    "url": "https://files.pythonhosted.org/packages/60/97/891a0971e1e4a8c5d2b20bbe0e524dc04548d2307fee33cdeba148fd4fc7/comm-0.2.3-py3-none-any.whl"
+  },
+  "pyodide-kernel": {
+    "version": "0.9.0",
+    "file_name": "pyodide_kernel-0.9.0-py3-none-any.whl",
+    "imports": ["pyodide_kernel"],
+    "depends": ["ipython", "comm"],
+    "package": "@jupyterlite/pyodide-kernel"
+  },
+  "ipywidgets": {
+    "version": "8.1.9",
+    "file_name": "ipywidgets-8.1.9-py3-none-any.whl",
+    "imports": ["ipywidgets"],
+    "depends": ["ipython", "comm"],
+    "sha256": "f2b8cbcaae10252b809fbe4d7470db75c09b769a32cbf816d20e5ca6d3c5a79d",
+    "url": "https://files.pythonhosted.org/packages/c3/55/298e9b3b864a198234997e87a1471c1b17d7f3546ace6d18fb5cf1ce24b2/ipywidgets-8.1.9-py3-none-any.whl"
+  }
+}

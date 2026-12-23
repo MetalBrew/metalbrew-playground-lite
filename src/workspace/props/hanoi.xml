@@ -1,0 +1,61 @@
+<mujoco>
+  <worldbody>
+    <body name="post0" pos="0.400502225 -0.362648412 0.741">
+      <geom type="cylinder" pos="0 0 0.002" size="0.04 0.002" rgba=".07 .09 .14 1" euler="0 0 0" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="cylinder" pos="0 0 0.034" size="0.003 0.03" rgba=".94 .90 .2 1" euler="0 0 0" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+    </body>
+    <body name="ring0" pos="0.400502225 -0.362648412 0.7551">
+      <freejoint />
+      <geom type="box" pos="0.0145 0 0" size="0.0075 0.00589488223 0.01" rgba=".04 .23 .93 1" euler="0 0 0" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="0.0125573684 0.00725 0" size="0.0075 0.00589488223 0.01" rgba=".04 .23 .93 1" euler="0 0 0.523598776" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="0.00725 0.0125573684 0" size="0.0075 0.00589488223 0.01" rgba=".04 .23 .93 1" euler="0 0 1.04719755" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="8.87868929e-19 0.0145 0" size="0.0075 0.00589488223 0.01" rgba=".04 .23 .93 1" euler="0 0 1.57079633" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="-0.00725 0.0125573684 0" size="0.0075 0.00589488223 0.01" rgba=".04 .23 .93 1" euler="0 0 2.0943951" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="-0.0125573684 0.00725 0" size="0.0075 0.00589488223 0.01" rgba=".04 .23 .93 1" euler="0 0 2.61799388" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="-0.0145 1.77573786e-18 0" size="0.0075 0.00589488223 0.01" rgba=".04 .23 .93 1" euler="0 0 3.14159265" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="-0.0125573684 -0.00725 0" size="0.0075 0.00589488223 0.01" rgba=".04 .23 .93 1" euler="0 0 3.66519143" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="-0.00725 -0.0125573684 0" size="0.0075 0.00589488223 0.01" rgba=".04 .23 .93 1" euler="0 0 4.1887902" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="-2.66360679e-18 -0.0145 0" size="0.0075 0.00589488223 0.01" rgba=".04 .23 .93 1" euler="0 0 4.71238898" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="0.00725 -0.0125573684 0" size="0.0075 0.00589488223 0.01" rgba=".04 .23 .93 1" euler="0 0 5.23598776" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="0.0125573684 -0.00725 0" size="0.0075 0.00589488223 0.01" rgba=".04 .23 .93 1" euler="0 0 5.75958653" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+    </body>
+    <body name="ring1" pos="0.400502225 -0.362648412 0.7752">
+      <freejoint />
+      <geom type="box" pos="0.0125 0 0" size="0.0055 0.00482308546 0.01" rgba=".02 .69 .15 1" euler="0 0 0" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="0.0108253175 0.00625 0" size="0.0055 0.00482308546 0.01" rgba=".02 .69 .15 1" euler="0 0 0.523598776" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="0.00625 0.0108253175 0" size="0.0055 0.00482308546 0.01" rgba=".02 .69 .15 1" euler="0 0 1.04719755" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="7.65404249e-19 0.0125 0" size="0.0055 0.00482308546 0.01" rgba=".02 .69 .15 1" euler="0 0 1.57079633" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="-0.00625 0.0108253175 0" size="0.0055 0.00482308546 0.01" rgba=".02 .69 .15 1" euler="0 0 2.0943951" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="-0.0108253175 0.00625 0" size="0.0055 0.00482308546 0.01" rgba=".02 .69 .15 1" euler="0 0 2.61799388" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="-0.0125 1.5308085e-18 0" size="0.0055 0.00482308546 0.01" rgba=".02 .69 .15 1" euler="0 0 3.14159265" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="-0.0108253175 -0.00625 0" size="0.0055 0.00482308546 0.01" rgba=".02 .69 .15 1" euler="0 0 3.66519143" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="-0.00625 -0.0108253175 0" size="0.0055 0.00482308546 0.01" rgba=".02 .69 .15 1" euler="0 0 4.1887902" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="-2.29621275e-18 -0.0125 0" size="0.0055 0.00482308546 0.01" rgba=".02 .69 .15 1" euler="0 0 4.71238898" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="0.00625 -0.0108253175 0" size="0.0055 0.00482308546 0.01" rgba=".02 .69 .15 1" euler="0 0 5.23598776" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="0.0108253175 -0.00625 0" size="0.0055 0.00482308546 0.01" rgba=".02 .69 .15 1" euler="0 0 5.75958653" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+    </body>
+    <body name="ring2" pos="0.400502225 -0.362648412 0.7953">
+      <freejoint />
+      <geom type="box" pos="0.0105 0 0" size="0.0035 0.00375128869 0.01" rgba=".94 .04 .04 1" euler="0 0 0" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="0.00909326674 0.00525 0" size="0.0035 0.00375128869 0.01" rgba=".94 .04 .04 1" euler="0 0 0.523598776" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="0.00525 0.00909326674 0" size="0.0035 0.00375128869 0.01" rgba=".94 .04 .04 1" euler="0 0 1.04719755" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="6.4293957e-19 0.0105 0" size="0.0035 0.00375128869 0.01" rgba=".94 .04 .04 1" euler="0 0 1.57079633" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="-0.00525 0.00909326674 0" size="0.0035 0.00375128869 0.01" rgba=".94 .04 .04 1" euler="0 0 2.0943951" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="-0.00909326674 0.00525 0" size="0.0035 0.00375128869 0.01" rgba=".94 .04 .04 1" euler="0 0 2.61799388" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="-0.0105 1.28587914e-18 0" size="0.0035 0.00375128869 0.01" rgba=".94 .04 .04 1" euler="0 0 3.14159265" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="-0.00909326674 -0.00525 0" size="0.0035 0.00375128869 0.01" rgba=".94 .04 .04 1" euler="0 0 3.66519143" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="-0.00525 -0.00909326674 0" size="0.0035 0.00375128869 0.01" rgba=".94 .04 .04 1" euler="0 0 4.1887902" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="-1.92881871e-18 -0.0105 0" size="0.0035 0.00375128869 0.01" rgba=".94 .04 .04 1" euler="0 0 4.71238898" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="0.00525 -0.00909326674 0" size="0.0035 0.00375128869 0.01" rgba=".94 .04 .04 1" euler="0 0 5.23598776" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="box" pos="0.00909326674 -0.00525 0" size="0.0035 0.00375128869 0.01" rgba=".94 .04 .04 1" euler="0 0 5.75958653" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+    </body>
+    <body name="post1" pos="0.285767733 -0.354838403 0.741">
+      <geom type="cylinder" pos="0 0 0.002" size="0.04 0.002" rgba=".07 .09 .14 1" euler="0 0 0" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="cylinder" pos="0 0 0.034" size="0.003 0.03" rgba=".94 .90 .2 1" euler="0 0 0" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+    </body>
+    <body name="post2" pos="0.17103324 -0.347028394 0.741">
+      <geom type="cylinder" pos="0 0 0.002" size="0.04 0.002" rgba=".07 .09 .14 1" euler="0 0 0" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+      <geom type="cylinder" pos="0 0 0.034" size="0.003 0.03" rgba=".94 .90 .2 1" euler="0 0 0" density="1200" friction="1.5 .006 .0001" condim="4" solref=".006 1" contype="256" conaffinity="511" />
+    </body>
+  </worldbody>
+</mujoco>
