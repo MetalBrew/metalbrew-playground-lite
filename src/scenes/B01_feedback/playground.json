@@ -1,0 +1,20 @@
+{
+  "model": "shared/lift",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": false,
+  "real": true,
+  "mode": "dynamics",
+  "title": {
+    "zh": "读取机器人状态",
+    "en": "Robot feedback"
+  },
+  "objects": "scene/models/objects.xml",
+  "summary": {
+    "zh": "查看模型和关节反馈，比较 SIM 与 REAL 的读数。",
+    "en": "Inspect the model and compare joint feedback in SIM and REAL."
+  },
+  "gallery": {
+    "galleryCamera": "simulation"
+  }
+}

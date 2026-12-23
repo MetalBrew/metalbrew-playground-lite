@@ -1,0 +1,55 @@
+<h1>快递分拣</h1>
+
+<p>四只纸箱和两只软包裹沿着弯道来到工位。眼前这条分拣线，是机器人自动化中很经典的一道考题。当你还在翻第一只纸箱找面单时，第二件可能已经到了手边。</p>
+
+<p>先把传送带调慢，试着把纸箱和软包分放在台面的左右两侧。也可以随时停带练习，机器人仍然能动。</p>
+
+<section data-panel>
+  <div class="button-row">
+    <button type="button" data-command="belt" data-running="true">暂停传送带</button>
+    <button type="button" data-command="objects">重置包裹</button>
+  </div>
+  <label class="field">
+    传送带速度
+    <output id="belt-value">0.06 m/s</output>
+    <input id="belt-speed" type="range" min="0.01" max="0.2" step="0.01" value="0.06" />
+  </label>
+</section>
+
+<h2 data-interactive><i data-icon="Robot"></i>让 Agent 分第一件</h2>
+
+<a class="guide-card" href="#chat">
+  <i data-icon="Box"></i>
+  <span>在仿真中抓取最先到达的包裹，翻到面单朝上。纸箱放在台面左边，软包放在右边。</span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="GameHandle"></i>亲手追上移动的包裹</h2>
+
+<a class="guide-card" href="#teleop">
+  <i data-icon="GameHandle"></i>
+  <span><strong>打开遥操</strong><small>用键鼠或手势控制夹爪，试试不同带速</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<ol class="guide-steps">
+  <li>先停带，从纸箱两侧夹住箱体，抬离台面再翻转。软包容易变形，改夹袋身较厚的地方。</li>
+  <li>重新启动传送带，让夹爪提前等在弯道出口。包裹进入两指之间时，顺着带子移动一点再合拢。</li>
+</ol>
+
+<p>掉到地面的包裹会回到带上的空位。台面上的会留在原地，正好可以检查分拣结果。</p>
+
+<h2 data-interactive><i data-icon="Edit"></i>把分拣线改成你的工位</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Box"></i>
+    <span>在传送带旁加两个收纳筐，分别放纸箱和软包，检查夹爪能否够到筐底。</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Timer"></i>
+    <span>在这里加一个跟带速联动的倒计时，显示下一个包裹还有几秒到抓取区。</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

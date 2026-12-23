@@ -1,0 +1,128 @@
+<h1>Plug insertion</h1>
+
+<p>A small two-pin charger and a corded three-pin plug share a four-outlet power strip. Try two neighboring outlets. Does the charger leave enough room for the other plug?</p>
+
+<section data-panel>
+  <div class="scene-status-card plug-strip">
+    <div class="scene-status-row plug-strip-header">
+      <strong>Power strip</strong>
+      <span data-strip-power data-active="false">
+        <i class="scene-status-dot" aria-hidden="true"></i>
+        <span>Power off</span>
+      </span>
+    </div>
+    <div class="plug-strip-housing">
+      <span
+        class="plug-strip-outlet"
+        data-slot="1"
+        data-plug="-1"
+        data-active="false"
+        aria-label="Outlet 1, empty"
+      >
+        <svg
+          viewBox="0 0 28 24"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        >
+          <path data-pins="upper" d="M9 5v5m10-5v5" />
+          <path data-pins="lower" d="M14 5v5m-6 5 3 4m9-4-3 4" />
+        </svg>
+        <i class="scene-status-dot" aria-hidden="true"></i>
+      </span>
+      <span
+        class="plug-strip-outlet"
+        data-slot="2"
+        data-plug="-1"
+        data-active="false"
+        aria-label="Outlet 2, empty"
+      >
+        <svg
+          viewBox="0 0 28 24"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        >
+          <path data-pins="upper" d="M9 5v5m10-5v5" />
+          <path data-pins="lower" d="M14 5v5m-6 5 3 4m9-4-3 4" />
+        </svg>
+        <i class="scene-status-dot" aria-hidden="true"></i>
+      </span>
+      <span
+        class="plug-strip-outlet"
+        data-slot="3"
+        data-plug="-1"
+        data-active="false"
+        aria-label="Outlet 3, empty"
+      >
+        <svg
+          viewBox="0 0 28 24"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        >
+          <path data-pins="upper" d="M9 5v5m10-5v5" />
+          <path data-pins="lower" d="M14 5v5m-6 5 3 4m9-4-3 4" />
+        </svg>
+        <i class="scene-status-dot" aria-hidden="true"></i>
+      </span>
+      <span
+        class="plug-strip-outlet"
+        data-slot="4"
+        data-plug="-1"
+        data-active="false"
+        aria-label="Outlet 4, empty"
+      >
+        <svg
+          viewBox="0 0 28 24"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        >
+          <path data-pins="upper" d="M9 5v5m10-5v5" />
+          <path data-pins="lower" d="M14 5v5m-6 5 3 4m9-4-3 4" />
+        </svg>
+        <i class="scene-status-dot" aria-hidden="true"></i>
+      </span>
+    </div>
+  </div>
+</section>
+
+<p>Look for two changes on the diagram. Each outlet shows when a plug seats, while the power indicator follows the switch. Leave the strip off until both plugs are seated.</p>
+
+<a class="guide-card" href="#teleop">
+  <i data-icon="GameHandle"></i>
+  <span><strong>Line up the pins</strong><small>Use the wrist camera for alignment and a side view for depth</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="Plug"></i>Check the alignment</h2>
+
+<ol class="guide-steps">
+  <li>Hold the charger by its case and pause above a free outlet. Rotate the wrist until both pins match the slots.</li>
+  <li>Lower along the pin axes. If one side catches the faceplate, lift and adjust before trying again.</li>
+  <li>Leave slack in the cable as you seat the three-pin plug. Watch for the cord pulling it off center when you let go.</li>
+</ol>
+
+<h2 data-interactive><i data-icon="Robot"></i>Practice precision with the agent</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Camera"></i>
+    <span>Hold the two-pin charger about 2 cm above a free simulated outlet. Photograph the alignment, try inserting it and verify the outlet status.</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Edit"></i>
+    <span>Build upright holders for both plugs with clearance for the gripper and a channel for the cable.</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

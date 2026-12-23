@@ -1,0 +1,33 @@
+{
+  "model": "A09_plug_insertion",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": true,
+  "real": false,
+  "effectors": [
+    "gripper",
+    "hand"
+  ],
+  "effector": "gripper",
+  "solver": "KeyIK",
+  "mode": "workcell",
+  "title": {
+    "zh": "插座插接",
+    "en": "Plug insertion"
+  },
+  "objects": "scene/models/objects.xml",
+  "summary": {
+    "zh": "对准插座，把插头插到位。",
+    "en": "Align the plug with the socket and insert it fully."
+  },
+  "gallery": {
+    "galleryCamera": "worktable"
+  },
+  "models": {
+    "strip": {"body": "objects/strip"},
+    "compact_a": {"body": "objects/compact_a"},
+    "compact_b": {"body": "objects/compact_b"},
+    "charger": {"body": "objects/charger"},
+    "grounded": {"body": "objects/grounded"}
+  }
+}

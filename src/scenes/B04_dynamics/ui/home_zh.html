@@ -1,0 +1,33 @@
+<h1>速度、力矩与重力补偿</h1>
+
+<p>把手臂平举和自然下垂，哪种姿势更费力？机器人同样要对抗重力。这一课用右肘做两次对照，看看关节偏离目标时怎样回正，以及停住后还要出多少力。</p>
+
+<a class="guide-card" href="#file/notebook.ipynb">
+  <i data-icon="Notebook"></i>
+  <span><strong>打开 Notebook</strong><small>在 SIM 里调节刚度，读取重力补偿力矩</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="Speed"></i>先看刚度怎样影响动作</h2>
+
+<p>可以把关节想成一根拉向目标角度的弹簧。偏差相同时，刚度 <code>kp</code> 越大，回正的力矩越大。代码还给了一个目标角速度 <code>dq</code>，单位是弧度每秒。</p>
+
+<ol class="guide-steps">
+  <li>保持默认目标 0.8 弧度和 <code>dq=0.2</code>，运行刚度为 40 的那一格，记下实际角度。</li>
+  <li>从相同姿势再试一次，只把 <code>kp</code> 改为 80。比较到位时的偏差和运动中有没有摆动。</li>
+</ol>
+
+<h2><i data-icon="Balance"></i>再看重力这一项</h2>
+
+<p>最后一格的 <code>elbow.gravity</code> 按当前姿势估算抵消重力所需的力矩，单位是牛·米。换个目标角度再读一次，就能看到姿势带来的差别。</p>
+
+<aside class="guide-note">
+  <i data-icon="Tips"></i>
+  <p>这组刚度和速度参数在 SIM 中生效。当前 REAL 接口只接受位置目标。</p>
+</aside>
+
+<a class="guide-card" href="#chat">
+  <i data-icon="ChartLine"></i>
+  <span>在仿真里选三个肘部角度，分别测量重力补偿力矩，画出角度与力矩的关系并把代码加入 Notebook。</span>
+  <i data-icon="Right"></i>
+</a>

@@ -1,0 +1,39 @@
+<h1>Forward and inverse kinematics</h1>
+
+<p>Which joint would you turn first to raise the right wrist <strong>2 cm</strong>? You can give the SDK the wrist destination and let it work out the shoulder, elbow and wrist angles.</p>
+
+<a class="guide-card" href="#file/notebook.ipynb">
+  <i data-icon="Notebook"></i>
+  <span><strong>Open notebook</strong><small>Compute a pose, solve for angles and check the result</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="Ruler"></i>From joint angles to a wrist position</h2>
+
+<p>The wrist’s position and orientation together form its <strong>pose</strong>. Computing a pose from joint angles is forward kinematics. Run <code>robot.fk("right")</code> and inspect <code>wrist.position</code>. The last of the three coordinates is height above the base origin in meters.</p>
+
+<h2><i data-icon="Cycle"></i>Work backward from the target</h2>
+
+<pre><code>wrist.offset(z=0.02)</code></pre>
+
+<p>This adds 0.02 to the height while preserving orientation. In SIM, <code>robot.pose</code> solves for a set of angles. Feed them back into <code>fk</code> and compare positions. Did either of the first two coordinates change?</p>
+
+<aside class="guide-note">
+  <i data-icon="Tips"></i>
+  <p>The arm stays still throughout the notebook. This checks the calculation. Moving to the solution takes a separate command.</p>
+</aside>
+
+<h2 data-interactive><i data-icon="Experiment"></i>Check the solution in motion</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Robot"></i>
+    <span>Move the simulated right arm to the solution. Read back the wrist position and report the distance to the target in millimeters.</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="ChartLine"></i>
+    <span>Compare 1, 2 and 3 cm lifts in the notebook. Highlight the joint that changes most each time.</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

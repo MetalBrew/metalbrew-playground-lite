@@ -1,0 +1,20 @@
+{
+  "model": "shared/lift",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": false,
+  "real": true,
+  "mode": "dynamics",
+  "title": {
+    "zh": "速度、力矩与重力补偿",
+    "en": "Velocity, torque and gravity"
+  },
+  "objects": "scene/models/objects.xml",
+  "summary": {
+    "zh": "改变右肘的刚度，看看抵消重力需要多少力矩。",
+    "en": "Change elbow stiffness and estimate the torque needed to counter gravity."
+  },
+  "gallery": {
+    "galleryCamera": "simulation"
+  }
+}

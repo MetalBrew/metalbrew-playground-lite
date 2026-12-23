@@ -1,0 +1,44 @@
+<h1>Place a cylinder on a coaster</h1>
+
+<p>Welcome to <strong>automation</strong>. Combine camera localization, tool motion and gripper control to let the robot find a cylinder, pick it up and set it upright on a coaster.</p>
+
+<p>In SIM, check that both tags face up and the arm leaves them in view. Run the notebook through the cell that prints <code>pick</code> and <code>place</code>. Inspect both targets before moving the gripper.</p>
+
+<a class="guide-card" href="#file/notebook.ipynb">
+  <i data-icon="Notebook"></i>
+  <span><strong>Open notebook</strong><small>Home the robot, take a picture and compute both targets</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="Ruler"></i>Why subtract here and add there?</h2>
+
+<p>The cylinder is 6 cm tall. Grip 1.6 cm below tag 1 so the housing clears the top. When the cylinder rests on the coaster, the same grip point is 4.4 cm above tag 2.</p>
+
+<div class="guide-grid">
+  <div class="guide-stat"><strong>−1.6 cm</strong>Below tag 1 to grip</div>
+  <div class="guide-stat"><strong>+4.4 cm</strong>Above tag 2 to place</div>
+</div>
+
+<h2><i data-icon="Robot"></i>Follow the gripper</h2>
+
+<p>Run the final cell. The gripper descends from <strong>5.5 cm</strong> above the pickup point, closes, lifts and travels across. The <code>robot.motion()</code> block keeps the fingers closed during transport.</p>
+
+<aside class="guide-note">
+  <i data-icon="Tips"></i>
+  <p>Once the fingers open and retreat, check that the cylinder stands upright at the center. Move it off tag 2 and take a fresh image before the next run.</p>
+</aside>
+
+<h2 data-interactive><i data-icon="Experiment"></i>Test different starting points in Chat</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Camera"></i>
+    <span>Run the transfer in simulation. Capture localization, pickup and release, then verify that the cylinder settles upright.</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="ChartLine"></i>
+    <span>Repeat from three starting positions. Localize each time and record the horizontal distance from the landing point to the coaster center.</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

@@ -1,0 +1,53 @@
+<h1>制作快递标签</h1>
+
+<p>一张快递面单从打印到能被扫码，中间要经过几次换手？桌上备好了剪刀、纸箱和扫码枪。你要从整张面单上剪下留档联，把带条码的一联贴到箱面，再读出运单号。</p>
+
+<a class="guide-card" href="#teleop">
+  <i data-icon="GameHandle"></i>
+  <span><strong>遥操双手</strong><small>一只手稳住面单，另一只手操作工具</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<a class="guide-card" href="#demo">
+  <i data-icon="PlayOne"></i>
+  <span><strong>观看此场景的遥操演示</strong></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="Hands"></i>怎样把薄纸分成两层？</h2>
+
+<ol class="guide-steps">
+  <li>夹住条码一侧，留出虚线。把纸送进两片刀刃之间，合拢剪刀，移开剪下的留档联。</li>
+  <li>轻弯背纸，等贴纸边缘翘起。两只手分别夹住一层，慢慢拉开，别让夹爪压住条码。</li>
+  <li>先让标签的一边贴住纸箱，再从这条边向另一侧压平。</li>
+</ol>
+
+<h2><i data-icon="Camera"></i>扫码验收</h2>
+
+<p>拿起扫码枪，等状态变为“扫描中”。让红线横穿整枚条码。若只照到中间几根线，稍微拉远扫码枪，直到两端都被覆盖。</p>
+
+<section data-panel>
+  <div class="observation">
+    <span>条码扫描枪</span>
+    <strong data-scanner-state>待拿起</strong>
+  </div>
+  <div class="observation">
+    <span>最近一次读码</span>
+    <strong data-scanner-value aria-live="polite">—</strong>
+  </div>
+</section>
+
+<h2 data-interactive><i data-icon="Message"></i>让 Agent 接着做</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Robot"></i>
+    <span>在仿真中拿起扫码枪，扫描箱面上的标签，核对读到的运单号，再把扫码枪放回去。</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="TableReport"></i>
+    <span>在例程页增加扫码记录，列出时间和运单号。同一面单连续扫到多次只记一次。</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

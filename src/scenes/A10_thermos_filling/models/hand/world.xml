@@ -1,0 +1,1319 @@
+<mujoco model="Semi_MetalBrew_LV1_S8_scene">
+  <compiler angle="radian" />
+  <option timestep="0.001" tolerance="1e-10" integrator="implicitfast" jacobian="sparse" iterations="55" ls_iterations="12" />
+  <statistic extent="1" center="0.15 0 0.3" />
+  <visual>
+    <global azimuth="140" elevation="-20" />
+    <headlight ambient="0.4 0.4 0.4" diffuse="0.6 0.6 0.6" specular="0.1 0.1 0.1" />
+    <scale framelength="0.08" framewidth="0.003" />
+    <rgba haze="0.15 0.25 0.35 1" />
+  </visual>
+  <default>
+    <geom condim="1" density="0" />
+    <default class="waist_motor">
+      <joint armature="0.163123" damping="0.51" frictionloss="1.21" />
+    </default>
+    <default class="closed_chain_waist_motor">
+      <joint armature="0.248832" damping="1.02" frictionloss="2.42" />
+    </default>
+    <default class="arm_motor">
+      <joint armature="0.0066048" damping="0.035" frictionloss="0.29" />
+    </default>
+    <default class="wrist_motor">
+      <joint armature="0.00211" damping="0.00769" frictionloss="0.0947" />
+    </default>
+    <default class="left/main">
+      <joint armature="0.0002" />
+      <geom condim="3" density="1000" />
+    </default>
+    <default class="right/main">
+      <joint armature="0.0002" />
+      <geom condim="3" density="1000" />
+    </default>
+    <default class="objects/main">
+      <geom condim="3" density="1000" />
+    </default>
+  </default>
+  <asset>
+    <include file="/assets/models/meshes/body.xml" />
+    <include file="/assets/models/meshes/hand.xml" />
+    <include file="meshes.xml" />
+  </asset>
+  <worldbody>
+    <geom name="floor" size="0 0 0.05" type="plane" contype="2" conaffinity="1535" condim="4" priority="1" friction="0.8" />
+    <light pos="0 0 2.5" type="directional" />
+    <include file="/assets/models/robot/hand.xml" />
+    <body name="left_wrist_target" mocap="true">
+      <geom size="0.012" contype="0" conaffinity="0" group="4" rgba="0.2 0.8 0.4 0.5" />
+    </body>
+    <body name="right_wrist_target" mocap="true">
+      <geom size="0.012" contype="0" conaffinity="0" group="4" rgba="0.2 0.8 0.4 0.5" />
+    </body>
+    <geom name="objects/tabletop" size="0.41 0.625 0.025" pos="0.49 0 0.715" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg0" size="0.022 0.345" pos="0.14 -0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg1" size="0.022 0.345" pos="0.84 -0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg2" size="0.022 0.345" pos="0.14 0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg3" size="0.022 0.345" pos="0.84 0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/worktable_surface" size="0.001" pos="0.49 0 0.715" contype="0" conaffinity="0" condim="3" density="1000" />
+    <body name="objects/bottle_foot" pos="0.424 -0.014 0.74">
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <body name="objects/flask" pos="0 0 0.0004">
+        <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.033 0.005" pos="0 0 0.005" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" />
+        <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_0_0" />
+        <geom pos="-5.55112e-17 -7.63278e-17 -3.05311e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_0_1" />
+        <geom pos="0 -8.32667e-17 -2.63678e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_0_2" />
+        <geom pos="5.55112e-17 -7.63278e-17 -3.05311e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_0_3" />
+        <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_0_4" />
+        <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_0_5" />
+        <geom pos="5.55112e-17 7.63278e-17 -3.05311e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_0_6" />
+        <geom pos="0 8.32667e-17 -2.63678e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_0_7" />
+        <geom pos="-5.55112e-17 7.63278e-17 -3.05311e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_0_8" />
+        <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_0_9" />
+        <geom pos="3.81639e-17 1.04083e-17 2.498e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_1_0" />
+        <geom pos="-7.45931e-17 -9.71445e-17 -9.71445e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_1_1" />
+        <geom pos="0 -7.63278e-17 -6.10623e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_1_2" />
+        <geom pos="5.20417e-17 -7.28584e-17 -6.93889e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_1_3" />
+        <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_1_4" />
+        <geom pos="-3.46945e-17 -1.21431e-17 3.05311e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_1_5" />
+        <geom pos="7.45931e-17 9.71445e-17 -9.71445e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_1_6" />
+        <geom pos="0 7.63278e-17 -6.10623e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_1_7" />
+        <geom pos="-5.20417e-17 7.28584e-17 -6.93889e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_1_8" />
+        <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_1_9" />
+        <geom pos="-4.51028e-17 -1.47451e-17 -5.82867e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_2_0" />
+        <geom pos="-6.41848e-17 -8.84709e-17 -1.33227e-15" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_2_1" />
+        <geom pos="0 -9.36751e-17 -1.13798e-15" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_2_2" />
+        <geom pos="6.41848e-17 -8.84709e-17 -1.33227e-15" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_2_3" />
+        <geom pos="4.51028e-17 -1.47451e-17 -5.82867e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_2_4" />
+        <geom pos="4.51028e-17 1.47451e-17 -5.82867e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_2_5" />
+        <geom pos="6.41848e-17 8.84709e-17 -1.33227e-15" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_2_6" />
+        <geom pos="0 9.36751e-17 -1.13798e-15" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_2_7" />
+        <geom pos="-6.41848e-17 8.84709e-17 -1.33227e-15" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_2_8" />
+        <geom pos="-4.51028e-17 1.47451e-17 -5.82867e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/vessel_2_9" />
+        <body name="objects/thread_guide" pos="0 0 0.206">
+          <inertial pos="0 0 0.206" mass="0.013" diaginertia="4e-06 4e-06 4e-06" />
+          <joint name="objects/thread_turn" solreflimit="-85000 -400" solimplimit="0.999 0.9999 0.0001" range="0 1.91986" armature="5e-05" damping="0.0055" frictionloss="0.006" limited="true" />
+          <joint name="objects/thread_rise" type="slide" armature="0.0003" damping="0.5" />
+        </body>
+        <body name="objects/outer_thread_guide" pos="0 0 0.2025">
+          <inertial pos="0 0 0.2025" mass="0.013" diaginertia="4e-06 4e-06 4e-06" />
+          <joint name="objects/outer_thread_turn" solreflimit="-85000 -400" solimplimit="0.999 0.9999 0.0001" range="0 1.5708" armature="5e-05" damping="0.0055" frictionloss="0.006" limited="true" />
+          <joint name="objects/outer_thread_rise" type="slide" armature="0.0003" damping="0.5" />
+        </body>
+      </body>
+    </body>
+    <body name="objects/cup" pos="0.424 -0.014 0.9429">
+      <inertial pos="0 0 0.02" mass="0.049" diaginertia="1.8e-05 1.8e-05 2.3e-05" />
+      <joint name="objects/cup" type="free" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_0_0" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_0_1" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_0_2" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_0_3" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_0_4" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_0_5" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_0_6" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_0_7" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_0_8" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_0_9" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_0_10" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_0_11" />
+      <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_1_0" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_1_1" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_1_2" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_1_3" />
+      <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_1_4" />
+      <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_1_5" />
+      <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_1_6" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_1_7" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_1_8" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_1_9" />
+      <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_1_10" />
+      <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_1_11" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_2_0" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_2_1" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_2_2" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_2_3" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_2_4" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_2_5" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_2_6" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_2_7" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_2_8" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_2_9" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_2_10" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cup_wall_2_11" />
+      <geom size="0.0194 0.0035" pos="0 0 0.0375" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="1.35 0.012 0.001" solref="0.006" />
+    </body>
+    <body name="objects/stopper" pos="0.424 -0.014 0.9464">
+      <inertial pos="0 0 0.0128958" quat="0.5 0.5 -0.5 0.5" mass="0.036" diaginertia="5.16042e-06 4.93077e-06 4.93077e-06" />
+      <joint name="objects/stopper" type="free" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0158 0.007" pos="0 0 0.007" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mass="0.021" />
+      <geom size="0.0184 0.00715" pos="0 0 0.02115" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="1.4 0.012 0.001" solref="0.006" mass="0.015" />
+    </body>
+    <body name="objects/funnel_cradle" pos="0.326 -0.168 0.74">
+      <geom size="0.029 0.0035" pos="0 0 0.0035" type="cylinder" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cradle_socket_0_0" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cradle_socket_0_1" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cradle_socket_0_2" />
+      <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cradle_socket_0_3" />
+      <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cradle_socket_0_4" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cradle_socket_0_5" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cradle_socket_0_6" />
+      <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/cradle_socket_0_7" />
+      <geom size="0.028 0.0035" pos="0 0 0.0035" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" />
+    </body>
+    <body name="objects/funnel" pos="0.326 -0.168 0.7476" quat="0.608761 0 0 -0.793353">
+      <inertial pos="0 0 0.046" mass="0.037" diaginertia="2.7e-05 2.7e-05 3.1e-05" />
+      <joint name="objects/funnel" type="free" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_0_0" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_0_1" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_0_2" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_0_3" />
+      <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_0_4" />
+      <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_0_5" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_0_6" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_0_7" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_0_8" />
+      <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_0_9" />
+      <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_1_0" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_1_1" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_1_2" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_1_3" />
+      <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_1_4" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_1_5" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_1_6" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_1_7" />
+      <geom quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_1_8" />
+      <geom type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mesh="objects/funnel_wall_1_9" />
+      <geom size="0.0045 0.0025 0.0023" pos="0.016 0 0.0345" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" />
+      <geom size="0.0045 0.0025 0.0023" pos="0.008 0.0138564 0.0345" quat="0.866025 0 0 0.5" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" />
+      <geom size="0.0045 0.0025 0.0023" pos="-0.008 0.0138564 0.0345" quat="0.5 0 0 0.866025" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" />
+      <geom size="0.0045 0.0025 0.0023" pos="-0.016 0 0.0345" quat="0 0 0 1" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" />
+      <geom size="0.0045 0.0025 0.0023" pos="-0.008 -0.0138564 0.0345" quat="-0.5 0 0 0.866025" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" />
+      <geom size="0.0045 0.0025 0.0023" pos="0.008 -0.0138564 0.0345" quat="-0.866025 0 0 0.5" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" />
+      <geom size="0.015 0.009 0.004" pos="0.046 0 0.053" type="box" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.015 0.009 0.004" pos="0.046 0 0.053" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" />
+      <geom size="0.0005 0.006 0.00035" pos="0.052 0 0.0572" type="box" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0005 0.006 0.00035" pos="0.055 0 0.0572" type="box" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0005 0.006 0.00035" pos="0.058 0 0.0572" type="box" contype="0" conaffinity="0" condim="3" />
+    </body>
+    <body name="objects/panel">
+      <geom size="0.0125 0.2335 0.1595" pos="0.609 0.139 0.899" type="box" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0125 0.2335 0.1595" pos="0.609 0.139 0.899" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" />
+      <geom size="0.0015 0.2295 0.0015" pos="0.596 0.139 0.746" type="box" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0015 0.2295 0.0015" pos="0.596 0.139 1.053" type="box" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.006 0.0465 0.047" pos="0.594 0.06 0.975" type="box" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001 0.0405 0.041" pos="0.5876 0.06 0.975" type="box" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001 0.0385 0.039" pos="0.5863 0.06 0.975" type="box" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0091 0.0015" pos="0.5849 0.06 1.002" quat="0.707107 0 0.707107 0" type="cylinder" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/flow_lamp" size="0.0073 0.0015" pos="0.5829 0.06 1.002" quat="0.707107 0 0.707107 0" type="cylinder" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.002 0.0008" pos="0.5849 0.024 0.992" quat="0.707107 0 0.707107 0" type="cylinder" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.002 0.0008" pos="0.5849 0.096 0.992" quat="0.707107 0 0.707107 0" type="cylinder" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0012 0.00680074" pos="0.5839 0.054 0.9725" quat="0.309244 0.950983 0 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0012 0.0065192" pos="0.5839 0.0615 0.9725" quat="0.96012 0.279588 0 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0012 0.0035" pos="0.5839 0.065 0.9635" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0012 0.00403113" pos="0.5839 0.0615 0.958" quat="0.86491 -0.501927 0 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0012 0.00447214" pos="0.5839 0.054 0.958" quat="0.525731 -0.850651 0 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0012 0.0035" pos="0.5839 0.05 0.9635" quat="0 1 0 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.006 0.0465 0.047" pos="0.594 0.297 0.975" type="box" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001 0.0405 0.041" pos="0.5876 0.297 0.975" type="box" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001 0.0385 0.039" pos="0.5863 0.297 0.975" type="box" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0091 0.0015" pos="0.5849 0.297 1.002" quat="0.707107 0 0.707107 0" type="cylinder" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/heat_lamp" size="0.0073 0.0015" pos="0.5829 0.297 1.002" quat="0.707107 0 0.707107 0" type="cylinder" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.002 0.0008" pos="0.5849 0.261 0.992" quat="0.707107 0 0.707107 0" type="cylinder" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.002 0.0008" pos="0.5849 0.333 0.992" quat="0.707107 0 0.707107 0" type="cylinder" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.012 0.013" pos="0.592 0.298 0.874" quat="0.707107 0 -0.707107 0" type="cylinder" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.009 0.006" pos="0.581 0.298 0.874" quat="0.707107 0 -0.707107 0" type="cylinder" contype="0" conaffinity="0" condim="3" />
+      <body name="objects/switch" pos="0.5819 0.297 0.961">
+        <inertial pos="0 0 0" mass="0.065" diaginertia="3.25054e-05 1.36608e-05 2.01554e-05" />
+        <joint name="objects/switch" solreflimit="0.004" stiffness="-2.81178 0 113.957" range="-0.172788 0.172788" armature="0.0002" damping="0.016" axis="0 1 0" limited="true" />
+        <geom size="0.0055 0.03 0.0245" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0055 0.03 0.0245" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mass="0.065" />
+        <geom size="0.0005 0.001 0.0035" pos="-0.006 0 0.013" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0005 0.004 0.00065" pos="-0.006 0 -0.018" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0005 0.004 0.00065" pos="-0.006 0 -0.01" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0005 0.00065 0.0035" pos="-0.006 -0.0035 -0.014" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0005 0.00065 0.0035" pos="-0.006 0.0035 -0.014" type="box" contype="0" conaffinity="0" condim="3" />
+      </body>
+      <body name="objects/heater_cord_0" pos="0.576 0.298 0.874" quat="0 0 0 1">
+        <inertial pos="0.006 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="4.5063e-08 4.5063e-08 8.73254e-09" />
+        <geom size="0.0032 0.006" pos="0.006 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+        <body name="objects/heater_cord_1" pos="0.012 0 0" quat="0.905861 0.0937489 0.305715 -0.277786">
+          <inertial pos="0.0209376 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.249e-07 3.249e-07 9.04556e-09" />
+          <joint name="objects/heater_cord_1" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.837749" armature="2.5e-05" damping="0.0012" limited="true" />
+          <geom size="0.0032 0.0209376" pos="0.0209376 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+          <body name="objects/heater_cord_2" pos="0.0418751 0 0" quat="0.945931 0.211491 0.116651 -0.216513">
+            <inertial pos="0.0212381 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.33275e-07 3.33275e-07 9.04775e-09" />
+            <joint name="objects/heater_cord_2" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.85" armature="2.5e-05" damping="0.0012" limited="true" />
+            <geom size="0.0032 0.0212381" pos="0.0212381 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+            <body name="objects/heater_cord_3" pos="0.0424761 0 0" quat="0.999414 0.0267042 -0.000894867 -0.0213891">
+              <inertial pos="0.0212628 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.33968e-07 3.33968e-07 9.04793e-09" />
+              <joint name="objects/heater_cord_3" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.85" armature="2.5e-05" damping="0.0012" limited="true" />
+              <geom size="0.0032 0.0212628" pos="0.0212628 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+              <body name="objects/heater_cord_4" pos="0.0425255 0 0" quat="0.980947 -0.135438 -0.0636045 0.123908">
+                <inertial pos="0.0210048 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.26766e-07 3.26766e-07 9.04606e-09" />
+                <joint name="objects/heater_cord_4" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.85" armature="2.5e-05" damping="0.0012" limited="true" />
+                <geom size="0.0032 0.0210048" pos="0.0210048 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+                <body name="objects/heater_cord_5" pos="0.0420097 0 0" quat="0.908556 -0.150055 -0.264171 0.286745">
+                  <inertial pos="0.0206881 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.18031e-07 3.18031e-07 9.0437e-09" />
+                  <joint name="objects/heater_cord_5" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.85" armature="2.5e-05" damping="0.0012" limited="true" />
+                  <geom size="0.0032 0.0206881" pos="0.0206881 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+                  <body name="objects/heater_cord_6" pos="0.0413763 0 0" quat="0.990379 -0.00961708 -0.0989489 0.0962574">
+                    <inertial pos="0.0212686 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.34132e-07 3.34132e-07 9.04797e-09" />
+                    <joint name="objects/heater_cord_6" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.85" armature="2.5e-05" damping="0.0012" limited="true" />
+                    <geom size="0.0032 0.0212686" pos="0.0212686 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+                    <body name="objects/heater_cord_7" pos="0.0425372 0 0" quat="0.999821 0 0 0.0189235">
+                      <inertial pos="0.02127 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.34173e-07 3.34173e-07 9.04798e-09" />
+                      <joint name="objects/heater_cord_7" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.85" armature="2.5e-05" damping="0.0012" limited="true" />
+                      <geom size="0.0032 0.02127" pos="0.02127 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+                      <body name="objects/heater_cord_8" pos="0.0425401 0 0" quat="0.999987 0 0 0.00510581">
+                        <inertial pos="0.0212706 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.34188e-07 3.34188e-07 9.04799e-09" />
+                        <joint name="objects/heater_cord_8" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.85" armature="2.5e-05" damping="0.0012" limited="true" />
+                        <geom size="0.0032 0.0212706" pos="0.0212706 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+                        <body name="objects/heater_cord_9" pos="0.0425412 0 0" quat="0.999944 0 0 -0.0105488">
+                          <inertial pos="0.0212696 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.34159e-07 3.34159e-07 9.04798e-09" />
+                          <joint name="objects/heater_cord_9" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.85" armature="2.5e-05" damping="0.0012" limited="true" />
+                          <geom size="0.0032 0.0212696" pos="0.0212696 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+                          <body name="objects/heater_cord_10" pos="0.0425391 0 0" quat="0.99976 0 0 -0.0218965">
+                            <inertial pos="0.0212684 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.34126e-07 3.34126e-07 9.04797e-09" />
+                            <joint name="objects/heater_cord_10" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.85" armature="2.5e-05" damping="0.0012" limited="true" />
+                            <geom size="0.0032 0.0212684" pos="0.0212684 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+                            <body name="objects/heater_cord_11" pos="0.0425367 0 0" quat="0.999874 0 0 0.0158984">
+                              <inertial pos="0.0212245 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.32895e-07 3.32895e-07 9.04766e-09" />
+                              <joint name="objects/heater_cord_11" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.85" armature="2.5e-05" damping="0.0012" limited="true" />
+                              <geom size="0.0032 0.0212245" pos="0.0212245 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+                              <body name="objects/heater_cord_12" pos="0.042449 0 0" quat="0.974679 0 0 0.223611">
+                                <inertial pos="0.0208189 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.21623e-07 3.21623e-07 9.04468e-09" />
+                                <joint name="objects/heater_cord_12" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.85" armature="2.5e-05" damping="0.0012" limited="true" />
+                                <geom size="0.0032 0.0208189" pos="0.0208189 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+                                <body name="objects/heater_cord_13" pos="0.0416378 0 0" quat="0.929781 0 0 0.368112">
+                                  <inertial pos="0.0209404 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.2498e-07 3.2498e-07 9.04558e-09" />
+                                  <joint name="objects/heater_cord_13" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.85" armature="2.5e-05" damping="0.0012" limited="true" />
+                                  <geom size="0.0032 0.0209404" pos="0.0209404 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+                                  <body name="objects/heater_cord_14" pos="0.0418809 0 0" quat="0.985384 0 0 0.170347">
+                                    <inertial pos="0.021253 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.33694e-07 3.33694e-07 9.04786e-09" />
+                                    <joint name="objects/heater_cord_14" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.85" armature="2.5e-05" damping="0.0012" limited="true" />
+                                    <geom size="0.0032 0.021253" pos="0.021253 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+                                    <body name="objects/heater_cord_15" pos="0.042506 0 0" quat="-0.997756 0 0 -0.066962">
+                                      <inertial pos="0.0212355 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.33203e-07 3.33203e-07 9.04773e-09" />
+                                      <joint name="objects/heater_cord_15" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.85" armature="2.5e-05" damping="0.0012" limited="true" />
+                                      <geom size="0.0032 0.0212355" pos="0.0212355 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+                                      <body name="objects/heater_cord_16" pos="0.042471 0 0" quat="0.991642 0 0 0.129022">
+                                        <inertial pos="0.0211619 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.31141e-07 3.31141e-07 9.0472e-09" />
+                                        <joint name="objects/heater_cord_16" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.85" armature="2.5e-05" damping="0.0012" limited="true" />
+                                        <geom size="0.0032 0.0211619" pos="0.0211619 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+                                        <body name="objects/heater_cord_17" pos="0.0423237 0 0" quat="0.955638 0 0 0.294544">
+                                          <inertial pos="0.0205324 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.13781e-07 3.13781e-07 9.04252e-09" />
+                                          <joint name="objects/heater_cord_17" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.85" armature="2.5e-05" damping="0.0012" limited="true" />
+                                          <geom size="0.0032 0.0205324" pos="0.0205324 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+                                          <body name="objects/heater_cord_18" pos="0.0410649 0 0" quat="0.905941 0.0126592 -0.0271545 0.422343">
+                                            <inertial pos="0.0208993 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.23842e-07 3.23842e-07 9.04528e-09" />
+                                            <joint name="objects/heater_cord_18" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.811303" armature="2.5e-05" damping="0.0012" limited="true" />
+                                            <geom size="0.0032 0.0208993" pos="0.0208993 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+                                            <body name="objects/heater_cord_19" pos="0.0417986 0 0" quat="0.981267 0.0236131 -0.0711043 0.177487">
+                                              <inertial pos="0.021258 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.33834e-07 3.33834e-07 9.0479e-09" />
+                                              <joint name="objects/heater_cord_19" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.85" armature="2.5e-05" damping="0.0012" limited="true" />
+                                              <geom size="0.0032 0.021258" pos="0.021258 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+                                              <body name="objects/heater_cord_20" pos="0.042516 0 0" quat="0.992627 -0.0199596 0.0325658 -0.115031">
+                                                <inertial pos="0.0211398 0 0" quat="0.707107 0 -0.707107 0" mass="0.0018" diaginertia="3.30524e-07 3.30524e-07 9.04704e-09" />
+                                                <joint name="objects/heater_cord_20" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.004" range="0 0.85" armature="2.5e-05" damping="0.0012" limited="true" />
+                                                <geom size="0.0032 0.0211398" pos="0.0211398 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+                                              </body>
+                                            </body>
+                                          </body>
+                                        </body>
+                                      </body>
+                                    </body>
+                                  </body>
+                                </body>
+                              </body>
+                            </body>
+                          </body>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+    <body name="objects/tap" pos="0.54 0.174 0.889" quat="0 0 0 1">
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0435 0.0185 0.019" pos="-0.018 -0.002 0.048" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" />
+      <geom size="0.0135 0.0125" pos="0.043 -0.002 0.031" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" />
+      <body name="objects/valve" pos="0.005 -0.001 0.078">
+        <inertial pos="0 0 0.014" mass="0.091" diaginertia="2.51975e-05 2.51975e-05 2.10324e-05" />
+        <joint name="objects/valve" range="0 1.309" armature="0.0002" damping="0.028" frictionloss="0.038" axis="0 0 -1" limited="true" />
+        <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0215 0.022" pos="0 0 0.014" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="1.12 0.008 0.0005" solref="0.006" mass="0.091" />
+        <geom size="0.0015 0.0015 0.014" pos="0.022 0 0.014" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="0.0209232 0.00679837 0.014" quat="0.987688 0 0 0.156434" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="0.0177984 0.0129313 0.014" quat="0.951057 0 0 0.309017" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="0.0129313 0.0177984 0.014" quat="0.891007 0 0 0.45399" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="0.00679837 0.0209232 0.014" quat="0.809017 0 0 0.587785" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="0 0.022 0.014" quat="0.707107 0 0 0.707107" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="-0.00679837 0.0209232 0.014" quat="0.587785 0 0 0.809017" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="-0.0129313 0.0177984 0.014" quat="0.45399 0 0 0.891007" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="-0.0177984 0.0129313 0.014" quat="0.309017 0 0 0.951057" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="-0.0209232 0.00679837 0.014" quat="0.156434 0 0 0.987688" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="-0.022 0 0.014" quat="0 0 0 1" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="-0.0209232 -0.00679837 0.014" quat="-0.156434 0 0 0.987688" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="-0.0177984 -0.0129313 0.014" quat="-0.309017 0 0 0.951057" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="-0.0129313 -0.0177984 0.014" quat="-0.45399 0 0 0.891007" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="-0.00679837 -0.0209232 0.014" quat="-0.587785 0 0 0.809017" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="0 -0.022 0.014" quat="-0.707107 0 0 0.707107" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="0.00679837 -0.0209232 0.014" quat="-0.809017 0 0 0.587785" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="0.0129313 -0.0177984 0.014" quat="-0.891007 0 0 0.45399" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="0.0177984 -0.0129313 0.014" quat="-0.951057 0 0 0.309017" type="box" contype="0" conaffinity="0" condim="3" />
+        <geom size="0.0015 0.0015 0.014" pos="0.0209232 -0.00679837 0.014" quat="-0.987688 0 0 0.156434" type="box" contype="0" conaffinity="0" condim="3" />
+      </body>
+      <body name="objects/hose_0" pos="0.043 -0.002 0.025" quat="-0.5 -0.5 -0.5 0.5">
+        <inertial pos="0.0075 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="2.15239e-07 2.15239e-07 7.69099e-08" />
+        <geom size="0.007 0.0075" pos="0.0075 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+        <body name="objects/hose_1" pos="0.015 0 0" quat="0.998222 0.000901388 0.0156472 -0.0575046">
+          <inertial pos="0.0190634 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.87346e-07 6.87346e-07 8.00237e-08" />
+          <joint name="objects/hose_1" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.73" armature="2.5e-05" damping="0.0016" limited="true" />
+          <geom size="0.007 0.0190634" pos="0.0190634 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+          <body name="objects/hose_2" pos="0.0381268 0 0" quat="-0.557622 -0.827344 0.0315158 0.0597165">
+            <inertial pos="0.0190391 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.86035e-07 6.86035e-07 8.00203e-08" />
+            <joint name="objects/hose_2" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.73" armature="2.5e-05" damping="0.0016" limited="true" />
+            <geom size="0.007 0.0190391" pos="0.0190391 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+            <body name="objects/hose_3" pos="0.0380782 0 0" quat="0.991545 0.0872586 -0.090811 -0.0312693">
+              <inertial pos="0.0190141 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.8469e-07 6.8469e-07 8.00169e-08" />
+              <joint name="objects/hose_3" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.73" armature="2.5e-05" damping="0.0016" limited="true" />
+              <geom size="0.007 0.0190141" pos="0.0190141 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+              <body name="objects/hose_4" pos="0.0380281 0 0" quat="0.978095 0.126324 -0.143175 -0.0829037">
+                <inertial pos="0.0188888 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.77973e-07 6.77973e-07 7.99994e-08" />
+                <joint name="objects/hose_4" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.73" armature="2.5e-05" damping="0.0016" limited="true" />
+                <geom size="0.007 0.0188888" pos="0.0188888 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+                <body name="objects/hose_5" pos="0.0377776 0 0" quat="0.950011 0.114729 -0.237081 -0.167659">
+                  <inertial pos="0.0187103 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.68466e-07 6.68466e-07 7.99742e-08" />
+                  <joint name="objects/hose_5" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.576219" armature="2.5e-05" damping="0.0016" limited="true" />
+                  <geom size="0.007 0.0187103" pos="0.0187103 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+                  <body name="objects/hose_6" pos="0.0374206 0 0" quat="-0.960717 -0.0408987 0.165703 0.218845">
+                    <inertial pos="0.0186817 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.66948e-07 6.66948e-07 7.99701e-08" />
+                    <joint name="objects/hose_6" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.607297" armature="2.5e-05" damping="0.0016" limited="true" />
+                    <geom size="0.007 0.0186817" pos="0.0186817 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+                    <body name="objects/hose_7" pos="0.0373633 0 0" quat="0.877168 0.0033501 -0.0061204 -0.480132">
+                      <inertial pos="0.0183955 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.51873e-07 6.51873e-07 7.99288e-08" />
+                      <joint name="objects/hose_7" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.141655" armature="2.5e-05" damping="0.0016" limited="true" />
+                      <geom size="0.007 0.0183955" pos="0.0183955 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+                      <body name="objects/hose_8" pos="0.036791 0 0" quat="0.976478 0 0 -0.215616">
+                        <inertial pos="0.0190448 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.86343e-07 6.86343e-07 8.00211e-08" />
+                        <joint name="objects/hose_8" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.73" armature="2.5e-05" damping="0.0016" limited="true" />
+                        <geom size="0.007 0.0190448" pos="0.0190448 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+                        <body name="objects/hose_9" pos="0.0380896 0 0" quat="0.999763 0 0 -0.0217771">
+                          <inertial pos="0.0190593 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.87124e-07 6.87124e-07 8.00231e-08" />
+                          <joint name="objects/hose_9" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.73" armature="2.5e-05" damping="0.0016" limited="true" />
+                          <geom size="0.007 0.0190593" pos="0.0190593 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+                          <body name="objects/hose_10" pos="0.0381186 0 0" quat="0.99961 0 0 0.0279101">
+                            <inertial pos="0.0190538 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.86825e-07 6.86825e-07 8.00224e-08" />
+                            <joint name="objects/hose_10" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.73" armature="2.5e-05" damping="0.0016" limited="true" />
+                            <geom size="0.007 0.0190538" pos="0.0190538 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+                            <body name="objects/hose_11" pos="0.0381075 0 0" quat="0.999382 0 0 0.0351392">
+                              <inertial pos="0.0190587 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.87091e-07 6.87091e-07 8.00231e-08" />
+                              <joint name="objects/hose_11" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.73" armature="2.5e-05" damping="0.0016" limited="true" />
+                              <geom size="0.007 0.0190587" pos="0.0190587 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+                              <body name="objects/hose_12" pos="0.0381174 0 0" quat="1 0 0 -0.000503476">
+                                <inertial pos="0.0190587 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.87092e-07 6.87092e-07 8.00231e-08" />
+                                <joint name="objects/hose_12" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.73" armature="2.5e-05" damping="0.0016" limited="true" />
+                                <geom size="0.007 0.0190587" pos="0.0190587 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+                                <body name="objects/hose_13" pos="0.0381174 0 0" quat="0.999257 0 0 -0.0385386">
+                                  <inertial pos="0.0190467 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.86446e-07 6.86446e-07 8.00214e-08" />
+                                  <joint name="objects/hose_13" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.73" armature="2.5e-05" damping="0.0016" limited="true" />
+                                  <geom size="0.007 0.0190467" pos="0.0190467 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+                                  <body name="objects/hose_14" pos="0.0380934 0 0" quat="0.993282 0 0 -0.115717">
+                                    <inertial pos="0.0189451 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.80989e-07 6.80989e-07 8.00073e-08" />
+                                    <joint name="objects/hose_14" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.73" armature="2.5e-05" damping="0.0016" limited="true" />
+                                    <geom size="0.007 0.0189451" pos="0.0189451 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+                                    <body name="objects/hose_15" pos="0.0378902 0 0" quat="0.9488 0 0 -0.315878">
+                                      <inertial pos="0.0184463 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.54536e-07 6.54536e-07 7.99362e-08" />
+                                      <joint name="objects/hose_15" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.504146" armature="2.5e-05" damping="0.0016" limited="true" />
+                                      <geom size="0.007 0.0184463" pos="0.0184463 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+                                      <body name="objects/hose_16" pos="0.0368926 0 0" quat="0.932584 0 0 -0.360953">
+                                        <inertial pos="0.018765 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.71372e-07 6.71372e-07 7.9982e-08" />
+                                        <joint name="objects/hose_16" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.43073" armature="2.5e-05" damping="0.0016" limited="true" />
+                                        <geom size="0.007 0.018765" pos="0.018765 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+                                        <body name="objects/hose_17" pos="0.03753 0 0" quat="0.889875 0 0 -0.456204">
+                                          <inertial pos="0.0180467 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.33748e-07 6.33748e-07 7.9877e-08" />
+                                          <joint name="objects/hose_17" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.171601" armature="2.5e-05" damping="0.0016" limited="true" />
+                                          <geom size="0.007 0.0180467" pos="0.0180467 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+                                          <body name="objects/hose_18" pos="0.0360933 0 0" quat="0.939691 0 0 -0.342026">
+                                            <inertial pos="0.0189662 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.82121e-07 6.82121e-07 8.00102e-08" />
+                                            <joint name="objects/hose_18" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.485396" armature="2.5e-05" damping="0.0016" limited="true" />
+                                            <geom size="0.007 0.0189662" pos="0.0189662 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+                                            <body name="objects/hose_19" pos="0.0379325 0 0" quat="0.994109 0 0 -0.108389">
+                                              <inertial pos="0.0190451 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.86359e-07 6.86359e-07 8.00212e-08" />
+                                              <joint name="objects/hose_19" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.73" armature="2.5e-05" damping="0.0016" limited="true" />
+                                              <geom size="0.007 0.0190451" pos="0.0190451 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+                                              <body name="objects/hose_20" pos="0.0380902 0 0" quat="0.999481 -0.000510784 -0.020711 -0.0246497">
+                                                <inertial pos="0.0190242 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.85237e-07 6.85237e-07 8.00183e-08" />
+                                                <joint name="objects/hose_20" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.73" armature="2.5e-05" damping="0.0016" limited="true" />
+                                                <geom size="0.007 0.0190242" pos="0.0190242 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+                                                <body name="objects/hose_21" pos="0.0380485 0 0" quat="0.990103 0.0131739 -0.0634465 0.12449">
+                                                  <inertial pos="0.0190488 0 0" quat="0.707107 0 -0.707107 0" mass="0.0034" diaginertia="6.86559e-07 6.86559e-07 8.00217e-08" />
+                                                  <joint name="objects/hose_21" type="ball" solreflimit="0.004" solimplimit="0.99 0.999" stiffness="0.008" range="0 0.73" armature="2.5e-05" damping="0.0016" limited="true" />
+                                                  <geom size="0.007 0.0190488" pos="0.0190488 0 0" quat="0.707107 0 -0.707107 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+                                                </body>
+                                              </body>
+                                            </body>
+                                          </body>
+                                        </body>
+                                      </body>
+                                    </body>
+                                  </body>
+                                </body>
+                              </body>
+                            </body>
+                          </body>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+    <body name="objects/nozzle" pos="0.431 0.115 0.756" quat="0.707107 0 -0.707107 0">
+      <inertial pos="0 0 -0.00423185" mass="0.0854" diaginertia="1.73638e-05 1.73638e-05 7.69267e-06" />
+      <joint name="objects/nozzle" type="free" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0149 0.0075" pos="0 0 -0.014" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mass="0.035" />
+      <geom size="0.0126 0.0185" pos="0 0 0.001" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="1.1 0.008 0.0005" solref="0.006" mass="0.047" />
+      <geom size="0.0104 0.009" pos="0 0 -0.031" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.007 0.007" pos="0 0 0.024" quat="0 1 0 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0034" />
+    </body>
+    <body name="objects/heater" pos="0.358 0.253 0.762" quat="0.707107 0 -0.707107 0">
+      <inertial pos="0 0 -0.0329093" mass="0.1478" diaginertia="0.000497294 0.000497294 9.717e-06" />
+      <joint name="objects/heater" type="free" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0209 0.0035" pos="0 0 -0.005" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mass="0.004" />
+      <geom size="0.0061 0.0765" pos="0 0 -0.089" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="0.75 0.008 0.0005" solref="0.006" mass="0.064" />
+      <geom size="0.014 0.0195" pos="0 0 0.01" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="1.15 0.008 0.0005" solref="0.006" mass="0.078" />
+      <geom name="objects/probe_lamp" size="0.003" pos="0.0138 0 0.016" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0032 0.005" pos="0 0 0.04" quat="0 1 0 0" type="capsule" contype="1024" conaffinity="256" condim="3" priority="1" friction="0.35 0.004 0.0002" solref="0.012 1.2" solimp="0.84 0.94 0.003" mass="0.0018" />
+    </body>
+  </worldbody>
+  <contact>
+    <exclude body1="left/l_index_palm_cover" body2="left/l_adductor_pollicis_cover" />
+    <exclude body1="left/l_adductor_pollicis_cover" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_adductor_pollicis_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_adductor_pollicis_cover" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_adductor_pollicis_cover" />
+    <exclude body1="left/l_thumb_proximal" body2="left/l_adductor_pollicis_cover" />
+    <exclude body1="left/l_thumb_proximal_abd" body2="left/l_adductor_pollicis_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_adductor_pollicis_cover" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_middle_finger_middle" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_midpalm_cover" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_mount" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_hypothenar_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_pinky_distal" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_pinky_middle" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_pinky_proximal" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_pinky_proximal_abd" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_pinky_proximal_abd_cover" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_pinky_proximal_cover" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_pinky_tip_sensor_frame" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_ring_finger_distal" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_ring_finger_middle" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_ring_finger_middle_cover" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_ring_finger_tip_sensor_frame" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_ring_palm_cover" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_thenar_cover" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_hypothenar_cover" />
+    <exclude body1="left/l_index_finger_distal" body2="left/l_index_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_distal" body2="left/l_index_finger_tip_sensor_frame" />
+    <exclude body1="left/l_index_finger_distal" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_index_finger_distal" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_distal" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_index_finger_distal" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_index_finger_distal" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_index_finger_distal" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_distal" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_index_finger_distal" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_index_finger_distal" />
+    <exclude body1="left/l_index_finger_middle" body2="left/l_index_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_middle" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_middle" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_middle" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_middle" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_index_finger_middle" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_index_finger_middle" />
+    <exclude body1="left/l_index_finger_proximal_abd" body2="left/l_index_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_tip_sensor_frame" body2="left/l_index_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_middle_finger_distal" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_middle_finger_middle" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_middle_finger_proximal_abd" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_middle_finger_tip_sensor_frame" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_ring_finger_distal" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_ring_finger_middle" />
+    <exclude body1="left/l_index_finger_middle_cover" body2="left/l_ring_finger_tip_sensor_frame" />
+    <exclude body1="left/l_index_finger_proximal" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_proximal" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_index_finger_proximal" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_index_finger_proximal" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_index_finger_proximal" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_index_finger_proximal" />
+    <exclude body1="left/l_wrist" body2="left/l_index_finger_proximal" />
+    <exclude body1="left/l_index_finger_proximal_abd" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_index_finger_proximal_abd" />
+    <exclude body1="left/l_wrist" body2="left/l_index_finger_proximal_abd" />
+    <exclude body1="left/l_index_finger_tip_sensor_frame" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd_cover" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd_cover" body2="left/l_middle_finger_middle" />
+    <exclude body1="left/l_index_finger_proximal_abd_cover" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd_cover" body2="left/l_middle_finger_proximal" />
+    <exclude body1="left/l_index_finger_proximal_abd_cover" body2="left/l_middle_finger_proximal_abd" />
+    <exclude body1="left/l_index_finger_proximal_abd_cover" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd_cover" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd_cover" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_index_finger_proximal_abd_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_thumb_proximal_abd" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_index_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_finger_tip_sensor_frame" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_index_finger_tip_sensor_frame" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_tip_sensor_frame" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_index_finger_tip_sensor_frame" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_index_finger_tip_sensor_frame" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_index_finger_tip_sensor_frame" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_index_finger_tip_sensor_frame" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_index_finger_tip_sensor_frame" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_index_finger_tip_sensor_frame" />
+    <exclude body1="left/l_index_palm_cover" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_index_palm_cover" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_index_palm_cover" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_index_palm_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_index_palm_cover" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_thumb_proximal_abd" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_index_palm_cover" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_middle_finger_tip_sensor_frame" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_distal" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_middle_finger_distal" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_middle_finger_distal" />
+    <exclude body1="left/l_middle_finger_middle" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_middle" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_middle" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_middle_finger_middle" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_middle_finger_middle" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_middle" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_tip_sensor_frame" body2="left/l_middle_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_pinky_distal" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_pinky_middle" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_pinky_tip_sensor_frame" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_ring_finger_distal" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_ring_finger_middle" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_ring_finger_proximal" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_ring_finger_proximal_abd" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_middle_cover" body2="left/l_ring_finger_tip_sensor_frame" />
+    <exclude body1="left/l_middle_finger_proximal" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_proximal" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_middle_finger_proximal" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_middle_finger_proximal" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_middle_finger_proximal" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_proximal" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_middle_finger_proximal" />
+    <exclude body1="left/l_wrist" body2="left/l_middle_finger_proximal" />
+    <exclude body1="left/l_middle_finger_proximal_abd" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_middle_finger_proximal_abd" />
+    <exclude body1="left/l_middle_finger_tip_sensor_frame" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_pinky_distal" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_pinky_middle" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_ring_finger_middle" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_ring_finger_proximal" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_ring_finger_proximal_abd" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_proximal_abd_cover" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_middle_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_tip_sensor_frame" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_middle_finger_tip_sensor_frame" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_middle_finger_tip_sensor_frame" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_middle_finger_tip_sensor_frame" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_middle_finger_tip_sensor_frame" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_middle_finger_tip_sensor_frame" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_finger_tip_sensor_frame" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_middle_finger_tip_sensor_frame" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_middle_finger_tip_sensor_frame" />
+    <exclude body1="left/l_middle_palm_cover" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_middle_palm_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_middle_palm_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_middle_palm_cover" body2="left/l_ring_finger_proximal" />
+    <exclude body1="left/l_middle_palm_cover" body2="left/l_ring_finger_proximal_abd" />
+    <exclude body1="left/l_middle_palm_cover" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_middle_palm_cover" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_middle_palm_cover" />
+    <exclude body1="left/l_midpalm_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_midpalm_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_ring_finger_distal" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_ring_finger_tip_sensor_frame" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_ring_palm_cover" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_thenar_cover" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_thumb_proximal_abd" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_midpalm_cover" />
+    <exclude body1="left/l_mount" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_mount" body2="left/l_thumb_middle_cover" />
+    <exclude body1="left/l_mount" body2="left/l_thumb_palm_cover" />
+    <exclude body1="left/l_palm_index_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thenar_cover" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_thumb_proximal_abd" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_palm_index_cover" />
+    <exclude body1="left/l_palm_middle_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_ring_finger_proximal" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_ring_palm_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thumb_proximal_abd" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_palm_middle_cover" />
+    <exclude body1="left/l_pinky_proximal" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_pinky_proximal_abd" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_pinky_proximal_abd_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_pinky_proximal_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_ring_finger_distal" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_ring_finger_proximal" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_ring_finger_tip_sensor_frame" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_ring_palm_cover" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_palm_ring_cover" />
+    <exclude body1="left/l_pinky_distal" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_pinky_distal" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_pinky_distal" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_pinky_distal" body2="left/l_pinky_tip_sensor_frame" />
+    <exclude body1="left/l_ring_finger_middle_cover" body2="left/l_pinky_distal" />
+    <exclude body1="left/l_pinky_middle" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_pinky_middle" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_middle_cover" body2="left/l_pinky_middle" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_pinky_middle" />
+    <exclude body1="left/l_pinky_proximal_abd" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_pinky_middle_cover" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_pinky_tip_sensor_frame" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_ring_finger_distal" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_ring_finger_middle" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_ring_finger_middle_cover" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_ring_finger_tip_sensor_frame" body2="left/l_pinky_middle_cover" />
+    <exclude body1="left/l_pinky_proximal" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_pinky_proximal" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_ring_finger_middle_cover" body2="left/l_pinky_proximal" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_pinky_proximal" />
+    <exclude body1="left/l_ring_palm_cover" body2="left/l_pinky_proximal" />
+    <exclude body1="left/l_wrist" body2="left/l_pinky_proximal" />
+    <exclude body1="left/l_pinky_proximal_abd" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_pinky_proximal_abd" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_ring_finger_middle_cover" body2="left/l_pinky_proximal_abd" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_pinky_proximal_abd" />
+    <exclude body1="left/l_ring_palm_cover" body2="left/l_pinky_proximal_abd" />
+    <exclude body1="left/l_wrist" body2="left/l_pinky_proximal_abd" />
+    <exclude body1="left/l_pinky_proximal_abd_cover" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_pinky_tip_sensor_frame" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_distal" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_middle" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_middle_cover" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_proximal" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_tip_sensor_frame" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_ring_palm_cover" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_pinky_proximal_abd_cover" />
+    <exclude body1="left/l_pinky_tip_sensor_frame" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_ring_finger_distal" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_ring_finger_proximal" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_ring_finger_tip_sensor_frame" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_ring_palm_cover" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_pinky_proximal_cover" />
+    <exclude body1="left/l_ring_finger_middle_cover" body2="left/l_pinky_tip_sensor_frame" />
+    <exclude body1="left/l_ring_finger_distal" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_ring_finger_distal" body2="left/l_ring_finger_tip_sensor_frame" />
+    <exclude body1="left/l_ring_finger_distal" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_ring_finger_middle" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_ring_finger_middle" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_ring_finger_middle_cover" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_tip_sensor_frame" body2="left/l_ring_finger_middle_cover" />
+    <exclude body1="left/l_ring_finger_proximal" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_proximal" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_ring_finger_proximal" />
+    <exclude body1="left/l_ring_finger_proximal_abd" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_ring_finger_proximal_abd" />
+    <exclude body1="left/l_ring_finger_tip_sensor_frame" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_proximal_abd_cover" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_ring_finger_proximal_abd_cover" />
+    <exclude body1="left/l_ring_finger_tip_sensor_frame" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_ring_palm_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_thumb_palm_cover" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_thumb_proximal" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_thumb_proximal_abd" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_thenar_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_thumb_middle_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_thumb_palm_cover" />
+    <exclude body1="left/l_thumb_distal" body2="left/l_thumb_tip_sensor_frame" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_thumb_middle_cover" />
+    <exclude body1="left/l_thumb_middle" body2="left/l_thumb_palm_cover" />
+    <exclude body1="left/l_thumb_middle_cover" body2="left/l_thumb_palm_cover" />
+    <exclude body1="left/l_thumb_proximal_abd" body2="left/l_thumb_middle_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_thumb_middle_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_thumb_middle_cover" />
+    <exclude body1="left/l_thumb_proximal" body2="left/l_thumb_palm_cover" />
+    <exclude body1="left/l_thumb_proximal_abd" body2="left/l_thumb_palm_cover" />
+    <exclude body1="left/l_thumb_tip_sensor_frame" body2="left/l_thumb_palm_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_thumb_palm_cover" />
+    <exclude body1="left/l_wrist" body2="left/l_thumb_proximal" />
+    <exclude body1="left/l_wrist" body2="left/l_thumb_proximal_abd" />
+    <exclude body1="right/r_index_palm_cover" body2="right/r_adductor_pollicis_cover" />
+    <exclude body1="right/r_adductor_pollicis_cover" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_adductor_pollicis_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_adductor_pollicis_cover" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_adductor_pollicis_cover" />
+    <exclude body1="right/r_thumb_proximal" body2="right/r_adductor_pollicis_cover" />
+    <exclude body1="right/r_thumb_proximal_abd" body2="right/r_adductor_pollicis_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_adductor_pollicis_cover" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_middle_finger_middle" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_midpalm_cover" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_mount" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_hypothenar_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_pinky_distal" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_pinky_middle" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_pinky_proximal" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_pinky_proximal_abd" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_pinky_proximal_abd_cover" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_pinky_proximal_cover" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_pinky_tip_sensor_frame" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_ring_finger_distal" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_ring_finger_middle" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_ring_finger_middle_cover" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_ring_finger_tip_sensor_frame" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_ring_palm_cover" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_thenar_cover" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_hypothenar_cover" />
+    <exclude body1="right/r_index_finger_distal" body2="right/r_index_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_distal" body2="right/r_index_finger_tip_sensor_frame" />
+    <exclude body1="right/r_index_finger_distal" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_index_finger_distal" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_distal" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_index_finger_distal" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_index_finger_distal" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_index_finger_distal" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_distal" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_index_finger_distal" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_index_finger_distal" />
+    <exclude body1="right/r_index_finger_middle" body2="right/r_index_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_middle" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_middle" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_middle" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_middle" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_index_finger_middle" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_index_finger_middle" />
+    <exclude body1="right/r_index_finger_proximal_abd" body2="right/r_index_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_tip_sensor_frame" body2="right/r_index_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_middle_finger_distal" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_middle_finger_middle" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_middle_finger_proximal_abd" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_middle_finger_tip_sensor_frame" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_ring_finger_distal" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_ring_finger_middle" />
+    <exclude body1="right/r_index_finger_middle_cover" body2="right/r_ring_finger_tip_sensor_frame" />
+    <exclude body1="right/r_index_finger_proximal" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_proximal" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_index_finger_proximal" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_index_finger_proximal" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_index_finger_proximal" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_index_finger_proximal" />
+    <exclude body1="right/r_wrist" body2="right/r_index_finger_proximal" />
+    <exclude body1="right/r_index_finger_proximal_abd" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_index_finger_proximal_abd" />
+    <exclude body1="right/r_wrist" body2="right/r_index_finger_proximal_abd" />
+    <exclude body1="right/r_index_finger_tip_sensor_frame" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd_cover" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd_cover" body2="right/r_middle_finger_middle" />
+    <exclude body1="right/r_index_finger_proximal_abd_cover" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd_cover" body2="right/r_middle_finger_proximal" />
+    <exclude body1="right/r_index_finger_proximal_abd_cover" body2="right/r_middle_finger_proximal_abd" />
+    <exclude body1="right/r_index_finger_proximal_abd_cover" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd_cover" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd_cover" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_index_finger_proximal_abd_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_thumb_proximal_abd" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_index_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_finger_tip_sensor_frame" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_index_finger_tip_sensor_frame" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_tip_sensor_frame" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_index_finger_tip_sensor_frame" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_index_finger_tip_sensor_frame" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_index_finger_tip_sensor_frame" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_index_finger_tip_sensor_frame" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_index_finger_tip_sensor_frame" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_index_finger_tip_sensor_frame" />
+    <exclude body1="right/r_index_palm_cover" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_index_palm_cover" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_index_palm_cover" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_index_palm_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_index_palm_cover" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_thumb_proximal_abd" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_index_palm_cover" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_middle_finger_tip_sensor_frame" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_distal" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_middle_finger_distal" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_middle_finger_distal" />
+    <exclude body1="right/r_middle_finger_middle" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_middle" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_middle" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_middle_finger_middle" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_middle_finger_middle" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_middle" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_tip_sensor_frame" body2="right/r_middle_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_pinky_distal" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_pinky_middle" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_pinky_tip_sensor_frame" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_ring_finger_distal" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_ring_finger_middle" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_ring_finger_proximal" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_ring_finger_proximal_abd" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_middle_cover" body2="right/r_ring_finger_tip_sensor_frame" />
+    <exclude body1="right/r_middle_finger_proximal" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_proximal" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_middle_finger_proximal" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_middle_finger_proximal" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_middle_finger_proximal" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_proximal" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_middle_finger_proximal" />
+    <exclude body1="right/r_wrist" body2="right/r_middle_finger_proximal" />
+    <exclude body1="right/r_middle_finger_proximal_abd" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_middle_finger_proximal_abd" />
+    <exclude body1="right/r_middle_finger_tip_sensor_frame" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_pinky_distal" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_pinky_middle" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_ring_finger_middle" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_ring_finger_proximal" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_ring_finger_proximal_abd" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_proximal_abd_cover" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_middle_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_tip_sensor_frame" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_middle_finger_tip_sensor_frame" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_middle_finger_tip_sensor_frame" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_middle_finger_tip_sensor_frame" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_middle_finger_tip_sensor_frame" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_middle_finger_tip_sensor_frame" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_finger_tip_sensor_frame" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_middle_finger_tip_sensor_frame" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_middle_finger_tip_sensor_frame" />
+    <exclude body1="right/r_middle_palm_cover" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_middle_palm_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_middle_palm_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_middle_palm_cover" body2="right/r_ring_finger_proximal" />
+    <exclude body1="right/r_middle_palm_cover" body2="right/r_ring_finger_proximal_abd" />
+    <exclude body1="right/r_middle_palm_cover" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_middle_palm_cover" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_middle_palm_cover" />
+    <exclude body1="right/r_midpalm_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_midpalm_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_ring_finger_distal" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_ring_finger_tip_sensor_frame" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_ring_palm_cover" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_thenar_cover" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_thumb_proximal_abd" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_midpalm_cover" />
+    <exclude body1="right/r_mount" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_mount" body2="right/r_thumb_middle_cover" />
+    <exclude body1="right/r_mount" body2="right/r_thumb_palm_cover" />
+    <exclude body1="right/r_palm_index_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thenar_cover" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_thumb_proximal_abd" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_palm_index_cover" />
+    <exclude body1="right/r_palm_middle_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_ring_finger_proximal" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_ring_palm_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thumb_proximal_abd" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_palm_middle_cover" />
+    <exclude body1="right/r_pinky_proximal" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_pinky_proximal_abd" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_pinky_proximal_abd_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_pinky_proximal_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_ring_finger_distal" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_ring_finger_proximal" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_ring_finger_tip_sensor_frame" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_ring_palm_cover" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_palm_ring_cover" />
+    <exclude body1="right/r_pinky_distal" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_pinky_distal" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_pinky_distal" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_pinky_distal" body2="right/r_pinky_tip_sensor_frame" />
+    <exclude body1="right/r_ring_finger_middle_cover" body2="right/r_pinky_distal" />
+    <exclude body1="right/r_pinky_middle" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_pinky_middle" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_middle_cover" body2="right/r_pinky_middle" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_pinky_middle" />
+    <exclude body1="right/r_pinky_proximal_abd" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_pinky_middle_cover" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_pinky_tip_sensor_frame" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_ring_finger_distal" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_ring_finger_middle" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_ring_finger_middle_cover" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_ring_finger_tip_sensor_frame" body2="right/r_pinky_middle_cover" />
+    <exclude body1="right/r_pinky_proximal" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_pinky_proximal" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_ring_finger_middle_cover" body2="right/r_pinky_proximal" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_pinky_proximal" />
+    <exclude body1="right/r_ring_palm_cover" body2="right/r_pinky_proximal" />
+    <exclude body1="right/r_wrist" body2="right/r_pinky_proximal" />
+    <exclude body1="right/r_pinky_proximal_abd" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_pinky_proximal_abd" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_ring_finger_middle_cover" body2="right/r_pinky_proximal_abd" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_pinky_proximal_abd" />
+    <exclude body1="right/r_ring_palm_cover" body2="right/r_pinky_proximal_abd" />
+    <exclude body1="right/r_wrist" body2="right/r_pinky_proximal_abd" />
+    <exclude body1="right/r_pinky_proximal_abd_cover" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_pinky_tip_sensor_frame" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_distal" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_middle" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_middle_cover" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_proximal" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_tip_sensor_frame" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_ring_palm_cover" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_pinky_proximal_abd_cover" />
+    <exclude body1="right/r_pinky_tip_sensor_frame" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_ring_finger_distal" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_ring_finger_proximal" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_ring_finger_tip_sensor_frame" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_ring_palm_cover" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_pinky_proximal_cover" />
+    <exclude body1="right/r_ring_finger_middle_cover" body2="right/r_pinky_tip_sensor_frame" />
+    <exclude body1="right/r_ring_finger_distal" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_ring_finger_distal" body2="right/r_ring_finger_tip_sensor_frame" />
+    <exclude body1="right/r_ring_finger_distal" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_ring_finger_middle" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_ring_finger_middle" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_ring_finger_middle_cover" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_tip_sensor_frame" body2="right/r_ring_finger_middle_cover" />
+    <exclude body1="right/r_ring_finger_proximal" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_proximal" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_ring_finger_proximal" />
+    <exclude body1="right/r_ring_finger_proximal_abd" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_ring_finger_proximal_abd" />
+    <exclude body1="right/r_ring_finger_tip_sensor_frame" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_proximal_abd_cover" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_ring_finger_proximal_abd_cover" />
+    <exclude body1="right/r_ring_finger_tip_sensor_frame" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_ring_palm_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_thumb_palm_cover" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_thumb_proximal" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_thumb_proximal_abd" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_thenar_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_thumb_middle_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_thumb_palm_cover" />
+    <exclude body1="right/r_thumb_distal" body2="right/r_thumb_tip_sensor_frame" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_thumb_middle_cover" />
+    <exclude body1="right/r_thumb_middle" body2="right/r_thumb_palm_cover" />
+    <exclude body1="right/r_thumb_middle_cover" body2="right/r_thumb_palm_cover" />
+    <exclude body1="right/r_thumb_proximal_abd" body2="right/r_thumb_middle_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_thumb_middle_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_thumb_middle_cover" />
+    <exclude body1="right/r_thumb_proximal" body2="right/r_thumb_palm_cover" />
+    <exclude body1="right/r_thumb_proximal_abd" body2="right/r_thumb_palm_cover" />
+    <exclude body1="right/r_thumb_tip_sensor_frame" body2="right/r_thumb_palm_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_thumb_palm_cover" />
+    <exclude body1="right/r_wrist" body2="right/r_thumb_proximal" />
+    <exclude body1="right/r_wrist" body2="right/r_thumb_proximal_abd" />
+    <exclude body1="objects/hose_0" body2="objects/hose_1" />
+    <exclude body1="objects/hose_21" body2="objects/nozzle" />
+    <exclude body1="objects/heater_cord_0" body2="objects/heater_cord_1" />
+    <exclude body1="objects/heater_cord_20" body2="objects/heater" />
+  </contact>
+  <equality>
+    <joint name="objects/thread_pitch" joint1="objects/thread_rise" joint2="objects/thread_turn" polycoef="0 0.00416697 0 0 0" solref="-220000 -1100" solimp="0.999 0.9999 0.0001" />
+    <weld name="objects/thread_engagement" body1="objects/thread_guide" body2="objects/stopper" relpose="0 0 0 1 0 0 0" torquescale="0.8" solref="-220000 -1000" solimp="0.999 0.9999 0.0001" />
+    <joint name="objects/outer_thread_pitch" joint1="objects/outer_thread_rise" joint2="objects/outer_thread_turn" polycoef="0 0.00700282 0 0 0" solref="-220000 -1100" solimp="0.999 0.9999 0.0001" />
+    <weld name="objects/outer_thread_engagement" body1="objects/outer_thread_guide" body2="objects/cup" relpose="0 0 0 1 0 0 0" torquescale="0.8" solref="-220000 -1000" solimp="0.999 0.9999 0.0001" />
+    <connect name="objects/hose_end" body1="objects/hose_21" body2="objects/nozzle" anchor="0.0380976 0 0" solref="0.004" solimp="0.99 0.999" />
+    <connect name="objects/heater_cord_end" body1="objects/heater_cord_20" body2="objects/heater" anchor="0.0422796 0 0" solref="0.004" solimp="0.99 0.999" />
+    <joint name="motion/waist_yaw_joint" joint1="waist_yaw_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/waist_roll_joint" joint1="waist_roll_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/waist_pitch_joint" joint1="waist_pitch_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_shoulder_pitch_joint" joint1="right_shoulder_pitch_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_shoulder_roll_joint" joint1="right_shoulder_roll_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_shoulder_yaw_joint" joint1="right_shoulder_yaw_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_elbow_joint" joint1="right_elbow_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_wrist_roll_joint" joint1="right_wrist_roll_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_wrist_yaw_joint" joint1="right_wrist_yaw_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_wrist_pitch_joint" joint1="right_wrist_pitch_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_shoulder_pitch_joint" joint1="left_shoulder_pitch_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_shoulder_roll_joint" joint1="left_shoulder_roll_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_shoulder_yaw_joint" joint1="left_shoulder_yaw_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_elbow_joint" joint1="left_elbow_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_wrist_roll_joint" joint1="left_wrist_roll_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_wrist_yaw_joint" joint1="left_wrist_yaw_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_wrist_pitch_joint" joint1="left_wrist_pitch_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+  </equality>
+  <actuator>
+    <general name="waist_yaw_joint" joint="waist_yaw_joint" ctrlrange="-2.618 2.618" ctrllimited="false" forcerange="-97 97" input="pos" biastype="affine" gainprm="10303.8" biasprm="0 -10303.7532969 -325.830504569" />
+    <general name="waist_roll_joint" joint="waist_roll_joint" ctrlrange="-0.211 0.211" ctrllimited="false" forcerange="-194 194" input="pos" biastype="affine" gainprm="20607.5" biasprm="0 -20607.5065938 -513.466134459" />
+    <general name="waist_pitch_joint" joint="waist_pitch_joint" ctrlrange="-0.211 0.211" ctrllimited="false" forcerange="-194 194" input="pos" biastype="affine" gainprm="20607.5" biasprm="0 -20607.5065938 -567.403512119" />
+    <general name="right_shoulder_pitch_joint" joint="right_shoulder_pitch_joint" ctrlrange="-3.14 1.5708" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -66.9735186035" />
+    <general name="right_shoulder_roll_joint" joint="right_shoulder_roll_joint" ctrlrange="-2.2515 2.2515" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -62.1916883859" />
+    <general name="right_shoulder_yaw_joint" joint="right_shoulder_yaw_joint" ctrlrange="-2.618 2.618" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -29.5651858194" />
+    <general name="right_elbow_joint" joint="right_elbow_joint" ctrlrange="-1.0472 1.5708" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -37.5033007783" />
+    <general name="right_wrist_roll_joint" joint="right_wrist_roll_joint" ctrlrange="-2.67 2.67" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -7.20176070834" />
+    <general name="right_wrist_yaw_joint" joint="right_wrist_yaw_joint" ctrlrange="-0.7854 0.7854" ctrllimited="false" forcerange="-12.5 12.5" input="pos" biastype="affine" gainprm="299.878" biasprm="0 -299.878060123 -6.61315345499" />
+    <general name="right_wrist_pitch_joint" joint="right_wrist_pitch_joint" ctrlrange="-1.309 1.309" ctrllimited="false" forcerange="-12.5 12.5" input="pos" biastype="affine" gainprm="299.878" biasprm="0 -299.878060123 -6.68725677234" />
+    <general name="left_shoulder_pitch_joint" joint="left_shoulder_pitch_joint" ctrlrange="-3.14 1.5708" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -66.9734860346" />
+    <general name="left_shoulder_roll_joint" joint="left_shoulder_roll_joint" ctrlrange="-2.2515 2.2515" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -62.1916632344" />
+    <general name="left_shoulder_yaw_joint" joint="left_shoulder_yaw_joint" ctrlrange="-2.618 2.618" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -29.5651546016" />
+    <general name="left_elbow_joint" joint="left_elbow_joint" ctrlrange="-1.0472 1.5708" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -37.5032655727" />
+    <general name="left_wrist_roll_joint" joint="left_wrist_roll_joint" ctrlrange="-2.67 2.67" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -7.201757696" />
+    <general name="left_wrist_yaw_joint" joint="left_wrist_yaw_joint" ctrlrange="-0.7854 0.7854" ctrllimited="false" forcerange="-12.5 12.5" input="pos" biastype="affine" gainprm="299.878" biasprm="0 -299.878060123 -6.61313538315" />
+    <general name="left_wrist_pitch_joint" joint="left_wrist_pitch_joint" ctrlrange="-1.309 1.309" ctrllimited="false" forcerange="-12.5 12.5" input="pos" biastype="affine" gainprm="299.878" biasprm="0 -299.878060123 -6.68723943928" />
+    <general name="left/l_THJ0" joint="left/l_thumb_cmc_flex" ctrlrange="-1.187 1.291" forcerange="-0.6204 0.6204" input="pos" biastype="affine" gainprm="2.8099" biasprm="0 -2.8099 -0.08944" />
+    <general name="left/l_THJ1" joint="left/l_thumb_cmc_abd" ctrlrange="-1.484 0.698" forcerange="-0.53175 0.53175" input="pos" biastype="affine" gainprm="2.7503" biasprm="0 -2.7503 -0.08755" />
+    <general name="left/l_THJ2" joint="left/l_thumb_mcp" ctrlrange="-1.047 1.57" forcerange="-0.3324 0.3324" input="pos" biastype="affine" gainprm="0.9767" biasprm="0 -0.9767 -0.03109" />
+    <general name="left/l_THJ3" joint="left/l_thumb_ip" ctrlrange="-1.047 1.57" forcerange="-0.19935 0.19935" input="pos" biastype="affine" gainprm="0.8017" biasprm="0 -0.8017 -0.02552" />
+    <general name="left/l_FFJ0" joint="left/l_index_finger_mcp_flex" ctrlrange="-1.047 1.57" forcerange="-0.6204 0.6204" input="pos" biastype="affine" gainprm="2.9012" biasprm="0 -2.9012 -0.09235" />
+    <general name="left/l_FFJ1" joint="left/l_index_finger_mcp_abd" ctrlrange="-0.698 0.698" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="1.3541" biasprm="0 -1.3541 -0.0431" />
+    <general name="left/l_FFJ2" joint="left/l_index_finger_pip" ctrlrange="-1.047 2.094" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.882" biasprm="0 -0.882 -0.02807" />
+    <general name="left/l_FFJ3" joint="left/l_index_finger_dip" ctrlrange="-1.047 1.57" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.7951" biasprm="0 -0.7951 -0.02531" />
+    <general name="left/l_MFJ0" joint="left/l_middle_finger_mcp_flex" ctrlrange="-1.047 1.57" forcerange="-0.6204 0.6204" input="pos" biastype="affine" gainprm="2.9016" biasprm="0 -2.9016 -0.09236" />
+    <general name="left/l_MFJ1" joint="left/l_middle_finger_mcp_abd" ctrlrange="-0.698 0.698" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="1.3541" biasprm="0 -1.3541 -0.0431" />
+    <general name="left/l_MFJ2" joint="left/l_middle_finger_pip" ctrlrange="-1.047 2.094" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.882" biasprm="0 -0.882 -0.02807" />
+    <general name="left/l_MFJ3" joint="left/l_middle_finger_dip" ctrlrange="-1.047 1.57" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.7951" biasprm="0 -0.7951 -0.02531" />
+    <general name="left/l_RFJ0" joint="left/l_ring_finger_mcp_flex" ctrlrange="-1.047 1.57" forcerange="-0.6204 0.6204" input="pos" biastype="affine" gainprm="2.901" biasprm="0 -2.901 -0.09234" />
+    <general name="left/l_RFJ1" joint="left/l_ring_finger_mcp_abd" ctrlrange="-0.698 0.698" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="1.3541" biasprm="0 -1.3541 -0.0431" />
+    <general name="left/l_RFJ2" joint="left/l_ring_finger_pip" ctrlrange="-1.047 2.094" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.882" biasprm="0 -0.882 -0.02807" />
+    <general name="left/l_RFJ3" joint="left/l_ring_finger_dip" ctrlrange="-1.047 1.57" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.7951" biasprm="0 -0.7951 -0.02531" />
+    <general name="left/l_LFJ0" joint="left/l_pinky_mcp_flex" ctrlrange="-1.047 1.57" forcerange="-0.66915 0.66915" input="pos" biastype="affine" gainprm="2.7113" biasprm="0 -2.7113 -0.0863" />
+    <general name="left/l_LFJ1" joint="left/l_pinky_mcp_abd" ctrlrange="-0.698 0.698" forcerange="-0.16725 0.16725" input="pos" biastype="affine" gainprm="1.2229" biasprm="0 -1.2229 -0.03893" />
+    <general name="left/l_LFJ2" joint="left/l_pinky_pip" ctrlrange="-1.047 2.094" forcerange="-0.16725 0.16725" input="pos" biastype="affine" gainprm="0.8682" biasprm="0 -0.8682 -0.02764" />
+    <general name="left/l_LFJ3" joint="left/l_pinky_dip" ctrlrange="-1.047 1.57" forcerange="-0.16725 0.16725" input="pos" biastype="affine" gainprm="0.7951" biasprm="0 -0.7951 -0.02531" />
+    <general name="right/r_THJ0" joint="right/r_thumb_cmc_flex" ctrlrange="-1.187 1.291" forcerange="-0.6204 0.6204" input="pos" biastype="affine" gainprm="2.8099" biasprm="0 -2.8099 -0.08944" />
+    <general name="right/r_THJ1" joint="right/r_thumb_cmc_abd" ctrlrange="-1.484 0.698" forcerange="-0.53175 0.53175" input="pos" biastype="affine" gainprm="2.7503" biasprm="0 -2.7503 -0.08755" />
+    <general name="right/r_THJ2" joint="right/r_thumb_mcp" ctrlrange="-1.047 1.57" forcerange="-0.3324 0.3324" input="pos" biastype="affine" gainprm="0.9767" biasprm="0 -0.9767 -0.03109" />
+    <general name="right/r_THJ3" joint="right/r_thumb_ip" ctrlrange="-1.047 1.57" forcerange="-0.19935 0.19935" input="pos" biastype="affine" gainprm="0.8017" biasprm="0 -0.8017 -0.02552" />
+    <general name="right/r_FFJ0" joint="right/r_index_finger_mcp_flex" ctrlrange="-1.047 1.57" forcerange="-0.6204 0.6204" input="pos" biastype="affine" gainprm="2.9012" biasprm="0 -2.9012 -0.09235" />
+    <general name="right/r_FFJ1" joint="right/r_index_finger_mcp_abd" ctrlrange="-0.698 0.698" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="1.3541" biasprm="0 -1.3541 -0.0431" />
+    <general name="right/r_FFJ2" joint="right/r_index_finger_pip" ctrlrange="-1.047 2.094" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.882" biasprm="0 -0.882 -0.02807" />
+    <general name="right/r_FFJ3" joint="right/r_index_finger_dip" ctrlrange="-1.047 1.57" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.7951" biasprm="0 -0.7951 -0.02531" />
+    <general name="right/r_MFJ0" joint="right/r_middle_finger_mcp_flex" ctrlrange="-1.047 1.57" forcerange="-0.6204 0.6204" input="pos" biastype="affine" gainprm="2.9016" biasprm="0 -2.9016 -0.09236" />
+    <general name="right/r_MFJ1" joint="right/r_middle_finger_mcp_abd" ctrlrange="-0.698 0.698" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="1.3541" biasprm="0 -1.3541 -0.0431" />
+    <general name="right/r_MFJ2" joint="right/r_middle_finger_pip" ctrlrange="-1.047 2.094" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.882" biasprm="0 -0.882 -0.02807" />
+    <general name="right/r_MFJ3" joint="right/r_middle_finger_dip" ctrlrange="-1.047 1.57" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.7951" biasprm="0 -0.7951 -0.02531" />
+    <general name="right/r_RFJ0" joint="right/r_ring_finger_mcp_flex" ctrlrange="-1.047 1.57" forcerange="-0.6204 0.6204" input="pos" biastype="affine" gainprm="2.901" biasprm="0 -2.901 -0.09234" />
+    <general name="right/r_RFJ1" joint="right/r_ring_finger_mcp_abd" ctrlrange="-0.698 0.698" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="1.3541" biasprm="0 -1.3541 -0.0431" />
+    <general name="right/r_RFJ2" joint="right/r_ring_finger_pip" ctrlrange="-1.047 2.094" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.882" biasprm="0 -0.882 -0.02807" />
+    <general name="right/r_RFJ3" joint="right/r_ring_finger_dip" ctrlrange="-1.047 1.57" forcerange="-0.25095 0.25095" input="pos" biastype="affine" gainprm="0.7951" biasprm="0 -0.7951 -0.02531" />
+    <general name="right/r_LFJ0" joint="right/r_pinky_mcp_flex" ctrlrange="-1.047 1.57" forcerange="-0.66915 0.66915" input="pos" biastype="affine" gainprm="2.7113" biasprm="0 -2.7113 -0.0863" />
+    <general name="right/r_LFJ1" joint="right/r_pinky_mcp_abd" ctrlrange="-0.698 0.698" forcerange="-0.16725 0.16725" input="pos" biastype="affine" gainprm="1.2229" biasprm="0 -1.2229 -0.03893" />
+    <general name="right/r_LFJ2" joint="right/r_pinky_pip" ctrlrange="-1.047 2.094" forcerange="-0.16725 0.16725" input="pos" biastype="affine" gainprm="0.8682" biasprm="0 -0.8682 -0.02764" />
+    <general name="right/r_LFJ3" joint="right/r_pinky_dip" ctrlrange="-1.047 1.57" forcerange="-0.16725 0.16725" input="pos" biastype="affine" gainprm="0.7951" biasprm="0 -0.7951 -0.02531" />
+  </actuator>
+  <sensor>
+    <accelerometer site="left/l_wrist_imu_frame" name="left/l_wrist_imu_acc" />
+    <gyro site="left/l_wrist_imu_frame" name="left/l_wrist_imu_gyro" />
+    <accelerometer site="right/r_wrist_imu_frame" name="right/r_wrist_imu_acc" />
+    <gyro site="right/r_wrist_imu_frame" name="right/r_wrist_imu_gyro" />
+  </sensor>
+  <custom>
+    <numeric name="right_hand_mount" size="3" data="0.11879 -0.029552 -1.2824e-05" />
+    <numeric name="left_hand_mount" size="3" data="0.11879 0.029552 -1.2824e-05" />
+    <numeric name="left_hand_mount_inertia" size="11" data="0.0643098 0.0235027 -0.0049926 -0.00539664 -0.22618 0.958624 -0.0258835 -0.170918 3.11534e-05 3.41114e-05 5.48477e-05" />
+    <numeric name="right_hand_mount_inertia" size="11" data="0.0643057 0.0235032 0.00496643 -0.00539705 0.224135 0.95866 0.03292 -0.172195 3.12017e-05 3.41388e-05 5.48605e-05" />
+  </custom>
+</mujoco>

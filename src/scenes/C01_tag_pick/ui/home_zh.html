@@ -1,0 +1,44 @@
+<h1>把圆柱放上杯垫</h1>
+
+<p>欢迎进入<strong>自动化例程</strong>。这一次，把相机定位、末端移动和夹爪开合连起来，让机器人自己找到圆柱，拿起来，稳稳放到杯垫上。</p>
+
+<p>先在 SIM 里确认两个标签都朝上，手臂没有挡住画面。打开 Notebook，运行到输出 <code>pick</code> 和 <code>place</code> 的那一格，先看看机器人打算在哪儿抓、在哪儿放。</p>
+
+<a class="guide-card" href="#file/notebook.ipynb">
+  <i data-icon="Notebook"></i>
+  <span><strong>打开 Notebook</strong><small>让机器人回到起点，拍照并计算抓放位置</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="Ruler"></i>为什么一个减，另一个加？</h2>
+
+<p>圆柱高 6 厘米。为避免夹爪底座碰到顶面，从顶部的 1 号标签往下量 1.6 厘米夹住圆柱。放下时，同一夹持点应在杯垫的 2 号标签上方 4.4 厘米。</p>
+
+<div class="guide-grid">
+  <div class="guide-stat"><strong>−1.6 cm</strong>从 1 号标签向下抓</div>
+  <div class="guide-stat"><strong>+4.4 cm</strong>从 2 号标签向上放</div>
+</div>
+
+<h2><i data-icon="Robot"></i>跟着夹爪走一遍</h2>
+
+<p>运行最后一格。夹爪从抓取点上方 <strong>5.5 厘米</strong>处下降，夹紧后先抬起，再平移到杯垫上方。<code>robot.motion()</code> 把这些动作连在一起，搬运途中夹爪会保持闭合。</p>
+
+<aside class="guide-note">
+  <i data-icon="Tips"></i>
+  <p>等夹爪松开并退回，检查圆柱是否直立、底面是否落在杯垫中央。再跑一轮前先移开圆柱，露出 2 号标签，重新拍照定位。</p>
+</aside>
+
+<h2 data-interactive><i data-icon="Experiment"></i>让 Agent 测试不同的起点</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Camera"></i>
+    <span>在仿真里完成一次抓放，保存定位、夹起和松开三个时刻的画面，核对圆柱是否放稳。</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="ChartLine"></i>
+    <span>把圆柱放在三个不同的起点，分别重新定位并搬运，记录每次落点到杯垫中心的水平距离。</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

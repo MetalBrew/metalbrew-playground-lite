@@ -1,0 +1,38 @@
+{
+  "model": "A05_popcorn",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": true,
+  "real": false,
+  "effectors": [
+    "gripper",
+    "hand"
+  ],
+  "effector": "gripper",
+  "solver": "KeyIK",
+  "mode": "workcell",
+  "engines": [
+    "Jolt"
+  ],
+  "title": {
+    "zh": "爆米花铲取",
+    "en": "Scooping popcorn"
+  },
+  "objects": "scene/models/objects.xml",
+  "resources": [
+    "grains.json"
+  ],
+  "recording": {},
+  "summary": {
+    "zh": "握住铲柄，把 10 粒爆米花从料斗舀进纸盒。",
+    "en": "Grip the scoop and transfer ten pieces of popcorn from the hopper into the carton."
+  },
+  "gallery": {
+    "galleryCamera": "worktableOblique"
+  },
+  "demo": "scene/teleop/demo.json",
+  "models": {
+    "carton": {"body": "objects/carton"},
+    "machine": {"body": "objects/machine"}
+  }
+}

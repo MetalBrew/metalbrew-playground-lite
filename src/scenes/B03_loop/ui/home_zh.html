@@ -1,0 +1,42 @@
+<h1>周期控制与反馈</h1>
+
+<p>让手肘弯曲一秒，停在新角度，再换个目标。你只需要写两次目标值，控制器却会在这段时间里反复读回关节状态、更新指令。这就是一次<strong>控制循环</strong>。</p>
+
+<a class="guide-card" href="#file/notebook.ipynb">
+  <i data-icon="Notebook"></i>
+  <span><strong>打开 Notebook</strong><small>读出控制周期，观察右肘连续两秒的动作</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="Time"></i>一秒里有多少次更新？</h2>
+
+<p>先运行 <code>robot.prepare().dt</code>。返回值是每个控制周期的秒数。用 1 除以它，就能估算每秒更新多少次。例如每步 0.01 秒，一秒就有约 100 步。</p>
+
+<div class="guide-row" data-interactive>
+  <span class="guide-caption">当前控制频率</span>
+  <span class="guide-tag"><i data-icon="Speed"></i><output data-state="robot.hz">—</output> Hz</span>
+</div>
+
+<div class="guide-grid">
+  <div class="guide-stat"><strong>第 1 秒</strong>右肘目标 1.0 rad</div>
+  <div class="guide-stat"><strong>第 2 秒</strong>右肘目标 0.8 rad</div>
+</div>
+
+<p>两次 <code>loop</code> 写在同一个 <code>session</code> 里，所以换目标时无需重新进入控制模式。看清手臂改变方向的时刻，最后运行 <code>elbow.angle</code>，检查结束时的角度。</p>
+
+<h2><i data-icon="Experiment"></i>让第二段来得更早</h2>
+
+<p>只把第一次循环的 <code>duration</code> 改成 0.3。手肘来得及到达第一个目标吗？最后一个读数看不出中间发生的事，可以把每一步都记录下来。</p>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="ChartLine"></i>
+    <span>帮我在 SIM 里对比 1 秒和 0.3 秒两种切换时机，把目标与实测角度画在一张图上，标出换向点。</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Edit"></i>
+    <span>把 Notebook 里的两段动作改成连续三次屈伸，保持一个控制会话，结束时回到初始角度。</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

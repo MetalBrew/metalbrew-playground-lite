@@ -1,0 +1,12 @@
+.pieces{display:flex;flex-direction:column;gap:5px}
+.pieces>span{display:flex;justify-content:space-between}
+.pieces small{font-size:var(--text-caption);color:var(--muted)}
+.puzzle-actions>button:first-child{flex:1.6}
+.shape-status{padding:14px 12px}
+.shape-status .pieces{gap:13px}
+.shape-status .pieces>span{align-items:center;font-size:var(--text-compact);font-weight:var(--weight-control);line-height:1.4}
+.piece-label{display:flex;align-items:center;gap:7px}
+.piece-symbol{width:16px;text-align:center;font-family:system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;font-size:17px;line-height:1;color:var(--soft-ink)}
+.shape-status small{display:flex;align-items:center;gap:4px;font-size:var(--text-caption);font-weight:var(--weight-control);color:var(--muted)}
+.shape-status small.complete{color:var(--success)}
+.piece-check{display:inline-flex}

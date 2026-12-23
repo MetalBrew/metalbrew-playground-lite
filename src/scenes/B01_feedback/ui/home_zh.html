@@ -1,0 +1,35 @@
+<h1>读取机器人状态</h1>
+
+<p>欢迎进入<strong>基本例程</strong>！从这一课开始，我们会从零开始学习 MetalBrew SDK。只用几行 Python，就能读取关节状态、控制手臂。等学会了使用相机和夹爪，就可以把这些动作串成一次自动抓放。</p>
+
+<p>机器人静止时，手肘还在用力吗？我们准备了一份能直接运行的 Notebook。保持顶栏选中 <strong>SIM</strong>，从第一格代码开始，逐格运行，结果会出现在代码下方。</p>
+
+<a class="guide-card" href="#file/notebook.ipynb">
+  <i data-icon="Notebook"></i>
+  <span><strong>打开 Notebook</strong><small>创建第一个 Robot，读取左右手肘的状态</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="CodeComputer"></i>从一行代码读懂反馈</h2>
+
+<pre><code>robot.right.elbow.angle</code></pre>
+
+<p>从左往右读，依次是机器人、右臂、手肘和角度。把 <code>right</code> 改成 <code>left</code> 再运行，就能和下一格 <code>robot.read("left_elbow")</code> 的第一个数对照。</p>
+
+<p>后两个数是角速度和力矩。即使速度接近零，手臂为了抵消重力也可能需要力矩。最后两格会告诉你全身能读到多少个关节，以及它们的名字。</p>
+
+<a class="guide-card" href="#chat">
+  <i data-icon="ChartLine"></i>
+  <span>在仿真中采集两秒的双肘反馈，画出角速度和力矩随时间的变化，标上单位。</span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="Connect"></i>把同一份代码带到真机</h2>
+
+<p>手边有 MetalBrew 机器人时，可以在电脑上从顶栏连接 <strong>REAL</strong>，重新运行第一格确认机型，再读一次关节。这一课只读取状态，不会让手臂运动。</p>
+
+<a class="guide-card" href="#chat">
+  <i data-icon="Robot"></i>
+  <span>带我把这份 Notebook 迁移到真机，逐步说明连接、机型确认和只读验证，标出哪些反馈可能缺失。</span>
+  <i data-icon="Right"></i>
+</a>

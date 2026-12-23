@@ -1,0 +1,8 @@
+.fill-counter{flex-direction:row;align-items:center;justify-content:space-between;margin-top:17px;gap:4px}
+.fill-counter>div:first-child{display:flex;flex-direction:column;gap:3px}
+.fill-counter strong{font-weight:var(--weight-control);font-size:var(--text-compact)}
+.fill-counter>div:last-child{white-space:nowrap}
+.fill-counter b{font-size:43px;line-height:1.1;font-weight:var(--weight-control);letter-spacing:-1.5px}
+.fill-counter span{font-size:var(--text-caption)}
+#fill-message{font-size:var(--text-caption);color:var(--muted)}
+#fill-message.complete{color:var(--success)}

@@ -1,0 +1,34 @@
+{
+  "model": "A04_parcel_ramps",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": true,
+  "real": false,
+  "effectors": [
+    "gripper",
+    "hand"
+  ],
+  "effector": "gripper",
+  "solver": "KeyIK",
+  "mode": "workcell",
+  "title": {
+    "zh": "斜坡快递分拣",
+    "en": "Ramp sorting"
+  },
+  "objects": "scene/models/objects.xml",
+  "summary": {
+    "zh": "把左坡送来的纸箱和软包移到右坡，让它们滑进购物筐。",
+    "en": "Move boxes and mailers from the left ramp to the right so they slide into the basket."
+  },
+  "gallery": {
+    "galleryCamera": "wideWorkstation",
+    "minViewAspect": 1.45
+  },
+  "models": {
+    "parcel_00": {"body": "objects/parcel_00"},
+    "parcel_01": {"body": "objects/parcel_01"},
+    "parcel_02": {"body": "objects/parcel_02"},
+    "parcel_03": {"body": "objects/parcel_03"},
+    "shopping_basket": {"body": "objects/shopping_basket"}
+  }
+}

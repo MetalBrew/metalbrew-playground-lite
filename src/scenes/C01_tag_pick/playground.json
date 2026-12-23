@@ -1,0 +1,34 @@
+{
+  "model": "shared/tags",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": false,
+  "real": true,
+  "mode": "workcell",
+  "stereo": true,
+  "title": {
+    "zh": "把圆柱放上杯垫",
+    "en": "Place a cylinder on a coaster"
+  },
+  "objects": "scene/models/objects.xml",
+  "summary": {
+    "zh": "识别两个标签，抓取圆柱并放到杯垫上。",
+    "en": "Locate both tags and move the cylinder onto the coaster."
+  },
+  "gallery": {
+    "galleryCamera": "worktableOblique",
+    "highlight": 4
+  },
+  "models": {
+    "cylinder": {
+      "body": "objects/cylinder",
+      "description": "Cylinder",
+      "symmetry": "z"
+    },
+    "pad": {
+      "body": "objects/pad",
+      "description": "Coaster",
+      "symmetry": "z"
+    }
+  }
+}

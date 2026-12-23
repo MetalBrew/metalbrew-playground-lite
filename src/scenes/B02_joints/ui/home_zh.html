@@ -1,0 +1,39 @@
+<h1>控制一个或多个关节</h1>
+
+<p>上一课从手肘读出了一个角度。这一次，试着反过来给手肘一个目标。先把右肘弯到 <strong>1 弧度</strong>，大约是 57°，再让两条手臂一起动。</p>
+
+<a class="guide-card" href="#file/notebook.ipynb">
+  <i data-icon="Notebook"></i>
+  <span><strong>打开 Notebook</strong><small>在 SIM 中分别运行单关节和双关节动作</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="Aiming"></i>目标和读数相差多少？</h2>
+
+<p>第一格把右肘命名为 <code>elbow</code>。运行下一格时，看一眼手臂，再看代码下方返回的实际角度。你可以把目标改成 0.8，看看这 0.2 弧度在手腕处能产生多大位移。</p>
+
+<pre><code>elbow.move(1.0)</code></pre>
+
+<h2><i data-icon="Hands"></i>让左右肘同时出发</h2>
+
+<p>把右肘先送回 1.0，再运行最后一格。<code>robot.write</code> 一次给右肘 0.8、左肘 1.0 两个目标。如果刚才已经让右肘停在 0.8，这一格看起来就可能只有左边在动。</p>
+
+<aside class="guide-note">
+  <i data-icon="Tips"></i>
+  <p>打开机器人交互屏的“系统状态”，在关节角列表里找到两侧的肘关节。对照读数前先看单位，SDK 返回的是弧度。</p>
+</aside>
+
+<h2 data-interactive><i data-icon="Experiment"></i>让 Agent 加一组对照动作</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Cycle"></i>
+    <span>在仿真中让左右肘交换目标角度，再回到起始姿势。记录每次到位后的实测值。</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="ChartLine"></i>
+    <span>在 Notebook 里加一格，让右肘用一秒和两秒走完同一段动作，画出两条速度曲线。</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

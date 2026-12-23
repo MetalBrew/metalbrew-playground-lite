@@ -1,0 +1,7 @@
+{
+  "candy": {"name":"巧克力棒","source":"Nestle_Candy_19_oz_Butterfinger_Singles_116567","scale":0.67,"mass":0.055,"shape":"box","label":[[0.42857,0.6022],[0.79341,0.68352],[0.3978,0.71429]],"slots":[[-0.036,-0.222,0,180],[-0.036,-0.138,0,180]],"roll":180},
+  "tape": {"name":"绝缘胶带","source":"3M_Vinyl_Tape_Green_1_x_36_yd","scale":0.62,"graspScale":0.64,"mass":0.05,"shape":"cylinder","label":[[0.32747,0.83297],[0.66813,0.82637],[0.32967,0.88352]],"slots":[[-0.048,-0.052,0,80],[-0.048,0.042,0,90],[-0.048,0.136,0,100]]},
+  "crayons": {"name":"彩色蜡笔","source":"Crayola_Crayons_24_count","scale":0.75,"mass":0.125,"shape":"box","label":[[0.43956,0.4989],[0.66374,0.49451],[0.43956,0.77363]],"slots":[[-0.048,0.222,0,180]]},
+  "coffee": {"name":"速溶咖啡","source":"Nescafe_Tasters_Choice_Instant_Coffee_Decaf_House_Blend_Light_7_oz","scale":0.65,"graspScale":0.7,"mass":0.21,"shape":"box","label":[[0.14286,0.43077],[0.29011,0.37582],[0.2044,0.60659]],"slots":[[-0.029,-0.198,1,-25],[-0.029,-0.068,1,-25]]},
+  "sprinkles": {"name":"金色糖珠","source":"Wilton_Pearlized_Sugar_Sprinkles_525_oz_Gold","scale":0.86,"mass":0.165,"shape":"cylinder","label":[[0.01978,0.4044],[0.14945,0.42418],[0.01099,0.61978]],"slots":[[-0.034,0.061,1,-133],[-0.034,0.19,1,-133]]}
+}

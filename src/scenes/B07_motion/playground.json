@@ -1,0 +1,20 @@
+{
+  "model": "shared/lift",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": false,
+  "real": true,
+  "mode": "dynamics",
+  "title": {
+    "zh": "末端移动与夹爪",
+    "en": "Tool motion and gripper"
+  },
+  "objects": "scene/models/objects.xml",
+  "summary": {
+    "zh": "抬高右夹爪，合拢再张开，最后回到起点。",
+    "en": "Raise the right gripper, close and open it, then return to the start."
+  },
+  "gallery": {
+    "galleryCamera": "simulation"
+  }
+}

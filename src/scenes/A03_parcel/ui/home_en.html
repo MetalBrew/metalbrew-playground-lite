@@ -1,0 +1,55 @@
+<h1>Parcel sorting</h1>
+
+<p>Four boxes and two soft mailers come around the bend. By the time you turn the first box to find its label, the next parcel may already be within reach.</p>
+
+<p>Slow the belt and pick two spots on the table for boxes and mailers. You can pause the belt to practice a grip while the robot keeps moving.</p>
+
+<section data-panel>
+  <div class="button-row">
+    <button type="button" data-command="belt" data-running="true">Pause belt</button>
+    <button type="button" data-command="objects">Reset parcels</button>
+  </div>
+  <label class="field">
+    Belt speed
+    <output id="belt-value">0.06 m/s</output>
+    <input id="belt-speed" type="range" min="0.01" max="0.2" step="0.01" value="0.06" />
+  </label>
+</section>
+
+<h2 data-interactive><i data-icon="Robot"></i>Give the agent the first parcel</h2>
+
+<a class="guide-card" href="#chat">
+  <i data-icon="Box"></i>
+  <span>Pick up the first parcel to arrive in simulation. Turn the label up and set it on the left for a box or on the right for a mailer.</span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="GameHandle"></i>Catch a moving parcel</h2>
+
+<a class="guide-card" href="#teleop">
+  <i data-icon="GameHandle"></i>
+  <span><strong>Open teleoperation</strong><small>Guide the gripper by mouse or gesture at different belt speeds</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<ol class="guide-steps">
+  <li>Stop the belt. Grip a box on opposite sides and lift before turning. For a soft mailer, aim for the thickest part.</li>
+  <li>Restart the belt and wait just past the bend. As the parcel passes between the fingers, follow it briefly while closing.</li>
+</ol>
+
+<p>Dropped parcels return to a free spot on the belt. Parcels on the table stay put so you can check your sorting.</p>
+
+<h2 data-interactive><i data-icon="Edit"></i>Customize the line in Chat</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Box"></i>
+    <span>Add separate bins for boxes and mailers beside the belt. Check that the gripper can reach the bottom of each.</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Timer"></i>
+    <span>Add a countdown here showing when the next parcel will reach the pickup zone. Update it as the belt speed changes.</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

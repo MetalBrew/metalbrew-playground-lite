@@ -1,0 +1,36 @@
+{
+  "model": "A08_shipping_label",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": true,
+  "real": false,
+  "effectors": [
+    "gripper",
+    "hand"
+  ],
+  "effector": "gripper",
+  "solver": "KeyIK",
+  "mode": "workcell",
+  "title": {
+    "zh": "制作快递标签",
+    "en": "Shipping labels"
+  },
+  "objects": "scene/models/objects.xml",
+  "recording": {},
+  "summary": {
+    "zh": "用双手处理面单、贴标并扫码。",
+    "en": "Handle, apply and scan shipping labels with both hands."
+  },
+  "gallery": {
+    "highlight": 3,
+    "galleryCamera": "worktable"
+  },
+  "demo": "scene/teleop/demo.json",
+  "models": {
+    "carton": {"body": "objects/carton"},
+    "scissors": {"body": "objects/scissors"},
+    "scissor-jaw": {"body": "objects/scissor-jaw"},
+    "scanner": {"body": "objects/scanner"},
+    "scanner-stand": {"body": "objects/scanner-stand"}
+  }
+}

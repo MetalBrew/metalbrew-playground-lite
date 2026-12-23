@@ -1,0 +1,101 @@
+<h1>五形拼板</h1>
+
+<p>五块木片，五个凹槽。把圆片转半圈，还是能放进原处。换成三角形，明明尖角已经对齐，为什么另一条边还会卡住？</p>
+
+<p data-interactive>先随机打乱拼板，挑一块试试。下方会跟着你的动作更新，放手后等一会儿，看到勾号再去拿下一块。</p>
+
+<section data-panel>
+  <div class="button-row puzzle-actions">
+    <button type="button" data-command="objects">随机摆放拼板</button>
+    <button type="button" data-command="reset-motion">重置动作</button>
+  </div>
+  <div class="observation shape-status">
+    <div id="pieces" class="pieces" aria-label="拼板状态" aria-live="polite">
+      <span data-piece="0">
+        <span class="piece-label">
+          <span class="piece-symbol" aria-hidden="true">●</span>
+          圆形
+        </span>
+        <small>
+          <span class="piece-state">盘外</span>
+          <span class="piece-check" hidden><span aria-hidden="true">✓</span></span>
+        </small>
+      </span>
+      <span data-piece="4">
+        <span class="piece-label">
+          <span class="piece-symbol" aria-hidden="true">⬭</span>
+          椭圆形
+        </span>
+        <small>
+          <span class="piece-state">盘外</span>
+          <span class="piece-check" hidden><span aria-hidden="true">✓</span></span>
+        </small>
+      </span>
+      <span data-piece="2">
+        <span class="piece-label">
+          <span class="piece-symbol" aria-hidden="true">■</span>
+          正方形
+        </span>
+        <small>
+          <span class="piece-state">盘外</span>
+          <span class="piece-check" hidden><span aria-hidden="true">✓</span></span>
+        </small>
+      </span>
+      <span data-piece="3">
+        <span class="piece-label">
+          <span class="piece-symbol" aria-hidden="true">▬</span>
+          长方形
+        </span>
+        <small>
+          <span class="piece-state">盘外</span>
+          <span class="piece-check" hidden><span aria-hidden="true">✓</span></span>
+        </small>
+      </span>
+      <span data-piece="1">
+        <span class="piece-label">
+          <span class="piece-symbol" aria-hidden="true">▲</span>
+          三角形
+        </span>
+        <small>
+          <span class="piece-state">盘外</span>
+          <span class="piece-check" hidden><span aria-hidden="true">✓</span></span>
+        </small>
+      </span>
+    </div>
+  </div>
+</section>
+
+<h2><i data-icon="Aiming"></i>从找准中心到辨认正反面</h2>
+
+<a class="guide-card" href="#teleop">
+  <i data-icon="GameHandle"></i>
+  <span><strong>遥操拼板</strong><small>打开腕部相机，观察木片与槽口之间的缝隙</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<a class="guide-card" href="#demo">
+  <i data-icon="PlayOne"></i>
+  <span><strong>观看此场景的遥操演示</strong></span>
+  <i data-icon="Right"></i>
+</a>
+
+<ol class="guide-steps">
+  <li>先夹住圆片两侧，竖直抬起。把它移到圆槽上方，看四周留出的空隙是否一样宽。</li>
+  <li>再试椭圆。先在空中转动手腕，让两条长轴平行，再慢慢下降。</li>
+  <li>最后试三角形。若状态显示“待翻面”，把木片翻过来，再检查三个角的顺序。</li>
+</ol>
+
+<h2 data-interactive><i data-icon="Timer"></i>跟 Agent 比一轮</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Timer"></i>
+    <span>加一个计时器，夹起第一块时开始，五块全部入槽时停表。打乱后保留上次成绩。</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Robot"></i>
+    <span>在仿真中把圆片和椭圆依次放入槽中，每放一块就检查状态，没放稳就重新对齐。</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

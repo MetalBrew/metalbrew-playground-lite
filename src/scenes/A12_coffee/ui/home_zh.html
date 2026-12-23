@@ -1,0 +1,69 @@
+<h1>自助咖啡机</h1>
+
+<p>今天你负责咖啡店的出餐台。从杯架取一只空杯，给自己做杯浓缩，再把它送到托盘上。这一轮最多做 <strong>3 杯</strong>，正好可以把浓缩、长萃和美式各试一次。</p>
+
+<section data-panel>
+  <section class="scene-status-card coffee-status" aria-label="咖啡机状态">
+    <header class="scene-status-row">
+      <strong>咖啡机</strong>
+      <span data-coffee-stage role="status">放入陶瓷杯</span>
+    </header>
+    <progress data-coffee-progress aria-label="制作进度" max="1" value="0" hidden></progress>
+    <dl>
+      <div>
+        <dt>饮品</dt>
+        <dd data-coffee-drink>—</dd>
+      </div>
+      <div>
+        <dt>杯中</dt>
+        <dd data-coffee-volume>0 mL</dd>
+      </div>
+      <div>
+        <dt>溢洒</dt>
+        <dd data-coffee-spilled>0 mL</dd>
+      </div>
+      <div data-coffee-counts>
+        <dt>制作 / 出餐</dt>
+        <dd data-coffee-count>0 / 3 杯 · 0 杯</dd>
+      </div>
+    </dl>
+    <p data-coffee-note>取一个杯子，放在出液口下方。</p>
+  </section>
+</section>
+
+<p>做好一杯和送到客人手里是两件事。留意“制作”和“出餐”何时分别增加，再用“溢洒”看看哪次搬运最稳。</p>
+
+<a class="guide-card" href="#teleop">
+  <i data-icon="GameHandle"></i>
+  <span><strong>遥操制作第一杯</strong><small>一只手取杯，另一只手按饮品键</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<a class="guide-card" href="#demo">
+  <i data-icon="PlayOne"></i>
+  <span><strong>观看此场景的遥操演示</strong></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="CoffeeMachine"></i>等最后一滴落下</h2>
+
+<ol class="guide-steps">
+  <li>夹住杯把，轻提后向自己拉出。把杯子放稳，让杯口中心对准出液口，等机器提示选择饮品。</li>
+  <li>按下饮品键。做美式时，萃取后还有注水过程，等提示移杯再拿起。</li>
+  <li>保持杯口水平，提前减速，到托盘上方再下降。松手后确认出餐数。</li>
+</ol>
+
+<h2 data-interactive><i data-icon="ChartLine"></i>请 Agent 接下一班</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Robot"></i>
+    <span>在仿真中做一杯浓缩并送到托盘，记录取杯时和出餐后的水量，有洒出的地方就调整动作。</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Ruler"></i>
+    <span>参照场景里的杯径和杯把，画一张能实际搭建的杯架尺寸图，标出夹爪需要的间隙。</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

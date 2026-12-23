@@ -1,0 +1,30 @@
+{
+  "model": "A03_parcel",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": true,
+  "real": false,
+  "effectors": [
+    "gripper",
+    "hand"
+  ],
+  "effector": "gripper",
+  "solver": "KeyIK",
+  "mode": "workcell",
+  "title": {
+    "zh": "快递分拣",
+    "en": "Parcel sorting"
+  },
+  "objects": "scene/models/objects.xml",
+  "recording": {},
+  "summary": {
+    "zh": "调整传送带速度，把纸箱和软包翻到面单朝上。",
+    "en": "Adjust the belt speed and turn boxes and soft mailers label side up."
+  },
+  "models": {
+    "parcel_00": {"body": "objects/parcel_00"},
+    "parcel_01": {"body": "objects/parcel_01"},
+    "parcel_02": {"body": "objects/parcel_02"},
+    "parcel_03": {"body": "objects/parcel_03"}
+  }
+}

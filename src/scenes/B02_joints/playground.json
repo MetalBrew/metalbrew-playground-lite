@@ -1,0 +1,20 @@
+{
+  "model": "shared/lift",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": false,
+  "real": true,
+  "mode": "dynamics",
+  "title": {
+    "zh": "控制一个或多个关节",
+    "en": "Moving joints"
+  },
+  "objects": "scene/models/objects.xml",
+  "summary": {
+    "zh": "转动手肘，同时控制两臂，比较目标和实测角度。",
+    "en": "Bend an elbow, move both arms and compare readings with targets."
+  },
+  "gallery": {
+    "galleryCamera": "simulation"
+  }
+}

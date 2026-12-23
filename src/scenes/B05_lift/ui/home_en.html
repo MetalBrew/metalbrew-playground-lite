@@ -1,0 +1,37 @@
+<h1>Lift control</h1>
+
+<p>If the workbench gets taller, do you have to teach the arms a new motion? Try raising the robot’s upper body. Watch what moves with the hands and head, and what stays at the base.</p>
+
+<a class="guide-card" href="#file/notebook.ipynb">
+  <i data-icon="Notebook"></i>
+  <span><strong>Open notebook</strong><small>Read lift travel and set two nearby target heights</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="Ruler"></i>Stop four centimeters apart</h2>
+
+<p>Use <code>lift.status</code> to check height and motor enablement. Read <code>lift.height</code> for height alone. Travel is measured in meters from the bottom of the lift. A target of 0.16 means the 16 cm mark, wherever you start.</p>
+
+<div class="guide-grid">
+  <div class="guide-stat"><strong>0.16 m</strong>First stop</div>
+  <div class="guide-stat"><strong>0.20 m</strong>Second stop</div>
+</div>
+
+<ol class="guide-steps">
+  <li>Run <code>lift.move(0.16)</code> in SIM. Record the measured height it returns.</li>
+  <li>Change the target to 0.20 and run again. Subtract the two readings and multiply by 100 to get centimeters traveled.</li>
+  <li>Run it once more at 0.20. Does the lift keep rising?</li>
+</ol>
+
+<aside class="guide-note">
+  <i data-icon="Connect"></i>
+  <p>On a real robot equipped with a lift, you can read its height. REAL currently provides read-only lift access. Run moves in SIM.</p>
+</aside>
+
+<h2 data-interactive><i data-icon="ChartLine"></i>Record the trip with the agent</h2>
+
+<a class="guide-card" href="#chat">
+  <i data-icon="ChartLine"></i>
+  <span>Move the simulated lift to 16, 20 and 16 cm. Plot height over time and label the error at each stop.</span>
+  <i data-icon="Right"></i>
+</a>

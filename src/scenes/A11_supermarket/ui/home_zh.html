@@ -1,0 +1,58 @@
+<h1>超市订单配货</h1>
+
+<p>欢迎来到 MetalBrew 无人超市。货架上的巧克力棒、蜡笔和咖啡都在等着出库。先读一遍这张订单，找出要拿的商品和数量，再决定哪只手拿扫码枪，哪只手取货。</p>
+
+<section data-panel>
+  <section class="scene-status-card picking-order" aria-label="配货订单">
+    <header class="scene-status-row">
+      <strong data-picking-number>订单</strong>
+      <span data-picking-state role="status">等待订单</span>
+    </header>
+    <ul data-picking-lines></ul>
+    <div class="picking-order-note" data-picking-note aria-live="polite"></div>
+    <div class="scene-status-row picking-order-scanner">
+      <span data-active="false">
+        <i class="scene-status-dot" aria-hidden="true"></i>
+        <span data-picking-scanner>扫码枪待拿起</span>
+      </span>
+      <span data-picking-last></span>
+    </div>
+  </section>
+</section>
+
+<p>每件商品要经过两次确认。读到条码后，<strong>已扫码</strong>会增加。把它放进购物篮并等它停稳，才算<strong>已入篮</strong>。扫错品类或多扫都会结束本单，重置场景可以领取新订单。</p>
+
+<h2><i data-icon="ShoppingCart"></i>从货架到购物篮</h2>
+
+<a class="guide-card" href="#teleop">
+  <i data-icon="GameHandle"></i>
+  <span><strong>遥操配货</strong><small>先把订单上的第一件商品送进篮子</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<a class="guide-card" href="#demo">
+  <i data-icon="PlayOne"></i>
+  <span><strong>观看此场景的遥操演示</strong></span>
+  <i data-icon="Right"></i>
+</a>
+
+<ol class="guide-steps">
+  <li>夹住扫码枪手柄，竖直提离底座。等激光开启，先把光束移到货架外，避免误扫。</li>
+  <li>另一只手夹住商品，露出条码。把它提离货架，再转动手腕，让红线横穿完整条码。</li>
+  <li>核对订单里的数量，把商品放进篮子后再拿下一件。</li>
+</ol>
+
+<h2 data-interactive><i data-icon="Robot"></i>让 Agent 接一单</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat" data-prompt="在仿真里读取当前订单，操作机器人取下第一件商品，完成扫码和入篮。对照订单确认已扫码和已入篮的数量，避免重复扫码。">
+    <i data-icon="ShoppingBag"></i>
+    <span>在仿真里按当前订单取第一件商品，扫码、入篮，再核对两项计数。</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Edit"></i>
+    <span>把订单改成一盒蜡笔和一条巧克力棒，给货架加对应的价签，保留错扫和漏扫提示。</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

@@ -1,0 +1,38 @@
+{
+  "model": "A13_printing",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": true,
+  "real": false,
+  "effectors": [
+    "gripper",
+    "hand"
+  ],
+  "effector": "gripper",
+  "solver": "KeyIK",
+  "mode": "workcell",
+  "title": {
+    "zh": "3D 打印上下料",
+    "en": "3D printer changeover"
+  },
+  "assets": [
+    "brand/metalbrew.svg"
+  ],
+  "objects": "scene/models/objects.xml",
+  "recording": {},
+  "summary": {
+    "zh": "掀起磁吸打印板，更换 AMS 料卷，关闭门盖。",
+    "en": "Lift the magnetic build plate, change the AMS spool and close the doors."
+  },
+  "gallery": {
+    "galleryCamera": "worktableFront"
+  },
+  "demo": "scene/teleop/demo.json",
+  "models": {
+    "plate_printed": {"body": "objects/plate_printed"},
+    "plate_blank": {"body": "objects/plate_blank"},
+    "tool_head": {"body": "objects/tool_head"},
+    "spool_rack": {"body": "objects/spool_rack"},
+    "spool": {"body": "objects/spool_amber"}
+  }
+}
