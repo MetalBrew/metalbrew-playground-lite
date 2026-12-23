@@ -1,0 +1,67 @@
+<h1>3D 打印上下料</h1>
+
+<p>打印结束，下一件任务还在等机器。你要把成品连同打印板一起取出，换上空板，再给自动供料系统（AMS）补一卷耗材。先看一眼料仓，找出哪一卷已经用完。</p>
+
+<section data-panel>
+  <section class="scene-status-card printing-status" aria-label="上下料进度">
+    <div class="scene-status-row">
+      <strong>上下料</strong>
+      <span data-printing-result role="status">待换料</span>
+    </div>
+    <ul>
+      <li class="scene-status-row" data-printing-plate>
+        <span>空打印板就位</span>
+        <i class="scene-status-dot" aria-hidden="true"></i>
+      </li>
+      <li class="scene-status-row" data-printing-spool>
+        <span>空卷已替换</span>
+        <i class="scene-status-dot" aria-hidden="true"></i>
+      </li>
+      <li class="scene-status-row" data-printing-door>
+        <span>打印机门已关</span>
+        <i class="scene-status-dot" aria-hidden="true"></i>
+      </li>
+      <li class="scene-status-row" data-printing-lid>
+        <span>AMS 盖已关</span>
+        <i class="scene-status-dot" aria-hidden="true"></i>
+      </li>
+    </ul>
+  </section>
+</section>
+
+<a class="guide-card" href="#teleop">
+  <i data-icon="GameHandle"></i>
+  <span><strong>遥操换板和补料</strong><small>从玻璃门的竖把手开始，给开门留足空间</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<a class="guide-card" href="#demo">
+  <i data-icon="PlayOne"></i>
+  <span><strong>观看此场景的遥操演示</strong></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="Printer"></i>取出成品，换上空板</h2>
+
+<p>夹住把手，先向机器人方向拉开一点，再顺着铰链的弧线向左带。门开够宽后，夹住打印板的黑色握边，抬起前缘，把板和打印件一起移到桌上。</p>
+
+<p>从立架取出空板，让后缘贴着热床滑到两个挡块，再放平。如果“空打印板就位”还没亮，换到侧面看看有没有一角翘起。</p>
+
+<h2><i data-icon="Cycle"></i>给 AMS 换上满卷</h2>
+
+<p>打开 AMS 舱盖，夹住空卷的厚边提起，留下还有耗材的半卷。把满卷放进空槽，关门合盖，核对上面的四项状态。</p>
+
+<h2 data-interactive><i data-icon="Message"></i>让 Agent 布置下一轮</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Cube"></i>
+    <span>在仿真工位上给成品板加一个暂存架，按板宽留出余量，检查它会不会挡住开门轨迹。</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Robot"></i>
+    <span>控制仿真机器人打开玻璃门，把成品板取出放稳，检查热床状态后停下。</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

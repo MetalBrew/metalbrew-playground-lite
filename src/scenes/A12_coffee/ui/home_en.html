@@ -1,0 +1,69 @@
+<h1>Coffee machine</h1>
+
+<p>You’re on barista duty. Take an empty cup from the rack, make an espresso and deliver it to the tray. You have <strong>three cups</strong> per round, enough to try an espresso, a lungo and an Americano.</p>
+
+<section data-panel>
+  <section class="scene-status-card coffee-status" aria-label="Coffee machine status">
+    <header class="scene-status-row">
+      <strong>Coffee machine</strong>
+      <span data-coffee-stage role="status">Place a cup</span>
+    </header>
+    <progress data-coffee-progress aria-label="Brew progress" max="1" value="0" hidden></progress>
+    <dl>
+      <div>
+        <dt>Drink</dt>
+        <dd data-coffee-drink>—</dd>
+      </div>
+      <div>
+        <dt>In cup</dt>
+        <dd data-coffee-volume>0 mL</dd>
+      </div>
+      <div>
+        <dt>Spilled</dt>
+        <dd data-coffee-spilled>0 mL</dd>
+      </div>
+      <div data-coffee-counts>
+        <dt>Made / served</dt>
+        <dd data-coffee-count>0 / 3 · 0</dd>
+      </div>
+    </dl>
+    <p data-coffee-note>Place a cup under the spout.</p>
+  </section>
+</section>
+
+<p>Watch when the machine counts a drink as made and when it counts it as served. Compare the spill readings to see which transfer went most smoothly.</p>
+
+<a class="guide-card" href="#teleop">
+  <i data-icon="GameHandle"></i>
+  <span><strong>Make the first drink</strong><small>Use one hand for the cup and the other for the drink button</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<a class="guide-card" href="#demo">
+  <i data-icon="PlayOne"></i>
+  <span><strong>Watch the teleoperation demo</strong></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="CoffeeMachine"></i>Wait for the last drop</h2>
+
+<ol class="guide-steps">
+  <li>Grip the handle, lift slightly and pull toward you. Center the cup under the spout and wait for the drink selection prompt.</li>
+  <li>Press a drink button. For an Americano, hot water follows the espresso. Wait for the prompt to move the cup.</li>
+  <li>Keep the rim level and slow down before the tray. Lower the cup, release it and check the served count.</li>
+</ol>
+
+<h2 data-interactive><i data-icon="ChartLine"></i>Let the agent take a shift</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Robot"></i>
+    <span>Make and serve an espresso in simulation. Compare the volume at pickup and delivery and refine the move if it spills.</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Ruler"></i>
+    <span>Draw a dimensioned plan for a physical cup rack using the simulated cup and handle measurements. Mark gripper clearances.</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

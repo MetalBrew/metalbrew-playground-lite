@@ -1,0 +1,37 @@
+{
+  "model": "A11_supermarket",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": true,
+  "real": false,
+  "effectors": [
+    "gripper",
+    "hand"
+  ],
+  "effector": "gripper",
+  "solver": "KeyIK",
+  "mode": "workcell",
+  "title": {
+    "zh": "超市订单配货",
+    "en": "Grocery picking"
+  },
+  "objects": "scene/models/objects.xml",
+  "recording": {},
+  "summary": {
+    "zh": "照单找货、扫码出库，把商品放进购物篮。",
+    "en": "Find the items on the list, scan them and put them in the shopping basket."
+  },
+  "gallery": {
+    "galleryCamera": "worktable"
+  },
+  "demo": "scene/teleop/demo.json",
+  "models": {
+    "scanner": {"body": "objects/scanner"},
+    "shopping_basket": {"body": "objects/shopping_basket"},
+    "candy": {"body": "objects/product_101"},
+    "tape": {"body": "objects/product_201"},
+    "crayons": {"body": "objects/product_301"},
+    "coffee": {"body": "objects/product_401"},
+    "sprinkles": {"body": "objects/product_501"}
+  }
+}

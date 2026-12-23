@@ -1,0 +1,29 @@
+{
+  "model": "shared/tabletop",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": false,
+  "real": true,
+  "effectors": [
+    "gripper",
+    "hand"
+  ],
+  "effector": "hand",
+  "mode": "workcell",
+  "title": {
+    "zh": "Wuji Hand 2 灵巧手",
+    "en": "Wuji Hand 2"
+  },
+  "objects": "scene/models/objects.xml",
+  "summary": {
+    "zh": "读取手指角度，控制食指弯曲再松开。",
+    "en": "Read finger angles, bend the index finger and release."
+  },
+  "gallery": {
+    "galleryCamera": "worktableOblique"
+  },
+  "models": {
+    "mug": {"body": "objects/mug", "description": "Mug with handle"},
+    "bottle": {"body": "objects/bottle", "description": "Bottle", "symmetry": "z"}
+  }
+}

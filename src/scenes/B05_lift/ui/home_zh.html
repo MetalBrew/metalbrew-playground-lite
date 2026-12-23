@@ -1,0 +1,37 @@
+<h1>升降台</h1>
+
+<p>如果工作台换成更高的一张，手臂需要从头学一遍动作吗？先试试把机器人整个上身抬高，看看双手、头部和底座各自发生了什么变化。</p>
+
+<a class="guide-card" href="#file/notebook.ipynb">
+  <i data-icon="Notebook"></i>
+  <span><strong>打开 Notebook</strong><small>读取升降台行程，给它两个相邻的高度目标</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="Ruler"></i>让两次停靠相差 4 厘米</h2>
+
+<p>先用 <code>lift.status</code> 查看高度和电机使能状态。只需要高度时，直接读取 <code>lift.height</code>。升降台从最低位置开始计算行程，SDK 用米表示高度。输入 0.16 时，无论从哪里出发，目标都是行程上的 16 厘米处。</p>
+
+<div class="guide-grid">
+  <div class="guide-stat"><strong>0.16 m</strong>第一次停靠</div>
+  <div class="guide-stat"><strong>0.20 m</strong>第二次停靠</div>
+</div>
+
+<ol class="guide-steps">
+  <li>在 SIM 中运行 <code>lift.move(0.16)</code>，记录它返回的实际高度。</li>
+  <li>改为 0.20，再运行一次。把两次读数相减并乘以 100，看看实际走了多少厘米。</li>
+  <li>保持 0.20 再运行。这次升降台还会继续升高吗？</li>
+</ol>
+
+<aside class="guide-note">
+  <i data-icon="Connect"></i>
+  <p>接入配有升降台的真机后可以读取高度。目前 REAL 仅支持读取，升降动作请在 SIM 中体验。</p>
+</aside>
+
+<h2 data-interactive><i data-icon="ChartLine"></i>让 Agent 记录沿途变化</h2>
+
+<a class="guide-card" href="#chat">
+  <i data-icon="ChartLine"></i>
+  <span>在仿真中按 16、20、16 厘米的顺序移动升降台，画出高度随时间变化的曲线，标上各次停靠的误差。</span>
+  <i data-icon="Right"></i>
+</a>

@@ -1,0 +1,58 @@
+<h1>基础操作</h1>
+
+<p>欢迎来到 <strong>MetalBrew Playground Lite</strong>！从浏览场景、遥操机器人，到用 SDK 开发应用、连接真机，你都可以在这里尝试。想先看完整流程？播放下方的<strong>遥操演示</strong>，无需头显就能看到操作者如何用双手搬运桌上的物品。</p>
+
+<p data-interactive>想亲手试试？先拿起桌上的杯子。通过“遥操”，你可以用键鼠或手机引导机器人的手，也可以让摄像头跟踪你的手势。有头显的话，跟着配置向导连接设备，就能用双手示教。</p>
+
+<nav class="guide-grid" data-interactive>
+  <a class="guide-card" href="#teleop">
+    <i data-icon="GameHandle"></i>
+    <span><strong>开始遥操</strong></span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#teleop/headset">
+    <i data-icon="VrGlasses"></i>
+    <span><strong>配置头显</strong></span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>
+
+<a class="guide-card" href="#demo">
+  <i data-icon="PlayOne"></i>
+  <span><strong>观看此场景的遥操演示</strong></span>
+  <i data-icon="Right"></i>
+</a>
+
+<p data-interactive>从顶栏选择机器人。键鼠和手势可以直接开始，手机和头显需要先连接。操作完毕，点右栏底部的<strong>结束遥操</strong>。想换成 <strong>Wuji Hand 2</strong>？待机器人回到 IDLE，点顶栏的机器人头像，在交互屏上切换执行器。</p>
+
+<h2><i data-icon="Aiming"></i>把杯子拿稳，再放下</h2>
+
+<ol class="guide-steps">
+  <li>张开夹爪，从杯口上方下降，让两指分列杯身两侧，避开杯沿。</li>
+  <li>合拢后先抬高一点。杯底离开桌面，杯子也没有下滑，就可以平移了。</li>
+  <li>等杯底重新碰到桌面，再松开、向上退。想换个抓法，可以只重置物体。</li>
+</ol>
+
+<section data-panel>
+  <div class="button-row">
+    <button type="button" data-command="objects">重置物体</button>
+    <button type="button" data-command="open-hands">张开双手</button>
+  </div>
+</section>
+
+<h2 data-interactive><i data-icon="Message"></i>让 Agent 接手</h2>
+
+<p data-interactive>在“聊天”里，Agent 可以改造场景、编写自动化程序，也能通过 RUA 直接操控机器人。结束遥操后，选一项任务，按自己的想法修改再发送。</p>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat" data-prompt="请用 $rua 技能直接控制仿真机器人，找到桌上的杯子，抓起来并保持直立。用相机确认杯底已经离开桌面。">
+    <i data-icon="Robot"></i>
+    <span>调用 RUA 技能，把杯子抓起来。</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Cube"></i>
+    <span>在桌上加一个托盘，写个自动把杯子搬到托盘里的程序，并在仿真中跑一次。</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

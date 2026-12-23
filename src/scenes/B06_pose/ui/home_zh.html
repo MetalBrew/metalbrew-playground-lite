@@ -1,0 +1,39 @@
+<h1>位姿与正逆运动学</h1>
+
+<p>机器人要把右腕抬高 <strong>2 厘米</strong>，你会先转哪个关节？其实你可以直接告诉 SDK 手腕要去哪里，再让它算出肩、肘、腕分别该转到什么角度。</p>
+
+<a class="guide-card" href="#file/notebook.ipynb">
+  <i data-icon="Notebook"></i>
+  <span><strong>打开 Notebook</strong><small>做一次正解、逆解，再用正解核对结果</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="Ruler"></i>从关节角到手腕位置</h2>
+
+<p>手腕在哪里、朝向哪里，合起来就是它的<strong>位姿</strong>。用已知关节角算位姿叫正运动学。运行 <code>robot.fk("right")</code>，看一眼 <code>wrist.position</code> 的三个数，最后一个是相对基座的高度，单位是米。</p>
+
+<h2><i data-icon="Cycle"></i>从目标位姿反求关节角</h2>
+
+<pre><code>wrist.offset(z=0.02)</code></pre>
+
+<p>这行只给高度加 0.02，朝向保持不变。下一步，<code>robot.pose</code> 会在 SIM 里求出一组关节角。把它们送回 <code>fk</code>，比较新旧位置，看看前两个数有没有变化。</p>
+
+<aside class="guide-note">
+  <i data-icon="Tips"></i>
+  <p>运行完整份 Notebook 后手臂仍会留在原地。这里验证的是计算结果，发出运动指令是下一步。</p>
+</aside>
+
+<h2 data-interactive><i data-icon="Experiment"></i>用仿真检验这组解</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Robot"></i>
+    <span>让仿真右臂按逆解结果移动，再读取手腕位置，算出它距离目标还有多少毫米。</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="ChartLine"></i>
+    <span>在 Notebook 里比较抬高 1、2、3 厘米的三个解，标出每次变化最大的关节。</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

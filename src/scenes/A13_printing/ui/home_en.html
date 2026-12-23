@@ -1,0 +1,67 @@
+<h1>3D printer changeover</h1>
+
+<p>A print is finished and the next job is waiting. Remove the build plate with the part still attached, fit a fresh plate and restock the automatic material system (AMS). First, spot the empty spool.</p>
+
+<section data-panel>
+  <section class="scene-status-card printing-status" aria-label="Changeover progress">
+    <div class="scene-status-row">
+      <strong>Changeover</strong>
+      <span data-printing-result role="status">Ready to swap</span>
+    </div>
+    <ul>
+      <li class="scene-status-row" data-printing-plate>
+        <span>Fresh plate fitted</span>
+        <i class="scene-status-dot" aria-hidden="true"></i>
+      </li>
+      <li class="scene-status-row" data-printing-spool>
+        <span>Spool replaced</span>
+        <i class="scene-status-dot" aria-hidden="true"></i>
+      </li>
+      <li class="scene-status-row" data-printing-door>
+        <span>Door closed</span>
+        <i class="scene-status-dot" aria-hidden="true"></i>
+      </li>
+      <li class="scene-status-row" data-printing-lid>
+        <span>AMS lid closed</span>
+        <i class="scene-status-dot" aria-hidden="true"></i>
+      </li>
+    </ul>
+  </section>
+</section>
+
+<a class="guide-card" href="#teleop">
+  <i data-icon="GameHandle"></i>
+  <span><strong>Change the plate and spool</strong><small>Start at the vertical handle and leave space for the door to swing</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<a class="guide-card" href="#demo">
+  <i data-icon="PlayOne"></i>
+  <span><strong>Watch the teleoperation demo</strong></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="Printer"></i>Swap the build plate</h2>
+
+<p>Pull the handle slightly toward the robot, then follow the hinge arc to the left. Once the opening is wide enough, grip the black edge of the plate. Lift the front and transfer the plate and part to the table.</p>
+
+<p>Slide a fresh plate from the rack along the bed to both rear stops, then lower it flat. If the plate indicator stays off, look from the side for a raised corner.</p>
+
+<h2><i data-icon="Cycle"></i>Replace the empty spool</h2>
+
+<p>Open the AMS lid and lift the empty spool by its thick rim. Leave the partly used spool in place. Seat a full spool in the vacant slot, close the door and lid, then check all four indicators.</p>
+
+<h2 data-interactive><i data-icon="Message"></i>Prepare the next run in Chat</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Cube"></i>
+    <span>Add a parking rack for the finished plate. Allow clearance for the plate width and check it against the door’s swing.</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Robot"></i>
+    <span>Open the printer in simulation, remove the finished plate and set it down securely. Check the bed status before stopping.</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

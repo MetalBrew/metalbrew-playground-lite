@@ -1,0 +1,39 @@
+{
+  "model": "A10_thermos_filling",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": true,
+  "real": false,
+  "effectors": [
+    "gripper",
+    "hand"
+  ],
+  "effector": "gripper",
+  "solver": "KeyIK",
+  "mode": "workcell",
+  "title": {
+    "zh": "保温瓶灌装",
+    "en": "Filling a thermos"
+  },
+  "objects": "scene/models/objects.xml",
+  "recording": {},
+  "summary": {
+    "zh": "把水灌入保温瓶，再接通加热。",
+    "en": "Fill a thermos with water and connect the heater."
+  },
+  "gallery": {
+    "highlight": 1,
+    "galleryCamera": "worktableSide"
+  },
+  "demo": "scene/teleop/demo.json",
+  "models": {
+    "flask": {"body": "objects/flask"},
+    "cup": {"body": "objects/cup"},
+    "stopper": {"body": "objects/stopper"},
+    "funnel": {"body": "objects/funnel"},
+    "funnel_cradle": {"body": "objects/funnel_cradle"},
+    "tap": {"body": "objects/tap"},
+    "valve": {"body": "objects/valve"},
+    "nozzle": {"body": "objects/nozzle"}
+  }
+}

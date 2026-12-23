@@ -1,0 +1,44 @@
+<h1>斜坡快递分拣</h1>
+
+<p>这次让重力帮你送货。左侧木坡每隔 <strong>5 秒</strong>放出一件包裹，包裹滑到操作台后，需要你把它搬到右坡，让它自己滑进购物筐。</p>
+
+<section data-panel>
+  <div class="observation">
+    <span>已投放包裹</span>
+    <strong data-parcels-fed>0 件</strong>
+  </div>
+  <div class="button-row"><button type="button" data-command="objects">重置包裹</button></div>
+</section>
+
+<p>“已投放”统计的是从左坡出发的件数。等第一批包裹滑到底，数一数实际进筐的有几件。差的那几件停在了哪里？</p>
+
+<h2><i data-icon="Aiming"></i>找一个可靠的松手点</h2>
+
+<a class="guide-card" href="#teleop">
+  <i data-icon="GameHandle"></i>
+  <span><strong>遥操搬运</strong><small>先拿一只纸箱，观察它在右坡上的路线</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<ol class="guide-steps">
+  <li>等纸箱在台面停稳，夹住两侧。先把箱底抬过坡沿，再向右移。</li>
+  <li>让箱底尽量贴着坡面，在坡道中线松手。看看纸箱是直着滑下去，还是先磕到了一角。</li>
+  <li>换成软包，在相同位置放手。如果它滞留在半路，试着从更高处开始滑。</li>
+</ol>
+
+<h2 data-interactive><i data-icon="Experiment"></i>让 Agent 比较两条路线</h2>
+
+<p data-interactive>松手位置和包裹形状都能改变落点。固定其中一个条件，就能看出另一个有多大影响。</p>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Robot"></i>
+    <span>用仿真机器人搬两只纸箱，分别从右坡中间和靠边处松手，记录落点和是否进筐。</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="ChartLine"></i>
+    <span>给购物筐加一个独立的入筐计数，和投放数并排显示。包裹弹出后再落回去只算一次。</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

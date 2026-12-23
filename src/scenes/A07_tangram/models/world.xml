@@ -1,0 +1,309 @@
+<mujoco model="Semi_MetalBrew_LV1_S8_scene">
+  <compiler angle="radian" />
+  <option impratio="5" tolerance="1e-10" integrator="discrete" cone="elliptic" jacobian="sparse" iterations="150" />
+  <statistic extent="1" center="0.15 0 0.3" />
+  <visual>
+    <global azimuth="140" elevation="-20" />
+    <headlight ambient="0.4 0.4 0.4" diffuse="0.6 0.6 0.6" specular="0.1 0.1 0.1" />
+    <scale framelength="0.08" framewidth="0.003" />
+    <rgba haze="0.15 0.25 0.35 1" />
+  </visual>
+  <default>
+    <geom condim="1" density="0" />
+    <default class="waist_motor">
+      <joint armature="0.163123" damping="0.51" frictionloss="1.21" />
+    </default>
+    <default class="closed_chain_waist_motor">
+      <joint armature="0.248832" damping="1.02" frictionloss="2.42" />
+    </default>
+    <default class="arm_motor">
+      <joint armature="0.0066048" damping="0.035" frictionloss="0.29" />
+    </default>
+    <default class="wrist_motor">
+      <joint armature="0.00211" damping="0.00769" frictionloss="0.0947" />
+    </default>
+    <default class="left/main">
+      <geom condim="3" density="1000" />
+    </default>
+    <default class="right/main">
+      <geom condim="3" density="1000" />
+    </default>
+    <default class="objects/main">
+      <geom condim="3" density="1000" />
+    </default>
+  </default>
+  <asset>
+    <include file="/assets/models/meshes/body.xml" />
+    <include file="/assets/models/meshes/gripper.xml" />
+    <include file="meshes.xml" />
+  </asset>
+  <worldbody>
+    <geom name="floor" size="0 0 0.05" type="plane" contype="2" conaffinity="511" condim="4" priority="1" friction="0.8" />
+    <light pos="0 0 2.5" type="directional" />
+    <include file="/assets/models/robot/gripper.xml" />
+    <body name="left_wrist_target" mocap="true">
+      <geom size="0.012" contype="0" conaffinity="0" group="4" rgba="0.2 0.8 0.4 0.5" />
+    </body>
+    <body name="right_wrist_target" mocap="true">
+      <geom size="0.012" contype="0" conaffinity="0" group="4" rgba="0.2 0.8 0.4 0.5" />
+    </body>
+    <geom name="objects/tabletop" size="0.41 0.625 0.025" pos="0.49 0 0.715" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.7" solref="0.006" density="1000" />
+    <geom name="objects/table_leg0" size="0.022 0.345" pos="0.14 -0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.7" solref="0.006" density="1000" />
+    <geom name="objects/table_leg1" size="0.022 0.345" pos="0.84 -0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.7" solref="0.006" density="1000" />
+    <geom name="objects/table_leg2" size="0.022 0.345" pos="0.14 0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.7" solref="0.006" density="1000" />
+    <geom name="objects/table_leg3" size="0.022 0.345" pos="0.84 0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.7" solref="0.006" density="1000" />
+    <geom name="objects/worktable_surface" size="0.001" pos="0.49 0 0.715" contype="0" conaffinity="0" condim="3" density="1000" />
+    <light pos="0.3 0 2.5" dir="0.0995037 0 -0.995037" diffuse="0.35 0.35 0.35" />
+    <body name="objects/circle" pos="0.42516 -0.112485 0.746082">
+      <inertial pos="-2.42465e-10 -5.60823e-10 0.0194769" quat="0.965606 -2.68836e-07 -2.51764e-07 0.260009" mass="0.0930009" diaginertia="7.75937e-05 7.75838e-05 7.70664e-05" />
+      <joint name="objects/circle" type="free" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom name="objects/circle_collision_0" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/circle_collision_0" />
+      <geom name="objects/circle_collision_1" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/circle_collision_1" />
+      <geom name="objects/circle_collision_2" pos="-6.07461e-25 2.79173e-24 -2.42861e-16" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/circle_collision_2" />
+      <geom name="objects/circle_collision_3" pos="6.20385e-24 3.10193e-24 -3.40006e-16" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/circle_collision_3" />
+      <geom name="objects/circle_collision_4" pos="-6.98743e-18 1.9387e-24 -5.27356e-16" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/circle_collision_4" />
+    </body>
+    <body name="objects/triangle" pos="0.43473 0.000770899 0.746082">
+      <inertial pos="1.39857e-09 -4.25151e-10 0.0243349" quat="0.989721 1.85818e-09 5.74689e-08 -0.143015" mass="0.0682817" diaginertia="5.0272e-05 5.02706e-05 3.51004e-05" />
+      <joint name="objects/triangle" type="free" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom name="objects/triangle_collision_0" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/triangle_collision_0" />
+      <geom name="objects/triangle_collision_1" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/triangle_collision_1" />
+      <geom name="objects/triangle_collision_2" pos="-1.94387e-23 1.40621e-23 -3.67761e-16" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/triangle_collision_2" />
+      <geom name="objects/triangle_collision_3" pos="-1.32349e-23 3.51552e-24 -2.91434e-16" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/triangle_collision_3" />
+      <geom name="objects/triangle_collision_4" pos="-6.98763e-18 8.65955e-25 -5.82867e-16" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/triangle_collision_4" />
+    </body>
+    <body name="objects/square" pos="0.42656 0.120767 0.746082">
+      <inertial pos="-1.68083e-09 3.77084e-09 0.0208826" quat="0.92669 -3.81303e-07 -4.04518e-07 -0.375827" mass="0.0843163" diaginertia="6.7334e-05 6.73302e-05 6.01114e-05" />
+      <joint name="objects/square" type="free" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom name="objects/square_collision_0" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/square_collision_0" />
+      <geom name="objects/square_collision_1" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/square_collision_1" />
+      <geom name="objects/square_collision_2" pos="3.14329e-23 -7.61006e-23 -3.67761e-16" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/square_collision_2" />
+      <geom name="objects/square_collision_3" pos="3.88775e-23 -8.43724e-23 -4.57967e-16" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/square_collision_3" />
+      <geom name="objects/square_collision_4" pos="3.88775e-23 -7.94093e-23 -5.27356e-16" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/square_collision_4" />
+    </body>
+    <body name="objects/rectangle" pos="0.535306 0.0796065 0.746082">
+      <inertial pos="1.83744e-09 -1.01661e-09 0.0150603" quat="0.499995 0.500005 -0.499995 0.500005" mass="0.138708" diaginertia="0.000267563 0.000237866 0.000119905" />
+      <joint name="objects/rectangle" type="free" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom name="objects/rectangle_collision_0" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/rectangle_collision_0" />
+      <geom name="objects/rectangle_collision_1" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/rectangle_collision_1" />
+      <geom name="objects/rectangle_collision_2" pos="-4.96308e-23 2.56426e-23 -2.42861e-16" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/rectangle_collision_2" />
+      <geom name="objects/rectangle_collision_3" pos="-3.226e-23 2.64698e-23 -3.1225e-16" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/rectangle_collision_3" />
+      <geom name="objects/rectangle_collision_4" pos="-6.98743e-18 3.63959e-23 -3.88578e-16" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/rectangle_collision_4" />
+    </body>
+    <body name="objects/oval" pos="0.537887 -0.0889006 0.746082">
+      <inertial pos="-6.74048e-11 -1.9315e-09 0.0178524" quat="0.707107 0.707107 3.24529e-05 3.23241e-05" mass="0.105805" diaginertia="0.000132533 0.000125559 7.54677e-05" />
+      <joint name="objects/oval" type="free" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom name="objects/oval_collision_0" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/oval_collision_0" />
+      <geom name="objects/oval_collision_1" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/oval_collision_1" />
+      <geom name="objects/oval_collision_2" pos="1.91286e-24 2.7297e-23 -2.42861e-16" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/oval_collision_2" />
+      <geom name="objects/oval_collision_3" pos="-3.61892e-24 2.97785e-23 -2.91434e-16" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/oval_collision_3" />
+      <geom name="objects/oval_collision_4" pos="6.98738e-18 2.97785e-23 -3.05311e-16" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/oval_collision_4" />
+    </body>
+    <body name="objects/base_tray" pos="0.48 0 0.74" mocap="true">
+      <inertial pos="-0.00274005 -0.00191205 0.00658668" quat="0.494797 0.506553 -0.492912 0.505586" mass="0.883224" diaginertia="0.0151272 0.0103341 0.00483978" />
+      <geom name="objects/tray_floor" size="0.121641 0.182462 0.00304103" pos="0 0 0.00304103" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.6" solref="0.006" density="1000" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom name="objects/base_tray_collision_0" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_0" />
+      <geom name="objects/base_tray_collision_1" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_1" />
+      <geom name="objects/base_tray_collision_2" pos="4.996e-16 3.40006e-16 -1.14492e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_2" />
+      <geom name="objects/base_tray_collision_3" pos="1.80411e-16 3.46945e-16 -6.93889e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_3" />
+      <geom name="objects/base_tray_collision_4" pos="1.35308e-16 3.33067e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_4" />
+      <geom name="objects/base_tray_collision_5" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_5" />
+      <geom name="objects/base_tray_collision_6" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_6" />
+      <geom name="objects/base_tray_collision_7" pos="3.20924e-17 5.96745e-16 -1.02349e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_7" />
+      <geom name="objects/base_tray_collision_8" pos="8.89046e-18 5.27356e-16 -7.63278e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_8" />
+      <geom name="objects/base_tray_collision_9" pos="-3.72966e-17 4.57967e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_9" />
+      <geom name="objects/base_tray_collision_10" pos="-4.01155e-18 4.71845e-16 -5.89806e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_10" />
+      <geom name="objects/base_tray_collision_11" pos="-4.51028e-17 5.68989e-16 -6.93889e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_11" />
+      <geom name="objects/base_tray_collision_12" pos="-1.21431e-17 5.68989e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_12" />
+      <geom name="objects/base_tray_collision_13" pos="-4.85723e-17 5.82867e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_13" />
+      <geom name="objects/base_tray_collision_14" pos="-1.77809e-17 6.80012e-16 -6.93889e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_14" />
+      <geom name="objects/base_tray_collision_15" pos="-6.41848e-17 7.07767e-16 -6.93889e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_15" />
+      <geom name="objects/base_tray_collision_16" pos="-1.99493e-17 8.04912e-16 -7.63278e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_16" />
+      <geom name="objects/base_tray_collision_17" pos="-7.80626e-17 7.77156e-16 -6.93889e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_17" />
+      <geom name="objects/base_tray_collision_18" pos="-1.17094e-17 6.10623e-16 -5.37764e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_18" />
+      <geom name="objects/base_tray_collision_19" pos="-8.67362e-17 7.77156e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_19" />
+      <geom name="objects/base_tray_collision_20" pos="-6.72205e-18 8.32667e-16 -6.93889e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_20" />
+      <geom name="objects/base_tray_collision_21" pos="2.0383e-17 8.04912e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_21" />
+      <geom name="objects/base_tray_collision_22" pos="2.77556e-17 7.77156e-16 -5.89806e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_22" />
+      <geom name="objects/base_tray_collision_23" pos="-1.07553e-16 8.32667e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_23" />
+      <geom name="objects/base_tray_collision_24" pos="-9.36751e-17 8.88178e-16 -6.93889e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_24" />
+      <geom name="objects/base_tray_collision_25" pos="-1.14492e-16 9.15934e-16 -6.93889e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_25" />
+      <geom name="objects/base_tray_collision_26" pos="5.55112e-17 8.60423e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_26" />
+      <geom name="objects/base_tray_collision_27" pos="-1.04083e-16 8.60423e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_27" />
+      <geom name="objects/base_tray_collision_28" pos="-2.08167e-16 8.88178e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_28" />
+      <geom name="objects/base_tray_collision_29" pos="-3.88578e-16 8.88178e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_29" />
+      <geom name="objects/base_tray_collision_30" pos="-4.02456e-16 8.88178e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_30" />
+      <geom name="objects/base_tray_collision_31" pos="-4.16334e-16 8.88178e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_31" />
+      <geom name="objects/base_tray_collision_32" pos="-4.30211e-16 8.88178e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_32" />
+      <geom name="objects/base_tray_collision_33" pos="-4.44089e-16 8.88178e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_33" />
+      <geom name="objects/base_tray_collision_34" pos="-4.71845e-16 8.60423e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_34" />
+      <geom name="objects/base_tray_collision_35" pos="-2.498e-16 4.16334e-16 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_35" />
+      <geom name="objects/base_tray_collision_36" pos="-2.77556e-16 4.44089e-16 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_36" />
+      <geom name="objects/base_tray_collision_37" pos="-2.77556e-16 3.88578e-16 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_37" />
+      <geom name="objects/base_tray_collision_38" pos="-2.77556e-16 3.60822e-16 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_38" />
+      <geom name="objects/base_tray_collision_39" pos="-2.35922e-16 2.77556e-16 -2.77556e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_39" />
+      <geom name="objects/base_tray_collision_40" pos="-3.33067e-16 3.747e-16 -3.81639e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_40" />
+      <geom name="objects/base_tray_collision_41" pos="-3.33067e-16 3.46945e-16 -3.81639e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_41" />
+      <geom name="objects/base_tray_collision_42" pos="-3.88578e-16 2.91434e-16 -4.33681e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_42" />
+      <geom name="objects/base_tray_collision_43" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_43" />
+      <geom name="objects/base_tray_collision_44" pos="-2.63678e-16 9.71445e-17 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_44" />
+      <geom name="objects/base_tray_collision_45" pos="-2.498e-16 7.28584e-17 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_45" />
+      <geom name="objects/base_tray_collision_46" pos="-2.77556e-16 6.59195e-17 -3.81639e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_46" />
+      <geom name="objects/base_tray_collision_47" pos="-2.35922e-16 4.16334e-17 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_47" />
+      <geom name="objects/base_tray_collision_48" pos="-4.44089e-16 6.59195e-17 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_48" />
+      <geom name="objects/base_tray_collision_49" pos="-4.30211e-16 5.89806e-17 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_49" />
+      <geom name="objects/base_tray_collision_50" pos="-4.16334e-16 5.55112e-17 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_50" />
+      <geom name="objects/base_tray_collision_51" pos="-4.02456e-16 5.20417e-17 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_51" />
+      <geom name="objects/base_tray_collision_52" pos="-4.23273e-16 2.34188e-17 -9.19403e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_52" />
+      <geom name="objects/base_tray_collision_53" pos="-2.498e-16 6.07153e-17 -7.63278e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_53" />
+      <geom name="objects/base_tray_collision_54" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_54" />
+      <geom name="objects/base_tray_collision_55" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_55" />
+      <geom name="objects/base_tray_collision_56" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_56" />
+      <geom name="objects/base_tray_collision_57" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_57" />
+      <geom name="objects/base_tray_collision_58" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_58" />
+      <geom name="objects/base_tray_collision_59" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_59" />
+      <geom name="objects/base_tray_collision_60" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_60" />
+      <geom name="objects/base_tray_collision_61" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_61" />
+      <geom name="objects/base_tray_collision_62" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_62" />
+      <geom name="objects/base_tray_collision_63" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_63" />
+      <geom name="objects/base_tray_collision_64" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_64" />
+      <geom name="objects/base_tray_collision_65" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_65" />
+      <geom name="objects/base_tray_collision_66" pos="-8.23994e-18 -4.57967e-16 -6.93889e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_66" />
+      <geom name="objects/base_tray_collision_67" pos="2.60209e-17 -6.93889e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_67" />
+      <geom name="objects/base_tray_collision_68" pos="-1.8735e-16 -8.88178e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_68" />
+      <geom name="objects/base_tray_collision_69" pos="3.07913e-17 -1.55431e-15 -1.07553e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_69" />
+      <geom name="objects/base_tray_collision_70" pos="1.35308e-16 1.55431e-15 -1.07553e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_70" />
+      <geom name="objects/base_tray_collision_71" pos="4.02456e-16 9.71445e-16 -6.93889e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_71" />
+      <geom name="objects/base_tray_collision_72" pos="4.71845e-16 1.05471e-15 -7.63278e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_72" />
+      <geom name="objects/base_tray_collision_73" pos="4.44089e-16 8.88178e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_73" />
+      <geom name="objects/base_tray_collision_74" pos="5.13478e-16 9.71445e-16 -6.93889e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_74" />
+      <geom name="objects/base_tray_collision_75" pos="2.91434e-16 4.996e-16 -3.81639e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_75" />
+      <geom name="objects/base_tray_collision_76" pos="2.22045e-16 3.60822e-16 -2.77556e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_76" />
+      <geom name="objects/base_tray_collision_77" pos="3.46945e-16 4.996e-16 -3.81639e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_77" />
+      <geom name="objects/base_tray_collision_78" pos="3.05311e-16 4.71845e-16 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_78" />
+      <geom name="objects/base_tray_collision_79" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_79" />
+      <geom name="objects/base_tray_collision_80" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_80" />
+      <geom name="objects/base_tray_collision_81" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_81" />
+      <geom name="objects/base_tray_collision_82" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_82" />
+      <geom name="objects/base_tray_collision_83" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_83" />
+      <geom name="objects/base_tray_collision_84" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_84" />
+      <geom name="objects/base_tray_collision_85" pos="2.91434e-16 3.88578e-16 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_85" />
+      <geom name="objects/base_tray_collision_86" pos="2.91434e-16 3.88578e-16 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_86" />
+      <geom name="objects/base_tray_collision_87" pos="2.91434e-16 3.60822e-16 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_87" />
+      <geom name="objects/base_tray_collision_88" pos="3.46945e-16 3.88578e-16 -3.81639e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_88" />
+      <geom name="objects/base_tray_collision_89" pos="3.46945e-16 2.77556e-16 -3.81639e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_89" />
+      <geom name="objects/base_tray_collision_90" pos="3.60822e-16 -8.13152e-19 -3.81639e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_90" />
+      <geom name="objects/base_tray_collision_91" pos="6.245e-16 -4.85723e-16 -6.93889e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_91" />
+      <geom name="objects/base_tray_collision_92" pos="5.55112e-16 -7.21645e-16 -7.63278e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_92" />
+      <geom name="objects/base_tray_collision_93" pos="2.35922e-16 1.38778e-16 -2.77556e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_93" />
+      <geom name="objects/base_tray_collision_94" pos="2.77556e-16 1.59595e-16 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_94" />
+      <geom name="objects/base_tray_collision_95" pos="3.05311e-16 1.66533e-16 -3.81639e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_95" />
+      <geom name="objects/base_tray_collision_96" pos="2.498e-16 1.31839e-16 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_96" />
+      <geom name="objects/base_tray_collision_97" pos="2.35922e-16 1.17961e-16 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_97" />
+      <geom name="objects/base_tray_collision_98" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_98" />
+      <geom name="objects/base_tray_collision_99" pos="-6.245e-16 -1.38778e-15 -1.02349e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_99" />
+      <geom name="objects/base_tray_collision_100" pos="-3.88578e-16 -6.10623e-16 -4.33681e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_100" />
+      <geom name="objects/base_tray_collision_101" pos="-2.91434e-16 -4.71845e-16 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_101" />
+      <geom name="objects/base_tray_collision_102" pos="-3.46945e-16 -5.27356e-16 -3.81639e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_102" />
+      <geom name="objects/base_tray_collision_103" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_103" />
+      <geom name="objects/base_tray_collision_104" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_104" />
+      <geom name="objects/base_tray_collision_105" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_105" />
+      <geom name="objects/base_tray_collision_106" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_106" />
+      <geom name="objects/base_tray_collision_107" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_107" />
+      <geom name="objects/base_tray_collision_108" pos="-6.245e-16 -6.38378e-16 -6.93889e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_108" />
+      <geom name="objects/base_tray_collision_109" pos="-6.10623e-16 -6.28837e-18 -7.63278e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_109" />
+      <geom name="objects/base_tray_collision_110" pos="-3.1225e-17 3.46945e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_110" />
+      <geom name="objects/base_tray_collision_111" pos="-4.68375e-17 3.19189e-16 -6.93889e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_111" />
+      <geom name="objects/base_tray_collision_112" pos="6.10623e-16 -3.81639e-16 -1.02349e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_112" />
+      <geom name="objects/base_tray_collision_113" pos="3.53884e-16 -6.245e-16 -1.07553e-16" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_113" />
+      <geom name="objects/base_tray_collision_114" pos="5.82867e-16 -9.15934e-16 -6.41848e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_114" />
+      <geom name="objects/base_tray_collision_115" pos="5.82867e-16 -1.36002e-15 -9.71445e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_115" />
+      <geom name="objects/base_tray_collision_116" pos="-3.05311e-16 4.71845e-16 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_116" />
+      <geom name="objects/base_tray_collision_117" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_117" />
+      <geom name="objects/base_tray_collision_118" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_118" />
+      <geom name="objects/base_tray_collision_119" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_119" />
+      <geom name="objects/base_tray_collision_120" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_120" />
+      <geom name="objects/base_tray_collision_121" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_121" />
+      <geom name="objects/base_tray_collision_122" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_122" />
+      <geom name="objects/base_tray_collision_123" pos="4.02456e-16 -6.38378e-16 -4.33681e-17" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_123" />
+      <geom name="objects/base_tray_collision_124" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_124" />
+      <geom name="objects/base_tray_collision_125" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_125" />
+      <geom name="objects/base_tray_collision_126" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_126" />
+      <geom name="objects/base_tray_collision_127" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_127" />
+      <geom name="objects/base_tray_collision_128" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_128" />
+      <geom name="objects/base_tray_collision_129" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_129" />
+      <geom name="objects/base_tray_collision_130" quat="1 0 0 0" type="mesh" contype="256" conaffinity="511" condim="4" group="3" friction="0.7 0.008" solref="0.006" solimp="0.99 0.995" margin="0.0001" density="650" mesh="objects/base_tray_collision_130" />
+    </body>
+  </worldbody>
+  <contact>
+    <exclude body1="left/dm_left_gripper_base" body2="left/dm_left_gripper_drive" />
+    <exclude body1="left/dm_left_gripper_base" body2="left/dm_left_gripper_left_rod" />
+    <exclude body1="left/dm_left_gripper_left_rod" body2="left/dm_left_gripper_left_finger" />
+    <exclude body1="left/dm_left_gripper_base" body2="left/dm_left_gripper_left_finger" />
+    <exclude body1="left/dm_left_gripper_drive" body2="left/dm_left_gripper_left_finger" />
+    <exclude body1="left/dm_left_gripper_base" body2="left/dm_left_gripper_right_rod" />
+    <exclude body1="left/dm_left_gripper_right_rod" body2="left/dm_left_gripper_right_finger" />
+    <exclude body1="left/dm_left_gripper_base" body2="left/dm_left_gripper_right_finger" />
+    <exclude body1="left/dm_left_gripper_drive" body2="left/dm_left_gripper_right_finger" />
+    <exclude body1="left_wrist_roll_link" body2="left/dm_left_gripper_base" />
+    <exclude body1="right/dm_right_gripper_base" body2="right/dm_right_gripper_drive" />
+    <exclude body1="right/dm_right_gripper_base" body2="right/dm_right_gripper_left_rod" />
+    <exclude body1="right/dm_right_gripper_left_rod" body2="right/dm_right_gripper_left_finger" />
+    <exclude body1="right/dm_right_gripper_base" body2="right/dm_right_gripper_left_finger" />
+    <exclude body1="right/dm_right_gripper_drive" body2="right/dm_right_gripper_left_finger" />
+    <exclude body1="right/dm_right_gripper_base" body2="right/dm_right_gripper_right_rod" />
+    <exclude body1="right/dm_right_gripper_right_rod" body2="right/dm_right_gripper_right_finger" />
+    <exclude body1="right/dm_right_gripper_base" body2="right/dm_right_gripper_right_finger" />
+    <exclude body1="right/dm_right_gripper_drive" body2="right/dm_right_gripper_right_finger" />
+    <exclude body1="right_wrist_roll_link" body2="right/dm_right_gripper_base" />
+  </contact>
+  <equality>
+    <connect name="left/dm_left_gripper_left_follow" body1="left/dm_left_gripper_left_rod" body2="left/dm_left_gripper_left_finger" anchor="-6.95549e-11 -0.0375389 -0.00456089" solref="0.002" solimp="0.995 0.999 0.0002" />
+    <connect name="left/dm_left_gripper_right_follow" body1="left/dm_left_gripper_right_rod" body2="left/dm_left_gripper_right_finger" anchor="-6.95549e-11 0.0375389 0.00456089" solref="0.002" solimp="0.995 0.999 0.0002" />
+    <connect name="right/dm_right_gripper_left_follow" body1="right/dm_right_gripper_left_rod" body2="right/dm_right_gripper_left_finger" anchor="-6.95549e-11 0.0375389 -0.00456089" solref="0.002" solimp="0.995 0.999 0.0002" />
+    <connect name="right/dm_right_gripper_right_follow" body1="right/dm_right_gripper_right_rod" body2="right/dm_right_gripper_right_finger" anchor="-6.95549e-11 -0.0375389 0.00456089" solref="0.002" solimp="0.995 0.999 0.0002" />
+    <joint name="motion/waist_yaw_joint" joint1="waist_yaw_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/waist_roll_joint" joint1="waist_roll_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/waist_pitch_joint" joint1="waist_pitch_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_shoulder_pitch_joint" joint1="right_shoulder_pitch_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_shoulder_roll_joint" joint1="right_shoulder_roll_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_shoulder_yaw_joint" joint1="right_shoulder_yaw_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_elbow_joint" joint1="right_elbow_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_wrist_roll_joint" joint1="right_wrist_roll_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_wrist_yaw_joint" joint1="right_wrist_yaw_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_wrist_pitch_joint" joint1="right_wrist_pitch_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_shoulder_pitch_joint" joint1="left_shoulder_pitch_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_shoulder_roll_joint" joint1="left_shoulder_roll_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_shoulder_yaw_joint" joint1="left_shoulder_yaw_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_elbow_joint" joint1="left_elbow_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_wrist_roll_joint" joint1="left_wrist_roll_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_wrist_yaw_joint" joint1="left_wrist_yaw_joint" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_wrist_pitch_joint" joint1="left_wrist_pitch_joint" solref="0.004" solimp="0.999 0.999" />
+  </equality>
+  <actuator>
+    <general name="left/dm_left_gripper_drive_joint" joint="left/dm_left_gripper_drive_joint" ctrlrange="0 2.52901" forcerange="-3 3" input="pos" biastype="affine" gainprm="2.40585" biasprm="0 -2.40584626272 -0.102107286675" />
+    <general name="right/dm_right_gripper_drive_joint" joint="right/dm_right_gripper_drive_joint" ctrlrange="0 2.52901" forcerange="-3 3" input="pos" biastype="affine" gainprm="2.40585" biasprm="0 -2.40584626272 -0.102107286675" />
+  </actuator>
+  <custom>
+    <numeric name="right_hand_mount" size="3" data="0.11879 -0.029552 -1.2824e-05" />
+    <numeric name="left_hand_mount" size="3" data="0.11879 0.029552 -1.2824e-05" />
+    <numeric name="left_hand_mount_inertia" size="11" data="0.0643098 0.0235027 -0.0049926 -0.00539664 -0.22618 0.958624 -0.0258835 -0.170918 3.11534e-05 3.41114e-05 5.48477e-05" />
+    <numeric name="right_hand_mount_inertia" size="11" data="0.0643057 0.0235032 0.00496643 -0.00539705 0.224135 0.95866 0.03292 -0.172195 3.12017e-05 3.41388e-05 5.48605e-05" />
+  </custom>
+</mujoco>

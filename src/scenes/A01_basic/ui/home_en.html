@@ -1,0 +1,58 @@
+<h1>Basic manipulation</h1>
+
+<p>Welcome to <strong>MetalBrew Playground Lite</strong>! Explore a scene, take the controls or build an SDK app for a real robot. Play the <strong>teleoperation demo</strong> below to watch the whole sequence without a headset.</p>
+
+<p data-interactive>Try picking up the cup. Teleoperation lets you guide the robot’s hands with a mouse and keyboard, a phone, or gestures tracked by your camera. With a headset, you can demonstrate the movement with both hands.</p>
+
+<nav class="guide-grid" data-interactive>
+  <a class="guide-card" href="#teleop">
+    <i data-icon="GameHandle"></i>
+    <span><strong>Teleoperate</strong></span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#teleop/headset">
+    <i data-icon="VrGlasses"></i>
+    <span><strong>Set up headset</strong></span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>
+
+<a class="guide-card" href="#demo">
+  <i data-icon="PlayOne"></i>
+  <span><strong>Watch the teleoperation demo</strong></span>
+  <i data-icon="Right"></i>
+</a>
+
+<p data-interactive>Select a robot in the toolbar. Mouse and keyboard or gestures start immediately. Connect your phone or headset first if you use either one. When you finish, choose <strong>End teleoperation</strong> at the bottom of the panel. To try <strong>Wuji Hand 2</strong>, wait for IDLE, then open the robot display from its avatar in the toolbar.</p>
+
+<h2><i data-icon="Aiming"></i>Lift the cup and set it down</h2>
+
+<ol class="guide-steps">
+  <li>Open the gripper and lower it over the rim until the fingers straddle the body of the cup.</li>
+  <li>Close and lift just enough to see daylight under the cup. If it holds steady, move sideways.</li>
+  <li>Wait for the base to touch down before releasing and lifting away. Reset just the objects to try a different grip.</li>
+</ol>
+
+<section data-panel>
+  <div class="button-row">
+    <button type="button" data-command="objects">Reset objects</button>
+    <button type="button" data-command="open-hands">Open both hands</button>
+  </div>
+</section>
+
+<h2 data-interactive><i data-icon="Message"></i>Hand the task to the agent</h2>
+
+<p data-interactive>In Chat, the agent can rebuild the scene, write an automation script or control the robot directly with RUA. End teleoperation, pick a task and edit the draft before sending.</p>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat" data-prompt="Use the $rua skill to control the simulated robot directly. Locate the cup, lift it upright and confirm with the camera that its base is clear of the table.">
+    <i data-icon="Robot"></i>
+    <span>Use RUA to pick up the cup.</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Cube"></i>
+    <span>Add a tray to the table, write a routine to move the cup onto it and run it once in simulation.</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

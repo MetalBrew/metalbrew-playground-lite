@@ -1,0 +1,33 @@
+{
+  "model": "A12_coffee",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": true,
+  "real": false,
+  "effectors": [
+    "gripper",
+    "hand"
+  ],
+  "effector": "gripper",
+  "solver": "KeyIK",
+  "mode": "workcell",
+  "title": {
+    "zh": "自助咖啡机",
+    "en": "Coffee machine"
+  },
+  "objects": "scene/models/objects.xml",
+  "recording": {},
+  "summary": {
+    "zh": "取杯、选择饮品，把做好的咖啡稳稳送到托盘。",
+    "en": "Take a cup, select a drink and deliver the coffee to the tray."
+  },
+  "gallery": {
+    "galleryCamera": "worktableOperator"
+  },
+  "demo": "scene/teleop/demo.json",
+  "models": {
+    "cup_rack": {"body": "objects/cup_rack"},
+    "serving_tray": {"body": "objects/serving_tray"},
+    "cup": {"body": "objects/cup_ivory"}
+  }
+}

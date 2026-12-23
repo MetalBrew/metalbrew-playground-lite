@@ -1,0 +1,20 @@
+{
+  "model": "shared/lift",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": false,
+  "real": true,
+  "mode": "dynamics",
+  "title": {
+    "zh": "升降台",
+    "en": "Lift control"
+  },
+  "objects": "scene/models/objects.xml",
+  "summary": {
+    "zh": "改变升降行程，读取实际高度。",
+    "en": "Set the lift travel and read back the height."
+  },
+  "gallery": {
+    "galleryCamera": "simulation"
+  }
+}

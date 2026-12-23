@@ -1,0 +1,25 @@
+{
+  "model": "shared/tags",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": false,
+  "real": true,
+  "mode": "workcell",
+  "stereo": true,
+  "title": {
+    "zh": "头部与腕部相机",
+    "en": "Head and wrist cameras"
+  },
+  "objects": "scene/models/objects.xml",
+  "summary": {
+    "zh": "用头部和手腕拍照，量一量画面中心的深度。",
+    "en": "Take head and wrist photos and measure depth at the center of the image."
+  },
+  "gallery": {
+    "galleryCamera": "worktableOblique"
+  },
+  "models": {
+    "cylinder": {"body": "objects/cylinder", "description": "Cylinder", "symmetry": "z"},
+    "pad": {"body": "objects/pad", "description": "Coaster", "symmetry": "z"}
+  }
+}

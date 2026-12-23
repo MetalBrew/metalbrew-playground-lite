@@ -1,0 +1,40 @@
+<h1>AprilTag 定位</h1>
+
+<p>头部相机拍到两个黑白方块。它们叫 <strong>AprilTag</strong>，不同的图案对应不同的编号。只要知道哪个编号贴在哪件物体上，即使交换位置，机器人也能认出圆柱和杯垫。</p>
+
+<div class="guide-grid">
+  <div class="guide-stat"><strong>Tag 1</strong>圆柱顶面</div>
+  <div class="guide-stat"><strong>Tag 2</strong>杯垫中心</div>
+</div>
+
+<a class="guide-card" href="#file/notebook.ipynb">
+  <i data-icon="Notebook"></i>
+  <span><strong>打开 Notebook</strong><small>在 SIM 中识别两个标签，算出它们相距多远</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="Ruler"></i>是桌面距离，还是空间距离？</h2>
+
+<p>运行 <code>robot.head.tags()</code>，读出两组坐标。每组三个数都以米为单位，表示标签中心相对机器人底座的位置。最后一格用 <code>math.dist</code> 算出两点间的直线距离。</p>
+
+<p>注意圆柱顶面比杯垫高。只想量桌面上的水平距离，可以只取前两个坐标。把圆柱往杯垫挪近一点，重新拍照，再算一遍。两种距离的差别变大了还是变小了？</p>
+
+<aside class="guide-note">
+  <i data-icon="Camera"></i>
+  <p>只重跑最后一格会沿用旧照片里的位置。移动物体后先更新 <code>tags</code>，并让两个标签都完整露出。</p>
+</aside>
+
+<h2 data-interactive><i data-icon="Experiment"></i>把定位结果用起来</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="ChartLine"></i>
+    <span>在 Notebook 里加一格，画出标签的俯视位置，并排显示水平距离和空间距离。</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Ruler"></i>
+    <span>参照场景做一份实体桌面布置图，标出标签尺寸、粘贴位置和真机相机需要标定的参数。</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

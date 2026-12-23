@@ -1,0 +1,20 @@
+{
+  "model": "shared/lift",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": false,
+  "real": true,
+  "mode": "dynamics",
+  "title": {
+    "zh": "周期控制与反馈",
+    "en": "Control loops"
+  },
+  "objects": "scene/models/objects.xml",
+  "summary": {
+    "zh": "让右肘每秒换一个目标，看看最后停在哪里。",
+    "en": "Change the elbow target after one second and check where it stops."
+  },
+  "gallery": {
+    "galleryCamera": "simulation"
+  }
+}

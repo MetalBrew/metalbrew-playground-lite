@@ -1,0 +1,58 @@
+<h1>Grocery picking</h1>
+
+<p>Welcome to MetalBrew Market. Check your order and decide which hand will scan while the other picks from the shelves.</p>
+
+<section data-panel>
+  <section class="scene-status-card picking-order" aria-label="Picking list">
+    <header class="scene-status-row">
+      <strong data-picking-number>Order</strong>
+      <span data-picking-state role="status">Waiting for order</span>
+    </header>
+    <ul data-picking-lines></ul>
+    <div class="picking-order-note" data-picking-note aria-live="polite"></div>
+    <div class="scene-status-row picking-order-scanner">
+      <span data-active="false">
+        <i class="scene-status-dot" aria-hidden="true"></i>
+        <span data-picking-scanner>Pick up scanner</span>
+      </span>
+      <span data-picking-last></span>
+    </div>
+  </section>
+</section>
+
+<p>A barcode advances <strong>Scanned</strong>. Wait for the item to settle before checking <strong>In basket</strong>. A wrong or extra scan ends the order. Reset for another.</p>
+
+<h2><i data-icon="ShoppingCart"></i>From shelf to basket</h2>
+
+<a class="guide-card" href="#teleop">
+  <i data-icon="GameHandle"></i>
+  <span><strong>Pick an item by hand</strong><small>Start with the first line of the order</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<a class="guide-card" href="#demo">
+  <i data-icon="PlayOne"></i>
+  <span><strong>Watch the teleoperation demo</strong></span>
+  <i data-icon="Right"></i>
+</a>
+
+<ol class="guide-steps">
+  <li>Lift the scanner straight out of its cradle. Aim the beam away from the shelves to avoid scanning a neighboring item.</li>
+  <li>Use the other hand to lift the item clear of the shelf without covering the barcode. Rotate your wrist to sweep the beam across all the bars.</li>
+  <li>Check the line count and set the item in the basket before reaching for the next one.</li>
+</ol>
+
+<h2 data-interactive><i data-icon="Robot"></i>Give the agent an order</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="ShoppingBag"></i>
+    <span>Pick, scan and pack the first item in simulation, then verify both counts against the current order.</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Edit"></i>
+    <span>Set the order to one box of crayons and one chocolate bar. Add shelf price tags and keep the warnings for wrong or missing scans.</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

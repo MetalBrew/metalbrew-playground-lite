@@ -1,0 +1,33 @@
+{
+  "model": "shared/tags",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": false,
+  "real": true,
+  "mode": "workcell",
+  "stereo": true,
+  "title": {
+    "zh": "AprilTag 定位",
+    "en": "AprilTag localization"
+  },
+  "objects": "scene/models/objects.xml",
+  "summary": {
+    "zh": "拍一张照片，找出圆柱和杯垫，量量它们相距多远。",
+    "en": "Find the cylinder and coaster in a photo and measure their separation."
+  },
+  "gallery": {
+    "galleryCamera": "worktableOblique"
+  },
+  "models": {
+    "cylinder": {
+      "body": "objects/cylinder",
+      "description": "Cylinder",
+      "symmetry": "z"
+    },
+    "pad": {
+      "body": "objects/pad",
+      "description": "Coaster",
+      "symmetry": "z"
+    }
+  }
+}

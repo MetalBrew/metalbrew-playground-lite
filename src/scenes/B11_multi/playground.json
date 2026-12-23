@@ -1,0 +1,54 @@
+{
+  "model": "shared/lift",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": false,
+  "real": true,
+  "mode": "dynamics",
+  "title": {
+    "zh": "多实例",
+    "en": "Multiple robots"
+  },
+  "objects": "scene/models/objects.xml",
+  "summary": {
+    "zh": "让 Cyan 和 Amber 同步挥手，再给其中一台加上半拍延迟。",
+    "en": "Wave in sync with Cyan and Amber, then delay one wave by half a beat."
+  },
+  "gallery": {
+    "galleryCamera": "simulation"
+  },
+  "robots": [
+    {
+      "id": "Cyan",
+      "model": "semi_lv1_lift",
+      "pos": [
+        0,
+        0.58,
+        0
+      ],
+      "color": "#25c5ce"
+    },
+    {
+      "id": "Amber",
+      "model": "semi_lv1_lift",
+      "pos": [
+        0,
+        -0.58,
+        0
+      ],
+      "color": "#ffad32"
+    }
+  ],
+  "camera": {
+    "position": [
+      4.75,
+      1.85,
+      2.05
+    ],
+    "target": [
+      0,
+      0.74,
+      0
+    ]
+  }
+}

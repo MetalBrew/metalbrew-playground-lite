@@ -1,0 +1,35 @@
+<h1>Robot feedback</h1>
+
+<p>Welcome to the <strong>SDK basics</strong>. Starting here, you’ll read joint feedback, move an arm and finally bring a camera and gripper together for an automated pick and place.</p>
+
+<p>Does a motionless elbow still exert torque? Try it in the Python notebook. Leave <strong>SIM</strong> selected and run the code cells in order. Each result appears below its cell.</p>
+
+<a class="guide-card" href="#file/notebook.ipynb">
+  <i data-icon="Notebook"></i>
+  <span><strong>Open notebook</strong><small>Create your first Robot and read both elbows</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="CodeComputer"></i>Read a joint in one line</h2>
+
+<pre><code>robot.right.elbow.angle</code></pre>
+
+<p>Read it from left to right. Start at the robot, follow the right arm to its elbow and ask for the angle. Change <code>right</code> to <code>left</code> and compare the result with the first value from <code>robot.read("left_elbow")</code>.</p>
+
+<p>The next two values are angular velocity and torque. Even at zero speed, holding up the arm can take torque. The last two cells count the available joints and list their names.</p>
+
+<a class="guide-card" href="#chat">
+  <i data-icon="ChartLine"></i>
+  <span>Sample both elbows for two seconds in simulation. Plot angular velocity and torque over time with units.</span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="Connect"></i>Run the same reads on hardware</h2>
+
+<p>On a computer, connect your MetalBrew robot through <strong>REAL</strong> in the top bar. Rerun the first cell to confirm its model before taking a reading. This lesson only reads feedback and leaves the arms still.</p>
+
+<a class="guide-card" href="#chat">
+  <i data-icon="Robot"></i>
+  <span>Walk me through using this notebook with a real robot. Cover connection, model checks, read-only verification and feedback that may be missing.</span>
+  <i data-icon="Right"></i>
+</a>

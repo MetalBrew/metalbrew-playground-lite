@@ -1,0 +1,12 @@
+.is-recorder .catalog{bottom:310px}
+.record-tool{position:absolute;left:26px;bottom:25px;width:301px;padding:18px;display:grid;gap:12px;background:rgba(46,46,46,.94);z-index:2}
+.record-tool h1{font-size:21px;margin:0}
+.record-tool p{font-size:12px;line-height:1.5;margin:0;color:#ccc}
+.record-tool label{display:grid;gap:6px;font-size:12px}
+.record-tool select{width:100%;padding:9px;border:0;border-radius:9px;background:#222;color:#fff}
+.record-actions{display:flex;gap:8px}
+.record-actions button{padding:9px 5px;font-size:12px;flex:1}
+.record-tool output{font-size:12px;line-height:1.5;min-height:36px;color:#c3eee0;white-space:pre-line}
+.record-download{color:#5fe0be;font-size:13px;text-decoration:none;display:block;padding:8px;text-align:center;border-radius:8px;background:#5fe0be15}
+.record-tool [hidden]{display:none}
+@media(max-width:1350px){.record-tool{left:18px;width:252px;padding:15px}.is-recorder .catalog{bottom:330px}}

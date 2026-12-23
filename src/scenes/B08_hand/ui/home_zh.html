@@ -1,0 +1,38 @@
+<h1>Wuji Hand 2 灵巧手</h1>
+
+<p>试着只弯曲自己的食指，保持其他四指不动。换成 <strong>Wuji Hand 2</strong>，这样一个小动作会改变多少个关节角？在这里，你可以边看右手的动作，边核对每一个数。</p>
+
+<a class="guide-card" href="#file/notebook.ipynb">
+  <i data-icon="Notebook"></i>
+  <span><strong>打开 Notebook</strong><small>从右手的 20 个角度里找出食指的 4 个读数</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<h2><i data-icon="HandUp"></i>先认清是哪根手指</h2>
+
+<p>点击顶栏的机器人头像，确认交互屏上选中了 Hand 2。运行第一格后，<code>hand.angles</code> 给出五行数据，从拇指到小指，每行四个角度。Python 从 0 开始编号，所以第二行的食指要用 <code>[1]</code> 取出。</p>
+
+<pre><code>hand.angles[1]
+hand.bend("index", 0.6)</code></pre>
+
+<p>第二行让食指靠近指尖的两个关节各弯曲 0.6 弧度，返回整根手指的四个实测角度。先比较最后两个数，再把 0.6 改成 0.3，看看指尖落在哪里。</p>
+
+<aside class="guide-note">
+  <i data-icon="Tips"></i>
+  <p>用最后一格把目标改回 0。想同时观察另外四根手指，可以在交互屏的“系统状态”里展开灵巧手读数。</p>
+</aside>
+
+<h2 data-interactive><i data-icon="Hands"></i>用手指打个节拍</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Robot"></i>
+    <span>让仿真右手的食指和中指轮流弯曲、伸直，连做两轮，最后恢复起始手势。</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="ChartLine"></i>
+    <span>把五根手指的角度变化做成一张五行四列的热力图，加到 Notebook 里。</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

@@ -1,0 +1,411 @@
+<mujoco model="Semi_MetalBrew_LV1_S8_scene">
+  <compiler angle="radian" />
+  <option impratio="5" tolerance="1e-10" integrator="discrete" cone="elliptic" jacobian="sparse" iterations="150" />
+  <statistic extent="1" center="0.15 0 0.3" />
+  <visual>
+    <global azimuth="140" elevation="-20" />
+    <headlight ambient="0.4 0.4 0.4" diffuse="0.6 0.6 0.6" specular="0.1 0.1 0.1" />
+    <scale framelength="0.08" framewidth="0.003" />
+    <rgba haze="0.15 0.25 0.35 1" />
+  </visual>
+  <default>
+    <geom condim="1" density="0" />
+    <default class="waist_motor">
+      <joint armature="0.163123" damping="0.51" frictionloss="1.21" />
+    </default>
+    <default class="closed_chain_waist_motor">
+      <joint armature="0.248832" damping="1.02" frictionloss="2.42" />
+    </default>
+    <default class="arm_motor">
+      <joint armature="0.0066048" damping="0.035" frictionloss="0.29" />
+    </default>
+    <default class="wrist_motor">
+      <joint armature="0.00211" damping="0.00769" frictionloss="0.0947" />
+    </default>
+    <default class="left/main">
+      <geom condim="3" density="1000" />
+    </default>
+    <default class="right/main">
+      <geom condim="3" density="1000" />
+    </default>
+    <default class="objects/main">
+      <geom condim="3" density="1000" />
+    </default>
+  </default>
+  <asset>
+    <include file="/assets/models/meshes/body.xml" />
+    <include file="/assets/models/meshes/gripper.xml" />
+  </asset>
+  <worldbody>
+    <geom name="floor" size="0 0 0.05" type="plane" contype="2" conaffinity="511" condim="4" priority="1" friction="0.8" />
+    <light pos="0 0 2.5" type="directional" />
+    <include file="/assets/models/robot/gripper.xml" />
+    <body name="left_wrist_target" mocap="true">
+      <geom size="0.012" contype="0" conaffinity="0" group="4" rgba="0.2 0.8 0.4 0.5" />
+    </body>
+    <body name="right_wrist_target" mocap="true">
+      <geom size="0.012" contype="0" conaffinity="0" group="4" rgba="0.2 0.8 0.4 0.5" />
+    </body>
+    <geom name="objects/tabletop" size="0.41 0.625 0.025" pos="0.49 0 0.715" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg0" size="0.022 0.345" pos="0.14 -0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg1" size="0.022 0.345" pos="0.84 -0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg2" size="0.022 0.345" pos="0.14 0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg3" size="0.022 0.345" pos="0.84 0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/worktable_surface" size="0.001" pos="0.49 0 0.715" contype="0" conaffinity="0" condim="3" density="1000" />
+    <body name="objects/coffee_machine" pos="0.62 -0.025 0.74">
+      <geom name="objects/foot_0" size="0.017 0.0045" pos="-0.122 -0.121 0.0045" type="cylinder" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/foot_1" size="0.017 0.0045" pos="-0.122 0.121 0.0045" type="cylinder" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/foot_2" size="0.017 0.0045" pos="0.12 -0.121 0.0045" type="cylinder" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/foot_3" size="0.017 0.0045" pos="0.12 0.121 0.0045" type="cylinder" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/chassis" size="0.001" pos="-0.013 0 0.016" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/chassis_contact" size="0.1695 0.1545 0.012" pos="-0.013 0 0.016" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/back" size="0.001" pos="0.076 0 0.172" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/back_contact" size="0.084 0.147 0.159" pos="0.076 0 0.172" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/left_shell" size="0.001" pos="0.047 0.14 0.172" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/left_shell_contact" size="0.1085 0.0135 0.159" pos="0.047 0.14 0.172" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/right_shell" size="0.001" pos="0.035 -0.139 0.172" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/right_shell_contact" size="0.096 0.0135 0.159" pos="0.035 -0.139 0.172" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/rear_trim" size="0.001" pos="0.156 0 0.186" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/upper_head" size="0.001" pos="-0.061 0 0.273" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/upper_head_contact" size="0.091 0.1505 0.059" pos="-0.061 0 0.273" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/head_steel" size="0.001" pos="-0.087 0 0.222" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/crown" size="0.001" pos="0.011 0 0.333" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/bean_cover" size="0.001" pos="0.039 0.052 0.344" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/bean_lid_grip" size="0.001" pos="0.012 0.052 0.351" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/vent_inset" size="0.001" pos="0.051 -0.063 0.343" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/vent_0" size="0.001" pos="0.001 -0.063 0.346" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/vent_1" size="0.001" pos="0.014 -0.063 0.346" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/vent_2" size="0.001" pos="0.027 -0.063 0.346" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/vent_3" size="0.001" pos="0.04 -0.063 0.346" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/vent_4" size="0.001" pos="0.053 -0.063 0.346" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/vent_5" size="0.001" pos="0.066 -0.063 0.346" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/vent_6" size="0.001" pos="0.079 -0.063 0.346" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/vent_7" size="0.001" pos="0.092 -0.063 0.346" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/vent_8" size="0.001" pos="0.105 -0.063 0.346" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tank_window" size="0.001" pos="0.101 -0.151 0.172" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tank_fill" size="0.001" pos="0.096 -0.158 0.137" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tank_tick_0" size="0.001" pos="0.073 -0.16 0.091" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tank_tick_1" size="0.001" pos="0.073 -0.16 0.118" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tank_tick_2" size="0.001" pos="0.073 -0.16 0.145" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tank_tick_3" size="0.001" pos="0.073 -0.16 0.172" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tank_tick_4" size="0.001" pos="0.073 -0.16 0.199" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tank_cap" size="0.001" pos="0.099 -0.145 0.296" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/bay_panel" size="0.001" pos="-0.011 0 0.116" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/bay_panel_contact" size="0.006 0.108 0.0875" pos="-0.011 0 0.116" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/bay_rib_0" size="0.001" pos="-0.019 -0.0625 0.119" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/bay_rib_1" size="0.001" pos="-0.019 -0.0375 0.119" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/bay_rib_2" size="0.001" pos="-0.019 -0.0125 0.119" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/bay_rib_3" size="0.001" pos="-0.019 0.0125 0.119" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/bay_rib_4" size="0.001" pos="-0.019 0.0375 0.119" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/bay_rib_5" size="0.001" pos="-0.019 0.0625 0.119" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/drip_plate" size="0.001" pos="-0.108 0 0.027" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/drip_plate_contact" size="0.0885 0.1235 0.003" pos="-0.108 0 0.0286" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/drip_slit_0" size="0.001" pos="-0.108 -0.098 0.03065" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/drip_slit_1" size="0.001" pos="-0.108 -0.084 0.03065" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/drip_slit_2" size="0.001" pos="-0.108 -0.07 0.03065" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/drip_slit_3" size="0.001" pos="-0.108 -0.056 0.03065" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/drip_slit_4" size="0.001" pos="-0.108 -0.042 0.03065" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/drip_slit_5" size="0.001" pos="-0.108 -0.028 0.03065" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/drip_slit_6" size="0.001" pos="-0.108 -0.014 0.03065" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/drip_slit_7" size="0.001" pos="-0.108 0 0.03065" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/drip_slit_8" size="0.001" pos="-0.108 0.014 0.03065" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/drip_slit_9" size="0.001" pos="-0.108 0.028 0.03065" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/drip_slit_10" size="0.001" pos="-0.108 0.042 0.03065" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/drip_slit_11" size="0.001" pos="-0.108 0.056 0.03065" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/drip_slit_12" size="0.001" pos="-0.108 0.07 0.03065" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/drip_slit_13" size="0.001" pos="-0.108 0.084 0.03065" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/drip_slit_14" size="0.001" pos="-0.108 0.098 0.03065" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/drip_front" size="0.001" pos="-0.195 0 0.023" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/drip_tab" size="0.001" pos="-0.201 0 0.025" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/cup_guide_-1_-1" size="0.001" pos="-0.157 -0.032 0.0314" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/cup_guide_-1_1" size="0.001" pos="-0.157 0.032 0.0314" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/cup_guide_1_-1" size="0.001" pos="-0.077 -0.032 0.0314" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/cup_guide_1_1" size="0.001" pos="-0.077 0.032 0.0314" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/dispenser" size="0.001" pos="-0.099 0 0.236" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/dispenser_contact" size="0.045 0.0525 0.016" pos="-0.099 0 0.236" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/dispenser_face" size="0.001" pos="-0.144 0 0.237" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/nozzle_collar" size="0.012 0.004" pos="-0.117 0 0.22" type="cylinder" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/nozzle_end" size="0.0075 0.002" pos="-0.117 0 0.2167" type="cylinder" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/nozzle_opening" size="0.0038 0.0004" pos="-0.117 0 0.2146" type="cylinder" contype="0" conaffinity="0" condim="3" />
+      <body name="objects/fascia" pos="-0.151 0 0.267" quat="-0.553388 -0.440184 0.440184 0.553388">
+        <geom name="objects/fascia_frame" size="0.001" contype="0" conaffinity="0" condim="3" />
+        <geom name="objects/fascia_frame_contact" size="0.148 0.0685 0.012" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+        <geom name="objects/fascia_glass" size="0.001" pos="0 0 0.013" contype="0" conaffinity="0" condim="3" />
+        <geom name="objects/espresso_socket" size="0.001" pos="-0.083 -0.042 0.018" contype="0" conaffinity="0" condim="3" />
+        <geom name="objects/lungo_socket" size="0.001" pos="0 -0.042 0.018" contype="0" conaffinity="0" condim="3" />
+        <geom name="objects/americano_socket" size="0.001" pos="0.083 -0.042 0.018" contype="0" conaffinity="0" condim="3" />
+        <geom name="objects/fascia_acc_-0.13" size="0.001" pos="-0.13 0.022 0.0175" contype="0" conaffinity="0" condim="3" />
+        <geom name="objects/fascia_acc_0.13" size="0.001" pos="0.13 0.022 0.0175" contype="0" conaffinity="0" condim="3" />
+        <body name="objects/coffee_display" pos="0 0.022 0.0195">
+          <geom name="objects/display_bezel" size="0.001" pos="0 0 -0.0015" contype="0" conaffinity="0" condim="3" />
+        </body>
+        <body name="objects/button_espresso" pos="-0.083 -0.042 0.023">
+          <inertial pos="0 0 0" mass="0.015" diaginertia="9.25e-07 4.285e-06 5.05e-06" />
+          <joint name="objects/button_espresso" type="slide" solreflimit="0.005" stiffness="420" range="0 0.0045" armature="0.009" damping="2.5" axis="0 0 -1" limited="true" />
+          <geom name="objects/espresso_key" size="0.001" contype="0" conaffinity="0" condim="3" />
+          <geom name="objects/espresso_key_contact" size="0.029 0.013 0.004" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" mass="0.015" />
+        </body>
+        <body name="objects/button_lungo" pos="0 -0.042 0.023">
+          <inertial pos="0 0 0" mass="0.015" diaginertia="9.25e-07 4.285e-06 5.05e-06" />
+          <joint name="objects/button_lungo" type="slide" solreflimit="0.005" stiffness="420" range="0 0.0045" armature="0.009" damping="2.5" axis="0 0 -1" limited="true" />
+          <geom name="objects/lungo_key" size="0.001" contype="0" conaffinity="0" condim="3" />
+          <geom name="objects/lungo_key_contact" size="0.029 0.013 0.004" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" mass="0.015" />
+        </body>
+        <body name="objects/button_americano" pos="0.083 -0.042 0.023">
+          <inertial pos="0 0 0" mass="0.015" diaginertia="9.25e-07 4.285e-06 5.05e-06" />
+          <joint name="objects/button_americano" type="slide" solreflimit="0.005" stiffness="420" range="0 0.0045" armature="0.009" damping="2.5" axis="0 0 -1" limited="true" />
+          <geom name="objects/americano_key" size="0.001" contype="0" conaffinity="0" condim="3" />
+          <geom name="objects/americano_key_contact" size="0.029 0.013 0.004" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" mass="0.015" />
+        </body>
+      </body>
+    </body>
+    <body name="objects/coffee_nozzle" pos="0.503 -0.025 0.956" />
+    <body name="objects/cup_rack" pos="0.075 0 0.74">
+      <geom name="objects/rack_foot" size="0.001" pos="0.51 0.334 0.009" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/rack_foot_contact" size="0.0755 0.189 0.009" pos="0.51 0.334 0.009" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/rack_inlay" size="0.001" pos="0.52 0.334 0.019" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/rack_post_0" size="0.001" pos="0.556 0.161 0.109" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/rack_post_0_contact" size="0.01 0.01 0.09" pos="0.556 0.161 0.109" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/rack_join_0" size="0.001" pos="0.556 0.161 0.026" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/rack_post_1" size="0.001" pos="0.556 0.507 0.109" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/rack_post_1_contact" size="0.01 0.01 0.09" pos="0.556 0.507 0.109" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/rack_join_1" size="0.001" pos="0.556 0.507 0.026" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/rack_bar" size="0.001" pos="0.552 0.334 0.191" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/rack_bar_contact" size="0.0125 0.186 0.012" pos="0.552 0.334 0.191" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/ivory_hook_0" size="0.0035 0.036" pos="0.506 0.188 0.191" quat="0.707107 0 0.707107 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/ivory_hook_0_contact" size="0.0035 0.036" pos="0.506 0.188 0.191" quat="0.707107 0 0.707107 0" type="capsule" contype="256" conaffinity="511" condim="6" group="3" priority="1" friction="0.95 0.012 0.003" solref="0.006" />
+      <geom name="objects/ivory_hook_1" size="0.0035 0.00917878" pos="0.4655 0.188 0.183" quat="0.967361 0 0.253401 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/ivory_hook_1_contact" size="0.0035 0.00917878" pos="0.4655 0.188 0.183" quat="0.967361 0 0.253401 0" type="capsule" contype="256" conaffinity="511" condim="6" group="3" priority="1" friction="0.95 0.012 0.003" solref="0.006" />
+      <geom name="objects/ivory_hook_2" size="0.0035 0.0185607" pos="0.4425 0.188 0.1735" quat="0.735124 0 0.677932 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/ivory_hook_2_contact" size="0.0035 0.0185607" pos="0.4425 0.188 0.1735" quat="0.735124 0 0.677932 0" type="capsule" contype="256" conaffinity="511" condim="6" group="3" priority="1" friction="0.95 0.012 0.003" solref="0.006" />
+      <geom name="objects/ivory_hook_3" size="0.0035 0.00715891" pos="0.417 0.188 0.1735" quat="0.628678 0 0.777666 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/ivory_hook_3_contact" size="0.0035 0.00715891" pos="0.417 0.188 0.1735" quat="0.628678 0 0.777666 0" type="capsule" contype="256" conaffinity="511" condim="6" group="3" priority="1" friction="0.95 0.012 0.003" solref="0.006" />
+      <geom name="objects/ivory_hook_4" size="0.0035 0.00538516" pos="0.408 0.188 0.18" quat="0.189108 0 0.981956 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/ivory_hook_4_contact" size="0.0035 0.00538516" pos="0.408 0.188 0.18" quat="0.189108 0 0.981956 0" type="capsule" contype="256" conaffinity="511" condim="6" group="3" priority="1" friction="0.95 0.012 0.003" solref="0.006" />
+      <geom name="objects/jade_hook_0" size="0.0035 0.036" pos="0.506 0.31 0.191" quat="0.707107 0 0.707107 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/jade_hook_0_contact" size="0.0035 0.036" pos="0.506 0.31 0.191" quat="0.707107 0 0.707107 0" type="capsule" contype="256" conaffinity="511" condim="6" group="3" priority="1" friction="0.95 0.012 0.003" solref="0.006" />
+      <geom name="objects/jade_hook_1" size="0.0035 0.00917878" pos="0.4655 0.31 0.183" quat="0.967361 0 0.253401 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/jade_hook_1_contact" size="0.0035 0.00917878" pos="0.4655 0.31 0.183" quat="0.967361 0 0.253401 0" type="capsule" contype="256" conaffinity="511" condim="6" group="3" priority="1" friction="0.95 0.012 0.003" solref="0.006" />
+      <geom name="objects/jade_hook_2" size="0.0035 0.0185607" pos="0.4425 0.31 0.1735" quat="0.735124 0 0.677932 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/jade_hook_2_contact" size="0.0035 0.0185607" pos="0.4425 0.31 0.1735" quat="0.735124 0 0.677932 0" type="capsule" contype="256" conaffinity="511" condim="6" group="3" priority="1" friction="0.95 0.012 0.003" solref="0.006" />
+      <geom name="objects/jade_hook_3" size="0.0035 0.00715891" pos="0.417 0.31 0.1735" quat="0.628678 0 0.777666 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/jade_hook_3_contact" size="0.0035 0.00715891" pos="0.417 0.31 0.1735" quat="0.628678 0 0.777666 0" type="capsule" contype="256" conaffinity="511" condim="6" group="3" priority="1" friction="0.95 0.012 0.003" solref="0.006" />
+      <geom name="objects/jade_hook_4" size="0.0035 0.00538516" pos="0.408 0.31 0.18" quat="0.189108 0 0.981956 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/jade_hook_4_contact" size="0.0035 0.00538516" pos="0.408 0.31 0.18" quat="0.189108 0 0.981956 0" type="capsule" contype="256" conaffinity="511" condim="6" group="3" priority="1" friction="0.95 0.012 0.003" solref="0.006" />
+      <geom name="objects/clay_hook_0" size="0.0035 0.036" pos="0.506 0.432 0.191" quat="0.707107 0 0.707107 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/clay_hook_0_contact" size="0.0035 0.036" pos="0.506 0.432 0.191" quat="0.707107 0 0.707107 0" type="capsule" contype="256" conaffinity="511" condim="6" group="3" priority="1" friction="0.95 0.012 0.003" solref="0.006" />
+      <geom name="objects/clay_hook_1" size="0.0035 0.00917878" pos="0.4655 0.432 0.183" quat="0.967361 0 0.253401 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/clay_hook_1_contact" size="0.0035 0.00917878" pos="0.4655 0.432 0.183" quat="0.967361 0 0.253401 0" type="capsule" contype="256" conaffinity="511" condim="6" group="3" priority="1" friction="0.95 0.012 0.003" solref="0.006" />
+      <geom name="objects/clay_hook_2" size="0.0035 0.0185607" pos="0.4425 0.432 0.1735" quat="0.735124 0 0.677932 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/clay_hook_2_contact" size="0.0035 0.0185607" pos="0.4425 0.432 0.1735" quat="0.735124 0 0.677932 0" type="capsule" contype="256" conaffinity="511" condim="6" group="3" priority="1" friction="0.95 0.012 0.003" solref="0.006" />
+      <geom name="objects/clay_hook_3" size="0.0035 0.00715891" pos="0.417 0.432 0.1735" quat="0.628678 0 0.777666 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/clay_hook_3_contact" size="0.0035 0.00715891" pos="0.417 0.432 0.1735" quat="0.628678 0 0.777666 0" type="capsule" contype="256" conaffinity="511" condim="6" group="3" priority="1" friction="0.95 0.012 0.003" solref="0.006" />
+      <geom name="objects/clay_hook_4" size="0.0035 0.00538516" pos="0.408 0.432 0.18" quat="0.189108 0 0.981956 0" type="capsule" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/clay_hook_4_contact" size="0.0035 0.00538516" pos="0.408 0.432 0.18" quat="0.189108 0 0.981956 0" type="capsule" contype="256" conaffinity="511" condim="6" group="3" priority="1" friction="0.95 0.012 0.003" solref="0.006" />
+    </body>
+    <body name="objects/cup_ivory" pos="0.502263 0.155058 0.849846" quat="0.520739 -0.465633 -0.43254 -0.570022">
+      <inertial pos="0.005 0 0.035" mass="0.245" diaginertia="0.00021 0.00023 0.00021" />
+      <joint name="objects/cup_ivory" type="free" />
+      <geom name="objects/cup_ivory_body" size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/cup_ivory_handle" size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/cup_ivory_foot" size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/cup_ivory_base_contact" size="0.0265 0.0055" pos="0 0 0.0055" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/ivory_wall_0_contact" size="0.0023 0.0074 0.0315" pos="0.0313 0 0.042" quat="0.99875 0 0.0499792 0" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_wall_1_contact" size="0.0023 0.0074 0.0315" pos="0.0282003 0.0135806 0.042" quat="0.97371 -0.0111214 0.0487261 0.222243" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_wall_2_contact" size="0.0023 0.0074 0.0315" pos="0.0195152 0.0244713 0.042" quat="0.899843 -0.0216851 0.0450297 0.433341" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_wall_3_contact" size="0.0023 0.0074 0.0315" pos="0.00696491 0.0305152 0.042" quat="0.780854 -0.0311615 0.0390753 0.622711" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_wall_4_contact" size="0.0023 0.0074 0.0315" pos="-0.00696491 0.0305152 0.042" quat="0.622711 -0.0390753 0.0311615 0.780854" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_wall_5_contact" size="0.0023 0.0074 0.0315" pos="-0.0195152 0.0244713 0.042" quat="0.433341 -0.0450297 0.0216851 0.899843" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_wall_6_contact" size="0.0023 0.0074 0.0315" pos="-0.0282003 0.0135806 0.042" quat="0.222243 -0.0487261 0.0111214 0.97371" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_wall_7_contact" size="0.0023 0.0074 0.0315" pos="-0.0313 0 0.042" quat="0 -0.0499792 0 0.99875" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_wall_8_contact" size="0.0023 0.0074 0.0315" pos="-0.0282003 -0.0135806 0.042" quat="-0.222243 -0.0487261 -0.0111214 0.97371" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_wall_9_contact" size="0.0023 0.0074 0.0315" pos="-0.0195152 -0.0244713 0.042" quat="-0.433341 -0.0450297 -0.0216851 0.899843" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_wall_10_contact" size="0.0023 0.0074 0.0315" pos="-0.00696491 -0.0305152 0.042" quat="-0.622711 -0.0390753 -0.0311615 0.780854" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_wall_11_contact" size="0.0023 0.0074 0.0315" pos="0.00696491 -0.0305152 0.042" quat="-0.780854 -0.0311615 -0.0390753 0.622711" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_wall_12_contact" size="0.0023 0.0074 0.0315" pos="0.0195152 -0.0244713 0.042" quat="-0.899843 -0.0216851 -0.0450297 0.433341" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_wall_13_contact" size="0.0023 0.0074 0.0315" pos="0.0282003 -0.0135806 0.042" quat="-0.97371 -0.0111214 -0.0487261 0.222243" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_handle_contact_0" size="0.0056 0.00468049" pos="0.033423 0 0.0143312" quat="0.689377 0 -0.724402 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_handle_contact_1" size="0.0056 0.0046842" pos="0.0425873 0 0.0158993" quat="0.597789 0 -0.801653 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_handle_contact_2" size="0.0056 0.00453662" pos="0.0509753 0 0.0195559" quat="0.49425 0 -0.86932 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_handle_contact_3" size="0.0056 0.0042785" pos="0.0578286 0 0.0249703" quat="0.372019 0 -0.928225 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_handle_contact_4" size="0.0056 0.00398996" pos="0.0625276 0 0.031653" quat="0.224288 0 -0.974523 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_handle_contact_5" size="0.0056 0.00377717" pos="0.0646477 0 0.039" quat="0.0498137 0 -0.998759 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_handle_contact_6" size="0.0056 0.00373246" pos="0.063997 0 0.046347" quat="0.138854 0 0.990313 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_handle_contact_7" size="0.0056 0.00387702" pos="0.0606345 0 0.0530297" quat="0.317731 0 0.948181 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_handle_contact_8" size="0.0056 0.00414466" pos="0.0548641 0 0.0584441" quat="0.469148 0 0.883119 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_handle_contact_9" size="0.0056 0.00442869" pos="0.0472075 0 0.0621007" quat="0.590866 0 0.80677 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/ivory_handle_contact_10" size="0.0056 0.0046342" pos="0.0383568 0 0.0636688" quat="0.689198 0 0.724573 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+    </body>
+    <body name="objects/cup_jade" pos="0.502263 0.277058 0.849846" quat="0.520739 -0.465633 -0.43254 -0.570022">
+      <inertial pos="0.005 0 0.035" mass="0.245" diaginertia="0.00021 0.00023 0.00021" />
+      <joint name="objects/cup_jade" type="free" />
+      <geom name="objects/cup_jade_body" size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/cup_jade_handle" size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/cup_jade_foot" size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/cup_jade_base_contact" size="0.0265 0.0055" pos="0 0 0.0055" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/jade_wall_0_contact" size="0.0023 0.0074 0.0315" pos="0.0313 0 0.042" quat="0.99875 0 0.0499792 0" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_wall_1_contact" size="0.0023 0.0074 0.0315" pos="0.0282003 0.0135806 0.042" quat="0.97371 -0.0111214 0.0487261 0.222243" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_wall_2_contact" size="0.0023 0.0074 0.0315" pos="0.0195152 0.0244713 0.042" quat="0.899843 -0.0216851 0.0450297 0.433341" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_wall_3_contact" size="0.0023 0.0074 0.0315" pos="0.00696491 0.0305152 0.042" quat="0.780854 -0.0311615 0.0390753 0.622711" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_wall_4_contact" size="0.0023 0.0074 0.0315" pos="-0.00696491 0.0305152 0.042" quat="0.622711 -0.0390753 0.0311615 0.780854" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_wall_5_contact" size="0.0023 0.0074 0.0315" pos="-0.0195152 0.0244713 0.042" quat="0.433341 -0.0450297 0.0216851 0.899843" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_wall_6_contact" size="0.0023 0.0074 0.0315" pos="-0.0282003 0.0135806 0.042" quat="0.222243 -0.0487261 0.0111214 0.97371" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_wall_7_contact" size="0.0023 0.0074 0.0315" pos="-0.0313 0 0.042" quat="0 -0.0499792 0 0.99875" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_wall_8_contact" size="0.0023 0.0074 0.0315" pos="-0.0282003 -0.0135806 0.042" quat="-0.222243 -0.0487261 -0.0111214 0.97371" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_wall_9_contact" size="0.0023 0.0074 0.0315" pos="-0.0195152 -0.0244713 0.042" quat="-0.433341 -0.0450297 -0.0216851 0.899843" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_wall_10_contact" size="0.0023 0.0074 0.0315" pos="-0.00696491 -0.0305152 0.042" quat="-0.622711 -0.0390753 -0.0311615 0.780854" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_wall_11_contact" size="0.0023 0.0074 0.0315" pos="0.00696491 -0.0305152 0.042" quat="-0.780854 -0.0311615 -0.0390753 0.622711" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_wall_12_contact" size="0.0023 0.0074 0.0315" pos="0.0195152 -0.0244713 0.042" quat="-0.899843 -0.0216851 -0.0450297 0.433341" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_wall_13_contact" size="0.0023 0.0074 0.0315" pos="0.0282003 -0.0135806 0.042" quat="-0.97371 -0.0111214 -0.0487261 0.222243" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_handle_contact_0" size="0.0056 0.00468049" pos="0.033423 0 0.0143312" quat="0.689377 0 -0.724402 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_handle_contact_1" size="0.0056 0.0046842" pos="0.0425873 0 0.0158993" quat="0.597789 0 -0.801653 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_handle_contact_2" size="0.0056 0.00453662" pos="0.0509753 0 0.0195559" quat="0.49425 0 -0.86932 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_handle_contact_3" size="0.0056 0.0042785" pos="0.0578286 0 0.0249703" quat="0.372019 0 -0.928225 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_handle_contact_4" size="0.0056 0.00398996" pos="0.0625276 0 0.031653" quat="0.224288 0 -0.974523 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_handle_contact_5" size="0.0056 0.00377717" pos="0.0646477 0 0.039" quat="0.0498137 0 -0.998759 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_handle_contact_6" size="0.0056 0.00373246" pos="0.063997 0 0.046347" quat="0.138854 0 0.990313 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_handle_contact_7" size="0.0056 0.00387702" pos="0.0606345 0 0.0530297" quat="0.317731 0 0.948181 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_handle_contact_8" size="0.0056 0.00414466" pos="0.0548641 0 0.0584441" quat="0.469148 0 0.883119 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_handle_contact_9" size="0.0056 0.00442869" pos="0.0472075 0 0.0621007" quat="0.590866 0 0.80677 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/jade_handle_contact_10" size="0.0056 0.0046342" pos="0.0383568 0 0.0636688" quat="0.689198 0 0.724573 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+    </body>
+    <body name="objects/cup_clay" pos="0.502263 0.399058 0.849846" quat="0.520739 -0.465633 -0.43254 -0.570022">
+      <inertial pos="0.005 0 0.035" mass="0.245" diaginertia="0.00021 0.00023 0.00021" />
+      <joint name="objects/cup_clay" type="free" />
+      <geom name="objects/cup_clay_body" size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/cup_clay_handle" size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/cup_clay_foot" size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/cup_clay_base_contact" size="0.0265 0.0055" pos="0 0 0.0055" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/clay_wall_0_contact" size="0.0023 0.0074 0.0315" pos="0.0313 0 0.042" quat="0.99875 0 0.0499792 0" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_wall_1_contact" size="0.0023 0.0074 0.0315" pos="0.0282003 0.0135806 0.042" quat="0.97371 -0.0111214 0.0487261 0.222243" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_wall_2_contact" size="0.0023 0.0074 0.0315" pos="0.0195152 0.0244713 0.042" quat="0.899843 -0.0216851 0.0450297 0.433341" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_wall_3_contact" size="0.0023 0.0074 0.0315" pos="0.00696491 0.0305152 0.042" quat="0.780854 -0.0311615 0.0390753 0.622711" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_wall_4_contact" size="0.0023 0.0074 0.0315" pos="-0.00696491 0.0305152 0.042" quat="0.622711 -0.0390753 0.0311615 0.780854" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_wall_5_contact" size="0.0023 0.0074 0.0315" pos="-0.0195152 0.0244713 0.042" quat="0.433341 -0.0450297 0.0216851 0.899843" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_wall_6_contact" size="0.0023 0.0074 0.0315" pos="-0.0282003 0.0135806 0.042" quat="0.222243 -0.0487261 0.0111214 0.97371" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_wall_7_contact" size="0.0023 0.0074 0.0315" pos="-0.0313 0 0.042" quat="0 -0.0499792 0 0.99875" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_wall_8_contact" size="0.0023 0.0074 0.0315" pos="-0.0282003 -0.0135806 0.042" quat="-0.222243 -0.0487261 -0.0111214 0.97371" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_wall_9_contact" size="0.0023 0.0074 0.0315" pos="-0.0195152 -0.0244713 0.042" quat="-0.433341 -0.0450297 -0.0216851 0.899843" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_wall_10_contact" size="0.0023 0.0074 0.0315" pos="-0.00696491 -0.0305152 0.042" quat="-0.622711 -0.0390753 -0.0311615 0.780854" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_wall_11_contact" size="0.0023 0.0074 0.0315" pos="0.00696491 -0.0305152 0.042" quat="-0.780854 -0.0311615 -0.0390753 0.622711" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_wall_12_contact" size="0.0023 0.0074 0.0315" pos="0.0195152 -0.0244713 0.042" quat="-0.899843 -0.0216851 -0.0450297 0.433341" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_wall_13_contact" size="0.0023 0.0074 0.0315" pos="0.0282003 -0.0135806 0.042" quat="-0.97371 -0.0111214 -0.0487261 0.222243" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_handle_contact_0" size="0.0056 0.00468049" pos="0.033423 0 0.0143312" quat="0.689377 0 -0.724402 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_handle_contact_1" size="0.0056 0.0046842" pos="0.0425873 0 0.0158993" quat="0.597789 0 -0.801653 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_handle_contact_2" size="0.0056 0.00453662" pos="0.0509753 0 0.0195559" quat="0.49425 0 -0.86932 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_handle_contact_3" size="0.0056 0.0042785" pos="0.0578286 0 0.0249703" quat="0.372019 0 -0.928225 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_handle_contact_4" size="0.0056 0.00398996" pos="0.0625276 0 0.031653" quat="0.224288 0 -0.974523 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_handle_contact_5" size="0.0056 0.00377717" pos="0.0646477 0 0.039" quat="0.0498137 0 -0.998759 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_handle_contact_6" size="0.0056 0.00373246" pos="0.063997 0 0.046347" quat="0.138854 0 0.990313 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_handle_contact_7" size="0.0056 0.00387702" pos="0.0606345 0 0.0530297" quat="0.317731 0 0.948181 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_handle_contact_8" size="0.0056 0.00414466" pos="0.0548641 0 0.0584441" quat="0.469148 0 0.883119 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_handle_contact_9" size="0.0056 0.00442869" pos="0.0472075 0 0.0621007" quat="0.590866 0 0.80677 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+      <geom name="objects/clay_handle_contact_10" size="0.0056 0.0046342" pos="0.0383568 0 0.0636688" quat="0.689198 0 0.724573 0" type="capsule" contype="256" conaffinity="511" condim="4" group="3" friction="2.7 0.02 0.0005" solref="0.006" />
+    </body>
+    <body name="objects/serving_tray" pos="0.462 -0.339 0.752">
+      <geom name="objects/tray_body" size="0.001" pos="0 0 -0.00725" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_body_contact" size="0.1215 0.1095 0.006" pos="0 0 -0.006" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/tray_mat" size="0.001" pos="0 0 -0.0015" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_ridge_0" size="0.001" pos="0 -0.084 0.0001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_ridge_1" size="0.001" pos="0 -0.0735 0.0001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_ridge_2" size="0.001" pos="0 -0.063 0.0001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_ridge_3" size="0.001" pos="0 -0.0525 0.0001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_ridge_4" size="0.001" pos="0 -0.042 0.0001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_ridge_5" size="0.001" pos="0 -0.0315 0.0001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_ridge_6" size="0.001" pos="0 -0.021 0.0001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_ridge_7" size="0.001" pos="0 -0.0105 0.0001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_ridge_8" size="0.001" pos="0 0 0.0001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_ridge_9" size="0.001" pos="0 0.0105 0.0001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_ridge_10" size="0.001" pos="0 0.021 0.0001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_ridge_11" size="0.001" pos="0 0.0315 0.0001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_ridge_12" size="0.001" pos="0 0.042 0.0001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_ridge_13" size="0.001" pos="0 0.0525 0.0001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_ridge_14" size="0.001" pos="0 0.063 0.0001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_ridge_15" size="0.001" pos="0 0.0735 0.0001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_ridge_16" size="0.001" pos="0 0.084 0.0001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_rim" size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_lip_0_-1_contact" size="0.005 0.1085 0.0085" pos="-0.1165 0 0.005" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/tray_lip_0_1_contact" size="0.005 0.1085 0.0085" pos="0.1165 0 0.005" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/tray_lip_1_-1_contact" size="0.1135 0.005 0.0085" pos="0 -0.1045 0.005" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/tray_lip_1_1_contact" size="0.1135 0.005 0.0085" pos="0 0.1045 0.005" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.95 0.009 0.0005" solref="0.006" />
+      <geom name="objects/tray_grip_riser_-1_0" size="0.001" pos="-0.044 -0.1095 0.012" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_grip_riser_-1_1" size="0.001" pos="0.044 -0.1095 0.012" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_grip_-1" size="0.001" pos="0 -0.1095 0.022" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_grip_riser_1_0" size="0.001" pos="-0.044 0.1095 0.012" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_grip_riser_1_1" size="0.001" pos="0.044 0.1095 0.012" contype="0" conaffinity="0" condim="3" />
+      <geom name="objects/tray_grip_1" size="0.001" pos="0 0.1095 0.022" contype="0" conaffinity="0" condim="3" />
+    </body>
+  </worldbody>
+  <contact>
+    <exclude body1="left/dm_left_gripper_base" body2="left/dm_left_gripper_drive" />
+    <exclude body1="left/dm_left_gripper_base" body2="left/dm_left_gripper_left_rod" />
+    <exclude body1="left/dm_left_gripper_left_rod" body2="left/dm_left_gripper_left_finger" />
+    <exclude body1="left/dm_left_gripper_base" body2="left/dm_left_gripper_left_finger" />
+    <exclude body1="left/dm_left_gripper_drive" body2="left/dm_left_gripper_left_finger" />
+    <exclude body1="left/dm_left_gripper_base" body2="left/dm_left_gripper_right_rod" />
+    <exclude body1="left/dm_left_gripper_right_rod" body2="left/dm_left_gripper_right_finger" />
+    <exclude body1="left/dm_left_gripper_base" body2="left/dm_left_gripper_right_finger" />
+    <exclude body1="left/dm_left_gripper_drive" body2="left/dm_left_gripper_right_finger" />
+    <exclude body1="left_wrist_roll_link" body2="left/dm_left_gripper_base" />
+    <exclude body1="right/dm_right_gripper_base" body2="right/dm_right_gripper_drive" />
+    <exclude body1="right/dm_right_gripper_base" body2="right/dm_right_gripper_left_rod" />
+    <exclude body1="right/dm_right_gripper_left_rod" body2="right/dm_right_gripper_left_finger" />
+    <exclude body1="right/dm_right_gripper_base" body2="right/dm_right_gripper_left_finger" />
+    <exclude body1="right/dm_right_gripper_drive" body2="right/dm_right_gripper_left_finger" />
+    <exclude body1="right/dm_right_gripper_base" body2="right/dm_right_gripper_right_rod" />
+    <exclude body1="right/dm_right_gripper_right_rod" body2="right/dm_right_gripper_right_finger" />
+    <exclude body1="right/dm_right_gripper_base" body2="right/dm_right_gripper_right_finger" />
+    <exclude body1="right/dm_right_gripper_drive" body2="right/dm_right_gripper_right_finger" />
+    <exclude body1="right_wrist_roll_link" body2="right/dm_right_gripper_base" />
+  </contact>
+  <equality>
+    <connect name="left/dm_left_gripper_left_follow" body1="left/dm_left_gripper_left_rod" body2="left/dm_left_gripper_left_finger" anchor="-6.95549e-11 -0.0375389 -0.00456089" solref="0.002" solimp="0.995 0.999 0.0002" />
+    <connect name="left/dm_left_gripper_right_follow" body1="left/dm_left_gripper_right_rod" body2="left/dm_left_gripper_right_finger" anchor="-6.95549e-11 0.0375389 0.00456089" solref="0.002" solimp="0.995 0.999 0.0002" />
+    <connect name="right/dm_right_gripper_left_follow" body1="right/dm_right_gripper_left_rod" body2="right/dm_right_gripper_left_finger" anchor="-6.95549e-11 0.0375389 -0.00456089" solref="0.002" solimp="0.995 0.999 0.0002" />
+    <connect name="right/dm_right_gripper_right_follow" body1="right/dm_right_gripper_right_rod" body2="right/dm_right_gripper_right_finger" anchor="-6.95549e-11 -0.0375389 0.00456089" solref="0.002" solimp="0.995 0.999 0.0002" />
+    <joint name="motion/waist_yaw_joint" joint1="waist_yaw_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/waist_roll_joint" joint1="waist_roll_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/waist_pitch_joint" joint1="waist_pitch_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_shoulder_pitch_joint" joint1="right_shoulder_pitch_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_shoulder_roll_joint" joint1="right_shoulder_roll_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_shoulder_yaw_joint" joint1="right_shoulder_yaw_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_elbow_joint" joint1="right_elbow_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_wrist_roll_joint" joint1="right_wrist_roll_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_wrist_yaw_joint" joint1="right_wrist_yaw_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/right_wrist_pitch_joint" joint1="right_wrist_pitch_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_shoulder_pitch_joint" joint1="left_shoulder_pitch_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_shoulder_roll_joint" joint1="left_shoulder_roll_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_shoulder_yaw_joint" joint1="left_shoulder_yaw_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_elbow_joint" joint1="left_elbow_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_wrist_roll_joint" joint1="left_wrist_roll_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_wrist_yaw_joint" joint1="left_wrist_yaw_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+    <joint name="motion/left_wrist_pitch_joint" joint1="left_wrist_pitch_joint" active="false" solref="0.004" solimp="0.999 0.999" />
+  </equality>
+  <actuator>
+    <general name="waist_yaw_joint" joint="waist_yaw_joint" ctrlrange="-2.618 2.618" ctrllimited="false" forcerange="-97 97" input="pos" biastype="affine" gainprm="10303.8" biasprm="0 -10303.7532969 -301.575363684" />
+    <general name="waist_roll_joint" joint="waist_roll_joint" ctrlrange="-0.211 0.211" ctrllimited="false" forcerange="-194 194" input="pos" biastype="affine" gainprm="20607.5" biasprm="0 -20607.5065938 -511.073854388" />
+    <general name="waist_pitch_joint" joint="waist_pitch_joint" ctrlrange="-0.211 0.211" ctrllimited="false" forcerange="-194 194" input="pos" biastype="affine" gainprm="20607.5" biasprm="0 -20607.5065938 -541.468610552" />
+    <general name="right_shoulder_pitch_joint" joint="right_shoulder_pitch_joint" ctrlrange="-3.14 1.5708" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -60.3706657428" />
+    <general name="right_shoulder_roll_joint" joint="right_shoulder_roll_joint" ctrlrange="-2.2515 2.2515" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -56.8064366882" />
+    <general name="right_shoulder_yaw_joint" joint="right_shoulder_yaw_joint" ctrlrange="-2.618 2.618" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -24.6798519662" />
+    <general name="right_elbow_joint" joint="right_elbow_joint" ctrlrange="-1.0472 1.5708" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -31.7940517344" />
+    <general name="right_wrist_roll_joint" joint="right_wrist_roll_joint" ctrlrange="-2.67 2.67" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -6.52773321952" />
+    <general name="right_wrist_yaw_joint" joint="right_wrist_yaw_joint" ctrlrange="-0.7854 0.7854" ctrllimited="false" forcerange="-12.5 12.5" input="pos" biastype="affine" gainprm="299.878" biasprm="0 -299.878060123 -4.82059372385" />
+    <general name="right_wrist_pitch_joint" joint="right_wrist_pitch_joint" ctrlrange="-1.309 1.309" ctrllimited="false" forcerange="-12.5 12.5" input="pos" biastype="affine" gainprm="299.878" biasprm="0 -299.878060123 -4.73347392425" />
+    <general name="left_shoulder_pitch_joint" joint="left_shoulder_pitch_joint" ctrlrange="-3.14 1.5708" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -60.3706604837" />
+    <general name="left_shoulder_roll_joint" joint="left_shoulder_roll_joint" ctrlrange="-2.2515 2.2515" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -56.8064309743" />
+    <general name="left_shoulder_yaw_joint" joint="left_shoulder_yaw_joint" ctrlrange="-2.618 2.618" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -24.6798515994" />
+    <general name="left_elbow_joint" joint="left_elbow_joint" ctrlrange="-1.0472 1.5708" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -31.7940511475" />
+    <general name="left_wrist_roll_joint" joint="left_wrist_roll_joint" ctrlrange="-2.67 2.67" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -6.52773328438" />
+    <general name="left_wrist_yaw_joint" joint="left_wrist_yaw_joint" ctrlrange="-0.7854 0.7854" ctrllimited="false" forcerange="-12.5 12.5" input="pos" biastype="affine" gainprm="299.878" biasprm="0 -299.878060123 -4.8205937193" />
+    <general name="left_wrist_pitch_joint" joint="left_wrist_pitch_joint" ctrlrange="-1.309 1.309" ctrllimited="false" forcerange="-12.5 12.5" input="pos" biastype="affine" gainprm="299.878" biasprm="0 -299.878060123 -4.73347391936" />
+    <general name="left/dm_left_gripper_drive_joint" joint="left/dm_left_gripper_drive_joint" ctrlrange="0 2.52901" forcerange="-3 3" input="pos" biastype="affine" gainprm="2.40585" biasprm="0 -2.40584626272 -0.102107286675" />
+    <general name="right/dm_right_gripper_drive_joint" joint="right/dm_right_gripper_drive_joint" ctrlrange="0 2.52901" forcerange="-3 3" input="pos" biastype="affine" gainprm="2.40585" biasprm="0 -2.40584626272 -0.102107286675" />
+  </actuator>
+  <custom>
+    <numeric name="right_hand_mount" size="3" data="0.11879 -0.029552 -1.2824e-05" />
+    <numeric name="left_hand_mount" size="3" data="0.11879 0.029552 -1.2824e-05" />
+    <numeric name="left_hand_mount_inertia" size="11" data="0.0643098 0.0235027 -0.0049926 -0.00539664 -0.22618 0.958624 -0.0258835 -0.170918 3.11534e-05 3.41114e-05 5.48477e-05" />
+    <numeric name="right_hand_mount_inertia" size="11" data="0.0643057 0.0235032 0.00496643 -0.00539705 0.224135 0.95866 0.03292 -0.172195 3.12017e-05 3.41388e-05 5.48605e-05" />
+  </custom>
+</mujoco>

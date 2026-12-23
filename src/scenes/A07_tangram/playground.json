@@ -1,0 +1,36 @@
+{
+  "model": "A07_tangram",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": true,
+  "real": false,
+  "effectors": [
+    "gripper",
+    "hand"
+  ],
+  "effector": "gripper",
+  "solver": "KeyIK",
+  "mode": "workcell",
+  "title": {
+    "zh": "五形拼板",
+    "en": "Shape puzzle"
+  },
+  "objects": "scene/models/objects.xml",
+  "recording": {},
+  "summary": {
+    "zh": "抓取并摆放五块拼板，让它们各就各位。",
+    "en": "Pick up five puzzle pieces and place them in their matching slots."
+  },
+  "gallery": {
+    "galleryCamera": "worktable"
+  },
+  "demo": "scene/teleop/demo.json",
+  "models": {
+    "circle": {"body": "objects/circle", "symmetry": "z"},
+    "triangle": {"body": "objects/triangle"},
+    "square": {"body": "objects/square"},
+    "rectangle": {"body": "objects/rectangle"},
+    "oval": {"body": "objects/oval"},
+    "base_tray": {"body": "objects/base_tray"}
+  }
+}

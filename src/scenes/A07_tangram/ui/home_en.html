@@ -1,0 +1,101 @@
+<h1>Shape puzzle</h1>
+
+<p>Five pieces, five cutouts. A round piece still fits after a half turn. With the triangle, you can line up the tip and still catch an edge. What else needs to change?</p>
+
+<p data-interactive>Shuffle the pieces and pick one. Watch its status change as you lift it. After releasing, wait for the check mark before reaching for the next piece.</p>
+
+<section data-panel>
+  <div class="button-row puzzle-actions">
+    <button type="button" data-command="objects">Shuffle pieces</button>
+    <button type="button" data-command="reset-motion">Reset motion</button>
+  </div>
+  <div class="observation shape-status">
+    <div id="pieces" class="pieces" aria-label="Piece status" aria-live="polite">
+      <span data-piece="0">
+        <span class="piece-label">
+          <span class="piece-symbol" aria-hidden="true">●</span>
+          Circle
+        </span>
+        <small>
+          <span class="piece-state">Outside tray</span>
+          <span class="piece-check" hidden><span aria-hidden="true">✓</span></span>
+        </small>
+      </span>
+      <span data-piece="4">
+        <span class="piece-label">
+          <span class="piece-symbol" aria-hidden="true">⬭</span>
+          Oval
+        </span>
+        <small>
+          <span class="piece-state">Outside tray</span>
+          <span class="piece-check" hidden><span aria-hidden="true">✓</span></span>
+        </small>
+      </span>
+      <span data-piece="2">
+        <span class="piece-label">
+          <span class="piece-symbol" aria-hidden="true">■</span>
+          Square
+        </span>
+        <small>
+          <span class="piece-state">Outside tray</span>
+          <span class="piece-check" hidden><span aria-hidden="true">✓</span></span>
+        </small>
+      </span>
+      <span data-piece="3">
+        <span class="piece-label">
+          <span class="piece-symbol" aria-hidden="true">▬</span>
+          Rectangle
+        </span>
+        <small>
+          <span class="piece-state">Outside tray</span>
+          <span class="piece-check" hidden><span aria-hidden="true">✓</span></span>
+        </small>
+      </span>
+      <span data-piece="1">
+        <span class="piece-label">
+          <span class="piece-symbol" aria-hidden="true">▲</span>
+          Triangle
+        </span>
+        <small>
+          <span class="piece-state">Outside tray</span>
+          <span class="piece-check" hidden><span aria-hidden="true">✓</span></span>
+        </small>
+      </span>
+    </div>
+  </div>
+</section>
+
+<h2><i data-icon="Aiming"></i>From centering to flipping</h2>
+
+<a class="guide-card" href="#teleop">
+  <i data-icon="GameHandle"></i>
+  <span><strong>Fit the pieces by hand</strong><small>Use the wrist camera to check the gap around each edge</small></span>
+  <i data-icon="Right"></i>
+</a>
+
+<a class="guide-card" href="#demo">
+  <i data-icon="PlayOne"></i>
+  <span><strong>Watch the teleoperation demo</strong></span>
+  <i data-icon="Right"></i>
+</a>
+
+<ol class="guide-steps">
+  <li>Lift the disk straight up by its edges. Hover over the circular cutout and look for an even gap all around.</li>
+  <li>Try the oval next. Turn your wrist in the air until the long axes line up, then lower the piece.</li>
+  <li>Save the triangle for last. If you see “Flip needed”, turn the piece over and check all three corners again.</li>
+</ol>
+
+<h2 data-interactive><i data-icon="Timer"></i>Race the agent</h2>
+
+<nav class="guide-stack" data-interactive>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Timer"></i>
+    <span>Add a timer that starts on the first lift and stops when all five pieces fit. Keep the previous time after a shuffle.</span>
+    <i data-icon="Right"></i>
+  </a>
+  <a class="guide-card" href="#chat">
+    <i data-icon="Robot"></i>
+    <span>Fit the disk and oval in simulation. Check each result and realign any piece that fails to settle.</span>
+    <i data-icon="Right"></i>
+  </a>
+</nav>

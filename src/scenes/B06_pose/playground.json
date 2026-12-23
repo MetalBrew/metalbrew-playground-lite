@@ -1,0 +1,20 @@
+{
+  "model": "shared/lift",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "teleop": false,
+  "real": true,
+  "mode": "dynamics",
+  "title": {
+    "zh": "位姿与正逆运动学",
+    "en": "Forward and inverse kinematics"
+  },
+  "objects": "scene/models/objects.xml",
+  "summary": {
+    "zh": "从关节角求腕部位姿，再反求并检查关节解。",
+    "en": "Compute wrist poses from angles and verify an inverse solution."
+  },
+  "gallery": {
+    "galleryCamera": "simulation"
+  }
+}
