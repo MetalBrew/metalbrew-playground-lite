@@ -11,20 +11,40 @@ import { button, element as el } from '../ui/controls.js';
 import { glyph } from '../ui/lite-icons.js';
 import { mobileDevice } from '../ui/mobile-layout.js';
 import { agreement } from '../../resources/workshop/archive.mjs';
-import { api, commentSession, confirmThirdParty, endpoint, liked, t, field, handleSubmit, popup, terms } from './common.js';
+import {
+  api,
+  commentSession,
+  confirmThirdParty,
+  endpoint,
+  liked,
+  t,
+  field,
+  handleSubmit,
+  popup,
+  terms,
+} from './common.js';
 import boat from './benchy.webp';
 
-export const statusText = status => ({
-  pending: t('待审核', 'Pending'), approved: t('已发布', 'Published'), rejected: t('已驳回', 'Rejected'),
-})[status];
-export const info = post => post.author + ' · ' + new Date(post.published ?? post.submitted).toLocaleString(t('zh-CN', 'en'), { dateStyle: 'medium', timeStyle: 'short' });
+export const statusText = (status) =>
+  ({
+    pending: t('待审核', 'Pending'),
+    approved: t('已发布', 'Published'),
+    rejected: t('已驳回', 'Rejected'),
+  })[status];
+export const info = (post) =>
+  post.author +
+  ' · ' +
+  new Date(post.published ?? post.submitted).toLocaleString(t('zh-CN', 'en'), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
 const primary = (label, icon, fn) => {
   const node = button(label, icon, fn, label);
   node.classList.add('ws-primary');
   return node;
 };
 export async function downloadPackage(path, data) {
-  if (!await confirmThirdParty(true)) return;
+  if (!(await confirmThirdParty(true))) return;
   const { download } = await import('../workspace/store.js');
   download('workshop.zip', await api(path, data));
 }
@@ -58,25 +78,42 @@ function authorTools(reload) {
     const post = await api('status/' + id, {}, code);
     result.append(el('strong', '', post.title + ' · ' + statusText(post.status)));
     if (post.reason) result.append(el('p', '', post.reason));
-    result.append(button(t('撤回投稿', 'Withdraw'), null, async () => {
-      if (!await ask(t('撤回投稿', 'Withdraw'), t('永久删除这份投稿及其评论？', 'Delete this submission and its comments?'), t('撤回', 'Withdraw'))) return;
-      try {
-        await api('remove/' + id, {}, code);
-        modal.close();
-        reload();
-      } catch (error) { modal.error.textContent = error.message; }
-    }));
+    result.append(
+      button(t('撤回投稿', 'Withdraw'), null, async () => {
+        if (
+          !(await ask(
+            t('撤回投稿', 'Withdraw'),
+            t('永久删除这份投稿及其评论？', 'Delete this submission and its comments?'),
+            t('撤回', 'Withdraw'),
+          ))
+        )
+          return;
+        try {
+          await api('remove/' + id, {}, code);
+          modal.close();
+          reload();
+        } catch (error) {
+          modal.error.textContent = error.message;
+        }
+      }),
+    );
   });
 }
 
-let cache, pending, expires = 0;
+let cache,
+  pending,
+  expires = 0;
 function projects(force) {
   if (pending) return pending;
   if (!force && cache && Date.now() < expires) return Promise.resolve(cache);
-  pending = api('list').then(rows => {
-    expires = Date.now() + 60000;
-    return cache = rows;
-  }).finally(() => { pending = null; });
+  pending = api('list')
+    .then((rows) => {
+      expires = Date.now() + 60000;
+      return (cache = rows);
+    })
+    .finally(() => {
+      pending = null;
+    });
   return pending;
 }
 
@@ -84,33 +121,47 @@ async function detail(post, open, stats) {
   const { id } = post;
   const modal = popup('MetalBrew WorkShop');
   const { body, error } = modal;
-  const attempt = fn => async event => {
+  const attempt = (fn) => async (event) => {
     const target = event.currentTarget;
     target.inert = true;
     error.textContent = '';
-    try { await fn(); } catch (err) { error.textContent = err.message; }
-    finally { target.inert = false; }
+    try {
+      await fn();
+    } catch (err) {
+      error.textContent = err.message;
+    } finally {
+      target.inert = false;
+    }
   };
   try {
     modal.dialog.classList.add('ws-detail');
     modal.dialog.setAttribute('aria-label', post.title);
     const columns = el('div', 'ws-project');
-    const work = el('section', 'ws-work'), feedback = el('section', 'ws-feedback');
+    const work = el('section', 'ws-work'),
+      feedback = el('section', 'ws-feedback');
     columns.append(work, feedback);
     body.append(columns);
     work.append(preview(post), el('h2', '', post.title), el('small', '', info(post)));
     if (post.email) work.append(el('small', '', t('公开邮箱 · ', 'Public email · ') + post.email));
     work.append(el('p', '', post.summary));
     const actions = el('div', 'ws-actions');
-    const like = button(t('点赞', 'Like'), Like, attempt(async () => {
-      const vote = !liked.has(id);
-      const result = await api('like/' + id, { liked: vote }, commentSession());
-      if (vote) liked.add(id); else liked.delete(id);
-      update(result.likes);
-      if (vote && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        like.firstElementChild?.animate({ transform: ['scale(1)', 'scale(1.45) rotate(-12deg)', 'scale(1)'] }, 320);
-      }
-    }));
+    const like = button(
+      t('点赞', 'Like'),
+      Like,
+      attempt(async () => {
+        const vote = !liked.has(id);
+        const result = await api('like/' + id, { liked: vote }, commentSession());
+        if (vote) liked.add(id);
+        else liked.delete(id);
+        update(result.likes);
+        if (vote && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          like.firstElementChild?.animate(
+            { transform: ['scale(1)', 'scale(1.45) rotate(-12deg)', 'scale(1)'] },
+            320,
+          );
+        }
+      }),
+    );
     function update(count) {
       post.likes = count;
       stats();
@@ -118,25 +169,53 @@ async function detail(post, open, stats) {
       like.setAttribute('aria-pressed', String(liked.has(id)));
     }
     like.disabled = true;
-    const report = button(t('举报或申请移除', 'Report or request removal'), Flag, attempt(async () => {
-      const reason = await ask(t('举报或申请移除', 'Report or request removal'), t('请说明原因，涉及评论时请注明原文。', 'Describe the issue. Quote the comment if applicable.'), t('提交', 'Send'), { initial: '' });
-      if (!reason?.trim()) return;
-      await api('report/' + id, { reason });
-      report.replaceChildren(t('已举报', 'Reported'));
-    }));
-    actions.append(like, report, button(t('下载 ZIP', 'Download ZIP'), Download, attempt(() => downloadPackage('download/' + id))));
-    if (!mobileDevice) actions.append(primary(t('导入例程', 'Import project'), Plus, attempt(async () => {
-      const { importExample } = await import('./projects.js');
-      const project = await importExample(() => api('download/' + id));
-      if (project) {
-        modal.close();
-        open(project);
-        void api('import/' + id, {}, commentSession()).then(({ imports }) => {
-          post.imports = imports;
-          stats();
-        }).catch(() => { expires = 0; });
-      }
-    })));
+    const report = button(
+      t('举报或申请移除', 'Report or request removal'),
+      Flag,
+      attempt(async () => {
+        const reason = await ask(
+          t('举报或申请移除', 'Report or request removal'),
+          t('请说明原因，涉及评论时请注明原文。', 'Describe the issue. Quote the comment if applicable.'),
+          t('提交', 'Send'),
+          { initial: '' },
+        );
+        if (!reason?.trim()) return;
+        await api('report/' + id, { reason });
+        report.replaceChildren(t('已举报', 'Reported'));
+      }),
+    );
+    actions.append(
+      like,
+      report,
+      button(
+        t('下载 ZIP', 'Download ZIP'),
+        Download,
+        attempt(() => downloadPackage('download/' + id)),
+      ),
+    );
+    if (!mobileDevice)
+      actions.append(
+        primary(
+          t('导入例程', 'Import project'),
+          Plus,
+          attempt(async () => {
+            const { importExample } = await import('./projects.js');
+            const project = await importExample(() => api('download/' + id));
+            if (project) {
+              modal.close();
+              open(project);
+              void api('import/' + id, {}, commentSession())
+                .then(({ imports }) => {
+                  post.imports = imports;
+                  stats();
+                })
+                .catch(() => {
+                  expires = 0;
+                });
+            }
+          }),
+        ),
+      );
     work.append(actions);
     const heading = el('h3', '', t('评论', 'Comments'));
     const count = el('span', '');
@@ -147,11 +226,20 @@ async function detail(post, open, stats) {
     const empty = el('div', 'ws-no-comments');
     empty.innerHTML = glyph(Comment, 30);
     empty.append(t('还没有评论', 'No comments yet'));
-    let page = 1, request = 0;
+    let page = 1,
+      request = 0;
     const pager = el('nav', 'ws-row ws-pager');
     const current = el('small', '');
-    const prev = button(t('上一页', 'Previous'), null, attempt(() => loadPage(page - 1)));
-    const next = button(t('下一页', 'Next'), null, attempt(() => loadPage(page + 1)));
+    const prev = button(
+      t('上一页', 'Previous'),
+      null,
+      attempt(() => loadPage(page - 1)),
+    );
+    const next = button(
+      t('下一页', 'Next'),
+      null,
+      attempt(() => loadPage(page + 1)),
+    );
     pager.append(prev, current, next);
     async function loadPage(number) {
       const currentRequest = ++request;
@@ -162,8 +250,10 @@ async function detail(post, open, stats) {
         if (!modal.dialog.open || request !== currentRequest) return;
         page = details.page;
         if (like.disabled && !like.hasAttribute('aria-pressed')) {
-          if (details.liked) liked.add(id); else liked.delete(id);
-          update(details.likes); like.disabled = false;
+          if (details.liked) liked.add(id);
+          else liked.delete(id);
+          update(details.likes);
+          like.disabled = false;
         }
         count.textContent = details.total;
         empty.hidden = !!details.total;
@@ -204,7 +294,7 @@ async function detail(post, open, stats) {
     const send = button(sendLabel, Send, null, sendLabel);
     send.type = 'submit';
     form.append(send);
-    handleSubmit(form, modal, async data => {
+    handleSubmit(form, modal, async (data) => {
       await api('comment/' + id, { ...data, consent: agreement }, session);
       form.reset();
       await loadPage(1);
@@ -217,7 +307,9 @@ async function detail(post, open, stats) {
     }
     feedback.append(comments, empty, pager, form);
     await loadPage(1);
-  } catch (err) { error.textContent = err.message; }
+  } catch (err) {
+    error.textContent = err.message;
+  }
 }
 
 export function browse(root, open) {
@@ -227,18 +319,38 @@ export function browse(root, open) {
   const art = el('img', '');
   art.src = boat;
   art.alt = '';
-  copy.append(el('small', '', t('欢迎来到', 'Welcome to')), el('h1', '', 'MetalBrew WorkShop'),
-    el('p', '', t('发现社区搭建的机器人场景，导入一份，动手改造。也可以从一艘小船开始，和 Agent 一起创造你的第一个例程。', 'Explore robot scenes by the community and remix a project. Or start with a little boat and build your first scene with the Agent.')));
+  copy.append(
+    el('small', '', t('欢迎来到', 'Welcome to')),
+    el('h1', '', 'MetalBrew WorkShop'),
+    el(
+      'p',
+      '',
+      t(
+        '发现社区搭建的机器人场景，导入一份，动手改造。也可以从一艘小船开始，和 Agent 一起创造你的第一个例程。',
+        'Explore robot scenes by the community and remix a project. Or start with a little boat and build your first scene with the Agent.',
+      ),
+    ),
+  );
   const publish = primary(t('发布我的例程', 'Publish my project'), Plus, async () => {
     publish.disabled = true;
     try {
       const { blankProject } = await import('./projects.js');
       open(await blankProject());
-    } catch (err) { error.textContent = err.message; }
-    finally { publish.disabled = false; }
+    } catch (err) {
+      error.textContent = err.message;
+    } finally {
+      publish.disabled = false;
+    }
   });
   if (!mobileDevice) copy.append(publish);
-  else copy.append(el('small', '', t('在电脑上打开即可创建、导入和发布例程。', 'Open on desktop to build, import and publish.')));
+  else
+    copy.append(
+      el(
+        'small',
+        '',
+        t('在电脑上打开即可创建、导入和发布例程。', 'Open on desktop to build, import and publish.'),
+      ),
+    );
   hero.append(copy, art);
   const bar = el('div', 'ws-row ws-bar');
   const search = el('label', 'ws-search');
@@ -266,13 +378,27 @@ export function browse(root, open) {
       const render = () => {
         grid.replaceChildren();
         for (const post of posts) {
-          if (![post.title, post.summary, post.author].join(' ').toLowerCase().includes(input.value.trim().toLowerCase())) continue;
+          if (
+            ![post.title, post.summary, post.author]
+              .join(' ')
+              .toLowerCase()
+              .includes(input.value.trim().toLowerCase())
+          )
+            continue;
           const card = el('button', 'ws-card');
-          card.append(preview(post), el('strong', '', post.title), el('p', '', post.summary), el('small', '', info(post)));
+          card.append(
+            preview(post),
+            el('strong', '', post.title),
+            el('p', '', post.summary),
+            el('small', '', info(post)),
+          );
           const stats = el('span', 'ws-stats');
           function updateStats() {
             stats.replaceChildren();
-            for (const [icon, value, label] of [[Download, post.imports, t('导入', 'Imports')], [Like, post.likes, t('点赞', 'Likes')]]) {
+            for (const [icon, value, label] of [
+              [Download, post.imports, t('导入', 'Imports')],
+              [Like, post.likes, t('点赞', 'Likes')],
+            ]) {
               const metric = el('span', '');
               metric.title = label;
               metric.innerHTML = glyph(icon, 16);
@@ -289,16 +415,28 @@ export function browse(root, open) {
         if (!grid.childElementCount) {
           const empty = el('div', 'ws-empty');
           empty.innerHTML = glyph(Sailboat, 34);
-          empty.append(posts.length ? t('没有匹配的例程', 'No matches') : t('这里还没有公开的例程。第一份作品通过审核后就会出现在这里。', 'The first approved project will appear here.'));
+          empty.append(
+            posts.length
+              ? t('没有匹配的例程', 'No matches')
+              : t(
+                  '这里还没有公开的例程。第一份作品通过审核后就会出现在这里。',
+                  'The first approved project will appear here.',
+                ),
+          );
           grid.append(empty);
         }
       };
       input.oninput = () => {
-        if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return render();
+        if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches)
+          return render();
         document.startViewTransition(render);
       };
       render();
-    } catch (err) { grid.removeAttribute('aria-busy'); grid.replaceChildren(button(t('重试', 'Retry'), null, load)); error.textContent = err.message; }
+    } catch (err) {
+      grid.removeAttribute('aria-busy');
+      grid.replaceChildren(button(t('重试', 'Retry'), null, load));
+      error.textContent = err.message;
+    }
   }
   void load(false);
 }

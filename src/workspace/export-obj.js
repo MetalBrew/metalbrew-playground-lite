@@ -22,10 +22,13 @@ export function localOBJ(root, layer = false) {
 export async function exportOBJ(ctx, { body, source, path }, origin, signal) {
   if (ctx.status().backend !== 'sim') throw Error('Requires SIM');
   if (!/\.obj$/i.test(normalizePath(path))) throw Error('Provide a new .obj path');
-  if (!!body === !!source || source && !isGeometry(normalizePath(source))) throw Error('Choose one model source or rigid body');
+  if (!!body === !!source || (source && !isGeometry(normalizePath(source))))
+    throw Error('Choose one model source or rigid body');
   const { project } = ctx;
   const original = source && project.files.get(source);
-  const { text, ...result } = source ? await geometrySource(project, source) : localOBJ(ctx.getVisual().bodies.find(node => node?.userData.name === body));
+  const { text, ...result } = source
+    ? await geometrySource(project, source)
+    : localOBJ(ctx.getVisual().bodies.find((node) => node?.userData.name === body));
   signal?.throwIfAborted();
   if (source && original !== project.files.get(source)) throw Error('Model changed: ' + source);
   if (project.files.has(path)) throw Error('File exists: ' + path);

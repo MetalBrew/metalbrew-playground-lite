@@ -19,12 +19,17 @@ export async function loadSuperSonicLite(downloads) {
     const hex = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('');
     if (offset !== model.length || hex !== config.sha256) throw new Error(msg.sonic.checksum);
     const session = await createInference(downloads, Promise.resolve(model));
-    if (session.inputNames.join(',') !== 'proprio,ref_kp' || session.outputNames.join(',') !== 'action,joint_pos_target') {
+    if (
+      session.inputNames.join(',') !== 'proprio,ref_kp' ||
+      session.outputNames.join(',') !== 'action,joint_pos_target'
+    ) {
       await session.release();
       throw new Error(msg.sonic.interface);
     }
     return { config, session };
-  } finally { downloads.release([metadata, ...config.parts]); }
+  } finally {
+    downloads.release([metadata, ...config.parts]);
+  }
 }
 
 export class SuperSonicLite {
@@ -69,13 +74,21 @@ export class SuperSonicLite {
     const result = await this.session.run(this.inputs);
     try {
       const { action: next, joint_pos_target: target } = result;
-      if ([next, target].some((tensor) => tensor.data.length !== action.length || !tensor.data.every(Number.isFinite))) {
+      if (
+        [next, target].some(
+          (tensor) => tensor.data.length !== action.length || !tensor.data.every(Number.isFinite),
+        )
+      ) {
         throw new Error(msg.sonic.position);
       }
       action.set(next.data);
       return target.data.slice();
-    } finally { Object.values(result).forEach((tensor) => tensor.dispose()); }
+    } finally {
+      Object.values(result).forEach((tensor) => tensor.dispose());
+    }
   }
 
-  dispose() { Object.values(this.inputs).forEach((tensor) => tensor.dispose()); }
+  dispose() {
+    Object.values(this.inputs).forEach((tensor) => tensor.dispose());
+  }
 }

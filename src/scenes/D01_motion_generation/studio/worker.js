@@ -1,3 +1,4 @@
+import { motionLinkage } from '../../../simulation/robot.js';
 import { loadIdle, idlePreview } from '../../../simulation/idle.js';
 import { disableHandContacts } from '../../../simulation/engine.js';
 import { msg } from '../../../locales/index.js';
@@ -5,15 +6,15 @@ import { createMotionBackend } from '../../../simulation/physics.js';
 import { advancePoseTransition, createPoseTransition } from '../../../simulation/pose-transition.js';
 import { studioRobot } from './hand-kinematics.js';
 
-let idle, idleStart, backend, robot, measurePose, token, playback, transition, validation, compiler;
-let lastFrame = 0, motionEpoch = 0, motionTimer, returning = false;
+let linkage, idle, idleStart, backend, robot, measurePose, token, playback, transition, validation, compiler;
+let motionSequence, motionTimer;
 const send = (type, value = {}, transfer = []) => self.postMessage({ type, id: token, ...value }, transfer);
 const runtime = () => backend.runtime;
 
 function advance() {
   const { target } = runtime();
   if (transition) {
-    if (advancePoseTransition(transition, .01, target)) transition = null;
+    if (advancePoseTransition(transition, 0.01, target)) transition = null;
     return;
   }
   const { positions, last, loop, continuous } = playback;
@@ -32,62 +33,69 @@ function advance() {
   target.set(positions.subarray(offset, offset + target.length));
 }
 
-function breathing() {
-  return idle && !motionEpoch && !returning && !transition && !playback;
-}
 function updateTimer() {
-  if (breathing() || motionEpoch || transition || playback?.playing) motionTimer ??= setInterval(tick, 10);
-  else { clearInterval(motionTimer); motionTimer = undefined; }
+  if (motionSequence || transition || playback?.playing) motionTimer ??= setInterval(tick, 10);
+  else {
+    clearInterval(motionTimer);
+    motionTimer = undefined;
+  }
 }
 
-function sampleIdle(now) {
+function applyTarget() {
   const { meta, data, target } = runtime();
-  idleStart ??= now;
-  idle((now - idleStart) / 1000, target);
-  meta.controlled_q.forEach((q, i) => { data.qpos[q] = target[i]; });
+  const qpos = data.qpos;
+  for (let i = 0; i < target.length; i++) qpos[meta.controlled_q[i]] = target[i];
 }
 
 function tick() {
-  if (breathing()) {
+  if (transition || playback?.playing) advance();
+  applyTarget();
+  runtime().data.time += 0.01;
+  const stopped = !transition && !playback?.playing;
+  if (motionSequence) {
+    send('motion', { sequence: motionSequence, positions: Array.from(runtime().target), done: stopped });
+    if (stopped) motionSequence = null;
+  }
+  if (stopped) {
+    frame();
+    updateTimer();
+  }
+}
+
+function snapshot() {
+  if (idle) {
     const now = performance.now();
-    if (now - lastFrame < 33) return;
-    lastFrame = now;
-    sampleIdle(now);
-    backend.snapshot(token, { jointPositions: Array.from(runtime().target) });
-    return;
+    idleStart ??= now;
+    idle((now - idleStart) / 1000, runtime().target);
+    applyTarget();
   }
-  if (transition || playback?.playing) {
-    advance();
-    const { data, meta, target } = runtime();
-    const qpos = data.qpos;
-    meta.controlled_q.forEach((address, i) => { qpos[address] = target[i]; });
-    data.time += .01;
-    const now = performance.now(), stopped = !transition && !playback?.playing;
-    if (stopped || now - lastFrame >= 33) { lastFrame = now; frame(); }
-    if (stopped) updateTimer();
-  }
-  if (motionEpoch) send('motion', {
-    epoch: motionEpoch,
-    sampledAt: performance.timeOrigin + performance.now(),
-    positions: Array.from(runtime().target),
-    playing: !!playback?.playing,
-  });
+  linkage(runtime().data.qpos);
+  backend.snapshot(token, { idle: !!idle, animating: !!(idle || transition || playback?.playing) });
 }
 
 function frame(sequence = playback?.sequence) {
-  backend.snapshot(token, { jointPositions: Array.from(runtime().target) });
+  snapshot();
   send('playback', {
-    track: playback?.track, time: playback ? playback.index / 100 : 0, playing: !!playback?.playing,
-    advancing: !!playback?.playing && !transition, loop: playback?.loop,
-    finished: playback?.finished, sequence,
+    track: playback?.track,
+    time: playback ? playback.index / 100 : 0,
+    playing: !!playback?.playing,
+    advancing: !!playback?.playing && !transition,
+    loop: playback?.loop,
+    finished: playback?.finished,
+    sequence,
   });
   if (playback) playback.finished = false;
 }
 
 function sample(positions, time, target) {
-  const width = target.length, last = positions.length / width - 1;
-  const frame = Math.min(time * 100, last), a = Math.floor(frame), b = Math.min(a + 1, last), u = frame - a;
-  for (let j = 0; j < width; j++) target[j] = positions[a * width + j] * (1 - u) + positions[b * width + j] * u;
+  const width = target.length,
+    last = positions.length / width - 1;
+  const frame = Math.min(time * 100, last),
+    a = Math.floor(frame),
+    b = Math.min(a + 1, last),
+    u = frame - a;
+  for (let j = 0; j < width; j++)
+    target[j] = positions[a * width + j] * (1 - u) + positions[b * width + j] * u;
 }
 
 function transitionTo(to) {
@@ -104,7 +112,8 @@ function closingSpeed(collision, contact, velocity) {
   return Math.max(0, speed);
 }
 
-const maxOverlap = .001, maxClosingSpeed = .25;
+const maxOverlap = 0.001,
+  maxClosingSpeed = 0.25;
 function contacts(collision, velocity, time, errors, stage) {
   const { data, model, meta } = collision;
   data.qvel.set(velocity);
@@ -115,39 +124,76 @@ function contacts(collision, velocity, time, errors, stage) {
     for (let i = 0; i < data.ncon; i++) {
       const c = collection.get(i);
       try {
-        if (c.geom1 < 0 || c.geom2 < 0 || c.dist >= 0 || !(meta.robot[c.geom1] || meta.robot[c.geom2])) continue;
-        const body = geom => backend.mj.mj_id2name(model, 1, model.geom_bodyid[geom]);
-        const first = body(c.geom1), second = body(c.geom2);
-        if (errors.some(e => e.code === 'collision' && e.first === first && e.second === second && e.stage === stage)) continue;
+        if (c.geom1 < 0 || c.geom2 < 0 || c.dist >= 0 || !(meta.robot[c.geom1] || meta.robot[c.geom2]))
+          continue;
+        const body = (geom) => backend.mj.mj_id2name(model, 1, model.geom_bodyid[geom]);
+        const first = body(c.geom1),
+          second = body(c.geom2);
+        if (
+          errors.some(
+            (e) => e.code === 'collision' && e.first === first && e.second === second && e.stage === stage,
+          )
+        )
+          continue;
         const speed = closingSpeed(collision, c, velocity);
         if (c.dist >= -maxOverlap && speed <= maxClosingSpeed) continue;
-        errors.push({ code: 'collision', stage, message: msg.studio.clearance, first, second, time,
-          distance: c.dist, limit: -maxOverlap, unit: 'm', closing_speed: speed, speed_limit: maxClosingSpeed, speed_unit: 'm/s' });
-      } finally { c.delete(); }
+        errors.push({
+          code: 'collision',
+          stage,
+          message: msg.studio.clearance,
+          first,
+          second,
+          time,
+          distance: c.dist,
+          limit: -maxOverlap,
+          unit: 'm',
+          closing_speed: speed,
+          speed_limit: maxClosingSpeed,
+          speed_unit: 'm/s',
+        });
+      } finally {
+        c.delete();
+      }
     }
-  } finally { collection.delete(); }
+  } finally {
+    collection.delete();
+  }
 }
 
 async function validate(result, port) {
   const { positions, report } = result;
-  const r = validation ??= backend.createValidationState();
+  const r = (validation ??= backend.createValidationState());
   const { data, meta } = r;
   const width = meta.controlled_q.length;
-  if (positions.length < 2 * width || positions.length > 12001 * width || positions.length % width || !positions.every(Number.isFinite)) throw new Error(msg.studio.trajectory);
-  const query = r.collision.data, queryModel = r.collision.model;
-  const q = r.target, start = performance.now();
-  let maxError = 0, maxAt = 0, maxJoint = 0, lastYield = start, lastProgress = start;
+  if (
+    positions.length < 2 * width ||
+    positions.length > 12001 * width ||
+    positions.length % width ||
+    !positions.every(Number.isFinite)
+  )
+    throw new Error(msg.studio.trajectory);
+  const query = r.collision.data,
+    queryModel = r.collision.model;
+  const q = r.target,
+    start = performance.now();
+  let maxError = 0,
+    maxAt = 0,
+    maxJoint = 0,
+    lastYield = start,
+    lastProgress = start;
   backend.reset(r);
   const duration = (positions.length / width - 1) / 100;
-  const from = q.slice(), previous = q.slice();
+  const from = q.slice(),
+    previous = q.slice();
   const referenceVelocity = new Float64Array(queryModel.nv);
   const aligned = from.every((v, j) => v === positions[j]);
   const lead = aligned ? 0 : 1.5;
-  const steps = Math.ceil((duration + lead + .5) / meta.dt);
+  const steps = Math.ceil((duration + lead + 0.5) / meta.dt);
   for (let i = 0; i <= steps; i++) {
     const t = i * meta.dt - lead;
     if (t < 0) {
-      const x = Math.min(1, (t + 1.5) / 1.5), u = x * x * x * (10 + x * (-15 + 6 * x));
+      const x = Math.min(1, (t + 1.5) / 1.5),
+        u = x * x * x * (10 + x * (-15 + 6 * x));
       for (let j = 0; j < width; j++) q[j] = from[j] + u * (positions[j] - from[j]);
     } else sample(positions, Math.min(t, duration), q);
     const reference = query.qpos;
@@ -156,14 +202,20 @@ async function validate(result, port) {
       reference[meta.controlled_q[j]] = q[j];
       referenceVelocity[meta.driven_v[j]] = (q[j] - previous[j]) / meta.dt;
     }
+    linkage(reference);
     previous.set(q);
     contacts(r.collision, referenceVelocity, Math.max(0, t), report.errors, 'reference');
     backend.step(r);
     const actual = data.qpos;
-    if (!actual.every(Number.isFinite) || !data.qvel.every(Number.isFinite)) throw new Error(msg.studio.simulation);
+    if (!actual.every(Number.isFinite) || !data.qvel.every(Number.isFinite))
+      throw new Error(msg.studio.simulation);
     for (let j = 0; j < width; j++) {
       const error = Math.abs(actual[meta.controlled_q[j]] - q[j]);
-      if (error > maxError) { maxError = error; maxAt = Math.max(0, t); maxJoint = j; }
+      if (error > maxError) {
+        maxError = error;
+        maxAt = Math.max(0, t);
+        maxJoint = j;
+      }
     }
     query.qpos.set(actual);
     contacts(r.collision, data.qvel, Math.max(0, t), report.errors, 'simulation');
@@ -179,10 +231,23 @@ async function validate(result, port) {
       lastYield = performance.now();
     }
   }
-  if (maxError > .08) report.warnings.push({ code: 'tracking', message: msg.studio.tracking, joint: meta.robot.joint_names[maxJoint], time: maxAt, value: maxError, limit: .08, unit: 'rad' });
-  report.checks.reference_collision = report.errors.some((e) => e.stage === 'reference') ? 'failed' : 'passed';
-  report.checks.simulation_collision = report.errors.some((e) => e.stage === 'simulation') ? 'failed' : 'passed';
-  report.checks.tracking = maxError > .08 ? 'warning' : 'passed';
+  if (maxError > 0.08)
+    report.warnings.push({
+      code: 'tracking',
+      message: msg.studio.tracking,
+      joint: meta.robot.joint_names[maxJoint],
+      time: maxAt,
+      value: maxError,
+      limit: 0.08,
+      unit: 'rad',
+    });
+  report.checks.reference_collision = report.errors.some((e) => e.stage === 'reference')
+    ? 'failed'
+    : 'passed';
+  report.checks.simulation_collision = report.errors.some((e) => e.stage === 'simulation')
+    ? 'failed'
+    : 'passed';
+  report.checks.tracking = maxError > 0.08 ? 'warning' : 'passed';
   report.metrics.max_tracking_error = maxError;
   report.metrics.simulation_seconds = (performance.now() - start) / 1000;
   report.passed = report.errors.length === 0;
@@ -192,35 +257,48 @@ async function validate(result, port) {
 function configureValidation(mj, collision) {
   const { model } = collision;
   disableHandContacts(mj, model);
-  const parts = Array.from(model.geom_bodyid, id => mj.mj_id2name(model, mj.mjtObj.mjOBJ_BODY.value, id));
-  const torso = parts.map(name => name === 'waist_pitch_link');
-  const shoulder = parts.map(name => name === 'left_shoulder_roll_link' || name === 'right_shoulder_roll_link');
-  collision.pairClearance = (a, b) => (torso[a] && shoulder[b] || torso[b] && shoulder[a]) ? .008 : undefined;
+  const parts = Array.from(model.geom_bodyid, (id) => mj.mj_id2name(model, mj.mjtObj.mjOBJ_BODY.value, id));
+  const torso = parts.map((name) => name === 'waist_pitch_link');
+  const shoulder = parts.map(
+    (name) => name === 'left_shoulder_roll_link' || name === 'right_shoulder_roll_link',
+  );
+  collision.pairClearance = (a, b) =>
+    (torso[a] && shoulder[b]) || (torso[b] && shoulder[a]) ? 0.008 : undefined;
 }
 
 async function request(message) {
   if (message.type === 'load') {
     token = message.id;
-    backend = await createMotionBackend(message.scene, token);
+    send('progress', { step: 'worker', status: 'done' });
+    const [loaded, motion] = await Promise.all([createMotionBackend(message.scene, token), loadIdle()]);
+    backend = loaded;
+    linkage = motionLinkage(backend.mj, runtime().model, runtime().meta);
     disableHandContacts(backend.mj, runtime().model);
     configureValidation(backend.mj, runtime().collision);
     ({ robot, measurePose } = studioRobot(backend.mj, runtime()));
-    idle = idlePreview(await loadIdle(), robot.joint_names);
-    sampleIdle(performance.now());
-    updateTimer();
+    idle = idlePreview(motion, robot.joint_names);
+    frame();
     send('model-ready', { robot, simulation: runtime().meta.simulation });
-    frame(); return;
+    return;
   }
   if (message.id !== token) return;
+  if (message.type === 'next-frame') {
+    if (idle) snapshot();
+    else if (transition || playback?.playing) frame();
+    return;
+  }
   if (message.type === 'compiler') {
     compiler?.close();
-    const port = compiler = message.port;
+    const port = (compiler = message.port);
     port.onmessage = async ({ data }) => {
       try {
         const result = await validate(data, port);
         if (port === compiler) port.postMessage(result, [result.positions.buffer]);
-      } catch (error) { port.postMessage({ error: error.message }); }
-      finally { backend.restoreMotionTargets(); }
+      } catch (error) {
+        port.postMessage({ error: error.message });
+      } finally {
+        backend.restoreMotionTargets();
+      }
     };
     return;
   }
@@ -228,62 +306,69 @@ async function request(message) {
     if (playback?.track === message.track) playback.loop = message.loop;
     return;
   }
-  if (message.type === 'pause') {
+  if (message.type === 'pause' || message.type === 'motion-disconnect') {
+    motionSequence = null;
     transition = null;
-    if (playback) { playback.playing = false; playback.sequence = message.sequence; }
-    updateTimer(); frame(message.sequence);
+    if (playback) {
+      playback.playing = false;
+      playback.sequence = message.sequence;
+    }
+    updateTimer();
+    frame(message.sequence);
     return;
+  }
+  if (['play', 'seek', 'reset'].includes(message.type)) {
+    idle = null;
+    motionSequence = message.real ? message.sequence : null;
+    if (message.pose) {
+      runtime().target.set(message.pose);
+      applyTarget();
+    }
   }
   if (message.type === 'play' || message.type === 'seek') {
     const positions = message.positions || (playback?.track === message.track && playback?.positions);
-    if (!positions) return;
-    const width = runtime().target.length, last = positions.length / width - 1;
+    if (!positions) throw Error(msg.robot.invalidTarget);
+    const width = runtime().target.length,
+      last = positions.length / width - 1;
     const index = Math.max(0, Math.min(last, Math.round(message.time * 100)));
     playback = {
-      positions, track: message.track, loop: message.loop, continuous: message.continuous ?? message.loop,
-      sequence: message.sequence, playing: message.type === 'play', index, last,
+      positions,
+      track: message.track,
+      loop: message.loop,
+      continuous: message.continuous ?? message.loop,
+      sequence: message.sequence,
+      playing: message.type === 'play',
+      index,
+      last,
     };
     transitionTo(positions.slice(index * width, (index + 1) * width));
     updateTimer();
-    frame(); return;
-  }
-  if (message.type === 'home-pose') {
-    const { meta, data } = runtime();
-    const previous = data.qpos.slice();
-    try {
-      meta.controlled_q.forEach((address, i) => { data.qpos[address] = message.positions[i]; });
-      backend.snapshot(token, { jointPositions: message.positions });
-    } finally { data.qpos.set(previous); }
-    return;
-  }
-  if (message.type === 'motion-disconnect') {
-    motionEpoch = 0;
-    returning = !!message.returning;
-    updateTimer();
+    frame();
     return;
   }
   if (message.type === 'reset') {
     if (!backend) return;
-    motionEpoch = message.motionEpoch ?? motionEpoch;
     transition = playback = null;
-    backend.reset();
-    returning = false;
-    idleStart = undefined;
-    if (breathing()) sampleIdle(performance.now());
+    if (message.real) transitionTo(robot.home);
+    else backend.reset();
     frame(message.sequence);
     updateTimer();
-    if (motionEpoch) tick();
     return;
   }
   if (message.type !== 'call') return;
   if (message.method === 'measure_pose') {
     try {
       const poses = message.value;
-      if (!Array.isArray(poses) || poses.length < 1 || poses.length > 8) throw new Error(msg.studio.poseCount);
+      if (!Array.isArray(poses) || poses.length < 1 || poses.length > 8)
+        throw new Error(msg.studio.poseCount);
       send('result', { request: message.request, value: poses.map(measurePose) });
-    } catch (error) { send('result', { request: message.request, error: error.message }); }
+    } catch (error) {
+      send('result', { request: message.request, error: error.message });
+    }
     return;
   }
 }
 
-self.onmessage = ({ data }) => { request(data).catch((error) => send('error', { message: error.stack || error.message })); };
+self.onmessage = ({ data }) => {
+  request(data).catch((error) => send('error', { message: error.stack || error.message }));
+};

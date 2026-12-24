@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import mujoco
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -575,7 +577,7 @@ def environment():
 
 
 class ThermosFillingScene(RobotScene):
-    camera = {
+    camera: ClassVar = {
         "position": [0.04, 1.69, 0.85],
         "target": [0.435, 0.87, -0.075],
     }

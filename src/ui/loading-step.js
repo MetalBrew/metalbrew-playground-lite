@@ -1,18 +1,28 @@
 import { icon } from './lite-icons.js';
 import './loading-step.css';
 
-const stepIndicator = () => `<span class="step-indicator" aria-hidden="true">${icon('loading', 17)}${icon('check', 17)}</span>`;
+const stepIndicator = () =>
+  `<span class="step-indicator" aria-hidden="true">${icon('loading', 17)}${icon('check', 17)}</span>`;
 
 export const loadingStepContent = (label, extra = '') => `${stepIndicator()}<span>${label}</span>${extra}`;
 
 export function loadingStepRows(steps) {
-  return steps.map(({ id, label, extra }) => `<li${id === undefined ? '' : ` data-step="${id}"`}>${loadingStepContent(label, extra)}</li>`).join('');
+  return steps
+    .map(
+      ({ id, label, extra }) =>
+        `<li${id === undefined ? '' : ` data-step="${id}"`}>${loadingStepContent(label, extra)}</li>`,
+    )
+    .join('');
 }
 
 export function updateLoadingSteps(rows, done, { allPending = false } = {}) {
   const current = done.indexOf(false);
   for (let i = 0; i < rows.length; i++) {
-    updateLoadingStep(rows[i], { done: done[i], current: i === current, active: allPending || i === current });
+    updateLoadingStep(rows[i], {
+      done: done[i],
+      current: i === current,
+      active: allPending || i === current,
+    });
   }
   return current;
 }

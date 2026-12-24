@@ -7,7 +7,7 @@ import numpy as np
 
 from core.motion_safety import Collision
 from core.robots import semi_lv1
-from core.robots.eef import EEF_SPECS
+from core.robots.eef import EndEffector
 from playground_lite.resources.models.export import (
     RESULTS,
     SPECS,
@@ -27,39 +27,33 @@ from playground_lite.src.scenes.shared.build.robot.end_effectors import (
 from visualization.runtime import load_model
 
 
-def main():
+def export(variant, tools):
     root = Path(__file__).resolve().parents[4]
     name = "D01_motion_generation"
-    target = root / "src/scenes" / name / "runtime"
+    target = root / "src/scenes" / name / "runtime" / variant
+    if variant:
+        name += "/" + variant
     target.mkdir(parents=True, exist_ok=True)
     RESULTS.mkdir(parents=True, exist_ok=True)
     captured = []
-    hand = EEF_SPECS["wuji_hand2"]
+    hand = EndEffector.resolve(tools)
     names = list(semi_lv1.JOINT_TARGET)
 
     def configure(spec):
         spec.option.timestep = 0.002
         spec.body("base_link").pos[2] = 0.72
-        for side in ("left", "right"):
+        for side, kind in zip(("left", "right"), hand.tools, strict=True):
             spec.delete(spec.body(f"{side}_hand_target"))
-            mount, asset = prepare_end_effector(spec, hand.type, side)
-            quaternion = np.empty(4)
-            mujoco.mju_mat2Quat(quaternion, mount[:3, :3].ravel())
-            attach_end_effector(
-                spec,
-                hand.type,
-                side,
-                asset,
-                quaternion=quaternion,
-                position=mount[:3, 3],
-            )
+            mount, asset = prepare_end_effector(spec, kind, side)
+            attach_end_effector(spec, kind, side, asset, mount)
         finger_names = [
             joint.name
             for joint in spec.joints
-            if joint.name.startswith(("left/", "right/"))
+            if joint.name.startswith(("left/l_", "right/r_"))
+            or joint.name.endswith("_gripper_drive_joint")
         ]
         if len(finger_names) != hand.dof:
-            raise ValueError("Studio Wuji Hand 2 joint count differs from the SDK")
+            raise ValueError("Studio end effector joint count differs from the SDK")
         names.extend(finger_names)
         mount_lift(spec)
         for actuator in list(spec.actuators):
@@ -93,6 +87,7 @@ def main():
     )
     SPECS[id(model)] = captured[0]
     compact(model, target / "physics.mjb")
+    axes = [n.split("/")[-1] if n.endswith("_gripper_drive_joint") else n for n in names]
     meta = {
         "name": name,
         "mujoco": mujoco.__version__,
@@ -136,7 +131,7 @@ def main():
             "units": {"angle": "rad", "time": "s", "length": "m"},
             "coordinates": {"forward": "+X", "left": "+Y", "up": "+Z"},
             "drive": "generate 返回关节参考角度；每列按 joint_names 映射，经限速与碰撞 QP 后更新关节位置等式，再由 MuJoCo 步进。不是电机编号、PWM、力矩或直接修改渲染骨骼。",
-            "joint_names": names,
+            "joint_names": axes,
             "home": data.qpos[qadr],
             "lower": model.jnt_range[joints, 0],
             "upper": model.jnt_range[joints, 1],
@@ -153,7 +148,7 @@ def main():
                     "axis_in_body": model.jnt_axis[index],
                     "axis_at_home_world": data.xaxis[index],
                 }
-                for joint, index in zip(names, joints, strict=True)
+                for joint, index in zip(axes, joints, strict=True)
             ],
             "groups": {
                 group: [i for i, joint in enumerate(names) if joint.startswith(prefix)]
@@ -173,9 +168,15 @@ def main():
     )
     result = export_scene(SimpleNamespace(model=model, data=data), name)
     result["camera"] = {"position": [1.70, 1.19, 0.27], "target": [0, 0.89, 0]}
-    pack_scenes(RESULTS, {name: result})
-    print(f"Studio: {len(names)} joints, MuJoCo {mujoco.__version__}")
+    print(f"{name}: {len(names)} joints, MuJoCo {mujoco.__version__}")
+    return name, result
 
 
 if __name__ == "__main__":
-    main()
+    variants = (
+        ("gripper", "gripper"),
+        ("left-gripper", "gripper,wuji2"),
+        ("right-gripper", "wuji2,gripper"),
+        ("", "wuji2"),
+    )
+    pack_scenes(RESULTS, dict(export(*item) for item in variants), split_meshes=True)

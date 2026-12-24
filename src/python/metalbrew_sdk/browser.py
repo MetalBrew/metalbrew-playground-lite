@@ -2,8 +2,8 @@ import json
 from importlib.util import find_spec
 
 import numpy as np
-from _metalbrew import bridge
-from metalbrew_sdk._messages import messages
+from metalbrew_bridge import bridge
+from metalbrew_sdk.messages import messages
 from pyodide.ffi import can_run_sync, jsnull, run_sync
 
 
@@ -20,11 +20,11 @@ def wait(method, *args):
     return result
 
 
-def ensure_package(module):
-    if find_spec(module) is None:
-        from _metalbrew_notebook import loadImports
+def ensure_package(*modules):
+    if any(find_spec(name) is None for name in modules):
+        from metalbrew_notebook import loadImports
 
-        wait(loadImports, f"import {module}")
+        wait(loadImports, "import " + ", ".join(modules))
 
 
 class BrowserBackend:
@@ -36,7 +36,7 @@ class BrowserBackend:
             raise RuntimeError(device.sdkError)
         self.instance = device.id
         self.serial = device.serial
-        self._session = None
+        self.session = None
         self.environment = str(device.environment)
         self.generation = bridge.generation
         self.revision = bridge.revision
@@ -73,7 +73,7 @@ class BrowserBackend:
         body=True,
         joints=None,
     ):
-        self._session = wait(
+        self.session = wait(
             self.transport.start,
             dt,
             position_control,
@@ -84,9 +84,9 @@ class BrowserBackend:
         )
 
     def stop(self, *, release=True):
-        if self._session is not None:
-            session = self._session
-            self._session = None
+        if self.session is not None:
+            session = self.session
+            self.session = None
             self.transport.stop(session, release)
 
     def read(self):
@@ -95,13 +95,15 @@ class BrowserBackend:
             key: (
                 None
                 if item is jsnull or item is None
-                else np.asarray(item, dtype=float) if isinstance(item, list) else item
+                else np.asarray(item, dtype=float)
+                if isinstance(item, list)
+                else item
             )
             for key, item in value.items()
         }
 
-    def cycle(self):
-        wait(self.transport.cycle)
+    def cycle(self, fast):
+        wait(self.transport.cycle, fast)
 
     def control_mit(self, *command):
         self.transport.control(*(np.asarray(row).tolist() for row in command))
@@ -113,7 +115,9 @@ class BrowserBackend:
         )
 
     def hand(self, side, value):
-        self.transport.hand(side, np.asarray(value, dtype=float).reshape(-1).tolist())
+        self.transport.hand(
+            side, value.tolist() if isinstance(value, np.ndarray) else value
+        )
 
     def tool(self, side):
         if self.environment == "real":
@@ -146,7 +150,7 @@ class BrowserBackend:
                 None if qpos is None else np.asarray(qpos).tolist(),
                 None if qvel is None else np.asarray(qvel).tolist(),
                 mode,
-                None if command is None else np.asarray(command).tolist(),
+                None if command is None else np.asarray(command)[2:4].tolist(),
             ).to_py()
         )
 
@@ -157,11 +161,8 @@ class BrowserBackend:
     def self_collision(self, q):
         return self.transport.selfCollision(np.asarray(q).tolist())
 
-    def pose(self, site, q):
-        return np.array(self.transport.pose(site, np.asarray(q).tolist()).to_py())
-
-    def jacobian(self, site, q):
-        return np.array(self.transport.jacobian(site, np.asarray(q).tolist()).to_py())
+    def pose(self, site, q, *, jacobian=False):
+        return np.asarray(self.transport.pose(site, q.tolist(), jacobian).to_py())
 
     def capture(self, name, *, depth=True, resolution=None, ev=0):
         return wait(self.transport.camera, name, depth, resolution, ev).to_py()

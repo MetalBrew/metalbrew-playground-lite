@@ -5,7 +5,9 @@ description: Use before committing medium or large Playground Lite changes, or w
 
 # 大扫除
 
-中大型改动提交前执行，例如新增例程、修改公共流程或重组跨模块实现。用户要求整理时也可执行。先用 `git status --short`、`git diff` 和 `git diff --cached` 找出拟提交文件，再查实际调用方，保留其他工作。阅读 [仓库规范](../../docs/repository.md)，按改动打开 [例程流程](../../docs/new-scene.md)、[公共索引](../../docs/shared-resources.md) 或根 [AGENTS.md](../../../AGENTS.md) 指向的专项资料。
+中大型改动提交前执行，例如新增例程、修改公共流程或重组跨模块实现。用户要求整理时也可执行。
+先用 `git status --short`、`git diff` 和 `git diff --cached` 找出拟提交文件，再查实际调用方，保留其他工作。
+阅读 [仓库规范](../../docs/repository.md)，按改动打开 [例程流程](../../docs/new-scene.md)、[公共索引](../../docs/shared-resources.md) 或根 [AGENTS.md](../../../AGENTS.md) 指向的专项资料。
 
 ## 就地整理
 

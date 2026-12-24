@@ -35,18 +35,21 @@ export async function captureCover(ctx, { current = false, file, origin = 'user'
   if (ctx.status().backend !== 'sim') throw Error('Requires SIM');
   let canvas;
   if (file) {
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw Error(t('请选择 PNG、JPEG 或 WebP 图片。', 'Choose a PNG, JPEG or WebP image.'));
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
+      throw Error(t('请选择 PNG、JPEG 或 WebP 图片。', 'Choose a PNG, JPEG or WebP image.'));
     const bitmap = await createImageBitmap(file);
     canvas = document.createElement('canvas');
     canvas.width = 960;
     canvas.height = 540;
     const scale = Math.max(canvas.width / bitmap.width, canvas.height / bitmap.height);
-    const w = bitmap.width * scale, h = bitmap.height * scale;
+    const w = bitmap.width * scale,
+      h = bitmap.height * scale;
     canvas.getContext('2d').drawImage(bitmap, (960 - w) / 2, (540 - h) / 2, w, h);
     bitmap.close();
   } else canvas = frame(ctx, current);
-  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .85));
-  if (blob?.type !== 'image/webp' || blob.size > 300000) throw Error(t('封面生成失败，请尝试其他图片。', 'Could not create cover. Try another image.'));
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.85));
+  if (blob?.type !== 'image/webp' || blob.size > 300000)
+    throw Error(t('封面生成失败，请尝试其他图片。', 'Could not create cover. Try another image.'));
   const bytes = new Uint8Array(await blob.arrayBuffer());
   signal?.throwIfAborted();
   ctx.project.write(coverPath, bytes, origin);

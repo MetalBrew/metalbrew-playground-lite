@@ -13,5 +13,9 @@ let nextDirection = Math.floor(Math.random() * directions.length);
 export function musicBrief() {
   const idea = directions[nextDirection];
   nextDirection = (nextDirection + 1) % directions.length;
-  return '如果需要原创音乐，先构思几种不同的开头，择优发展。可选灵感为“' + idea + '”。用户指定的风格、曲目和改编要求优先。';
+  return (
+    '如果需要原创音乐，先构思几种不同的开头，择优发展。可选灵感为“' +
+    idea +
+    '”。用户指定的风格、曲目和改编要求优先。'
+  );
 }

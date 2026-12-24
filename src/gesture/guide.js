@@ -14,14 +14,34 @@ import { gestureGlyph } from './graphics.js';
 import illustration from './gathered-fingers.svg?raw';
 
 const glyph = gestureGlyph;
-const row = (art, ...lines) => `<div class="gesture-guide-row"><div class="gesture-guide-art" aria-hidden="true">${art}</div><div class="gesture-guide-copy">${lines.join('<br>')}</div></div>`;
+const row = (art, ...lines) =>
+  `<div class="gesture-guide-row"><div class="gesture-guide-art" aria-hidden="true">${art}</div><div class="gesture-guide-copy">${lines.join('<br>')}</div></div>`;
 const steps = [
-  row(`<div class="gesture-guide-light">${glyph(Brightness, 47, 3.4)}${glyph(Camera, 34, 3.5)}</div>`, msg.gestures.lighting, msg.gestures.lightingEmphasis),
-  row(`<div class="gesture-guide-one-hand">${glyph(Five, 39, 3.5)}${glyph(Five, 39, 3.5)}${glyph(Close, 18, 5)}</div>`, msg.gestures.oneHand, msg.gestures.handEmphasis)
-    + row(`<div class="gesture-guide-distance">${glyph(SurveillanceCamerasOne, 36, 3.5)}<span>30cm</span></div>`, msg.gestures.distance),
-  row(`<div class="gesture-guide-pose">${illustration}${glyph(DirectionAdjustmentThree, 29, 4)}</div>`, msg.gestures.faceCamera, msg.gestures.pinch, msg.gestures.start),
-  row(`<div class="gesture-guide-frame">${glyph(Rectangle, 44, 2.7)}${glyph(FiveFive, 27, 3.5)}</div>`, msg.gestures.center, msg.gestures.centerEmphasis)
-    + row(glyph(Move, 38, 3.4), msg.gestures.smallSteps),
+  row(
+    `<div class="gesture-guide-light">${glyph(Brightness, 47, 3.4)}${glyph(Camera, 34, 3.5)}</div>`,
+    msg.gestures.lighting,
+    msg.gestures.lightingEmphasis,
+  ),
+  row(
+    `<div class="gesture-guide-one-hand">${glyph(Five, 39, 3.5)}${glyph(Five, 39, 3.5)}${glyph(Close, 18, 5)}</div>`,
+    msg.gestures.oneHand,
+    msg.gestures.handEmphasis,
+  ) +
+    row(
+      `<div class="gesture-guide-distance">${glyph(SurveillanceCamerasOne, 36, 3.5)}<span>30cm</span></div>`,
+      msg.gestures.distance,
+    ),
+  row(
+    `<div class="gesture-guide-pose">${illustration}${glyph(DirectionAdjustmentThree, 29, 4)}</div>`,
+    msg.gestures.faceCamera,
+    msg.gestures.pinch,
+    msg.gestures.start,
+  ),
+  row(
+    `<div class="gesture-guide-frame">${glyph(Rectangle, 44, 2.7)}${glyph(FiveFive, 27, 3.5)}</div>`,
+    msg.gestures.center,
+    msg.gestures.centerEmphasis,
+  ) + row(glyph(Move, 38, 3.4), msg.gestures.smallSteps),
 ];
 
 export function createGestureGuide() {
@@ -38,7 +58,11 @@ export function createGestureGuide() {
   const prev = guide.querySelector('[data-guide-prev]');
   const next = guide.querySelector('[data-guide-next]');
   const transition = { duration: 245, easing: 'cubic-bezier(.2,.8,.2,1)' };
-  let step = 0, slot, trigger, resize, enter;
+  let step = 0,
+    slot,
+    trigger,
+    resize,
+    enter;
 
   function render(direction = 0) {
     const before = guide.getBoundingClientRect().height;
@@ -64,10 +88,27 @@ export function createGestureGuide() {
     outgoing.classList.add('gesture-guide-out');
     content.append(incoming);
     const after = guide.getBoundingClientRect().height;
-    if (before !== after) resize = guide.animate([{ height: `${before}px` }, { height: `${after}px` }], transition);
-    enter = incoming.animate([{ opacity: 0, translate: `${direction * 26}px 0` }, { opacity: 1, translate: '0 0' }], transition);
-    outgoing.animate([{ opacity, translate }, { opacity: 0, translate: `${-direction * 22}px 0` }], transition)
-      .finished.then(() => outgoing.remove(), () => outgoing.remove());
+    if (before !== after)
+      resize = guide.animate([{ height: `${before}px` }, { height: `${after}px` }], transition);
+    enter = incoming.animate(
+      [
+        { opacity: 0, translate: `${direction * 26}px 0` },
+        { opacity: 1, translate: '0 0' },
+      ],
+      transition,
+    );
+    outgoing
+      .animate(
+        [
+          { opacity, translate },
+          { opacity: 0, translate: `${-direction * 22}px 0` },
+        ],
+        transition,
+      )
+      .finished.then(
+        () => outgoing.remove(),
+        () => outgoing.remove(),
+      );
   }
 
   function setOpen(value) {
@@ -95,10 +136,15 @@ export function createGestureGuide() {
   }
 
   guide.querySelector('[data-guide-close]').onclick = () => close(true);
-  guide.onkeydown = (event) => { if (event.key === 'Escape') close(true); };
+  guide.onkeydown = (event) => {
+    if (event.key === 'Escape') close(true);
+  };
   next.onclick = () => {
     if (step === steps.length - 1) close(true);
-    else { step++; render(1); }
+    else {
+      step++;
+      render(1);
+    }
   };
   prev.onclick = () => {
     step--;

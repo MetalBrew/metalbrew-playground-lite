@@ -67,7 +67,8 @@
 
 ## 真机默认采集
 
-这里的双目说明用于 SIM。Lite 的 `Cameras` 在 SIM 按左目、右目顺序横向拼接，高层 `robot.head.capture()` 使用左目。当前 REAL 网关的头部与左右腕各提供一张完整图像，见[真机相机](devices.md#real-相机标定)。
+这里的双目说明用于 SIM。Lite 的 `Cameras` 在 SIM 按左目、右目顺序横向拼接，高层 `robot.head.capture()` 使用左目。
+当前 REAL 网关的头部与左右腕各提供一张完整图像，见[真机相机](devices.md#real-相机标定)。
 
 ## LV1 仿真模型
 
@@ -91,7 +92,11 @@
 
 ## Notebook 取帧
 
-上表描述源模型。运行时按实际帧使用 `frame.rgb.shape` 和 `frame.focal`。[取帧入口](../../src/notebook/worker.js)在普通 SIM 中使用 320 × 240，B09、B10 和 C01 的 RGB-D 帧为 1152 × 1152。所有工位使用相同的头部相机安装参数。SDK 与预览用双目配置的像素间距、焦距和单目高度计算垂直视场。[圆柱场景](../../src/scenes/shared/build/tags/scene.py)通过头部初始关节角朝向工位。原始头部 JPEG 走[双目渲染配置](../../src/notebook/head-camera.js)，每目 1280 × 720。REAL 的高层取帧只提供 RGB。
+上表描述源模型。运行时按实际帧使用 `frame.rgb.shape` 和 `frame.focal`。
+[取帧入口](../../src/notebook/worker.js)在普通 SIM 中使用 320 × 240，B09、B10 和 C01 的 RGB-D 帧为 1152 × 1152。
+所有工位使用相同的头部相机安装参数。SDK 与预览用双目配置的像素间距、焦距和单目高度计算垂直视场。
+[圆柱场景](../../src/scenes/shared/build/tags/scene.py)通过头部初始关节角朝向工位。
+原始头部 JPEG 走[双目渲染配置](../../src/notebook/head-camera.js)，每目 1280 × 720。REAL 的高层取帧只提供 RGB。
 
 ## 来源
 

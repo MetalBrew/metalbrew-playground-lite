@@ -39,14 +39,20 @@ export function finishLoadingScreen(screen, onExit) {
   };
   loadingProgress(screen.querySelector('.loading-progress')).finish(() => {
     if (exits.get(screen) !== exit) return;
-    if (motion.reduced()) { clear(); return; }
+    if (motion.reduced()) {
+      clear();
+      return;
+    }
     const opacity = getComputedStyle(screen).opacity;
     screen.classList.add('is-completing');
     screen.classList.remove('visible');
-    exit.animation = screen.animate([
-      { opacity, translate: '0 0' },
-      { opacity: 0, translate: '0 -12px' },
-    ], { ...motion.loadingExit, fill: 'backwards' });
+    exit.animation = screen.animate(
+      [
+        { opacity, translate: '0 0' },
+        { opacity: 0, translate: '0 -12px' },
+      ],
+      { ...motion.loadingExit, fill: 'backwards' },
+    );
     exit.animation.onfinish = clear;
   });
 }
@@ -55,7 +61,11 @@ export function setLoadingSteps(screen, steps) {
   const list = screen.querySelector('ol');
   list.style.transform = '';
   list.innerHTML = loadingStepRows(steps);
-  updateLoadingSteps(list.children, steps.map(({ value }) => value === 1), { allPending: true });
+  updateLoadingSteps(
+    list.children,
+    steps.map(({ value }) => value === 1),
+    { allPending: true },
+  );
 }
 
 export function showLoadingPhase(screen, steps) {

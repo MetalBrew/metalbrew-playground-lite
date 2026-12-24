@@ -7,8 +7,14 @@ export const controllerResources = ['xr/pico4u-controller.glb', 'xr/emoji-cool.g
 export function demoFor(scene) {
   const state = projects.get(scene);
   if (!state) return sceneEntry(scene)?.config.demo;
-  const source = state.changes.has('playground.json') ? state.changes.get('playground.json') : state.base.get('playground.json');
-  try { return JSON.parse(source).demo; } catch { return null; }
+  const source = state.changes.has('playground.json')
+    ? state.changes.get('playground.json')
+    : state.base.get('playground.json');
+  try {
+    return JSON.parse(source).demo;
+  } catch {
+    return null;
+  }
 }
 
 export function loadDemo({ info, bytes, hooks }, signal, progress = () => {}) {
@@ -19,7 +25,8 @@ export function loadDemo({ info, bytes, hooks }, signal, progress = () => {}) {
     const finish = (error, data) => {
       signal.removeEventListener('abort', abort);
       worker.terminate();
-      if (error) reject(error); else resolve(data);
+      if (error) reject(error);
+      else resolve(data);
     };
     const abort = () => finish(signal.reason);
     signal.addEventListener('abort', abort, { once: true });
@@ -27,16 +34,20 @@ export function loadDemo({ info, bytes, hooks }, signal, progress = () => {}) {
     worker.onmessage = ({ data }) => {
       if (data.type === 'progress') progress(data);
       else if (data.type === 'error') finish(new Error(data.message));
-      else if (data.recording.model !== info.model || data.recording.modelVersion !== info.modelVersion) finish(new Error(msg.demo.wrongModel));
+      else if (data.recording.model !== info.model || data.recording.modelVersion !== info.modelVersion)
+        finish(new Error(msg.demo.wrongModel));
       else {
         try {
           hooks?.validate?.(data.recording, validation);
-          if (hooks) for (const frame of data.recording.frames) {
-            hooks.validateFrame?.(frame, validation);
-            hooks.prepareReplay?.(frame);
-          }
+          if (hooks)
+            for (const frame of data.recording.frames) {
+              hooks.validateFrame?.(frame, validation);
+              hooks.prepareReplay?.(frame);
+            }
           finish(null, data.recording);
-        } catch (error) { finish(error); }
+        } catch (error) {
+          finish(error);
+        }
       }
     };
     worker.postMessage({ bytes, model: info.model });

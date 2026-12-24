@@ -51,22 +51,22 @@ def detect(frame, size, family):
         )
         cloud = frame.deproject(uv)
         cloud = cloud[np.isfinite(cloud).all(axis=1)]
-        if len(cloud) < 6:
+        if len(cloud) < 3:
             continue
         mean = cloud.mean(0)
-        normal = np.linalg.svd(cloud - mean, full_matrices=False)[2][-1]
-        rays = frame.rays(points)
-        if np.min(abs(rays @ normal)) < 0.05:
+        _, values, axes = np.linalg.svd(cloud - mean, full_matrices=False)
+        if values[1] <= np.finfo(float).eps * values[0]:
             continue
-        corners3 = (
-            frame.position
-            + rays * ((mean - frame.position) @ normal / (rays @ normal))[:, None]
-        )
+        normal = axes[-1]
+        rays = frame.rays(points)
+        denominator = rays @ normal
+        distance = (mean - frame.position) @ normal
+        if np.any(denominator * distance <= 0):
+            continue
+        corners3 = frame.position + rays * (distance / denominator)[:, None]
         a, b, c, d = corners3
         x = (b + c - a - d) / 2
         y = (a + b - c - d) / 2
-        if max(abs(np.linalg.norm(axis) / size - 1) for axis in (x, y)) > 0.20:
-            continue
         x /= np.linalg.norm(x)
         z = np.cross(x, y)
         z /= np.linalg.norm(z)

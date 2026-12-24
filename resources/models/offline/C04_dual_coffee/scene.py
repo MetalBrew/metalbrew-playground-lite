@@ -2,8 +2,8 @@ from pathlib import Path
 
 import mujoco as mj
 
-from playground_lite.src.scenes.shared.build.coffee import Models
 from playground_lite.src.scenes.shared.build.automation import Workcell, box, mesh, tag
+from playground_lite.src.scenes.shared.build.coffee import Models
 from playground_lite.src.scenes.shared.build.worktable import add_worktable
 
 HERE = Path(__file__).resolve().parent

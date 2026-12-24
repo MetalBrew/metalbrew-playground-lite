@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from typing import ClassVar
 
 import mujoco
 import numpy as np
@@ -377,7 +378,7 @@ def environment():
 
 
 class PlugInsertionScene(RobotScene):
-    camera = {
+    camera: ClassVar = {
         "position": [1.14, 1.63, 1.01],
         "target": [0.37, 0.83, 0.01],
     }

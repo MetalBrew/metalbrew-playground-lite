@@ -22,7 +22,9 @@ def main():
         if theme not in ("dark", "light"):
             continue
         name = path.parent.relative_to(temporary).as_posix()
-        target_folder = deployed / name.split("/")[0] / "runtime" / name.partition("/")[2]
+        target_folder = (
+            deployed / name.split("/")[0] / "runtime" / name.partition("/")[2]
+        )
         if name not in names and names:
             continue
         if not (target_folder / "scene.json").is_file():

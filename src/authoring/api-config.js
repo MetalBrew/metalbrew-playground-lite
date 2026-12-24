@@ -10,7 +10,9 @@ function changed(models) {
 export function loadAPI() {
   if (temporary.llm) return { ...temporary.llm };
   let saved;
-  try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch {}
+  try {
+    saved = JSON.parse(localStorage.getItem(storageKey));
+  } catch {}
   return { baseUrl: 'https://api.openai.com/v1', apiKey: '', model: '', ...saved?.llm };
 }
 
@@ -52,7 +54,9 @@ export function resetAPI() {
 }
 
 export function observeAPI(change) {
-  const storage = (event) => { if (event.storageArea === localStorage && (event.key === storageKey || event.key === null)) change(); };
+  const storage = (event) => {
+    if (event.storageArea === localStorage && (event.key === storageKey || event.key === null)) change();
+  };
   window.addEventListener(apiEvent, change);
   window.addEventListener('storage', storage);
   return () => {

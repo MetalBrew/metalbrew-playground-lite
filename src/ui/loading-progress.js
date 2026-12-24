@@ -4,7 +4,7 @@ const rolls = new WeakMap();
 const columns = [
   { place: 100, speed: 0.006, smoothing: 130 },
   { place: 10, speed: 0.009, smoothing: 110 },
-  { place: 1, speed: 0.020, smoothing: 65 },
+  { place: 1, speed: 0.02, smoothing: 65 },
 ];
 const onesBacklog = 20;
 const finalBacklog = 12;
@@ -37,7 +37,9 @@ class DigitTrack {
     this.reset(0);
   }
 
-  get moving() { return this.segments.length > 0; }
+  get moving() {
+    return this.segments.length > 0;
+  }
 
   reset(value) {
     this.origin = this.target = this.position = value;
@@ -56,9 +58,10 @@ class DigitTrack {
     const cycles = Math.max(0, Math.ceil((target - from - backlog) / 10));
     this.target = target - cycles * 10;
     const distance = this.target - from;
-    const travelTime = rollover === undefined
-      ? Math.min(catchUpTime, distance / this.speed)
-      : rollover - now - this.smoothing / 2;
+    const travelTime =
+      rollover === undefined
+        ? Math.min(catchUpTime, distance / this.speed)
+        : rollover - now - this.smoothing / 2;
     const end = distance > 0 ? this.append(now, from, this.target, distance / travelTime) : now;
     const turn = this.append(end, this.target, this.target + overshoot, settleSpeed);
     this.append(turn, this.target + overshoot, this.target, -settleSpeed);
@@ -75,14 +78,20 @@ class DigitTrack {
     let position = this.origin;
     for (const { start, end, speed } of this.segments) {
       if (time <= start) break;
-      position += speed * (blendedRamp(time - start, this.smoothing) - blendedRamp(time - end, this.smoothing));
+      position +=
+        speed * (blendedRamp(time - start, this.smoothing) - blendedRamp(time - end, this.smoothing));
     }
     return position;
   }
 }
 
 export function loadingProgressMarkup(label) {
-  const wheels = columns.map(({ place }) => `<span class="loading-progress-wheel${place === 1 ? '' : ' leading'}"><span class="loading-progress-strip"><span></span><span>${place === 1 ? '0' : ''}</span><span>1</span></span></span>`).join('');
+  const wheels = columns
+    .map(
+      ({ place }) =>
+        `<span class="loading-progress-wheel${place === 1 ? '' : ' leading'}"><span class="loading-progress-strip"><span></span><span>${place === 1 ? '0' : ''}</span><span>1</span></span></span>`,
+    )
+    .join('');
   return `<div class="loading-progress" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="loading-progress-numbers" aria-hidden="true">${wheels}</span><span aria-hidden="true">%</span></div>`;
 }
 
@@ -97,7 +106,16 @@ class ProgressRoll {
     this.wheels = [...bar.firstElementChild.children].map((element, index) => {
       const { place, speed, smoothing } = columns[index];
       const strip = element.firstElementChild;
-      return { place, element, strip, rows: [...strip.children], track: new DigitTrack(speed, smoothing), level: -1, opening: null, visible: place === 1 };
+      return {
+        place,
+        element,
+        strip,
+        rows: [...strip.children],
+        track: new DigitTrack(speed, smoothing),
+        level: -1,
+        opening: null,
+        visible: place === 1,
+      };
     });
     [this.hundreds, this.tens, this.ones] = this.wheels.map((wheel) => wheel.track);
     this.target = this.frame = this.time = 0;
@@ -133,7 +151,8 @@ class ProgressRoll {
     const completing = next === 100;
     const rollover = completing ? now + finalTravelTime : undefined;
     this.ones.advance(this.ones.target + next - this.target, now, {
-      backlog: completing ? finalBacklog : onesBacklog, rollover,
+      backlog: completing ? finalBacklog : onesBacklog,
+      rollover,
     });
     this.tens.advance(Math.floor(next / 10), now, { rollover });
     if (completing) {
@@ -197,7 +216,7 @@ class ProgressRoll {
       }
       const speed = Math.abs(position - track.position) / elapsed;
       const blur = snap || !track.moving ? 0 : 3.6 * (1 - Math.exp(-58 * speed));
-      strip.style.transform = `translate3d(0, ${(level - position - 1) * 100 / 3}%, 0)`;
+      strip.style.transform = `translate3d(0, ${((level - position - 1) * 100) / 3}%, 0)`;
       strip.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : '';
       track.position = position;
     }

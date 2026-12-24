@@ -5,10 +5,16 @@ export async function openStream(adb, signal) {
   signal?.throwIfAborted();
   const socket = await adb.createSocket('localabstract:metalbrew-xr');
   const reader = new BufferedReadableStream(socket.readable);
-  const close = () => { void socket.close().catch(() => {}); void reader.cancel().catch(() => {}); };
+  const close = () => {
+    void socket.close().catch(() => {});
+    void reader.cancel().catch(() => {});
+  };
   signal?.addEventListener('abort', close, { once: true });
   let timedOut = false;
-  const timeout = setTimeout(() => { timedOut = true; close(); }, 5000);
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    close();
+  }, 5000);
   try {
     signal?.throwIfAborted();
     const header = new TextDecoder().decode(await reader.readExactly(8));

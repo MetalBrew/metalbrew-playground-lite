@@ -19,8 +19,13 @@ export function robotAvatar(color, real = false) {
       <circle cx="29" cy="8" r="1.5" fill="#a2a4a4"/>
     </g></svg>`;
   if (real) {
-    icon.firstChild.insertAdjacentHTML('afterbegin', '<defs><linearGradient id="' + gradient + '" x2="90%" y2="80%">' +
-      '<stop stop-color="#37e3de"/><stop offset=".38" stop-color="#529aff"/><stop offset=".67" stop-color="#a069ff"/><stop offset="1" stop-color="#ff8498"/></linearGradient></defs>');
+    icon.firstChild.insertAdjacentHTML(
+      'afterbegin',
+      '<defs><linearGradient id="' +
+        gradient +
+        '" x2="90%" y2="80%">' +
+        '<stop stop-color="#37e3de"/><stop offset=".38" stop-color="#529aff"/><stop offset=".67" stop-color="#a069ff"/><stop offset="1" stop-color="#ff8498"/></linearGradient></defs>',
+    );
     icon.querySelector('[fill="currentColor"]').setAttribute('fill', 'url(#' + gradient + ')');
   }
   return icon;

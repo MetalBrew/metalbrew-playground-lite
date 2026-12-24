@@ -8,7 +8,8 @@ const sessions = new Map();
 
 function updateMode() {
   panel?.updateMode(session);
-  if (parked) parked.firstElementChild.textContent = session?.returning ? msg.robot.returning : msg.robot.parked;
+  if (parked)
+    parked.firstElementChild.textContent = session?.returning ? msg.robot.returning : msg.robot.parked;
 }
 
 function change(device, reason, paired) {
@@ -24,9 +25,15 @@ function change(device, reason, paired) {
       active?.pause();
       session.detach();
     }
-    if (!sessions.has(device)) sessions.set(device, createMotionSession({
-      connection: device.connection, ...device.model, change: updateMode,
-    }));
+    if (!sessions.has(device))
+      sessions.set(
+        device,
+        createMotionSession({
+          connection: device.connection,
+          ...device.model,
+          change: updateMode,
+        }),
+      );
     session = sessions.get(device);
     if (active) session.attach(active);
     else updateMode();
@@ -45,7 +52,8 @@ function park() {
   parked = document.createElement('div');
   parked.dataset.languageGroup = 'robot';
   parked.className = 'sim2real-parked glass';
-  const label = document.createElement('span'), button = document.createElement('button');
+  const label = document.createElement('span'),
+    button = document.createElement('button');
   button.type = 'button';
   button.textContent = msg.robot.disconnect;
   button.onclick = async () => {
@@ -71,12 +79,24 @@ export function createMotionStream(scene) {
     }
   }
   return {
-    get tracking() { return active === scene && !!session?.tracking; },
-    get returning() { return active === scene && !!session?.returning; },
+    get connected() {
+      return sessions.size > 0;
+    },
+    get tracking() {
+      return active === scene && !!session?.tracking;
+    },
+    get returning() {
+      return active === scene && !!session?.returning;
+    },
+    openConnection() {
+      panel.open();
+    },
     mount(interaction, host) {
       const url = new URL(location.href);
       const code = url.searchParams.get('pair')?.toUpperCase();
-      const pairing = /^[A-Z0-9]{4}$/.test(code || '') ? { code, address: url.searchParams.get('address') } : null;
+      const pairing = /^[A-Z0-9]{4}$/.test(code || '')
+        ? { code, address: url.searchParams.get('address') }
+        : null;
       if (pairing) {
         url.searchParams.delete('pair');
         url.searchParams.delete('address');
@@ -91,14 +111,15 @@ export function createMotionStream(scene) {
         session.attach(scene);
       } else {
         panel = createRobotPanel({
-          interaction, host, motion: true, change, pairing,
+          interaction,
+          host,
+          motion: true,
+          change,
+          pairing,
           prepare: () => active.prepare(),
           switchMode: (real) => session?.switchMode(real),
         });
       }
-    },
-    send(frame) {
-      if (active === scene) session?.send(frame);
     },
     reset() {
       if (active !== scene || !session) return false;

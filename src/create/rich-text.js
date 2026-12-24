@@ -12,7 +12,7 @@ import { locale } from '../locales/index.js';
 import { ask } from '../ui/prompt.js';
 import './rich-text.css';
 
-const t = (zh, en) => locale === 'zh' ? zh : en;
+const t = (zh, en) => (locale === 'zh' ? zh : en);
 
 function formatting(editor, host) {
   const tools = element('div', 'rich-tools');
@@ -20,26 +20,38 @@ function formatting(editor, host) {
   const choices = element('div', 'rich-blocks');
   choices.hidden = true;
   const styles = [
-    [t('正文','Paragraph'), 'paragraph', c => c.setParagraph()],
-    ...[1,2,3].map(level => [t('标题 ','Heading ') + level, 'heading', c => c.toggleHeading({ level }), { level }]),
-    [t('编号列表','Numbered list'), 'orderedList', c => c.toggleOrderedList()],
-    [t('项目符号列表','Bullet list'), 'bulletList', c => c.toggleBulletList()],
+    [t('正文', 'Paragraph'), 'paragraph', (c) => c.setParagraph()],
+    ...[1, 2, 3].map((level) => [
+      t('标题 ', 'Heading ') + level,
+      'heading',
+      (c) => c.toggleHeading({ level }),
+      { level },
+    ]),
+    [t('编号列表', 'Numbered list'), 'orderedList', (c) => c.toggleOrderedList()],
+    [t('项目符号列表', 'Bullet list'), 'bulletList', (c) => c.toggleBulletList()],
   ];
-  const select = button(styles[0][0], Down, () => { choices.hidden = !choices.hidden; });
+  const select = button(styles[0][0], Down, () => {
+    choices.hidden = !choices.hidden;
+  });
   const label = element('span', '');
   select.prepend(label);
-  for (const [name,,command] of styles) choices.append(button(name, null, () => {
-    command(editor.chain().focus()).run();
-    choices.hidden = true;
-  }));
-  const link = button(t('链接','Link'), Link, async () => {
-    const href = await ask(t('链接','Link'), '', t('应用','Apply'), { initial: editor.getAttributes('link').href || 'https://' });
+  for (const [name, , command] of styles)
+    choices.append(
+      button(name, null, () => {
+        command(editor.chain().focus()).run();
+        choices.hidden = true;
+      }),
+    );
+  const link = button(t('链接', 'Link'), Link, async () => {
+    const href = await ask(t('链接', 'Link'), '', t('应用', 'Apply'), {
+      initial: editor.getAttributes('link').href || 'https://',
+    });
     if (href && !editor.isDestroyed) editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
   });
-  const bold = button(t('粗体','Bold'), TextBold, () => editor.chain().focus().toggleBold().run());
-  const italic = button(t('斜体','Italic'), TextItalic, () => editor.chain().focus().toggleItalic().run());
+  const bold = button(t('粗体', 'Bold'), TextBold, () => editor.chain().focus().toggleBold().run());
+  const italic = button(t('斜体', 'Italic'), TextItalic, () => editor.chain().focus().toggleItalic().run());
   tools.append(link, bold, italic, select, choices);
-  tools.onmousedown = e => e.preventDefault();
+  tools.onmousedown = (e) => e.preventDefault();
   host.append(tools);
   function hide() {
     choices.hidden = true;
@@ -47,36 +59,57 @@ function formatting(editor, host) {
   }
   function update() {
     const { empty, from, to } = editor.state.selection;
-    if (!host.isConnected || !editor.isFocused || empty || !editor.state.doc.textBetween(from, to)) return hide();
-    const rect = window.getSelection()?.rangeCount && window.getSelection().getRangeAt(0).getBoundingClientRect();
+    if (!host.isConnected || !editor.isFocused || empty || !editor.state.doc.textBetween(from, to))
+      return hide();
+    const rect =
+      window.getSelection()?.rangeCount && window.getSelection().getRangeAt(0).getBoundingClientRect();
     if (!rect || !rect.width) return hide();
-    label.textContent = styles.slice(1).find(([,key,,attrs]) => editor.isActive(key, attrs))?.[0] ?? styles[0][0];
-    for (const row of choices.children) row.setAttribute('aria-checked', String(row.textContent === label.textContent));
-    for (const [key, control] of Object.entries({ bold, italic, link })) control.setAttribute('aria-pressed', editor.isActive(key));
+    label.textContent =
+      styles.slice(1).find(([, key, , attrs]) => editor.isActive(key, attrs))?.[0] ?? styles[0][0];
+    for (const row of choices.children)
+      row.setAttribute('aria-checked', String(row.textContent === label.textContent));
+    for (const [key, control] of Object.entries({ bold, italic, link }))
+      control.setAttribute('aria-pressed', editor.isActive(key));
     if (!tools.matches(':popover-open')) tools.showPopover();
     tools.style.left = Math.max(8, Math.min(innerWidth - tools.offsetWidth - 8, rect.left)) + 'px';
     tools.style.top = (rect.top > 55 ? rect.top - tools.offsetHeight - 6 : rect.bottom + 5) + 'px';
     choices.classList.toggle('above', rect.top > innerHeight / 2);
   }
   let frame;
-  function refresh() { cancelAnimationFrame(frame); frame = requestAnimationFrame(update); }
-  editor.on('transaction', refresh).on('blur', hide).on('destroy', () => { cancelAnimationFrame(frame); tools.remove(); });
+  function refresh() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(update);
+  }
+  editor
+    .on('transaction', refresh)
+    .on('blur', hide)
+    .on('destroy', () => {
+      cancelAnimationFrame(frame);
+      tools.remove();
+    });
   host.onscroll = hide;
 }
 
 function skillNode(skills, chip) {
   return Node.create({
-    name: 'skill', inline: true, group: 'inline', atom: true, selectable: false,
+    name: 'skill',
+    inline: true,
+    group: 'inline',
+    atom: true,
+    selectable: false,
     addAttributes: () => ({ id: { default: '' } }),
     renderHTML: ({ node }) => chip(node.attrs.id),
     renderText: ({ node }) => '$' + node.attrs.id,
-    renderMarkdown: node => '$' + node.attrs.id,
-    parseMarkdown: token => ({ type: 'skill', attrs: { id: token.id } }),
+    renderMarkdown: (node) => '$' + node.attrs.id,
+    parseMarkdown: (token) => ({ type: 'skill', attrs: { id: token.id } }),
     markdownTokenizer: {
-      name: 'skill', level: 'inline', start: src => src.indexOf('$'),
+      name: 'skill',
+      level: 'inline',
+      start: (src) => src.indexOf('$'),
       tokenize(src) {
         const match = /^\$([a-z0-9_-]+)\b/i.exec(src);
-        if (match && skills.some(s => s.id === match[1])) return { type: 'skill', raw: match[0], id: match[1] };
+        if (match && skills.some((s) => s.id === match[1]))
+          return { type: 'skill', raw: match[0], id: match[1] };
       },
     },
   });
@@ -88,27 +121,44 @@ export function richText(host, source, change, options = {}) {
     renderHTML({ node }) {
       const { src, alt, title } = node.attrs;
       const url = resolveImage?.(src) || (/^https?:\/\//i.test(src) ? src : null);
-      return ['img', { src: url, alt, title, loading:'lazy', referrerpolicy:'no-referrer' }];
+      return ['img', { src: url, alt, title, loading: 'lazy', referrerpolicy: 'no-referrer' }];
     },
   });
   const editor = new Editor({
-    element: host, content: source, contentType: 'markdown',
+    element: host,
+    content: source,
+    contentType: 'markdown',
     enablePasteRules: true,
     extensions: [
-      StarterKit.configure({ trailingNode: false, link: { openOnClick: false }, heading: { levels:[1,2,3,4,5,6] } }),
-      Markdown, TableKit, images, ...(skills ? [skillNode(skills, chip)] : []),
+      StarterKit.configure({
+        trailingNode: false,
+        link: { openOnClick: false },
+        heading: { levels: [1, 2, 3, 4, 5, 6] },
+      }),
+      Markdown,
+      TableKit,
+      images,
+      ...(skills ? [skillNode(skills, chip)] : []),
     ],
     editorProps: {
-      attributes: { class: 'rich-document notebook-markdown', role:'textbox', 'aria-multiline':'true', 'aria-label':label },
+      attributes: {
+        class: 'rich-document notebook-markdown',
+        role: 'textbox',
+        'aria-multiline': 'true',
+        'aria-label': label,
+      },
       handlePaste(view, event) {
         const data = event.clipboardData;
         if (!data || data.types.includes('text/html') || editor.isActive('codeBlock')) return false;
         const text = data.getData('text/plain');
         if (!/^(#{1,6} |[-*+] |[0-9]+\. |> |\x60{3})|\*\*[^*]+\*\*|\[.+\]\(.+\)/m.test(text)) return false;
-        return editor.commands.insertContent(text, { contentType:'markdown' });
+        return editor.commands.insertContent(text, { contentType: 'markdown' });
       },
       handleKeyDown(view, event) {
-        if (event.key === 'Escape') { view.dom.blur(); return true; }
+        if (event.key === 'Escape') {
+          view.dom.blur();
+          return true;
+        }
         if (event.key !== 'Enter' || view.composing || event.isComposing) return false;
         if (editor.isActive('codeBlock')) {
           const { $from } = view.state.selection;
@@ -121,16 +171,27 @@ export function richText(host, source, change, options = {}) {
           return true;
         }
         if (event.shiftKey && skills) {
-          return editor.isActive('listItem') ? editor.commands.splitListItem('listItem') || editor.commands.liftListItem('listItem') : editor.commands.splitBlock();
+          return editor.isActive('listItem')
+            ? editor.commands.splitListItem('listItem') || editor.commands.liftListItem('listItem')
+            : editor.commands.splitBlock();
         }
         return false;
       },
     },
     onUpdate({ editor }) {
       const { doc } = editor.state;
-      const plain = skills && doc.children.every(block => block.type.name === 'paragraph' &&
-        block.children.every(node => !node.marks.length && (node.isText || node.type.name === 'skill')));
-      change(plain ? doc.textBetween(0, doc.content.size, '\n', node => '$' + node.attrs.id) : editor.getMarkdown());
+      const plain =
+        skills &&
+        doc.children.every(
+          (block) =>
+            block.type.name === 'paragraph' &&
+            block.children.every((node) => !node.marks.length && (node.isText || node.type.name === 'skill')),
+        );
+      change(
+        plain
+          ? doc.textBetween(0, doc.content.size, '\n', (node) => '$' + node.attrs.id)
+          : editor.getMarkdown(),
+      );
     },
   });
   formatting(editor, host);

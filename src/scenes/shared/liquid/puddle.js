@@ -1,8 +1,10 @@
 export const puddleWidth = 96;
 export const puddleHeight = 128;
 const cells = puddleWidth * puddleHeight;
-const stepTime = .04;
-const left = 0, right = puddleWidth - 1, top = puddleHeight - 1;
+const stepTime = 0.04;
+const left = 0,
+  right = puddleWidth - 1,
+  top = puddleHeight - 1;
 
 export class PuddleField {
   constructor({ x, y }) {
@@ -15,9 +17,9 @@ export class PuddleField {
     for (let j = 0; j < puddleHeight; j++) {
       for (let i = 0; i < puddleWidth; i++) {
         this.floor[j * puddleWidth + i] =
-          .012 * Math.sin(i * .77 + j * .30) +
-          .009 * Math.cos(j * 1.34 - i * .5) +
-          .005 * Math.sin(i * 2.13 + j * 1.81);
+          0.012 * Math.sin(i * 0.77 + j * 0.3) +
+          0.009 * Math.cos(j * 1.34 - i * 0.5) +
+          0.005 * Math.sin(i * 2.13 + j * 1.81);
       }
     }
     this.version = 0;
@@ -37,11 +39,14 @@ export class PuddleField {
   }
 
   deposit(x, y, volume) {
-    const u = Math.min(right, Math.max(0, (x - this.x[0]) * puddleWidth / (this.x[1] - this.x[0]) - .5));
-    const v = Math.min(top, Math.max(0, (y - this.y[0]) * puddleHeight / (this.y[1] - this.y[0]) - .5));
-    const i = Math.floor(u), j = Math.floor(v);
-    const i1 = Math.min(right, i + 1), j1 = Math.min(top, j + 1);
-    const a = u - i, b = v - j;
+    const u = Math.min(right, Math.max(0, ((x - this.x[0]) * puddleWidth) / (this.x[1] - this.x[0]) - 0.5));
+    const v = Math.min(top, Math.max(0, ((y - this.y[0]) * puddleHeight) / (this.y[1] - this.y[0]) - 0.5));
+    const i = Math.floor(u),
+      j = Math.floor(v);
+    const i1 = Math.min(right, i + 1),
+      j1 = Math.min(top, j + 1);
+    const a = u - i,
+      b = v - j;
     this.water[j * puddleWidth + i] += volume * (1 - a) * (1 - b);
     this.water[j * puddleWidth + i1] += volume * a * (1 - b);
     this.water[j1 * puddleWidth + i] += volume * (1 - a) * b;
@@ -58,9 +63,9 @@ export class PuddleField {
     const difference = water[a] + this.floor[a] - water[b] - this.floor[b];
     const from = difference > 0 ? a : b;
     const to = difference > 0 ? b : a;
-    const pinning = water[to] > .012 ? .006 : .015 + .4 * Math.abs(this.floor[from] - this.floor[to]);
-    const amount = Math.min(water[from] * .22, (Math.abs(difference) - pinning) * .18);
-    if (amount <= .00015) return false;
+    const pinning = water[to] > 0.012 ? 0.006 : 0.015 + 0.4 * Math.abs(this.floor[from] - this.floor[to]);
+    const amount = Math.min(water[from] * 0.22, (Math.abs(difference) - pinning) * 0.18);
+    if (amount <= 0.00015) return false;
     this.delta[from] -= amount;
     this.delta[to] += amount;
     return true;
@@ -71,8 +76,10 @@ export class PuddleField {
     this.time += dt;
     if (this.time < stepTime - 1e-6) return;
     this.time = 0;
-    const loX = Math.max(left, this.minX - 1), hiX = Math.min(right, this.maxX + 1);
-    const loY = Math.max(0, this.minY - 1), hiY = Math.min(top, this.maxY + 1);
+    const loX = Math.max(left, this.minX - 1),
+      hiX = Math.min(right, this.maxX + 1);
+    const loY = Math.max(0, this.minY - 1),
+      hiY = Math.min(top, this.maxY + 1);
     let moving = false;
     for (let y = loY; y <= hiY; y++) {
       for (let x = loX; x <= hiX; x++) {
@@ -88,7 +95,7 @@ export class PuddleField {
         this.delta[a] = 0;
         this.water[a] = water;
         this.pixels[a] = Math.min(255, Math.round(water * 3000));
-        if (water > .001) {
+        if (water > 0.001) {
           this.minX = Math.min(this.minX, x);
           this.minY = Math.min(this.minY, y);
           this.maxX = Math.max(this.maxX, x);

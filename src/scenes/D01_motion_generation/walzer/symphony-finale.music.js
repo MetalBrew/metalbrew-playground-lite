@@ -1,7 +1,6 @@
-import { song, note, stack } from "walzerjs";
+import { song, note, stack } from 'walzerjs';
 
-const hall = (part, send) =>
-  part.room(send, 4.8).roomfade(2.65).roomlp(6900).roompredelay(.024);
+const hall = (part, send) => part.room(send, 4.8).roomfade(2.65).roomlp(6900).roompredelay(0.024);
 
 const trumpet = hall(
   note(`<
@@ -14,17 +13,17 @@ const trumpet = hall(
     [f#5@3 e5 d5@2 c#5@2]
     [d5@3 ~@5]
   >`)
-    .sound("gm_trumpet")
-    .gain(.39)
-    .velocity("<.73 .77 .87 .82 .89 .91 .98 1>")
-    .accent("1 .85 .91 .79 .96 .86 .88 .81")
-    .gate("<.91 .92 .89 .9 .94 .92 .96 .92>")
-    .attack(.016)
-    .release(.13)
-    .humanize(.035)
-    .nudge(.009)
-    .pan(.57),
-  .31
+    .sound('gm_trumpet')
+    .gain(0.39)
+    .velocity('<.73 .77 .87 .82 .89 .91 .98 1>')
+    .accent('1 .85 .91 .79 .96 .86 .88 .81')
+    .gate('<.91 .92 .89 .9 .94 .92 .96 .92>')
+    .attack(0.016)
+    .release(0.13)
+    .humanize(0.035)
+    .nudge(0.009)
+    .pan(0.57),
+  0.31,
 );
 
 const secondTrumpet = hall(
@@ -38,16 +37,16 @@ const secondTrumpet = hall(
     [d5@3 c#5 b4@2 a4@2]
     [a4@3 ~@5]
   >`)
-    .sound("gm_trumpet")
-    .gain(.205)
-    .velocity("<.6 .6 .76 .72 .82 .84 .93 .98>")
-    .gate(.89)
-    .attack(.021)
-    .release(.14)
-    .humanize(.044)
-    .nudge(.017)
-    .pan(.68),
-  .34
+    .sound('gm_trumpet')
+    .gain(0.205)
+    .velocity('<.6 .6 .76 .72 .82 .84 .93 .98>')
+    .gate(0.89)
+    .attack(0.021)
+    .release(0.14)
+    .humanize(0.044)
+    .nudge(0.017)
+    .pan(0.68),
+  0.34,
 );
 
 const answer = hall(
@@ -62,13 +61,13 @@ const answer = hall(
       [a3@2 d4@2 b3@2 a3@2]
       [f#3@3 ~@5]
     >`)
-      .sound("gm_cello")
-      .gain(.33)
-      .velocity("<.68 .79 .76 .83 .81 .88 .93 .97>")
-      .gate(.95)
-      .attack(.027)
-      .release(.17)
-      .pan(.61),
+      .sound('gm_cello')
+      .gain(0.33)
+      .velocity('<.68 .79 .76 .83 .81 .88 .93 .97>')
+      .gate(0.95)
+      .attack(0.027)
+      .release(0.17)
+      .pan(0.61),
     note(`<
       [~@4 f3@2 d3 c#3]
       [bb2@2 d3 e3 g3@2 f3 e3]
@@ -79,18 +78,18 @@ const answer = hall(
       [f#3@2 a3@2 g3@2 e3@2]
       [d3@3 ~@5]
     >`)
-      .sound("gm_clarinet")
-      .gain(.195)
-      .velocity("<.63 .74 .71 .77 .76 .82 .87 .92>")
-      .gate(.96)
-      .attack(.032)
-      .release(.15)
-      .pan(.43)
-      .nudge(.008)
+      .sound('gm_clarinet')
+      .gain(0.195)
+      .velocity('<.63 .74 .71 .77 .76 .82 .87 .92>')
+      .gate(0.96)
+      .attack(0.032)
+      .release(0.15)
+      .pan(0.43)
+      .nudge(0.008),
   )
-    .humanize(.04)
-    .nudge(.013),
-  .3
+    .humanize(0.04)
+    .nudge(0.013),
+  0.3,
 );
 
 const violins = hall(
@@ -104,17 +103,17 @@ const violins = hall(
     [f#5 [d5 a4] d5 f#5 [g5 e5] d5 c#5 e5]
     [[d5,f#5]@3 ~@5]
   >`)
-    .sound("gm_violin")
-    .gain(.235)
-    .velocity("<.61 .67 .78 .75 .8 .85 .94 1>")
-    .accent("1 .7 .86 .73 .94 .72 .85 .76")
-    .gate("<.54 .57 .53 .55 .63 .6 .68 .93>")
-    .attack(.009)
-    .release(.088)
-    .humanize(.075)
-    .nudge(.004)
-    .pan(.24),
-  .29
+    .sound('gm_violin')
+    .gain(0.235)
+    .velocity('<.61 .67 .78 .75 .8 .85 .94 1>')
+    .accent('1 .7 .86 .73 .94 .72 .85 .76')
+    .gate('<.54 .57 .53 .55 .63 .6 .68 .93>')
+    .attack(0.009)
+    .release(0.088)
+    .humanize(0.075)
+    .nudge(0.004)
+    .pan(0.24),
+  0.29,
 );
 
 const violas = hall(
@@ -128,17 +127,17 @@ const violas = hall(
     [[d4,f#4] [d4,f#4] [a3,d4] [d4,f#4] [b3,d4] [b3,d4] [a3,c#4] [a3,e4]]
     [[a3,d4,f#4]@3 ~@5]
   >`)
-    .sound("gm_string_ensemble_1")
-    .gain(.177)
-    .velocity("<.62 .66 .78 .73 .8 .84 .94 .98>")
-    .accent("1 .73 .85 .76 .96 .73 .88 .77")
-    .gate("<.57 .58 .61 .6 .66 .64 .72 .91>")
-    .attack(.014)
-    .release(.105)
-    .humanize(.06)
-    .nudge(.011)
-    .pan(.38),
-  .31
+    .sound('gm_string_ensemble_1')
+    .gain(0.177)
+    .velocity('<.62 .66 .78 .73 .8 .84 .94 .98>')
+    .accent('1 .73 .85 .76 .96 .73 .88 .77')
+    .gate('<.57 .58 .61 .6 .66 .64 .72 .91>')
+    .attack(0.014)
+    .release(0.105)
+    .humanize(0.06)
+    .nudge(0.011)
+    .pan(0.38),
+  0.31,
 );
 
 const lowStrings = hall(
@@ -152,17 +151,17 @@ const lowStrings = hall(
     [d2 a2 d3 a2 g2 d3 a2 a1]
     [[d2,a2]@3 ~@5]
   >`)
-    .sound("gm_cello")
-    .gain(.31)
-    .velocity("<.69 .73 .84 .8 .86 .89 .96 1>")
-    .accent("1 .78 .87 .76 .97 .79 .89 .82")
-    .gate("<.73 .72 .68 .7 .76 .74 .79 .94>")
-    .attack(.014)
-    .release(.12)
-    .humanize(.045)
-    .nudge(.006)
-    .pan(.71),
-  .25
+    .sound('gm_cello')
+    .gain(0.31)
+    .velocity('<.69 .73 .84 .8 .86 .89 .96 1>')
+    .accent('1 .78 .87 .76 .97 .79 .89 .82')
+    .gate('<.73 .72 .68 .7 .76 .74 .79 .94>')
+    .attack(0.014)
+    .release(0.12)
+    .humanize(0.045)
+    .nudge(0.006)
+    .pan(0.71),
+  0.25,
 );
 
 const foundation = hall(
@@ -176,17 +175,17 @@ const foundation = hall(
     [d2@4 g1@2 a1@2]
     [d2@3 ~@5]
   >`)
-    .sound("gm_acoustic_bass")
-    .gain(.34)
-    .velocity("<.69 .73 .86 .78 .87 .9 .97 1>")
-    .gate(.88)
-    .attack(.018)
-    .release(.16)
+    .sound('gm_acoustic_bass')
+    .gain(0.34)
+    .velocity('<.69 .73 .86 .78 .87 .9 .97 1>')
+    .gate(0.88)
+    .attack(0.018)
+    .release(0.16)
     .lpf(2100)
-    .humanize(.035)
-    .nudge(.003)
-    .pan(.5),
-  .19
+    .humanize(0.035)
+    .nudge(0.003)
+    .pan(0.5),
+  0.19,
 );
 
 const broadStrings = hall(
@@ -200,15 +199,15 @@ const broadStrings = hall(
     [[d3,a3,d4,f#4]@4 [g3,b3,d4]@2 [a3,c#4,e4]@2]
     [[d3,a3,d4,f#4]@3 ~@5]
   >`)
-    .sound("gm_string_ensemble_1")
-    .gain(.158)
-    .velocity("<.47 .54 .68 .64 .82 .85 .96 1>")
-    .gate(.96)
-    .attack(.065)
-    .release(.23)
-    .nudge(.014)
-    .pan(.56),
-  .39
+    .sound('gm_string_ensemble_1')
+    .gain(0.158)
+    .velocity('<.47 .54 .68 .64 .82 .85 .96 1>')
+    .gate(0.96)
+    .attack(0.065)
+    .release(0.23)
+    .nudge(0.014)
+    .pan(0.56),
+  0.39,
 );
 
 const highStrings = hall(
@@ -222,16 +221,16 @@ const highStrings = hall(
     [a5@3 g5 f#5@2 e5@2]
     [[d5,a5]@3 ~@5]
   >`)
-    .sound("gm_string_ensemble_1")
-    .gain(.179)
-    .velocity("<.5 .51 .66 .61 .78 .83 .94 .99>")
-    .gate(.94)
-    .attack(.043)
-    .release(.21)
-    .humanize(.035)
-    .nudge(.019)
-    .pan(.18),
-  .4
+    .sound('gm_string_ensemble_1')
+    .gain(0.179)
+    .velocity('<.5 .51 .66 .61 .78 .83 .94 .99>')
+    .gate(0.94)
+    .attack(0.043)
+    .release(0.21)
+    .humanize(0.035)
+    .nudge(0.019)
+    .pan(0.18),
+  0.4,
 );
 
 const woodwind = hall(
@@ -245,16 +244,16 @@ const woodwind = hall(
     [a5@3 g5 f#5@2 e5@2]
     [f#5@3 ~@5]
   >`)
-    .sound("gm_flute")
-    .gain(.143)
-    .velocity("<.5 .64 .5 .67 .73 .78 .86 .92>")
-    .gate(.91)
-    .attack(.023)
-    .release(.16)
-    .humanize(.04)
-    .nudge(.021)
-    .pan(.35),
-  .35
+    .sound('gm_flute')
+    .gain(0.143)
+    .velocity('<.5 .64 .5 .67 .73 .78 .86 .92>')
+    .gate(0.91)
+    .attack(0.023)
+    .release(0.16)
+    .humanize(0.04)
+    .nudge(0.021)
+    .pan(0.35),
+  0.35,
 );
 
 const timpani = hall(
@@ -269,13 +268,13 @@ const timpani = hall(
       [d2@3 ~ g1@2 a1@2]
       [d2@3 ~@5]
     >`)
-      .sound("timpani")
-      .gain(.49)
-      .velocity("<.68 .62 .91 .73 .89 .81 .98 1>")
-      .accent("1 .74 .74 .72 .89 .76 .81 .68")
-      .gate(.91)
-      .release(.28)
-      .humanize(.025),
+      .sound('timpani')
+      .gain(0.49)
+      .velocity('<.68 .62 .91 .73 .89 .81 .98 1>')
+      .accent('1 .74 .74 .72 .89 .76 .81 .68')
+      .gate(0.91)
+      .release(0.28)
+      .humanize(0.025),
     note(`<
       [~@8]
       [~@8]
@@ -286,14 +285,14 @@ const timpani = hall(
       [~@6 a1@2]
       [~@8]
     >`)
-      .sound("timpaniRoll")
-      .gain(.185)
-      .velocity("<.5 .5 .5 .65 .5 .75 .89 .5>")
-      .attack(.07)
-      .gate(.96)
-      .release(.09)
-  ).pan(.5),
-  .32
+      .sound('timpaniRoll')
+      .gain(0.185)
+      .velocity('<.5 .5 .5 .65 .5 .75 .89 .5>')
+      .attack(0.07)
+      .gate(0.96)
+      .release(0.09),
+  ).pan(0.5),
+  0.32,
 );
 
 const cymbals = hall(
@@ -308,12 +307,12 @@ const cymbals = hall(
       [~@5 c4@3]
       [~@8]
     >`)
-      .sound("cymbalSwell")
-      .gain(.155)
-      .velocity("<.45 .56 .5 .67 .5 .83 .94 .5>")
-      .gate(.97)
-      .release(.17)
-      .pan(.65),
+      .sound('cymbalSwell')
+      .gain(0.155)
+      .velocity('<.45 .56 .5 .67 .5 .83 .94 .5>')
+      .gate(0.97)
+      .release(0.17)
+      .pan(0.65),
     note(`<
       [~@8]
       [~@8]
@@ -324,18 +323,18 @@ const cymbals = hall(
       [c4@3 ~@5]
       [c4@2 ~@6]
     >`)
-      .sound("crash")
-      .gain(.135)
-      .velocity("<.5 .5 .65 .5 .71 .5 .88 1>")
-      .release(.38)
-      .pan(.44)
+      .sound('crash')
+      .gain(0.135)
+      .velocity('<.5 .5 .65 .5 .71 .5 .88 1>')
+      .release(0.38)
+      .pan(0.44),
   ),
-  .36
+  0.36,
 );
 
 export default song(
   {
-    title: "破晓之誓 · Finale in D",
+    title: '破晓之誓 · Finale in D',
     bpm: 120,
     bars: 8,
     seed: 718,
@@ -343,15 +342,15 @@ export default song(
     tail: 0,
     polyphony: 128,
     master: {
-      gain: .94,
+      gain: 0.94,
       ceiling: -1.2,
       compressor: {
         threshold: -15,
         ratio: 2.1,
-        attack: .025,
-        release: .19
-      }
-    }
+        attack: 0.025,
+        release: 0.19,
+      },
+    },
   },
   {
     trumpet,
@@ -365,6 +364,6 @@ export default song(
     highStrings,
     woodwind,
     timpani,
-    cymbals
-  }
+    cymbals,
+  },
 );

@@ -31,7 +31,9 @@ export function modelMenu(panel, choose) {
   list.translate = false;
   catalog.append(back, list);
   panel.append(overview, catalog);
-  let ids = [], active, resizing;
+  let ids = [],
+    active,
+    resizing;
   function focusOption(index) {
     const row = list.children[index];
     if (!row) return;
@@ -44,18 +46,20 @@ export function modelMenu(panel, choose) {
     }
   }
   function populate() {
-    list.replaceChildren(...ids.map(id => {
-      const row = button(id, null, () => {
-        switchView(false);
-        if (id !== active) choose(id);
-      });
-      row.setAttribute('role', 'option');
-      row.setAttribute('aria-selected', String(id === active));
-      row.tabIndex = -1;
-      row.replaceChildren(element('span', '', modelLabel(id)));
-      if (id === active) row.insertAdjacentHTML('beforeend', renderGlyph(Check, 16, { strokeWidth: 3.2 }));
-      return row;
-    }));
+    list.replaceChildren(
+      ...ids.map((id) => {
+        const row = button(id, null, () => {
+          switchView(false);
+          if (id !== active) choose(id);
+        });
+        row.setAttribute('role', 'option');
+        row.setAttribute('aria-selected', String(id === active));
+        row.tabIndex = -1;
+        row.replaceChildren(element('span', '', modelLabel(id)));
+        if (id === active) row.insertAdjacentHTML('beforeend', renderGlyph(Check, 16, { strokeWidth: 3.2 }));
+        return row;
+      }),
+    );
     focusOption(Math.max(0, ids.indexOf(active)));
   }
   function switchView(browse) {
@@ -66,20 +70,27 @@ export function modelMenu(panel, choose) {
     if (browse) populate();
     else current.focus({ preventScroll: true });
     if (!motion.reduced()) {
-      resizing = panel.animate([{ height: height + 'px' }, { height: panel.offsetHeight + 'px' }], motion.panel);
+      resizing = panel.animate(
+        [{ height: height + 'px' }, { height: panel.offsetHeight + 'px' }],
+        motion.panel,
+      );
     }
   }
-  panel.addEventListener('beforetoggle', event => {
+  panel.addEventListener('beforetoggle', (event) => {
     if (event.newState !== 'open') return;
     resizing?.cancel();
     catalog.inert = true;
     overview.inert = false;
   });
-  catalog.onkeydown = event => {
+  catalog.onkeydown = (event) => {
     if (event.isComposing) return;
     const i = Array.prototype.indexOf.call(list.children, event.target);
-    const index = { ArrowUp: i <= 0 ? ids.length - 1 : i - 1, ArrowDown: (i + 1) % ids.length,
-      Home: 0, End: ids.length - 1 }[event.key];
+    const index = {
+      ArrowUp: i <= 0 ? ids.length - 1 : i - 1,
+      ArrowDown: (i + 1) % ids.length,
+      Home: 0,
+      End: ids.length - 1,
+    }[event.key];
     const close = ['Escape', 'ArrowLeft'].includes(event.key);
     if (!close && index == null) return;
     event.preventDefault();
@@ -87,14 +98,18 @@ export function modelMenu(panel, choose) {
     if (close) switchView(false);
     else focusOption(index);
   };
-  return { overview, current, update(models, id) {
-    ids = models;
-    active = id;
-    label.textContent = modelLabel(id) || msg.api.select;
-    current.disabled = !ids.length;
-    if (!catalog.inert && panel.matches(':popover-open')) {
-      if (ids.length) populate();
-      else switchView(false);
-    }
-  } };
+  return {
+    overview,
+    current,
+    update(models, id) {
+      ids = models;
+      active = id;
+      label.textContent = modelLabel(id) || msg.api.select;
+      current.disabled = !ids.length;
+      if (!catalog.inert && panel.matches(':popover-open')) {
+        if (ids.length) populate();
+        else switchView(false);
+      }
+    },
+  };
 }

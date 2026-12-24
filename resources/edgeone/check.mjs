@@ -7,7 +7,8 @@ const dist = join(root, 'dist');
 const files = readdirSync(dist, { recursive: true }).filter((name) => statSync(join(dist, name)).isFile());
 const oversized = files.filter((name) => statSync(join(dist, name)).size > 25 * 1024 * 1024);
 if (oversized.length) throw new Error(`超出 Makers 单文件 25 MiB 限制：${oversized.join(', ')}`);
-for (const name of ['index.html', 'xr.html', 'phone/index.html', 'xr/metalbrew-xr.apk']) readFileSync(join(dist, name));
+for (const name of ['index.html', 'xr.html', 'phone/index.html', 'xr/metalbrew-xr.apk'])
+  readFileSync(join(dist, name));
 const publicAssets = join(root, 'public', 'assets');
 for (const name of readdirSync(publicAssets, { recursive: true })) {
   const source = join(publicAssets, name);
@@ -19,12 +20,14 @@ for (const name of readdirSync(publicAssets, { recursive: true })) {
 for (const name of files.filter((name) => name.endsWith('.css'))) {
   const css = readFileSync(join(dist, name), 'utf8');
   for (const [, selector, declarations] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (/(?:^|;)\s*-webkit-backdrop-filter\s*:/.test(declarations) && !/(?:^|;)\s*backdrop-filter\s*:/.test(declarations)) {
+    if (
+      /(?:^|;)\s*-webkit-backdrop-filter\s*:/.test(declarations) &&
+      !/(?:^|;)\s*backdrop-filter\s*:/.test(declarations)
+    ) {
       throw new Error(`毛玻璃标准属性在构建中丢失：${name} ${selector}`);
     }
   }
 }
-// Production glob expansion must include the allowlisted guides under .agents.
 const guides = new Set(['workshop', 'scene-home', 'workspace-runtime-plan', 'new-scene', 'shared-resources']);
 for (const name of files) {
   if (!name.endsWith('.js') || !guides.size) continue;
@@ -37,4 +40,6 @@ const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'))).packages[
 for (const group of ['dependencies', 'devDependencies']) {
   if (JSON.stringify(pkg[group]) !== JSON.stringify(lock[group])) throw new Error(`${group} 与锁文件不一致`);
 }
-console.log(`Makers 构建检查完成：${files.length} 个文件，最大 ${Math.max(...files.map((name) => statSync(join(dist, name)).size))} 字节`);
+console.log(
+  `Makers 构建检查完成：${files.length} 个文件，最大 ${Math.max(...files.map((name) => statSync(join(dist, name)).size))} 字节`,
+);

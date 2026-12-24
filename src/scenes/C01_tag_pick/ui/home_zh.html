@@ -1,12 +1,10 @@
 <h1>把圆柱放上杯垫</h1>
 
-<p>欢迎进入<strong>自动化例程</strong>。这一次，把相机定位、末端移动和夹爪开合连起来，让机器人自己找到圆柱，拿起来，稳稳放到杯垫上。</p>
-
-<p>先在 SIM 里确认两个标签都朝上，手臂没有挡住画面。打开 Notebook，运行到输出 <code>pick</code> 和 <code>place</code> 的那一格，先看看机器人打算在哪儿抓、在哪儿放。</p>
+<p>在 SIM 里把圆柱和杯垫的标签都朝上，打开 Notebook，点<strong>运行全部</strong>。机器人拍一张照片，同时定位两个标签，接着抓起圆柱、放下并退开。</p>
 
 <a class="guide-card" href="#file/notebook.ipynb">
   <i data-icon="Notebook"></i>
-  <span><strong>打开 Notebook</strong><small>让机器人回到起点，拍照并计算抓放位置</small></span>
+  <span><strong>打开 Notebook</strong><small>一次定位，连续抓放</small></span>
   <i data-icon="Right"></i>
 </a>
 
@@ -21,7 +19,7 @@
 
 <h2><i data-icon="Robot"></i>跟着夹爪走一遍</h2>
 
-<p>运行最后一格。夹爪从抓取点上方 <strong>5.5 厘米</strong>处下降，夹紧后先抬起，再平移到杯垫上方。<code>robot.motion()</code> 把这些动作连在一起，搬运途中夹爪会保持闭合。</p>
+<p><code>arm.pick_place(pick, place)</code> 让夹爪下降、夹紧，抬到比两个目标中较高的一处高 <strong>5.5 厘米</strong>的位置，再平移、放下。结果中的 <code>error_m</code> 是松开时夹爪的位置误差，不是圆柱的落点误差。</p>
 
 <aside class="guide-note">
   <i data-icon="Tips"></i>
@@ -33,7 +31,7 @@
 <nav class="guide-stack" data-interactive>
   <a class="guide-card" href="#chat">
     <i data-icon="Camera"></i>
-    <span>在仿真里完成一次抓放，保存定位、夹起和松开三个时刻的画面，核对圆柱是否放稳。</span>
+    <span>在 SIM 中运行当前 Notebook，把圆柱放到杯垫上，报告夹持宽度和放置误差。</span>
     <i data-icon="Right"></i>
   </a>
   <a class="guide-card" href="#chat">

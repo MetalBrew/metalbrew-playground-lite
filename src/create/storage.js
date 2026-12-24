@@ -7,8 +7,9 @@ export const directories = new Map();
 export const directory = () => directories.get(activeId);
 export function chooseChat(id, scene) {
   if (!conversations.has(id)) conversations.set(id, []);
-  const first = conversations.get(id)[0];
-  const folder = first ? first.directory ?? directories.get(id) ?? scene : scene;
+  const chat = conversations.get(id);
+  const folder =
+    chat.binding?.project ?? chat[0]?.directory ?? (chat.length ? directories.get(id) : null) ?? scene;
   if (folder) directories.set(id, folder);
   activeId = id;
 }
@@ -27,7 +28,7 @@ export function resetChat(id) {
 
 export const ruaId = (name, backend = 'sim') => 'rua:' + backend + ':' + name;
 
-const makeTeam = backend => createTeam(id => !!conversations.get(ruaId(id, backend))?.task);
+const makeTeam = (backend) => createTeam((id) => !!conversations.get(ruaId(id, backend))?.task);
 export const teams = { sim: makeTeam('sim'), real: makeTeam('real') };
 function syncTeam() {
   const members = { sim: [], real: [] };
@@ -36,6 +37,8 @@ function syncTeam() {
   }
   for (const backend in teams) teams[backend].sync(members[backend]);
 }
+
+const realChats = new WeakMap();
 
 export function syncRua(project, roster) {
   const targets = new Map();
@@ -48,15 +51,24 @@ export function syncRua(project, roster) {
     const robot = targets.get(id);
     if (!robot || target.project !== project || target.identity !== robot.identity) {
       chat.task?.stop();
+      if (target.backend === 'real' && robot?.identity === target.identity) {
+        target.project = project;
+        directories.set(id, project);
+        continue;
+      }
+      if (target.connection) realChats.set(target.connection, chat);
       conversations.delete(id);
       directories.delete(id);
     }
   }
-  for (const [id, { id: name, identity, color, backend }] of targets) {
+  for (const [id, { id: name, identity, color, backend, connection }] of targets) {
     if (!conversations.has(id)) {
-      const binding = { project, backend, id: name, identity, color };
-      conversations.set(id, Object.assign([], { binding }));
+      const chat = realChats.get(connection) ?? [];
+      chat.binding ??= { backend, id: name, identity, connection };
+      Object.assign(chat.binding, { project, color });
+      conversations.set(id, chat);
       directories.set(id, project);
+      realChats.delete(connection);
     } else conversations.get(id).binding.color = color;
   }
   syncTeam();

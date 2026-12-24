@@ -13,7 +13,7 @@ for (const name of ['pyodide.mjs', 'pyodide.asm.mjs', 'pyodide.asm.wasm', 'pytho
 }
 const lock = JSON.parse(readFileSync(new URL('pyodide-lock.json', source)));
 const { packages } = lock;
-const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const local = new Map();
 for (const [name, { url, package: npmPackage, ...item }] of Object.entries(notebookPackages)) {
   if (npmPackage) {
@@ -34,16 +34,20 @@ function include(name) {
   item.depends.forEach(include);
 }
 ['numpy', 'scipy', 'matplotlib', 'pillow', 'opencv-python', 'pyodide-kernel', 'ipywidgets'].forEach(include);
-await Promise.all([...required.values()].map(async ({ name, file_name, sha256 }) => {
-  const wheel = new URL(file_name, target);
-  if (existsSync(wheel) && digest(readFileSync(wheel)) === sha256) return;
-  let bytes = local.get(name);
-  if (!bytes) {
-    const response = await fetch(notebookPackages[name]?.url || `https://cdn.jsdelivr.net/pyodide/v${version}/full/${file_name}`);
-    if (!response.ok) throw new Error(`${name} download: ${response.status}`);
-    bytes = Buffer.from(await response.arrayBuffer());
-    if (digest(bytes) !== sha256) throw new Error(`${name} checksum mismatch`);
-  }
-  writeFileSync(wheel, bytes);
-}));
+await Promise.all(
+  [...required.values()].map(async ({ name, file_name, sha256 }) => {
+    const wheel = new URL(file_name, target);
+    if (existsSync(wheel) && digest(readFileSync(wheel)) === sha256) return;
+    let bytes = local.get(name);
+    if (!bytes) {
+      const response = await fetch(
+        notebookPackages[name]?.url || `https://cdn.jsdelivr.net/pyodide/v${version}/full/${file_name}`,
+      );
+      if (!response.ok) throw new Error(`${name} download: ${response.status}`);
+      bytes = Buffer.from(await response.arrayBuffer());
+      if (digest(bytes) !== sha256) throw new Error(`${name} checksum mismatch`);
+    }
+    writeFileSync(wheel, bytes);
+  }),
+);
 console.log(`Python runtime ready: ${fileURLToPath(target)}`);

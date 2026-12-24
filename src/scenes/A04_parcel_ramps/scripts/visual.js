@@ -1,7 +1,8 @@
 export function initialize(scene) {
   const parcels = [];
   scene.traverse((object) => {
-    if (object.userData.name?.startsWith('objects/parcel_') || /^skin_\d+$/.test(object.name)) parcels.push(object);
+    if (object.userData.name?.startsWith('objects/parcel_') || /^skin_\d+$/.test(object.name))
+      parcels.push(object);
   });
   return ({ status }) => {
     if (!status?.parkedParcels) return;

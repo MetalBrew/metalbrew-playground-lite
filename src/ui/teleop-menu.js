@@ -60,7 +60,10 @@ export function mountTeleopMenu(menu, trigger, { ui, start }, onActive) {
     if (motion.reduced()) return;
     const after = menu.offsetHeight;
     if (after !== height) resize = menu.animate({ height: [height + 'px', after + 'px'] }, motion.panel);
-    next.animate({ opacity: [0, 1], translate: [next === choices ? '-14px 0' : '14px 0', '0 0'] }, motion.panel);
+    next.animate(
+      { opacity: [0, 1], translate: [next === choices ? '-14px 0' : '14px 0', '0 0'] },
+      motion.panel,
+    );
     label.animate({ opacity: [0, 1], translate: ['0 4px', '0 0'] }, motion.loadingExit);
   }
   back.onclick = () => {
@@ -68,7 +71,7 @@ export function mountTeleopMenu(menu, trigger, { ui, start }, onActive) {
     showPage(choices, reset);
     grid.querySelector(`[data-method="${key}"]`).focus({ preventScroll: true });
   };
-  menu.addEventListener('beforetoggle', event => {
+  menu.addEventListener('beforetoggle', (event) => {
     if (event.newState === 'closed') stopSetup();
     else {
       resize?.cancel();
@@ -102,7 +105,7 @@ export function mountTeleopMenu(menu, trigger, { ui, start }, onActive) {
     });
     back.focus({ preventScroll: true });
   }
-  trigger.onclick = event => {
+  trigger.onclick = (event) => {
     if (!active) return;
     event.preventDefault();
     open();
@@ -119,9 +122,14 @@ export function mountTeleopMenu(menu, trigger, { ui, start }, onActive) {
   grid.append(demo);
   menu.append(title, choices, setup);
   return {
-    menu, open,
-    close() { if (menu.matches(':popover-open')) menu.hidePopover(); },
-    get active() { return active; },
+    menu,
+    open,
+    close() {
+      if (menu.matches(':popover-open')) menu.hidePopover();
+    },
+    get active() {
+      return active;
+    },
     mark(method) {
       active = method;
       trigger.setAttribute('aria-haspopup', active ? 'false' : 'dialog');

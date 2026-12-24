@@ -3,14 +3,14 @@ import { PuddleField } from './puddle.js';
 import { FreeSurface, radiusAt, sectionVolume } from './surface.js';
 
 const gravity = new Vector3(0, 0, -9.81);
-const interval = .008;
+const interval = 0.008;
 export const splashCapacity = 320;
 export const splashStride = 7;
 const cubicMetersPerMl = 1e-6;
 const room = 22;
 const inlet = 18;
 export const boilingTemperature = 100;
-const jetLifetime = .36;
+const jetLifetime = 0.36;
 const jetSamples = Math.ceil(jetLifetime / interval) + 2;
 const emptyFlow = new Float32Array(0);
 
@@ -18,29 +18,45 @@ class BodyFrame {
   position = new Vector3();
   rotation = new Quaternion();
   inverse = new Quaternion();
-  constructor(body) { this.body = body; }
+  constructor(body) {
+    this.body = body;
+  }
   read({ xpos, xquat }) {
     const i = this.body * 4;
     this.position.fromArray(xpos, this.body * 3);
     this.rotation.set(xquat[i + 1], xquat[i + 2], xquat[i + 3], xquat[i]);
     this.inverse.copy(this.rotation).conjugate();
   }
-  local(point, target) { return target.copy(point).sub(this.position).applyQuaternion(this.inverse); }
-  world(point, target) { return target.copy(point).applyQuaternion(this.rotation).add(this.position); }
+  local(point, target) {
+    return target.copy(point).sub(this.position).applyQuaternion(this.inverse);
+  }
+  world(point, target) {
+    return target.copy(point).applyQuaternion(this.rotation).add(this.position);
+  }
 }
 
-function outletSpeed(openness) { return .38 + .75 * openness; }
-function streamRadius(flow, speed) { return Math.sqrt(flow * cubicMetersPerMl / (Math.PI * speed)); }
+function outletSpeed(openness) {
+  return 0.38 + 0.75 * openness;
+}
+function streamRadius(flow, speed) {
+  return Math.sqrt((flow * cubicMetersPerMl) / (Math.PI * speed));
+}
 
 export class Liquid {
   constructor(config, sharedSpills) {
     this.config = config;
     this.maxFlow = config.maxFlow ?? 125;
     this.packetMl = config.packetMl ?? 1;
-    this.frames = Object.fromEntries(Object.entries(config.bodies).map(([name, id]) => [name, new BodyFrame(id)]));
+    this.frames = Object.fromEntries(
+      Object.entries(config.bodies).map(([name, id]) => [name, new BodyFrame(id)]),
+    );
     this.bodyFrames = Object.values(this.frames);
     this.packets = Array.from({ length: splashCapacity }, () => ({
-      p: new Vector3(), v: new Vector3(), volume: 0, age: 0, guided: false,
+      p: new Vector3(),
+      v: new Vector3(),
+      volume: 0,
+      age: 0,
+      guided: false,
     }));
     this.waterProfile = config.flask.profile;
     this.scale = config.flask.capacity / sectionVolume(this.waterProfile, config.flask.mouth);
@@ -58,7 +74,9 @@ export class Liquid {
     this.end = new Vector3();
     this.ownsSpillFields = !sharedSpills;
     this.puddle = sharedSpills?.puddle ?? new PuddleField(config.desk);
-    this.surfaces = sharedSpills?.surfaces ?? (config.surfaces ?? []).map((surface) => ({ ...surface, puddle: new PuddleField(surface) }));
+    this.surfaces =
+      sharedSpills?.surfaces ??
+      (config.surfaces ?? []).map((surface) => ({ ...surface, puddle: new PuddleField(surface) }));
     this.freeSurface = config.freeSurface ? new FreeSurface(this.waterProfile, this.scale) : null;
     this.reset();
   }
@@ -110,18 +128,21 @@ export class Liquid {
   level() {
     const volume = this.stored;
     if (volume === this.lastVolume) return this.lastLevel;
-    let lower = this.waterProfile[0][1], upper = this.config.flask.mouth;
+    let lower = this.waterProfile[0][1],
+      upper = this.config.flask.mouth;
     for (let i = 0; i < 12; i++) {
-      const middle = (lower + upper) * .5;
+      const middle = (lower + upper) * 0.5;
       if (sectionVolume(this.waterProfile, middle) * this.scale > volume) upper = middle;
       else lower = middle;
     }
     this.lastVolume = volume;
-    this.lastLevel = (lower + upper) * .5;
+    this.lastLevel = (lower + upper) * 0.5;
     return this.lastLevel;
   }
 
-  radius(z) { return radiusAt(this.waterProfile, z); }
+  radius(z) {
+    return radiusAt(this.waterProfile, z);
+  }
 
   addPacket(position, velocity, volume = this.packetMl, flow = 0) {
     for (let i = 0; i < splashCapacity; i++) {
@@ -145,7 +166,7 @@ export class Liquid {
 
   emit(openness, limit) {
     const { nozzle } = this.frames;
-    this.a.set(0, 0, this.config.outlet - .0015);
+    this.a.set(0, 0, this.config.outlet - 0.0015);
     nozzle.world(this.a, this.outlet);
     const flow = this.maxFlow * openness;
     const speed = outletSpeed(openness);
@@ -154,9 +175,9 @@ export class Liquid {
       const amount = Math.min(this.packetMl, limit - this.emitted);
       if (this.emission < amount - 1e-8) break;
       const angle = this.sequence++ * 2.399963;
-      this.a.set(.0003 * Math.cos(angle), .0003 * Math.sin(angle), this.config.outlet - .0015);
+      this.a.set(0.0003 * Math.cos(angle), 0.0003 * Math.sin(angle), this.config.outlet - 0.0015);
       nozzle.world(this.a, this.start);
-      this.end.set(.010 * Math.cos(angle), .010 * Math.sin(angle), -speed).applyQuaternion(nozzle.rotation);
+      this.end.set(0.01 * Math.cos(angle), 0.01 * Math.sin(angle), -speed).applyQuaternion(nozzle.rotation);
       if (!this.addPacket(this.start, this.end, amount, flow)) break;
       this.emission = Math.max(0, this.emission - amount);
       this.emitted += amount;
@@ -186,17 +207,20 @@ export class Liquid {
       const y = a.y + t * (b.y - a.y);
       packet.guided = x * x + y * y < profile.at(-1)[0] ** 2;
     }
-    if (b.z < 0 || b.z > top + .002) packet.guided = false;
+    if (b.z < 0 || b.z > top + 0.002) packet.guided = false;
     if (!packet.guided) {
       if (b.z > 0 && b.z < top) {
         const r = Math.hypot(b.x, b.y);
         const wall = radiusAt(profile, b.z);
-        if (Math.hypot(a.x, a.y) >= radiusAt(profile, a.z) && r < wall && r > .0001) {
-          this.c.set(b.x / r, b.y / r, -.5).normalize().applyQuaternion(funnel.rotation);
+        if (Math.hypot(a.x, a.y) >= radiusAt(profile, a.z) && r < wall && r > 0.0001) {
+          this.c
+            .set(b.x / r, b.y / r, -0.5)
+            .normalize()
+            .applyQuaternion(funnel.rotation);
           const inward = packet.v.dot(this.c);
           if (inward < 0) packet.v.addScaledVector(this.c, -1.2 * inward);
-          b.x *= (wall + .002) / r;
-          b.y *= (wall + .002) / r;
+          b.x *= (wall + 0.002) / r;
+          b.y *= (wall + 0.002) / r;
           funnel.world(b, packet.p);
           this.breakJet(packet);
         }
@@ -204,12 +228,15 @@ export class Liquid {
       return;
     }
     const r = Math.hypot(b.x, b.y);
-    const wall = radiusAt(profile, b.z) - .0006;
+    const wall = radiusAt(profile, b.z) - 0.0006;
     if (r <= wall) return;
     const slope = b.z > profile[1][1] ? (profile[2][0] - profile[1][0]) / (profile[2][1] - profile[1][1]) : 0;
-    this.c.set(b.x / r, b.y / r, -slope).normalize().applyQuaternion(funnel.rotation);
+    this.c
+      .set(b.x / r, b.y / r, -slope)
+      .normalize()
+      .applyQuaternion(funnel.rotation);
     const normalSpeed = packet.v.dot(this.c);
-    if (normalSpeed > 0) packet.v.addScaledVector(this.c, -normalSpeed).multiplyScalar(.87);
+    if (normalSpeed > 0) packet.v.addScaledVector(this.c, -normalSpeed).multiplyScalar(0.87);
     b.x *= wall / r;
     b.y *= wall / r;
     funnel.world(b, packet.p);
@@ -221,7 +248,7 @@ export class Liquid {
     const { mouth, radius } = this.config.flask;
     const a = flask.local(this.old, this.a);
     const b = flask.local(packet.p, this.b);
-    if (this.freeSurface && !sealed && (packet.inside || a.z >= mouth && b.z < mouth)) {
+    if (this.freeSurface && !sealed && (packet.inside || (a.z >= mouth && b.z < mouth))) {
       if (!packet.inside) {
         const t = (a.z - mouth) / (a.z - b.z);
         packet.inside = Math.hypot(a.x + t * (b.x - a.x), a.y + t * (b.y - a.y)) < radius;
@@ -258,10 +285,10 @@ export class Liquid {
           this.c.set(b.x / r, b.y / r, 0).applyQuaternion(flask.rotation);
           const speed = packet.v.dot(this.c);
           if (speed > 0) packet.v.addScaledVector(this.c, -1.2 * speed);
-          b.x *= (wall - .0003) / r;
-          b.y *= (wall - .0003) / r;
+          b.x *= (wall - 0.0003) / r;
+          b.y *= (wall - 0.0003) / r;
         }
-        b.z = Math.max(base + .0003, b.z);
+        b.z = Math.max(base + 0.0003, b.z);
         flask.world(b, packet.p);
         return false;
       }
@@ -289,11 +316,11 @@ export class Liquid {
 
   splashFromRim(packet, x, y) {
     const { flask } = this.frames;
-    const angle = Math.hypot(x, y) > .004 ? Math.atan2(y, x) : this.sequence++ * 2.399963;
-    const rim = this.config.shell.at(-1)[0] + .003;
-    this.a.set(rim * Math.cos(angle), rim * Math.sin(angle), this.config.flask.mouth - .001);
+    const angle = Math.hypot(x, y) > 0.004 ? Math.atan2(y, x) : this.sequence++ * 2.399963;
+    const rim = this.config.shell.at(-1)[0] + 0.003;
+    this.a.set(rim * Math.cos(angle), rim * Math.sin(angle), this.config.flask.mouth - 0.001);
     flask.world(this.a, packet.p);
-    packet.v.set(.22 * Math.cos(angle), .22 * Math.sin(angle), .06).applyQuaternion(flask.rotation);
+    packet.v.set(0.22 * Math.cos(angle), 0.22 * Math.sin(angle), 0.06).applyQuaternion(flask.rotation);
     packet.guided = false;
   }
 
@@ -303,17 +330,18 @@ export class Liquid {
     const hit = flask.local(packet.p, this.a);
     if (hit.z > shell.at(-1)[1] || hit.z < shell[0][1]) return;
     const r = Math.hypot(hit.x, hit.y);
-    const radius = radiusAt(shell, hit.z) + .001;
+    const radius = radiusAt(shell, hit.z) + 0.001;
     if (r >= radius) return;
     const before = flask.local(this.old, this.b);
     const beforeRadius = Math.hypot(before.x, before.y);
-    if (before.z <= shell.at(-1)[1] && beforeRadius < radiusAt(shell, before.z) - .005) return;
-    const angle = Math.atan2(r > .0001 ? hit.y : before.y, r > .0001 ? hit.x : before.x);
-    const dx = Math.cos(angle), dy = Math.sin(angle);
-    const slope = (radiusAt(shell, hit.z + .001) - radiusAt(shell, hit.z - .001)) / .002;
+    if (before.z <= shell.at(-1)[1] && beforeRadius < radiusAt(shell, before.z) - 0.005) return;
+    const angle = Math.atan2(r > 0.0001 ? hit.y : before.y, r > 0.0001 ? hit.x : before.x);
+    const dx = Math.cos(angle),
+      dy = Math.sin(angle);
+    const slope = (radiusAt(shell, hit.z + 0.001) - radiusAt(shell, hit.z - 0.001)) / 0.002;
     this.c.set(dx, dy, -slope).normalize().applyQuaternion(flask.rotation);
     const inward = packet.v.dot(this.c);
-    if (inward < 0) packet.v.addScaledVector(this.c, -1.12 * inward).multiplyScalar(.78);
+    if (inward < 0) packet.v.addScaledVector(this.c, -1.12 * inward).multiplyScalar(0.78);
     hit.x = radius * dx;
     hit.y = radius * dy;
     flask.world(hit, packet.p);
@@ -345,7 +373,8 @@ export class Liquid {
         for (const top of this.surfaces) {
           if (this.old.z < top.z || z > top.z || top.z < surface) continue;
           const t = (this.old.z - top.z) / (this.old.z - z);
-          const ix = this.old.x + (x - this.old.x) * t, iy = this.old.y + (y - this.old.y) * t;
+          const ix = this.old.x + (x - this.old.x) * t,
+            iy = this.old.y + (y - this.old.y) * t;
           if (ix >= top.x[0] && ix <= top.x[1] && iy >= top.y[0] && iy <= top.y[1]) surface = top.z;
         }
         if (z <= surface) {
@@ -356,7 +385,10 @@ export class Liquid {
           done = true;
         }
       }
-      if (done || packet.age > 4) { packet.volume = 0; this.live--; }
+      if (done || packet.age > 4) {
+        packet.volume = 0;
+        this.live--;
+      }
     }
   }
 
@@ -365,21 +397,23 @@ export class Liquid {
     const { flask } = this.frames;
     const { mouth, radius, base } = this.config.flask;
     this.axis.set(0, 0, 1).applyQuaternion(flask.rotation);
-    if (!this.freeSurface && this.axis.z >= .98) return;
+    if (!this.freeSurface && this.axis.z >= 0.98) return;
     if (this.freeSurface) this.a.copy(this.freeSurface.up).negate();
     else this.a.set(0, 0, -1).applyQuaternion(flask.inverse);
     const horizontal = Math.hypot(this.a.x, this.a.y);
-    const lip = Math.max(base, mouth - radius * horizontal / Math.max(.02, this.axis.z));
+    const lip = Math.max(base, mouth - (radius * horizontal) / Math.max(0.02, this.axis.z));
     const retained = this.freeSurface
       ? this.freeSurface.volume(this.freeSurface.rim())
       : sectionVolume(this.waterProfile, lip) * this.scale;
     const excess = this.stored - retained;
-    if (excess <= .1) return;
+    if (excess <= 0.1) return;
     const amount = Math.min(excess, 170 * interval);
-    if (horizontal < 1e-6) this.a.set(radius, 0, mouth - .002);
-    else this.a.set(this.a.x * radius / horizontal, this.a.y * radius / horizontal, mouth - .002);
+    if (horizontal < 1e-6) this.a.set(radius, 0, mouth - 0.002);
+    else this.a.set((this.a.x * radius) / horizontal, (this.a.y * radius) / horizontal, mouth - 0.002);
     flask.world(this.a, this.start);
-    this.end.set(.12 * this.a.x / radius, .12 * this.a.y / radius, .03).applyQuaternion(flask.rotation);
+    this.end
+      .set((0.12 * this.a.x) / radius, (0.12 * this.a.y) / radius, 0.03)
+      .applyQuaternion(flask.rotation);
     if (this.addPacket(this.start, this.end, amount)) this.stored -= amount;
   }
 
@@ -397,18 +431,23 @@ export class Liquid {
     if (!sealed) {
       const [tip, top] = this.config.heater;
       for (let i = 0; i < 8; i++) {
-        this.a.set(0, 0, tip + (top - tip) * (i + .5) / 8);
+        this.a.set(0, 0, tip + ((top - tip) * (i + 0.5)) / 8);
         heater.world(this.a, this.start);
         flask.local(this.start, this.b);
-        if (this.b.z > base && this.b.z < surface && Math.hypot(this.b.x, this.b.y) < radiusAt(this.waterProfile, this.b.z)) this.wet += .125;
+        if (
+          this.b.z > base &&
+          this.b.z < surface &&
+          Math.hypot(this.b.x, this.b.y) < radiusAt(this.waterProfile, this.b.z)
+        )
+          this.wet += 0.125;
       }
     }
     const watts = (power ? 800 * 24 * this.wet : 0) - (this.temperature - room) * 2.5;
-    this.temperature += watts * interval / (4.184 * Math.max(10, this.stored));
-    this.boiling = this.temperature >= boilingTemperature - .05;
+    this.temperature += (watts * interval) / (4.184 * Math.max(10, this.stored));
+    this.boiling = this.temperature >= boilingTemperature - 0.05;
     if (this.temperature > boilingTemperature) {
       this.temperature = boilingTemperature;
-      this.stored = Math.max(0, this.stored - watts * interval / 2257);
+      this.stored = Math.max(0, this.stored - (watts * interval) / 2257);
     }
   }
 
@@ -446,8 +485,10 @@ export class Liquid {
 
   flowSnapshot() {
     if (!this.live && !this.openness) return { jet: emptyFlow, packets: emptyFlow };
-    let count = 0, jetCount = 0, firstJet = this.jetIndex + 1;
-    if (this.openness > .035) {
+    let count = 0,
+      jetCount = 0,
+      firstJet = this.jetIndex + 1;
+    if (this.openness > 0.035) {
       this.outlet.toArray(this.jetOutput, 0);
       this.jetOutput[3] = streamRadius(this.maxFlow * this.openness, outletSpeed(this.openness));
       jetCount = 4;
@@ -458,17 +499,21 @@ export class Liquid {
       const x = this.jetOutput[jetCount - 4] - packet.p.x;
       const y = this.jetOutput[jetCount - 3] - packet.p.y;
       const z = this.jetOutput[jetCount - 2] - packet.p.z;
-      if (jetCount && x*x + y*y + z*z > .115**2) break;
-      if (jetCount && x*x + y*y + z*z < 1e-7) continue;
-      const speed = Math.max(.4, packet.v.length());
+      if (jetCount && x * x + y * y + z * z > 0.115 ** 2) break;
+      if (jetCount && x * x + y * y + z * z < 1e-7) continue;
+      const speed = Math.max(0.4, packet.v.length());
       packet.p.toArray(this.jetOutput, jetCount);
       this.jetOutput[jetCount + 3] = streamRadius(packet.flow, speed);
       jetCount += 4;
       firstJet = id;
     }
-    if (jetCount >= 8 && jetCount < this.jetOutput.length &&
-        this.impactIndex === firstJet - 1 && this.time - this.impactTime < .035 &&
-        this.jetImpact.distanceToSquared(this.a.fromArray(this.jetOutput, jetCount - 4)) < .036**2) {
+    if (
+      jetCount >= 8 &&
+      jetCount < this.jetOutput.length &&
+      this.impactIndex === firstJet - 1 &&
+      this.time - this.impactTime < 0.035 &&
+      this.jetImpact.distanceToSquared(this.a.fromArray(this.jetOutput, jetCount - 4)) < 0.036 ** 2
+    ) {
       this.jetImpact.toArray(this.jetOutput, jetCount);
       this.jetOutput[jetCount + 3] = this.jetOutput[jetCount - 1];
       jetCount += 4;

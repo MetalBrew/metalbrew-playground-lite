@@ -4,8 +4,8 @@ import { cupLimit, drinks } from './drinks.js';
 
 const activeStages = new Set(['heating', 'extracting', 'diluting']);
 const brewRate = 40;
-const dose = .25;
-const settlingTime = .24;
+const dose = 0.25;
+const settlingTime = 0.24;
 
 class CoffeeMachine {
   constructor({ data, meta, model }) {
@@ -17,18 +17,21 @@ class CoffeeMachine {
     this.capacity = Math.floor(sectionVolume(cup.profile, cup.mouth) * 1e6);
     this.cups = [];
     cups.forEach(({ body, dof, base }) => {
-      const liquid = new Liquid({
-        bodies: { nozzle, flask: body },
-        flask: { ...cup, capacity: this.capacity },
-        shell: cup.shell,
-        outlet: 0,
-        desk,
-        floor: 0,
-        surfaces: [drip, serve],
-        freeSurface: true,
-        maxFlow: brewRate,
-        packetMl: dose,
-      }, this.cups[0]?.liquid);
+      const liquid = new Liquid(
+        {
+          bodies: { nozzle, flask: body },
+          flask: { ...cup, capacity: this.capacity },
+          shell: cup.shell,
+          outlet: 0,
+          desk,
+          floor: 0,
+          surfaces: [drip, serve],
+          freeSurface: true,
+          maxFlow: brewRate,
+          packetMl: dose,
+        },
+        this.cups[0]?.liquid,
+      );
       liquid.setVessel(body, dof);
       this.cups.push({ body, dof, base, liquid });
     });
@@ -57,10 +60,12 @@ class CoffeeMachine {
     const { qvel, xpos, xquat } = this.data;
     const q = cup.body * 4;
     const d = cup.dof;
-    return Math.abs(xpos[cup.body * 3 + 2] - height) < .009 &&
-      1 - 2 * (xquat[q + 1] ** 2 + xquat[q + 2] ** 2) > .973 &&
-      Math.hypot(qvel[d], qvel[d + 1], qvel[d + 2]) < .10 &&
-      Math.hypot(qvel[d + 3], qvel[d + 4], qvel[d + 5]) < .9;
+    return (
+      Math.abs(xpos[cup.body * 3 + 2] - height) < 0.009 &&
+      1 - 2 * (xquat[q + 1] ** 2 + xquat[q + 2] ** 2) > 0.973 &&
+      Math.hypot(qvel[d], qvel[d + 1], qvel[d + 2]) < 0.1 &&
+      Math.hypot(qvel[d + 3], qvel[d + 4], qvel[d + 5]) < 0.9
+    );
   }
 
   updateSupport() {
@@ -75,13 +80,17 @@ class CoffeeMachine {
       for (let i = 0; i < ncon; i++) {
         const contact = contacts.get(i);
         try {
-          if (contact.dist > .002) continue;
-          const a = contact.geom1, b = contact.geom2;
+          if (contact.dist > 0.002) continue;
+          const a = contact.geom1,
+            b = contact.geom2;
           if (this.robotGeoms[a]) this.robotContacts.add(geomBodies[b]);
           if (this.robotGeoms[b]) this.robotContacts.add(geomBodies[a]);
           const surface = a === drip.geom || a === serve.geom ? a : b;
-          if (surface === drip.geom || surface === serve.geom) this.support.set(surface === a ? b : a, surface);
-        } finally { contact.delete(); }
+          if (surface === drip.geom || surface === serve.geom)
+            this.support.set(surface === a ? b : a, surface);
+        } finally {
+          contact.delete();
+        }
       }
     } finally {
       contacts.delete();
@@ -90,13 +99,14 @@ class CoffeeMachine {
 
   atNozzle(cup) {
     const { xpos, xmat } = this.data;
-    const i = cup.body * 3, r = cup.body * 9;
+    const i = cup.body * 3,
+      r = cup.body * 9;
     const { outlet, drip } = this.config;
     if (this.support.get(cup.base) !== drip.geom || !this.baseReady(cup, drip.z)) return false;
     const mouth = this.config.cup.mouth;
     const x = xpos[i] + mouth * xmat[r + 2];
     const y = xpos[i + 1] + mouth * xmat[r + 5];
-    return Math.hypot(outlet[0] - x, outlet[1] - y) < .022;
+    return Math.hypot(outlet[0] - x, outlet[1] - y) < 0.022;
   }
 
   onTray(cup) {
@@ -104,18 +114,23 @@ class CoffeeMachine {
     const { xpos } = this.data;
     const i = cup.body * 3;
     const margin = this.config.cup.outerRadius;
-    return !this.robotContacts.has(cup.body) &&
-      this.support.get(cup.base) === this.config.serve.geom && this.baseReady(cup, z) &&
-      xpos[i] >= x[0] + margin && xpos[i] <= x[1] - margin &&
-      xpos[i + 1] >= y[0] + margin && xpos[i + 1] <= y[1] - margin;
+    return (
+      !this.robotContacts.has(cup.body) &&
+      this.support.get(cup.base) === this.config.serve.geom &&
+      this.baseReady(cup, z) &&
+      xpos[i] >= x[0] + margin &&
+      xpos[i] <= x[1] - margin &&
+      xpos[i + 1] >= y[0] + margin &&
+      xpos[i + 1] <= y[1] - margin
+    );
   }
 
   pressedButton() {
     let chosen;
     this.config.buttons.forEach(({ qpos, drink }, i) => {
       const travel = this.data.qpos[qpos];
-      if (travel < this.config.buttonTravel * .22) this.buttonsPressed[i] = 0;
-      if (travel < this.config.buttonTravel * .65 || this.buttonsPressed[i]) return;
+      if (travel < this.config.buttonTravel * 0.22) this.buttonsPressed[i] = 0;
+      if (travel < this.config.buttonTravel * 0.65 || this.buttonsPressed[i]) return;
       this.buttonsPressed[i] = 1;
       chosen ??= drink;
     });
@@ -126,8 +141,10 @@ class CoffeeMachine {
     const { xfrc_applied, xmat, xpos, xipos } = this.data;
     for (const { body, drink, liquid } of this.cups) {
       if (!drink) continue;
-      const i = body * 6, p = body * 3, r = body * 9;
-      const force = -9.81 * liquid.stored * .001;
+      const i = body * 6,
+        p = body * 3,
+        r = body * 9;
+      const force = -9.81 * liquid.stored * 0.001;
       const height = (this.config.cup.base + liquid.level()) / 2;
       const x = xpos[p] + height * xmat[r + 2] - xipos[p];
       const y = xpos[p + 1] + height * xmat[r + 5] - xipos[p + 1];
@@ -151,14 +168,18 @@ class CoffeeMachine {
     }
     const { xpos } = data;
     const { outlet, drip } = this.config;
-    this.misaligned = !candidate && cups.some(({ body }) => {
-      const i = body * 3;
-      return Math.abs(xpos[i] - outlet[0]) < .082 &&
-        Math.abs(xpos[i + 1] - outlet[1]) < .105 &&
-        Math.abs(xpos[i + 2] - drip.z) < .080;
-    });
+    this.misaligned =
+      !candidate &&
+      cups.some(({ body }) => {
+        const i = body * 3;
+        return (
+          Math.abs(xpos[i] - outlet[0]) < 0.082 &&
+          Math.abs(xpos[i + 1] - outlet[1]) < 0.105 &&
+          Math.abs(xpos[i + 2] - drip.z) < 0.08
+        );
+      });
     this.cycle = 'cup';
-    if (!candidate || data.time - this.candidateTime < .18) return;
+    if (!candidate || data.time - this.candidateTime < 0.18) return;
     if (candidate.liquid.stored >= dose || candidate.liquid.live) {
       this.cycle = 'filled';
       return;
@@ -170,7 +191,7 @@ class CoffeeMachine {
     candidate.delivery = null;
     candidate.serveTime = Infinity;
     candidate.liquid.resetDispensing();
-    this.warmup = .95;
+    this.warmup = 0.95;
     this.cycle = 'heating';
   }
 
@@ -186,9 +207,10 @@ class CoffeeMachine {
       this.warmup -= dt;
       if (this.warmup <= 0) this.cycle = 'extracting';
     }
-    let flow = 0, limit;
+    let flow = 0,
+      limit;
     if (this.aligned && this.cycle === 'extracting') {
-      flow = .74;
+      flow = 0.74;
       limit = recipe.extract;
     } else if (this.aligned && this.cycle === 'diluting') {
       flow = 1;
@@ -221,8 +243,11 @@ class CoffeeMachine {
     const { xpos } = data;
     const i = cup.body * 3;
     const { outlet, drip } = this.config;
-    if (Math.hypot(xpos[i] - outlet[0], xpos[i + 1] - outlet[1]) <= .057 &&
-        Math.abs(xpos[i + 2] - drip.z) <= .047) return;
+    if (
+      Math.hypot(xpos[i] - outlet[0], xpos[i + 1] - outlet[1]) <= 0.057 &&
+      Math.abs(xpos[i + 2] - drip.z) <= 0.047
+    )
+      return;
     this.cup = this.candidate = null;
     this.selectCup();
   }
@@ -234,7 +259,7 @@ class CoffeeMachine {
       if (!liquid.live) cup.delivery = 'empty';
     } else if (this.onTray(cup)) {
       cup.serveTime = Math.min(cup.serveTime, this.data.time);
-      if (this.data.time - cup.serveTime >= .42) {
+      if (this.data.time - cup.serveTime >= 0.42) {
         cup.delivery = 'served';
         this.served++;
       }
@@ -247,13 +272,14 @@ class CoffeeMachine {
     const { cycle, cup, cups, config, made, served } = this;
     const machineStage = activeStages.has(cycle) && !this.aligned ? 'paused' : cycle;
     const showDelivery = ['cup', 'ready', 'limit'].includes(machineStage) && !this.misaligned;
-    const focused = cup ?? (showDelivery ? cups.find(vessel => vessel.delivery === 'transfer') ?? this.latest : null);
+    const focused =
+      cup ?? (showDelivery ? (cups.find((vessel) => vessel.delivery === 'transfer') ?? this.latest) : null);
     const drink = focused?.drink ?? null;
     const dose = drink ? drinks[drink].volume : 0;
     const progress = dose ? focused.liquid.emitted / dose : 0;
     const spillFields = cups[0].liquid;
     return {
-      stage: showDelivery ? focused?.delivery ?? machineStage : machineStage,
+      stage: showDelivery ? (focused?.delivery ?? machineStage) : machineStage,
       progress,
       misaligned: this.misaligned,
       machine: {
@@ -272,7 +298,9 @@ class CoffeeMachine {
       served,
       limit: cupLimit,
       cups: cups.map(({ body, drink, liquid }) => ({
-        body, drink, volume: liquid.stored,
+        body,
+        drink,
+        volume: liquid.stored,
         liquidPlane: [...liquid.freeSurface.up, liquid.freeSurface.offset],
         ...liquid.flowSnapshot(),
       })),
@@ -287,18 +315,37 @@ class CoffeeMachine {
   }
 }
 
-export function initialize(runtime) { runtime.coffee = new CoffeeMachine(runtime); }
+export function initialize(runtime) {
+  runtime.coffee = new CoffeeMachine(runtime);
+}
 export function reset({ coffee, data }) {
   for (const { body } of coffee.config.cups) data.xfrc_applied.fill(0, body * 6, body * 6 + 6);
   coffee.reset();
 }
-export function beforeStep({ coffee }) { coffee.applyWeight(); }
-export function step({ coffee, meta }) { coffee.step(meta.dt); }
-export function status({ coffee }, result) { result.coffee = coffee.status(); }
+export function beforeStep({ coffee }) {
+  coffee.applyWeight();
+}
+export function step({ coffee, meta }) {
+  coffee.step(meta.dt);
+}
+export function status({ coffee }, result) {
+  result.coffee = coffee.status();
+}
 
 export function transfer({ coffee: before }, { coffee: after }) {
-  for (const key of ['cycle', 'made', 'served', 'warmup', 'candidateTime', 'dripUntil', 'aligned', 'misaligned']) after[key] = before[key];
-  for (const key of ['cup', 'candidate', 'latest']) after[key] = after.cups[before.cups.indexOf(before[key])] ?? null;
+  for (const key of [
+    'cycle',
+    'made',
+    'served',
+    'warmup',
+    'candidateTime',
+    'dripUntil',
+    'aligned',
+    'misaligned',
+  ])
+    after[key] = before[key];
+  for (const key of ['cup', 'candidate', 'latest'])
+    after[key] = after.cups[before.cups.indexOf(before[key])] ?? null;
   after.buttonsPressed.set(before.buttonsPressed);
   after.cups.forEach((cup, i) => {
     const { liquid, drink, delivery, serveTime } = before.cups[i];

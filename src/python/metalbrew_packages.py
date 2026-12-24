@@ -1,7 +1,7 @@
 from pathlib import Path
 from shlex import split
 
-from _metalbrew_notebook import loadImports, packageStatus
+from metalbrew_notebook import loadImports, packageStatus
 from pyodide.code import find_imports
 
 
@@ -20,7 +20,7 @@ async def load_imports(source):
         await loadImports("\n".join(imports))
 
 
-async def _install(requirements):
+async def install(requirements):
     await loadImports("import micropip")
     import micropip
 
@@ -41,5 +41,5 @@ async def prepare(source):
                 for line in Path("/workspace/requirements.txt").read_text().splitlines()
                 if line.split("#", 1)[0].strip()
             ]
-        await _install(args)
+        await install(args)
     return "".join(lines)

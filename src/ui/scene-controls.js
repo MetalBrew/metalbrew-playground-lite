@@ -3,10 +3,13 @@ import { icon } from './lite-icons.js';
 import { featureTags } from '../scenes/features.js';
 import { catalog, sceneCategory, workshop } from '../scenes/index.js';
 
-export const button = (action, text, cls = '', extra = '') => `<button type="button" data-action="${action}" class="${cls}" ${extra}>${text}</button>`;
-export const resetSceneButton = () => button('reset', msg.ui.reset(icon('refresh', 23)), 'primary reset-scene');
-const titleText = entry => String(entry.title).replaceAll('&', '&amp;').replaceAll('<', '&lt;');
-const sceneBreadcrumb = entry => `<div class="breadcrumb"><span>${(catalog[sceneCategory(entry.id)] ?? workshop).title}</span>${icon('right', 14)}<bdi>${entry.number} <span>${titleText(entry)}</span></bdi></div>`;
+export const button = (action, text, cls = '', extra = '') =>
+  `<button type="button" data-action="${action}" class="${cls}" ${extra}>${text}</button>`;
+export const resetSceneButton = () =>
+  button('reset', msg.ui.reset(icon('refresh', 23)), 'primary reset-scene');
+const titleText = (entry) => String(entry.title).replaceAll('&', '&amp;').replaceAll('<', '&lt;');
+const sceneBreadcrumb = (entry) =>
+  `<div class="breadcrumb"><span>${(catalog[sceneCategory(entry.id)] ?? workshop).title}</span>${icon('right', 14)}<bdi>${entry.number} <span>${titleText(entry)}</span></bdi></div>`;
 export function sceneIntroduction(entry, content, id = 'scene-introduction') {
   return `<section class="scene-introduction" aria-labelledby="scene-heading">
     ${sceneBreadcrumb(entry)}
@@ -27,4 +30,3 @@ export async function copyText(value) {
   if (!navigator.clipboard?.writeText) throw new Error(msg.ui.copyFailed);
   await navigator.clipboard.writeText(value);
 }
-

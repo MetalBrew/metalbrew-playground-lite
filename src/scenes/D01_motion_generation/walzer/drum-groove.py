@@ -1,3 +1,5 @@
+import itertools
+
 contacts = []
 t = np.arange(241) * 0.04
 motion = {"duration": 9.6, "loop": False, "tracks": {}}
@@ -5,7 +7,7 @@ motion = {"duration": 9.6, "loop": False, "tracks": {}}
 
 def wave(p):
     y = t * 0 + p[0][1]
-    for (a, u), (b, v) in zip(p, p[1:]):
+    for (a, u), (b, v) in itertools.pairwise(p):
         y += (v - u) * (0.5 - 0.5 * np.cos(np.pi * np.clip((t - a) / (b - a), 0, 1)))
     return y
 
@@ -37,15 +39,20 @@ for s, d in [("right", 1), ("left", -1)]:
     w = wave(p)
     f = wave([(0, 0), (7.2, 0), (8.35, 1), (9, 0)])
     events = [
-        e for e in music["events"]
-        if music["tracks"][e[2]] in (("hats", "cymbals") if d == 1 else ("snare", "ghosts", "toms"))
+        e
+        for e in music["events"]
+        if music["tracks"][e[2]]
+        in (("hats", "cymbals") if d == 1 else ("snare", "ghosts", "toms"))
     ]
     hits = [(0 if e[0] < 0.025 else e[0], e[4]) for e in events]
 
-    def strike(offset, width):
-        return np.maximum.reduce([
-            (0.42 + 0.58 * v) * np.exp(-(((t - at - offset) / width) ** 2)) for at, v in hits
-        ])
+    def strike(offset, width, hits=hits):
+        return np.maximum.reduce(
+            [
+                (0.42 + 0.58 * v) * np.exp(-(((t - at - offset) / width) ** 2))
+                for at, v in hits
+            ]
+        )
 
     g = strike(0, 0.073)
     rebound = strike(0.115, 0.095)

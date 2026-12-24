@@ -20,13 +20,14 @@ export function bindDialog(dialog, dismiss) {
       else if (dialog.open) {
         dialog.classList.add('is-closing');
         dialog.inert = true;
-        await Promise.allSettled(dialog.getAnimations().map(a => a.finished));
+        await Promise.allSettled(dialog.getAnimations().map((a) => a.finished));
         dialog.close();
         dialog.classList.remove('is-closing');
         dialog.inert = false;
       }
       if (remove) dialog.remove();
-      if (restoreFocus?.isConnected && document.activeElement !== restoreFocus) restoreFocus.focus({ preventScroll: true });
+      if (restoreFocus?.isConnected && document.activeElement !== restoreFocus)
+        restoreFocus.focus({ preventScroll: true });
       opener = null;
     },
   };

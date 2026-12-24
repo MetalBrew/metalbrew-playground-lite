@@ -236,19 +236,19 @@ class ParcelWorkstation(RobotScene):
         self.reset_parcels()
 
     def export_metadata(self):
-        return dict(
-            soft=self.soft,
-            dimensions=self.dimensions,
-            parcel_bodies=self.parcel_bodies,
-            parcel_q=self.parcel_q,
-            parcel_v=self.parcel_v,
-            parcel_vertices=[
+        return {
+            "soft": self.soft,
+            "dimensions": self.dimensions,
+            "parcel_bodies": self.parcel_bodies,
+            "parcel_q": self.parcel_q,
+            "parcel_v": self.parcel_v,
+            "parcel_vertices": [
                 (vertices.start, vertices.stop - vertices.start)
                 for vertices in self.vertex_slices
             ],
-            parcel_local=self.local_points,
-            parcel_rest=self.rest_points,
-        )
+            "parcel_local": self.local_points,
+            "parcel_rest": self.rest_points,
+        }
 
     def __init__(self, *, seed, layout, parking_y, grippers=True):
         if seed is None:

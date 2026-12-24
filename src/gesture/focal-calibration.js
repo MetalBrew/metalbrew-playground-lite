@@ -15,15 +15,17 @@ export function fuseFocalSamples(samples) {
   const values = samples.map(({ focalLength }) => Math.log(focalLength));
   const center = median(values);
   const deviations = values.map((value) => Math.abs(value - center));
-  const tolerance = Math.min(.18, Math.max(.075, 3 * 1.4826 * median(deviations)));
-  const inliers = samples.flatMap(({ weight }, i) => deviations[i] <= tolerance
-    ? [{ value: values[i], weight }] : []);
-  if (inliers.length < Math.max(minInliers, Math.ceil(samples.length * .55))) return null;
+  const tolerance = Math.min(0.18, Math.max(0.075, 3 * 1.4826 * median(deviations)));
+  const inliers = samples.flatMap(({ weight }, i) =>
+    deviations[i] <= tolerance ? [{ value: values[i], weight }] : [],
+  );
+  if (inliers.length < Math.max(minInliers, Math.ceil(samples.length * 0.55))) return null;
   const weight = inliers.reduce((total, sample) => total + sample.weight, 0);
-  if (weight < .60 * samples.reduce((total, sample) => total + sample.weight, 0)) return null;
+  if (weight < 0.6 * samples.reduce((total, sample) => total + sample.weight, 0)) return null;
   const mean = inliers.reduce((total, sample) => total + sample.value * sample.weight, 0) / weight;
-  const variance = inliers.reduce((total, sample) => total + sample.weight * (sample.value - mean) ** 2, 0) / weight;
-  if (Math.sqrt(variance) > .09) return null;
+  const variance =
+    inliers.reduce((total, sample) => total + sample.weight * (sample.value - mean) ** 2, 0) / weight;
+  if (Math.sqrt(variance) > 0.09) return null;
   return { focalLength: Math.exp(mean), inliers: inliers.length };
 }
 
@@ -36,7 +38,10 @@ export function calibrateCamera(width, height, onStatus) {
   const context = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
   const samples = [];
   const started = performance.now();
-  let attempted = 0, busy = false, lastSample = -Infinity, stopped = false;
+  let attempted = 0,
+    busy = false,
+    lastSample = -Infinity,
+    stopped = false;
 
   function stop() {
     stopped = true;

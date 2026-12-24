@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from typing import ClassVar
 
 import mujoco
 from PIL import Image
@@ -138,7 +139,7 @@ def workcell():
 
 
 class SupermarketScene(RobotScene):
-    camera = {
+    camera: ClassVar = {
         "position": [-0.90, 2.56, 0.207],
         "target": [0.49, 0.85, 0.065],
     }

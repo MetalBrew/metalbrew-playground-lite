@@ -20,12 +20,14 @@ class ThreadedLid {
     this.raised = false;
   }
 
-  engaged() { return Boolean(this.data.eq_active[this.thread.weld]); }
+  engaged() {
+    return Boolean(this.data.eq_active[this.thread.weld]);
+  }
 
   preload() {
     const [[angle, dof]] = this.thread.joints;
     this.data.qfrc_applied[dof] = this.engaged()
-      ? -this.thread.preload * Math.max(0, 1 - Math.max(0, this.data.qpos[angle]) / .16)
+      ? -this.thread.preload * Math.max(0, 1 - Math.max(0, this.data.qpos[angle]) / 0.16)
       : 0;
   }
 
@@ -35,7 +37,7 @@ class ThreadedLid {
     const { thread } = this;
     const [[angle, speed], [rise, liftSpeed]] = thread.joints;
     if (this.engaged()) {
-      if (qpos[angle] >= thread.turn - .055) {
+      if (qpos[angle] >= thread.turn - 0.055) {
         data.eq_active[thread.weld] = 0;
         this.raised = false;
         this.releaseTime = data.time;
@@ -47,19 +49,28 @@ class ThreadedLid {
     const flaskPosition = this.flask * 3;
     const lidPosition = thread.body * 3;
     this.flaskRotation.set(xquat[flask + 1], xquat[flask + 2], xquat[flask + 3], xquat[flask]).conjugate();
-    this.offset.set(
-      xpos[lidPosition] - xpos[flaskPosition],
-      xpos[lidPosition + 1] - xpos[flaskPosition + 1],
-      xpos[lidPosition + 2] - xpos[flaskPosition + 2],
-    ).applyQuaternion(this.flaskRotation);
+    this.offset
+      .set(
+        xpos[lidPosition] - xpos[flaskPosition],
+        xpos[lidPosition + 1] - xpos[flaskPosition + 1],
+        xpos[lidPosition + 2] - xpos[flaskPosition + 2],
+      )
+      .applyQuaternion(this.flaskRotation);
     const target = thread.seat + thread.turn * thread.pitch;
     const sideways = this.offset.x ** 2 + this.offset.y ** 2;
-    if (this.offset.z > target + .009 || sideways > .015 ** 2) this.raised = true;
-    if (!this.raised || data.time - this.releaseTime < .12 ||
-        Math.abs(this.offset.z - target) > .0055 || sideways > .0065 ** 2) return;
-    this.relative.set(xquat[lid + 1], xquat[lid + 2], xquat[lid + 3], xquat[lid]).premultiply(this.flaskRotation);
-    if (1 - 2 * (this.relative.x ** 2 + this.relative.y ** 2) < .975) return;
-    qpos[angle] = thread.turn - .27;
+    if (this.offset.z > target + 0.009 || sideways > 0.015 ** 2) this.raised = true;
+    if (
+      !this.raised ||
+      data.time - this.releaseTime < 0.12 ||
+      Math.abs(this.offset.z - target) > 0.0055 ||
+      sideways > 0.0065 ** 2
+    )
+      return;
+    this.relative
+      .set(xquat[lid + 1], xquat[lid + 2], xquat[lid + 3], xquat[lid])
+      .premultiply(this.flaskRotation);
+    if (1 - 2 * (this.relative.x ** 2 + this.relative.y ** 2) < 0.975) return;
+    qpos[angle] = thread.turn - 0.27;
     const phase = Math.atan2(this.relative.z, this.relative.w) - qpos[angle] / 2;
     this.model.eq_data.set([Math.cos(phase), 0, 0, Math.sin(phase)], this.relpose);
     qpos[rise] = qpos[angle] * thread.pitch;
@@ -94,7 +105,8 @@ class Thermos {
     const travel = this.config.valveTravel;
     const q = this.data.qpos[angle];
     const distance = Math.min(q, travel - q);
-    this.data.qfrc_applied[dof] = (q > travel / 2 ? 1 : -1) * .14 * Math.max(0, 1 - Math.max(0, distance) / .29);
+    this.data.qfrc_applied[dof] =
+      (q > travel / 2 ? 1 : -1) * 0.14 * Math.max(0, 1 - Math.max(0, distance) / 0.29);
   }
 
   step() {
@@ -102,7 +114,7 @@ class Thermos {
     this.outer.update();
     const { joints, valveTravel } = this.config;
     const angle = this.data.qpos[joints.valve[0]];
-    this.openness = Math.min(1, Math.max(0, (angle / valveTravel - .04) / .96));
+    this.openness = Math.min(1, Math.max(0, (angle / valveTravel - 0.04) / 0.96));
     this.power = this.data.qpos[joints.switch[0]] > 0;
     this.liquid.update(this.data, this.openness, this.power, this.inner.engaged() || this.outer.engaged());
   }
@@ -115,9 +127,15 @@ export function initialize(runtime) {
   }
   runtime.thermos = new Thermos(runtime);
 }
-export function reset(runtime) { runtime.thermos.reset(); }
-export function beforeStep(runtime) { runtime.thermos.detents(); }
-export function step(runtime) { runtime.thermos.step(); }
+export function reset(runtime) {
+  runtime.thermos.reset();
+}
+export function beforeStep(runtime) {
+  runtime.thermos.detents();
+}
+export function step(runtime) {
+  runtime.thermos.step();
+}
 
 export function status({ thermos }, result) {
   const { liquid, config, openness, power } = thermos;
@@ -146,7 +164,8 @@ export function status({ thermos }, result) {
 export function transfer({ thermos: before }, { thermos: after }) {
   before.liquid.transferTo(after.liquid);
   for (const key of ['inner', 'outer']) {
-    const from = before[key], to = after[key];
+    const from = before[key],
+      to = after[key];
     to.raised = from.raised;
     to.releaseTime = from.releaseTime;
     to.data.eq_active[to.thread.weld] = Number(from.engaged());

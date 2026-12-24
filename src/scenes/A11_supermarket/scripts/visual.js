@@ -1,12 +1,11 @@
 import { msg } from './messages.js';
-import {
-  CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace,
-} from 'three';
+import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { scannerLaser } from '@lite/shared/barcode/laser.js';
 import { displayPalette } from '@lite/shared/display-palette.js';
 import { productImage, productKeys, productName } from './products.js';
 
-const W = 676, H = 912;
+const W = 676,
+  H = 912;
 const font = '"Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
 
 function drawOrder(ctx, order, images) {
@@ -37,7 +36,8 @@ function drawOrder(ctx, order, images) {
     ctx.fill();
     if (image?.complete && image.naturalWidth) {
       const scale = 69 / Math.max(image.naturalWidth, image.naturalHeight);
-      const width = image.naturalWidth * scale, height = image.naturalHeight * scale;
+      const width = image.naturalWidth * scale,
+        height = image.naturalHeight * scale;
       ctx.drawImage(image, 90 - width / 2, top + 48 - height / 2, width, height);
     }
     ctx.fillStyle = displayPalette.text;
@@ -59,19 +59,24 @@ function drawOrder(ctx, order, images) {
 export async function initialize(root) {
   const updateLaser = scannerLaser(root);
   const canvas = document.createElement('canvas');
-  canvas.width = W; canvas.height = H;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext('2d');
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 8;
   const material = new MeshBasicMaterial({ map: texture, toneMapped: false });
   let order, mesh;
-  const images = new Map(await Promise.all(productKeys.map(async (sku) => {
-    const image = new Image();
-    image.src = productImage(sku);
-    await image.decode();
-    return [sku, image];
-  })));
+  const images = new Map(
+    await Promise.all(
+      productKeys.map(async (sku) => {
+        const image = new Image();
+        image.src = productImage(sku);
+        await image.decode();
+        return [sku, image];
+      }),
+    ),
+  );
 
   function redraw() {
     if (!order) return;

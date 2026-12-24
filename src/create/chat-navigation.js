@@ -28,10 +28,13 @@ export function chatNavigation(header, activate, newChat, remove) {
   const reset = button(t.resetRua, Refresh, () => remove(activeId));
   header.append(history, add, reset);
   const bar = element('div', 'cr-tree-bar');
-  bar.append(element('strong', '', t.chats), button(t.close, Close, () => {
-    runtime().setColumn(null);
-    history.focus({ preventScroll: true });
-  }));
+  bar.append(
+    element('strong', '', t.chats),
+    button(t.close, Close, () => {
+      runtime().setColumn(null);
+      history.focus({ preventScroll: true });
+    }),
+  );
   panel.append(bar);
   panel.insertAdjacentHTML('beforeend', edgeViewport('chat-sections', '<div></div>', { blur: false }));
   const sections = panel.lastChild.firstChild;
@@ -39,10 +42,11 @@ export function chatNavigation(header, activate, newChat, remove) {
   const shortcuts = element('nav', 'chat-shortcuts');
   shortcuts.setAttribute('aria-label', t.chats);
   const { track } = horizontalList(shortcuts, 'chat-tabs');
-  const tabs = new Map(), rows = new Map();
+  const tabs = new Map(),
+    rows = new Map();
   const scroller = track.parentElement;
 
-  const titles = new ResizeObserver(entries => {
+  const titles = new ResizeObserver((entries) => {
     for (const { target } of entries) {
       const box = target.closest('.chat-subject');
       if (!box) continue;
@@ -64,8 +68,14 @@ export function chatNavigation(header, activate, newChat, remove) {
       start.classList.add('chat-start');
       return start;
     }
-    const chat = conversations.get(id), robot = chat.binding;
-    const title = (chat[0]?.subject || chat[0]?.prompt || chat.draft || (robot ? t.ruaChat : t.newChat)).slice(0, 120);
+    const chat = conversations.get(id),
+      robot = chat.binding;
+    const title = (
+      chat[0]?.subject ||
+      chat[0]?.prompt ||
+      chat.draft ||
+      (robot ? t.ruaChat : t.newChat)
+    ).slice(0, 120);
     const name = robot ? robot.id + ' · ' + title : title;
     const row = previous ?? element('div', 'chat-row');
     let open = row.firstChild;
@@ -126,7 +136,9 @@ export function chatNavigation(header, activate, newChat, remove) {
   }
   function update() {
     t = msg.createMode;
-    const rua = [], agents = [], groups = new Map();
+    const rua = [],
+      agents = [],
+      groups = new Map();
     let unread = false;
     for (const [id, chat] of conversations) {
       if (chat.unread) unread = true;
@@ -139,10 +151,17 @@ export function chatNavigation(header, activate, newChat, remove) {
     document.getElementById('create-tab-0')?.toggleAttribute('data-unread', unread);
 
     agents.reverse();
-    const time = id => conversations.get(id).activity ?? 0;
+    const time = (id) => conversations.get(id).activity ?? 0;
     const shortcuts = [null, ...agents.toSorted((a, b) => time(b) - time(a)), ...rua];
     release(tabs);
-    updateKeyedList(track, tabs, shortcuts, id => id, (id, row) => entry(id, row, true), 'x');
+    updateKeyedList(
+      track,
+      tabs,
+      shortcuts,
+      (id) => id,
+      (id, row) => entry(id, row, true),
+      'x',
+    );
     const selected = tabs.get(activeId) ?? tabs.get(null);
     if (selected !== last && scroller.clientWidth) {
       last = selected;
@@ -154,7 +173,8 @@ export function chatNavigation(header, activate, newChat, remove) {
 
     if (history.getAttribute('aria-expanded') !== 'true') return;
     const items = [];
-    if (rua.length) items.push({ heading: t.ruaAgents, hint: t.ruaDescription }, ...rua.map(id => ({ id })));
+    if (rua.length)
+      items.push({ heading: t.ruaAgents, hint: t.ruaDescription }, ...rua.map((id) => ({ id })));
     items.push({ heading: 'Agent', hint: t.agentDescription }, { start: true });
     for (const id of agents) {
       const folder = directories.get(id);
@@ -163,7 +183,8 @@ export function chatNavigation(header, activate, newChat, remove) {
     }
     for (const [folder, chats] of groups) items.push({ folder }, ...chats);
     release(rows);
-    const key = item => item.id ?? (item.heading ? 'heading:' + item.heading : item.start ? 'start' : 'folder:' + item.folder);
+    const key = (item) =>
+      item.id ?? (item.heading ? 'heading:' + item.heading : item.start ? 'start' : 'folder:' + item.folder);
     updateKeyedList(sections, rows, items, key, (item, row) => {
       if (item.id || item.start) return entry(item.id, row, false);
       if (item.heading) {

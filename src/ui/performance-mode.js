@@ -12,7 +12,9 @@ try {
 export function setPerformanceMode(enabled) {
   if (performanceMode === enabled) return;
   performanceMode = enabled;
-  try { localStorage.setItem(key, String(enabled)); } catch {}
+  try {
+    localStorage.setItem(key, String(enabled));
+  } catch {}
   for (const listener of listeners) listener(enabled);
 }
 

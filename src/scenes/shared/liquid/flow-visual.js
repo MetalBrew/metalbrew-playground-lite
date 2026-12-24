@@ -1,6 +1,14 @@
 import {
-  BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedMesh, LatheGeometry,
-  Mesh, MeshPhysicalMaterial, Object3D, Vector2, Vector3,
+  BufferAttribute,
+  BufferGeometry,
+  DynamicDrawUsage,
+  InstancedMesh,
+  LatheGeometry,
+  Mesh,
+  MeshPhysicalMaterial,
+  Object3D,
+  Vector2,
+  Vector3,
 } from 'three';
 import { splashCapacity, splashStride } from './physics.js';
 
@@ -8,18 +16,26 @@ const jetRings = 96;
 const maxRings = jetRings + 2 + splashCapacity * 2;
 const sides = 12;
 const radial = Array.from({ length: sides }, (_, side) => {
-  const angle = side * 2 * Math.PI / sides;
+  const angle = (side * 2 * Math.PI) / sides;
   return [Math.cos(angle), Math.sin(angle)];
 });
 
 export function waterMaterial(options = {}) {
   const material = new MeshPhysicalMaterial({
-    color: 0xb3e6ec, metalness: .02, roughness: .06, clearcoat: .8,
-    clearcoatRoughness: .045, transparent: true, opacity: .76,
+    color: 0xb3e6ec,
+    metalness: 0.02,
+    roughness: 0.06,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.045,
+    transparent: true,
+    opacity: 0.76,
     ...options,
   });
   material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <alphamap_fragment>', `
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <alphamap_fragment>',
+        `
       #ifdef USE_ALPHAMAP
         float coverage = texture2D(alphaMap, vAlphaMapUv).r;
         float wet = smoothstep(.09, .20, coverage);
@@ -27,11 +43,16 @@ export function waterMaterial(options = {}) {
         diffuseColor.a *= wet * (.58 + .28 * rim);
         if (diffuseColor.a < .012) discard;
       #endif
-    `).replace('#include <opaque_fragment>', `
+    `,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
       float edge = 1.0 - saturate(dot(normalize(vViewPosition), normal));
       diffuseColor.a *= mix(0.52, 1.0, edge * edge);
       #include <opaque_fragment>
-    `);
+    `,
+      );
   };
   return material;
 }
@@ -50,7 +71,7 @@ function waterTubes(material) {
   for (let ring = 0; ring < maxRings - 1; ring++) {
     for (let side = 0; side < sides; side++) {
       const a = ring * sides + side;
-      const b = ring * sides + (side + 1) % sides;
+      const b = ring * sides + ((side + 1) % sides);
       index.push(a, b, b + sides, a, b + sides, a + sides);
     }
   }
@@ -79,8 +100,11 @@ function waterTubes(material) {
       normal.copy(across).multiplyScalar(cos).addScaledVector(other, sin);
       const offset = (ring * sides + side) * 3;
       normal.toArray(normals, offset);
-      const ripple = amplitude ? 1 + amplitude * Math.sin(phase + side * 2 * Math.PI / sides) : 1;
-      normal.multiplyScalar(radius * ripple).add(center).toArray(vertices, offset);
+      const ripple = amplitude ? 1 + amplitude * Math.sin(phase + (side * 2 * Math.PI) / sides) : 1;
+      normal
+        .multiplyScalar(radius * ripple)
+        .add(center)
+        .toArray(vertices, offset);
     }
     ring++;
   }
@@ -89,36 +113,45 @@ function waterTubes(material) {
     if (size < 2) return;
     const resolution = jet ? Math.min(jetRings, (size - 1) * 2 + 1) : size;
     for (let i = 0; i < resolution; i++) {
-      const path = i * (size - 1) / (resolution - 1);
+      const path = (i * (size - 1)) / (resolution - 1);
       const j = Math.min(size - 2, Math.floor(path));
       const t = path - j;
-      const t2 = t * t, t3 = t2 * t;
+      const t2 = t * t,
+        t3 = t2 * t;
       const k = 4 * j;
       a.fromArray(samples, 4 * Math.max(0, j - 1));
       b.fromArray(samples, k);
       c.fromArray(samples, k + 4);
       d.fromArray(samples, 4 * Math.min(size - 1, j + 2));
-      center.copy(a).multiplyScalar(-.5 * t3 + t2 - .5 * t)
+      center
+        .copy(a)
+        .multiplyScalar(-0.5 * t3 + t2 - 0.5 * t)
         .addScaledVector(b, 1.5 * t3 - 2.5 * t2 + 1)
-        .addScaledVector(c, -1.5 * t3 + 2 * t2 + .5 * t)
-        .addScaledVector(d, .5 * t3 - .5 * t2);
-      tangent.copy(a).multiplyScalar(-1.5 * t2 + 2 * t - .5)
+        .addScaledVector(c, -1.5 * t3 + 2 * t2 + 0.5 * t)
+        .addScaledVector(d, 0.5 * t3 - 0.5 * t2);
+      tangent
+        .copy(a)
+        .multiplyScalar(-1.5 * t2 + 2 * t - 0.5)
         .addScaledVector(b, 4.5 * t2 - 5 * t)
-        .addScaledVector(c, -4.5 * t2 + 4 * t + .5)
-        .addScaledVector(d, 1.5 * t2 - t).normalize();
-      if (!i) across.set(Math.abs(tangent.x) > .85 ? 0 : 1, Math.abs(tangent.x) > .85 ? 1 : 0, 0);
+        .addScaledVector(c, -4.5 * t2 + 4 * t + 0.5)
+        .addScaledVector(d, 1.5 * t2 - t)
+        .normalize();
+      if (!i) across.set(Math.abs(tangent.x) > 0.85 ? 0 : 1, Math.abs(tangent.x) > 0.85 ? 1 : 0, 0);
       across.addScaledVector(tangent, -across.dot(tangent)).normalize();
       other.crossVectors(tangent, across);
       const radius = samples[k + 3] + (samples[k + 7] - samples[k + 3]) * t;
       if (!i) writeRing(0, 0, 0);
-      writeRing(radius, i * .81 - time * 23, jet ? .03 * Math.min(i / 3, 1) : 0);
+      writeRing(radius, i * 0.81 - time * 23, jet ? 0.03 * Math.min(i / 3, 1) : 0);
     }
     writeRing(0, 0, 0);
   }
 
   return {
-    mesh, append,
-    clear() { ring = 0; },
+    mesh,
+    append,
+    clear() {
+      ring = 0;
+    },
     finish() {
       mesh.visible = ring > 1;
       if (!mesh.visible) return;
@@ -131,11 +164,14 @@ function waterTubes(material) {
 
 function waterSplash(material, tubes) {
   const profile = [
-    new Vector2(0, -.82), new Vector2(.32, -.38), new Vector2(1, -.04),
-    new Vector2(.75, .13), new Vector2(0, .25),
+    new Vector2(0, -0.82),
+    new Vector2(0.32, -0.38),
+    new Vector2(1, -0.04),
+    new Vector2(0.75, 0.13),
+    new Vector2(0, 0.25),
   ];
   const segments = 6;
-  const areaFactor = segments * Math.sin(2 * Math.PI / segments) / 6;
+  const areaFactor = (segments * Math.sin((2 * Math.PI) / segments)) / 6;
   const unitVolume = profile.slice(1).reduce((volume, { x, y }, i) => {
     const before = profile[i];
     return volume + areaFactor * (y - before.y) * (before.x ** 2 + before.x * x + x ** 2);
@@ -167,23 +203,40 @@ function waterSplash(material, tubes) {
     }
     for (let i = 0; i < count; i++) {
       const a = i * splashStride;
-      const ax = packets[a + 3], ay = packets[a + 4], az = packets[a + 5];
+      const ax = packets[a + 3],
+        ay = packets[a + 4],
+        az = packets[a + 5];
       for (let j = i + 1; j < count; j++) {
         const b = j * splashStride;
-        const dx = packets[b] - packets[a], dy = packets[b + 1] - packets[a + 1], dz = packets[b + 2] - packets[a + 2];
+        const dx = packets[b] - packets[a],
+          dy = packets[b + 1] - packets[a + 1],
+          dz = packets[b + 2] - packets[a + 2];
         const gap2 = dx * dx + dy * dy + dz * dz;
-        const limit = Math.min(.035, .006 + .018 * Math.min(speed[i], speed[j]));
-        if (gap2 < .001 ** 2 || gap2 > limit * limit) continue;
-        const bx = packets[b + 3], by = packets[b + 4], bz = packets[b + 5];
-        if (ax * bx + ay * by + az * bz < .5 * speed[i] * speed[j]) continue;
+        const limit = Math.min(0.035, 0.006 + 0.018 * Math.min(speed[i], speed[j]));
+        if (gap2 < 0.001 ** 2 || gap2 > limit * limit) continue;
+        const bx = packets[b + 3],
+          by = packets[b + 4],
+          bz = packets[b + 5];
+        if (ax * bx + ay * by + az * bz < 0.5 * speed[i] * speed[j]) continue;
         const alongA = dx * ax + dy * ay + dz * az;
         const alongB = dx * bx + dy * by + dz * bz;
-        const halfGap = .5 * Math.sqrt(gap2);
-        if (alongA * alongB <= 0 || Math.abs(alongA) < halfGap * speed[i] || Math.abs(alongB) < halfGap * speed[j]) continue;
+        const halfGap = 0.5 * Math.sqrt(gap2);
+        if (
+          alongA * alongB <= 0 ||
+          Math.abs(alongA) < halfGap * speed[i] ||
+          Math.abs(alongB) < halfGap * speed[j]
+        )
+          continue;
         const from = alongA > 0 ? i : j;
         const to = alongA > 0 ? j : i;
-        if (gap2 < nextGap[from]) { next[from] = to; nextGap[from] = gap2; }
-        if (gap2 < prevGap[to]) { prev[to] = from; prevGap[to] = gap2; }
+        if (gap2 < nextGap[from]) {
+          next[from] = to;
+          nextGap[from] = gap2;
+        }
+        if (gap2 < prevGap[to]) {
+          prev[to] = from;
+          prevGap[to] = gap2;
+        }
       }
     }
     for (let i = 0; i < count; i++) {
@@ -207,7 +260,7 @@ function waterSplash(material, tubes) {
         samples[offset + 2] = packets[packet + 2];
         const before = prev[j] >= 0 ? Math.sqrt(prevGap[j]) : Math.sqrt(nextGap[j]);
         const after = next[j] >= 0 ? Math.sqrt(nextGap[j]) : before;
-        const spacing = Math.max(.006, (before + after) * .5);
+        const spacing = Math.max(0.006, (before + after) * 0.5);
         samples[offset + 3] = Math.sqrt(packets[packet + 6] / (Math.PI * spacing));
         connected[j] = 1;
       }
@@ -220,9 +273,12 @@ function waterSplash(material, tubes) {
       transform.position.fromArray(packets, i);
       direction.fromArray(packets, i + 3);
       const velocity = speed[j];
-      const stretch = 1.6 + Math.min(2, velocity * .85);
+      const stretch = 1.6 + Math.min(2, velocity * 0.85);
       const radius = Math.cbrt(packets[i + 6] / (unitVolume * stretch));
-      transform.quaternion.setFromUnitVectors(axis, velocity > .0001 ? direction.multiplyScalar(1 / velocity) : axis);
+      transform.quaternion.setFromUnitVectors(
+        axis,
+        velocity > 0.0001 ? direction.multiplyScalar(1 / velocity) : axis,
+      );
       transform.scale.set(radius, radius * stretch, radius);
       transform.updateMatrix();
       mesh.setMatrixAt(droplets++, transform.matrix);

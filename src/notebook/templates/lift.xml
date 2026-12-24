@@ -326,8 +326,8 @@
     <general name="left_wrist_pitch_joint" joint="left_wrist_pitch_joint" ctrlrange="-12.5 12.5" ctrllimited="true" forcerange="-12.5 12.5" input="pos" />
     <general name="head_yaw_joint" joint="head_yaw_joint" ctrlrange="-45 45" ctrllimited="true" forcerange="-45 45" input="pos" />
     <general name="head_pitch_joint" joint="head_pitch_joint" ctrlrange="-12.5 12.5" ctrllimited="true" forcerange="-12.5 12.5" input="pos" />
-    <general name="right/dm_right_gripper_drive_joint" joint="right/dm_right_gripper_drive_joint" ctrlrange="0 2.52901" forcerange="-3 3" input="pos" biastype="affine" gainprm="2.40585" biasprm="0 -2.40585 -0.102107" />
-    <general name="left/dm_left_gripper_drive_joint" joint="left/dm_left_gripper_drive_joint" ctrlrange="0 2.52901" forcerange="-3 3" input="pos" biastype="affine" gainprm="2.40585" biasprm="0 -2.40585 -0.102107" />
+    <general name="right/dm_right_gripper_drive_joint" joint="right/dm_right_gripper_drive_joint" ctrlrange="0 2.52901" forcerange="-3 3" input="pos" biastype="affine" gainprm="1.0692650056520827" biasprm="0 -1.0692650056520827 -0.06807152444988494" />
+    <general name="left/dm_left_gripper_drive_joint" joint="left/dm_left_gripper_drive_joint" ctrlrange="0 2.52901" forcerange="-3 3" input="pos" biastype="affine" gainprm="1.0692650056520827" biasprm="0 -1.0692650056520827 -0.06807152444988494" />
   </actuator>
   <sensor>
     <jointpos joint="lift_joint" name="lift_pos" />

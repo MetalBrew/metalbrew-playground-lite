@@ -21,7 +21,8 @@ export function createSidebar(context) {
   const panels = detail.parentElement;
   const tabs = element('div', 'cr-nav glass');
   tabs.setAttribute('role', 'tablist');
-  const orientation = () => tabs.setAttribute('aria-orientation', mobileWorkspace.matches ? 'horizontal' : 'vertical');
+  const orientation = () =>
+    tabs.setAttribute('aria-orientation', mobileWorkspace.matches ? 'horizontal' : 'vertical');
   orientation();
   mobileWorkspace.addEventListener('change', orientation);
   tabs.setAttribute('aria-label', msg.createMode.workspace);
@@ -61,24 +62,33 @@ export function createSidebar(context) {
     setColumn(null);
   }
   document.addEventListener('keydown', escape);
-  const files = createFiles(context, setColumn, picked, prompt => {
+  const files = createFiles(context, setColumn, picked, (prompt) => {
     choose(0);
     chat.suggest(prompt, true);
   });
   function reveal(path) {
     if (project.files.get(path) == null) return;
     choose(1);
-    files.open(path); picked();
+    files.open(path);
+    picked();
   }
   function runEntry(path) {
-    if (context.library || typeof project.files.get(path) !== 'string') throw Error(msg.createMode.entryMissing);
+    if (context.library || typeof project.files.get(path) !== 'string')
+      throw Error(msg.createMode.entryMissing);
     const state = status();
     if (!state.ready || state.busy) throw Error(msg.studio.busy);
     reveal(path);
     if (log.inert) toggleOutput();
     return files.runActive('agent');
   }
-  const chat = mountAgent(context, { open: reveal, run: runEntry, context: files.context }, () => choose(0), createChat, setColumn, picked);
+  const chat = mountAgent(
+    context,
+    { open: reveal, run: runEntry, context: files.context },
+    () => choose(0),
+    createChat,
+    setColumn,
+    picked,
+  );
   chat.node.id = 'create-chat';
   detail.before(chat.node);
   const pages = [chat.node, detail];
@@ -117,11 +127,12 @@ export function createSidebar(context) {
       origin.textContent = backend === 'real' ? 'REAL' : '';
     }
     if (item.error) line.classList.add('error');
-    if (item.path) line.onclick = () => {
-      if (!item.path) return;
-      reveal(item.path);
-      editors.get(item.cell)?.dom.scrollIntoView({ block: 'center' });
-    };
+    if (item.path)
+      line.onclick = () => {
+        if (!item.path) return;
+        reveal(item.path);
+        editors.get(item.cell)?.dom.scrollIntoView({ block: 'center' });
+      };
     if (log.childElementCount >= 150) log.firstChild.remove();
     if (!log.childElementCount && log.inert) toggleOutput();
     log.append(line);
@@ -133,14 +144,22 @@ export function createSidebar(context) {
       selectPage(index, toggle);
       start?.();
     };
-    if (!mobileWorkspace.matches && context.teleop && current !== index && (index === teleopIndex || current === teleopIndex)) {
+    if (
+      !mobileWorkspace.matches &&
+      context.teleop &&
+      current !== index &&
+      (index === teleopIndex || current === teleopIndex)
+    ) {
       context.ui.animateLayout([panels], change);
     } else change();
   }
   function selectPage(index, toggle) {
     if (mobileWorkspace.matches && (current !== index || toggle)) {
-      const expand = current === index ? panels.parentElement.dataset.sheet === 'half' : index === 0 || index === 1;
-      panels.dispatchEvent(new CustomEvent('sheetrequest', { bubbles: true, detail: expand ? 'expanded' : 'half' }));
+      const expand =
+        current === index ? panels.parentElement.dataset.sheet === 'half' : index === 0 || index === 1;
+      panels.dispatchEvent(
+        new CustomEvent('sheetrequest', { bubbles: true, detail: expand ? 'expanded' : 'half' }),
+      );
     }
     if (current === index) return;
     if (current === 1) files.hide();
@@ -148,7 +167,7 @@ export function createSidebar(context) {
     if (pages[current] === context.teleop && context.teleop) context.ui.clearPressed();
     current = index;
     displayColumn();
-    panels.querySelectorAll(':popover-open').forEach(menu => menu.hidePopover());
+    panels.querySelectorAll(':popover-open').forEach((menu) => menu.hidePopover());
     pages.forEach((page, i) => {
       const active = i === index;
       if (page === context.home && !mobileWorkspace.matches) return;
@@ -163,7 +182,10 @@ export function createSidebar(context) {
       log.scrollTop = log.scrollHeight;
     }
   }
-  const labels = [[msg.createMode.chat, Message], [msg.createMode.workspace, CodeComputer]];
+  const labels = [
+    [msg.createMode.chat, Message],
+    [msg.createMode.workspace, CodeComputer],
+  ];
   if (context.library) labels.push([context.libraryTitle ?? msg.studio.motions, Library]);
   const order = [];
   const teleopIndex = pages.length;
@@ -193,10 +215,12 @@ export function createSidebar(context) {
     if (context.library) order.push(2);
     order.push(0, 1);
     tabs.style.setProperty('--cr-count', order.length);
-    tabs.replaceChildren(...order.map((i, index) => {
-      buttons[i].style.setProperty('--tab-position', index + 1);
-      return buttons[i];
-    }));
+    tabs.replaceChildren(
+      ...order.map((i, index) => {
+        buttons[i].style.setProperty('--tab-position', index + 1);
+        return buttons[i];
+      }),
+    );
     tabs.style.setProperty('--cr-index', Math.max(0, order.indexOf(current)));
   }
   const dock = panels.parentElement.querySelector('.example-dock');
@@ -241,11 +265,12 @@ export function createSidebar(context) {
     if (current === teleopIndex) choose(order.includes(previous) ? previous : order[0]);
     context.setTeleop(null);
   }
-  tabs.onkeydown = event => {
+  tabs.onkeydown = (event) => {
     const index = order.indexOf(current);
     const n = order.length;
     const [back, forward] = mobileWorkspace.matches ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
-    const next = order[{ [back]: (index + n - 1) % n, [forward]: (index + 1) % n, Home: 0, End: n - 1 }[event.key]];
+    const next =
+      order[{ [back]: (index + n - 1) % n, [forward]: (index + 1) % n, Home: 0, End: n - 1 }[event.key]];
     if (next == null) return;
     event.preventDefault();
     choose(next);
@@ -283,21 +308,42 @@ export function createSidebar(context) {
     files.busy(busy || !ready);
   }
   return {
-    showTeleop, leaveTeleop,
-    sync, reveal, suggest: chat.suggest, stopAgent: chat.stop, showAgent(fresh) { if (fresh) chat.newChat(); choose(0); }, showLibrary() { choose(2); },
+    showTeleop,
+    leaveTeleop,
+    sync,
+    reveal,
+    suggest: chat.suggest,
+    stopAgent: chat.stop,
+    showAgent(fresh) {
+      if (fresh) chat.newChat();
+      choose(0);
+    },
+    showLibrary() {
+      choose(2);
+    },
     backend() {
       chat.backend();
       sync();
     },
-    reset() { chat.reset(); log.replaceChildren(); logBackend = undefined; origin.textContent = ''; files.reset(); },
-    freeze() { chat.detach(); },
+    reset() {
+      chat.reset();
+      log.replaceChildren();
+      logBackend = undefined;
+      origin.textContent = '';
+      files.reset();
+    },
+    freeze() {
+      chat.detach();
+    },
     dispose() {
       mobileWorkspace.removeEventListener('change', positionHome);
       if (context.home === interaction) panels.insertBefore(interaction, detail);
       context.home?.removeEventListener('click', navigate);
       output.remove();
       execution.listen(null);
-      chat.detach(); disposeCells?.(); files.dispose();
+      chat.detach();
+      disposeCells?.();
+      files.dispose();
       for (const page of [detail, interaction]) {
         page.hidden = false;
         page.removeAttribute('role');
@@ -306,7 +352,9 @@ export function createSidebar(context) {
       mobileWorkspace.removeEventListener('change', orientation);
       document.removeEventListener('keydown', escape);
       for (const entry of columns) entry?.button.setAttribute('aria-expanded', 'false');
-      disposeColumn(); column.remove(); tabs.remove();
+      disposeColumn();
+      column.remove();
+      tabs.remove();
       panels.classList.remove('cr-sidebar', 'has-column');
     },
   };

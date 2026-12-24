@@ -1,4 +1,4 @@
-import { note, song, stack } from "walzerjs";
+import { note, song, stack } from 'walzerjs';
 
 const stride = note(`<
   [bb2 [d3,f3,bb3] f2 [d3,f3,ab3]]
@@ -10,16 +10,16 @@ const stride = note(`<
   [f2 ~ ~ ~]
   [bb1 [d3,f3,bb3] ~ ~]
 >`)
-  .sound("grand")
-  .gain(.38)
-  .velocity(.83)
-  .accent("1 .76 .91 .72")
-  .gate(.46)
-  .humanize(.055)
-  .nudge(.003)
-  .release(.105)
-  .pan(.425)
-  .room(.035);
+  .sound('grand')
+  .gain(0.38)
+  .velocity(0.83)
+  .accent('1 .76 .91 .72')
+  .gate(0.46)
+  .humanize(0.055)
+  .nudge(0.003)
+  .release(0.105)
+  .pan(0.425)
+  .room(0.035);
 
 const heel = note(`<
   [~ ~ ~ ~ ~ ~ ~ d2]
@@ -31,15 +31,15 @@ const heel = note(`<
   ~
   ~
 >`)
-  .sound("grand")
-  .gain(.285)
-  .velocity(.7)
-  .gate(.52)
-  .humanize(.045)
-  .nudge(.006)
-  .release(.075)
-  .pan(.435)
-  .room(.035);
+  .sound('grand')
+  .gain(0.285)
+  .velocity(0.7)
+  .gate(0.52)
+  .humanize(0.045)
+  .nudge(0.006)
+  .release(0.075)
+  .pan(0.435)
+  .room(0.035);
 
 const hook = note(`<
   [~ [d5 eb5] e5 f5 _ [d5 bb4] [b4 c5] d5]
@@ -51,17 +51,17 @@ const hook = note(`<
   [[a3,eb4,f4] ~ ~ ~ ~ ~ ~ [c5 db5]]
   [d5 [f5 bb5] [d5,f5,bb5] ~ ~ ~ ~ ~]
 >`)
-  .sound("grand")
-  .gain(.415)
-  .velocity(.87)
-  .accent("1 .78 .9 1 .84 .73 .88 .76")
-  .gate(.73)
-  .swing(.075, 4)
-  .humanize(.045)
-  .nudge(.004)
-  .release(.115)
-  .pan(.565)
-  .room(.042);
+  .sound('grand')
+  .gain(0.415)
+  .velocity(0.87)
+  .accent('1 .78 .9 1 .84 .73 .88 .76')
+  .gate(0.73)
+  .swing(0.075, 4)
+  .humanize(0.045)
+  .nudge(0.004)
+  .release(0.115)
+  .pan(0.565)
+  .room(0.042);
 
 const grin = note(`<
   [~ ~ ~ [bb3,d4] _ ~ [g3,c4] ~]
@@ -73,17 +73,17 @@ const grin = note(`<
   ~
   [[bb3,f4] ~ [bb3,d4,f4] ~ ~ ~ ~ ~]
 >`)
-  .sound("grand")
-  .gain(.205)
-  .velocity(.74)
-  .accent("1 .8 .87 .76")
-  .gate(.53)
-  .swing(.075, 4)
-  .humanize(.06)
-  .nudge(.009)
-  .release(.09)
-  .pan(.525)
-  .room(.035);
+  .sound('grand')
+  .gain(0.205)
+  .velocity(0.74)
+  .accent('1 .8 .87 .76')
+  .gate(0.53)
+  .swing(0.075, 4)
+  .humanize(0.06)
+  .nudge(0.009)
+  .release(0.09)
+  .pan(0.525)
+  .room(0.035);
 
 const chuckle = note(`<
   [~ ~ ~ ~ ~ ~ ~ ~]
@@ -95,20 +95,20 @@ const chuckle = note(`<
   [~ ~ ~ ~ ~ ~ [a4 bb4] ~]
   [~ ~ f5 ~ ~ ~ ~ ~]
 >`)
-  .sound("gm_clarinet")
-  .gain(.245)
-  .velocity(.78)
-  .accent("1 .72 .84 .69 .92 .74 .86 .67")
-  .gate(.59)
-  .swing(.065, 4)
-  .humanize(.065)
-  .nudge(.013)
-  .attack(.009)
-  .release(.065)
+  .sound('gm_clarinet')
+  .gain(0.245)
+  .velocity(0.78)
+  .accent('1 .72 .84 .69 .92 .74 .86 .67')
+  .gate(0.59)
+  .swing(0.065, 4)
+  .humanize(0.065)
+  .nudge(0.013)
+  .attack(0.009)
+  .release(0.065)
   .hpf(185)
   .lpf(6800)
-  .pan(.655)
-  .room(.046);
+  .pan(0.655)
+  .room(0.046);
 
 const wink = note(`<
   [~ ~ ~ f6 ~ ~ ~ d6]
@@ -120,19 +120,19 @@ const wink = note(`<
   [f5 ~ ~ ~ ~ ~ ~ ~]
   [~ ~ [d6,bb6] ~ ~ ~ ~ ~]
 >`)
-  .sound("marimba")
-  .gain(.205)
-  .velocity(.81)
-  .accent("1 .69 .88 .75 .91 .71 .84 .72")
-  .gate(.36)
-  .swing(.075, 4)
-  .humanize(.055)
-  .nudge(.001)
-  .attack(.001)
-  .release(.072)
+  .sound('marimba')
+  .gain(0.205)
+  .velocity(0.81)
+  .accent('1 .69 .88 .75 .91 .71 .84 .72')
+  .gate(0.36)
+  .swing(0.075, 4)
+  .humanize(0.055)
+  .nudge(0.001)
+  .attack(0.001)
+  .release(0.072)
   .hpf(480)
-  .pan(.335)
-  .room(.028);
+  .pan(0.335)
+  .room(0.028);
 
 const flourish = note(`<
   ~
@@ -144,16 +144,16 @@ const flourish = note(`<
   ~
   ~
 >`)
-  .sound("grand")
-  .gain(.236)
-  .velocity(.72)
-  .accent(".72 .78 .84 1")
-  .gate(.68)
-  .humanize(.035)
-  .nudge(.002)
-  .release(.075)
-  .pan(.59)
-  .room(.042);
+  .sound('grand')
+  .gain(0.236)
+  .velocity(0.72)
+  .accent('.72 .78 .84 1')
+  .gate(0.68)
+  .humanize(0.035)
+  .nudge(0.002)
+  .release(0.075)
+  .pan(0.59)
+  .room(0.042);
 
 const punctuation = note(`<
   ~
@@ -165,40 +165,40 @@ const punctuation = note(`<
   [[f2,c3] ~ ~ ~]
   [~ ~ [bb2,f3,bb3] ~ ~ ~ ~ ~]
 >`)
-  .sound("grand")
-  .gain(.225)
-  .velocity(.9)
-  .gate(.41)
-  .release(.145)
-  .pan(.475)
-  .room(.035);
+  .sound('grand')
+  .gain(0.225)
+  .velocity(0.9)
+  .gate(0.41)
+  .release(0.145)
+  .pan(0.475)
+  .room(0.035);
 
 export default song(
   {
-    title: "帽子里怎么是我的鞋？",
+    title: '帽子里怎么是我的鞋？',
     bpm: 144,
     bars: 8,
     seed: 309,
     loop: false,
     tail: 0,
     polyphony: 48,
-    each: track => track.roomsize(.62).roomfade(.32).roomlp(5800).roompredelay(.006),
+    each: (track) => track.roomsize(0.62).roomfade(0.32).roomlp(5800).roompredelay(0.006),
     master: {
       gain: 1,
       ceiling: -1.2,
       compressor: {
         threshold: -15,
         ratio: 1.8,
-        attack: .021,
-        release: .115
-      }
-    }
+        attack: 0.021,
+        release: 0.115,
+      },
+    },
   },
   {
     stride: stack(stride, heel),
     rag: stack(hook, flourish),
     chords: stack(grin, punctuation),
     clarinet: chuckle,
-    wood: wink
-  }
+    wood: wink,
+  },
 );

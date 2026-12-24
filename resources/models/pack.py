@@ -1,6 +1,6 @@
 import json
-import struct
 import posixpath
+import struct
 import subprocess
 from collections import Counter
 from hashlib import sha256
@@ -8,7 +8,6 @@ from os.path import relpath
 from pathlib import Path
 
 import numpy as np
-
 
 ROOT = Path(__file__).resolve().parents[2]
 SCENES = ROOT / "src/scenes"
@@ -22,11 +21,18 @@ def runtime(name):
 
 def resource_keys(name, document):
     folder = f"scenes/{name}"
-    return list(dict.fromkeys([f"{folder}/scene.gltf", *(
-        posixpath.normpath(f"{folder}/{part['uri']}")
-        for part in [*document["buffers"], *document.get("images", [])]
-        if "uri" in part
-    )]))
+    return list(
+        dict.fromkeys(
+            [
+                f"{folder}/scene.gltf",
+                *(
+                    posixpath.normpath(f"{folder}/{part['uri']}")
+                    for part in [*document["buffers"], *document.get("images", [])]
+                    if "uri" in part
+                ),
+            ]
+        )
+    )
 
 
 def pack_scenes(source, manifest, *, split_meshes=False):

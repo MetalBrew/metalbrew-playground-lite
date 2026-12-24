@@ -9,14 +9,37 @@ import { visualLayer } from './visual.js';
 import { observe } from './observation.js';
 
 export const sceneManifest = 'playground.json';
-const elements = new Set(['mujoco','asset','texture','mesh','material','worldbody','body','geom','joint','freejoint','inertial','site','light','camera','equality','weld','connect','distance','contact','exclude','pair']);
+const elements = new Set([
+  'mujoco',
+  'asset',
+  'texture',
+  'mesh',
+  'material',
+  'worldbody',
+  'body',
+  'geom',
+  'joint',
+  'freejoint',
+  'inertial',
+  'site',
+  'light',
+  'camera',
+  'equality',
+  'weld',
+  'connect',
+  'distance',
+  'contact',
+  'exclude',
+  'pair',
+]);
 export async function prepareScene(project, path, model, physics) {
   const source = project.files.get(normalizePath(path));
   if (typeof source !== 'string') throw Error('Expected project MJCF file');
   const xml = new DOMParser().parseFromString(source, 'application/xml');
   if (xml.doctype || xml.querySelector('parsererror')) throw Error('Invalid MJCF XML');
   const root = xml.documentElement;
-  if (!['mujoco','worldbody','body','geom'].includes(root.tagName)) throw Error('Expected mujoco, worldbody, body or geom');
+  if (!['mujoco', 'worldbody', 'body', 'geom'].includes(root.tagName))
+    throw Error('Expected mujoco, worldbody, body or geom');
   for (const include of root.querySelectorAll('include')) {
     const file = include.getAttribute('file');
     const text = fragments.get(file);
@@ -26,12 +49,20 @@ export async function prepareScene(project, path, model, physics) {
     if (include.hasAttribute('name')) body.setAttribute('name', include.getAttribute('name'));
     include.replaceWith(body);
   }
-  const assets = new Map(), references = new Map();
+  const assets = new Map(),
+    references = new Map();
   const prefix = path.slice(0, path.lastIndexOf('/') + 1);
   for (const node of xml.querySelectorAll('*')) {
-    if (!elements.has(node.tagName) || node.namespaceURI || node.hasAttribute('plugin')) throw Error('Unsupported MJCF element ' + node.tagName);
+    if (!elements.has(node.tagName) || node.namespaceURI || node.hasAttribute('plugin'))
+      throw Error('Unsupported MJCF element ' + node.tagName);
     if (node.hasAttribute('mocap')) throw Error('Mocap bodies are unsupported');
-    if (node.tagName === 'geom' && !['', 'plane', 'sphere', 'capsule', 'ellipsoid', 'cylinder', 'box', 'mesh'].includes(node.getAttribute('type') || '')) throw Error('Unsupported geom type');
+    if (
+      node.tagName === 'geom' &&
+      !['', 'plane', 'sphere', 'capsule', 'ellipsoid', 'cylinder', 'box', 'mesh'].includes(
+        node.getAttribute('type') || '',
+      )
+    )
+      throw Error('Unsupported geom type');
     if (node.hasAttribute('file')) {
       const file = normalizePath(node.getAttribute('file'));
       if (!isGeometry(file) && !/\.png$/i.test(file)) throw Error('Unsupported asset ' + file);
@@ -40,28 +71,41 @@ export async function prepareScene(project, path, model, physics) {
     if (node.tagName === 'geom') {
       if (!node.hasAttribute('mass') && !node.hasAttribute('density')) node.setAttribute('density', '1000');
       if (!node.hasAttribute('contype') && !node.hasAttribute('conaffinity')) {
-        node.setAttribute('contype', '128'); node.setAttribute('conaffinity', '511');
+        node.setAttribute('contype', '128');
+        node.setAttribute('conaffinity', '511');
       }
     }
   }
   const resolved = await meshAssets(project, prefix, new Set(references.values()), assets);
   for (const [node, file] of references) {
     const asset = resolved.get(file);
-    if (asset !== file && !node.hasAttribute('name')) node.setAttribute('name', file.split('/').pop().replace(/\.[^.]+$/, ''));
+    if (asset !== file && !node.hasAttribute('name'))
+      node.setAttribute(
+        'name',
+        file
+          .split('/')
+          .pop()
+          .replace(/\.[^.]+$/, ''),
+      );
     node.setAttribute('file', asset);
   }
   const world = root.tagName === 'mujoco' ? root.querySelector(':scope > worldbody') : root;
   if (!world) throw Error('Expected worldbody');
   const parts = world.tagName === 'worldbody' ? [...world.children] : [world];
   const robots = layout(JSON.parse(project.files.get(sceneManifest)));
-  const base = physics ?? await modelInputs(project, model);
+  const base = physics ?? (await modelInputs(project, model));
   const alternateKey = model.endsWith('/hand') ? model.slice(0, -5) : model + '/hand';
   const alternateTool = model.endsWith('/hand') ? 'gripper' : 'hand';
-  const variant = robots.some(r => r.model === 'semi_lv1' && r.effector === alternateTool) &&
-    project.files.has(modelFolder(alternateKey) + 'world.xml') ? await modelInputs(project, alternateKey) : null;
-  if (variant) for (const [name, value] of variant.assets) if (!base.assets.has(name)) base.assets.set(name, value);
+  const variant =
+    robots.some((r) => r.model === 'semi_lv1' && r.effector === alternateTool) &&
+    project.files.has(modelFolder(alternateKey) + 'world.xml')
+      ? await modelInputs(project, alternateKey)
+      : null;
+  if (variant)
+    for (const [name, value] of variant.assets) if (!base.assets.has(name)) base.assets.set(name, value);
   const template = await assemble(base.xml, robots, {
-    alternate: variant?.xml, alternateTool,
+    alternate: variant?.xml,
+    alternateTool,
     assets: [...(root.querySelector(':scope > asset')?.children ?? [])],
     bodies: parts,
     constraints: root.querySelectorAll(':scope > equality,:scope > contact'),
@@ -101,7 +145,8 @@ export async function scene(ctx, input, signal) {
   if (path.endsWith('.json')) {
     const { bodies } = await ctx.lab({ action: 'inspect' });
     const layer = await visualLayer(ctx.project, path, bodies);
-    const previous = ctx.getLayer(), model = ctx.getVisual();
+    const previous = ctx.getLayer(),
+      model = ctx.getVisual();
     let preview = false;
     try {
       signal.throwIfAborted();
@@ -138,16 +183,23 @@ export async function scene(ctx, input, signal) {
   const value = await ctx.lab({ action, ...config });
   signal.throwIfAborted();
   const result = value.result || value;
-  const summary = { action, path, bodies: result.bodies.map(({ id, name }) => [id, name]), contacts: result.contacts.slice(0, 10) };
+  const summary = {
+    action,
+    path,
+    bodies: result.bodies.map(({ id, name }) => [id, name]),
+    contacts: result.contacts.slice(0, 10),
+  };
   if (action === 'apply') {
     ctx.setLayer(null);
     ctx.project.write(sceneManifest, manifest, 'agent');
     return summary;
   }
   const temp = renderEnvironment(ctx.getVisual(), value.render);
-  temp.update(result.bodies.flatMap(body => [...body.position, ...body.quaternion]));
+  temp.update(result.bodies.flatMap((body) => [...body.position, ...body.quaternion]));
   try {
     const { image } = await observe(ctx, input, signal);
     return { ...summary, image };
-  } finally { temp.dispose(); }
+  } finally {
+    temp.dispose();
+  }
 }

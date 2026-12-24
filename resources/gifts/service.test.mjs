@@ -2,7 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { giftRequest } from './service.mjs';
-import { applyGift, loadAPI, loadSpeechKey, revokeGift, saveAPI, saveSpeechKey, temporaryAPI } from '../../src/authoring/api-config.js';
+import {
+  applyGift,
+  loadAPI,
+  loadSpeechKey,
+  revokeGift,
+  saveAPI,
+  saveSpeechKey,
+  temporaryAPI,
+} from '../../src/authoring/api-config.js';
 import { decodeCode, displayCode, isGiftCode } from '../../src/authoring/gift-format.js';
 
 const origin = 'https://lite.example';
@@ -11,22 +19,40 @@ const profile = { baseUrl: 'https://llm.example/v1', apiKey: 'test-key', model: 
 const example = { action: 'create', code: 'P@3!?', ...profile, speechKey: 'test-voice', overwrite: false };
 let ip = 0;
 function setup() {
-  const rows = new Map(), clientIp = '192.0.2.' + ++ip;
+  const rows = new Map(),
+    clientIp = '192.0.2.' + ++ip;
   const store = {
-    async set(key, value) { rows.set(key, value); },
-    async setJSON(key, value) { rows.set(key, value); },
-    async get(key) { return rows.get(key); },
-    async delete(key) { rows.delete(key); },
+    async set(key, value) {
+      rows.set(key, value);
+    },
+    async setJSON(key, value) {
+      rows.set(key, value);
+    },
+    async get(key) {
+      return rows.get(key);
+    },
+    async delete(key) {
+      rows.delete(key);
+    },
     async list({ prefix, limit }) {
-      return { blobs: [...rows.keys()].filter(key => key.startsWith(prefix)).slice(0, limit).map(key => ({ key })) };
+      return {
+        blobs: [...rows.keys()]
+          .filter((key) => key.startsWith(prefix))
+          .slice(0, limit)
+          .map((key) => ({ key })),
+      };
     },
   };
   async function send(body, options = {}) {
     const request = new Request(origin + '/api/gifts', {
-      method: 'POST', headers: { origin, 'content-type': 'application/json', ...options.headers },
+      method: 'POST',
+      headers: { origin, 'content-type': 'application/json', ...options.headers },
       body: typeof body === 'string' ? body : JSON.stringify(body),
     });
-    const res = await giftRequest({ request, env: { ...env, ...options.env }, clientIp: options.ip ?? clientIp }, store);
+    const res = await giftRequest(
+      { request, env: { ...env, ...options.env }, clientIp: options.ip ?? clientIp },
+      store,
+    );
     assert.equal(res.headers.get('cache-control'), 'no-store');
     const data = await res.json();
     if (!res.ok) assert.deepEqual(Object.keys(data), ['error']);
@@ -43,18 +69,34 @@ function setup() {
 
 test('admin access, strict code, origin, storage and per-source throttling', async () => {
   const { send, admin } = setup();
-  for (const code of ['αlpha', '1234', '123456', null, 12345]) assert.equal((await send({ code })).status, 400);
+  for (const code of ['αlpha', '1234', '123456', null, 12345])
+    assert.equal((await send({ code })).status, 400);
   for (const raw of ['{"code":"12345","code":"56789"}', '{"code":"12345","limit":0}', '{}', 'null', 'bad']) {
     assert.equal((await send(raw)).status, 400);
   }
   assert.equal((await send(example)).status, 403);
   assert.equal((await send(example, { env: { ADMIN_PASSWORD: '' } })).status, 503);
-  assert.equal((await send({ ...example, password: env.ADMIN_PASSWORD }, { env: { GIFT_STORAGE_KEY: '' } })).status, 503);
-  assert.deepEqual((await send({ action: 'list', password: env.ADMIN_PASSWORD }, { env: { GIFT_STORAGE_KEY: '' } })).data, { gifts: null });
+  assert.equal(
+    (await send({ ...example, password: env.ADMIN_PASSWORD }, { env: { GIFT_STORAGE_KEY: '' } })).status,
+    503,
+  );
+  assert.deepEqual(
+    (await send({ action: 'list', password: env.ADMIN_PASSWORD }, { env: { GIFT_STORAGE_KEY: '' } })).data,
+    { gifts: null },
+  );
   assert.equal((await send(example, { headers: { origin: 'https://other.example' } })).status, 403);
   assert.equal((await send(example, { headers: { 'content-type': 'text/plain' } })).status, 415);
-  for (const change of [{ note: 1 }, { note: 'x'.repeat(161) }, { limit: -1 }, { limit: 1.5 }, { overwrite: 1 }, { apiKey: '', speechKey: '' },
-    { baseUrl: 'http://llm.test' }, { baseUrl: 'https://user:pass@llm.test/' }]) await admin({ ...example, ...change }, 400);
+  for (const change of [
+    { note: 1 },
+    { note: 'x'.repeat(161) },
+    { limit: -1 },
+    { limit: 1.5 },
+    { overwrite: 1 },
+    { apiKey: '', speechKey: '' },
+    { baseUrl: 'http://llm.test' },
+    { baseUrl: 'https://user:pass@llm.test/' },
+  ])
+    await admin({ ...example, ...change }, 400);
   for (let i = 0; i < 5; i++) assert.equal((await send({ code: 'wrong' })).status, 401);
   assert.equal((await send({ code: 'again' })).status, 429);
 });
@@ -87,10 +129,14 @@ test('notes stay private and only admins can read the current keys without redee
   assert.doesNotMatch(JSON.stringify([...rows]), /试用班/);
   const keys = { action: 'keys', code: row.code, revision: row.revision };
   assert.equal((await send(keys)).status, 403);
-  const read = params => send({ ...params, password: env.ADMIN_PASSWORD });
+  const read = (params) => send({ ...params, password: env.ADMIN_PASSWORD });
   assert.deepEqual((await read(keys)).data, { apiKey: profile.apiKey, speechKey: example.speechKey });
   assert.deepEqual((await admin({ action: 'list' })).gifts, [row]);
-  assert.deepEqual((await send({ code: row.code })).data, { llm: profile, speechKey: example.speechKey, overwrite: false });
+  assert.deepEqual((await send({ code: row.code })).data, {
+    llm: profile,
+    speechKey: example.speechKey,
+    overwrite: false,
+  });
   const updated = await admin({ ...row, action: 'update', note: '第二批', speechKey: '' });
   assert.equal(updated.note, '第二批');
   assert.equal(updated.count, 1);
@@ -102,8 +148,10 @@ test('notes stay private and only admins can read the current keys without redee
 test('separate requests cannot exceed the last remaining redemption', async () => {
   const { admin, send } = setup();
   await admin({ ...example, limit: 1 });
-  const responses = await Promise.all(Array.from({ length: 4 }, (_, i) => send({ code: example.code }, { ip: '198.51.100.' + i })));
-  assert.equal(responses.filter(result => result.status === 200).length, 1);
+  const responses = await Promise.all(
+    Array.from({ length: 4 }, (_, i) => send({ code: example.code }, { ip: '198.51.100.' + i })),
+  );
+  assert.equal(responses.filter((result) => result.status === 200).length, 1);
   assert.equal((await admin({ action: 'list' })).gifts[0].count, 1);
 });
 
@@ -115,13 +163,19 @@ test('exact ASCII round trip including reserved commands and whitespace', () => 
   }
 });
 
-test('temporary model and speech edits stay in memory and undo independently of saved settings', t => {
+test('temporary model and speech edits stay in memory and undo independently of saved settings', (t) => {
   const saved = new Map();
-  const storage = { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key) };
+  const storage = {
+    getItem: (key) => saved.get(key),
+    setItem: (key, value) => saved.set(key, value),
+    removeItem: (key) => saved.delete(key),
+  };
   for (const [name, value] of Object.entries({ window: new EventTarget(), localStorage: storage })) {
     const descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
     Object.defineProperty(globalThis, name, { value, configurable: true });
-    t.after(() => descriptor ? Object.defineProperty(globalThis, name, descriptor) : delete globalThis[name]);
+    t.after(() =>
+      descriptor ? Object.defineProperty(globalThis, name, descriptor) : delete globalThis[name],
+    );
   }
   saveAPI({ ...profile, apiKey: 'mine' });
   saveSpeechKey('personal');

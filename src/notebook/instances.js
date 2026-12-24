@@ -15,15 +15,25 @@ export function instanceMetadata(mj, model, profile, spec, source) {
   }
   const lift = spec.model === 'semi_lv1_lift';
   if (lift && source?.lift) profile = source;
-  const joints = profile.joints.filter(name => !name.startsWith('head_') || mj.mj_name2id(model, 3, prefix + name) >= 0);
-  const ids = joints.map(name => lookup(3, name));
-  const pick = key => joints.map(name => profile[key][profile.joints.indexOf(name)]);
-  const sides = ['left','right'];
+  const joints = profile.joints.filter(
+    (name) => !name.startsWith('head_') || mj.mj_name2id(model, 3, prefix + name) >= 0,
+  );
+  const ids = joints.map((name) => lookup(3, name));
+  const pick = (key) => joints.map((name) => profile[key][profile.joints.indexOf(name)]);
+  const sides = ['left', 'right'];
   const actuators = names(mj.mjtObj.mjOBJ_ACTUATOR.value, model.nu);
-  const hand_a = sides.map(side => Object.keys(actuators).filter(name => name.startsWith(side + '/')).map(name => actuators[name]));
-  const hand_q = hand_a.map(list => list.map(id => model.jnt_qposadr[model.actuator_trnid[2 * id]]));
-  const hand_limits = hand_a.map(list => list.map(id => Array.from(model.actuator_ctrlrange.slice(2 * id, 2 * id + 2))));
-  const cameras = Object.fromEntries(Object.entries(names(7, model.ncam)).map(([name, id]) => [name, { id, fov: model.cam_fovy[id] }]));
+  const hand_a = sides.map((side) =>
+    Object.keys(actuators)
+      .filter((name) => name.startsWith(side + '/'))
+      .map((name) => actuators[name]),
+  );
+  const hand_q = hand_a.map((list) => list.map((id) => model.jnt_qposadr[model.actuator_trnid[2 * id]]));
+  const hand_limits = hand_a.map((list) =>
+    list.map((id) => Array.from(model.actuator_ctrlrange.slice(2 * id, 2 * id + 2))),
+  );
+  const cameras = Object.fromEntries(
+    Object.entries(names(7, model.ncam)).map(([name, id]) => [name, { id, fov: model.cam_fovy[id] }]),
+  );
   const station = !lift && source?.controlled_q;
   const addresses = new Set(hand_q.flat());
   const feedback = [];
@@ -39,23 +49,48 @@ export function instanceMetadata(mj, model, profile, spec, source) {
     });
   }
   return {
-    id: spec.id, color: spec.color, geoms, feedback,
-    mode: lift ? 'dynamics' : 'workcell', robot: spec.model, robotName: lift ? profile.robotName : 'Semi-MetalBrew-LV1',
-    nq: model.nq, nv: model.nv, dt: model.opt.timestep, base: lookup(1, 'base_link'),
-    lift: lift ? { ...profile.lift, actuator: lookup(mj.mjtObj.mjOBJ_ACTUATOR.value, 'lift'), qadr: model.jnt_qposadr[lookup(3, 'lift_joint')] } : null,
-    qadr: ids.map(id => model.jnt_qposadr[id]), dofs: ids.map(id => model.jnt_dofadr[id]),
-    joints, gains: station ? source.gains : pick('gains'),
-    torque_limits: station ? joints.map(name => source.torque_limits[name]) : pick('torque_limits'),
+    id: spec.id,
+    color: spec.color,
+    geoms,
+    feedback,
+    mode: lift ? 'dynamics' : 'workcell',
+    robot: spec.model,
+    robotName: lift ? profile.robotName : 'Semi-MetalBrew-LV1',
+    nq: model.nq,
+    nv: model.nv,
+    dt: model.opt.timestep,
+    base: lookup(1, 'base_link'),
+    lift: lift
+      ? {
+          ...profile.lift,
+          actuator: lookup(mj.mjtObj.mjOBJ_ACTUATOR.value, 'lift'),
+          qadr: model.jnt_qposadr[lookup(3, 'lift_joint')],
+        }
+      : null,
+    qadr: ids.map((id) => model.jnt_qposadr[id]),
+    dofs: ids.map((id) => model.jnt_dofadr[id]),
+    joints,
+    gains: station ? source.gains : pick('gains'),
+    torque_limits: station ? joints.map((name) => source.torque_limits[name]) : pick('torque_limits'),
     joint_targets: station ? source.joint_targets : pick('joint_targets'),
-    home: station ? source.controlled_q.map(i => source.initial.qpos[i]) : pick('home'),
+    home: station ? source.controlled_q.map((i) => source.initial.qpos[i]) : pick('home'),
     speed: station ? source.collision_meta.speed : null,
-    handHome: station && source.grippers === (spec.effector === 'gripper') ? source.hand_commands.flat() : hand_a.flat().map(() => 0),
-    lower: ids.map(id => model.jnt_range[2 * id]), upper: ids.map(id => model.jnt_range[2 * id + 1]),
-    groups: Object.fromEntries(Object.entries(profile.groups).map(([name, group]) => [name, group.filter(i => i < joints.length)])),
-    hand_a, hand_q, hand_limits,
-    end_effector: ({ hand: 'wuji_hand2', gripper: 'gripper' })[spec.effector] ?? null,
-    wrists: sides.map(side => lookup(1, side + '_wrist_pitch_link')),
-    sites: { ...names(6, model.nsite), left_wrist: -1, right_wrist: -2 }, cameras,
+    handHome:
+      station && source.grippers === (spec.effector === 'gripper')
+        ? source.hand_commands.flat()
+        : hand_a.flat().map(() => 0),
+    lower: ids.map((id) => model.jnt_range[2 * id]),
+    upper: ids.map((id) => model.jnt_range[2 * id + 1]),
+    groups: Object.fromEntries(
+      Object.entries(profile.groups).map(([name, group]) => [name, group.filter((i) => i < joints.length)]),
+    ),
+    hand_a,
+    hand_q,
+    hand_limits,
+    end_effector: { hand: 'wuji_hand2', gripper: 'gripper' }[spec.effector] ?? null,
+    wrists: sides.map((side) => lookup(1, side + '_wrist_pitch_link')),
+    sites: { ...names(6, model.nsite), left_wrist: -1, right_wrist: -2 },
+    cameras,
   };
 }
 
@@ -74,8 +109,12 @@ export function transferJoints(mj, from, to) {
       if (from.model.names[from.model.name_jntadr[k]]) continue;
     }
     if (k < 0 || from.model.jnt_type[k] !== model.jnt_type[j]) continue;
-    for (const [addresses, values] of [['jnt_qposadr','qpos'], ['jnt_dofadr','qvel']]) {
-      const start = from.model[addresses][k], end = from.model[addresses][k + 1] ?? from.data[values].length;
+    for (const [addresses, values] of [
+      ['jnt_qposadr', 'qpos'],
+      ['jnt_dofadr', 'qvel'],
+    ]) {
+      const start = from.model[addresses][k],
+        end = from.model[addresses][k + 1] ?? from.data[values].length;
       data[values].set(from.data[values].subarray(start, end), model[addresses][j]);
     }
   }
@@ -84,7 +123,8 @@ export function transferJoints(mj, from, to) {
     const k = name && mj.mj_name2id(from.model, mj.mjtObj.mjOBJ_ACTUATOR.value, name);
     if (name && k >= 0) data.ctrl[j] = from.data.ctrl[k];
   }
-  for (const key of ['mocap_pos','mocap_quat']) if (data[key].length === from.data[key].length) data[key].set(from.data[key]);
+  for (const key of ['mocap_pos', 'mocap_quat'])
+    if (data[key].length === from.data[key].length) data[key].set(from.data[key]);
   data.time = from.data.time;
   mj.mj_forward(model, data);
 }

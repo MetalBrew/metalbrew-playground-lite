@@ -13,8 +13,9 @@ export function notebookCameraMounts(mj, model, meta, profile) {
   const camera = left ?? meta.cameras.head_camera;
   const head = camera && cameraMount(model, meta, camera.id);
   if (left) {
-    head.fov = 2 * Math.atan(profile.height * profile.pixelPitch / (2 * profile.focalLength)) * 180 / Math.PI;
-    head.near = .05;
+    head.fov =
+      (2 * Math.atan((profile.height * profile.pixelPitch) / (2 * profile.focalLength)) * 180) / Math.PI;
+    head.near = 0.05;
   }
   return [...wristCameraMounts(mj, model, meta), head];
 }
@@ -23,8 +24,10 @@ export function wristCameraMounts(mj, model, meta) {
   return ['left', 'right'].map((side) => {
     const cameraName = `${side}_wrist_camera`;
     const cameraType = mj.mjtObj.mjOBJ_CAMERA.value;
-    let camera = meta.cameras?.[`${side}/${cameraName}`]?.id ?? meta.cameras?.[cameraName]?.id
-      ?? mj.mj_name2id(model, cameraType, `${side}/${cameraName}`);
+    let camera =
+      meta.cameras?.[`${side}/${cameraName}`]?.id ??
+      meta.cameras?.[cameraName]?.id ??
+      mj.mj_name2id(model, cameraType, `${side}/${cameraName}`);
     if (camera < 0) camera = mj.mj_name2id(model, cameraType, cameraName);
     return camera < 0 ? null : cameraMount(model, meta, camera);
   });

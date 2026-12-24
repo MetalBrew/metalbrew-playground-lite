@@ -4,7 +4,13 @@ import { test } from 'node:test';
 import { createServer } from 'vite';
 import { chooseChat, directory, turns } from '../../src/create/storage.js';
 import { createPermission } from '../../src/create/permission.js';
-import { beginChanges, finishChanges, openWorkspace, parseDocument, uniquePath } from '../../src/workspace/store.js';
+import {
+  beginChanges,
+  finishChanges,
+  openWorkspace,
+  parseDocument,
+  uniquePath,
+} from '../../src/workspace/store.js';
 import { importAttachments, attachmentImages } from '../../src/create/attachments.js';
 import { changeSummary } from '../../src/create/change-summary.js';
 import { createExecution } from '../../src/create/session.js';
@@ -23,7 +29,8 @@ test.afterEach(() => {
 const unloading = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 
 test('Only changed examples retain editor state. Chat spans examples and survives project reset.', () => {
-  const a = open('A'), b = open('B');
+  const a = open('A'),
+    b = open('B');
   a.state.view.scroll = 80;
   assert.equal(open('A').state.view.scroll, undefined);
   a.write('a.py', 'import os');
@@ -46,8 +53,16 @@ test('Only changed examples retain editor state. Chat spans examples and survive
 
 test('Agent approval follows only the authored scene script versions across reloads', () => {
   const project = open('agent-scripts');
-  const effect = 'scene/scripts/visual.js', style = 'scene/ui/panel.css';
-  project.apply(new Map([[effect, 'export function initialize() {}'], [style, '.panel {}'], ['data.js', 'other']]), 'agent');
+  const effect = 'scene/scripts/visual.js',
+    style = 'scene/ui/panel.css';
+  project.apply(
+    new Map([
+      [effect, 'export function initialize() {}'],
+      [style, '.panel {}'],
+      ['data.js', 'other'],
+    ]),
+    'agent',
+  );
   const current = open(project.id);
   const { approved } = current.state;
   assert.deepEqual([...approved.keys()], [effect, style]);
@@ -61,7 +76,7 @@ test('Agent approval follows only the authored scene script versions across relo
   current.reset();
 });
 
-test('Built-in downloads are clean and edited projects warn until all changes are reverted', t => {
+test('Built-in downloads are clean and edited projects warn until all changes are reverted', (t) => {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
   Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: {} });
   t.after(() => {
@@ -116,7 +131,10 @@ test('Attachments keep original bytes, avoid overwrites and reset with the examp
   assert.equal(project.files.get('upload/shape.png'), 'existing');
   assert.deepEqual(project.files.get(paths[0]), image);
   assert.equal(project.files.get(paths[1]), '中文');
-  assert.deepEqual(images.map(part => part.mediaType), ['image/png', 'image/png']);
+  assert.deepEqual(
+    images.map((part) => part.mediaType),
+    ['image/png', 'image/png'],
+  );
   controller.abort();
   await assert.rejects(importAttachments(project, [note], controller.signal), { name: 'AbortError' });
   assert.equal(project.files.has('upload/note-2.txt'), false);
@@ -141,7 +159,11 @@ test('Moves preserve nested and binary files, invalid edits leave the workspace 
 });
 
 test('Notebooks can move, disappear, reopen and reset like other project files', () => {
-  const source = JSON.stringify({ nbformat: 4, metadata: {}, cells: [{ cell_type: 'code', source: ['print(1)'] }] });
+  const source = JSON.stringify({
+    nbformat: 4,
+    metadata: {},
+    cells: [{ cell_type: 'code', source: ['print(1)'] }],
+  });
   const original = new Map([[mainFile, source]]);
   const project = open('books', original);
   assert.equal(project.book, mainFile);
@@ -167,9 +189,15 @@ test('Notebooks can move, disappear, reopen and reset like other project files',
 });
 
 test('Suggested names handle compound extensions, dotfiles and implicit directories', () => {
-  const project = open('suggestions', new Map([
-    ['src/main.py', ''], ['src/main-2.py/a.txt', ''], ['src/.env', ''], ['v1.1/data.tar.gz', ''],
-  ]));
+  const project = open(
+    'suggestions',
+    new Map([
+      ['src/main.py', ''],
+      ['src/main-2.py/a.txt', ''],
+      ['src/.env', ''],
+      ['v1.1/data.tar.gz', ''],
+    ]),
+  );
   assert.equal(uniquePath('src/main.py', project.occupied), 'src/main-3.py');
   assert.equal(uniquePath('src/.env', project.occupied), 'src/.env-2');
   assert.equal(uniquePath('v1.1/data.tar.gz', project.occupied), 'v1.1/data.tar-2.gz');
@@ -178,7 +206,13 @@ test('Suggested names handle compound extensions, dotfiles and implicit director
 
 test('Output tracks its source when switching, moving and deleting notebook files', () => {
   const source = JSON.stringify({ cells: [{ cell_type: 'code', id: 'same', source: '' }] });
-  const project = open('output', new Map([[mainFile, source], ['other.ipynb', source]]));
+  const project = open(
+    'output',
+    new Map([
+      [mainFile, source],
+      ['other.ipynb', source],
+    ]),
+  );
   const execution = createExecution(project, assert.fail);
   execution.begin('user');
   project.selectBook('other.ipynb');
@@ -189,9 +223,12 @@ test('Output tracks its source when switching, moving and deleting notebook file
   project.move('src', 'lib');
   execution.receive(message);
   execution.finish(true);
-  assert.deepEqual(execution.log.map(item => item.path), ['lib/file.ipynb', 'lib/file.ipynb']);
+  assert.deepEqual(
+    execution.log.map((item) => item.path),
+    ['lib/file.ipynb', 'lib/file.ipynb'],
+  );
   project.move('lib');
-  assert(execution.log.every(item => !item.path));
+  assert(execution.log.every((item) => !item.path));
   project.reset();
 });
 
@@ -230,13 +267,19 @@ test('Kernel and agent changes can remove the original notebook without recreati
 test('A tool turn records Python writes and preserves concurrent human edits', async () => {
   const project = open('D');
   const alerts = [];
-  const execution = createExecution(project, message => alerts.push(message));
+  const execution = createExecution(project, (message) => alerts.push(message));
   beginChanges();
   project.write('model.py', 'first', 'agent');
   const { done, changes } = execution.begin('agent', 'model.py');
   assert.equal(changes.get('model.py'), 'first');
   project.write('model.py', 'manual', 'editor');
-  execution.receive({ type: 'files', changes: new Map([['model.py', 'stale'], ['result.txt', 'ok']]) });
+  execution.receive({
+    type: 'files',
+    changes: new Map([
+      ['model.py', 'stale'],
+      ['result.txt', 'ok'],
+    ]),
+  });
   execution.receive({ kind: 'stream', content: { text: 'hello' } });
   execution.finish(true);
   assert.equal((await done).output, 'hello');
@@ -254,42 +297,73 @@ test('A tool turn records Python writes and preserves concurrent human edits', a
   assert.equal(unloading(), false);
 });
 
-test('Starting chat does not statically import other examples’ pages and notebooks', async t => {
-  const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
+test('Starting chat does not statically import other examples’ pages and notebooks', async (t) => {
+  const server = await createServer({
+    configFile: false,
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  });
   t.after(() => server.close());
   const { deps, dynamicDeps } = await server.transformRequest('/src/create/tree.js', { ssr: true });
   const documents = /\/(?:notebook-api\.md|home_(?:en|zh)\.html|notebook\.ipynb)\?raw$/;
-  assert.deepEqual(deps.filter(path => documents.test(path)), []);
-  assert.ok(dynamicDeps.some(path => path.endsWith('/docs/notebook-api.md?raw')));
-  for (const file of ['A04_parcel_ramps/ui/home_en.html', 'B01_feedback/zh/notebook.ipynb', 'D01_motion_generation/ui/home_en.html']) {
+  assert.deepEqual(
+    deps.filter((path) => documents.test(path)),
+    [],
+  );
+  assert.ok(dynamicDeps.some((path) => path.endsWith('/docs/notebook-api.md?raw')));
+  for (const file of [
+    'A04_parcel_ramps/ui/home_en.html',
+    'B01_feedback/zh/notebook.ipynb',
+    'D01_motion_generation/ui/home_en.html',
+  ]) {
     assert.ok(dynamicDeps.includes('/src/scenes/' + file + '?raw'), file);
   }
 });
 
-test('D01 loads the full performance skill without unrelated Notebook instructions', async t => {
-  const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
+test('D01 loads the full performance skill without unrelated Notebook instructions', async (t) => {
+  const server = await createServer({
+    configFile: false,
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  });
   t.after(() => server.close());
   const { selectSkills } = await server.ssrLoadModule('/src/create/skills.js');
   const studio = 'D01_motion_generation';
   const loaded = selectSkills([], studio);
-  assert.deepEqual(loaded.map(s => s.id), ['motion']);
+  assert.deepEqual(
+    loaded.map((s) => s.id),
+    ['motion'],
+  );
   const [motion] = loaded;
-  assert.deepEqual(selectSkills([], 'D03_video_imitation').map(s => s.id), ['motion']);
+  assert.deepEqual(
+    selectSkills([], 'D03_video_imitation').map((s) => s.id),
+    ['motion'],
+  );
   assert.match(motion.text, /projected_hands/);
   for (const file of ['motion-design.md', 'robot.md']) {
     assert.ok(motion.text.includes(readFileSync('src/scenes/' + studio + '/' + file, 'utf8')), file);
   }
   assert.match(motion.text, /check_sync\(motion, robot, contacts\)/);
-  assert.ok(selectSkills(['vision'], studio).some(s => s.id === 'vision'));
+  assert.ok(selectSkills(['vision'], studio).some((s) => s.id === 'vision'));
   const ordinary = selectSkills([], 'B01_feedback');
-  assert.deepEqual(ordinary.map(s => s.id), ['rua']);
-  assert.deepEqual(selectSkills(['rua'], 'C01_tag_pick').map(s => s.id), ['rua']);
+  assert.deepEqual(
+    ordinary.map((s) => s.id),
+    ['rua'],
+  );
+  assert.deepEqual(
+    selectSkills(['rua'], 'C01_tag_pick').map((s) => s.id),
+    ['rua'],
+  );
   assert.ok(!ordinary.includes(motion));
   assert.ok(selectSkills(['motion'], 'B01_feedback').includes(motion));
 });
 
-test('Every bundled notebook keeps its private modules separate from the runtime', async t => {
-  const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
+test('Every bundled notebook keeps its private modules separate from the runtime', async (t) => {
+  const server = await createServer({
+    configFile: false,
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  });
   t.after(() => server.close());
   const { createProject } = await server.ssrLoadModule('/src/workspace/project.js');
   const sample = createProject({
@@ -304,13 +378,20 @@ test('Every bundled notebook keeps its private modules separate from the runtime
   for (const name of readdirSync('src/scenes')) {
     const dir = 'src/scenes/' + name + '/';
     if (!existsSync(dir + 'zh/notebook.ipynb')) continue;
-    const pythonModules = Object.fromEntries(readdirSync(dir).filter(path => path.endsWith('.py')).map(path => [
-      'metalbrew_playground.scenes.' + name + '.' + path.slice(0, -3), readFileSync(dir + path, 'utf8'),
-    ]));
+    const pythonModules = Object.fromEntries(
+      readdirSync(dir)
+        .filter((path) => path.endsWith('.py'))
+        .map((path) => [
+          'metalbrew_playground.scenes.' + name + '.' + path.slice(0, -3),
+          readFileSync(dir + path, 'utf8'),
+        ]),
+    );
     for (const lang of ['zh', 'en']) {
       const notebook = JSON.parse(readFileSync(dir + lang + '/notebook.ipynb', 'utf8'));
       const config = JSON.parse(readFileSync(dir + 'playground.json', 'utf8'));
-      const homes = Object.fromEntries(['zh', 'en'].map(key => [key, readFileSync(dir + 'ui/home_' + key + '.html', 'utf8')]));
+      const homes = Object.fromEntries(
+        ['zh', 'en'].map((key) => [key, readFileSync(dir + 'ui/home_' + key + '.html', 'utf8')]),
+      );
       const intro = homes[lang];
       const { files } = createProject({ entry: { id: name, config }, homes, pythonModules, notebook });
       for (const key of ['zh', 'en']) assert.equal(files.get('scene/ui/home_' + key + '.html'), homes[key]);
@@ -321,7 +402,7 @@ test('Every bundled notebook keeps its private modules separate from the runtime
       const book = parseDocument(files.get(mainFile));
       assert.equal(book.metadata.metalbrew.id, name);
       if (/^B\d\d_/.test(name) || name === 'C01_tag_pick') {
-        const code = book.cells.filter(cell => cell.cell_type === 'code');
+        const code = book.cells.filter((cell) => cell.cell_type === 'code');
         assert.equal(code[0].metadata.metalbrew?.collapsed, true, name);
         assert(!code[1].metadata.metalbrew?.collapsed, name);
         if (config.robots?.length > 1) {
@@ -330,7 +411,7 @@ test('Every bundled notebook keeps its private modules separate from the runtime
             assert(sim.includes('Robot(instance="' + id + '")'), name);
             assert(real.includes('Robot(instance="R' + (index + 1) + '")'), name);
           }
-          const program = code.map(cell => cell.source).join('\n');
+          const program = code.map((cell) => cell.source).join('\n');
           assert.match(program, /if __SIM__:\s+from metalbrew_playground import scene\b/, name);
           assert.match(program, /scene\.run\([\s\S]*else:\s+\w+\.run\(/, name);
         } else {
@@ -344,9 +425,10 @@ test('Every bundled notebook keeps its private modules separate from the runtime
       const paths = [...files.keys()];
       assert(!files.has('scene/metalbrew_playground/scene.py'));
       assert(!files.has('scene/metalbrew_playground/__init__.py'));
-      assert(!paths.some(path => path.startsWith('metalbrew_sdk') || path.includes('/notebook/')));
-      for (const key of Object.keys(pythonModules)) assert(files.has('scene/' + key.replaceAll('.', '/') + '.py'));
-      for (const text of [...files.values(), ...book.cells.map(cell => cell.source)]) {
+      assert(!paths.some((path) => path.startsWith('metalbrew_sdk') || path.includes('/notebook/')));
+      for (const key of Object.keys(pythonModules))
+        assert(files.has('scene/' + key.replaceAll('.', '/') + '.py'));
+      for (const text of [...files.values(), ...book.cells.map((cell) => cell.source)]) {
         assert.doesNotMatch(text, /^\s*(?:from|import) metalbrew\b/m);
         for (const [, module] of text.matchAll(/^\s*(?:from|import) (metalbrew_sdk(?:\.\w+)*)\b/gm)) {
           const file = 'src/python/' + module.replaceAll('.', '/');
@@ -355,7 +437,10 @@ test('Every bundled notebook keeps its private modules separate from the runtime
         for (const [, module] of text.matchAll(/^\s*(?:from|import) (metalbrew_playground(?:\.\w+)*)\b/gm)) {
           if (module === 'metalbrew_playground' || module === 'metalbrew_playground.scene') continue;
           const file = 'scene/' + module.replaceAll('.', '/');
-          assert(files.has(file + '.py') || paths.some(path => path.startsWith(file + '/')), name + ' ' + file);
+          assert(
+            files.has(file + '.py') || paths.some((path) => path.startsWith(file + '/')),
+            name + ' ' + file,
+          );
         }
       }
     }
@@ -364,14 +449,22 @@ test('Every bundled notebook keeps its private modules separate from the runtime
 
 test('REAL approval covers one execution on one device and cannot survive revocation', async () => {
   const device = { id: 'R1', info: { id: 'mock' } };
-  let approvals = 0, stops = 0, resolve, signal;
-  const permission = createPermission((id, code, request, abort) => {
-    assert.equal(id, 'R1 · mock');
-    assert.equal(code, 'test');
-    signal = abort;
-    approvals++;
-    return new Promise(done => { resolve = done; });
-  }, () => stops++);
+  let approvals = 0,
+    stops = 0,
+    resolve,
+    signal;
+  const permission = createPermission(
+    (id, code, request, abort) => {
+      assert.equal(id, 'R1 · mock');
+      assert.equal(code, 'test');
+      signal = abort;
+      approvals++;
+      return new Promise((done) => {
+        resolve = done;
+      });
+    },
+    () => stops++,
+  );
   permission.begin('agent', 'test', device);
   assert.equal(await permission.acquire(device), false);
   permission.end();
@@ -408,14 +501,23 @@ test('REAL approval covers one execution on one device and cannot survive revoca
   assert.equal(approvals, 3);
 });
 
-test('Browser shell supports pipelines and treats SDK mounts as read-only', async t => {
+test('Browser shell supports pipelines and treats SDK mounts as read-only', async (t) => {
   let result;
-  globalThis.self = { postMessage(message) { result = message; } };
-  t.after(() => { delete globalThis.self; });
+  globalThis.self = {
+    postMessage(message) {
+      result = message;
+    },
+  };
+  t.after(() => {
+    delete globalThis.self;
+  });
   await import('../../src/create/shell-worker.js');
   const cwd = '/workspace/example';
-  const entries = new Map([[cwd + '/notes.txt', 'hello'], ['/sdk/reference.py', 'unchanged']]);
-  const run = async command => {
+  const entries = new Map([
+    [cwd + '/notes.txt', 'hello'],
+    ['/sdk/reference.py', 'unchanged'],
+  ]);
+  const run = async (command) => {
     result = undefined;
     await self.onmessage({ data: { entries, cwd, command } });
     return result;
@@ -431,8 +533,9 @@ test('Browser shell supports pipelines and treats SDK mounts as read-only', asyn
 
 test('Only the latest turn can undo all workspace changes across projects including subsequent manual edits', async () => {
   const { undoChanges } = await import('../../src/workspace/store.js');
-  const a = open('undo_a'), b = open('undo_b');
-  const resolve = id => id === a.id ? a : b;
+  const a = open('undo_a'),
+    b = open('undo_b');
+  const resolve = (id) => (id === a.id ? a : b);
   beginChanges();
   a.write('prior.py', 'before', 'agent');
   const stale = finishChanges();
@@ -457,9 +560,13 @@ test('Cancelled worker cannot write into a new turn. Multiple MIME variants repr
   const project = open('cancelled');
   const execution = createExecution(project, assert.fail);
   const { done } = execution.begin('agent');
-  for (let i = 0; i < 2; i++) execution.receive({ kind: 'display_data', content: { data: { 'image/png': 'data', 'image/jpeg': 'alternative' } } });
+  for (let i = 0; i < 2; i++)
+    execution.receive({
+      kind: 'display_data',
+      content: { data: { 'image/png': 'data', 'image/jpeg': 'alternative' } },
+    });
   execution.cancel();
-  execution.receive({ type: 'files', changes: new Map([['late.txt','late']]) });
+  execution.receive({ type: 'files', changes: new Map([['late.txt', 'late']]) });
   execution.finish(true);
   const result = await done;
   assert.equal(result.success, false);
@@ -472,8 +579,15 @@ test('Cancelled worker cannot write into a new turn. Multiple MIME variants repr
 });
 
 test('Diff summary counts notebook source, moved files and ordinary text without counting binary bytes', () => {
-  const book = source => JSON.stringify({ cells: [{ id: 'x', cell_type: 'code', source }] });
-  const project = open('diff', new Map([['script.py', 'a\nb\n'], [mainFile, book('x\ny')], ['old', 'delete me']]));
+  const book = (source) => JSON.stringify({ cells: [{ id: 'x', cell_type: 'code', source }] });
+  const project = open(
+    'diff',
+    new Map([
+      ['script.py', 'a\nb\n'],
+      [mainFile, book('x\ny')],
+      ['old', 'delete me'],
+    ]),
+  );
   beginChanges();
   project.move('script.py', 'renamed.py');
   project.write('renamed.py', 'a\nb\nc\n');
@@ -483,8 +597,8 @@ test('Diff summary counts notebook source, moved files and ordinary text without
   const diff = finishChanges();
   const { added, removed, files } = changeSummary(diff);
   assert.deepEqual([added, removed, files.length], [3, 2, 4]);
-  assert.equal(files.find(file => file.path === mainFile).target, 'x');
-  assert.equal(files.find(file => file.path === 'frame.png').binary, true);
+  assert.equal(files.find((file) => file.path === mainFile).target, 'x');
+  assert.equal(files.find((file) => file.path === 'frame.png').binary, true);
   assert.equal(diff.size, 5);
   const invalid = changeSummary(new Map([['/workspace/diff/invalid.ipynb', { after: 'not a notebook' }]]));
   assert.equal(invalid.added, 1);
@@ -493,7 +607,12 @@ test('Diff summary counts notebook source, moved files and ordinary text without
 test('RUA hardware access is scoped to a single dedicated operation and device', async () => {
   let stopped = false;
   const device = {};
-  const access = createPermission(() => assert.fail('No per-command prompt'), () => { stopped = true; });
+  const access = createPermission(
+    () => assert.fail('No per-command prompt'),
+    () => {
+      stopped = true;
+    },
+  );
   access.begin('rua', '', device);
   assert.equal(await access.acquire({}), false);
   assert.equal(await access.acquire(device), true);

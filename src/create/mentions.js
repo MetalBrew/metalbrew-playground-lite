@@ -9,8 +9,13 @@ import { skills } from './skills.js';
 import { directory, turns } from './storage.js';
 import { activeProject } from './host.js';
 
-const tokens = new Map(skills.flatMap(skill => [skill.id, skill.zh.replaceAll(' ', '')].map(name => ['$' + name, skill.id])));
-const pattern = new RegExp('\\$(?:' + [...tokens.keys()].map(key => key.slice(1)).join('|') + ')(?![a-zA-Z0-9_])', 'g');
+const tokens = new Map(
+  skills.flatMap((skill) => [skill.id, skill.zh.replaceAll(' ', '')].map((name) => ['$' + name, skill.id])),
+);
+const pattern = new RegExp(
+  '\\$(?:' + [...tokens.keys()].map((key) => key.slice(1)).join('|') + ')(?![a-zA-Z0-9_])',
+  'g',
+);
 export function highlight(node, text) {
   node.replaceChildren();
   let start = 0;
@@ -20,7 +25,7 @@ export function highlight(node, text) {
   }
   node.append(text.slice(start));
 }
-export const selectedSkills = text => [...text.matchAll(pattern)].map(match => tokens.get(match[0]));
+export const selectedSkills = (text) => [...text.matchAll(pattern)].map((match) => tokens.get(match[0]));
 
 export async function boundProject(id = directory()) {
   return activeProject()?.id === id ? activeProject() : (await import('./tree.js')).resolveProject(id);
@@ -43,9 +48,14 @@ export function createMentions(form, input, selectFile, command) {
   form.append(menu);
   trigger.popoverTargetElement = menu;
   trigger.setAttribute('aria-haspopup', 'listbox');
-  let files = [], rows, index;
+  let files = [],
+    rows,
+    index;
   function focus(i, scroll = true) {
-    if (!rows.length) { search.removeAttribute('aria-activedescendant'); return; }
+    if (!rows.length) {
+      search.removeAttribute('aria-activedescendant');
+      return;
+    }
     rows[index]?.setAttribute('aria-selected', 'false');
     index = (i + rows.length) % rows.length;
     const row = rows[index];
@@ -58,7 +68,7 @@ export function createMentions(form, input, selectFile, command) {
     rows = [];
     const query = search.value.toLowerCase().trim();
     const t = msg.createMode;
-    const matches = value => value.toLowerCase().includes(query);
+    const matches = (value) => value.toLowerCase().includes(query);
     function option(icon, label, hint, action) {
       const row = button(label, icon, () => {
         menu.hidePopover();
@@ -70,19 +80,22 @@ export function createMentions(form, input, selectFile, command) {
       row.id = 'agent-option-' + i;
       row.tabIndex = -1;
       row.setAttribute('role', 'option');
-      row.onpointermove = () => { if (index !== i) focus(i, false); };
+      row.onpointermove = () => {
+        if (index !== i) focus(i, false);
+      };
       rows.push(row);
       list.append(row);
     }
     if (matches('RUA ' + t.openRua)) option(Robot, t.openRua, '/RUA', () => command('rua'));
-    if (!query || matches(t.attach)) option(Upload, t.attach, 'upload/', () => form.querySelector('.studio-media').click());
-    const filtered = skills.filter(s => matches([s.zh, s.en, '$' + s.id].join(' ')));
+    if (!query || matches(t.attach))
+      option(Upload, t.attach, 'upload/', () => form.querySelector('.studio-media').click());
+    const filtered = skills.filter((s) => matches([s.zh, s.en, '$' + s.id].join(' ')));
     if (filtered.length) list.append(element('strong', '', t.skills));
     for (const skill of filtered) {
       option(Skill, skill[locale], '$' + skill.id, () => input.insertSkill(skill.id));
     }
     for (const uploaded of [true, false]) {
-      const paths = files.filter(path => path.startsWith('upload/') === uploaded && matches(path));
+      const paths = files.filter((path) => path.startsWith('upload/') === uploaded && matches(path));
       if (paths.length) list.append(element('strong', '', uploaded ? t.uploads : t.projectFiles));
       for (const path of paths) option(FileText, path, '', () => selectFile(path));
     }
@@ -92,12 +105,21 @@ export function createMentions(form, input, selectFile, command) {
   }
   function position() {
     const rect = field.parentElement.getBoundingClientRect();
-    Object.assign(menu.style, { left: rect.left + 'px', width: rect.width + 'px',
-      bottom: (innerHeight - rect.top + 6) + 'px', maxHeight: Math.max(100, rect.top - 16) + 'px' });
+    Object.assign(menu.style, {
+      left: rect.left + 'px',
+      width: rect.width + 'px',
+      bottom: innerHeight - rect.top + 6 + 'px',
+      maxHeight: Math.max(100, rect.top - 16) + 'px',
+    });
   }
-  const paths = project => [...project.files].filter(([, data]) => data != null).map(([path]) => path).sort();
-  let loading = false, pending = false;
-  menu.onbeforetoggle = event => {
+  const paths = (project) =>
+    [...project.files]
+      .filter(([, data]) => data != null)
+      .map(([path]) => path)
+      .sort();
+  let loading = false,
+    pending = false;
+  menu.onbeforetoggle = (event) => {
     if (event.newState !== 'open') return;
     if (turns().binding) return event.preventDefault();
     position();
@@ -127,17 +149,23 @@ export function createMentions(form, input, selectFile, command) {
       list.append(element('small', 'agent-empty', error.message));
     }
   };
-  search.oninput = () => { pending = false; render(); };
-  menu.onkeydown = event => {
-    if (event.isComposing || !['ArrowDown','ArrowUp','Enter','Tab','Escape'].includes(event.key)) return;
+  search.oninput = () => {
+    pending = false;
+    render();
+  };
+  menu.onkeydown = (event) => {
+    if (event.isComposing || !['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(event.key)) return;
     event.preventDefault();
     event.stopPropagation();
-    if (event.key === 'Escape') { menu.hidePopover(); input.focus(); }
-    else if (event.key === 'Enter' || event.key === 'Tab') {
+    if (event.key === 'Escape') {
+      menu.hidePopover();
+      input.focus();
+    } else if (event.key === 'Enter' || event.key === 'Tab') {
       if (loading && !rows.length) pending = true;
       else rows[index]?.click();
-    }
-    else focus(index + (event.key === 'ArrowDown' ? 1 : -1));
+    } else focus(index + (event.key === 'ArrowDown' ? 1 : -1));
   };
-  window.addEventListener('resize', () => { if (menu.matches(':popover-open')) position(); });
+  window.addEventListener('resize', () => {
+    if (menu.matches(':popover-open')) position();
+  });
 }

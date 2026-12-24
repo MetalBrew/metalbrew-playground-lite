@@ -4,7 +4,7 @@ from typing import NamedTuple
 
 from pyodide.ffi import jsnull
 
-from .._browser import BrowserBackend
+from ..browser import BrowserBackend
 
 __all__ = ["AXES", "EncoderStatus", "WaistEncoder"]
 AXES = ("waist_roll", "waist_pitch")
@@ -23,16 +23,16 @@ class EncoderStatus(NamedTuple):
 
 class WaistEncoder:
     def __init__(self, *, instance=None):
-        self._backend = BrowserBackend(backend="real", instance=instance)
-        if not self._backend.device_info().get("encoder"):
+        self.backend = BrowserBackend(backend="real", instance=instance)
+        if not self.backend.device_info().get("encoder"):
             raise RuntimeError("Waist encoder is unavailable")
-        self._closed = False
+        self.closed = False
 
     def read(self):
         states = dict.fromkeys(AXES)
-        if self._closed:
+        if self.closed:
             return states
-        rows = self._backend.device_snapshot().get("encoder")
+        rows = self.backend.device_snapshot().get("encoder")
         if rows is None or rows is jsnull:
             return states
         for axis in AXES:
@@ -53,7 +53,7 @@ class WaistEncoder:
         raise NotImplementedError("Calibration requires the robot console")
 
     def close(self):
-        self._closed = True
+        self.closed = True
 
     def __enter__(self):
         return self

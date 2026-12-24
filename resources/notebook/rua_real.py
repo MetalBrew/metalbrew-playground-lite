@@ -4,7 +4,6 @@ import os
 
 from playwright.sync_api import sync_playwright
 
-# Replace the gateway at the device boundary. A control request fails the test.
 GATEWAY = """
 export function openRobot({onState,onClose}) {
   const joints = window.axes ??= [...new Set([...host.runtime().status().joints, 'head_yaw_joint', 'head_pitch_joint'])];
@@ -40,6 +39,7 @@ export function openRobot({onState,onClose}) {
   };
 }
 """
+
 
 def exercise(page):
     port = int(os.getenv("VITE_PORT", "5173"))
@@ -87,18 +87,15 @@ def exercise(page):
         print(log.strip())
 
     check("""s=robot.state()
-assert s.arms['right']['tool']=='wuji_hand2' and 'width' not in s.arms['right']
-assert s.arms['left']['tool']=='gripper' and np.isclose(s.arms['left']['width'],.105)
-print(s['cameras'])
+assert s.arms['right']['tool']=='wuji_hand2' and 'width_m' not in s.arms['right']
+assert s.arms['left']['tool']=='gripper' and np.isclose(s.arms['left']['width_m'],.105)
 head=robot.camera('head')
 right=robot.camera('right',crop=(20,10,200,180))
 left=robot.camera('left')
-for f in [head,right,left]:
-    print(f.camera,f.sync,f.position,f.state_interval)
-    assert f.time is None and f.depth is None
 assert head.rgb.shape[:2]==(360,640) and head.rgb[180,160,0]<10 and head.rgb[180,480,0]>240
 for f in [head,right,left]:
-    assert f.sync=='stationary-estimate'
+    assert f.time is None and f.depth is None
+    assert f.sync=='current-state-estimate'
     assert np.allclose(f.rotation.T@f.rotation,np.eye(3))
     assert np.allclose(f.project(f.position+f.rays(f.center)[0])[0],f.center)
 assert np.allclose(left.position,[.36033159,.16573595,.20400305],atol=1e-6)
@@ -110,14 +107,14 @@ assert robot.outline(right,"cylinder",robot.locate(
 """)
     page.evaluate("window.yaw=.3")
     check("""rotated=robot.camera('head')
-assert rotated.sync=='stationary-estimate'
+assert rotated.sync=='current-state-estimate'
 assert np.isclose(np.trace(rotated.rotation @ head.rotation.T),1+2*np.cos(.3))
 """)
     page.evaluate("window.moving=true")
     check("""m=robot.camera('right')
-print(m.sync)
-assert m.rotation is None and m.sync=='moving'
-assert robot.camera('head').sync=='moving'""")
+assert m.sync=='current-state-estimate' and not np.allclose(m.rotation,right.rotation)
+assert m.time is None and m.depth is None
+assert robot.camera('head').sync=='current-state-estimate'""")
     assert page.evaluate("!window.unexpected")
     page.evaluate("h.close();host.runtime().endAgentTask(signal);window.hand=true")
     page.locator(".sim2real-devices button").last.click()
@@ -130,13 +127,19 @@ assert robot.camera('head').sync=='moving'""")
     assert panel.locator(".nb-robot-row .real-badge").count() == 2
     assert not panel.locator(".cr-hmi").is_visible()
     panel.locator(".nb-robot-row").first.locator("button").first.click()
-    page.wait_for_function("host.runtime().status().backend==='sim' && host.runtime().status().ready")
+    page.wait_for_function(
+        "host.runtime().status().backend==='sim' && host.runtime().status().ready"
+    )
     page.locator(".cr-robot").click()
     tabs = page.locator(".chat-tabs .chat-robot")
     tabs.filter(has_text="R2").click()
-    page.wait_for_function("host.runtime().status().selected==='R2' && host.runtime().status().ready")
+    page.wait_for_function(
+        "host.runtime().status().selected==='R2' && host.runtime().status().ready"
+    )
     tabs.filter(has_text="Cyan").click()
-    page.wait_for_function("host.runtime().status().selected==='Cyan' && host.runtime().status().ready")
+    page.wait_for_function(
+        "host.runtime().status().selected==='Cyan' && host.runtime().status().ready"
+    )
     page.evaluate("""async () => {
       const live=host.runtime();
       if (live.roster().real[1].effector!=='hand') throw Error('Missing Hand2');
@@ -150,7 +153,6 @@ assert robot.camera('head').sync=='moving'""")
       if (!result.success) throw Error(JSON.stringify(result));
       live.endAgentTask(session);
     }""")
-    # A workspace switch releases control without repeating the WebRTC handshake.
     page.evaluate("""async () => {
       const main = performance.getEntriesByType('resource').find(e => e.name.includes('/src/main.js'));
       const { app } = await import(main.name);
@@ -160,13 +162,19 @@ assert robot.camera('head').sync=='moving'""")
           status.available.real.join() !== 'R1,R2' || window.pairCount !== 2)
         throw Error('Changing examples must preserve both paired devices in SIM');
     }""")
-    page.locator(".notebook-environment [data-mode=real]").click()
-    page.wait_for_function("host.runtime().status().selected==='R1' && host.runtime().status().ready")
+    page.locator(
+        ".cr-topbar:not([inert]) .notebook-environment [data-mode=real]"
+    ).click()
+    page.wait_for_function(
+        "host.runtime().status().selected==='R1' && host.runtime().status().ready"
+    )
     page.locator(".sim2real-entry").click()
     page.locator(".sim2real-end button").click()
     page.wait_for_function("host.runtime().status().selected==='R2'")
     page.locator(".sim2real-end button").click()
-    page.wait_for_function("host.runtime().status().backend==='sim' && host.runtime().status().ready")
+    page.wait_for_function(
+        "host.runtime().status().backend==='sim' && host.runtime().status().ready"
+    )
     assert page.evaluate("!host.runtime().roster().real.length && !window.unexpected")
 
 

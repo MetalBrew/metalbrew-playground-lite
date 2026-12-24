@@ -9,7 +9,6 @@ def hanoi(robot):
         raise RuntimeError("This demonstration requires C01 SIM")
     plan = [(0, 2), (0, 1), (2, 1), (0, 2), (1, 0), (1, 2), (0, 2)]
     stacks = [[3, 2, 1], [], []]
-    # Clear the head camera and put all three pegs within reach.
     robot.goto([0.21, -0.435, 0.18], yaw=50, pitch=90, roll=0)
     robot.write({"waist_pitch_joint": 0.15})
     frame = robot.camera("head")
@@ -27,47 +26,43 @@ def hanoi(robot):
 
     pegs = np.array([tip(xy) for xy in sorted(tips, key=lambda xy: xy[1])])
     assert np.linalg.norm(pegs[0] + pegs[2] - 2 * pegs[1]) < 0.002
-    robot.look(
-        "right", marks=[("world", xyz, label) for xyz, label in zip(pegs, "ABC")]
-    )
 
-    def top(mask, peg, radius):
+    def surface(mask, peg, radius):
         xyz = frame.deproject(np.argwhere(mask)[:, ::-1])
-        near = np.linalg.norm(xyz[:, :2] - peg[:2], axis=1) < radius
-        return np.percentile(xyz[near, 2], 95)
+        distance = np.linalg.norm(xyz[:, :2] - peg[:2], axis=1)
+        near = distance < radius
+        return np.percentile(xyz[near, 2], 95), np.percentile(distance[near], 95)
 
-    base = top((r < 50) & (g < 55) & (b < 85), pegs[1], 0.035)
-    thickness = (top((r > 180) & (g < 65) & (b < 65), pegs[0], 0.018) - base) / 3
+    base, _ = surface((r < 50) & (g < 55) & (b < 85), pegs[1], 0.035)
+    colors = (
+        (r > 180) & (g < 65) & (b < 65),
+        (g > 105) & (r < 65) & (b < 100),
+        (b > 150) & (r < 80) & (g < 120),
+    )
+    heights, radii = np.array([surface(mask, pegs[0], 0.025) for mask in colors]).T
+    thickness = (heights[0] - base) / len(colors)
     dx, dy = pegs[0, :2] - pegs[2, :2]
     angle = np.degrees(np.arctan2(dy, dx))
     carry = pegs[:, 2].max() + 0.065
-    print(pegs, base, thickness, angle)
+    opening = 2 * radii.max() + 0.012
+    palm_clearance = pegs[:, 2] - 0.0205
 
-    def go(i, z, speed=0.21, contact=False):
-        return robot.goto(
-            [*pegs[i, :2], z], yaw=angle, pitch=90, roll=0, speed=speed, contact=contact
-        )
+    def go(i, z, speed=0.21):
+        robot.goto([*pegs[i, :2], z], yaw=angle, pitch=90, roll=0, speed=speed)
 
     for i, j in plan:
         assert not stacks[j] or stacks[i][-1] < stacks[j][-1]
         go(i, carry)
-        # Allow clearance for the palm over the peg and the table below the fingers.
-        z = max(0.0424, base + thickness * (len(stacks[i]) - 0.34))
-        pick = go(i, z, speed=0.12, contact=True)
-        assert pick.error_m < 0.0015, pick
-        grip = robot.gripper("close")
-        assert grip.holding and grip.width_m > 0.017, grip
-        lift = go(i, carry, speed=0.15)
-        assert lift.holding, lift
-        transfer = go(j, carry)
-        assert transfer.holding, transfer
-        goal = z + thickness * (len(stacks[j]) + 1 - len(stacks[i])) + 0.0018
-        place = go(
-            j, min(pegs[j, 2] - 0.002, max(0.049, goal)), speed=0.105, contact=True
-        )
-        assert place.holding and place.at[2] < pegs[j, 2], place
-        robot.gripper("open")
+        diameter = 2 * radii[stacks[i][-1] - 1]
+        top = base + thickness * len(stacks[i])
+        z = max(palm_clearance[i], top + 0.004)
+        go(i, z, speed=0.12)
+        robot.gripper(diameter - 0.0035)
+        go(i, carry, speed=0.15)
+        go(j, carry)
+        goal = z + thickness * (len(stacks[j]) + 1 - len(stacks[i])) + 0.002
+        go(j, max(palm_clearance[j], goal), speed=0.105)
+        robot.gripper(opening)
         go(j, carry)
         stacks[j].append(stacks[i].pop())
-        robot.look("head")
         yield stacks

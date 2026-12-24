@@ -1,5 +1,9 @@
 export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-export const difference = (array, a, b) => [array[a] - array[b], array[a + 1] - array[b + 1], array[a + 2] - array[b + 2]];
+export const difference = (array, a, b) => [
+  array[a] - array[b],
+  array[a + 1] - array[b + 1],
+  array[a + 2] - array[b + 2],
+];
 export const unit = (vector) => {
   const length = Math.hypot(...vector);
   return length > 1e-6 ? vector.map((value) => value / length) : [0, 0, 0];
@@ -24,7 +28,8 @@ function solve(matrix, values) {
 
 export function fitDirections(data, kinematics, tasks, previous, iterations) {
   if (!tasks.length) return;
-  const q = data.qpos, stepSize = 1e-4;
+  const q = data.qpos,
+    stepSize = 1e-4;
   for (let step = 0; step < iterations; step++) {
     kinematics();
     const bases = tasks.map(({ measure }) => measure());
@@ -39,15 +44,26 @@ export function fitDirections(data, kinematics, tasks, previous, iterations) {
     }
     let largest = 0;
     tasks.forEach(({ bounds, target, continuity, damping, rest }, i) => {
-      const gradientsForTask = gradients[i], residual = target.map((value, k) => value - bases[i][k]);
-      const update = solve(gradientsForTask.map((a, j) => gradientsForTask.map((b, k) => dot(a, b) +
-        (j === k ? damping + continuity + (rest?.[j] || 0) : 0))), gradientsForTask.map((slope, j) => {
-        const address = bounds[j][0];
-        return dot(slope, residual) + continuity * (previous[address] - q[address]) - (rest?.[j] || 0) * q[address];
-      }));
-      bounds.forEach(([address, lower, upper], j) => { q[address] = clamp(q[address] + clamp(update[j], -.36, .36), lower, upper); });
+      const gradientsForTask = gradients[i],
+        residual = target.map((value, k) => value - bases[i][k]);
+      const update = solve(
+        gradientsForTask.map((a, j) =>
+          gradientsForTask.map((b, k) => dot(a, b) + (j === k ? damping + continuity + (rest?.[j] || 0) : 0)),
+        ),
+        gradientsForTask.map((slope, j) => {
+          const address = bounds[j][0];
+          return (
+            dot(slope, residual) +
+            continuity * (previous[address] - q[address]) -
+            (rest?.[j] || 0) * q[address]
+          );
+        }),
+      );
+      bounds.forEach(([address, lower, upper], j) => {
+        q[address] = clamp(q[address] + clamp(update[j], -0.36, 0.36), lower, upper);
+      });
       largest = Math.max(largest, Math.hypot(...update));
     });
-    if (largest < .002) break;
+    if (largest < 0.002) break;
   }
 }

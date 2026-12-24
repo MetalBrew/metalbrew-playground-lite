@@ -1,6 +1,7 @@
 # Playground Lite Agent 开发手册
 
-Playground Lite 在本仓库独立开发和部署。生产分支为 `master`。`MetalBrew/metalbrew_os_beta` 仓库可作为 SDK 契约和离线模型的只读来源，Playground Lite 的代码、资源和部署在本仓库维护。
+Playground Lite 在本仓库独立开发和部署。生产分支为 `master`。
+`MetalBrew/metalbrew_os_beta` 仓库可作为 SDK 契约和离线模型的只读来源，Playground Lite 的代码、资源和部署在本仓库维护。
 
 本地启动、测试和预览命令见 [README](README.md)。例程元数据由各自的 playground.json 管理，D 系列专用界面和控制通道单独维护。
 

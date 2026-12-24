@@ -8,13 +8,27 @@ import { setCurrent } from './choice-state.js';
 import { msg } from '../locales/index.js';
 import { catalog, entries, sceneEntry } from '../scenes/index.js';
 import { demoFor } from '../demos/index.js';
-import { scaleText, handSidePicker, updateHandSidePicker, teleopGripControls, updateTeleopGrips, sessionEndButton, key } from '../teleop/controls.js';
+import {
+  scaleText,
+  handSidePicker,
+  updateHandSidePicker,
+  teleopGripControls,
+  updateTeleopGrips,
+  sessionEndButton,
+  key,
+} from '../teleop/controls.js';
 import { mountCatalogFold } from './catalog-motion.js';
 import { anchorSidebarBottom, createSidebarResize, mountExampleSidebar } from './sidebar.js';
 import { featureTags } from '../scenes/features.js';
 import { createUIOverlays } from './overlays.js';
 import { loadingStepRows, updateLoadingSteps } from './loading-step.js';
-import { createLoadingScreen, finishLoadingScreen, setLoadingScreenVisible, setLoadingSteps, showLoadingPhase } from './loading-screen.js';
+import {
+  createLoadingScreen,
+  finishLoadingScreen,
+  setLoadingScreenVisible,
+  setLoadingSteps,
+  showLoadingPhase,
+} from './loading-screen.js';
 import { loadingProgress, loadingProgressMarkup } from './loading-progress.js';
 import AllApplication from '@icon-park/svg/es/icons/AllApplication';
 import Close from '@icon-park/svg/es/icons/Close';
@@ -33,17 +47,30 @@ import { motion } from './lite-motion.js';
 import { glyph, icon, statusDot } from './lite-icons.js';
 import { manifest } from '../scenes/downloads.js';
 
-const scaleSlider = (id, value) => `<label class="teleop-scale" for="${id}"><span>${msg.ui.scale} <output id="${id}-value" for="${id}">${scaleText(value)}</output></span><input id="${id}" class="range-detents" type="range" min="0.5" max="1.5" step="0.01" value="${value}" aria-label="${msg.ui.scale}" aria-valuetext="${scaleText(value)}" title="${msg.ui.scaleHint}"></label>`;
+const scaleSlider = (id, value) =>
+  `<label class="teleop-scale" for="${id}"><span>${msg.ui.scale} <output id="${id}-value" for="${id}">${scaleText(value)}</output></span><input id="${id}" class="range-detents" type="range" min="0.5" max="1.5" step="0.01" value="${value}" aria-label="${msg.ui.scale}" aria-valuetext="${scaleText(value)}" title="${msg.ui.scaleHint}"></label>`;
 const thumbGrid = Array.from({ length: 81 }, (_, index) => {
-  const x = index % 9 - 4, y = Math.floor(index / 9) - 4;
+  const x = (index % 9) - 4,
+    y = Math.floor(index / 9) - 4;
   return `<span class="thumb-mark${x === 0 || y === 0 ? ' axis' : ''}${x === 0 && y === 0 ? ' center' : ''}" data-x="${x / 4}" data-y="${y / 4}" style="left:${(x + 4) * 12.5}%;top:${(4 - y) * 12.5}%"></span>`;
 }).join('');
 function keyboardGuide() {
   const labels = msg.ui;
-  const rows = [labels.move, labels.rotate].flatMap(action => ['X', 'Y', 'Z'].map(axis => `${action} ${axis}`));
-  const axes = rows.map((label, i) => `<tr><th scope="row">${label}</th>${handKeys.map(keys => `<td>${key(keys[2 * i])}</td><td>${key(keys[2 * i + 1])}</td>`).join('')}</tr>`).join('');
-  const sides = [msg.common.left, msg.common.right].map((side, i) => `<th colspan="2" scope="colgroup"><b>${i ? 'R' : 'L'}</b> ${side}</th>`).join('');
-  const grip = handKeys.map((keys, side) => `<td colspan="2">${key(keys.at(-1))}<span data-grip-state="${side}"></span></td>`).join('');
+  const rows = [labels.move, labels.rotate].flatMap((action) =>
+    ['X', 'Y', 'Z'].map((axis) => `${action} ${axis}`),
+  );
+  const axes = rows
+    .map(
+      (label, i) =>
+        `<tr><th scope="row">${label}</th>${handKeys.map((keys) => `<td>${key(keys[2 * i])}</td><td>${key(keys[2 * i + 1])}</td>`).join('')}</tr>`,
+    )
+    .join('');
+  const sides = [msg.common.left, msg.common.right]
+    .map((side, i) => `<th colspan="2" scope="colgroup"><b>${i ? 'R' : 'L'}</b> ${side}</th>`)
+    .join('');
+  const grip = handKeys
+    .map((keys, side) => `<td colspan="2">${key(keys.at(-1))}<span data-grip-state="${side}"></span></td>`)
+    .join('');
   return `<section class="keyboard-guide" aria-label="${labels.fullKeyboard}">
     <table><thead><tr><th rowspan="2" scope="col">${labels.worldAxes}</th>${sides}</tr>
       <tr><th>−</th><th>+</th><th>−</th><th>+</th></tr></thead>
@@ -82,7 +109,7 @@ function mountCatalogDialog(root, catalogPanel, dock) {
     modal.open(opener);
   };
   close.onclick = dismiss;
-  catalogDialog.addEventListener('click', event => {
+  catalogDialog.addEventListener('click', (event) => {
     if (event.target.closest('a')) dismiss();
   });
   mobileWorkspace.addEventListener('change', dismiss);
@@ -112,11 +139,20 @@ export function createUI(actions, { standalone = true } = {}) {
   document.body.append(root);
   if (standalone) root.prepend(createBrand());
   const overlays = createUIOverlays(root);
-  let definition, selection = 0;
+  let definition,
+    selection = 0;
   const sceneCleanups = [];
-  let current = entries[0], method = null, grippers = true, ready = false, activeSide = 0;
-  let xrSession = {}, teleopRobot, finishTeleop;
-  const interaction = root.querySelector('#interaction'), detail = root.querySelector('#detail'), sceneState = root.querySelector('#scene-state');
+  let current = entries[0],
+    method = null,
+    grippers = true,
+    ready = false,
+    activeSide = 0;
+  let xrSession = {},
+    teleopRobot,
+    finishTeleop;
+  const interaction = root.querySelector('#interaction'),
+    detail = root.querySelector('#detail'),
+    sceneState = root.querySelector('#scene-state');
   const rightPanels = root.querySelector('.right-panels');
   const sheet = standalone ? null : createMobileSheet(root, rightPanels);
   const narrow = () => !standalone && mobileWorkspace.matches;
@@ -133,25 +169,45 @@ export function createUI(actions, { standalone = true } = {}) {
     summary.querySelector('strong').textContent = entry.title;
     summary.querySelector('.catalog-abstract').textContent = entry.summary || '';
     summary.querySelector('.feature-support')?.remove();
-    summary.querySelector('.catalog-abstract').insertAdjacentHTML('beforebegin', featureTags(entry, { labels: true }));
+    summary
+      .querySelector('.catalog-abstract')
+      .insertAdjacentHTML('beforebegin', featureTags(entry, { labels: true }));
     for (const tag of summary.querySelectorAll('.feature-tag')) tag.removeAttribute('tabindex');
     summary.title = msg.ui.expandCatalog;
     const toggle = leftPanels.querySelector('.catalog-toggle');
-    toggle.setAttribute('aria-label', toggle.title = msg.ui.collapseCatalog);
+    toggle.setAttribute('aria-label', (toggle.title = msg.ui.collapseCatalog));
   }
-  const dismissCatalog = !standalone && !readOnly ? mountCatalogDialog(root, catalogPanel, dock.parentElement) : null;
+  const dismissCatalog =
+    !standalone && !readOnly ? mountCatalogDialog(root, catalogPanel, dock.parentElement) : null;
   const catalogueList = leftPanels.querySelector('.catalog-scroll');
   observeScrollEdges(catalogueList);
   const information = createWorkspaceInformation(leftPanels);
   const sidebar = createSidebarResize(root, rightPanels);
-  const closeList = standalone ? null : mountExampleSidebar(root, leftPanels, rightPanels, catalogPanel, mobileWorkspace);
+  const closeList = standalone
+    ? null
+    : mountExampleSidebar(root, leftPanels, rightPanels, catalogPanel, mobileWorkspace);
   let sidebarLayout = 'default';
   const progressBar = loadingScreen.querySelector('.loading-progress');
   const progressNumber = loadingProgress(progressBar);
-  let loadingSteps = [], loadingShown = false;
-  let loadingResources = new Map(), progressFrame = 0;
-  root.querySelectorAll('.catalog-group summary').forEach((summary) => summary.setAttribute('aria-expanded', String(summary.parentElement.open)));
-  const state = { grips: [false, false], pinch: [false, false], wrap: [false, false], thumbs: [[0, 0], [0, 0]], backend: 'KeyIK', handle: 'mixed', fullKeyboard: false };
+  let loadingSteps = [],
+    loadingShown = false;
+  let loadingResources = new Map(),
+    progressFrame = 0;
+  root
+    .querySelectorAll('.catalog-group summary')
+    .forEach((summary) => summary.setAttribute('aria-expanded', String(summary.parentElement.open)));
+  const state = {
+    grips: [false, false],
+    pinch: [false, false],
+    wrap: [false, false],
+    thumbs: [
+      [0, 0],
+      [0, 0],
+    ],
+    backend: 'KeyIK',
+    handle: 'mixed',
+    fullKeyboard: false,
+  };
   const pressed = new Set();
   let paused = false;
   const keyboard = createKeyboardMotion({
@@ -167,7 +223,8 @@ export function createUI(actions, { standalone = true } = {}) {
     },
   });
   const directions = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0] };
-  let thumbFrame = 0, thumbTime = 0;
+  let thumbFrame = 0,
+    thumbTime = 0;
   let toastTimer;
   const layoutAnimations = new WeakMap();
   const measuringLayout = new Set();
@@ -195,7 +252,11 @@ export function createUI(actions, { standalone = true } = {}) {
       if (a.id === 'ready' || b.id === 'ready') return Number(a.id === 'ready') - Number(b.id === 'ready');
       return size(a) - size(b);
     });
-    loadingResources = new Map(steps.flatMap((step) => step.resources).map((key) => [key, { size: manifest[key].size, loaded: 0, cached: null }]));
+    loadingResources = new Map(
+      steps
+        .flatMap((step) => step.resources)
+        .map((key) => [key, { size: manifest[key].size, loaded: 0, cached: null }]),
+    );
     sceneState.innerHTML = '';
     setLoadingSteps(loadingScreen, loadingSteps);
     if (!immediate) {
@@ -207,12 +268,16 @@ export function createUI(actions, { standalone = true } = {}) {
     progressNumber.reset();
     actions.loading(true);
     cancelAnimationFrame(progressFrame);
-    if (immediate) showLoading(); else renderProgress();
+    if (immediate) showLoading();
+    else renderProgress();
   }
   function showLoading() {
     cancelAnimationFrame(progressFrame);
-    const cached = (step) => step.resources.length > 0 && step.resources.every((key) => loadingResources.get(key).cached === true);
-    const rows = new Map([...loadingScreen.querySelector('ol').children].map((row) => [row.dataset.step, row]));
+    const cached = (step) =>
+      step.resources.length > 0 && step.resources.every((key) => loadingResources.get(key).cached === true);
+    const rows = new Map(
+      [...loadingScreen.querySelector('ol').children].map((row) => [row.dataset.step, row]),
+    );
     loadingSteps.sort((a, b) => Number(cached(b)) - Number(cached(a)));
     loadingScreen.querySelector('ol').append(...loadingSteps.map(({ id }) => rows.get(id)));
     loadingShown = true;
@@ -223,7 +288,8 @@ export function createUI(actions, { standalone = true } = {}) {
   function progress(id, status) {
     const step = loadingSteps.find((entry) => entry.id === id);
     if (!step) return;
-    step.value = typeof status === 'number' ? Math.min(1, Math.max(0, status)) : status === 'done' ? 1 : step.value;
+    step.value =
+      typeof status === 'number' ? Math.min(1, Math.max(0, status)) : status === 'done' ? 1 : step.value;
     scheduleProgress();
   }
   function resource(file) {
@@ -238,7 +304,8 @@ export function createUI(actions, { standalone = true } = {}) {
   function renderProgress(complete = false) {
     progressFrame = 0;
     if (!loadingSteps.length) return;
-    let total = 0, received = 0;
+    let total = 0,
+      received = 0;
     for (const file of loadingResources.values()) {
       if (file.cached) continue;
       total += file.size;
@@ -246,17 +313,34 @@ export function createUI(actions, { standalone = true } = {}) {
     }
     const initialized = loadingSteps.reduce((sum, step) => sum + step.value, 0) / loadingSteps.length;
     const downloadBudget = total ? 0.7 : 0;
-    const actual = Math.min(99, (downloadBudget * (total ? received / total : 0) + (1 - downloadBudget) * initialized) * 100);
+    const actual = Math.min(
+      99,
+      (downloadBudget * (total ? received / total : 0) + (1 - downloadBudget) * initialized) * 100,
+    );
     if (loadingShown && !complete) progressNumber.set(actual);
-    progressBar.setAttribute('aria-valuetext', msg.ui.progress(received, total, loadingSteps.filter((step) => step.value === 1).length, loadingSteps.length));
+    progressBar.setAttribute(
+      'aria-valuetext',
+      msg.ui.progress(
+        received,
+        total,
+        loadingSteps.filter((step) => step.value === 1).length,
+        loadingSteps.length,
+      ),
+    );
     progressBar.dataset.loaded = received;
     progressBar.dataset.total = total;
     const list = loadingScreen.querySelector('ol');
-    const current = updateLoadingSteps(list.children, loadingSteps.map(({ value }) => value === 1), { allPending: true });
+    const current = updateLoadingSteps(
+      list.children,
+      loadingSteps.map(({ value }) => value === 1),
+      { allPending: true },
+    );
     list.style.transform = `translateY(-${Math.max(0, (current < 0 ? loadingSteps.length - 1 : current) - 2) * 28}px)`;
     const status = loadingScreen.querySelector('.loading-status');
     const pending = loadingSteps.filter((step) => step.value < 1);
-    const message = pending.length ? msg.ui.preparing(pending.map((step) => step.label).join(msg.common.separator)) : msg.ui.ready;
+    const message = pending.length
+      ? msg.ui.preparing(pending.map((step) => step.label).join(msg.common.separator))
+      : msg.ui.ready;
     if (status.textContent !== message) status.textContent = message;
   }
   function loaded(interactive = true, { reveal = true } = {}) {
@@ -293,7 +377,10 @@ export function createUI(actions, { standalone = true } = {}) {
     void endDemo();
     demoPending(false);
     method = null;
-    root.querySelectorAll('[aria-current="true"][data-scene]').forEach((item) => { item.classList.remove('active'); item.removeAttribute('aria-current'); });
+    root.querySelectorAll('[aria-current="true"][data-scene]').forEach((item) => {
+      item.classList.remove('active');
+      item.removeAttribute('aria-current');
+    });
   }
   function setExploreURL(url) {
     const link = document.createElement('a');
@@ -326,7 +413,10 @@ export function createUI(actions, { standalone = true } = {}) {
     toastTimer = setTimeout(() => root.querySelector('#toast').classList.remove('visible'), 4000);
   }
   function animateHeight(element, before, after, onFinish) {
-    if (!before || Math.abs(before - after) < 0.5 || motion.reduced()) { onFinish?.(); return; }
+    if (!before || Math.abs(before - after) < 0.5 || motion.reduced()) {
+      onFinish?.();
+      return;
+    }
     const animation = element.animate([{ height: `${before}px` }, { height: `${after}px` }], motion.resize);
     layoutAnimations.set(element, animation);
     const clear = () => {
@@ -334,7 +424,9 @@ export function createUI(actions, { standalone = true } = {}) {
       layoutAnimations.delete(element);
       return true;
     };
-    void animation.finished.then(() => { if (clear()) onFinish?.(); }, clear);
+    void animation.finished.then(() => {
+      if (clear()) onFinish?.();
+    }, clear);
   }
   function animateLayout(elements, update) {
     if (motion.reduced()) {
@@ -342,11 +434,17 @@ export function createUI(actions, { standalone = true } = {}) {
         layoutAnimations.get(element)?.cancel();
         layoutAnimations.delete(element);
       }
-      update(); return;
+      update();
+      return;
     }
     const changing = elements.filter((element) => !measuringLayout.has(element));
-    if (!changing.length) { update(); return; }
-    const scroll = changing.some((element) => rightPanels.contains(element)) ? rightPanels.scrollTop : undefined;
+    if (!changing.length) {
+      update();
+      return;
+    }
+    const scroll = changing.some((element) => rightPanels.contains(element))
+      ? rightPanels.scrollTop
+      : undefined;
     const before = changing.map((element) => element.getBoundingClientRect().height);
     changing.forEach((element) => {
       measuringLayout.add(element);
@@ -364,7 +462,10 @@ export function createUI(actions, { standalone = true } = {}) {
   }
   function animatePanel(element, content, update = () => {}) {
     const panel = element === interaction && teleopRobot && !narrow() ? rightPanels : element;
-    animateLayout([panel], () => { element.innerHTML = content; update(); });
+    animateLayout([panel], () => {
+      element.innerHTML = content;
+      update();
+    });
   }
   function animateInteraction(element, content, update = () => {}) {
     const focused = element.contains(document.activeElement);
@@ -374,7 +475,8 @@ export function createUI(actions, { standalone = true } = {}) {
     const footer = sessionEndButton(copy.endTeleop, 'data-action="end-teleop"');
     const body = teleopRobot ? header + '<div class="teleop-body">' + content + '</div>' + footer : content;
     animatePanel(element, body, () => {
-      if (teleopRobot) element.querySelector('h1').append(copy.controlling(name), ' ', targetBadge(teleopRobot));
+      if (teleopRobot)
+        element.querySelector('h1').append(copy.controlling(name), ' ', targetBadge(teleopRobot));
       element.classList.toggle('xr-session', method === 'vr');
       if (method !== 'phone') element.classList.remove('phone-session', 'phone-pairing');
       update();
@@ -382,7 +484,13 @@ export function createUI(actions, { standalone = true } = {}) {
     if (!motion.reduced() && element.clientHeight) {
       element.scrollTop = 0;
       for (const child of element.children) {
-        child.animate([{ opacity: 0, translate: method ? '10px 0' : '-10px 0' }, { opacity: 1, translate: '0 0' }], motion.panel);
+        child.animate(
+          [
+            { opacity: 0, translate: method ? '10px 0' : '-10px 0' },
+            { opacity: 1, translate: '0 0' },
+          ],
+          motion.panel,
+        );
       }
     }
     if (focused && !measuringLayout.has(element) && !element.contains(document.activeElement)) focusMethod();
@@ -393,7 +501,8 @@ export function createUI(actions, { standalone = true } = {}) {
     if (target.matches('h1, h2')) target.tabIndex = -1;
     target.focus({ preventScroll: true });
     const reveal = () => {
-      if (document.activeElement === target) target.scrollIntoView({ block: 'nearest', behavior: motion.reduced() ? 'instant' : 'smooth' });
+      if (document.activeElement === target)
+        target.scrollIntoView({ block: 'nearest', behavior: motion.reduced() ? 'instant' : 'smooth' });
     };
     const animation = layoutAnimations.get(interaction);
     if (animation) void animation.finished.then(reveal, () => {});
@@ -408,7 +517,14 @@ export function createUI(actions, { standalone = true } = {}) {
       actions.renderPhone(host, { animatePanel: populate, connected });
       return actions.stopPhone;
     }
-    actions.renderXR(host, { animatePanel: populate, toast, connected(device) { xrSession = device; connected(); } });
+    actions.renderXR(host, {
+      animatePanel: populate,
+      toast,
+      connected(device) {
+        xrSession = device;
+        connected();
+      },
+    });
     return actions.stopXR;
   }
   function endTeleop() {
@@ -432,17 +548,25 @@ export function createUI(actions, { standalone = true } = {}) {
     const status = root.querySelector('#xr-status');
     if (!status) return;
     const trackingStates = {
-      enabled: [msg.ui.enabled, 'green'], disabled: [msg.ui.disabled, 'blue'],
-      waiting: [msg.ui.waiting, 'blue'], paused: [msg.ui.paused, 'yellow'],
-      stale: [msg.ui.noData, 'yellow'], disconnected: [msg.ui.disabled, 'red'],
+      enabled: [msg.ui.enabled, 'green'],
+      disabled: [msg.ui.disabled, 'blue'],
+      waiting: [msg.ui.waiting, 'blue'],
+      paused: [msg.ui.paused, 'yellow'],
+      stale: [msg.ui.noData, 'yellow'],
+      disconnected: [msg.ui.disabled, 'red'],
     };
     const [tracking, color] = trackingStates[xrSession.tracking] || trackingStates.waiting;
     root.querySelector('#xr-session-name').textContent = xrSession.name || msg.ui.headset;
     root.querySelector('#xr-session-serial').textContent = xrSession.serial || '';
     status.innerHTML = `<span>${xrSession.connected ? msg.ui.usbConnected : msg.ui.usbDisconnected}${statusDot(xrSession.connected ? 'green' : 'red')}</span><span>${tracking}${statusDot(color)}</span>`;
-    interaction.querySelectorAll('#xr-scale,[data-action^="xr-mapping-"]').forEach((element) => { element.disabled = !xrSession.connected; });
+    interaction.querySelectorAll('#xr-scale,[data-action^="xr-mapping-"]').forEach((element) => {
+      element.disabled = !xrSession.connected;
+    });
     status.title = xrSession.detail || '';
-    status.setAttribute('aria-label', `${xrSession.connected ? msg.ui.usbConnected : msg.ui.usbDisconnected} · ${tracking} · ${xrSession.detail || ''}`);
+    status.setAttribute(
+      'aria-label',
+      `${xrSession.connected ? msg.ui.usbConnected : msg.ui.usbDisconnected} · ${tracking} · ${xrSession.detail || ''}`,
+    );
   }
   function demoPanel(loading = false) {
     let panel = root.querySelector('#demo-panel');
@@ -451,12 +575,15 @@ export function createUI(actions, { standalone = true } = {}) {
     closeList?.();
     information.close();
     panel = document.createElement('aside');
-    panel.id = 'demo-panel'; panel.className = `glass panel demo-panel${loading ? ' demo-loading' : ''}`; panel.setAttribute('aria-label', loading ? msg.ui.prepareDemo : msg.demo.xrTitle);
+    panel.id = 'demo-panel';
+    panel.className = `glass panel demo-panel${loading ? ' demo-loading' : ''}`;
+    panel.setAttribute('aria-label', loading ? msg.ui.prepareDemo : msg.demo.xrTitle);
     const demoPanels = document.createElement('div');
     demoPanels.id = 'demo-panels';
     demoPanels.className = 'demo-panels mobile-sheet-panels';
     demoPanels.append(panel);
-    document.body.classList.add('is-demo'); rightPanels.inert = true;
+    document.body.classList.add('is-demo');
+    rightPanels.inert = true;
     root.append(demoPanels);
     sheet?.setPanel(demoPanels);
     sidebar.setPanel(panel);
@@ -470,23 +597,31 @@ export function createUI(actions, { standalone = true } = {}) {
     const panel = root.querySelector('.demo-loading');
     if (!panel) return;
     loadingProgress(panel.querySelector('.loading-progress')).set(percent);
-    updateLoadingSteps(panel.querySelector('ol').children, [0, 1, 2].map((i) => Boolean(steps[i])), { allPending: true });
+    updateLoadingSteps(
+      panel.querySelector('ol').children,
+      [0, 1, 2].map((i) => Boolean(steps[i])),
+      { allPending: true },
+    );
   }
   function beginDemo() {
     const panel = demoPanel();
-    panel.classList.remove('demo-loading'); panel.setAttribute('aria-label', msg.demo.xrTitle);
+    panel.classList.remove('demo-loading');
+    panel.setAttribute('aria-label', msg.demo.xrTitle);
     sidebar.refresh();
     return panel;
   }
   async function endDemo(animate = false) {
     const drawer = root.querySelector('#demo-panels');
-    if (!drawer) { leftPanels.inert = false; return; }
+    if (!drawer) {
+      leftPanels.inert = false;
+      return;
+    }
     const playback = root.querySelector('.demo-playback');
     if (animate && !motion.reduced()) {
       drawer.inert = true;
       if (playback) playback.inert = true;
       const panel = narrow() ? drawer : drawer.querySelector('#demo-panel');
-      const slide = panel.getAnimations().find(a => a.transitionProperty === 'translate');
+      const slide = panel.getAnimations().find((a) => a.transitionProperty === 'translate');
       if (slide) await slide.finished.catch(() => {});
       if (!drawer.isConnected) return;
     }
@@ -502,20 +637,34 @@ export function createUI(actions, { standalone = true } = {}) {
     if (value) clearPressed();
     leftPanels.inert = value || document.body.classList.contains('is-demo');
     rightPanels.inert = value || document.body.matches('.is-demo, .is-loading, .is-switching');
-    root.querySelectorAll('[data-action="demo"]').forEach((button) => { button.disabled = value; button.setAttribute('aria-busy', String(value)); });
+    root.querySelectorAll('[data-action="demo"]').forEach((button) => {
+      button.disabled = value;
+      button.setAttribute('aria-busy', String(value));
+    });
   }
   function renderInteraction() {
     const disabled = !method || current.teleop === false || readOnly;
     if (!interaction.hasAttribute('role')) interaction.hidden = disabled;
-    if (disabled) { interaction.replaceChildren(); return; }
+    if (disabled) {
+      interaction.replaceChildren();
+      return;
+    }
     if (method === 'gesture') {
-      actions.renderGesture(interaction, { animatePanel: animateInteraction, keys: gestureKeys, scaleSlider: () => scaleSlider('gesture-scale', actions.gestureScale()), updateKeys: updateGestureKeys });
+      actions.renderGesture(interaction, {
+        animatePanel: animateInteraction,
+        keys: gestureKeys,
+        scaleSlider: () => scaleSlider('gesture-scale', actions.gestureScale()),
+        updateKeys: updateGestureKeys,
+      });
       return;
     }
     if (method === 'phone') {
       actions.renderPhone(interaction, {
         animatePanel: animateInteraction,
-        disconnected(reason) { finishTeleop(); if (reason) toast(reason); },
+        disconnected(reason) {
+          finishTeleop();
+          if (reason) toast(reason);
+        },
       });
       return;
     }
@@ -524,14 +673,35 @@ export function createUI(actions, { standalone = true } = {}) {
       return;
     }
     if (method === 'vr') {
-      const mapping = actions.xrMapping(), relative = mapping === 'relative';
-      const modes = `<h3 class="xr-mapping-title">${msg.ui.mapping}</h3><div class="segmented xr-mapping" role="group" aria-label="${msg.ui.mappingMode}">${[['relative', 'cones', msg.ui.relative], ['absolute', 'coordinate-system', msg.ui.absolute]].map(([value, symbol, label]) => button(`xr-mapping-${value}`, `${icon(symbol, 30)}<span>${label}</span>`, mapping === value ? 'selected' : '', `aria-pressed="${mapping === value}"`)).join('')}</div>`;
-      const previews = grippers ? `<div class="xr-pose-previews" id="xr-pose-previews">${['L', 'R'].map((label, side) => `<div class="xr-pose-preview" data-xr-side="${side}" data-tracked="false" data-enabled="false"><strong>${label}</strong><span class="xr-pose-state" data-waiting="${msg.xr.awaitController}" data-holding="${msg.xr.holding}" data-active="${msg.xr.controlling}"><span class="xr-pose-position" title="${msg.ui.coordinates}"></span></span></div>`).join('')}</div>` : '';
-      const controls = relative ? `${previews}<div class="hint xr-relative-hint">${icon('command', 25)}<span>${grippers ? `${msg.ui.gripHint}<br>${msg.ui.disableHint}` : `${msg.ui.controllerHint}<br>${msg.ui.gestureHint}`}</span></div>` : scaleSlider('xr-scale', actions.xrScale());
-      animateInteraction(interaction, `<p>${msg.ui.headsetHint}</p><div class="xr-session-device"><div class="xr-session-name"><strong id="xr-session-name"></strong><small id="xr-session-serial"></small></div><div id="xr-status" role="status" aria-live="polite"></div></div>${modes}${controls}`, () => {
-        renderXRStatus();
-        actions.renderXRPreview(interaction.querySelector('#xr-pose-previews'));
-      });
+      const mapping = actions.xrMapping(),
+        relative = mapping === 'relative';
+      const modes = `<h3 class="xr-mapping-title">${msg.ui.mapping}</h3><div class="segmented xr-mapping" role="group" aria-label="${msg.ui.mappingMode}">${[
+        ['relative', 'cones', msg.ui.relative],
+        ['absolute', 'coordinate-system', msg.ui.absolute],
+      ]
+        .map(([value, symbol, label]) =>
+          button(
+            `xr-mapping-${value}`,
+            `${icon(symbol, 30)}<span>${label}</span>`,
+            mapping === value ? 'selected' : '',
+            `aria-pressed="${mapping === value}"`,
+          ),
+        )
+        .join('')}</div>`;
+      const previews = grippers
+        ? `<div class="xr-pose-previews" id="xr-pose-previews">${['L', 'R'].map((label, side) => `<div class="xr-pose-preview" data-xr-side="${side}" data-tracked="false" data-enabled="false"><strong>${label}</strong><span class="xr-pose-state" data-waiting="${msg.xr.awaitController}" data-holding="${msg.xr.holding}" data-active="${msg.xr.controlling}"><span class="xr-pose-position" title="${msg.ui.coordinates}"></span></span></div>`).join('')}</div>`
+        : '';
+      const controls = relative
+        ? `${previews}<div class="hint xr-relative-hint">${icon('command', 25)}<span>${grippers ? `${msg.ui.gripHint}<br>${msg.ui.disableHint}` : `${msg.ui.controllerHint}<br>${msg.ui.gestureHint}`}</span></div>`
+        : scaleSlider('xr-scale', actions.xrScale());
+      animateInteraction(
+        interaction,
+        `<p>${msg.ui.headsetHint}</p><div class="xr-session-device"><div class="xr-session-name"><strong id="xr-session-name"></strong><small id="xr-session-serial"></small></div><div id="xr-status" role="status" aria-live="polite"></div></div>${modes}${controls}`,
+        () => {
+          renderXRStatus();
+          actions.renderXRPreview(interaction.querySelector('#xr-pose-previews'));
+        },
+      );
       return;
     }
     const header = `<label class="keyboard-switch"><span>${msg.ui.fullKeyboard}</span>${switchInput('full-keyboard', state.fullKeyboard)}</label>`;
@@ -539,16 +709,50 @@ export function createUI(actions, { standalone = true } = {}) {
       animateInteraction(interaction, header + keyboardGuide(), updateMouse);
       return;
     }
-    const handles = `<div class="hint">${icon('mouse', 25)}<span id="handle-hint"></span></div><div class="segmented choice-group handle-mode" aria-label="${msg.ui.gizmo}">${[['mixed', msg.ui.mixed, 'R + T'], ['translate', msg.ui.move, 'T'], ['rotate', msg.ui.rotate, 'R']].map(([mode, label, shortcut]) => button(mode, `<strong>${label}</strong><small>${shortcut}</small>`, state.handle === mode ? 'selected' : '', `aria-pressed="${state.handle === mode}"`)).join('')}</div><div class="hint">${icon('command', 25)}<span>${msg.ui.shortcutsPrefix}<br>${msg.ui.shortcutsSuffix}</span></div>`;
+    const handles = `<div class="hint">${icon('mouse', 25)}<span id="handle-hint"></span></div><div class="segmented choice-group handle-mode" aria-label="${msg.ui.gizmo}">${[
+      ['mixed', msg.ui.mixed, 'R + T'],
+      ['translate', msg.ui.move, 'T'],
+      ['rotate', msg.ui.rotate, 'R'],
+    ]
+      .map(([mode, label, shortcut]) =>
+        button(
+          mode,
+          `<strong>${label}</strong><small>${shortcut}</small>`,
+          state.handle === mode ? 'selected' : '',
+          `aria-pressed="${state.handle === mode}"`,
+        ),
+      )
+      .join(
+        '',
+      )}</div><div class="hint">${icon('command', 25)}<span>${msg.ui.shortcutsPrefix}<br>${msg.ui.shortcutsSuffix}</span></div>`;
     const grips = teleopGripControls('grip');
     const fingers = `<div class="segmented choice-group side-switch">${[0, 1].map((side) => button(`side-${side}`, `${key(side ? 'E' : 'Q')}<span class="side-label">${icon('palm', 24)}<strong>${side ? msg.common.rightHand : msg.common.leftHand}</strong></span>`, activeSide === side ? 'selected' : '')).join('')}</div><div class="grip-controls finger-controls">${button('pinch', `${key('␣')}<strong>${msg.ui.pinch}</strong>`, state.pinch[activeSide] ? 'selected' : '')}${button('wrap', `${key('F')}<strong>${msg.ui.grip}</strong>`, state.wrap[activeSide] ? 'selected' : '')}</div><div class="thumb-control"><div><div class="wasd">${key('W')}<div>${key('A')}${key('S')}${key('D')}</div></div><strong>${msg.ui.thumb}</strong></div><div class="joystick" role="slider" tabindex="0" aria-label="${msg.ui.thumbHint}" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><div class="thumb-field" aria-hidden="true">${thumbGrid}</div><span class="thumb-dot" aria-hidden="true"></span></div></div>`;
     animateInteraction(interaction, `${header}${handles}${grippers ? grips : fingers}`, updateMouse);
     const joystick = interaction.querySelector('.joystick');
     if (joystick) {
-      const move = (event) => { const box = joystick.getBoundingClientRect(); const xy = [Math.max(-1, Math.min(1, ((event.clientX - box.x) / box.width - 0.5) / 0.38)), Math.max(-1, Math.min(1, (0.5 - (event.clientY - box.y) / box.height) / 0.38))]; state.thumbs[activeSide] = xy; updateThumb(); actions.hand(activeSide, state); };
-      joystick.onpointerdown = (event) => { if (event.button !== 0) return; clearPressed(); joystick.focus({ preventScroll: true }); joystick.setPointerCapture(event.pointerId); move(event); };
-      joystick.onpointermove = (event) => { if (joystick.hasPointerCapture(event.pointerId)) move(event); };
-      joystick.onpointerup = (event) => { if (joystick.hasPointerCapture(event.pointerId)) joystick.releasePointerCapture(event.pointerId); };
+      const move = (event) => {
+        const box = joystick.getBoundingClientRect();
+        const xy = [
+          Math.max(-1, Math.min(1, ((event.clientX - box.x) / box.width - 0.5) / 0.38)),
+          Math.max(-1, Math.min(1, (0.5 - (event.clientY - box.y) / box.height) / 0.38)),
+        ];
+        state.thumbs[activeSide] = xy;
+        updateThumb();
+        actions.hand(activeSide, state);
+      };
+      joystick.onpointerdown = (event) => {
+        if (event.button !== 0) return;
+        clearPressed();
+        joystick.focus({ preventScroll: true });
+        joystick.setPointerCapture(event.pointerId);
+        move(event);
+      };
+      joystick.onpointermove = (event) => {
+        if (joystick.hasPointerCapture(event.pointerId)) move(event);
+      };
+      joystick.onpointerup = (event) => {
+        if (joystick.hasPointerCapture(event.pointerId)) joystick.releasePointerCapture(event.pointerId);
+      };
       updateThumb();
     }
     updatePressed();
@@ -577,7 +781,7 @@ export function createUI(actions, { standalone = true } = {}) {
   }
   function updateGripLabels() {
     const grip = grippers ? state.grips : state.wrap;
-    interaction.querySelectorAll('[data-grip-state]').forEach(el => {
+    interaction.querySelectorAll('[data-grip-state]').forEach((el) => {
       el.textContent = grip[el.dataset.gripState] ? msg.ui.gripClosed : msg.ui.gripOpen;
     });
   }
@@ -588,21 +792,36 @@ export function createUI(actions, { standalone = true } = {}) {
       return;
     }
     updateTeleopGrips(interaction, state.grips, true, ready);
-    const selected = { mixed: state.handle === 'mixed', translate: state.handle === 'translate', rotate: state.handle === 'rotate', 'side-0': activeSide === 0, 'side-1': activeSide === 1, pinch: state.pinch[activeSide], wrap: state.wrap[activeSide] };
+    const selected = {
+      mixed: state.handle === 'mixed',
+      translate: state.handle === 'translate',
+      rotate: state.handle === 'rotate',
+      'side-0': activeSide === 0,
+      'side-1': activeSide === 1,
+      pinch: state.pinch[activeSide],
+      wrap: state.wrap[activeSide],
+    };
     interaction.querySelectorAll('[data-action]').forEach((element) => {
       if (!(element.dataset.action in selected)) return;
       element.classList.toggle('selected', selected[element.dataset.action]);
       element.setAttribute('aria-pressed', String(selected[element.dataset.action]));
     });
     const hint = interaction.querySelector('#handle-hint');
-    if (hint) hint.textContent = state.handle === 'mixed' ? msg.ui.dragHint : msg.ui.drag((state.handle === 'rotate' ? msg.ui.rotate : msg.ui.move).toLowerCase());
+    if (hint)
+      hint.textContent =
+        state.handle === 'mixed'
+          ? msg.ui.dragHint
+          : msg.ui.drag((state.handle === 'rotate' ? msg.ui.rotate : msg.ui.move).toLowerCase());
     updateThumb();
     updatePressed();
   }
   function updateThumb() {
     const [x, y] = state.thumbs[activeSide];
     const dot = interaction.querySelector('.thumb-dot');
-    if (dot) { dot.style.left = `${50 + x * 38}%`; dot.style.top = `${50 - y * 38}%`; }
+    if (dot) {
+      dot.style.left = `${50 + x * 38}%`;
+      dot.style.top = `${50 - y * 38}%`;
+    }
     interaction.querySelectorAll('.thumb-mark').forEach((mark) => {
       const distance = (Number(mark.dataset.x) - x) ** 2 + (Number(mark.dataset.y) - y) ** 2;
       const proximity = Math.exp(-distance / 0.3);
@@ -610,10 +829,14 @@ export function createUI(actions, { standalone = true } = {}) {
       mark.style.opacity = (mark.classList.contains('axis') ? 0.54 : 0.16) + proximity * 0.22;
     });
     interaction.querySelector('.joystick')?.setAttribute('aria-valuenow', String(x));
-    interaction.querySelector('.joystick')?.setAttribute('aria-valuetext', msg.ui.thumbPosition(Math.round(x * 100), Math.round(y * 100)));
+    interaction
+      .querySelector('.joystick')
+      ?.setAttribute('aria-valuetext', msg.ui.thumbPosition(Math.round(x * 100), Math.round(y * 100)));
   }
   function updatePressed() {
-    interaction.querySelectorAll('[data-key]').forEach((el) => el.classList.toggle('is-pressed', pressed.has(el.dataset.key)));
+    interaction
+      .querySelectorAll('[data-key]')
+      .forEach((el) => el.classList.toggle('is-pressed', pressed.has(el.dataset.key)));
   }
   function clearPressed() {
     pressed.clear();
@@ -626,7 +849,10 @@ export function createUI(actions, { standalone = true } = {}) {
     state.grips.fill(false);
     state.pinch.fill(false);
     state.wrap.fill(false);
-    state.thumbs = [[0, 0], [0, 0]];
+    state.thumbs = [
+      [0, 0],
+      [0, 0],
+    ];
   }
   function holdInputs(reset = false) {
     clearPressed();
@@ -647,7 +873,11 @@ export function createUI(actions, { standalone = true } = {}) {
     thumbFrame = 0;
     if (method !== 'mouse' || !ready || grippers) return;
     const delta = [0, 0];
-    pressed.forEach((code) => directions[code]?.forEach((v, i) => { delta[i] += v; }));
+    pressed.forEach((code) =>
+      directions[code]?.forEach((v, i) => {
+        delta[i] += v;
+      }),
+    );
     if (![...pressed].some((code) => directions[code])) return;
     const dt = Math.min((now - thumbTime) / 1000, 0.05);
     thumbTime = now;
@@ -659,7 +889,9 @@ export function createUI(actions, { standalone = true } = {}) {
     const intro = sceneIntroduction(current, definition.intro, 'example-page');
     const staticPage = document.createElement('template');
     staticPage.innerHTML = intro;
-    staticPage.content.querySelectorAll('[data-panel],[data-interactive],a[href^="#"]:not([href="#demo"]),button[data-run]').forEach(node => node.remove());
+    staticPage.content
+      .querySelectorAll('[data-panel],[data-interactive],a[href^="#"]:not([href="#demo"]),button[data-run]')
+      .forEach((node) => node.remove());
     const article = staticPage.content.querySelector('article');
     for (const title of article.querySelectorAll('h2,h3')) {
       if (!title.nextElementSibling || title.nextElementSibling.matches('h2,h3')) title.remove();
@@ -675,12 +907,19 @@ export function createUI(actions, { standalone = true } = {}) {
     ready = value;
     wristCameras.setReady(value);
     if (!value) clearPressed();
-    if (!detail.classList.contains('notebook-window')) detail.querySelectorAll('button,select,input').forEach((el) => { el.disabled = !value; });
+    if (!detail.classList.contains('notebook-window'))
+      detail.querySelectorAll('button,select,input').forEach((el) => {
+        el.disabled = !value;
+      });
     interaction.classList.toggle('preparing', !value);
     if (method === 'gesture') updateGestureKeys(actions.gestureSide());
     if (method === 'mouse') updateTeleopGrips(interaction, state.grips, true, ready);
   }
-  function prepareSceneLayout(id, workspace = sceneEntry(id)?.workspace && !readOnly, entry = sceneEntry(id)) {
+  function prepareSceneLayout(
+    id,
+    workspace = sceneEntry(id)?.workspace && !readOnly,
+    entry = sceneEntry(id),
+  ) {
     const studio = !!entry?.studio;
     const notebook = !!(workspace || studio);
     document.body.classList.toggle('is-notebook', notebook);
@@ -702,14 +941,25 @@ export function createUI(actions, { standalone = true } = {}) {
     pendingHome = pending;
     dock.replaceChildren(node);
     dock.scrollTop = 0;
-    void Promise.all([import('../workspace/project.js').then(module => module.readIntroduction(entry, { workspace: true })), import('./home.js')])
+    void Promise.all([
+      import('../workspace/project.js').then((module) => module.readIntroduction(entry, { workspace: true })),
+      import('./home.js'),
+    ])
       .then(([{ intro, css }, { renderHome }]) => {
         if (pendingHome !== pending || !node.isConnected || !intro) return;
         pending.guide = renderHome(node, entry, intro, null, css);
         pending.css = css;
         if (!node.querySelector('img,video,source,audio')) pending.source = intro;
-        if (!motion.reduced()) node.querySelector('article').animate([{ opacity: 0, translate: '0 5px' }, { opacity: 1, translate: '0 0' }], motion.panel);
-      }).catch(() => {});
+        if (!motion.reduced())
+          node.querySelector('article').animate(
+            [
+              { opacity: 0, translate: '0 5px' },
+              { opacity: 1, translate: '0 0' },
+            ],
+            motion.panel,
+          );
+      })
+      .catch(() => {});
   }
   function select(entry, cleanup, preload) {
     const id = entry.id;
@@ -720,9 +970,14 @@ export function createUI(actions, { standalone = true } = {}) {
     dismissCatalog?.();
     closeList?.();
     if (cleanup) sceneCleanups.push(cleanup);
-    if (id.startsWith('W_')) catalogueList.querySelector('[data-scene="' + id + '"]')?.scrollIntoView({ block: 'nearest' });
+    if (id.startsWith('W_'))
+      catalogueList.querySelector('[data-scene="' + id + '"]')?.scrollIntoView({ block: 'nearest' });
     selection++;
-    root.querySelectorAll('[data-scene]').forEach((el) => { const selected = el.dataset.scene === id; el.classList.toggle('active', selected); setCurrent(el, selected); });
+    root.querySelectorAll('[data-scene]').forEach((el) => {
+      const selected = el.dataset.scene === id;
+      el.classList.toggle('active', selected);
+      setCurrent(el, selected);
+    });
   }
   async function scenePanel(sceneModule, workspace, entry) {
     const generation = selection;
@@ -760,16 +1015,22 @@ export function createUI(actions, { standalone = true } = {}) {
     const summary = event.target.closest('.catalog-group summary');
     if (summary) {
       event.preventDefault();
-      const group = summary.parentElement, expanded = !group.open || summary.getAttribute('aria-expanded') !== 'true';
+      const group = summary.parentElement,
+        expanded = !group.open || summary.getAttribute('aria-expanded') !== 'true';
       summary.setAttribute('aria-expanded', String(expanded));
-      if (motion.reduced()) { group.open = expanded; return; }
+      if (motion.reduced()) {
+        group.open = expanded;
+        return;
+      }
       const before = group.getBoundingClientRect().height;
       layoutAnimations.get(group)?.cancel();
       layoutAnimations.delete(group);
       group.open = expanded;
       const after = group.getBoundingClientRect().height;
       group.open = true;
-      animateHeight(group, before, after, () => { group.open = expanded; });
+      animateHeight(group, before, after, () => {
+        group.open = expanded;
+      });
       return;
     }
     const item = event.target.closest('[data-scene]');
@@ -779,7 +1040,9 @@ export function createUI(actions, { standalone = true } = {}) {
       actions.select(item.dataset.scene);
       return;
     }
-    const el = event.target.closest('[data-action], #example-page button[data-command], #example-page a[href="#demo"]');
+    const el = event.target.closest(
+      '[data-action], #example-page button[data-command], #example-page a[href="#demo"]',
+    );
     if (!el || el.disabled) return;
     if (el.dataset.command) {
       const command = el.dataset.command;
@@ -787,7 +1050,7 @@ export function createUI(actions, { standalone = true } = {}) {
       if (command === 'objects') actions.command('reset', { objectsOnly: true });
       else if (command === 'open-hands') {
         resetHands();
-        [0, 1].forEach(side => actions.hand(side, state));
+        [0, 1].forEach((side) => actions.hand(side, state));
         updateMouse();
       } else actions.command(command);
       return;
@@ -799,18 +1062,47 @@ export function createUI(actions, { standalone = true } = {}) {
     }
     const action = el.dataset.action;
     if (!action) return;
-    if (el.hasAttribute('data-wrist-camera-side')) { wristCameras.toggle(Number(el.dataset.wristCameraSide)); return; }
+    if (el.hasAttribute('data-wrist-camera-side')) {
+      wristCameras.toggle(Number(el.dataset.wristCameraSide));
+      return;
+    }
     if (action === 'end-teleop') return finishTeleop?.();
     if (action.startsWith('xr-mapping-')) {
       const value = action.slice('xr-mapping-'.length);
-      if (actions.xrMapping() !== value) { actions.xrMapping(value); renderInteraction(); }
+      if (actions.xrMapping() !== value) {
+        actions.xrMapping(value);
+        renderInteraction();
+      }
       return;
     }
-    if (action.startsWith('gesture-grip-') || action.startsWith('gesture-side-')) { gestureAction(action); return; }
-    if (['mixed', 'translate', 'rotate'].includes(action)) { if (state.handle === action) return; state.handle = action; actions.handleMode(action); animateLayout([interaction], updateMouse); return; }
-    if (action.startsWith('grip-')) { toggleGrip(Number(action.at(-1))); updateMouse(); return; }
-    if (action.startsWith('side-')) { clearPressed(); activeSide = Number(action.at(-1)); updateMouse(); return; }
-    if (action === 'pinch' || action === 'wrap') { state[action][activeSide] = !state[action][activeSide]; actions.hand(activeSide, state); updateMouse(); return; }
+    if (action.startsWith('gesture-grip-') || action.startsWith('gesture-side-')) {
+      gestureAction(action);
+      return;
+    }
+    if (['mixed', 'translate', 'rotate'].includes(action)) {
+      if (state.handle === action) return;
+      state.handle = action;
+      actions.handleMode(action);
+      animateLayout([interaction], updateMouse);
+      return;
+    }
+    if (action.startsWith('grip-')) {
+      toggleGrip(Number(action.at(-1)));
+      updateMouse();
+      return;
+    }
+    if (action.startsWith('side-')) {
+      clearPressed();
+      activeSide = Number(action.at(-1));
+      updateMouse();
+      return;
+    }
+    if (action === 'pinch' || action === 'wrap') {
+      state[action][activeSide] = !state[action][activeSide];
+      actions.hand(activeSide, state);
+      updateMouse();
+      return;
+    }
     actions.command(action);
   });
   root.addEventListener('change', ({ target }) => {
@@ -821,7 +1113,10 @@ export function createUI(actions, { standalone = true } = {}) {
       renderInteraction();
       return;
     }
-    if (target.name === 'wrist-camera-level') { wristCameras.setLevel(target.checked); return; }
+    if (target.name === 'wrist-camera-level') {
+      wristCameras.setLevel(target.checked);
+      return;
+    }
     definition?.change?.(target, { state, root, command: actions.command });
     if (target.id === 'solver') {
       state.backend = target.value;
@@ -847,28 +1142,55 @@ export function createUI(actions, { standalone = true } = {}) {
     return true;
   }
   window.addEventListener('keydown', (event) => {
-    if (event.defaultPrevented || interaction.hidden || readOnly || current.teleop === false || !['mouse', 'gesture'].includes(method) || !ready || rightPanels.inert || document.activeElement.closest('input,select,textarea,[role="combobox"],[contenteditable="true"]') || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (
+      event.defaultPrevented ||
+      interaction.hidden ||
+      readOnly ||
+      current.teleop === false ||
+      !['mouse', 'gesture'].includes(method) ||
+      !ready ||
+      rightPanels.inert ||
+      document.activeElement.closest('input,select,textarea,[role="combobox"],[contenteditable="true"]') ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey
+    )
+      return;
     if (method === 'gesture') {
-      const action = { KeyQ: 'gesture-grip-0', KeyE: 'gesture-grip-1', KeyW: `gesture-side-${1 - actions.gestureSide()}` }[event.code];
+      const action = {
+        KeyQ: 'gesture-grip-0',
+        KeyE: 'gesture-grip-1',
+        KeyW: `gesture-side-${1 - actions.gestureSide()}`,
+      }[event.code];
       if (action && pressOnce(event)) gestureAction(action);
       return;
     }
     if (state.fullKeyboard) {
-      if (paused || document.hidden || event.isComposing || !keyboard.has(event.code) || !pressOnce(event)) return;
+      if (paused || document.hidden || event.isComposing || !keyboard.has(event.code) || !pressOnce(event))
+        return;
       keyboard.press(event.code);
       updatePressed();
       return;
     }
     if (event.code === 'Space' && document.activeElement.closest('button,a,summary,dialog')) return;
     const delta = !grippers && directions[event.code];
-    let action = (grippers ? { KeyQ: 'grip-0', KeyE: 'grip-1' } : { KeyQ: 'side-0', KeyE: 'side-1', Space: 'pinch', KeyF: 'wrap' })[event.code];
+    let action = (
+      grippers
+        ? { KeyQ: 'grip-0', KeyE: 'grip-1' }
+        : { KeyQ: 'side-0', KeyE: 'side-1', Space: 'pinch', KeyF: 'wrap' }
+    )[event.code];
     if (!delta && !action && !['KeyR', 'KeyT'].includes(event.code)) return;
     if (!pressOnce(event)) return;
-    if (event.code === 'KeyR' || event.code === 'KeyT') action = pressed.has('KeyR') && pressed.has('KeyT') ? 'mixed' : event.code === 'KeyR' ? 'rotate' : 'translate';
+    if (event.code === 'KeyR' || event.code === 'KeyT')
+      action =
+        pressed.has('KeyR') && pressed.has('KeyT') ? 'mixed' : event.code === 'KeyR' ? 'rotate' : 'translate';
     if (action) interaction.querySelector(`[data-action="${action}"]`)?.click();
     if (delta) {
       moveThumb(delta[0] * 0.06, delta[1] * 0.06);
-      if (!thumbFrame) { thumbTime = performance.now(); thumbFrame = requestAnimationFrame(continueThumb); }
+      if (!thumbFrame) {
+        thumbTime = performance.now();
+        thumbFrame = requestAnimationFrame(continueThumb);
+      }
     }
     updatePressed();
   });
@@ -878,8 +1200,12 @@ export function createUI(actions, { standalone = true } = {}) {
     updatePressed();
   });
   window.addEventListener('blur', clearPressed);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) clearPressed(); });
-  root.addEventListener('focusin', ({ target }) => { if (target.matches('input,select,textarea,[role="combobox"],[contenteditable="true"]')) clearPressed(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearPressed();
+  });
+  root.addEventListener('focusin', ({ target }) => {
+    if (target.matches('input,select,textarea,[role="combobox"],[contenteditable="true"]')) clearPressed();
+  });
   window.addEventListener('languagechange', () => {
     renderSummary(current);
     for (const row of catalogueList.querySelectorAll('[data-scene]')) {
@@ -899,21 +1225,61 @@ export function createUI(actions, { standalone = true } = {}) {
     const preview = pendingHome;
     pendingHome = null;
     return {
-      interaction, detail, rightPanels, preview,
+      interaction,
+      detail,
+      rightPanels,
+      preview,
       ui: {
-        toast, clearPressed, startTeleop, endTeleop, configureTeleop, setupTeleop,
-        hasDemo: () => !!demoFor(current.id), solver: () => state.backend, progress, configureSimulation, observeSimulation,
-        animateLayout, enhanceSelect: overlays.enhanceSelect,
+        toast,
+        clearPressed,
+        startTeleop,
+        endTeleop,
+        configureTeleop,
+        setupTeleop,
+        hasDemo: () => !!demoFor(current.id),
+        solver: () => state.backend,
+        progress,
+        configureSimulation,
+        observeSimulation,
+        animateLayout,
+        enhanceSelect: overlays.enhanceSelect,
       },
     };
   }
   return {
-    wristCameras, holdInputs, authoringPanels, select, scenePanel, leave, setExploreURL, prepareSceneLayout,
-    configureSimulation, observeSimulation, observe, setReady, toast, state, loadingPhase, loading, progress,
-    resource, showLoading, loaded, cancelLoadingExit, error, beginDemo, prepareDemo, demoProgress,
-    endDemo, demoPending,
-    get teleopEnabled() { return current.teleop; },
-    get method() { return readOnly || current.teleop === false ? null : method; },
+    wristCameras,
+    holdInputs,
+    authoringPanels,
+    select,
+    scenePanel,
+    leave,
+    setExploreURL,
+    prepareSceneLayout,
+    configureSimulation,
+    observeSimulation,
+    observe,
+    setReady,
+    toast,
+    state,
+    loadingPhase,
+    loading,
+    progress,
+    resource,
+    showLoading,
+    loaded,
+    cancelLoadingExit,
+    error,
+    beginDemo,
+    prepareDemo,
+    demoProgress,
+    endDemo,
+    demoPending,
+    get teleopEnabled() {
+      return current.teleop;
+    },
+    get method() {
+      return readOnly || current.teleop === false ? null : method;
+    },
     setMethod(value) {
       const focused = interaction.contains(document.activeElement);
       method = value;

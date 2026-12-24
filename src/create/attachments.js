@@ -7,7 +7,7 @@ export async function importAttachments(project, files, signal) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     signal.throwIfAborted();
     const name = normalizePath(file.name);
-    const path = uniquePath('upload/' + name, path => project.occupied(path) || changes.has(path));
+    const path = uniquePath('upload/' + name, (path) => project.occupied(path) || changes.has(path));
     changes.set(path, fileContent(bytes));
   }
   if (changes.size) project.apply(changes, 'user');
@@ -20,8 +20,12 @@ export function attachmentImages(project, paths) {
     const data = project.files.get(path);
     if (data == null) throw Error('File missing: ' + path);
     const ext = path.split('.').pop().toLowerCase();
-    if (data instanceof Uint8Array && ['png','jpg','jpeg','webp','gif'].includes(ext)) {
-      images.push({ name: '/workspace/' + project.id + '/' + path, data, mediaType: 'image/' + (ext === 'jpg' ? 'jpeg' : ext) });
+    if (data instanceof Uint8Array && ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) {
+      images.push({
+        name: '/workspace/' + project.id + '/' + path,
+        data,
+        mediaType: 'image/' + (ext === 'jpg' ? 'jpeg' : ext),
+      });
     }
   }
   return images;

@@ -24,7 +24,8 @@
 | 创作工作面板和设置 | [settings.js](../../src/ui/settings.js) 统一管理通用和模型设置。 [authoring/](../../src/authoring/) 共用 API 配置、模型字段、面板与样式。[python/editor.js](../../src/python/editor.js) 共用 Python 编辑器。私有 Harness、媒体流程和任务协议位于各自的 [例程目录](../../src/scenes/)。 |
 | 例程状态与控件 | [scenes/shared/](../../src/scenes/shared/) 放共享状态渲染、条码和液体等。[A07](../../src/scenes/A07_tangram/scripts/physics.js) 使用[离线模型](../../src/scenes/shared/build/tangram/)。[自动化例程](sim2real-workcells.md)使用[公共 SDK](../../src/python/metalbrew_sdk/) 和[圆柱、杯垫模型](../../src/scenes/shared/build/tags/)。[teleop/controls.js](../../src/teleop/controls.js) 提供遥操的标准输入控件，手指共用 [hand-skills.js](../../src/teleop/hand-skills.js)。 |
 
-场景逻辑可在画面准备期间并行下载和初始化。进入工作台就显示左侧目录，场景就绪即开放交互，右侧栏缓动进入。百分比由真实下载与组件初始化驱动，个位和十位独立逐位滚动，进度跳跃时可以略过整圈。数字停在 100% 后与步骤列表一起退场，再淡出占位图和遮罩，让 3D 画面出现。动画只控制视觉呈现。快速切换取消旧动画，减少动态效果时直接应用终态。滚动遮罩只改变列表边缘，卡片背景与毛玻璃保持在共享样式中。
+场景逻辑可在画面准备期间并行下载和初始化。进入工作台就显示左侧目录，场景就绪即开放交互，右侧栏缓动进入。百分比由真实下载与组件初始化驱动，个位和十位独立逐位滚动，进度跳跃时可以略过整圈。
+数字停在 100% 后与步骤列表一起退场，再淡出占位图和遮罩，让 3D 画面出现。动画只控制视觉呈现。快速切换取消旧动画，减少动态效果时直接应用终态。滚动遮罩只改变列表边缘，卡片背景与毛玻璃保持在共享样式中。
 
 ## 仿真和运行环境
 
@@ -39,7 +40,10 @@
 
 ## 工作区公共模块
 
-[assets.js](../../src/workspace/assets.js) 提供按需加载的模型清单，Agent 可在 `/assets/index.json` 查看。执行 `python3 resources/notebook/robot_assets.py` 更新机器人与桌子视觉资源索引。公共脚本通过 [modules.js](../../src/workspace/modules.js) 注册。项目内可按需导入 `@lite/shared` 下的液体、条码、状态、包裹位姿、显示配色，也可使用 `@lite/ui/playback-controls.js`、`@lite/ui/choice-state.js`、`@lite/teleop/hand-skills.js`、`@lite/rendering/indicator-glow.js` 和 `@lite/rendering/render-state.js`。
+[assets.js](../../src/workspace/assets.js) 提供按需加载的模型清单，Agent 可在 `/assets/index.json` 查看。
+执行 `python3 resources/notebook/robot_assets.py` 更新机器人与桌子视觉资源索引。
+公共脚本通过 [modules.js](../../src/workspace/modules.js) 注册。
+项目内可按需导入 `@lite/shared` 下的液体、条码、状态、包裹位姿、显示配色，也可使用 `@lite/ui/playback-controls.js`、`@lite/ui/choice-state.js`、`@lite/teleop/hand-skills.js`、`@lite/rendering/indicator-glow.js` 和 `@lite/rendering/render-state.js`。
 
 ## 模型、预览和录制
 
@@ -53,10 +57,18 @@
 | 场景封面和加载预览 | [capture.mjs](../../resources/previews/capture.mjs)、[convert.py](../../resources/previews/convert.py)、[preview.js](../../resources/previews/preview.js)。构图和交付规则见 [新例程工作流](new-scene.md#缩略图和加载占位)。 |
 | XR 录制和产品内播放 | [resources/recorder/](../../resources/recorder/) 采集和整合，[src/demos/](../../src/demos/) 运行产品内播放。录制需与模型版本、物体顺序和形变布局匹配。见 [设备与录制开发](devices.md#xr-录制)。 |
 
-[工作区几何转换](../../src/workspace/geometry.js) 通过[共享队列](../../src/workspace/geometry-pool.js)按需启动 [CAD Worker](../../src/workspace/cad-worker.js) 或[网格 Worker](../../src/workspace/mesh-worker.js)。CAD 使用锁文件中的 [occt-import-js](https://github.com/kovacsv/occt-import-js) 和 Open CASCADE。构建从该包的 dist 读取 JS 配套的 WASM，输出许可与来源到 licenses/occt/。更新或替换时按上游构建说明成对生成 JS 和 WASM，重建网站并测试 STEP 和 IGES 标准件。转换和定位的区别见 [CAD 位姿精修](../../resources/cad-pose/README.md)。
+[工作区几何转换](../../src/workspace/geometry.js) 通过[共享队列](../../src/workspace/geometry-pool.js)按需启动 [CAD Worker](../../src/workspace/cad-worker.js) 或[网格 Worker](../../src/workspace/mesh-worker.js)。
+CAD 使用锁文件中的 [occt-import-js](https://github.com/kovacsv/occt-import-js) 和 Open CASCADE。
+构建从该包的 dist 读取 JS 配套的 WASM，输出许可与来源到 licenses/occt/。更新或替换时按上游构建说明成对生成 JS 和 WASM，重建网站并测试 STEP 和 IGES 标准件。
+转换和定位的区别见 [CAD 位姿精修](../../resources/cad-pose/README.md)。
 
-[模型打包](../../resources/models/compress-models.mjs) 对 meshopt 数据块去重，同一例程的末端变体共享一个 geometry.bin。机器人公共网格单独缓存。工作区按需将已解码的刚体[另存为 OBJ](workspace-runtime-plan.md#编辑和复用几何)。Vite 由 [compression.mjs](../../resources/models/compression.mjs) 生成带内容哈希的 gzip 传输资源。清单保留逻辑键、版本 URL 和传输体积，公共下载器负责解压和缓存。录制绑定对应的模型版本。更多发布规则见 [部署与访问控制](deployment.md)。
+[模型打包](../../resources/models/compress-models.mjs) 对 meshopt 数据块去重，同一例程的末端变体共享一个 geometry.bin。
+机器人公共网格单独缓存。工作区按需将已解码的刚体[另存为 OBJ](workspace-runtime-plan.md#编辑和复用几何)。
+Vite 由 [compression.mjs](../../resources/models/compression.mjs) 生成带内容哈希的 gzip 传输资源。
+清单保留逻辑键、版本 URL 和传输体积，公共下载器负责解压和缓存。录制绑定对应的模型版本。更多发布规则见 [部署与访问控制](deployment.md)。
 
 ### RUA 视觉
 
-[授权目录](../../src/vision/catalog.js)解析模型声明。[视觉 Worker](../../src/vision/worker.js)按工作区复用局部几何、WASM 和推理会话。分割首次调用才下载两份量化 SlimSAM 权重及 ONNX Runtime，来源和许可保存在 [public/vision/slimsam](../../public/vision/slimsam/)。同一张图可重复交互，不向外部服务器发送图片。接口见 [RUA API](notebook-api.md#rua-机器人直推)。
+[授权目录](../../src/vision/catalog.js)解析模型声明。[视觉 Worker](../../src/vision/worker.js)按工作区复用局部几何、WASM 和推理会话。
+分割首次调用才下载两份量化 SlimSAM 权重及 ONNX Runtime，来源和许可保存在 [public/vision/slimsam](../../public/vision/slimsam/)。
+同一张图可重复交互，不向外部服务器发送图片。接口见 [RUA API](notebook-api.md#rua-机器人直推)。

@@ -7,14 +7,15 @@ class Pose:
     def __init__(self, position, quaternion=(1, 0, 0, 0)):
         self.position = np.array(position, dtype=float)
         q = np.asarray(quaternion, dtype=float)
+        norm = np.linalg.norm(q)
         if (
             self.position.shape != (3,)
             or q.shape != (4,)
             or not np.isfinite(self.position).all()
-            or not 0 < np.linalg.norm(q) < np.inf
+            or not 0 < norm < np.inf
         ):
             raise ValueError("Expected finite xyz and nonzero wxyz")
-        self.quaternion = q / np.linalg.norm(q)
+        self.quaternion = q / norm
 
     @property
     def rotation(self):

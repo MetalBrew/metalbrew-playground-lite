@@ -13,21 +13,26 @@ function updateScrollEdges(list) {
   const max = list.scrollHeight - list.clientHeight;
   const top = Math.max(0, list.scrollTop);
   const viewport = list.parentElement;
-  const reach = Math.min(top, 22) + 'px', tail = Math.min(Math.max(0, max - top), 30) + 'px';
+  const reach = Math.min(top, 22) + 'px',
+    tail = Math.min(Math.max(0, max - top), 30) + 'px';
   if (viewport.style.getPropertyValue('--edge-reach') !== reach) {
     viewport.classList.toggle('at-start', !top);
     viewport.style.setProperty('--edge-reach', reach);
   }
-  if (viewport.style.getPropertyValue('--edge-tail') !== tail) viewport.style.setProperty('--edge-tail', tail);
+  if (viewport.style.getPropertyValue('--edge-tail') !== tail)
+    viewport.style.setProperty('--edge-tail', tail);
 }
 
 export function observeScrollEdges(list, heading) {
   let frame;
   const schedule = () => {
-    frame ??= requestAnimationFrame(() => { frame = undefined; updateScrollEdges(list); });
+    frame ??= requestAnimationFrame(() => {
+      frame = undefined;
+      updateScrollEdges(list);
+    });
   };
   const resize = new ResizeObserver((entries) => {
-    if (heading && entries.some(entry => entry.target === heading)) {
+    if (heading && entries.some((entry) => entry.target === heading)) {
       list.parentElement.style.setProperty('--edge-overlap', heading.offsetHeight + 'px');
     }
     schedule();
@@ -58,10 +63,12 @@ export function updateKeyedList(list, rows, items, keyFor, render, axis = 'y') {
   const position = axis === 'x' ? 'offsetLeft' : 'offsetTop';
   const animated = !motion.reduced();
   const offsets = animated ? new Map([...rows.values()].map((row) => [row, row[position]])) : null;
-  const next = new Map(items.map((item) => {
-    const key = keyFor(item);
-    return [key, render(item, rows.get(key))];
-  }));
+  const next = new Map(
+    items.map((item) => {
+      const key = keyFor(item);
+      return [key, render(item, rows.get(key))];
+    }),
+  );
   for (const [key, row] of rows) if (next.get(key) !== row) row.remove();
 
   const focused = list.contains(document.activeElement) ? document.activeElement : null;
@@ -83,9 +90,17 @@ export function updateKeyedList(list, rows, items, keyFor, render, axis = 'y') {
     if (before === after) continue;
     rowAnimations.get(row)?.cancel();
     const shift = (before === undefined ? 6 : before - after) + 'px';
-    const animation = row.animate([{ opacity: before === undefined ? 0 : 1, translate: axis === 'x' ? shift + ' 0' : '0 ' + shift }, { opacity: 1, translate: '0 0' }], motion.panel);
+    const animation = row.animate(
+      [
+        { opacity: before === undefined ? 0 : 1, translate: axis === 'x' ? shift + ' 0' : '0 ' + shift },
+        { opacity: 1, translate: '0 0' },
+      ],
+      motion.panel,
+    );
     rowAnimations.set(row, animation);
-    const clear = () => { if (rowAnimations.get(row) === animation) rowAnimations.delete(row); };
+    const clear = () => {
+      if (rowAnimations.get(row) === animation) rowAnimations.delete(row);
+    };
     void animation.finished.then(clear, clear);
   }
 }
@@ -97,7 +112,7 @@ export function horizontalWheel(list) {
     if (!list.isConnected || list.scrollLeft !== applied) return;
     const remaining = (target - position) * Math.exp(-Math.max(0, now - time) / 55);
     time = now;
-    if (Math.abs(remaining) < .5) {
+    if (Math.abs(remaining) < 0.5) {
       list.scrollLeft = target;
       return;
     }
@@ -106,33 +121,39 @@ export function horizontalWheel(list) {
     applied = list.scrollLeft;
     frame = requestAnimationFrame(step);
   }
-  list.addEventListener('wheel', event => {
-    if (event.deltaX || event.ctrlKey || !event.deltaY) return;
-    const left = list.scrollLeft, max = list.scrollWidth - list.clientWidth;
-    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list.clientWidth : 1;
-    const delta = event.deltaY * unit;
-    const continuing = frame && left === applied && (target - left) * delta > 0;
-    target = Math.min(max, Math.max(0, (continuing ? target : left) + delta));
-    if (!continuing) {
-      cancelAnimationFrame(frame);
-      frame = null;
-      if (target === left) return;
-      time = performance.now();
-      applied = position = left;
-    }
-    event.preventDefault();
-    if (motion.reduced()) {
-      cancelAnimationFrame(frame);
-      frame = null;
-      list.scrollLeft = target;
-    } else frame ??= requestAnimationFrame(step);
-  }, { passive: false });
+  list.addEventListener(
+    'wheel',
+    (event) => {
+      if (event.deltaX || event.ctrlKey || !event.deltaY) return;
+      const left = list.scrollLeft,
+        max = list.scrollWidth - list.clientWidth;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list.clientWidth : 1;
+      const delta = event.deltaY * unit;
+      const continuing = frame && left === applied && (target - left) * delta > 0;
+      target = Math.min(max, Math.max(0, (continuing ? target : left) + delta));
+      if (!continuing) {
+        cancelAnimationFrame(frame);
+        frame = null;
+        if (target === left) return;
+        time = performance.now();
+        applied = position = left;
+      }
+      event.preventDefault();
+      if (motion.reduced()) {
+        cancelAnimationFrame(frame);
+        frame = null;
+        list.scrollLeft = target;
+      } else frame ??= requestAnimationFrame(step);
+    },
+    { passive: false },
+  );
 }
 
 export function horizontalList(box, className, { autoFollow = false, fade = 24, blur = false } = {}) {
   box.insertAdjacentHTML('beforeend', edgeViewport('edge-horizontal', '<div><div></div></div>', { blur }));
   const viewport = box.lastElementChild;
-  const list = viewport.firstElementChild, track = list.firstElementChild;
+  const list = viewport.firstElementChild,
+    track = list.firstElementChild;
   track.className = className;
   let follow = autoFollow;
   function edges() {

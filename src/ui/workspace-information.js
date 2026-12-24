@@ -17,9 +17,16 @@ import { edgeViewport, observeScrollEdges, updateKeyedList } from './list.js';
 import { mobileWorkspace } from './mobile-layout.js';
 
 const build = __PLAYGROUND_BUILD__;
-const sectionMarkup = (kind, symbol, title, extra = '') => `<section class="workspace-info-section" data-info-section="${kind}" aria-labelledby="info-${kind}"><h3 id="info-${kind}"><span class="info-section-icon">${symbol}</span><span>${title}</span>${extra}</h3><div class="configuration-items"></div></section>`;
-const metricsMarkup = () => `<div class="simulation-metrics"><span><span>${msg.ui.duration}</span><strong data-config-time>—</strong></span><span class="simulation-rate">${glyph(Caution, 22)}<span class="simulation-rate-value"><span>${msg.ui.speed}</span><strong data-config-rate>—</strong></span></span></div>`;
-const anchoredBounds = ({ offsetWidth: width, offsetHeight: height }) => ({ left: 0, top: -height, width, height });
+const sectionMarkup = (kind, symbol, title, extra = '') =>
+  `<section class="workspace-info-section" data-info-section="${kind}" aria-labelledby="info-${kind}"><h3 id="info-${kind}"><span class="info-section-icon">${symbol}</span><span>${title}</span>${extra}</h3><div class="configuration-items"></div></section>`;
+const metricsMarkup = () =>
+  `<div class="simulation-metrics"><span><span>${msg.ui.duration}</span><strong data-config-time>—</strong></span><span class="simulation-rate">${glyph(Caution, 22)}<span class="simulation-rate-value"><span>${msg.ui.speed}</span><strong data-config-rate>—</strong></span></span></div>`;
+const anchoredBounds = ({ offsetWidth: width, offsetHeight: height }) => ({
+  left: 0,
+  top: -height,
+  width,
+  height,
+});
 
 function runtimeEnvironment(entry) {
   if (entry.lab === 'video') return { label: msg.features.playback, physics: false };
@@ -30,15 +37,20 @@ function simulationRows(entry, configuration) {
   const environment = runtimeEnvironment(entry);
   const rows = [
     [msg.ui.runMode, environment.label],
-    ...(environment.physics ? [['MuJoCo', project.dependencies['@mujoco/mujoco'], 'https://mujoco.org/']] : []),
-    ...(entry.engines?.includes('Jolt') ? [['Jolt', project.dependencies['jolt-physics'], 'https://jrouwe.github.io/JoltPhysics/']] : []),
+    ...(environment.physics
+      ? [['MuJoCo', project.dependencies['@mujoco/mujoco'], 'https://mujoco.org/']]
+      : []),
+    ...(entry.engines?.includes('Jolt')
+      ? [['Jolt', project.dependencies['jolt-physics'], 'https://jrouwe.github.io/JoltPhysics/']]
+      : []),
   ];
-  if (configuration) rows.push(
-    [msg.ui.timestep, `${Number((configuration.timestep * 1000).toFixed(3))} ms`],
-    [msg.ui.solver, configuration.solver],
-    [msg.ui.integrator, configuration.integrator],
-    [msg.ui.drive, configuration.drive],
-  );
+  if (configuration)
+    rows.push(
+      [msg.ui.timestep, `${Number((configuration.timestep * 1000).toFixed(3))} ms`],
+      [msg.ui.solver, configuration.solver],
+      [msg.ui.integrator, configuration.integrator],
+      [msg.ui.drive, configuration.drive],
+    );
   return rows;
 }
 
@@ -46,22 +58,31 @@ function simulationDuration(time) {
   if (!Number.isFinite(time)) return '—';
   if (time < 60) return `${time.toFixed(1)}s`;
   if (time < 3600) return `${Math.floor(time / 60)}m${String(Math.floor(time % 60)).padStart(2, '0')}s`;
-  return `${Math.floor(time / 3600)}h${String(Math.floor(time % 3600 / 60)).padStart(2, '0')}m`;
+  return `${Math.floor(time / 3600)}h${String(Math.floor((time % 3600) / 60)).padStart(2, '0')}m`;
 }
 
 function renderRows(section, items) {
-  updateKeyedList(section.list, section.rows, items, ([name]) => name, ([name, value, url], previous) => {
-    const tag = url ? 'a' : 'div';
-    const row = previous?.localName === tag ? previous : document.createElement(tag);
-    if (!row.children.length) {
-      row.innerHTML = '<span></span><strong></strong>';
-      if (url) { row.target = '_blank'; row.rel = 'noreferrer'; }
-    }
-    if (url && row.getAttribute('href') !== url) row.href = url;
-    if (row.firstElementChild.textContent !== name) row.firstElementChild.textContent = name;
-    if (row.lastElementChild.textContent !== value) row.lastElementChild.textContent = value;
-    return row;
-  });
+  updateKeyedList(
+    section.list,
+    section.rows,
+    items,
+    ([name]) => name,
+    ([name, value, url], previous) => {
+      const tag = url ? 'a' : 'div';
+      const row = previous?.localName === tag ? previous : document.createElement(tag);
+      if (!row.children.length) {
+        row.innerHTML = '<span></span><strong></strong>';
+        if (url) {
+          row.target = '_blank';
+          row.rel = 'noreferrer';
+        }
+      }
+      if (url && row.getAttribute('href') !== url) row.href = url;
+      if (row.firstElementChild.textContent !== name) row.firstElementChild.textContent = name;
+      if (row.lastElementChild.textContent !== value) row.lastElementChild.textContent = value;
+      return row;
+    },
+  );
 }
 
 export function createWorkspaceInformation(leftPanels) {
@@ -73,16 +94,20 @@ export function createWorkspaceInformation(leftPanels) {
       <div class="workspace-info-surface glass" aria-hidden="true"></div>
       <div class="workspace-info-body">
         <header><h2 id="workspace-info-heading">${msg.ui.runtimeDetails}</h2><button type="button" class="workspace-info-close panel-close" aria-label="${msg.ui.closeRuntimeDetails}" title="${msg.ui.closeRuntimeDetails}">${glyph(Close)}</button></header>
-        ${edgeViewport('info-viewport', `<div class="workspace-info-content" tabindex="0">
+        ${edgeViewport(
+          'info-viewport',
+          `<div class="workspace-info-content" tabindex="0">
           ${sectionMarkup('runtime', featureIcon('simulation'), msg.ui.simulation)}
           ${sectionMarkup('notebook', glyph(Experiment), msg.createMode.workspace, '<span class="configuration-packages"></span>')}
           ${sectionMarkup('build', glyph(Box), msg.ui.buildDetails)}
-        </div>`)}
+        </div>`,
+        )}
       </div>
     </section>
     <div class="workspace-info-source" aria-hidden="true" hidden></div>`;
   leftPanels.after(element);
-  const trigger = element.querySelector('button'), panel = element.querySelector('#workspace-info');
+  const trigger = element.querySelector('button'),
+    panel = element.querySelector('#workspace-info');
   const source = element.querySelector('.workspace-info-source');
   const close = panel.querySelector('.workspace-info-close');
   const backdrop = createFocusBackdrop();
@@ -91,7 +116,10 @@ export function createWorkspaceInformation(leftPanels) {
   const scroll = panel.querySelector('.workspace-info-content');
   observeScrollEdges(scroll, panel.querySelector('header'));
   const sections = [...scroll.children].map((node) => ({
-    node, symbol: node.querySelector('.info-section-icon'), list: node.querySelector('.configuration-items'), rows: new Map(),
+    node,
+    symbol: node.querySelector('.info-section-icon'),
+    list: node.querySelector('.configuration-items'),
+    rows: new Map(),
   }));
   const [runtime, notebook, buildSection] = sections;
   runtime.list.insertAdjacentHTML('beforebegin', metricsMarkup());
@@ -100,9 +128,16 @@ export function createWorkspaceInformation(leftPanels) {
   const rateValue = metrics.querySelector('[data-config-rate]');
   const rateBox = rateValue.closest('.simulation-rate');
   const notebookCount = notebook.node.querySelector('.configuration-packages');
-  let entry, environment, open = false, restoreTriggerFocus = false;
+  let entry,
+    environment,
+    open = false,
+    restoreTriggerFocus = false;
   let panelBounds, viewportWidth, viewportHeight, targetPose;
-  let sample, rate, status, warning = false, warningTimer;
+  let sample,
+    rate,
+    status,
+    warning = false,
+    warningTimer;
   const transition = createFocusMotion(renderTransition, settleTransition);
 
   function renderTransition(position) {
@@ -124,11 +159,19 @@ export function createWorkspaceInformation(leftPanels) {
   function settleTransition() {
     panel.hidden = backdrop.hidden = !open;
     source.hidden = true;
-    for (const property of ['--info-width', '--info-height', '--info-scale-x', '--info-scale-y', '--info-progress', '--info-capsule-radius']) {
+    for (const property of [
+      '--info-width',
+      '--info-height',
+      '--info-scale-x',
+      '--info-scale-y',
+      '--info-progress',
+      '--info-capsule-radius',
+    ]) {
       panel.style.removeProperty(property);
     }
     if (!open) {
-      if (restoreTriggerFocus && !element.hidden && !element.closest('[inert]')) trigger.focus({ preventScroll: true });
+      if (restoreTriggerFocus && !element.hidden && !element.closest('[inert]'))
+        trigger.focus({ preventScroll: true });
       restoreTriggerFocus = false;
     }
   }
@@ -142,10 +185,18 @@ export function createWorkspaceInformation(leftPanels) {
 
   const transitionObserver = new ResizeObserver(() => {
     if (panel.hidden || element.hidden) return;
-    const previousWidth = viewportWidth, previousHeight = viewportHeight;
+    const previousWidth = viewportWidth,
+      previousHeight = viewportHeight;
     const next = measureTransition();
-    if (viewportWidth === previousWidth && viewportHeight === previousHeight
-      && next.x === targetPose.x && next.y === targetPose.y && next.logWidth === targetPose.logWidth && next.logHeight === targetPose.logHeight) return;
+    if (
+      viewportWidth === previousWidth &&
+      viewportHeight === previousHeight &&
+      next.x === targetPose.x &&
+      next.y === targetPose.y &&
+      next.logWidth === targetPose.logWidth &&
+      next.logHeight === targetPose.logHeight
+    )
+      return;
     targetPose = next;
     transition.retarget(next);
   });
@@ -154,7 +205,10 @@ export function createWorkspaceInformation(leftPanels) {
   transitionObserver.observe(trigger);
 
   function renderBuild() {
-    const time = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'medium' }).format(Date.parse(build.time));
+    const time = new Intl.DateTimeFormat(document.documentElement.lang, {
+      dateStyle: 'medium',
+      timeStyle: 'medium',
+    }).format(Date.parse(build.time));
     renderRows(buildSection, [
       [msg.ui.buildVersion, project.version],
       [msg.ui.buildMode, import.meta.env.MODE],
@@ -167,7 +221,8 @@ export function createWorkspaceInformation(leftPanels) {
   function renderMetrics() {
     if (!open || !environment?.physics) return;
     const speed = status?.paused ? undefined : Number.isFinite(status?.rate) ? status.rate : rate;
-    const duration = simulationDuration(status?.time), displayed = Number.isFinite(speed) ? speed.toFixed(1) : null;
+    const duration = simulationDuration(status?.time),
+      displayed = Number.isFinite(speed) ? speed.toFixed(1) : null;
     const speedText = displayed === null ? '—' : `${displayed}x`;
     if (durationValue.textContent !== duration) durationValue.textContent = duration;
     if (rateValue.textContent !== speedText) rateValue.textContent = speedText;
@@ -210,7 +265,9 @@ export function createWorkspaceInformation(leftPanels) {
 
   trigger.addEventListener('click', () => setOpen(!open));
   close.addEventListener('click', () => setOpen(false, true));
-  document.addEventListener('pointerdown', ({ target }) => { if (open && !element.contains(target)) setOpen(false); });
+  document.addEventListener('pointerdown', ({ target }) => {
+    if (open && !element.contains(target)) setOpen(false);
+  });
   document.addEventListener('keydown', (event) => {
     if (!open || event.key !== 'Escape' || event.defaultPrevented) return;
     event.preventDefault();
@@ -239,13 +296,20 @@ export function createWorkspaceInformation(leftPanels) {
       runtime.symbol.nextElementSibling.textContent = physics ? msg.ui.simulation : msg.ui.configuration;
       metrics.hidden = !physics;
       renderRuntime();
-      const poseModels = entry.lab === 'video' && entry.config.poseModels.map(([name, key]) => [name, msg.catalog[key]]);
+      const poseModels =
+        entry.lab === 'video' && entry.config.poseModels.map(([name, key]) => [name, msg.catalog[key]]);
       notebook.node.hidden = !(entry.workspace || entry.studio || poseModels);
       if (!notebook.node.hidden) {
         const studio = entry.studio || poseModels;
-        const versions = poseModels || environmentVersions(entry.workspace ? notebookRuntimeEnvironment(projectEnvironment(entry.config)) : entry.studio);
+        const versions =
+          poseModels ||
+          environmentVersions(
+            entry.workspace ? notebookRuntimeEnvironment(projectEnvironment(entry.config)) : entry.studio,
+          );
         notebook.symbol.innerHTML = glyph(studio ? Magic : Experiment);
-        notebook.symbol.nextElementSibling.textContent = studio ? msg.catalog.creative : msg.createMode.workspace;
+        notebook.symbol.nextElementSibling.textContent = studio
+          ? msg.catalog.creative
+          : msg.createMode.workspace;
         notebookCount.title = poseModels ? msg.ui.models : msg.ui.libraryCount;
         const count = poseModels ? versions.length : Math.max(0, versions.length - 2);
         notebookCount.innerHTML = `<b>${count}</b><span>${poseModels ? msg.common.model : msg.ui.packages}</span>`;
@@ -253,7 +317,9 @@ export function createWorkspaceInformation(leftPanels) {
       }
       const symbols = sections.filter(({ node }) => !node.hidden).map(({ symbol }) => symbol.innerHTML);
       const displayed = symbols.length > 2 ? [symbols[0], glyph(More)] : symbols;
-      const icons = displayed.length ? `<span class="workspace-info-icons" aria-hidden="true">${displayed.join('')}</span>` : '';
+      const icons = displayed.length
+        ? `<span class="workspace-info-icons" aria-hidden="true">${displayed.join('')}</span>`
+        : '';
       trigger.innerHTML = icons;
       source.innerHTML = icons;
       resetMetrics();
@@ -267,17 +333,20 @@ export function createWorkspaceInformation(leftPanels) {
       if (!environment?.physics) return;
       status = next;
       if (Number.isFinite(status.time)) {
-        const now = performance.now(), time = status.time;
+        const now = performance.now(),
+          time = status.time;
         if (status.paused) sample = rate = undefined;
         else if (!sample || time < sample.time) sample = { time, now };
         else if (now - sample.now >= 400) {
-          rate = (time - sample.time) * 1000 / (now - sample.now);
+          rate = ((time - sample.time) * 1000) / (now - sample.now);
           sample = { time, now };
         }
       }
       renderMetrics();
-      return status.paused ? undefined : status.rate ?? rate;
+      return status.paused ? undefined : (status.rate ?? rate);
     },
-    close() { setOpen(false); },
+    close() {
+      setOpen(false);
+    },
   };
 }

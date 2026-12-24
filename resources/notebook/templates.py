@@ -53,7 +53,10 @@ def split_meshes(tree, target, name):
 def template(model, name, scene=None):
     with TemporaryDirectory() as temp:
         compiled, spec = models.compact(
-            model, Path(temp) / "robot.mjb", getattr(scene, "ray_meshes", ()), getattr(scene, "excluded_bodies", ())
+            model,
+            Path(temp) / "robot.mjb",
+            getattr(scene, "ray_meshes", ()),
+            getattr(scene, "excluded_bodies", ()),
         )
         tree = ET.fromstring(spec.to_xml())
         for key in ("meshdir", "texturedir", "assetdir"):
@@ -63,7 +66,15 @@ def template(model, name, scene=None):
         xml = ET.tostring(tree, encoding="unicode")
         owner, _, key = name.removesuffix("/hand").partition("/")
         assets = {
-            mesh.get("file"): (root / "src/scenes" / owner / "build" / key / "assets" / mesh.get("file")).read_bytes()
+            mesh.get("file"): (
+                root
+                / "src/scenes"
+                / owner
+                / "build"
+                / key
+                / "assets"
+                / mesh.get("file")
+            ).read_bytes()
             for mesh in tree.findall("./asset/mesh[@file]")
         }
         check = mujoco.MjModel.from_xml_string(xml, assets=assets)
@@ -72,7 +83,9 @@ def template(model, name, scene=None):
         if published.exists():
             model = mujoco.MjModel.from_binary_path(str(published))
             if (model.nq, model.ngeom, model.nu) != (check.nq, check.ngeom, check.nu):
-                raise ValueError(f"{name} differs from {published}. Regenerate the scene assets first.")
+                raise ValueError(
+                    f"{name} differs from {published}. Regenerate the scene assets first."
+                )
         else:
             model = compiled
         split_meshes(tree, target, name)
@@ -87,7 +100,9 @@ if __name__ == "__main__":
             reference = models.robot_reference(tool == "gripper")
             with TemporaryDirectory() as temp:
                 _, spec = models.compact(reference, Path(temp) / "reference.mjb")
-                body = ET.fromstring(spec.to_xml()).find("worldbody/body[@name='base_link']")
+                body = ET.fromstring(spec.to_xml()).find(
+                    "worldbody/body[@name='base_link']"
+                )
                 write_xml(target / "robot" / f"{tool}.xml", body)
     for name in sys.argv[1:] or models.workspace_models():
         scene = models.build_scene(name)

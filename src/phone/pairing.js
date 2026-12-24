@@ -5,9 +5,14 @@ import qrcode from 'qrcode-generator';
 export async function createPhonePairing(signal, mode) {
   const base = new URL('api/phone/', new URL(import.meta.env.BASE_URL, location.origin));
   const configResponse = await fetch(new URL('config', base), { signal });
-  if (!configResponse.ok || !configResponse.headers.get('content-type')?.includes('application/json')) throw new Error(msg.phone.unavailable);
+  if (!configResponse.ok || !configResponse.headers.get('content-type')?.includes('application/json'))
+    throw new Error(msg.phone.unavailable);
   const { origin } = await configResponse.json();
-  const response = await fetch(new URL('rooms', base), { method: 'POST', signal, headers: { 'X-Playground-Language': locale } });
+  const response = await fetch(new URL('rooms', base), {
+    method: 'POST',
+    signal,
+    headers: { 'X-Playground-Language': locale },
+  });
   const room = await response.json();
   if (!response.ok) throw new Error(room.error || msg.phone.startFailed);
   const url = new URL(`${import.meta.env.BASE_URL}phone/`, origin);

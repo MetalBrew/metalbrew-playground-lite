@@ -15,14 +15,21 @@ test('geometry workers grow on demand, share compiled code, isolate a crash and 
   const workers = [];
   let loads = 0;
   const run = geometryPool({
-    limit: 2, idle: 15,
+    limit: 2,
+    idle: 15,
     compile: async () => ({ id: ++loads }),
     create() {
       const worker = {
         history: [],
-        postMessage(data) { this.history.push(data); },
-        send(data) { this.onmessage({ data }); },
-        terminate() { this.stopped = true; },
+        postMessage(data) {
+          this.history.push(data);
+        },
+        send(data) {
+          this.onmessage({ data });
+        },
+        terminate() {
+          this.stopped = true;
+        },
       };
       workers.push(worker);
       return worker;
@@ -33,7 +40,7 @@ test('geometry workers grow on demand, share compiled code, isolate a crash and 
   assert.equal(loads, 0);
   workers[0].send({});
   await mesh;
-  const [a, b, c] = ['a', 'b', 'c'].map(path => run({ path, format: 'ReadStepFile' }));
+  const [a, b, c] = ['a', 'b', 'c'].map((path) => run({ path, format: 'ReadStepFile' }));
   await tick();
   assert.equal(workers.length, 3);
   assert.equal(workers[0].stopped, true);
@@ -53,7 +60,7 @@ test('geometry workers grow on demand, share compiled code, isolate a crash and 
   await next;
   assert.equal(workers[1].stopped, undefined);
   await wait(30);
-  assert.ok(workers.every(w => w.stopped));
+  assert.ok(workers.every((w) => w.stopped));
   const after = run({ path: 'e', format: 'ReadStepFile' });
   await tick();
   workers.at(-1).send({});
@@ -64,8 +71,16 @@ test('geometry workers grow on demand, share compiled code, isolate a crash and 
 test('a failed WASM download can be retried without an orphaned job', async () => {
   let calls = 0;
   const run = geometryPool({
-    create: () => ({ postMessage() { this.onmessage({ data: 'ok' }); }, terminate() {} }),
-    compile: async () => { if (++calls === 1) throw Error('offline'); return {}; },
+    create: () => ({
+      postMessage() {
+        this.onmessage({ data: 'ok' });
+      },
+      terminate() {},
+    }),
+    compile: async () => {
+      if (++calls === 1) throw Error('offline');
+      return {};
+    },
   });
   const file = { path: 'part.step', format: 'ReadStepFile' };
   await assert.rejects(run(file), /offline/);
@@ -74,12 +89,27 @@ test('a failed WASM download can be retried without an orphaned job', async () =
 });
 
 test('precompiled CAD bypasses workers and only generated files with a source are excluded from publication', async () => {
-  const path = 'scene/models/a.step', cached = path + cadCacheSuffix;
+  const path = 'scene/models/a.step',
+    cached = path + cadCacheSuffix;
   const source = 'cad source';
   const stamp = sourceStamp(strToU8(source));
   const text = 'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n';
-  const data = gzipSync(strToU8('# ' + JSON.stringify({ stamp, vertices: 3, triangles: 1, min: [0,0,0], max: [1,1,0] }) + '\n' + text), { filename: cadCacheName });
-  const files = new Map([[path, source], [cached, data], ['a.obj', text], ['a.step.lite.obj.gz', data], ['runs/temp', 'x']]);
+  const data = gzipSync(
+    strToU8(
+      '# ' +
+        JSON.stringify({ stamp, vertices: 3, triangles: 1, min: [0, 0, 0], max: [1, 1, 0] }) +
+        '\n' +
+        text,
+    ),
+    { filename: cadCacheName },
+  );
+  const files = new Map([
+    [path, source],
+    [cached, data],
+    ['a.obj', text],
+    ['a.step.lite.obj.gz', data],
+    ['runs/temp', 'x'],
+  ]);
   const base = new Map([[path, 'before edit']]);
   const result = geometrySource({ files, base }, path);
   assert.equal(geometrySource({ files: new Map(files), base }, path), result);

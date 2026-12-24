@@ -1,6 +1,19 @@
 import { geometrySource, isGeometry } from './geometry.js';
-import { BoxGeometry, BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
-  Mesh, MeshStandardMaterial, PlaneGeometry, PointLight, SphereGeometry, SRGBColorSpace, TextureLoader } from 'three';
+import {
+  BoxGeometry,
+  BufferGeometry,
+  CylinderGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  PlaneGeometry,
+  PointLight,
+  SphereGeometry,
+  SRGBColorSpace,
+  TextureLoader,
+} from 'three';
 import { embeddedGLB } from './glb.js';
 import { z } from 'zod';
 import { normalizePath } from './store.js';
@@ -13,22 +26,42 @@ const meshData = z.object({
   vertices: z.array(xyz).min(3),
   triangles: z.array(z.array(z.number().int().nonnegative()).length(3)).min(1),
 });
-const camera = z.object({
-  id, position: xyz, target: xyz, fov: z.number().min(8).max(140).optional(),
-  resolution: z.array(z.number().int().positive().max(4096)).length(2).optional(), ev: z.number().optional(),
-}).strict();
-const node = z.object({
-  id, parent: id.optional(), body: id.optional(), replace: z.boolean().optional(), position: xyz.optional(), rotation: xyz.optional(), scale: xyz.optional(),
-  type: z.enum(['group', 'box', 'plane', 'sphere', 'cylinder', 'mesh', 'glb', 'light']),
-  size: z.array(z.number().positive()).optional(), color: z.string().optional(), intensity: z.number().nonnegative().optional(),
-  metalness: z.number().min(0).max(1).optional(), roughness: z.number().min(0).max(1).optional(),
-  ...meshData.partial().shape, file: id.optional(), texture: id.optional(),
-}).strict();
+const camera = z
+  .object({
+    id,
+    position: xyz,
+    target: xyz,
+    fov: z.number().min(8).max(140).optional(),
+    resolution: z.array(z.number().int().positive().max(4096)).length(2).optional(),
+    ev: z.number().optional(),
+  })
+  .strict();
+const node = z
+  .object({
+    id,
+    parent: id.optional(),
+    body: id.optional(),
+    replace: z.boolean().optional(),
+    position: xyz.optional(),
+    rotation: xyz.optional(),
+    scale: xyz.optional(),
+    type: z.enum(['group', 'box', 'plane', 'sphere', 'cylinder', 'mesh', 'glb', 'light']),
+    size: z.array(z.number().positive()).optional(),
+    color: z.string().optional(),
+    intensity: z.number().nonnegative().optional(),
+    metalness: z.number().min(0).max(1).optional(),
+    roughness: z.number().min(0).max(1).optional(),
+    ...meshData.partial().shape,
+    file: id.optional(),
+    texture: id.optional(),
+  })
+  .strict();
 const schema = z.object({ nodes: z.array(node), cameras: z.array(camera).default([]) }).strict();
 
 async function build(spec, project) {
   const { type, size = [], color } = spec;
-  if (spec.texture && !['box', 'plane', 'sphere', 'cylinder'].includes(type)) throw Error('Use texture on a primitive with UVs');
+  if (spec.texture && !['box', 'plane', 'sphere', 'cylinder'].includes(type))
+    throw Error('Use texture on a primitive with UVs');
   if (type === 'group') return new Group();
   if (type === 'light') return new PointLight(color, spec.intensity ?? 1);
   if (type === 'glb') {
@@ -45,13 +78,15 @@ async function build(spec, project) {
       else mesh = meshData.parse(JSON.parse(data));
     }
     const { vertices, triangles } = mesh;
-    if (!vertices || !triangles || triangles.some(face => face.some(i => i >= vertices.length))) throw Error('Invalid mesh ' + spec.id);
+    if (!vertices || !triangles || triangles.some((face) => face.some((i) => i >= vertices.length)))
+      throw Error('Invalid mesh ' + spec.id);
     geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute(vertices.flat(), 3));
     geometry.setIndex(triangles.flat());
     geometry.computeVertexNormals();
   } else {
-    if (size.length !== { box: 3, sphere: 1, cylinder: 2, plane: 2 }[type]) throw Error('Invalid size for ' + spec.id);
+    if (size.length !== { box: 3, sphere: 1, cylinder: 2, plane: 2 }[type])
+      throw Error('Invalid size for ' + spec.id);
     const [x, y, z] = size;
     if (type === 'box') geometry = new BoxGeometry(x, y, z);
     if (type === 'sphere') geometry = new SphereGeometry(x, 40, 24);
@@ -66,11 +101,19 @@ async function build(spec, project) {
     try {
       map = await new TextureLoader().loadAsync(url);
       map.colorSpace = SRGBColorSpace;
-    } catch { throw Error('Cannot decode ' + spec.texture); }
-    finally { URL.revokeObjectURL(url); }
+    } catch {
+      throw Error('Cannot decode ' + spec.texture);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   }
-  const material = new MeshStandardMaterial({ map, color: color ?? (map ? '#ffffff' : '#dddddd'), side: DoubleSide,
-    roughness: spec.roughness ?? .7, metalness: spec.metalness ?? 0 });
+  const material = new MeshStandardMaterial({
+    map,
+    color: color ?? (map ? '#ffffff' : '#dddddd'),
+    side: DoubleSide,
+    roughness: spec.roughness ?? 0.7,
+    metalness: spec.metalness ?? 0,
+  });
   const mesh = new Mesh(geometry, material);
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
@@ -79,16 +122,20 @@ async function build(spec, project) {
 export async function visualLayer(project, path, bodies) {
   const spec = schema.parse(JSON.parse(project.files.get(normalizePath(path))));
   const replaced = new Set();
-  const root = new Group(), nodes = new Map(), anchors = new Map(), cameras = new Map();
+  const root = new Group(),
+    nodes = new Map(),
+    anchors = new Map(),
+    cameras = new Map();
   root.rotation.x = -Math.PI / 2;
   function dispose() {
     root.removeFromParent();
-    root.traverse(object => {
+    root.traverse((object) => {
       object.geometry?.dispose();
-      for (const material of [object.material].flat()) if (material) {
-        for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
-        material.dispose();
-      }
+      for (const material of [object.material].flat())
+        if (material) {
+          for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
+          material.dispose();
+        }
     });
   }
   try {
@@ -97,16 +144,21 @@ export async function visualLayer(project, path, bodies) {
       virtualCamera(view);
       cameras.set(view.id, view);
     }
-    await Promise.all(spec.nodes.filter(item => item.type === 'mesh' && item.file && isGeometry(item.file) && !/\.obj$/i.test(item.file))
-      .map(item => geometrySource(project, normalizePath(item.file))));
+    await Promise.all(
+      spec.nodes
+        .filter(
+          (item) => item.type === 'mesh' && item.file && isGeometry(item.file) && !/\.obj$/i.test(item.file),
+        )
+        .map((item) => geometrySource(project, normalizePath(item.file))),
+    );
     for (const item of spec.nodes) {
-      if (nodes.has(item.id) || item.parent && item.body) throw Error('Invalid node ' + item.id);
+      if (nodes.has(item.id) || (item.parent && item.body)) throw Error('Invalid node ' + item.id);
       let parent = item.parent ? nodes.get(item.parent) : root;
       if (!parent) throw Error('Define parent before ' + item.id);
       if (item.replace && !item.body) throw Error('Replacement requires a body');
       if (item.replace) replaced.add(item.body);
       if (item.body) {
-        const body = bodies.find(b => b.name === item.body);
+        const body = bodies.find((b) => b.name === item.body);
         if (!body) throw Error('Unknown body ' + item.body);
         if (!anchors.has(body.id)) {
           const group = new Group();
@@ -123,15 +175,18 @@ export async function visualLayer(project, path, bodies) {
       if (item.scale) object.scale.fromArray(item.scale);
       nodes.set(item.id, object);
     }
-  } catch (error) { dispose(); throw error; }
+  } catch (error) {
+    dispose();
+    throw error;
+  }
   function update(poses) {
     for (const [id, group] of anchors) {
       const i = id * 7;
       group.position.fromArray(poses, i);
-      group.quaternion.set(poses[i+4], poses[i+5], poses[i+6], poses[i+3]);
+      group.quaternion.set(poses[i + 4], poses[i + 5], poses[i + 6], poses[i + 3]);
     }
   }
-  if (anchors.size) update(bodies.flatMap(b => [...b.position, ...b.quaternion]));
+  if (anchors.size) update(bodies.flatMap((b) => [...b.position, ...b.quaternion]));
   function show(model, visible) {
     root.visible = visible;
     if (replaced.size) model.setBodyVisibility([...replaced], !visible);

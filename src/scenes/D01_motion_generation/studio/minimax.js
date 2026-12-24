@@ -5,20 +5,30 @@ import { sampleRate, checkSpeech } from './speech-data.js';
 
 async function requestLine({ text, voice, speed, vol, pitch, emotion, tone, ...options }, key, signal) {
   const response = await fetch('https://api.minimax.cn/v1/t2a_v2', {
-    method: 'POST', credentials: 'omit', redirect: 'error', signal,
+    method: 'POST',
+    credentials: 'omit',
+    redirect: 'error',
+    signal,
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      ...options, model: minimaxModel, text, stream: false, output_format: 'hex',
+      ...options,
+      model: minimaxModel,
+      text,
+      stream: false,
+      output_format: 'hex',
       voice_setting: { voice_id: voice ?? '', speed, vol, pitch, emotion },
       pronunciation_dict: tone?.length ? { tone } : undefined,
       audio_setting: { format: 'wav', sample_rate: sampleRate, channel: 1 },
-      subtitle_enable: true, subtitle_type: 'word',
+      subtitle_enable: true,
+      subtitle_type: 'word',
     }),
   });
   if (!response.ok) throw new Error(`MiniMax HTTP ${response.status}`);
   const { base_resp: status, data } = await response.json();
   if (status?.status_code !== 0) {
-    const reason = String(status?.status_msg ?? '').replaceAll(key, '[key]').slice(0, 200);
+    const reason = String(status?.status_msg ?? '')
+      .replaceAll(key, '[key]')
+      .slice(0, 200);
     throw new Error(`MiniMax ${status?.status_code ?? '?'} · ${reason}`);
   }
   if (!data?.audio || !data.subtitle_file?.startsWith('https://')) throw new Error(msg.speech.missingAudio);
@@ -36,9 +46,10 @@ function wavBytes(hex) {
 
 function align(subtitles, startSample, endSample) {
   if (!Array.isArray(subtitles) || !subtitles.length) throw new Error(msg.speech.missingAudio);
-  const sample = ms => {
-    if (!Number.isFinite(ms) || ms < 0 || ms > (endSample - startSample) * 1000 / sampleRate + 1) throw new Error(msg.speech.timeline);
-    return Math.min(endSample, startSample + Math.round(ms * sampleRate / 1000));
+  const sample = (ms) => {
+    if (!Number.isFinite(ms) || ms < 0 || ms > ((endSample - startSample) * 1000) / sampleRate + 1)
+      throw new Error(msg.speech.timeline);
+    return Math.min(endSample, startSample + Math.round((ms * sampleRate) / 1000));
   };
   function stamp(item, text) {
     if (typeof text !== 'string' || item.time_end < item.time_begin) throw new Error(msg.speech.timeline);
@@ -48,30 +59,41 @@ function align(subtitles, startSample, endSample) {
   for (const segment of subtitles) {
     const tokens = segment.timestamped_words ?? [];
     for (let i = 0; i < tokens.length;) {
-      const first = tokens[i++], word = stamp(first, first.word);
+      const first = tokens[i++],
+        word = stamp(first, first.word);
       const parts = [first];
-      while (i < tokens.length && Number.isInteger(first.word_begin) && tokens[i].word_begin === first.word_begin &&
-          tokens[i].word_end === first.word_end && tokens[i].word === first.word) parts.push(tokens[i++]);
+      while (
+        i < tokens.length &&
+        Number.isInteger(first.word_begin) &&
+        tokens[i].word_begin === first.word_begin &&
+        tokens[i].word_end === first.word_end &&
+        tokens[i].word === first.word
+      )
+        parts.push(tokens[i++]);
       if (parts.length > 1) {
         word.endSample = sample(parts.at(-1).time_end);
-        if (parts.every(p => p.pronounce_word)) word.pronunciation = parts.map(p => stamp(p, p.pronounce_word));
+        if (parts.every((p) => p.pronounce_word))
+          word.pronunciation = parts.map((p) => stamp(p, p.pronounce_word));
       }
       words.push(word);
     }
   }
-  return { sentences: subtitles.map(s => stamp(s, s.text)), words };
+  return { sentences: subtitles.map((s) => stamp(s, s.text)), words };
 }
 
 export async function synthesizeMinimax(input, apiKey, signal) {
   const specs = normalizeMinimax(input);
   const key = apiKey.trim().replace(/^cp-/, 'sk-cp-');
   const decoder = new OfflineAudioContext(1, 1, sampleRate);
-  const lines = [], segments = [];
+  const lines = [],
+    segments = [];
   let sampleCount = 0;
   for (const { start, gap = 0, ...spec } of specs) {
     signal.throwIfAborted();
-    const startSample = start === undefined ? sampleCount + Math.round(gap * sampleRate) : Math.round(start * sampleRate);
-    if (startSample < sampleCount) throw new Error(msg.speech.overlap(lines.length + 1, (sampleCount / sampleRate).toFixed(4)));
+    const startSample =
+      start === undefined ? sampleCount + Math.round(gap * sampleRate) : Math.round(start * sampleRate);
+    if (startSample < sampleCount)
+      throw new Error(msg.speech.overlap(lines.length + 1, (sampleCount / sampleRate).toFixed(4)));
     if (startSample >= 120 * sampleRate) throw new Error(msg.speech.tooLong);
     const timeout = AbortSignal.any([signal, AbortSignal.timeout(60_000)]);
     const { hex, subtitles } = await requestLine(spec, key, timeout);
@@ -80,7 +102,13 @@ export async function synthesizeMinimax(input, apiKey, signal) {
     sampleCount = startSample + buffer.length;
     if (sampleCount > 120 * sampleRate) throw new Error(msg.speech.tooLong);
     segments.push(buffer.getChannelData(0));
-    lines.push({ ...spec, ...(start === undefined && { gap }), startSample, endSample: sampleCount, ...align(subtitles, startSample, sampleCount) });
+    lines.push({
+      ...spec,
+      ...(start === undefined && { gap }),
+      startSample,
+      endSample: sampleCount,
+      ...align(subtitles, startSample, sampleCount),
+    });
   }
   const samples = new Float32Array(sampleCount);
   segments.forEach((segment, i) => samples.set(segment, lines[i].startSample));

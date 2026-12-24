@@ -14,14 +14,15 @@ export function requestPanel(composer, title, done) {
     if (!dialog.parentNode) return;
     const focused = dialog.contains(document.activeElement);
     dialog.remove();
-    if (focused) composer.querySelector('.agent-field [contenteditable=true]')?.focus({ preventScroll: true });
+    if (focused)
+      composer.querySelector('.agent-field [contenteditable=true]')?.focus({ preventScroll: true });
     done(value);
   }
   function dismiss() {
     if (!body.querySelector('[aria-busy=true]')) close();
   }
   header.append(element('strong', '', title), button(msg.createMode.cancel, Close, dismiss));
-  dialog.onkeydown = event => {
+  dialog.onkeydown = (event) => {
     if (event.key === 'Escape' && !event.isComposing) {
       event.stopPropagation();
       dismiss();
@@ -34,8 +35,8 @@ export function requestPanel(composer, title, done) {
 
 export function askUser(ctx, { question, options = [] }, signal) {
   signal.throwIfAborted();
-  return new Promise(resolve => {
-    const panel = ctx.requestPanel(msg.createMode.askUser, answer => {
+  return new Promise((resolve) => {
+    const panel = ctx.requestPanel(msg.createMode.askUser, (answer) => {
       signal.removeEventListener('abort', cancel);
       resolve({ answer: answer ?? null });
     });
@@ -52,8 +53,14 @@ export function askUser(ctx, { question, options = [] }, signal) {
     const row = element('div', '');
     const input = element('textarea', '');
     input.rows = 1;
-    input.placeholder = locale === 'zh' ? (options.length ? '或填写其他答案' : '输入你的回答') :
-      (options.length ? 'Or type another answer' : 'Your answer');
+    input.placeholder =
+      locale === 'zh'
+        ? options.length
+          ? '或填写其他答案'
+          : '输入你的回答'
+        : options.length
+          ? 'Or type another answer'
+          : 'Your answer';
     input.setAttribute('aria-label', question);
     const send = button(msg.studio.send, Send);
     send.type = 'submit';
@@ -63,13 +70,13 @@ export function askUser(ctx, { question, options = [] }, signal) {
       input.style.height = 'auto';
       input.style.height = input.scrollHeight + 'px';
     };
-    input.onkeydown = event => {
+    input.onkeydown = (event) => {
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
         form.requestSubmit();
       }
     };
-    form.onsubmit = event => {
+    form.onsubmit = (event) => {
       event.preventDefault();
       if (input.value.trim()) panel.close(input.value.trim());
     };

@@ -12,9 +12,13 @@ import { locale, msg } from '../locales/index.js';
 import { button, element } from '../ui/controls.js';
 
 const commands = [
-  ['RUA', 'openRua', Robot], ['new', 'newChat', Message],
-  ['compact','compact', Compress], ['reset','resetScene', Refresh], ['download','downloadWorkspace', Download],
-  ['delete', 'deleteChat', Delete], ['stop', 'stopChat', Stop],
+  ['RUA', 'openRua', Robot],
+  ['new', 'newChat', Message],
+  ['compact', 'compact', Compress],
+  ['reset', 'resetScene', Refresh],
+  ['download', 'downloadWorkspace', Download],
+  ['delete', 'deleteChat', Delete],
+  ['stop', 'stopChat', Stop],
 ];
 
 export function commandMenu(form, input, run) {
@@ -46,25 +50,32 @@ export function commandMenu(form, input, run) {
     const query = raw.toLowerCase();
     list.replaceChildren();
     function option(name, label, icon, action) {
-      const row = button(label, icon, () => { hide(); action(); });
+      const row = button(label, icon, () => {
+        hide();
+        action();
+      });
       row.setAttribute('role', 'option');
       row.id = 'command-' + list.childElementCount;
       row.append(element('span', '', name), element('small', '', label));
-      row.onpointerdown = event => event.preventDefault();
+      row.onpointerdown = (event) => event.preventDefault();
       const i = list.childElementCount;
-      row.onpointermove = () => { if (index !== i) focus(i); };
+      row.onpointermove = () => {
+        if (index !== i) focus(i);
+      };
       list.append(row);
     }
     if (trigger === '/' && input.value.trim() === '/' + raw) {
       for (const [name, key, icon] of commands) {
         if (turns().binding && name === 'delete') continue;
-        if (name.toLowerCase().startsWith(query)) option('/' + name, msg.createMode[key], icon, () => run(name.toLowerCase()));
+        if (name.toLowerCase().startsWith(query))
+          option('/' + name, msg.createMode[key], icon, () => run(name.toLowerCase()));
       }
     }
-    if (!turns().binding) for (const skill of skills) {
-      if (![skill.id,skill.zh,skill.en].some(name => name.toLowerCase().includes(query))) continue;
-      option(skill[locale], '$' + skill.id, Skill, () => input.insertSkill(skill.id, raw.length + 1));
-    }
+    if (!turns().binding)
+      for (const skill of skills) {
+        if (![skill.id, skill.zh, skill.en].some((name) => name.toLowerCase().includes(query))) continue;
+        option(skill[locale], '$' + skill.id, Skill, () => input.insertSkill(skill.id, raw.length + 1));
+      }
     if (!list.childElementCount) return hide();
     list.hidden = false;
     focus(0);
@@ -74,14 +85,19 @@ export function commandMenu(form, input, run) {
   host.addEventListener('compositionend', refresh);
   host.addEventListener('focusout', hide);
   host.addEventListener('pointerdown', hide);
-  host.addEventListener('keydown', event => {
-    if (event.isComposing || event.shiftKey || list.hidden) return;
-    if (event.key === 'Escape') hide();
-    else if (['Enter','Tab'].includes(event.key)) list.children[index].click();
-    else if (['ArrowDown','ArrowUp'].includes(event.key)) focus(index + (event.key === 'ArrowDown' ? 1 : -1));
-    else return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  }, true);
+  host.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.isComposing || event.shiftKey || list.hidden) return;
+      if (event.key === 'Escape') hide();
+      else if (['Enter', 'Tab'].includes(event.key)) list.children[index].click();
+      else if (['ArrowDown', 'ArrowUp'].includes(event.key))
+        focus(index + (event.key === 'ArrowDown' ? 1 : -1));
+      else return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+    true,
+  );
   return hide;
 }

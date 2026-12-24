@@ -9,9 +9,13 @@ function kalman() {
 function step(state, acceleration, dt, weight) {
   const velocity = state.velocity + (acceleration - state.bias) * dt;
   const p00 = state.p00 - dt * (state.p01 + state.p10) + dt * dt * state.p11 + 0.25 * dt * dt;
-  const p01 = state.p01 - dt * state.p11, p10 = state.p10 - dt * state.p11, p11 = state.p11 + 0.00001 * dt;
+  const p01 = state.p01 - dt * state.p11,
+    p10 = state.p10 - dt * state.p11,
+    p11 = state.p11 + 0.00001 * dt;
   if (weight) {
-    const variance = p00 + 0.12 ** 2 / (weight * dt), k0 = p00 / variance, k1 = p10 / variance;
+    const variance = p00 + 0.12 ** 2 / (weight * dt),
+      k0 = p00 / variance,
+      k1 = p10 / variance;
     state.velocity = velocity * (1 - k0);
     state.bias = clamp(state.bias - k1 * velocity, -0.35, 0.35);
     state.p00 = p00 * (1 - k0);
@@ -20,7 +24,10 @@ function step(state, acceleration, dt, weight) {
     state.p11 = p11 - k1 * p01;
   } else {
     state.velocity = velocity;
-    state.p00 = p00; state.p01 = p01; state.p10 = p10; state.p11 = p11;
+    state.p00 = p00;
+    state.p01 = p01;
+    state.p10 = p10;
+    state.p11 = p11;
   }
 }
 
@@ -28,13 +35,30 @@ export class InertialTracker {
   constructor(frames) {
     if (frames.length < 20) throw new Error(msg.imu.tooFewSamples);
     const gravity = mean(frames.map((r) => r.ag));
-    const noise = Math.sqrt(frames.reduce((sum, r) => sum + norm(sub(r.ag, gravity)) ** 2, 0) / frames.length);
+    const noise = Math.sqrt(
+      frames.reduce((sum, r) => sum + norm(sub(r.ag, gravity)) ** 2, 0) / frames.length,
+    );
     this.gravity = norm(gravity);
-    this.gyroBias = median(frames.map((r) => norm(r.gyro))) < 0.5 ? [0, 1, 2].map((i) => median(frames.map((r) => r.gyro[i]))) : [0, 0, 0];
-    if (noise > 0.6 || norm(this.gyroBias) > 8 || this.gravity < 7 || this.gravity > 12 || gravity[2] / this.gravity < Math.cos(Math.PI / 12)) throw new Error(msg.imu.flat);
+    this.gyroBias =
+      median(frames.map((r) => norm(r.gyro))) < 0.5
+        ? [0, 1, 2].map((i) => median(frames.map((r) => r.gyro[i])))
+        : [0, 0, 0];
+    if (
+      noise > 0.6 ||
+      norm(this.gyroBias) > 8 ||
+      this.gravity < 7 ||
+      this.gravity > 12 ||
+      gravity[2] / this.gravity < Math.cos(Math.PI / 12)
+    )
+      throw new Error(msg.imu.flat);
     const dt = clamp(median(frames.slice(1).map((r, i) => (r.t - frames[i].t) / 1000)), 0.004, 0.05);
     this.vqf = new BasicVQF(dt, 3);
-    for (let i = 0; i < frames.length; i++) this.q = this.vqf.update(scale(sub(frames[i].gyro, this.gyroBias), Math.PI / 180), frames[i].ag, i ? (frames[i].t - frames[i - 1].t) / 1000 : dt);
+    for (let i = 0; i < frames.length; i++)
+      this.q = this.vqf.update(
+        scale(sub(frames[i].gyro, this.gyroBias), Math.PI / 180),
+        frames[i].ag,
+        i ? (frames[i].t - frames[i - 1].t) / 1000 : dt,
+      );
     this.time = frames.at(-1).t;
     this.window = new Float64Array(1024 * 4);
     this.sum = [0, 0, 0];
@@ -82,7 +106,8 @@ export class InertialTracker {
       this.energy += acceleration[i] ** 2;
     }
     this.count++;
-    const average = scale(this.sum, 1 / this.count), rms = Math.sqrt(Math.max(0, this.energy) / this.count);
+    const average = scale(this.sum, 1 / this.count),
+      rms = Math.sqrt(Math.max(0, this.energy) / this.count);
     const quiet = this.count >= 8 && norm(average) < 0.22 && rms < 0.45;
     if (quiet) this.stillSince ??= frame.t;
     else this.stillSince = null;
@@ -99,7 +124,7 @@ export class InertialTracker {
         for (let i = 0; i < 3; i++) {
           const previous = this.axes[i].velocity;
           step(this.axes[i], (this.acceleration[i] + acceleration[i]) / 2, integrationDt, still ? 1 : 0);
-          this.position[i] += (previous + this.axes[i].velocity) * integrationDt / 2;
+          this.position[i] += ((previous + this.axes[i].velocity) * integrationDt) / 2;
         }
         this.integrationTime = frame.t;
       }

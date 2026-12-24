@@ -12,21 +12,42 @@ export const modelResources = (name) => scenes[name].resources;
 export const resourceIdentity = (keys) => JSON.stringify(keys.map((key) => manifest[key].url).sort());
 export const ikResources = ['physics/keyik.mjb', 'physics/keyik.json'];
 export const keyikWeights = 'physics/keyik_hands.onnx';
-export const runtimeResources = ['mujoco', 'ort', 'physics/daqp.mjs', 'physics/daqp.wasm', ...ikResources, keyikWeights];
-export const modelRoot = model => model.replace(/\/hand$/, '');
+export const runtimeResources = [
+  'mujoco',
+  'ort',
+  'physics/daqp.mjs',
+  'physics/daqp.wasm',
+  ...ikResources,
+  keyikWeights,
+];
+export const modelRoot = (model) => model.replace(/\/hand$/, '');
 export function sceneAsset(id, name) {
-  const publicFile = manifests.get(id)?.assets?.find(file => file.split('/').at(-1) === name);
+  const publicFile = manifests.get(id)?.assets?.find((file) => file.split('/').at(-1) === name);
   const file = publicFile ?? 'scenes/' + id + '/' + name;
   if (!manifest[file]) throw Error('Missing asset ' + file);
   return manifest[file].url;
 }
-export const scenePhysicsFiles = (modelId) => [`scenes/${modelId}/physics.mjb`, `scenes/${modelId}/physics.json`];
+export const scenePhysicsFiles = (modelId) => [
+  `scenes/${modelId}/physics.mjb`,
+  `scenes/${modelId}/physics.json`,
+];
 export function scenePhysicsGroups(modelId, id = modelRoot(modelId)) {
   const config = manifests.get(id);
-  const resources = (config?.resources ?? []).map(file => 'scenes/' + modelId + '/' + file);
+  const resources = (config?.resources ?? []).map((file) => 'scenes/' + modelId + '/' + file);
   if (config?.engines?.includes('Jolt')) {
-    return [{ id: 'particles', label: msg.loading.particles, retained: ['jolt'], resources: ['jolt', ...resources] }];
+    return [
+      {
+        id: 'particles',
+        label: msg.loading.particles,
+        retained: ['jolt'],
+        resources: ['jolt', ...resources],
+      },
+    ];
   }
   return resources.length ? [{ id: 'resources', label: msg.loading.workspace, retained: [], resources }] : [];
 }
-export const sceneResources = (modelId, id) => [...runtimeResources, ...scenePhysicsFiles(modelId), ...scenePhysicsGroups(modelId, id).flatMap(({ resources }) => resources)];
+export const sceneResources = (modelId, id) => [
+  ...runtimeResources,
+  ...scenePhysicsFiles(modelId),
+  ...scenePhysicsGroups(modelId, id).flatMap(({ resources }) => resources),
+];

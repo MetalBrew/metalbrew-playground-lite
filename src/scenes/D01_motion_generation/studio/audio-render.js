@@ -4,12 +4,16 @@ export async function encodeFlac(channels, rate) {
   const { default: flac } = await import('@audio/encode-flac');
   const encoder = await flac({ sampleRate: rate, frames: channels[0].length });
   try {
-    const body = encoder.encode(channels), tail = encoder.flush();
+    const body = encoder.encode(channels),
+      tail = encoder.flush();
     const bytes = new Uint8Array(body.length + tail.length);
-    bytes.set(body); bytes.set(tail, body.length);
+    bytes.set(body);
+    bytes.set(tail, body.length);
     bytes.set(encoder.head());
     return bytes;
-  } finally { encoder.free(); }
+  } finally {
+    encoder.free();
+  }
 }
 
 export function compressWave(bytes) {
@@ -21,20 +25,24 @@ export function compressWave(bytes) {
 
 function effectTrack(cues) {
   const length = Math.ceil(Math.max(...cues.map(([time, , , duration]) => time + duration)) * sampleRate);
-  const bytes = wave([], length), pcm = new DataView(bytes.buffer, 44);
+  const bytes = wave([], length),
+    pcm = new DataView(bytes.buffer, 44);
   let seed = 1;
   for (const [time, from, to, duration, noise = 0] of cues) {
-    const start = Math.floor(time * sampleRate), count = Math.floor(duration * sampleRate);
-    let phase = 0, filtered = 0;
+    const start = Math.floor(time * sampleRate),
+      count = Math.floor(duration * sampleRate);
+    let phase = 0,
+      filtered = 0;
     for (let i = 0; i < count; i++) {
       const u = i / count;
-      phase += 2 * Math.PI * (from + (to - from) * u) / sampleRate;
-      seed = Math.imul(seed, 1664525) + 1013904223 | 0;
-      filtered += .32 * (seed / 2147483648 - filtered);
-      const tone = Math.sin(phase) + .22 * Math.sin(phase * 2.01);
+      phase += (2 * Math.PI * (from + (to - from) * u)) / sampleRate;
+      seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
+      filtered += 0.32 * (seed / 2147483648 - filtered);
+      const tone = Math.sin(phase) + 0.22 * Math.sin(phase * 2.01);
       const envelope = Math.min(1, i / 96) * (1 - u) ** 3;
       const offset = (start + i) * 2;
-      const value = pcm.getInt16(offset, true) + Math.round(7209 * envelope * ((1 - noise) * tone + noise * filtered));
+      const value =
+        pcm.getInt16(offset, true) + Math.round(7209 * envelope * ((1 - noise) * tone + noise * filtered));
       pcm.setInt16(offset, Math.max(-32768, Math.min(32767, value)), true);
     }
   }
@@ -47,15 +55,17 @@ export function renderAudio({ music, duration, speech, effects }) {
   const frames = Math.round(rate * duration);
   const channels = [new Float32Array(frames), new Float32Array(frames)];
   const gain = Math.min(3, 10 ** ((-17 - levels.rms_db) / 20), 10 ** ((-1 - levels.peak_db) / 20));
-  const voiceAt = index => speech?.[index] ?? 0;
+  const voiceAt = (index) => speech?.[index] ?? 0;
   let duck = 0;
   for (let i = 0; i < frames; i++) {
-    const at = i * sampleRate / rate, n = Math.floor(at);
+    const at = (i * sampleRate) / rate,
+      n = Math.floor(at);
     const voice = voiceAt(n) * (1 - at + n) + voiceAt(n + 1) * (at - n);
-    const talking = Math.abs(voiceAt(n + 300)) > .012;
-    duck += (Number(talking) - duck) * (talking ? .008 : .00012);
-    const volume = gain * (speech ? .53 - .32 * Math.min(1, duck * 2) : 1) * Math.min(1, (frames - i) / (rate * .06));
-    const offset = timeline.loop ? i * 2 % backing.length : i * 2;
+    const talking = Math.abs(voiceAt(n + 300)) > 0.012;
+    duck += (Number(talking) - duck) * (talking ? 0.008 : 0.00012);
+    const volume =
+      gain * (speech ? 0.53 - 0.32 * Math.min(1, duck * 2) : 1) * Math.min(1, (frames - i) / (rate * 0.06));
+    const offset = timeline.loop ? (i * 2) % backing.length : i * 2;
     for (let channel = 0; channel < 2; channel++) {
       const value = voice + (backing[offset + channel] ?? 0) * volume;
       channels[channel][i] = value;

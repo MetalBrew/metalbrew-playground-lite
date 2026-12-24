@@ -10,7 +10,7 @@ import home from './models/home.json';
 export async function createBlankFiles(title) {
   const [template, preview] = await Promise.all([
     projectFor({ id: 'blank', config }),
-    fetch(previewURL).then(response => {
+    fetch(previewURL).then((response) => {
       if (!response.ok) throw Error(response.statusText);
       return response.arrayBuffer();
     }),
@@ -28,6 +28,7 @@ export async function createBlankFiles(title) {
   files.set('README.md', guide);
   files.set(config.objects, objects);
   files.set('scene/models/benchy.obj', mesh);
-  if (title) files.set('playground.json', JSON.stringify({ ...config, title: { zh: title, en: title } }, null, 2));
+  if (title)
+    files.set('playground.json', JSON.stringify({ ...config, title: { zh: title, en: title } }, null, 2));
   return files;
 }

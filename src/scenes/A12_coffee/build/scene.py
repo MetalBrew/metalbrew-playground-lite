@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import mujoco
 
 from ...shared.build.coffee import (
@@ -55,7 +57,7 @@ def bounds(center, size):
 
 
 class CoffeeScene(RobotScene):
-    camera = {
+    camera: ClassVar = {
         "position": [-0.37, 1.64, 0.76],
         "target": [0.46, 0.92, -0.035],
     }

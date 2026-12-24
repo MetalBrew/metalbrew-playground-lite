@@ -12,9 +12,10 @@ import { featureTags } from '../scenes/features.js';
 import { observeTheme } from '../ui/theme.js';
 import { canOpenOnDevice } from '../ui/mobile-layout.js';
 
-export const exploreIcon = (symbol = Compass, size = 22) => `<span class="icon" aria-hidden="true">${symbol({ size, theme: 'outline', strokeWidth: 3, fill: 'currentColor' })}</span>`;
+export const exploreIcon = (symbol = Compass, size = 22) =>
+  `<span class="icon" aria-hidden="true">${symbol({ size, theme: 'outline', strokeWidth: 3, fill: 'currentColor' })}</span>`;
 const sceneAsset = (scene, file) => manifest[`scenes/${scene}/${file}`];
-const placeholderURL = (asset) => asset?.placeholder ? `url(${asset.placeholder})` : 'none';
+const placeholderURL = (asset) => (asset?.placeholder ? `url(${asset.placeholder})` : 'none');
 const playIcon = Play({ size: 30, theme: 'filled', fill: 'currentColor' });
 const pauseIcon = Pause({ size: 30, strokeWidth: 7, strokeLinecap: 'butt', fill: 'currentColor' });
 
@@ -52,18 +53,25 @@ export function createExplore(sceneURL) {
       <div class="highlight-arrows"><button type="button" data-highlight-step="-1" aria-label="${msg.explore.previous}">${exploreIcon(Left, 19)}</button><button type="button" data-highlight-step="1" aria-label="${msg.explore.next}">${exploreIcon(Right, 19)}</button></div>
     </div>
   </section>
-  <div class="explore-collection explore-content">${catalog.map((group) => `<section class="explore-group" aria-labelledby="explore-group-${group.letter}">
+  <div class="explore-collection explore-content">${catalog
+    .map(
+      (group) => `<section class="explore-group" aria-labelledby="explore-group-${group.letter}">
     <h2 id="explore-group-${group.letter}">${group.title} <span class="explore-count">${group.items.length}</span></h2>
     <p>${group.summary}</p>
     <div class="explore-grid">${group.items.map((item) => galleryCard(item, group, sceneURL)).join('')}</div>
-  </section>`).join('')}</div>`;
+  </section>`,
+    )
+    .join('')}</div>`;
   window.addEventListener('languagechange', () => {
-    for (const label of root.querySelectorAll('.explore-desktop-only')) label.textContent = msg.mobile.desktopOnly;
+    for (const label of root.querySelectorAll('.explore-desktop-only'))
+      label.textContent = msg.mobile.desktopOnly;
     const cards = root.querySelectorAll('.explore-card-copy');
-    catalog.flatMap(group => group.items).forEach((entry, i) => {
-      cards[i].querySelector('h3').textContent = entry.title;
-      cards[i].querySelector('p').textContent = entry.summary;
-    });
+    catalog
+      .flatMap((group) => group.items)
+      .forEach((entry, i) => {
+        cards[i].querySelector('h3').textContent = entry.title;
+        cards[i].querySelector('p').textContent = entry.summary;
+      });
     root.querySelectorAll('.highlight-slide').forEach((slide, i) => {
       const { title, summary } = highlightedScenes[i];
       slide.setAttribute('aria-label', [i + 1, highlightedScenes.length].join(' / ') + ' · ' + title);
@@ -83,29 +91,45 @@ export function createExplore(sceneURL) {
     link.querySelector('.explore-card-visual, .highlight-media')?.after(label);
   }
   document.body.append(root);
-  root.addEventListener('scroll', () => {
-    document.body.classList.toggle('explore-scrolled', root.scrollTop > 0);
-  }, { passive: true });
-  const revealItems = [...root.querySelectorAll('.explore-intro > *, .highlight-track, .highlight-nav, .explore-group > :is(h2, p), .explore-card-slot')];
+  root.addEventListener(
+    'scroll',
+    () => {
+      document.body.classList.toggle('explore-scrolled', root.scrollTop > 0);
+    },
+    { passive: true },
+  );
+  const revealItems = [
+    ...root.querySelectorAll(
+      '.explore-intro > *, .highlight-track, .highlight-nav, .explore-group > :is(h2, p), .explore-card-slot',
+    ),
+  ];
 
   function prepareReveal() {
     const top = root.scrollTop;
     const bottom = top + root.clientHeight;
-    const positions = new Map(revealItems.flatMap((item) => {
-      const y = item.offsetTop;
-      return y < bottom && y + item.offsetHeight > top ? [[item, y]] : [];
-    }));
+    const positions = new Map(
+      revealItems.flatMap((item) => {
+        const y = item.offsetTop;
+        return y < bottom && y + item.offsetHeight > top ? [[item, y]] : [];
+      }),
+    );
     const layers = [...new Set(positions.values())].sort((a, b) => a - b);
     const step = Math.min(52, 240 / Math.max(1, layers.length - 1));
     for (const item of revealItems) {
       item.toggleAttribute('data-explore-reveal', positions.has(item));
-      if (positions.has(item)) item.style.setProperty('--explore-delay', `${Math.round(layers.indexOf(positions.get(item)) * step)}ms`);
+      if (positions.has(item))
+        item.style.setProperty(
+          '--explore-delay',
+          `${Math.round(layers.indexOf(positions.get(item)) * step)}ms`,
+        );
     }
     root.getBoundingClientRect();
   }
 
   for (const image of root.querySelectorAll('.preview-placeholder > img')) {
-    const reveal = () => { if (image.currentSrc === image.src && image.naturalWidth) image.classList.add('is-loaded'); };
+    const reveal = () => {
+      if (image.currentSrc === image.src && image.naturalWidth) image.classList.add('is-loaded');
+    };
     image.addEventListener('load', reveal);
     reveal();
   }
@@ -113,7 +137,9 @@ export function createExplore(sceneURL) {
   observeTheme((theme) => {
     for (const image of thumbnails) {
       const model = image.dataset.model;
-      const asset = sceneAsset(model, theme === 'light' ? 'gallery-light.webp' : 'gallery.webp') || sceneAsset(model, 'gallery.webp');
+      const asset =
+        sceneAsset(model, theme === 'light' ? 'gallery-light.webp' : 'gallery.webp') ||
+        sceneAsset(model, 'gallery.webp');
       if (!asset || image.src === asset.url) continue;
       image.classList.remove('is-loaded');
       image.parentElement.style.setProperty('--preview-placeholder', placeholderURL(asset));
@@ -128,7 +154,12 @@ export function createExplore(sceneURL) {
   const playButtons = [...root.querySelectorAll('[data-play]')];
   const [previous, next] = root.querySelectorAll('[data-highlight-step]');
   const videos = [];
-  let visible = false, inViewport = false, stopping = false, index = 0, scrollTarget = null, scrollTimer;
+  let visible = false,
+    inViewport = false,
+    stopping = false,
+    index = 0,
+    scrollTarget = null,
+    scrollTimer;
   let shouldPlay = !reduceMotion.matches;
 
   function updateControls() {
@@ -152,7 +183,8 @@ export function createExplore(sceneURL) {
       button.setAttribute('aria-label', playing ? msg.explore.pauseClip : msg.explore.playClip);
     }
     function progress() {
-      if (video.duration > 0) button.style.setProperty('--video-progress', `${video.currentTime / video.duration}turn`);
+      if (video.duration > 0)
+        button.style.setProperty('--video-progress', `${video.currentTime / video.duration}turn`);
       if (!video.paused && !video.ended) frame = requestAnimationFrame(progress);
     }
     function showFrame() {
@@ -164,24 +196,41 @@ export function createExplore(sceneURL) {
       showFrame();
     }
     video.addEventListener('play', () => setPlaying(!video.paused));
-    video.addEventListener('playing', () => { video.classList.add('has-frame'); showFrame(); });
+    video.addEventListener('playing', () => {
+      video.classList.add('has-frame');
+      showFrame();
+    });
     video.addEventListener('pause', pause);
     video.addEventListener('ended', () => {
       pause();
       if (index !== i) return;
       shouldPlay = false;
-      if (!reduceMotion.matches && visible && inViewport && !stopping && !document.hidden && !slides[i].contains(document.activeElement)) go((i + 1) % slides.length);
+      if (
+        !reduceMotion.matches &&
+        visible &&
+        inViewport &&
+        !stopping &&
+        !document.hidden &&
+        !slides[i].contains(document.activeElement)
+      )
+        go((i + 1) % slides.length);
     });
-    video.addEventListener('error', () => { pause(); video.remove(); button.hidden = true; });
+    video.addEventListener('error', () => {
+      pause();
+      video.remove();
+      button.hidden = true;
+    });
     slides[i].querySelector('.highlight-media').append(video);
     return video;
   }
 
   function playCurrent() {
     if (playButtons[index].hidden) return;
-    const video = videos[index] ??= loadVideo(index);
+    const video = (videos[index] ??= loadVideo(index));
     if (!video.paused && !video.ended) return;
-    void video.play().catch((error) => { if (error.name !== 'AbortError' && !video.error) console.error(error); });
+    void video.play().catch((error) => {
+      if (error.name !== 'AbortError' && !video.error) console.error(error);
+    });
   }
 
   function syncPlayback() {
@@ -205,12 +254,18 @@ export function createExplore(sceneURL) {
     syncPlayback();
   }
 
-  function position(i) { return slides[i].offsetLeft - slides[0].offsetLeft; }
+  function position(i) {
+    return slides[i].offsetLeft - slides[0].offsetLeft;
+  }
   function settle() {
     clearTimeout(scrollTimer);
     stopping = false;
     scrollTarget = null;
-    const nearest = slides.reduce((best, _, i) => Math.abs(position(i) - track.scrollLeft) < Math.abs(position(best) - track.scrollLeft) ? i : best, 0);
+    const nearest = slides.reduce(
+      (best, _, i) =>
+        Math.abs(position(i) - track.scrollLeft) < Math.abs(position(best) - track.scrollLeft) ? i : best,
+      0,
+    );
     setActive(nearest);
   }
   function onScroll() {
@@ -238,21 +293,35 @@ export function createExplore(sceneURL) {
     if (event.target.closest('[data-play]') === playButtons[index] && visible && !stopping) {
       const video = videos[index];
       shouldPlay = !video || video.paused || video.ended;
-      if (shouldPlay) playCurrent(); else video.pause();
+      if (shouldPlay) playCurrent();
+      else video.pause();
     }
   });
   root.querySelector('.explore-highlights').addEventListener('keydown', (event) => {
-    if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (
+      !['ArrowLeft', 'ArrowRight'].includes(event.key) ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
+      return;
     event.preventDefault();
     go((scrollTarget ?? index) + (event.key === 'ArrowRight' ? 1 : -1));
   });
   track.addEventListener('scroll', onScroll, { passive: true });
   document.addEventListener('visibilitychange', syncPlayback);
-  reduceMotion.addEventListener('change', () => { shouldPlay = !reduceMotion.matches; syncPlayback(); });
-  new IntersectionObserver(([entry]) => {
-    inViewport = entry.intersectionRatio >= .35;
+  reduceMotion.addEventListener('change', () => {
+    shouldPlay = !reduceMotion.matches;
     syncPlayback();
-  }, { root, threshold: .35 }).observe(track);
+  });
+  new IntersectionObserver(
+    ([entry]) => {
+      inViewport = entry.intersectionRatio >= 0.35;
+      syncPlayback();
+    },
+    { root, threshold: 0.35 },
+  ).observe(track);
   setActive(0);
 
   return {
@@ -270,7 +339,11 @@ export function createExplore(sceneURL) {
         syncPlayback();
       }
     },
-    focus(origin) { (root.contains(origin) && origin.hasAttribute('href') ? origin : root.querySelector('h1')).focus({ preventScroll: true }); },
+    focus(origin) {
+      (root.contains(origin) && origin.hasAttribute('href') ? origin : root.querySelector('h1')).focus({
+        preventScroll: true,
+      });
+    },
   };
 }
 

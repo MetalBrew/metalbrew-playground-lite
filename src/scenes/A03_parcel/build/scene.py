@@ -25,7 +25,7 @@ from .conveyor import (
 
 
 class ParcelScene(ParcelWorkstation):
-    camera = {
+    camera: ClassVar = {
         "position": [-3.2, 3.7, 3.7],
         "target": [1.1, 0.73, -0.1],
     }

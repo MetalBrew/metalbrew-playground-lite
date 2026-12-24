@@ -6,8 +6,8 @@ export function robotLabel(id, color, choose) {
   const root = element('div', 'nb-robot-label');
   root.style.setProperty('--robot-color', color);
   const { r, g, b } = new Color(color);
-  const luminance = .2126 * r + .7152 * g + .0722 * b;
-  root.style.setProperty('--robot-ink', luminance > .179 ? '#000' : '#fff');
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  root.style.setProperty('--robot-ink', luminance > 0.179 ? '#000' : '#fff');
 
   const badge = element(choose ? 'button' : 'span', 'nb-robot-badge', id);
   if (choose) {
@@ -27,7 +27,7 @@ export function robotLabel(id, color, choose) {
     bubble.append(element('span', '', text));
     clip.append(bubble);
     row.append(clip);
-    row.onanimationend = event => {
+    row.onanimationend = (event) => {
       if (event.animationName === 'nb-message-out') row.remove();
     };
     stack.append(row);

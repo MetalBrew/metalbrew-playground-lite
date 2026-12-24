@@ -1,7 +1,23 @@
 t = np.arange(761) * 0.02
 tracks = {}
-motion = dict(duration=15.2, loop=False, tracks=tracks)
-marks = [0, 0.45, 1.85, 3.1, 4.11, 5.51, 6.3, 7.93, 8.92, 10.61, 11.55, 12.67, 13.25, 14.8, 15.2]
+motion = {"duration": 15.2, "loop": False, "tracks": tracks}
+marks = [
+    0,
+    0.45,
+    1.85,
+    3.1,
+    4.11,
+    5.51,
+    6.3,
+    7.93,
+    8.92,
+    10.61,
+    11.55,
+    12.67,
+    13.25,
+    14.8,
+    15.2,
+]
 
 
 def phrase(values, lag=0):
@@ -11,12 +27,20 @@ def phrase(values, lag=0):
 def put(joint, values, width):
     radius = round(3 * width / 0.02)
     weights = np.exp(-0.5 * (np.arange(-radius, radius + 1) * 0.02 / width) ** 2)
-    y = np.convolve(np.pad(values, radius, mode="reflect"), weights / weights.sum(), "valid")
+    y = np.convolve(
+        np.pad(values, radius, mode="reflect"), weights / weights.sum(), "valid"
+    )
     step = 4 if "/" in joint else 2
-    tracks[joint] = [[round(float(a), 2), round(float(b), 5)] for a, b in zip(t[::step], y[::step])]
+    tracks[joint] = [
+        [round(float(a), 2), round(float(b), 5)] for a, b in zip(t[::step], y[::step])
+    ]
 
 
-snare = [at for at, _, i, _, _, sound in music["events"] if music["tracks"][i] == "snap" and "sd" in sound]
+snare = [
+    at
+    for at, _, i, _, _, sound in music["events"]
+    if music["tracks"][i] == "snap" and "sd" in sound
+]
 active = phrase([0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0])
 phase = (t - snare[0]) * np.pi * music["bpm"] / 60
 beat = np.cos(phase) * active
@@ -45,9 +69,15 @@ for side, sign in [("right", -1), ("left", 1)]:
         ]
         sequence = [0, 0, 4, 1, 3, 4, 1, 2, 2, 3, 1, 4, 4, 0, 0]
     poses.insert(0, [0, sign * 0.18, 0, 0])
-    for i, joint in enumerate(["shoulder_pitch", "shoulder_roll", "shoulder_yaw", "elbow"]):
+    for i, joint in enumerate(
+        ["shoulder_pitch", "shoulder_roll", "shoulder_yaw", "elbow"]
+    ):
         path = phrase([poses[n][i] for n in sequence], 0.07 if i == 3 else -0.06)
-        put(side + "_" + joint + "_joint", path + [0.125, sign * 0.062, 0, 0.14][i] * beat, 0.17)
+        put(
+            side + "_" + joint + "_joint",
+            path + [0.125, sign * 0.062, 0, 0.14][i] * beat,
+            0.17,
+        )
     put(side + "_wrist_pitch_joint", 0.28 * np.cos(phase - 0.62) * active, 0.09)
     put(side + "_wrist_yaw_joint", sign * (0.23 * beat - 0.12), 0.09)
     put(side + "_wrist_roll_joint", -sign * (0.38 * active + 0.33 * swing), 0.13)
@@ -55,11 +85,19 @@ for side, sign in [("right", -1), ("left", 1)]:
     pressure = [0, 0.94 if sign == -1 else 0.25, 0.04, 0.94, 0.94]
     grip = phrase([pressure[n] for n in sequence])
     for i, name in enumerate(["index_finger", "middle_finger", "ring_finger", "pinky"]):
-        curl = phrase([0.04 if n == 4 and i == 0 else pressure[n] for n in sequence], 0.032 * i + 0.03)
+        curl = phrase(
+            [0.04 if n == 4 and i == 0 else pressure[n] for n in sequence],
+            0.032 * i + 0.03,
+        )
         for axis, scale in [("mcp_flex", 1.08), ("pip", 1.54), ("dip", 0.84)]:
             put(prefix + name + "_" + axis, (curl + 0.095 * beat) * scale, 0.075)
         put(prefix + name + "_mcp_abd", (i - 1.4) * 0.14 * (active - curl), 0.095)
-    for axis, scale in [("cmc_flex", 0.95), ("cmc_abd", -0.26), ("mcp", 0.55), ("ip", 0.46)]:
+    for axis, scale in [
+        ("cmc_flex", 0.95),
+        ("cmc_abd", -0.26),
+        ("mcp", 0.55),
+        ("ip", 0.46),
+    ]:
         put(prefix + "thumb_" + axis, scale * (0.33 * active + 0.67 * grip), 0.085)
 
 print(check_sync([(at, "head_pitch_joint", "max") for at in snare]))

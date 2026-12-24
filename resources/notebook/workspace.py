@@ -27,9 +27,13 @@ def package_model(tree, name, model):
         return
     for i, actuator in enumerate(tree.findall("actuator/*")):
         if actuator.get("biasprm"):
-            actuator.set("biasprm", " ".join(f"{x:.12g}" for x in model.actuator_biasprm[i, :3]))
+            actuator.set(
+                "biasprm", " ".join(f"{x:.12g}" for x in model.actuator_biasprm[i, :3])
+            )
     world = tree.find("worldbody")
-    geoms = [geom for body in [world, *world.iter("body")] for geom in body.findall("geom")]
+    geoms = [
+        geom for body in [world, *world.iter("body")] for geom in body.findall("geom")
+    ]
     if len(geoms) != model.ngeom:
         raise ValueError(f"Geometry count mismatch for {name}")
     for i, geom in enumerate(geoms):
@@ -55,11 +59,15 @@ def package_model(tree, name, model):
             body.tail = default.tail = None
             ET.indent(body)
             ET.indent(default)
-            if len(ET.tostring(body)) > 1500 and ET.tostring(body) == ET.tostring(default):
+            if len(ET.tostring(body)) > 1500 and ET.tostring(body) == ET.tostring(
+                default
+            ):
                 path = f"/assets/models/robot/{key}.xml"
                 if body is not robot:
                     path += "#" + label
-                parent.insert(list(parent).index(body), ET.Element("include", file=path))
+                parent.insert(
+                    list(parent).index(body), ET.Element("include", file=path)
+                )
                 parent.remove(body)
             else:
                 for child in body.findall("body"):

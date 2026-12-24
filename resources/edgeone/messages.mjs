@@ -46,7 +46,7 @@ const messages = {
     giftTooLarge: '礼物码请求过大',
     giftTimeout: '礼物码请求超时',
     attemptsTooMany: '尝试次数过多，请稍后重试',
-    giftDenied: '礼物码无效或已领完'
+    giftDenied: '礼物码无效或已领完',
   },
   en: {
     expired: 'Playground access expired. Refresh and enter the access password again.',
@@ -95,8 +95,8 @@ const messages = {
     giftTooLarge: 'Gift code request is too large',
     giftTimeout: 'Gift code request timed out',
     attemptsTooMany: 'Too many attempts. Try again later.',
-    giftDenied: 'Invalid or fully redeemed gift code.'
-  }
+    giftDenied: 'Invalid or fully redeemed gift code.',
+  },
 };
 
 export const serviceMessages = (locale) => messages[locale === 'en' ? 'en' : 'zh'];

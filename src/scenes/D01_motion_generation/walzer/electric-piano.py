@@ -27,7 +27,9 @@ for side, s in [("left", 1), ("right", -1)]:
         "shoulder_roll": s * (0.23 + 0.078 * m * np.sin(w) * a),
         "shoulder_pitch": -0.14 + 0.055 * np.sin(w - 0.4) * a - 0.034 * L,
         "shoulder_yaw": s * (-0.055 + 0.16 * m * np.sin(w - 1) * a),
-        "elbow": 0.077 + (0.038 * np.cos(b - 0.5) - 0.053 * np.sin(w - 0.4)) * a - 0.112 * L,
+        "elbow": 0.077
+        + (0.038 * np.cos(b - 0.5) - 0.053 * np.sin(w - 0.4)) * a
+        - 0.112 * L,
         "wrist_roll": s * (1.37 + 0.12 * np.sin(w + 0.4) * a),
         "wrist_pitch": 0.07 * np.cos(b - 0.65) * a + 0.084 * np.sin(w) * a,
         "wrist_yaw": s * 0.15 * np.cos(w - 0.65) * a,
@@ -50,10 +52,12 @@ for side, s in [("left", 1), ("right", -1)]:
             for j, note in enumerate(sorted(chord, key=lambda e: -e[3])):
                 finger = round(j * 4 / max(1, len(chord) - 1))
                 fingering[finger].append((note[0], note[4]))
-    for i, f in enumerate(["thumb", "index_finger", "middle_finger", "ring_finger", "pinky"], 1):
+    for i, f in enumerate(
+        ["thumb", "index_finger", "middle_finger", "ring_finger", "pinky"], 1
+    ):
         hits = fingering[i - 1]
 
-        def pulse(delay):
+        def pulse(delay, hits=hits):
             return sum(
                 (0.45 + 0.56 * v)
                 * np.exp(-(((t - (0 if at < 0.025 else at) - delay) / 0.105) ** 2))
@@ -70,9 +74,7 @@ for side, s in [("left", 1), ("right", -1)]:
             put(r + "ip", 0.116 + 0.23 * pulse(0.02) - 0.09 * L)
         else:
             put(r + "mcp_flex", 0.112 + 0.31 * pulse(0) - 0.09 * L)
-            put(
-                r + "pip", 0.24 + 0.37 * pulse(0.02) - 0.125 * L + 0.02 * np.sin(w + i)
-            )
+            put(r + "pip", 0.24 + 0.37 * pulse(0.02) - 0.125 * L + 0.02 * np.sin(w + i))
             put(r + "dip", 0.095 + 0.19 * pulse(0.04) - 0.046 * L)
             put(r + "mcp_abd", (i - 3.3) * 0.056 + 0.062 * np.sin(w + i))
 

@@ -221,7 +221,7 @@ def workcell():
 
 
 class ShippingLabelScene(RobotScene):
-    camera = {
+    camera: ClassVar = {
         "position": [1.26, 1.72, 1.16],
         "target": [0.40, 0.88, 0.02],
     }

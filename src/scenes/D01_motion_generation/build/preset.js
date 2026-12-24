@@ -9,11 +9,14 @@ export function packPreset({ source, report, npz, music, speech, audio, mix }) {
     resources[key] = new URL(manifest[key].url).searchParams.get('asset');
   }
   const metadata = { version: packageVersion, resources, report, speech, music };
-  return zipSync({
-    'preset.json': strToU8(JSON.stringify(metadata)),
-    'motion.json': strToU8(JSON.stringify(JSON.parse(source))),
-    'motion.npz': [npz, { level: 0 }],
-    ...(audio ? { 'speech.flac': [audio, { level: 0 }] } : {}),
-    ...(mix ? { 'mix.flac': [mix, { level: 0 }] } : {}),
-  }, { mtime: new Date(2000, 0, 1) });
+  return zipSync(
+    {
+      'preset.json': strToU8(JSON.stringify(metadata)),
+      'motion.json': strToU8(JSON.stringify(JSON.parse(source))),
+      'motion.npz': [npz, { level: 0 }],
+      ...(audio ? { 'speech.flac': [audio, { level: 0 }] } : {}),
+      ...(mix ? { 'mix.flac': [mix, { level: 0 }] } : {}),
+    },
+    { mtime: new Date(2000, 0, 1) },
+  );
 }

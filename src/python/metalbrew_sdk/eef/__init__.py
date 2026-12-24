@@ -5,11 +5,11 @@ import numpy as np
 from .wuji_hand2 import SIDES, WujiHand
 
 
-def _jaw_names(side):
+def jaw_names(side):
     return (f"dm_{side}_gripper_drive_joint",)
 
 
-def _hand_names(side):
+def hand_names(side):
     return tuple(
         f"{side[0]}_{finger}J{joint}"
         for finger in ("TH", "FF", "MF", "RF", "LF")
@@ -31,18 +31,14 @@ class EEFSpec:
 
 EEF_SPECS = {
     name: EEFSpec(name, names("left") + names("right"), name == "wuji_hand2")
-    for name, names in (("gripper", _jaw_names), ("wuji_hand2", _hand_names))
+    for name, names in (("gripper", jaw_names), ("wuji_hand2", hand_names))
 }
 
 
 class EndEffector:
     def __init__(self, backend, spec, *, robot, hands=None):
-        if hands is not None and (
-            spec.type != "wuji_hand2" or backend.environment != "real"
-        ):
-            raise ValueError(
-                "Hand configuration requires Wuji Hand 2 on the real backend"
-            )
+        if hands is not None and spec.type != "wuji_hand2":
+            raise ValueError("Hand configuration requires Wuji Hand 2")
         available = {side for side in SIDES if backend.tool(side) == spec.type}
         if not available:
             raise ValueError("End effector does not match this robot")
@@ -58,29 +54,29 @@ class EndEffector:
                 raise ValueError("Unknown Wuji Hand 2 side")
             if any(options.keys() - {"control"} for options in self.options.values()):
                 raise ValueError("Configure hand hardware in the OS")
-        self._backend = backend
+        self.backend = backend
         self.spec = spec
         self.active = False
-        self._sides = tuple(
-            i
-            for i, side in enumerate(SIDES)
-            if side in (self.options or available)
+        self.sides = tuple(
+            i for i, side in enumerate(SIDES) if side in (self.options or available)
         )
-        self._control_sides = tuple(
-            i
-            for i in self._sides
-            if self.options.get(SIDES[i], {}).get("control", True)
+        self.control_sides = tuple(
+            i for i in self.sides if self.options.get(SIDES[i], {}).get("control", True)
         )
         self.robot = robot
         self.applied = np.zeros(spec.dof)
         self.position, self.effort, self.command, self.command_effort = np.zeros(
             (4, spec.dof)
         )
+        self._positions, self._efforts, self._commands, self._applied = (
+            tuple(values.reshape(2, -1))
+            for values in (self.position, self.effort, self.command, self.applied)
+        )
 
     def start(self):
         self.poll()
         if self.spec.type == "gripper":
-            self.command[:] = self._backend.transport.jawTargets().to_py()
+            self.command[:] = self.backend.transport.jawTargets().to_py()
         else:
             self.command[:] = self.position
         self.applied[:] = self.position
@@ -94,28 +90,18 @@ class EndEffector:
         )
 
     def poll(self):
-        width = self.spec.dof // 2
-        for side in self._sides:
-            positions, efforts = self._backend.device_state(side, self.spec.type)
-            target = slice(side * width, (side + 1) * width)
-            self.position[target], self.effort[target] = positions, efforts
+        for side in self.sides:
+            self._positions[side][:], self._efforts[side][:] = (
+                self.backend.device_state(side, self.spec.type)
+            )
 
     def update(self):
         if self.command_effort.any():
             raise ValueError("End effectors expose position control")
-        commands = self.command.reshape(2, -1)
-        applied = self.applied.reshape(2, -1)
-        for side in self._control_sides:
-            if self.spec.type == "gripper" and np.isnan(self.command[side]):
-                continue
-            self._backend.hand(side, commands[side])
-            applied[side] = commands[side]
-        self.poll()
+        for side in self.control_sides:
+            command = self._commands[side]
+            self.backend.hand(side, command)
+            self._applied[side][:] = command
 
     def close(self):
         self.active = False
-        if self._backend.environment == "real" or self.spec.type == "gripper":
-            return
-        for side in range(2):
-            positions, _ = self._backend.device_state(side)
-            self._backend.hand(side, positions)

@@ -23,25 +23,32 @@ import { switchInput } from './toggle-field.js';
 import './settings.css';
 
 async function modelFactory(provider) {
-  if (provider === 'speech') return (await import('../scenes/D01_motion_generation/studio/speech-settings.js')).createSpeechSettings;
+  if (provider === 'speech')
+    return (await import('../scenes/D01_motion_generation/studio/speech-settings.js')).createSpeechSettings;
   const { createModelSettings } = await import('../authoring/api-settings.js');
-  return () => createModelSettings({
-    capability: {
-      label: msg.studio.nativeInput, labels: msg.studio.videoSupport,
-      async check(config, signal) {
-        const { checkNativeVideo } = await import('../scenes/D01_motion_generation/studio/references.js');
-        return checkNativeVideo(config, signal);
+  return () =>
+    createModelSettings({
+      capability: {
+        label: msg.studio.nativeInput,
+        labels: msg.studio.videoSupport,
+        async check(config, signal) {
+          const { checkNativeVideo } = await import('../scenes/D01_motion_generation/studio/references.js');
+          return checkNativeVideo(config, signal);
+        },
       },
-    },
-  });
+    });
 }
 
 function generalSettings(t) {
-  const previews = ['auto', 'light', 'dark'].map(mode => `
+  const previews = ['auto', 'light', 'dark']
+    .map(
+      (mode) => `
     <button data-mode="${mode}">
       <span class="settings-preview" aria-hidden="true"><i></i><i></i>${glyph(Check, 13)}</span>
       ${mode === 'auto' ? t.system : msg.theme[mode]}
-    </button>`).join('');
+    </button>`,
+    )
+    .join('');
   return `<h3>${t.theme}</h3>
     <div class="settings-previews">${previews}</div>
     <div class="settings-row">${glyph(Translate)}<span>${t.language}</span>
@@ -81,23 +88,28 @@ export function openSettings(section = 'general', provider = 'llm') {
     </aside>
     <div class="settings-content">
       <header><h2></h2><small>${t.saved}</small><button aria-label="${t.close}">${glyph(Close)}</button></header>
-      ${edgeViewport('settings-viewport', `<div class="settings-scroll">
+      ${edgeViewport(
+        'settings-viewport',
+        `<div class="settings-scroll">
         <section data-panel="general">${generalSettings(t)}</section>
         <section data-panel="models">
           <div class="gift-banner" hidden>${glyph(Gift, 18)}<span class="gift-message"></span><button data-revoke>${msg.gift.revoke}</button></div>
-          <div class="settings-choices">${['llm','speech'].map(key => `<button data-provider="${key}">${t[key]}</button>`).join('')}</div>
+          <div class="settings-choices">${['llm', 'speech'].map((key) => `<button data-provider="${key}">${t[key]}</button>`).join('')}</div>
           <div class="settings-fields"></div>
         </section>
-      </div>`)}
+      </div>`,
+      )}
     </div>
   </div>`;
-  const find = selector => dialog.querySelector(selector);
-  const fields = find('.settings-fields'), confirmation = find('.settings-confirm');
+  const find = (selector) => dialog.querySelector(selector);
+  const fields = find('.settings-fields'),
+    confirmation = find('.settings-confirm');
   const scroll = find('.settings-scroll');
   const disposeEdges = observeScrollEdges(scroll);
   const modal = bindDialog(dialog, close);
   const overlays = createUIOverlays(dialog);
-  let form, revision = 0;
+  let form,
+    revision = 0;
   function disposeForm() {
     revision++;
     form?.dispose();
@@ -116,13 +128,16 @@ export function openSettings(section = 'general', provider = 'llm') {
   async function selectProvider(value) {
     provider = value;
     const active = temporaryAPI();
-    const names = Object.keys(active).filter(key => active[key]).map(key => msg.settings[key]);
+    const names = Object.keys(active)
+      .filter((key) => active[key])
+      .map((key) => msg.settings[key]);
     find('.gift-banner').hidden = !names.length;
     find('.gift-message').textContent = names.join(' / ') + ' · ' + msg.gift.banner;
     find('header small').hidden = active[value];
     disposeForm();
     const current = revision;
-    for (const button of dialog.querySelectorAll('[data-provider]')) setPressed(button, button.dataset.provider === value);
+    for (const button of dialog.querySelectorAll('[data-provider]'))
+      setPressed(button, button.dataset.provider === value);
     fields.setAttribute('aria-busy', 'true');
     try {
       const create = await modelFactory(value);
@@ -144,14 +159,17 @@ export function openSettings(section = 'general', provider = 'llm') {
     find('[data-reset]').hidden = false;
     find('header h2').textContent = msg.settings[value];
     find('header small').hidden = value !== 'models';
-    for (const button of dialog.querySelectorAll('[data-section]')) setPressed(button, button.dataset.section === value);
+    for (const button of dialog.querySelectorAll('[data-section]'))
+      setPressed(button, button.dataset.section === value);
     for (const panel of dialog.querySelectorAll('section')) panel.hidden = panel.dataset.panel !== value;
     if (value === 'models') void selectProvider(provider);
     else disposeForm();
   }
   function sync() {
-    for (const button of dialog.querySelectorAll('[data-mode]')) setPressed(button, button.dataset.mode === document.documentElement.dataset.themeMode);
-    for (const button of dialog.querySelectorAll('[data-lang]')) setPressed(button, button.dataset.lang === locale);
+    for (const button of dialog.querySelectorAll('[data-mode]'))
+      setPressed(button, button.dataset.mode === document.documentElement.dataset.themeMode);
+    for (const button of dialog.querySelectorAll('[data-lang]'))
+      setPressed(button, button.dataset.lang === locale);
     find('input[name="holiday-decorations"]').checked = holidayDecorations;
     find('input[name="performance-mode"]').checked = performanceMode;
     find('output').textContent = '';
@@ -165,21 +183,33 @@ export function openSettings(section = 'general', provider = 'llm') {
     void selectProvider(provider);
   };
   find('header button').onclick = close;
-  dialog.onkeydown = event => event.stopPropagation();
-  dialog.onclick = event => { if (event.target === dialog) close(); };
-  for (const button of dialog.querySelectorAll('[data-section]')) button.onclick = () => {
-    if (section !== button.dataset.section) selectSection(button.dataset.section);
+  dialog.onkeydown = (event) => event.stopPropagation();
+  dialog.onclick = (event) => {
+    if (event.target === dialog) close();
   };
-  for (const button of dialog.querySelectorAll('[data-provider]')) button.onclick = () => {
-    if (provider !== button.dataset.provider) void selectProvider(button.dataset.provider);
-  };
-  for (const button of dialog.querySelectorAll('[data-mode]')) button.onclick = () => { setThemeMode(button.dataset.mode); sync(); };
-  for (const button of dialog.querySelectorAll('[data-lang]')) button.onclick = () => {
-    if (button.dataset.lang !== locale) switchLanguage();
+  for (const button of dialog.querySelectorAll('[data-section]'))
+    button.onclick = () => {
+      if (section !== button.dataset.section) selectSection(button.dataset.section);
+    };
+  for (const button of dialog.querySelectorAll('[data-provider]'))
+    button.onclick = () => {
+      if (provider !== button.dataset.provider) void selectProvider(button.dataset.provider);
+    };
+  for (const button of dialog.querySelectorAll('[data-mode]'))
+    button.onclick = () => {
+      setThemeMode(button.dataset.mode);
+      sync();
+    };
+  for (const button of dialog.querySelectorAll('[data-lang]'))
+    button.onclick = () => {
+      if (button.dataset.lang !== locale) switchLanguage();
+      sync();
+    };
+  find('input[name="holiday-decorations"]').onchange = (event) => setHolidayDecorations(event.target.checked);
+  find('input[name="performance-mode"]').onchange = (event) => {
+    setPerformanceMode(event.target.checked);
     sync();
   };
-  find('input[name="holiday-decorations"]').onchange = event => setHolidayDecorations(event.target.checked);
-  find('input[name="performance-mode"]').onchange = event => { setPerformanceMode(event.target.checked); sync(); };
   find('[data-reset]').onclick = () => {
     sync();
     confirmation.hidden = false;

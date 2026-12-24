@@ -7,14 +7,39 @@ import { createHandDetector } from './detector.js';
 
 const startupTimeout = 8000;
 
-export function createGestureVision({ video, onCameraReady, onModelReady, onModelError, onFov, onPose, onError, onFrame, onPreviewFrame }) {
+export function createGestureVision({
+  video,
+  onCameraReady,
+  onModelReady,
+  onModelError,
+  onFov,
+  onPose,
+  onError,
+  onFrame,
+  onPreviewFrame,
+}) {
   const control = new RelativeHandControl();
   const [track] = video.srcObject.getVideoTracks();
-  let stopped = false, detector, detecting = false, frame, timer, calibrator, calibration;
-  let ready = false, cameraReady = false, modelReadyAt;
-  let width = 0, height = 0, focal = referenceFocalLength, previous = null;
-  let startedAt = performance.now(), lastFrame = startedAt, lastHand = -Infinity;
-  let generation = 0, resetDetector = false, missingVideo = false;
+  let stopped = false,
+    detector,
+    detecting = false,
+    frame,
+    timer,
+    calibrator,
+    calibration;
+  let ready = false,
+    cameraReady = false,
+    modelReadyAt;
+  let width = 0,
+    height = 0,
+    focal = referenceFocalLength,
+    previous = null;
+  let startedAt = performance.now(),
+    lastFrame = startedAt,
+    lastHand = -Infinity;
+  let generation = 0,
+    resetDetector = false,
+    missingVideo = false;
 
   function reportFov(result) {
     calibration = result;
@@ -62,9 +87,11 @@ export function createGestureVision({ video, onCameraReady, onModelReady, onMode
       startedAt = performance.now();
       if (detector) modelReadyAt = startedAt;
     }
-    if (video.paused) video.play().catch(error => {
-      if (!stopped && !document.hidden) fail(error.name === 'NotAllowedError' ? msg.camera.playbackBlocked : cameraError(error));
-    });
+    if (video.paused)
+      video.play().catch((error) => {
+        if (!stopped && !document.hidden)
+          fail(error.name === 'NotAllowedError' ? msg.camera.playbackBlocked : cameraError(error));
+      });
   }
 
   function schedule() {
@@ -93,14 +120,24 @@ export function createGestureVision({ video, onCameraReady, onModelReady, onMode
 
   async function capture(now) {
     frame = null;
-    if (document.hidden || track.muted) { schedule(); return; }
+    if (document.hidden || track.muted) {
+      schedule();
+      return;
+    }
     let source;
     try {
       receivedFrame(now);
       onPreviewFrame(now);
       if (!detector) return;
       source = await createImageBitmap(video, { colorSpaceConversion: 'none' });
-      if (stopped || document.hidden || track.muted || source.width !== video.videoWidth || source.height !== video.videoHeight) return;
+      if (
+        stopped ||
+        document.hidden ||
+        track.muted ||
+        source.width !== video.videoWidth ||
+        source.height !== video.videoHeight
+      )
+        return;
       updateDimensions(source.width, source.height);
       if (calibration?.state === 'pending' && !control.pinched) {
         focal = calibration.result.focalLength;
@@ -108,11 +145,22 @@ export function createGestureVision({ video, onCameraReady, onModelReady, onMode
         reportFov({ state: 'done' });
       }
       calibrator?.sample(source, now);
-      if (resetDetector) { detector.reset(); resetDetector = false; }
+      if (resetDetector) {
+        detector.reset();
+        resetDetector = false;
+      }
       const attempt = generation;
       detecting = true;
       const [hand] = await detector.detect(source);
-      if (stopped || attempt !== generation || document.hidden || track.muted || video.videoWidth !== width || video.videoHeight !== height) return;
+      if (
+        stopped ||
+        attempt !== generation ||
+        document.hidden ||
+        track.muted ||
+        video.videoWidth !== width ||
+        video.videoHeight !== height
+      )
+        return;
       if (!ready) {
         ready = true;
         onFrame();
@@ -150,7 +198,10 @@ export function createGestureVision({ video, onCameraReady, onModelReady, onMode
     try {
       if (!navigator.gpu) throw new Error(msg.camera.noWebGPU);
       const loaded = await createHandDetector(1);
-      if (stopped) { loaded.dispose(); return; }
+      if (stopped) {
+        loaded.dispose();
+        return;
+      }
       detector = loaded;
       modelReadyAt = performance.now();
       onModelReady();
@@ -166,15 +217,29 @@ export function createGestureVision({ video, onCameraReady, onModelReady, onMode
   timer = setInterval(() => {
     const now = performance.now();
     if (!ready) {
-      if (!document.hidden && (!cameraReady && now - startedAt > startupTimeout || detector && now - modelReadyAt > startupTimeout)) fail(startupFailure());
+      if (
+        !document.hidden &&
+        ((!cameraReady && now - startedAt > startupTimeout) ||
+          (detector && now - modelReadyAt > startupTimeout))
+      )
+        fail(startupFailure());
       return;
     }
     if (now - lastHand > Math.max(650, 4 * control.frameInterval) && lastHand !== -Infinity) reset('lost');
     if (now - lastFrame > Math.max(1000, 4 * control.frameInterval)) {
-      if (!missingVideo) { reset('lost'); missingVideo = true; }
+      if (!missingVideo) {
+        reset('lost');
+        missingVideo = true;
+      }
       if (detector) onPose(control, false);
     } else if (detector && !control.pose) onPose(control, false);
   }, 180);
   void load();
-  return { stop, calibrate, hold() { control.anchor = null; } };
+  return {
+    stop,
+    calibrate,
+    hold() {
+      control.anchor = null;
+    },
+  };
 }

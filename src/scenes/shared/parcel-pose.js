@@ -1,8 +1,16 @@
 import { Quaternion, Vector3 } from 'three';
 
-const p = new Vector3(), yawRotation = new Quaternion();
+const p = new Vector3(),
+  yawRotation = new Quaternion();
 const half = Math.SQRT1_2;
-const parcelFaces = [[0, 0, 0, 1], [1, 0, 0, 0], [half, 0, 0, half], [-half, 0, 0, half], [0, half, 0, half], [0, -half, 0, half]];
+const parcelFaces = [
+  [0, 0, 0, 1],
+  [1, 0, 0, 0],
+  [half, 0, 0, half],
+  [-half, 0, 0, half],
+  [0, half, 0, half],
+  [0, -half, 0, half],
+];
 
 export function randomParcelOrientation(soft, q) {
   q.fromArray(parcelFaces[Math.floor(Math.random() * (soft ? 2 : 6))]);
@@ -23,9 +31,16 @@ export function setParcelPose(runtime, index, x, y, z, rotation) {
     });
   } else {
     const position = [x, y, z, rotation.w, rotation.x, rotation.y, rotation.z];
-    joints.forEach((joint, i) => { data.qpos[joint] = position[i]; });
+    joints.forEach((joint, i) => {
+      data.qpos[joint] = position[i];
+    });
   }
-  meta.parcel_v[index].forEach((v) => { data.qvel[v] = 0; data.qacc[v] = 0; data.qacc_warmstart[v] = 0; data.qfrc_applied[v] = 0; });
+  meta.parcel_v[index].forEach((v) => {
+    data.qvel[v] = 0;
+    data.qacc[v] = 0;
+    data.qacc_warmstart[v] = 0;
+    data.qfrc_applied[v] = 0;
+  });
   meta.parcel_bodies[index].forEach((body) => data.xfrc_applied.fill(0, body * 6, body * 6 + 6));
 }
 
@@ -37,5 +52,6 @@ export function parcelCenter(runtime, index, position) {
   }
   const [start, count] = meta.parcel_vertices[index];
   position.fill(0);
-  for (let vertex = start; vertex < start + count; vertex++) for (let axis = 0; axis < 3; axis++) position[axis] += data.flexvert_xpos[vertex * 3 + axis] / count;
+  for (let vertex = start; vertex < start + count; vertex++)
+    for (let axis = 0; axis < 3; axis++) position[axis] += data.flexvert_xpos[vertex * 3 + axis] / count;
 }

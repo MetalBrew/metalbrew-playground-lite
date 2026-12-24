@@ -1,4 +1,5 @@
 from math import atan2, cos, hypot, sin
+from typing import ClassVar
 
 import mujoco
 import numpy as np
@@ -73,7 +74,7 @@ def add_station(spec):
 
 
 class ParcelRampScene(ParcelWorkstation):
-    camera = {
+    camera: ClassVar = {
         "position": [-1.45, 2.50, 0.75],
         "target": [0.46, 0.68, 0.14],
     }

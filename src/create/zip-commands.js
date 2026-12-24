@@ -29,12 +29,14 @@ export async function zip(args, { fs, cwd }) {
 export async function unzip(args, { fs, cwd }) {
   const list = args[0] === '-l';
   const [file, flag, folder] = list ? args.slice(1) : args;
-  if (!file || args.length !== (list ? 2 : flag ? 3 : 1) || (flag && flag !== '-d')) throw Error('Usage: unzip [-l] archive.zip [-d folder]');
+  if (!file || args.length !== (list ? 2 : flag ? 3 : 1) || (flag && flag !== '-d'))
+    throw Error('Usage: unzip [-l] archive.zip [-d folder]');
   const entries = unpack(await fs.readFileBuffer(fs.resolvePath(cwd, file)));
   if (list) return ok(Object.keys(entries).join('\n') + '\n');
   const root = fs.resolvePath(cwd, folder ?? '.');
   for (const name of Object.keys(entries)) {
-    if (!name.endsWith('/') && await fs.exists(fs.resolvePath(root, name))) throw Error('Already exists: ' + name);
+    if (!name.endsWith('/') && (await fs.exists(fs.resolvePath(root, name))))
+      throw Error('Already exists: ' + name);
   }
   for (const [name, bytes] of Object.entries(entries)) {
     const path = fs.resolvePath(root, name);

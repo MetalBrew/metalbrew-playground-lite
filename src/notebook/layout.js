@@ -11,10 +11,19 @@ import { button, element } from '../ui/controls.js';
 import { locale, msg } from '../locales/index.js';
 import { layout, newIdentity, robotModels } from '../workspace/layout.js';
 
-const text = (zh, en) => locale === 'zh' ? zh : en;
-const actuator = key => key === 'none' ? text('空腕', 'No tool') : key === 'hand' ? 'WUJI Hand 2' : msg.ui.gripper;
+const text = (zh, en) => (locale === 'zh' ? zh : en);
+const actuator = (key) =>
+  key === 'none' ? text('空腕', 'No tool') : key === 'hand' ? 'WUJI Hand 2' : msg.ui.gripper;
 
-export function editRobots(panel, current, select, apply, { enhanceSelect, animateLayout }, highlight, connection) {
+export function editRobots(
+  panel,
+  current,
+  select,
+  apply,
+  { enhanceSelect, animateLayout },
+  highlight,
+  connection,
+) {
   const popup = panel.closest('[popover]');
   const header = element('header', '');
   header.append(element('strong', '', msg.createMode.robot));
@@ -27,7 +36,12 @@ export function editRobots(panel, current, select, apply, { enhanceSelect, anima
   const actions = element('footer', '');
   actions.append(create);
   if (connection) {
-    const connect = button(msg.robot.connectRobot, Connect, () => connection.add(popup, connect), msg.robot.connectRobot);
+    const connect = button(
+      msg.robot.connectRobot,
+      Connect,
+      () => connection.add(popup, connect),
+      msg.robot.connectRobot,
+    );
     connect.classList.add('nb-add', 'nb-connect');
     connect.setAttribute('aria-expanded', 'false');
     connect.setAttribute('aria-controls', 'sim2real-options');
@@ -59,9 +73,15 @@ export function editRobots(panel, current, select, apply, { enhanceSelect, anima
     create.disabled = state.real;
     error.textContent = '';
     items.querySelector('form')?.remove();
-    const entries = [...robots.map(robot => ({ robot, real: false })),
-      ...state.devices.map(robot => ({ robot, real: true }))];
-    updateKeyedList(items, rows, entries, ({ robot, real }) => (real ? 'real/' : 'sim/') + robot.id,
+    const entries = [
+      ...robots.map((robot) => ({ robot, real: false })),
+      ...state.devices.map((robot) => ({ robot, real: true })),
+    ];
+    updateKeyedList(
+      items,
+      rows,
+      entries,
+      ({ robot, real }) => (real ? 'real/' : 'sim/') + robot.id,
       ({ robot, real }, row) => {
         if (!row?.isConnected || row.dataset.confirming) row = robotRow(robot.id, real);
         row.inert = false;
@@ -70,10 +90,15 @@ export function editRobots(panel, current, select, apply, { enhanceSelect, anima
         const choose = row.firstChild;
         choose.setAttribute('aria-pressed', String(selected));
         const model = robotModels[robot.model].name;
-        const tool = robot.effector === 'mixed' ? ['left', 'right'].map(side => {
-          const name = robot.tools[side] === 'gripper' ? msg.ui.gripper : 'Hand 2';
-          return (locale === 'zh' ? msg.common[side] : side === 'left' ? 'L ' : 'R ') + name;
-        }).join('  /  ') : actuator(robot.effector);
+        const tool =
+          robot.effector === 'mixed'
+            ? ['left', 'right']
+                .map((side) => {
+                  const name = robot.tools[side] === 'gripper' ? msg.ui.gripper : 'Hand 2';
+                  return (locale === 'zh' ? msg.common[side] : side === 'left' ? 'L ' : 'R ') + name;
+                })
+                .join('  /  ')
+            : actuator(robot.effector);
         const summary = model + ' · ' + tool;
         choose.querySelector('small').textContent = summary;
         choose.title = real ? [robot.deviceId, robot.address, summary].join(' · ') : summary;
@@ -81,11 +106,16 @@ export function editRobots(panel, current, select, apply, { enhanceSelect, anima
           choose.firstChild.style.color = robot.color;
           row.lastChild.inert = state.real;
         } else {
-          choose.querySelector('.nb-access').textContent = robot.controlAllowed === false
-            ? text('只读', 'Read only') : robot.ethernet ? msg.robot.ethernet : 'Wi-Fi';
+          choose.querySelector('.nb-access').textContent =
+            robot.controlAllowed === false
+              ? text('只读', 'Read only')
+              : robot.ethernet
+                ? msg.robot.ethernet
+                : 'Wi-Fi';
         }
         return row;
-      });
+      },
+    );
   }
   function robotRow(id, real) {
     const row = element('div', 'nb-robot-row');
@@ -95,12 +125,17 @@ export function editRobots(panel, current, select, apply, { enhanceSelect, anima
       try {
         await select(row.dataset.backend, id);
         list();
-      } catch (reason) { error.textContent = reason.message; }
+      } catch (reason) {
+        error.textContent = reason.message;
+      }
     });
     choose.removeAttribute('aria-label');
     const description = element('span', 'nb-robot-description');
     const title = element('strong', '');
-    title.append(element('bdi', '', id), element('span', real ? 'real-badge' : 'sim-badge', real ? 'REAL' : 'SIM'));
+    title.append(
+      element('bdi', '', id),
+      element('span', real ? 'real-badge' : 'sim-badge', real ? 'REAL' : 'SIM'),
+    );
     if (real) title.append(element('span', 'nb-access'));
     description.append(title, element('small', ''));
     choose.replaceChildren(robotAvatar(undefined, real), description);
@@ -112,14 +147,21 @@ export function editRobots(panel, current, select, apply, { enhanceSelect, anima
       return row;
     }
     const tools = element('div', 'nb-row-tools');
-    const change = button(text('编辑', 'Edit'), Edit, () => edit(row, robots.find(r => r.id === id)));
+    const change = button(text('编辑', 'Edit'), Edit, () =>
+      edit(
+        row,
+        robots.find((r) => r.id === id),
+      ),
+    );
     const remove = button(msg.createMode.delete, Delete, () => {
       const confirm = button(msg.createMode.delete, Check, () => submit({ action: 'remove', id }));
       confirm.classList.add('nb-remove');
       row.dataset.confirming = 'true';
       tools.replaceChildren(button(msg.createMode.cancel, Close, list), confirm);
     });
-    row.onpointerenter = () => { if (!tools.inert) highlight(id); };
+    row.onpointerenter = () => {
+      if (!tools.inert) highlight(id);
+    };
     row.onpointerleave = () => highlight();
     tools.append(change, remove);
     row.append(tools);
@@ -146,7 +188,7 @@ export function editRobots(panel, current, select, apply, { enhanceSelect, anima
     type.disabled = !!locked;
     function updateTools() {
       const keys = robotModels[type.value].effectors;
-      tool.replaceChildren(...keys.map(key => new Option(actuator(key), key)));
+      tool.replaceChildren(...keys.map((key) => new Option(actuator(key), key)));
       tool.disabled = locked || keys.length === 1;
     }
     updateTools();
@@ -162,13 +204,20 @@ export function editRobots(panel, current, select, apply, { enhanceSelect, anima
     save.classList.add('primary');
     error.textContent = '';
     form.append(robotAvatar(color), identity, button(msg.createMode.cancel, Close, list), save);
-    form.onsubmit = event => {
+    form.onsubmit = (event) => {
       event.preventDefault();
       const values = { model: type.value, effector: tool.value, color };
-      submit(robot ? { action: 'edit', id, name: name.value, ...values } : { action: 'add', id: name.value, ...values });
+      submit(
+        robot
+          ? { action: 'edit', id, name: name.value, ...values }
+          : { action: 'add', id: name.value, ...values },
+      );
     };
-    form.onkeydown = event => {
-      if (event.key === 'Escape') { event.preventDefault(); list(); }
+    form.onkeydown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        list();
+      }
     };
     animateLayout([items], () => {
       if (row) row.replaceWith(form);
@@ -184,7 +233,7 @@ export function editRobots(panel, current, select, apply, { enhanceSelect, anima
     name.setSelectionRange(id.length, id.length);
     form.scrollIntoView({ block: 'nearest' });
   }
-  const cleanup = event => {
+  const cleanup = (event) => {
     if (event.newState === 'closed') {
       highlight();
       popup.removeEventListener('toggle', cleanup);

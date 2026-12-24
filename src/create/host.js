@@ -3,7 +3,7 @@ import { chooseChat, activeId, turns } from './storage.js';
 let live, session, previousScene, reloading;
 export const activeProject = () => live?.project;
 const scopes = new WeakMap();
-export const runtime = signal => {
+export const runtime = (signal) => {
   const scope = scopes.get(signal);
   return scope && scope.live === live ? scope.context : live;
 };
@@ -13,11 +13,13 @@ export async function reloadWorkspace(id, rebuild) {
   if (live?.project.id !== id || live.status().backend !== 'sim') return rebuild();
   const state = { id, chat: !session.node.hidden };
   reloading = state;
-  state.done = Promise.resolve().then(rebuild).finally(() => {
-    if (reloading !== state) return;
-    reloading = null;
-    if (!live) session.stop();
-  });
+  state.done = Promise.resolve()
+    .then(rebuild)
+    .finally(() => {
+      if (reloading !== state) return;
+      reloading = null;
+      if (!live) session.stop();
+    });
   return state.done;
 }
 
@@ -30,16 +32,20 @@ export async function readyRuntime(id, signal, chat) {
   chat ??= scope?.chat;
   if (!chat) return live;
   const current = live;
-  const context = { ...current, ...current.beginAgentTask?.(signal, chat, current),
-    requestPanel: (title, done) => current.requestPanel(title, done, chat) };
+  const context = {
+    ...current,
+    ...current.beginAgentTask?.(signal, chat, current),
+    requestPanel: (title, done) => current.requestPanel(title, done, chat),
+  };
   if (chat.binding) context.sleep = () => session.sleep(chat, signal);
   scopes.set(signal, { live, context, chat, backend: live.status().backend });
   return context;
 }
 
 export function mountAgent(context, editor, showChat, createChat, setColumn, picked) {
-  const instance = live = { ...context, editor, showChat, setColumn, picked };
-  if (context.permissionFor) Object.defineProperty(instance, 'permission', { get: () => context.permissionFor(turns()) });
+  const instance = (live = { ...context, editor, showChat, setColumn, picked });
+  if (context.permissionFor)
+    Object.defineProperty(instance, 'permission', { get: () => context.permissionFor(turns()) });
   const id = context.project.id;
   if (!session) {
     chooseChat(activeId, id);
@@ -58,9 +64,19 @@ export function mountAgent(context, editor, showChat, createChat, setColumn, pic
   context.detail.before(session.node);
   session.refresh();
   return {
-    node: session.node, stop: session.stop, restoreChat: reloading?.id === id && reloading.chat, show: session.show, suggest: session.suggest, newChat: session.newChat,
-    backend() { if (live === instance) session.backend(); },
-    reset() { session.stop(); session.refresh(); },
+    node: session.node,
+    stop: session.stop,
+    restoreChat: reloading?.id === id && reloading.chat,
+    show: session.show,
+    suggest: session.suggest,
+    newChat: session.newChat,
+    backend() {
+      if (live === instance) session.backend();
+    },
+    reset() {
+      session.stop();
+      session.refresh();
+    },
     detach() {
       if (live !== instance) return;
       if (reloading?.id !== id) session.stop();
@@ -72,7 +88,10 @@ export function mountAgent(context, editor, showChat, createChat, setColumn, pic
 }
 
 export async function openScene(id, signal) {
-  const [{ sceneEntry }, { canOpenOnDevice }] = await Promise.all([import('../scenes/index.js'), import('../ui/mobile-layout.js')]);
+  const [{ sceneEntry }, { canOpenOnDevice }] = await Promise.all([
+    import('../scenes/index.js'),
+    import('../ui/mobile-layout.js'),
+  ]);
   const entry = sceneEntry(id);
   if (!(entry?.workspace || entry?.studio) || !canOpenOnDevice(id)) throw Error('Select a workspace');
   if (live?.project.id === id) return id;

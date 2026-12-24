@@ -8,8 +8,11 @@ function readLanguage() {
   if (typeof document === 'undefined') return globalThis.name === 'en' ? 'en' : 'zh';
   const requested = new URL(location.href).searchParams.get('lang');
   if (Object.hasOwn(languages, requested)) return requested;
-  try { return localStorage.getItem(storageKey) === 'en' ? 'en' : 'zh'; }
-  catch { return 'zh'; }
+  try {
+    return localStorage.getItem(storageKey) === 'en' ? 'en' : 'zh';
+  } catch {
+    return 'zh';
+  }
 }
 
 export let locale = readLanguage();
@@ -17,12 +20,25 @@ export let msg = languages[locale];
 if (typeof document !== 'undefined') document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
 
 export function sceneMessages(zh, en) {
-  return new Proxy({}, {
-    get(_, key) { return (locale === 'en' ? en : zh)[key] ?? msg[key]; },
-  });
+  return new Proxy(
+    {},
+    {
+      get(_, key) {
+        return (locale === 'en' ? en : zh)[key] ?? msg[key];
+      },
+    },
+  );
 }
 
-const labelAttributes = new Set(['title', 'aria-label', 'aria-roledescription', 'placeholder', 'alt', 'data-feature-title', 'data-feature-tooltip']);
+const labelAttributes = new Set([
+  'title',
+  'aria-label',
+  'aria-roledescription',
+  'placeholder',
+  'alt',
+  'data-feature-title',
+  'data-feature-tooltip',
+]);
 
 function collectLabels(source, target, labels) {
   for (const [key, value] of Object.entries(source)) {
@@ -51,8 +67,15 @@ export function updateLabels(previous, root = document.body) {
   };
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
-      if (node.nodeType === Node.TEXT_NODE) return node.parentElement.localName === 'textarea' ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
-      return node.matches('script, style, svg, pre, code, [contenteditable], [translate="no"], .studio-message, .notebook-markdown, .cell-output, .cm-editor') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      if (node.nodeType === Node.TEXT_NODE)
+        return node.parentElement.localName === 'textarea'
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_ACCEPT;
+      return node.matches(
+        'script, style, svg, pre, code, [contenteditable], [translate="no"], .studio-message, .notebook-markdown, .cell-output, .cm-editor',
+      )
+        ? NodeFilter.FILTER_REJECT
+        : NodeFilter.FILTER_ACCEPT;
     },
   });
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {

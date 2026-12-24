@@ -5,7 +5,7 @@ from playground_lite.src.scenes.shared.build.worktable import add_worktable
 
 
 def create():
-    spec = mj.MjSpec.from_string('''
+    spec = mj.MjSpec.from_string("""
     <mujoco>
       <compiler angle="radian"/>
       <worldbody>
@@ -23,24 +23,50 @@ def create():
           </body>
         </body>
       </worldbody>
-    </mujoco>''')
+    </mujoco>""")
     add_worktable(spec, "light_gray")
     jack, plug = spec.body("jack"), spec.body("plug")
-    slate, steel = (.10, .16, .22), (.63, .70, .76)
-    blue, gold = (.04, .42, .77), (.98, .70, .16)
-    box(jack, "base", (.06, 0, -.039), (.26, .18, .022), slate, solid=True)
-    box(jack, "pcb", (.145, 0, -.023), (.085, .145, .01), (.03, .37, .27), solid=True)
+    slate, steel = (0.10, 0.16, 0.22), (0.63, 0.70, 0.76)
+    blue, gold = (0.04, 0.42, 0.77), (0.98, 0.70, 0.16)
+    box(jack, "base", (0.06, 0, -0.039), (0.26, 0.18, 0.022), slate, solid=True)
+    box(
+        jack,
+        "pcb",
+        (0.145, 0, -0.023),
+        (0.085, 0.145, 0.01),
+        (0.03, 0.37, 0.27),
+        solid=True,
+    )
     for i, side in enumerate((-1, 1)):
-        box(jack, f"guide{i}", (.03, side * .026, -.021), (.14, .008, .014), steel)
-        box(jack, f"shell{i}", (.128, side * .024, .003), (.056, .006, .042), steel, solid=True)
-    box(jack, "stop", (.157, 0, .003), (.006, .042, .042), slate, solid=True)
-    box(jack, "flag", (.155, .055, -.002), (.038, .036, .032), slate, solid=True)
-    tag(jack, 15, .155, .055, .014)
-    box(plug, "carriage", (0, 0, -.006), (.046, .042, .042), blue, .09, True)
-    box(plug, "paddle", (-.018, 0, .022), (.01, .076, .056), blue, .04, True)
-    box(plug, "marker", (0, .055, .01), (.036, .07, .008), blue, .01, True)
-    tag(plug, 7, 0, .055, .014)
-    box(plug, "nose", (.048, 0, 0), (.05, .038, .019), (.61, .83, .94), .026, True)
+        box(
+            jack, f"guide{i}", (0.03, side * 0.026, -0.021), (0.14, 0.008, 0.014), steel
+        )
+        box(
+            jack,
+            f"shell{i}",
+            (0.128, side * 0.024, 0.003),
+            (0.056, 0.006, 0.042),
+            steel,
+            solid=True,
+        )
+    box(jack, "stop", (0.157, 0, 0.003), (0.006, 0.042, 0.042), slate, solid=True)
+    box(jack, "flag", (0.155, 0.055, -0.002), (0.038, 0.036, 0.032), slate, solid=True)
+    tag(jack, 15, 0.155, 0.055, 0.014)
+    box(plug, "carriage", (0, 0, -0.006), (0.046, 0.042, 0.042), blue, 0.09, True)
+    box(plug, "paddle", (-0.018, 0, 0.022), (0.01, 0.076, 0.056), blue, 0.04, True)
+    box(plug, "marker", (0, 0.055, 0.01), (0.036, 0.07, 0.008), blue, 0.01, True)
+    tag(plug, 7, 0, 0.055, 0.014)
+    box(
+        plug,
+        "nose",
+        (0.048, 0, 0),
+        (0.05, 0.038, 0.019),
+        (0.61, 0.83, 0.94),
+        0.026,
+        True,
+    )
     for i in range(8):
-        box(plug, f"pin{i}", (.0735, (i - 3.5) * .004, 0), (.001, .002, .013), gold)
-    return Workcell(spec, [], (.345, -.16, .80, .50))
+        box(
+            plug, f"pin{i}", (0.0735, (i - 3.5) * 0.004, 0), (0.001, 0.002, 0.013), gold
+        )
+    return Workcell(spec, [], (0.345, -0.16, 0.80, 0.50))

@@ -102,5 +102,7 @@ def scanner_metadata(model, *, grippers):
             ref("geom", f"objects/scanner-{part}") for part in ("handle", "head")
         ],
         "scannerHome": model.body("objects/scanner").pos.tolist(),
-        "fingers": [[[contact(model, g) for g in ids] for ids in pair] for pair in fingers],
+        "fingers": [
+            [[contact(model, g) for g in ids] for ids in pair] for pair in fingers
+        ],
     }

@@ -7,7 +7,8 @@ import { displayPalette as palette } from '@lite/shared/display-palette.js';
 import { cupLimit, drinks } from './drinks.js';
 
 const fonts = '"Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
-const width = 904, height = 256;
+const width = 904,
+  height = 256;
 const machineSteps = () => ({
   cup: [msg.coffee.placeCup, msg.coffee.align],
   select: [msg.coffee.select, msg.coffee.press],
@@ -28,7 +29,10 @@ function canvasPlane(parent, size, pixels, depth) {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 8;
-  const mesh = new Mesh(new PlaneGeometry(...size), new MeshBasicMaterial({ map: texture, toneMapped: false }));
+  const mesh = new Mesh(
+    new PlaneGeometry(...size),
+    new MeshBasicMaterial({ map: texture, toneMapped: false }),
+  );
   mesh.position.z = depth;
   parent.add(mesh);
   return { texture, ctx: canvas.getContext('2d') };
@@ -41,7 +45,7 @@ function write(ctx, text, x, y, size, color, weight = 600, font = fonts, maxWidt
 }
 
 function screen(parent, size) {
-  const { ctx, texture } = canvasPlane(parent, size, [width, height], .0024);
+  const { ctx, texture } = canvasPlane(parent, size, [width, height], 0.0024);
   let previous;
   return ({ stage, drink, dispensed, progress, misaligned }) => {
     const shown = Math.round(dispensed);
@@ -59,12 +63,32 @@ function screen(parent, size) {
     if (recipe) write(ctx, recipe.label, width - 30, 46, 34, palette.onHeader, 800);
     ctx.textAlign = 'left';
 
-    const titleColor = stage === 'paused' ? palette.warning : stage === 'ready' ? palette.success : palette.text;
+    const titleColor =
+      stage === 'paused' ? palette.warning : stage === 'ready' ? palette.success : palette.text;
     write(ctx, title, 29, 144, 58, titleColor, 800, fonts, recipe ? 550 : width - 60);
-    write(ctx, stage === 'cup' && misaligned ? msg.coffee.centerCup : guidance, 30, 199, 33, '#465852', 600, fonts, width - 60);
+    write(
+      ctx,
+      stage === 'cup' && misaligned ? msg.coffee.centerCup : guidance,
+      30,
+      199,
+      33,
+      '#465852',
+      600,
+      fonts,
+      width - 60,
+    );
     if (recipe) {
       ctx.textAlign = 'right';
-      write(ctx, `${shown} / ${recipe.volume} mL`, width - 30, 141, 36, palette.text, 750, 'system-ui, sans-serif');
+      write(
+        ctx,
+        `${shown} / ${recipe.volume} mL`,
+        width - 30,
+        141,
+        36,
+        palette.text,
+        750,
+        'system-ui, sans-serif',
+      );
       ctx.textAlign = 'left';
       ctx.fillStyle = palette.inset;
       ctx.fillRect(30, 221, width - 60, 9);
@@ -79,7 +103,12 @@ function screen(parent, size) {
 }
 
 function button(parent, size, drink) {
-  const { ctx, texture } = canvasPlane(parent, size.map((length) => length * .92), [292, 130], .00415);
+  const { ctx, texture } = canvasPlane(
+    parent,
+    size.map((length) => length * 0.92),
+    [292, 130],
+    0.00415,
+  );
   let previous;
   return (selected) => {
     if (selected === previous) return;
@@ -97,7 +126,7 @@ function button(parent, size, drink) {
 }
 
 export function initialize(root) {
-  const options = { color: 0x5f3621, opacity: .95, roughness: .16 };
+  const options = { color: 0x5f3621, opacity: 0.95, roughness: 0.16 };
   const puddles = Array.from({ length: 3 }, () => puddleVisual({ ...options, color: 0x4b2b1c }));
   root.add(...puddles.map(({ mesh }) => mesh));
   let display, keys;
@@ -124,7 +153,7 @@ export function initialize(root) {
       let visual = visuals.get(nodes.body(cup.body));
       if (!visual) {
         const flow = waterFlow(options);
-        const surface = liquidSurface(state.cupProfile, { color: options.color, clearance: .00035 });
+        const surface = liquidSurface(state.cupProfile, { color: options.color, clearance: 0.00035 });
         root.add(...flow.meshes);
         nodes.body(cup.body).add(surface.mesh);
         visual = { flow, surface };
@@ -132,7 +161,9 @@ export function initialize(root) {
       }
       const { flow, surface } = visual;
       const color = drinks[cup.drink].color;
-      flow.meshes[0].material.color.set(cup.jet.length && state.machine.stage === 'diluting' ? 0xb0bec0 : color);
+      flow.meshes[0].material.color.set(
+        cup.jet.length && state.machine.stage === 'diluting' ? 0xb0bec0 : color,
+      );
       flow.update(cup, status.time);
       surface.material.color.set(color);
       surface.update(cup.liquidPlane, cup.volume);

@@ -6,16 +6,6 @@ import mujoco
 import numpy as np
 
 from core.process import START_TIME
-from playground_lite.src.scenes.shared.build.robot.runtime import (
-    add_viewer_arguments,
-    run_simulation,
-)
-from playground_lite.src.scenes.shared.build.robot.scene import (
-    RobotScene,
-)
-from playground_lite.src.scenes.shared.build.robot.transition import (
-    TargetTransition,
-)
 from playground_lite.resources.models.offline.A06_engraving.toolpath import (
     BASE,
     CENTER,
@@ -30,6 +20,16 @@ from playground_lite.resources.models.offline.A06_engraving.toolpath import (
     milling_path,
     surface_height,
     surface_normal,
+)
+from playground_lite.src.scenes.shared.build.robot.runtime import (
+    add_viewer_arguments,
+    run_simulation,
+)
+from playground_lite.src.scenes.shared.build.robot.scene import (
+    RobotScene,
+)
+from playground_lite.src.scenes.shared.build.robot.transition import (
+    TargetTransition,
 )
 from playground_lite.src.scenes.shared.build.worktable import (
     add_worktable,
