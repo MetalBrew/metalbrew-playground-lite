@@ -1,4 +1,4 @@
-from ._browser import BrowserBackend
+from .browser import BrowserBackend
 
 
 def available_devices(*, robot=None, instance=None):

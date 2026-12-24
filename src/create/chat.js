@@ -9,6 +9,7 @@ import { copyText } from '../ui/scene-controls.js';
 import { imageBytes, mediaThrough } from './media.js';
 import { viewImage } from '../workspace/observation.js';
 import { edgeViewport, observeScrollEdges } from '../ui/list.js';
+import { switchInput } from '../ui/toggle-field.js';
 import { motion } from '../ui/lite-motion.js';
 import { welcome } from './welcome.js';
 import { createImagePreview } from '../notebook/image-preview.js';
@@ -46,8 +47,12 @@ function copyButton(label, value) {
       await copyText(value);
       copy.innerHTML = renderGlyph(Check, 16);
       clearTimeout(timer);
-      timer = setTimeout(() => { copy.innerHTML = renderGlyph(Copy, 16); }, 1400);
-    } catch { runtime().ui.toast(msg.ui.copyFailed); }
+      timer = setTimeout(() => {
+        copy.innerHTML = renderGlyph(Copy, 16);
+      }, 1400);
+    } catch {
+      runtime().ui.toast(msg.ui.copyFailed);
+    }
   });
   return copy;
 }
@@ -61,24 +66,33 @@ export function createChat() {
   const messages = element('div', 'studio-messages');
   messages.setAttribute('aria-live', 'polite');
   let following = true;
-  createImagePreview(messages, () => { following = false; });
-  messages.addEventListener('load', () => { if (following) messages.scrollTop = messages.scrollHeight; }, true);
+  createImagePreview(messages, () => {
+    following = false;
+  });
+  messages.addEventListener(
+    'load',
+    () => {
+      if (following) messages.scrollTop = messages.scrollHeight;
+    },
+    true,
+  );
   messages.onscroll = () => {
     following = messages.scrollHeight - messages.clientHeight - messages.scrollTop < 48;
   };
   const template = document.createElement('template');
   template.innerHTML = attachmentComposer({ attach: msg.createMode.attach });
   const form = template.content.firstElementChild;
-  const input = draftField(form.querySelector('.agent-field'), message => runtime()?.ui.toast(message));
+  const input = draftField(form.querySelector('.agent-field'), (message) => runtime()?.ui.toast(message));
   const picker = form.querySelector('.studio-media');
   const actions = form.querySelector('.studio-compose-row');
   actions.before(input.host);
-  let attachments = [], uploading;
+  let attachments = [],
+    uploading;
   const empty = () => !!uploading || (!input.value.trim() && !isGiftCode(input.value) && !attachments.length);
   async function selectFile(path) {
     const id = '/workspace/' + directory() + '/' + path;
     if (chat.binding) return;
-    if (attachments.some(a => a.id === id)) return;
+    if (attachments.some((a) => a.id === id)) return;
     const item = { id, path, folder: directory(), file: { name: path.split('/').pop() } };
     attachments.push(item);
     controls();
@@ -88,9 +102,11 @@ export function createChat() {
       item.bytes = project.files.get(path);
       item.preview = (await viewImage(item.bytes, 720)).image;
       if (attachments.includes(item)) controls();
-    } catch (error) { runtime().ui.toast(error.message); }
+    } catch (error) {
+      runtime().ui.toast(error.message);
+    }
   }
-  createMentions(form, input, selectFile, name => command(name, input.value));
+  createMentions(form, input, selectFile, (name) => command(name, input.value));
   const hideCommands = commandMenu(form, input, command);
   function command(name, draft = '') {
     hideCommands();
@@ -109,11 +125,12 @@ export function createChat() {
     controls();
     input.focus();
   }
-  const anyEditing = () => [...conversations.values()].some(c => !c.binding && c.task);
+  const anyEditing = () => [...conversations.values()].some((c) => !c.binding && c.task);
   let compacting = false;
   async function executeCommand(name) {
     if (compacting) return runtime().ui.toast(msg.createMode.compacting);
-    const ctx = runtime(), item = chat.findLast(entry => entry.messages);
+    const ctx = runtime(),
+      item = chat.findLast((entry) => entry.messages);
     try {
       if (name === 'download') return await downloadWorkspace(ctx.project, ctx.exportNotebook);
       if (task || ctx.status().busy) throw Error(msg.studio.busy);
@@ -136,8 +153,11 @@ export function createChat() {
       if (item.usage) delete item.usage.totalTokens;
       composer.refreshUsage();
       ctx.ui.toast(msg.createMode.compacted);
-    } catch (error) { ctx.ui.toast(error.message.replaceAll(loadAPI().apiKey || '\0', '[key]')); }
-    finally { compacting = false; }
+    } catch (error) {
+      ctx.ui.toast(error.message.replaceAll(loadAPI().apiKey || '\0', '[key]'));
+    } finally {
+      compacting = false;
+    }
   }
   async function attach(files) {
     if (task || uploading || !files.length) return;
@@ -169,30 +189,37 @@ export function createChat() {
       }
     }
   }
-  form.onclick = event => {
+  form.onclick = (event) => {
     const removal = event.target.closest('[data-remove-media]');
     if (removal && !task) {
-      attachments = attachments.filter(media => media.id !== removal.dataset.removeMedia);
+      attachments = attachments.filter((media) => media.id !== removal.dataset.removeMedia);
       controls();
     }
   };
-  picker.onchange = () => { attach(picker.files); picker.value = ''; };
-  input.host.addEventListener('paste', event => {
-    if (!task && event.clipboardData.files.length && !event.clipboardData.types.includes('text/html')) {
-      event.stopImmediatePropagation();
-      event.preventDefault();
-      attach(event.clipboardData.files);
-    }
-  }, true);
-  node.ondragover = event => {
+  picker.onchange = () => {
+    attach(picker.files);
+    picker.value = '';
+  };
+  input.host.addEventListener(
+    'paste',
+    (event) => {
+      if (!task && event.clipboardData.files.length && !event.clipboardData.types.includes('text/html')) {
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        attach(event.clipboardData.files);
+      }
+    },
+    true,
+  );
+  node.ondragover = (event) => {
     if (!event.dataTransfer.types.includes('Files')) return;
     event.preventDefault();
     if (!task) node.classList.add('is-dropping');
   };
-  node.ondragleave = event => {
+  node.ondragleave = (event) => {
     if (!node.contains(event.relatedTarget)) node.classList.remove('is-dropping');
   };
-  node.ondrop = event => {
+  node.ondrop = (event) => {
     if (!event.dataTransfer.types.includes('Files')) return;
     event.preventDefault();
     node.classList.remove('is-dropping');
@@ -203,7 +230,7 @@ export function createChat() {
     if (task || uploading) return;
     cancelEdit?.();
     const editor = element('form', 'agent-editor');
-    const field = draftField(element('div', 'agent-field'), message => runtime()?.ui.toast(message));
+    const field = draftField(element('div', 'agent-field'), (message) => runtime()?.ui.toast(message));
     field.value = item.prompt;
     field.placeholder = msg.createMode.editPrompt;
     const buttons = element('div', '');
@@ -224,14 +251,18 @@ export function createChat() {
     field.host.addEventListener('draftchange', () => {
       send.disabled = !field.value.trim() && !isGiftCode(field.value) && !item.paths.length;
     });
-    field.host.addEventListener('keydown', event => {
-      if (event.isComposing || event.shiftKey || !['Enter', 'Escape'].includes(event.key)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (event.key === 'Escape') cancelEdit();
-      else send.click();
-    }, true);
-    editor.onsubmit = event => {
+    field.host.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.isComposing || event.shiftKey || !['Enter', 'Escape'].includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.key === 'Escape') cancelEdit();
+        else send.click();
+      },
+      true,
+    );
+    editor.onsubmit = (event) => {
       event.preventDefault();
       if (send.disabled) return;
       const code = decodeCode(field.value);
@@ -245,31 +276,77 @@ export function createChat() {
   function changes(item, box) {
     showChanges(item, box, async () => {
       const current = runtime();
-      if (anyEditing() || !await ask(msg.createMode.undoTurn, msg.createMode.undoConfirm, msg.createMode.undoTurn)) return;
+      if (
+        anyEditing() ||
+        !(await ask(msg.createMode.undoTurn, msg.createMode.undoConfirm, msg.createMode.undoTurn))
+      )
+        return;
       try {
         const { resolveProject } = await import('./tree.js');
-        await undoChanges(item.diff, resolveProject, () => !anyEditing() && current === runtime() && !current.status().busy);
+        await undoChanges(
+          item.diff,
+          resolveProject,
+          () => !anyEditing() && current === runtime() && !current.status().busy,
+        );
         current.permission.revoke();
         delete item.diff;
-        item.messages?.push({ role: 'user', content: 'Workspace files restored to the start of the last turn. Runtime state and external effects were not reverted.' });
+        item.messages?.push({
+          role: 'user',
+          content:
+            'Workspace files restored to the start of the last turn. Runtime state and external effects were not reverted.',
+        });
         render();
-      } catch (error) { current.ui.toast(error.message); }
+      } catch (error) {
+        current.ui.toast(error.message);
+      }
     });
   }
-  let task, shown = false;
+  let task,
+    shown = false;
   const configure = () => openSettings('models');
   const heading = element('strong', 'agent-title');
   const subject = element('span', '');
   const example = element('small', '');
   const rua = element('span', 'cr-badge', 'RUA');
-  heading.append(subject, rua, example);
-  header.append(heading, badges);
+  heading.append(subject, rua, tags);
+  const exportDebug = button(msg.createMode.exportDebug, Download, async () => {
+    const conversation = chat,
+      id = activeId;
+    try {
+      const { debugFile } = await import('./debug-export.js');
+      const name = id.replace(/[^a-zA-Z0-9_-]/g, '-');
+      download('lite-' + name + '-' + Date.now() + '.zip', debugFile(conversation, id, loadAPI().apiKey));
+    } catch (error) {
+      runtime()?.ui.toast(error.message);
+    }
+  });
+  exportDebug.classList.add('agent-debug-export');
+  exportDebug.append(element('span', '', msg.createMode.debugData));
+  function updateExport() {
+    exportDebug.hidden = !startDebug;
+    exportDebug.disabled = !chat.length;
+    if (exportDebug.title === msg.createMode.exportDebug) return;
+    exportDebug.lastChild.textContent = msg.createMode.debugData;
+    exportDebug.title = msg.createMode.exportDebug;
+    exportDebug.setAttribute('aria-label', exportDebug.title);
+  }
+  window.addEventListener('agent-debug-change', updateExport);
+  const keyik = element('label', 'rua-keyik');
+  keyik.innerHTML = 'KeyIK' + switchInput('keyik', false);
+  const toggle = keyik.querySelector('input');
+  toggle.onchange = () => {
+    chat.keyik = toggle.checked;
+  };
+  header.append(heading, keyik, badges, exportDebug);
   function indicators() {
-    rua.hidden = !chat.binding;
+    rua.hidden = keyik.hidden = !chat.binding;
+    toggle.checked = !!chat.keyik;
+    toggle.disabled = !!chat.task;
+    keyik.title = locale === 'zh' ? '腰和双臂联合逆解' : 'Solve waist and both arms together';
     if (chat.binding) {
       const active = chat.robots?.has(chat.binding.id);
       rua.classList.toggle('is-idle', !active);
-      rua.title = locale === 'zh' ? active ? '控制中' : '空闲' : active ? 'In control' : 'Idle';
+      rua.title = locale === 'zh' ? (active ? '控制中' : '空闲') : active ? 'In control' : 'Idle';
     }
     updateBadges(badges, chat, runtime()?.status().backend, node);
     menus.updateHistory();
@@ -290,18 +367,27 @@ export function createChat() {
     example.hidden = !!chat.binding;
     example.textContent = title();
     indicators();
-    heading.title = chat.binding ? [chat.binding.id, topic].filter(Boolean).join(' · ') :
-      subject.textContent + ' · /workspace/' + directory();
+    heading.title = chat.binding
+      ? [chat.binding.id, topic].filter(Boolean).join(' · ')
+      : subject.textContent + ' · /workspace/' + directory();
   }
-  const menus = chatControls(header, actions, previousId => {
+  const menus = chatControls(header, actions, (previousId) => {
     hideCommands();
     if (chat !== turns()) {
+      if (chat.binding) runtime()?.warmRua?.();
       uploading?.abort();
       uploading = null;
       if (!chat.length && input.value && input.value !== chat.draft) chat.activity = Date.now();
       chat.draft = input.value;
       chat.attachments = attachments;
-      if (!chat.binding && !chat.length && !chat.draft && !attachments.length && conversations.get(previousId) === chat) resetChat(previousId);
+      if (
+        !chat.binding &&
+        !chat.length &&
+        !chat.draft &&
+        !attachments.length &&
+        conversations.get(previousId) === chat
+      )
+        resetChat(previousId);
       chat = turns();
       task = chat.task;
       input.value = chat.draft ?? '';
@@ -334,12 +420,15 @@ export function createChat() {
       thumbnail.alt = attachment.file.name;
       button.firstElementChild.replaceWith(thumbnail);
     });
-    form.querySelectorAll('.studio-send').forEach(button => button.remove());
+    form.querySelectorAll('.studio-send').forEach((button) => button.remove());
     if (task) {
       actions.insertAdjacentHTML('beforeend', sendButton(true));
       form.querySelector('.studio-stop').onclick = () => stop();
     }
-    actions.insertAdjacentHTML('beforeend', sendButton(false, task ? msg.createMode.steer : msg.studio.send));
+    actions.insertAdjacentHTML(
+      'beforeend',
+      sendButton(false, task && !chat.binding ? msg.createMode.steer : msg.studio.send),
+    );
     updateSend();
   }
   function updateSend() {
@@ -372,10 +461,11 @@ export function createChat() {
     tools.append(time, copyButton(msg.createMode.copyPrompt, prompt));
     if (item.state) {
       const status = element('span', 'agent-delivery', msg.createMode[item.state]);
-      if (item.state === 'queued') item.update = state => {
-        item.state = state;
-        status.textContent = msg.createMode[state];
-      };
+      if (item.state === 'queued')
+        item.update = (state) => {
+          item.state = state;
+          status.textContent = msg.createMode[state];
+        };
       tools.append(status);
     } else if (!item.sender) {
       showFiles(bubble, item);
@@ -407,8 +497,11 @@ export function createChat() {
     if (!switching || motion.reduced() || !visible(chat) || !messages.offsetHeight) return renderMessages();
     if (leaving) return;
     messages.inert = true;
-    leaving = messages.animate([{ opacity: 1 }, { opacity: 0, translate: '0 -6px' }],
-      { duration: 115, easing: 'ease-in', fill: 'forwards' });
+    leaving = messages.animate([{ opacity: 1 }, { opacity: 0, translate: '0 -6px' }], {
+      duration: 115,
+      easing: 'ease-in',
+      fill: 'forwards',
+    });
     leaving.onfinish = renderMessages;
   }
   function renderMessages() {
@@ -421,11 +514,14 @@ export function createChat() {
     following = true;
     messages.replaceChildren();
     if (!chat.length) {
-      messages.append(welcome(title(), chat.binding ? null : runtime()?.motion?.welcome, input, chat.binding));
-    } else for (const item of chat) {
-      if (item === task?.item) messages.append(task.view.user, task.view.turn);
-      else message(item);
-    }
+      messages.append(
+        welcome(title(), chat.binding ? null : runtime()?.motion?.welcome, input, chat.binding),
+      );
+    } else
+      for (const item of chat) {
+        if (item === task?.item) messages.append(task.view.user, task.view.turn);
+        else message(item);
+      }
     messages.scrollTop = chat.length ? messages.scrollHeight : 0;
   }
   function finish(turn, error) {
@@ -433,10 +529,12 @@ export function createChat() {
     if (conversation.task !== turn) return;
     if (turn.diff && turn.diff === finishChanges()) item.diff = turn.diff;
     cancelAnimationFrame(turn.frame);
-    for (const call of item.calls) if (!call.result) {
-      call.failed = true; call.result = error || msg.createMode.interrupted;
-      turn.updates.get(call)?.();
-    }
+    for (const call of item.calls)
+      if (!call.result) {
+        call.failed = true;
+        call.result = error || msg.createMode.interrupted;
+        turn.updates.get(call)?.();
+      }
     item.error = error;
     item.elapsed = Math.round((Date.now() - item.sent) / 1000);
     view.finish();
@@ -444,9 +542,11 @@ export function createChat() {
       if (note.state === 'queued') note.update('unsent');
       delete note.update;
     }
-    const unsent = item.notes.filter(n => !n.sender && n.state === 'unsent').map(n => n.text);
+    const unsent = item.notes.filter((n) => !n.sender && n.state === 'unsent').map((n) => n.text);
     if (unsent.length) {
-      const draft = [...unsent, chat === conversation ? input.value : conversation.draft].filter(Boolean).join('\n');
+      const draft = [...unsent, chat === conversation ? input.value : conversation.draft]
+        .filter(Boolean)
+        .join('\n');
       if (chat === conversation) input.value = draft;
       else conversation.draft = draft;
     }
@@ -459,22 +559,20 @@ export function createChat() {
     controls();
     if (following) messages.scrollTop = messages.scrollHeight;
   }
-  function interrupt(turn) {
-    turn.controller.abort();
-    runtime()?.endAgentTask?.(turn.controller.signal);
-  }
   function stop(turn = task) {
     if (!turn) return;
     turn.cancelled = true;
-    interrupt(turn);
+    turn.controller.abort();
+    runtime()?.endAgentTask?.(turn.controller.signal);
     finish(turn, msg.createMode.agentStopped);
   }
   function stopAll(except) {
     uploading?.abort();
     uploading = null;
-    for (const conversation of conversations.values()) if (conversation.task && conversation.task.controller.signal !== except) stop(conversation.task);
+    for (const conversation of conversations.values())
+      if (conversation.task && conversation.task.controller.signal !== except) stop(conversation.task);
   }
-  form.onsubmit = event => {
+  form.onsubmit = (event) => {
     event.preventDefault();
     if (empty()) return;
     const code = decodeCode(input.value);
@@ -483,7 +581,7 @@ export function createChat() {
       const [, name, draft] = slash;
       if (draft && !/^(rua|new)$/i.test(name)) return runtime().ui.toast(msg.createMode.unknownCommand);
       if (command(name.toLowerCase(), draft) === false) return;
-      if (draft) submit(draft);
+      if (draft) send(draft);
       return;
     }
     if (isGiftCode(code)) {
@@ -491,53 +589,71 @@ export function createChat() {
       controls();
       return redeemGift(code, runtime().ui.toast);
     }
-    if (task) {
-      const note = input.value.trim();
-      if (note) {
-        enqueue(task, { text: note });
-        following = true;
-        messages.scrollTop = messages.scrollHeight;
-        input.value = '';
-        controls();
-      }
-      return;
-    }
-    submit(input.value);
+    send(input.value);
   };
+  function send(draft) {
+    if (!task) return submit(draft);
+    const text = draft.trim();
+    if (!text) return;
+    if (chat.binding && !task.wake) {
+      stop();
+      return submit(text);
+    }
+    following = true;
+    enqueue(task, { text });
+    input.value = '';
+    controls();
+  }
   function enqueue(turn, note) {
     const { item, view } = turn;
-    const entry = { ...note, state: 'queued', sent: Date.now(), at: item.answer.length, after: item.calls.length };
+    const entry = {
+      ...note,
+      state: 'queued',
+      sent: Date.now(),
+      at: item.answer.length,
+      after: item.calls.length,
+    };
     item.notes.push(entry);
     view.note(entry);
-    turn.wake?.();
+    turn.wake?.(entry);
     if (turn.conversation === chat && following) messages.scrollTop = messages.scrollHeight;
   }
   function ruaSession({ action, robot, text, photo }, sender = 'Agent') {
     const live = runtime();
     const { backend, robots, ready, switching } = live.status();
     if (!ready || switching) throw Error('Robot runtime unavailable');
-    const status = c => c.task?.wake ? 'sleeping' : c.task ? 'running' : 'idle';
-    const lookup = id => {
+    const status = (c) => (c.task?.wake ? 'sleeping' : c.task ? 'running' : 'idle');
+    const lookup = (id) => {
       const target = conversations.get(ruaId(id, backend));
-      if (!target || target.binding.project !== live.project.id ||
-          !robots.some(r => r.id === id && r.identity === target.binding.identity)) throw Error('RUA unavailable: ' + id);
+      if (
+        !target ||
+        target.binding.project !== live.project.id ||
+        !robots.some((r) => r.id === id && r.identity === target.binding.identity)
+      )
+        throw Error('RUA unavailable: ' + id);
       return target;
     };
     if (action === 'list') return robots.map(({ id }) => ({ id, backend, status: status(lookup(id)) }));
     const target = lookup(robot);
-    if (action === 'read') return {
-      robot, backend, status: status(target),
-      turns: target.slice(-5).map(item => ({
-        sender: item.sender ?? 'user', prompt: item.prompt, answer: item.answer, error: item.error,
-        notes: item.notes.map(n => ({ sender: n.sender ?? 'user', text: n.text })),
-      })),
-    };
+    if (action === 'read')
+      return {
+        robot,
+        backend,
+        status: status(target),
+        turns: target.slice(-5).map((item) => ({
+          sender: item.sender ?? 'user',
+          prompt: item.prompt,
+          answer: item.answer,
+          error: item.error,
+          notes: item.notes.map((n) => ({ sender: n.sender ?? 'user', text: n.text })),
+        })),
+      };
     if (action === 'stop') {
       target.task?.stop();
       return { robot, status: status(target) };
     }
     if (action !== 'send' || !text?.trim()) throw Error('Expected a message');
-    const config = composer.config();
+    const config = composer.config(true);
     if (!config.apiKey || !config.model) throw Error('Configure a model first');
     if (target.task) enqueue(target.task, { text, sender, photo });
     else void launch(target, text, config, [], { sender, photo });
@@ -550,17 +666,27 @@ export function createChat() {
     if (chat.binding) {
       const { backend, robots } = runtime().status();
       const { id, identity } = chat.binding;
-      if (backend !== chat.binding.backend || project.id !== chat.binding.project ||
-          !robots?.some(r => r.id === id && r.identity === identity)) return runtime().ui.toast(msg.createMode.ruaUnavailable);
+      if (
+        backend !== chat.binding.backend ||
+        project.id !== chat.binding.project ||
+        !robots?.some((r) => r.id === id && r.identity === identity)
+      )
+        return runtime().ui.toast(msg.createMode.ruaUnavailable);
     }
-    const prompt = draft.trim() || msg.createMode.attachmentPrompt, config = composer.config();
-    if (!config.apiKey || !config.model) { configure(); return; }
+    const prompt = draft.trim() || msg.createMode.attachmentPrompt,
+      config = composer.config(!!chat.binding);
+    if (!config.apiKey || !config.model) {
+      configure();
+      return;
+    }
     let pending = attachments;
     if (editing) {
-      pending = editing.photos ?? editing.paths.map(id => {
-        const [, , folder, ...parts] = id.split('/');
-        return { id, folder, path: parts.join('/') };
-      });
+      pending =
+        editing.photos ??
+        editing.paths.map((id) => {
+          const [, , folder, ...parts] = id.split('/');
+          return { id, folder, path: parts.join('/') };
+        });
       const branch = chat.slice(0, chat.indexOf(editing));
       if (chat.binding) branch.binding = chat.binding;
       branch.media = mediaThrough(chat.media, branch.length);
@@ -587,15 +713,40 @@ export function createChat() {
       for (const toggle of messages.querySelectorAll('.agent-duration[aria-expanded=true]')) toggle.click();
       messages.querySelector('.agent-diff')?.remove();
     }
-    const item = { prompt, sender, photo, sent: Date.now(), directory: conversation.binding?.project ?? directory(),
-      paths: [], scene: project.id, backend: runtime().status().backend, calls: [], notes: [], answer: '' };
+    const item = {
+      prompt,
+      sender,
+      photo,
+      sent: Date.now(),
+      directory: conversation.binding?.project ?? directory(),
+      paths: [],
+      scene: project.id,
+      backend: runtime().status().backend,
+      calls: [],
+      notes: [],
+      answer: '',
+    };
+    if (conversation.binding) {
+      item.skills = conversation.at(-1)?.skills;
+      item.solver = conversation.keyik ? 'keyik' : 'ik';
+    }
+    if (startDebug) item.debug = startDebug(conversation);
+    item.debug?.record('turn.start', { model: config.model, editing: !!editing });
     conversation.push(item);
     conversation.activity = item.sent;
     const diff = conversation.binding ? null : beginChanges(!anyEditing());
     const view = message(item, focused);
     conversation.robots = new Map();
-    const turn = conversation.task = { item, view, conversation, diff, stop: () => stop(turn), changed: indicators,
-      controller: new AbortController(), updates: new Map() };
+    const turn = (conversation.task = {
+      item,
+      view,
+      conversation,
+      diff,
+      stop: () => stop(turn),
+      changed: indicators,
+      controller: new AbortController(),
+      updates: new Map(),
+    });
     const { signal } = turn.controller;
     if (focused) {
       task = turn;
@@ -604,9 +755,20 @@ export function createChat() {
       messages.scrollTop = messages.scrollHeight;
     } else menus.updateHistory();
     function report(name, args, toolCallId) {
-      const hint = args.command || args.symbol || args.query || args.action || args.id || args.camera || args.panel;
-      const call = { name, toolCallId, at: item.answer.length, path: args.path, hint: String(hint ?? '').slice(0, 160),
-        code: String(args.source || args.code || args.command || JSON.stringify(args, null, 2)).slice(0, 2500), result: '' };
+      const hint =
+        args.command || args.symbol || args.query || args.action || args.id || args.camera || args.panel;
+      const call = {
+        name,
+        toolCallId,
+        at: item.answer.length,
+        path: args.path,
+        hint: String(hint ?? '').slice(0, 160),
+        code: String(args.source || args.code || args.command || JSON.stringify(args, null, 2)).slice(
+          0,
+          2500,
+        ),
+        result: '',
+      };
       item.calls.push(call);
       view.thinking.hidden = true;
       const render = view.operation(call);
@@ -627,7 +789,10 @@ export function createChat() {
         view.resume();
         if (chat === conversation && following) messages.scrollTop = messages.scrollHeight;
       };
-      doneCall.progress = value => {
+      doneCall.source = (code) => {
+        call.code = code.slice(0, 2500);
+      };
+      doneCall.progress = (value) => {
         if (conversation.task !== turn) return;
         if (conversation.binding) recordActivity(call, value);
         else call.progress = value;
@@ -646,62 +811,108 @@ export function createChat() {
         signal.throwIfAborted();
       }
       if (conversation.binding && pending.length) item.photos = pending;
-      const images = photo ? [photo] : pending.flatMap(({ folder, path, frame }) => frame ?? attachmentImages(workspaces.get(folder), [path]));
-      item.previews = await Promise.all(pending.map(async attachment => {
-        if (attachment.frame) return attachment.preview;
-        const bytes = workspaces.get(attachment.folder).files.get(attachment.path);
-        if (!images.some(part => part.data === bytes)) return null;
-        if (attachment.bytes === bytes && attachment.preview) return attachment.preview;
-        return (await viewImage(bytes, 720)).image;
-      }));
+      const images = photo
+        ? [photo]
+        : pending.flatMap(
+            ({ folder, path, frame }) => frame ?? attachmentImages(workspaces.get(folder), [path]),
+          );
+      item.previews = await Promise.all(
+        pending.map(async (attachment) => {
+          if (attachment.frame) return attachment.preview;
+          const bytes = workspaces.get(attachment.folder).files.get(attachment.path);
+          if (!images.some((part) => part.data === bytes)) return null;
+          if (attachment.bytes === bytes && attachment.preview) return attachment.preview;
+          return (await viewImage(bytes, 720)).image;
+        }),
+      );
       signal.throwIfAborted();
-      item.paths = pending.map(a => a.id);
+      item.paths = pending.map((a) => a.id);
       showFiles(view.bubble, item);
       const { runAgent, generateTitle } = await import('./agent.js');
       signal.throwIfAborted();
       function usage({ totalTokens, inputTokens, outputTokens }) {
-        item.usage = { totalTokens, input: inputTokens == null ? undefined : (item.usage?.input || 0) + inputTokens,
-          output: outputTokens == null ? undefined : (item.usage?.output || 0) + outputTokens, model: config.model, baseUrl: config.baseUrl };
+        item.usage = {
+          totalTokens,
+          input: inputTokens == null ? undefined : (item.usage?.input || 0) + inputTokens,
+          output: outputTokens == null ? undefined : (item.usage?.output || 0) + outputTokens,
+          model: config.model,
+          baseUrl: config.baseUrl,
+        };
         if (chat === conversation) composer.refreshUsage();
       }
-      await runAgent({ item, chat: conversation, images, usage, selected: selectedSkills(prompt) }, config, signal, report, delta => {
-        view.thinking.hidden = true;
-        if (!delta) view.rollback();
-        item.answer += delta;
-        if (!turn.frame) turn.frame = requestAnimationFrame(() => {
-          turn.frame = null;
-          view.markdown();
-          if (chat === conversation && following) messages.scrollTop = messages.scrollHeight;
-        });
-      });
+      await runAgent(
+        { item, chat: conversation, images, usage, selected: selectedSkills(prompt) },
+        config,
+        signal,
+        report,
+        (delta) => {
+          view.thinking.hidden = true;
+          item.answer += delta;
+          if (!turn.frame)
+            turn.frame = requestAnimationFrame(() => {
+              turn.frame = null;
+              view.markdown();
+              if (chat === conversation && following) messages.scrollTop = messages.scrollHeight;
+            });
+        },
+      );
       signal.throwIfAborted();
-      finish(turn, item.reason === 'length' ? msg.createMode.truncated : item.reason === 'content-filter' ? msg.createMode.filtered :
-        item.reason !== 'stop' ? msg.createMode.interrupted : item.final?.trim() ? null : msg.createMode.noReply);
+      finish(
+        turn,
+        item.reason === 'length'
+          ? msg.createMode.truncated
+          : item.reason === 'content-filter'
+            ? msg.createMode.filtered
+            : item.reason !== 'stop'
+              ? msg.createMode.interrupted
+              : item.final?.trim()
+                ? null
+                : msg.createMode.noReply,
+      );
       const first = conversation[0];
-      if (!item.error && conversation.find(turn => !turn.error && turn.answer.trim()) === item) {
-        void generateTitle(config, item).then(subject => {
-          if (!subject || !runtime()) return;
-          first.subject = subject;
-          if (chat === conversation) updateTitle(); else menus.updateHistory();
-        }).catch(() => {   });
+      if (
+        !conversation.binding &&
+        !item.error &&
+        conversation.find((turn) => !turn.error && turn.answer.trim()) === item
+      ) {
+        void generateTitle(config, item)
+          .then((subject) => {
+            if (!subject || !runtime()) return;
+            first.subject = subject;
+            if (chat === conversation) updateTitle();
+            else menus.updateHistory();
+          })
+          .catch((error) => runtime()?.ui.toast(error.message.replaceAll(config.apiKey, '[key]')));
       }
     } catch (error) {
       if (signal.aborted) return;
-      interrupt(turn);
+      turn.controller.abort(error);
       if (chat === conversation && !editing && pending.length && !item.paths.length) {
         attachments = pending;
         if (!input.value) input.value = prompt;
       }
-      const cause = error.lastError || error;
-      const request = cause.responseHeaders?.['x-request-id'];
-      const message = [cause.statusCode && 'HTTP ' + cause.statusCode, cause.message || error, request].filter(Boolean).join(' · ');
+      const request = error.responseHeaders?.['x-request-id'];
+      const message = [error.statusCode && 'HTTP ' + error.statusCode, error.message || error, request]
+        .filter(Boolean)
+        .join(' · ');
       finish(turn, message.replaceAll(config.apiKey, '[key]').slice(0, 500));
     }
   }
-  input.host.addEventListener('draftchange', updateSend);
-  input.host.addEventListener('keydown', event => {
-    if (!event.defaultPrevented && event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); event.stopPropagation(); form.requestSubmit(); }
-  }, true);
+  input.host.addEventListener('draftchange', () => {
+    updateSend();
+    if (chat.binding && !task) runtime()?.warmRua(input.value.trim() ? chat.binding : undefined);
+  });
+  input.host.addEventListener(
+    'keydown',
+    (event) => {
+      if (!event.defaultPrevented && event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        event.stopPropagation();
+        form.requestSubmit();
+      }
+    },
+    true,
+  );
   function refresh() {
     if (!runtime()) return;
     menus.robots();
@@ -711,26 +922,30 @@ export function createChat() {
   window.addEventListener('languagechange', refresh);
   render();
   return {
-    node, stop: stopAll, ruaSession,
+    node,
+    stop: stopAll,
+    ruaSession,
     async sleep(conversation, signal) {
       const turn = conversation.task;
       signal.throwIfAborted();
       if (!turn || turn.controller.signal !== signal) throw Error('RUA turn ended');
-      if (!turn.item.notes.some(n => n.state === 'queued')) {
+      let incoming = turn.item.notes.find((n) => n.state === 'queued');
+      if (!incoming) {
         const { promise, resolve } = Promise.withResolvers();
         turn.wake = resolve;
         indicators();
         signal.addEventListener('abort', resolve, { once: true });
-        await promise;
+        incoming = await promise;
         signal.removeEventListener('abort', resolve);
         delete turn.wake;
         indicators();
         signal.throwIfAborted();
       }
+      incoming.wake = true;
       return 'Awake. Read the incoming message before continuing.';
     },
     requestPanel(title, done, conversation) {
-      const panel = requestPanel(form, title, value => {
+      const panel = requestPanel(form, title, (value) => {
         delete conversation.request;
         done(value);
       });
@@ -738,9 +953,11 @@ export function createChat() {
       panel.dialog.hidden = conversation !== chat;
       return panel;
     },
-    newChat: menus.newChat, running: () => !!task, refresh,
+    newChat: menus.newChat,
+    running: () => !!task,
+    refresh,
     suggest(text, general = false) {
-      if (directory() !== runtime().project.id || general && chat.binding) menus.newChat();
+      if (directory() !== runtime().project.id || (general && chat.binding)) menus.newChat();
       if (text && input.value.trim() !== text) {
         input.value = [input.value.trimEnd(), text].filter(Boolean).join('\n');
         input.host.dispatchEvent(new Event('draftchange'));
@@ -750,7 +967,10 @@ export function createChat() {
     show() {
       markRead();
       void input.load();
-      if (!shown) { shown = true; composer.open(); }
+      if (!shown) {
+        shown = true;
+        composer.open();
+      }
       if (following && chat.length) messages.scrollTop = messages.scrollHeight;
     },
     backend() {

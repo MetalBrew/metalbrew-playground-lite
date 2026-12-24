@@ -12,7 +12,8 @@ test('Deployment metadata overrides model defaults and respects unsupported capa
     { parameters: { reasoning_effort: { enum: ['low', 'high'] } } },
     { capabilities: { effort: { low: { supported: true }, medium: false, high: true } } },
     { reasoning: { efforts: [{ value: 'low' }, { effort: 'high' }] } },
-  ]) assert.deepEqual((await reasoningProfile(config, metadata)).levels, ['low', 'high']);
+  ])
+    assert.deepEqual((await reasoningProfile(config, metadata)).levels, ['low', 'high']);
   assert.deepEqual((await reasoningProfile(config, { capabilities: { reasoning: false } })).levels, []);
   assert.deepEqual((await reasoningProfile({ ...config, model: 'unknown' })).levels, []);
 });
@@ -23,12 +24,15 @@ test('Model SDK fallback and provider-specific wire parameters', async () => {
   }
   assert.deepEqual(reasoningParams('qwen', 'enabled'), { enable_thinking: true });
   assert.deepEqual(reasoningParams('thinking', 'none'), { thinking: { type: 'disabled' } });
-  assert.deepEqual(reasoningParams('deepseek', 'max'), { thinking: { type: 'enabled' }, reasoning_effort: 'max' });
+  assert.deepEqual(reasoningParams('deepseek', 'max'), {
+    thinking: { type: 'enabled' },
+    reasoning_effort: 'max',
+  });
   assert.deepEqual(reasoningParams('router', 'high'), { reasoning: { effort: 'high' } });
   assert.deepEqual(reasoningParams('compatible', ''), {});
 });
 
-test('Native model catalogs and actual AI SDK requests use the correct endpoints and payloads', async t => {
+test('Native model catalogs and actual AI SDK requests use the correct endpoints and payloads', async (t) => {
   let url, body, catalog;
   t.mock.method(globalThis, 'fetch', async (target, init) => {
     url = String(target);
@@ -38,15 +42,22 @@ test('Native model catalogs and actual AI SDK requests use the correct endpoints
   });
   for (const [baseUrl, model, endpoint, effort] of [
     ['https://api.anthropic.com', 'claude-opus-4-6', '/v1/messages', 'max'],
-    ['https://generativelanguage.googleapis.com', 'gemini-3.1-pro-preview', '/v1beta/models/gemini-3.1-pro-preview:generateContent', 'high'],
+    [
+      'https://generativelanguage.googleapis.com',
+      'gemini-3.1-pro-preview',
+      '/v1beta/models/gemini-3.1-pro-preview:generateContent',
+      'high',
+    ],
     ['https://api.example/v1', 'gpt-5.4', '/chat/completions', 'high'],
   ]) {
     const config = { model, baseUrl, effort, apiKey: 'mock' };
-    catalog = model.startsWith('gemini') ? { models: [{ name: 'models/' + model, supportedGenerationMethods: ['generateContent'] }] } : { data: [{ id: model }] };
+    catalog = model.startsWith('gemini')
+      ? { models: [{ name: 'models/' + model, supportedGenerationMethods: ['generateContent'] }] }
+      : { data: [{ id: model }] };
     const models = await listModels(config);
     assert(models.has(model));
     assert(url.endsWith('/models'));
-    await assert.rejects(generateText({ ...await languageModel(config), maxRetries: 0, prompt: 'test' }));
+    await assert.rejects(generateText({ ...(await languageModel(config)), maxRetries: 0, prompt: 'test' }));
     assert.equal(url, baseUrl + endpoint);
     if (model.startsWith('gemini')) assert.equal(body.generationConfig.thinkingConfig.thinkingLevel, effort);
     else if (model.startsWith('claude')) assert.equal(body.output_config.effort, effort);

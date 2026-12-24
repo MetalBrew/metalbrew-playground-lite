@@ -3,14 +3,20 @@ import { equal, normalizePath } from './store.js';
 import { cadCacheName, cadCacheSuffix, isCADCache } from '../../resources/workshop/archive.mjs';
 import { readMesh, sourceStamp, maxMeshBytes } from './cad-cache.js';
 
-const formats = { step: 'ReadStepFile', stp: 'ReadStepFile', iges: 'ReadIgesFile', igs: 'ReadIgesFile', brep: 'ReadBrepFile' };
-const extension = path => path.slice(path.lastIndexOf('.') + 1).toLowerCase();
-export const isCAD = path => path.includes('.') && Object.hasOwn(formats, extension(path));
-export const isGeometry = path => isCAD(path) || /\.(obj|stl|glb)$/i.test(path);
+const formats = {
+  step: 'ReadStepFile',
+  stp: 'ReadStepFile',
+  iges: 'ReadIgesFile',
+  igs: 'ReadIgesFile',
+  brep: 'ReadBrepFile',
+};
+const extension = (path) => path.slice(path.lastIndexOf('.') + 1).toLowerCase();
+export const isCAD = (path) => path.includes('.') && Object.hasOwn(formats, extension(path));
+export const isGeometry = (path) => isCAD(path) || /\.(obj|stl|glb)$/i.test(path);
 const encoder = new TextEncoder();
 const run = geometryPool();
 
-const asBytes = value => typeof value === 'string' ? encoder.encode(value) : value;
+const asBytes = (value) => (typeof value === 'string' ? encoder.encode(value) : value);
 
 async function convert(path, value, format, packed) {
   const bytes = asBytes(value);
@@ -45,14 +51,17 @@ export function geometrySource({ files, base }, path, bytes) {
   promise ??= convert(path, value, format, packed);
   const entry = { type, value, packed, promise };
   map.set(path, entry);
-  promise.catch(() => { if (map.get(path) === entry) map.delete(path); });
+  promise.catch(() => {
+    if (map.get(path) === entry) map.delete(path);
+  });
   return promise;
 }
 
 export async function precompileCAD(project, source, origin, signal) {
   if (!isCAD(normalizePath(source))) throw Error('Expected STEP, IGES or BREP');
   const path = source + cadCacheSuffix;
-  const original = project.files.get(source), previous = project.files.get(path);
+  const original = project.files.get(source),
+    previous = project.files.get(path);
   if (project.occupied(path) && !isCADCache(path, previous)) throw Error('File exists: ' + path);
   const { text, ...info } = await geometrySource(project, source);
   const header = JSON.stringify({ ...info, stamp: sourceStamp(asBytes(original)) });
@@ -60,7 +69,8 @@ export async function precompileCAD(project, source, origin, signal) {
   if (bytes.length > maxMeshBytes) throw Error('CAD mesh exceeds 128 MiB');
   const data = await run({ path, compress: cadCacheName, bytes });
   signal?.throwIfAborted();
-  if (original !== project.files.get(source) || previous !== project.files.get(path)) throw Error('Model changed: ' + source);
+  if (original !== project.files.get(source) || previous !== project.files.get(path))
+    throw Error('Model changed: ' + source);
   project.write(path, data, origin);
   return { path, bytes: data.length, ...info };
 }

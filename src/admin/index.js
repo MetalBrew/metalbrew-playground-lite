@@ -36,9 +36,11 @@ login.append(enter, error);
 main.append(header, login);
 document.body.append(main);
 password.focus();
-window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) location.reload();
+});
 
-login.onsubmit = async event => {
+login.onsubmit = async (event) => {
   event.preventDefault();
   const secret = password.value;
   password.value = '';
@@ -49,17 +51,24 @@ login.onsubmit = async event => {
     const initial = await request('list');
     const tabs = el('nav', 'admin-tabs');
     const content = el('div', 'admin-content');
-    const gifts = el('section', ''), reviews = el('section', '');
+    const gifts = el('section', ''),
+      reviews = el('section', '');
     const loadGifts = giftManager(gifts, request);
     const loadReviews = moderation(reviews, secret);
     const refresh = button(t('刷新', 'Refresh'), Refresh, () => show(current));
-    const exit = button(t('退出', 'Sign out'), Logout, () => location.replace(location.href), t('退出', 'Sign out'));
+    const exit = button(
+      t('退出', 'Sign out'),
+      Logout,
+      () => location.replace(location.href),
+      t('退出', 'Sign out'),
+    );
     const actions = el('div', 'ws-row');
     actions.append(refresh, exit);
     header.append(actions);
     content.append(gifts, reviews);
     login.replaceWith(tabs, error, content);
-    let current, version = 0;
+    let current,
+      version = 0;
     async function show(panel, data) {
       const id = ++version;
       current = panel;
@@ -70,19 +79,37 @@ login.onsubmit = async event => {
       }
       refresh.disabled = true;
       content.setAttribute('aria-busy', 'true');
-      try { await (panel === gifts ? loadGifts(data) : loadReviews()); }
-      catch (err) { if (id === version) error.textContent = err.message; }
-      finally {
+      try {
+        await (panel === gifts ? loadGifts(data) : loadReviews());
+      } catch (err) {
+        if (id === version) error.textContent = err.message;
+      } finally {
         if (id === version) {
           refresh.disabled = false;
           content.removeAttribute('aria-busy');
         }
       }
     }
-    for (const [node, label, icon] of [[gifts, t('礼物码', 'Gift codes'), Gift], [reviews, t('社区审核', 'Moderation'), Audit]]) {
-      tabs.append(button(label, icon, () => { if (node !== current) void show(node); }, label));
+    for (const [node, label, icon] of [
+      [gifts, t('礼物码', 'Gift codes'), Gift],
+      [reviews, t('社区审核', 'Moderation'), Audit],
+    ]) {
+      tabs.append(
+        button(
+          label,
+          icon,
+          () => {
+            if (node !== current) void show(node);
+          },
+          label,
+        ),
+      );
     }
     await show(gifts, initial);
-  } catch (err) { error.textContent = err.message; password.focus(); }
-  finally { enter.disabled = false; }
+  } catch (err) {
+    error.textContent = err.message;
+    password.focus();
+  } finally {
+    enter.disabled = false;
+  }
 };

@@ -157,11 +157,15 @@ def share_robot_visuals(only=None):
         reference.body(i).name for i in range(reference.nbody)
     }:
         names.discard("head_camera_link")
-    shared = names - {"base_link"} - {
-        f"{side}_wrist_{part}_link"
-        for side in ("left", "right")
-        for part in ("pitch", "camera")
-    }
+    shared = (
+        names
+        - {"base_link"}
+        - {
+            f"{side}_wrist_{part}_link"
+            for side in ("left", "right")
+            for part in ("pitch", "camera")
+        }
+    )
     updates, versions = {}, {}
     paths = (
         [runtime(only) / "scene.gltf"]
@@ -179,7 +183,9 @@ def share_robot_visuals(only=None):
         validate_robot(reference, target, names, articulated=robot)
         name = path.parent.relative_to(SCENES).as_posix().replace("/runtime", "")
         logical = PUBLIC / "scenes"
-        replace_visuals(document, source, shared, logical / REFERENCE_MODEL, logical / name)
+        replace_visuals(
+            document, source, shared, logical / REFERENCE_MODEL, logical / name
+        )
         packed = json.dumps(document, separators=(",", ":")).encode()
         config_path = path.with_name("scene.json")
         config = json.loads(config_path.read_bytes())

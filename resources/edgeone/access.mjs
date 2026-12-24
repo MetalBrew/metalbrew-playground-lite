@@ -4,16 +4,24 @@ export const cookieName = '__Host-mbpg-access';
 export const sessionSeconds = 86400;
 
 function encode(bytes) {
-  return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/, '');
 }
 
 function decode(value) {
-  return Uint8Array.from(atob(value.replaceAll('-', '+').replaceAll('_', '/')), (character) => character.charCodeAt(0));
+  return Uint8Array.from(atob(value.replaceAll('-', '+').replaceAll('_', '/')), (character) =>
+    character.charCodeAt(0),
+  );
 }
 
 async function key(env) {
   if (!env?.PLAYGROUND_PASSWORD) throw new Error('未配置 PLAYGROUND_PASSWORD');
-  const bytes = await crypto.subtle.digest('SHA-256', encoder.encode(`mbpg-v1\0${env.PLAYGROUND_PASSWORD}\0${env.PLAYGROUND_SESSION_SECRET || ''}`));
+  const bytes = await crypto.subtle.digest(
+    'SHA-256',
+    encoder.encode(`mbpg-v1\0${env.PLAYGROUND_PASSWORD}\0${env.PLAYGROUND_SESSION_SECRET || ''}`),
+  );
   return crypto.subtle.importKey('raw', bytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 }
 
@@ -28,19 +36,38 @@ export async function verify(token, env, purpose, host) {
   const signingKey = await key(env);
   try {
     const parts = token.split('.');
-    if (parts.length !== 2 || !await crypto.subtle.verify('HMAC', signingKey, decode(parts[1]), encoder.encode(parts[0]))) return null;
+    if (
+      parts.length !== 2 ||
+      !(await crypto.subtle.verify('HMAC', signingKey, decode(parts[1]), encoder.encode(parts[0])))
+    )
+      return null;
     const value = JSON.parse(new TextDecoder().decode(decode(parts[0])));
-    return value.purpose === purpose && value.host === host && Number.isFinite(value.exp) && value.exp > Date.now() ? value : null;
-  } catch { return null; }
+    return value.purpose === purpose &&
+      value.host === host &&
+      Number.isFinite(value.exp) &&
+      value.exp > Date.now()
+      ? value
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 export function json(value, status = 200, headers = {}) {
-  return new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers } });
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers },
+  });
 }
 
 export async function authorized(request, env, host = new URL(request.url).host) {
   if (!env?.PLAYGROUND_PASSWORD) return true;
-  const token = request.headers.get('cookie')?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1);
+  const token = request.headers
+    .get('cookie')
+    ?.split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${cookieName}=`))
+    ?.slice(cookieName.length + 1);
   return Boolean(await verify(token, env, 'access', host));
 }
 
@@ -52,27 +79,45 @@ export function sameOrigin(request, expectedOrigin = new URL(request.url).origin
 export async function login(request, env) {
   const errors = requestMessages(request);
   if (!sameOrigin(request)) return json({ error: errors.sameOrigin }, 403);
-  if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')) return json({ error: errors.format }, 415);
+  if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded'))
+    return json({ error: errors.format }, 415);
   const text = await request.text();
   if (text.length > 4096) return json({ error: errors.tooLong }, 413);
   const supplied = new URLSearchParams(text).get('password') || '';
-  const digest = async (value) => new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value)));
-  const expected = await digest(env.PLAYGROUND_PASSWORD), actual = await digest(supplied);
+  const digest = async (value) =>
+    new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value)));
+  const expected = await digest(env.PLAYGROUND_PASSWORD),
+    actual = await digest(supplied);
   let difference = 0;
   for (let i = 0; i < expected.length; i++) difference |= expected[i] ^ actual[i];
   if (difference) return json({ error: errors.password }, 401);
-  const token = await sign({ purpose: 'access', host: new URL(request.url).host, exp: Date.now() + sessionSeconds * 1000 }, env);
-  return json({ ok: true }, 200, { 'Set-Cookie': `${cookieName}=${token}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${sessionSeconds}` });
+  const token = await sign(
+    { purpose: 'access', host: new URL(request.url).host, exp: Date.now() + sessionSeconds * 1000 },
+    env,
+  );
+  return json({ ok: true }, 200, {
+    'Set-Cookie': `${cookieName}=${token}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${sessionSeconds}`,
+  });
 }
 
 const accessLabels = {
   zh: {
-    title: '访问许可 · MetalBrew Playground', heading: '预览访问许可', description: '输入共享访问密码，继续体验 Playground。',
-    password: '访问密码', enter: '进入 Playground', failed: '暂时无法登录', switch: 'English',
+    title: '访问许可 · MetalBrew Playground',
+    heading: '预览访问许可',
+    description: '输入共享访问密码，继续体验 Playground。',
+    password: '访问密码',
+    enter: '进入 Playground',
+    failed: '暂时无法登录',
+    switch: 'English',
   },
   en: {
-    title: 'Access · MetalBrew Playground', heading: 'Preview access', description: 'Enter the shared access password to continue to Playground.',
-    password: 'Access password', enter: 'Enter Playground', failed: 'Unable to sign in. Try again later.', switch: '中文',
+    title: 'Access · MetalBrew Playground',
+    heading: 'Preview access',
+    description: 'Enter the shared access password to continue to Playground.',
+    password: 'Access password',
+    enter: 'Enter Playground',
+    failed: 'Unable to sign in. Try again later.',
+    switch: '中文',
   },
 };
 

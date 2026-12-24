@@ -9,6 +9,8 @@ export const skills = Object.entries(sources).map(([path, text]) => {
   return { id, zh, en, text };
 });
 export function selectSkills(selected, directory) {
-  const defaultSkill = ['D01_motion_generation', 'D03_video_imitation'].includes(directory) ? 'motion' : 'rua';
-  return skills.filter(s => selected.includes(s.id) || s.id === defaultSkill);
+  const defaultSkill = ['D01_motion_generation', 'D03_video_imitation'].includes(directory)
+    ? 'motion'
+    : 'rua';
+  return skills.filter((s) => selected.includes(s.id) || s.id === defaultSkill);
 }

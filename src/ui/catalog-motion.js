@@ -1,7 +1,7 @@
 import { createFocusBackdrop, renderFocusBackdrop } from './focus-backdrop.js';
 import { createFocusMotion, focusGeometry } from './focus-motion.js';
 
-const clamp = value => Math.max(0, Math.min(1, value));
+const clamp = (value) => Math.max(0, Math.min(1, value));
 
 export function createCatalogMotion(catalog, picker, page) {
   const browser = picker.parentElement;
@@ -13,8 +13,12 @@ export function createCatalogMotion(catalog, picker, page) {
 
   function measure(anchor) {
     return {
-      x: anchor.offsetLeft, y: anchor.offsetTop, width: anchor.offsetWidth, height: anchor.offsetHeight,
-      appearance: state === 'button' ? 0 : 1, shade: state === 'popup' ? 1 : 0,
+      x: anchor.offsetLeft,
+      y: anchor.offsetTop,
+      width: anchor.offsetWidth,
+      height: anchor.offsetHeight,
+      appearance: state === 'button' ? 0 : 1,
+      shade: state === 'popup' ? 1 : 0,
     };
   }
 
@@ -29,18 +33,19 @@ export function createCatalogMotion(catalog, picker, page) {
     const popup = clamp(pose.shade);
     const dock = clamp(progress - popup);
     const pinning = state === 'docked' && popup > 0;
-    const sx = pinning ? 1 : width / bounds.width, sy = pinning ? 1 : height / bounds.height;
+    const sx = pinning ? 1 : width / bounds.width,
+      sy = pinning ? 1 : height / bounds.height;
     catalog.style.width = pinning ? width + 'px' : '';
     catalog.style.height = pinning ? height + 'px' : '';
     catalog.style.transform = `translate(${x - bounds.x}px,${y - bounds.y}px) scale(${sx},${sy})`;
     const radius = 12 * (1 - progress) + 16 * popup;
     catalog.style.borderRadius = `${radius / sx}px / ${radius / sy}px`;
     catalog.style.setProperty('--catalog-surface', Math.min(100, popup * 200) + '%');
-    catalog.style.setProperty('--catalog-content-percent', clamp((progress - .38) / .5) * 100 + '%');
-    picker.style.opacity = clamp(1 - progress / .5);
-    picker.style.scale = 1 + progress * .3;
+    catalog.style.setProperty('--catalog-content-percent', clamp((progress - 0.38) / 0.5) * 100 + '%');
+    picker.style.opacity = clamp(1 - progress / 0.5);
+    picker.style.scale = 1 + progress * 0.3;
 
-    const compact = dock < .5;
+    const compact = dock < 0.5;
     page.classList.toggle('is-compact', compact);
     if (slide) {
       page.style.marginLeft = slide(dock) + 'px';
@@ -53,10 +58,18 @@ export function createCatalogMotion(catalog, picker, page) {
   }
 
   function renderBackdrop({ x, y, width, height, shade }) {
-    renderFocusBackdrop(backdrop, {
-      centerX: origin.left + x + width / 2, centerY: origin.top + y + height / 2,
-      width, height, appearance: clamp(shade),
-    }, innerWidth, innerHeight);
+    renderFocusBackdrop(
+      backdrop,
+      {
+        centerX: origin.left + x + width / 2,
+        centerY: origin.top + y + height / 2,
+        width,
+        height,
+        appearance: clamp(shade),
+      },
+      innerWidth,
+      innerHeight,
+    );
   }
 
   function settle() {
@@ -127,10 +140,10 @@ export function mountCatalogFold(root, left, summary) {
     left.style.setProperty('--frame-width', pose.width + 'px');
     left.style.setProperty('--frame-height', pose.height + 'px');
     browser.style.setProperty('--slide', (1 - progress) * 100 + '%');
-    browser.style.opacity = clamp((progress - .44) / .5);
-    toggle.style.opacity = clamp((progress - .76) / .24);
-    summary.style.opacity = clamp(1 - progress / .5);
-    summary.style.scale = 1 + progress * .3;
+    browser.style.opacity = clamp((progress - 0.44) / 0.5);
+    toggle.style.opacity = clamp((progress - 0.76) / 0.24);
+    summary.style.opacity = clamp(1 - progress / 0.5);
+    summary.style.scale = 1 + progress * 0.3;
   }
 
   function settle() {

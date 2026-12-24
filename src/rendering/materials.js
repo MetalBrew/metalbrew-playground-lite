@@ -1,11 +1,11 @@
 import { Color, Matrix3, MeshPhysicalMaterial } from 'three';
 
-const shell = { color: 0xeeeae3, roughness: .48, metalness: 0 };
-const motor = { color: 0x565b61, roughness: .72, metalness: .12 };
-const waist = { color: 0x2c3036, roughness: .61, metalness: .06 };
-const cover = { color: 0x25c5ce, roughness: .21, metalness: 0 };
-const handBlack = { color: [0.02, 0.02, 0.02], roughness: .68, metalness: 0 };
-const handSilver = { color: [0.64, 0.66, 0.69], roughness: .44, metalness: .67 };
+const shell = { color: 0xeeeae3, roughness: 0.48, metalness: 0 };
+const motor = { color: 0x565b61, roughness: 0.72, metalness: 0.12 };
+const waist = { color: 0x2c3036, roughness: 0.61, metalness: 0.06 };
+const cover = { color: 0x25c5ce, roughness: 0.21, metalness: 0 };
+const handBlack = { color: [0.02, 0.02, 0.02], roughness: 0.68, metalness: 0 };
+const handSilver = { color: [0.64, 0.66, 0.69], roughness: 0.44, metalness: 0.67 };
 
 const regions = {
   head_pitch_link: {
@@ -68,27 +68,45 @@ function finishRegion(mesh, part, { finish, distance }) {
       robotRegionMetalness: { value: finish?.metalness ?? source.metalness },
     });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
+      .replace(
+        '#include <common>',
+        `#include <common>
         uniform mat4 robotPartTransform;
-        varying vec3 vRobotPartPosition;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vRobotPartPosition = (robotPartTransform * vec4(position, 1.0)).xyz;`);
+        varying vec3 vRobotPartPosition;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vRobotPartPosition = (robotPartTransform * vec4(position, 1.0)).xyz;`,
+      );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
+      .replace(
+        '#include <common>',
+        `#include <common>
         varying vec3 vRobotPartPosition;
         uniform vec3 robotRegionColor;
         uniform float robotRegionRoughness;
-        uniform float robotRegionMetalness;`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
+        uniform float robotRegionMetalness;`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
         vec3 p = vRobotPartPosition;
         float regionDistance = ${distance};
         float regionEdge = max(fwidth(regionDistance), 0.0003);
         float regionMix = smoothstep(-regionEdge, regionEdge, regionDistance);
-        diffuseColor.rgb = mix(diffuseColor.rgb, robotRegionColor, regionMix);`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, robotRegionRoughness, regionMix);`)
-      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-        metalnessFactor = mix(metalnessFactor, robotRegionMetalness, regionMix);`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, robotRegionColor, regionMix);`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, robotRegionRoughness, regionMix);`,
+      )
+      .replace(
+        '#include <metalnessmap_fragment>',
+        `#include <metalnessmap_fragment>
+        metalnessFactor = mix(metalnessFactor, robotRegionMetalness, regionMix);`,
+      );
   };
   return material;
 }
@@ -96,7 +114,10 @@ function finishRegion(mesh, part, { finish, distance }) {
 export function headCover(mesh, color) {
   if (mesh.material?.customProgramCacheKey() !== 'head_pitch_link') return;
   const region = regions.head_pitch_link;
-  mesh.material = finishRegion(mesh, 'head_pitch_link', { ...region, finish: { ...cover, color: new Color(color).getHex() } });
+  mesh.material = finishRegion(mesh, 'head_pitch_link', {
+    ...region,
+    finish: { ...cover, color: new Color(color).getHex() },
+  });
   return mesh.material;
 }
 
@@ -117,7 +138,12 @@ export function modelMaterials(scene) {
     if (hand) {
       const cover = /^(mount|wrist)$|(?:_cover|_sensor_frame)$/.test(hand);
       finish = cover ? handBlack : handSilver;
-    } else if (semiLv1 && source.color.r === source.color.g && source.color.g === source.color.b && source.color.r > 0) {
+    } else if (
+      semiLv1 &&
+      source.color.r === source.color.g &&
+      source.color.g === source.color.b &&
+      source.color.r > 0
+    ) {
       const part = name.replace(/^(?:left|right)_/, '');
       if (Object.hasOwn(regions, part)) {
         mesh.material = finishRegion(mesh, part, regions[part]);
@@ -219,7 +245,8 @@ function applyWorktableMaterial(mesh) {
   const finish = source?.name?.split('/').at(-1);
   const wood = finish === 'worktable_wood';
   if (!wood && finish !== 'worktable_light_gray') return;
-  const axes = new Matrix3().set(1, 0, 0, 0, 0, -1, 0, 1, 0)
+  const axes = new Matrix3()
+    .set(1, 0, 0, 0, 0, -1, 0, 1, 0)
     .multiply(new Matrix3().setFromMatrix4(mesh.matrixWorld));
   const material = new MeshPhysicalMaterial({
     name: source.name,
@@ -237,24 +264,42 @@ function applyWorktableMaterial(mesh) {
     shader.vertexShader = `uniform mat3 worktableAxes;
       varying vec3 vWorktablePosition;
       varying vec2 vWorktableUv;
-      ${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+      ${shader.vertexShader}`.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
       vWorktablePosition = worktableAxes * position;
-      vWorktableUv = uv;`);
+      vWorktableUv = uv;`,
+    );
     shader.fragmentShader = `varying vec3 vWorktablePosition;
       varying vec2 vWorktableUv;
       ${wood ? sampleWood : sampleCarbon}
       ${shader.fragmentShader}`
       .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${bump}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
         vec4 finish = worktableSurface(vWorktablePosition);
-        diffuseColor.rgb *= 1.0 + finish.x * ${wood ? 'vec3(0.83, 1.12, 1.37)' : 'vec3(1.0)'};`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(roughnessFactor + finish.y, 0.0, 1.0);`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        normal = worktableBump(normal, finish.zw);`)
-      .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
-        clearcoatNormal = normalize(mix(clearcoatNormal, normal, ${wood ? '0.42' : '0.56'}));`)
-      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-        material.clearcoatRoughness = clamp(material.clearcoatRoughness + finish.y * 0.65, 0.07, 1.0);`);
+        diffuseColor.rgb *= 1.0 + finish.x * ${wood ? 'vec3(0.83, 1.12, 1.37)' : 'vec3(1.0)'};`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor + finish.y, 0.0, 1.0);`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        normal = worktableBump(normal, finish.zw);`,
+      )
+      .replace(
+        '#include <clearcoat_normal_fragment_maps>',
+        `#include <clearcoat_normal_fragment_maps>
+        clearcoatNormal = normalize(mix(clearcoatNormal, normal, ${wood ? '0.42' : '0.56'}));`,
+      )
+      .replace(
+        '#include <lights_physical_fragment>',
+        `#include <lights_physical_fragment>
+        material.clearcoatRoughness = clamp(material.clearcoatRoughness + finish.y * 0.65, 0.07, 1.0);`,
+      );
   };
 }

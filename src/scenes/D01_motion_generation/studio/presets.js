@@ -3,7 +3,13 @@ import { soundBlob } from './store.js';
 import { packageVersion } from './package-format.js';
 
 export function presetRow(example) {
-  const metadata = { id: example.id, version: 1, get name() { return example.name; } };
+  const metadata = {
+    id: example.id,
+    version: 1,
+    get name() {
+      return example.name;
+    },
+  };
   return { id: example.id, readonly: true, metadata, example };
 }
 
@@ -24,10 +30,12 @@ def check_sync(contacts):
 }
 
 export function createPresetLoader(scene, robot, runtime) {
-  let worker, validations = Promise.resolve();
+  let worker,
+    validations = Promise.resolve();
   const pending = new Map();
   function dispose(error = new DOMException(msg.loading.changed, 'AbortError')) {
-    worker?.terminate(); worker = undefined;
+    worker?.terminate();
+    worker = undefined;
     for (const item of pending.values()) item.reject(error);
     pending.clear();
   }
@@ -37,7 +45,7 @@ export function createPresetLoader(scene, robot, runtime) {
     if (pending.has(id)) return pending.get(id).promise;
     if (!worker) {
       worker = new Worker(new URL('./preset-worker.js', import.meta.url), { type: 'module', name: locale });
-      worker.onerror = event => dispose(new Error(event.message));
+      worker.onerror = (event) => dispose(new Error(event.message));
       worker.onmessage = ({ data }) => {
         const item = pending.get(data.id);
         if (!item) return;
@@ -48,20 +56,30 @@ export function createPresetLoader(scene, robot, runtime) {
     const item = {};
     item.promise = new Promise((resolve, reject) => {
       Object.assign(item, { resolve, reject });
-      worker.postMessage({ id, key: `scenes/${scene}/presets/${id}.zip`, width: robot.joint_names.length });
-    }).then(async ({ speech, mix, revalidate, ...result }) => {
-      if (revalidate && runtime) {
-        const task = validations.then(() => runtime.call('compile', { source: result.source }));
-        validations = task.catch(() => {});
-        const compiled = await task;
-        if (!compiled.report.passed) throw Error(JSON.stringify(compiled.report.errors).slice(0, 400));
-        Object.assign(result, compiled);
-      } else if (revalidate) throw Error(msg.studio.mismatch);
-      Object.assign(metadata, { robot: robot.id, modelVersion: robot.version, interfaceVersion: packageVersion,
-        validation: result.report, speech, music: result.music?.meta, scripts: exampleScripts(example), effects: example.effects });
-      Object.assign(action, result, { mix, sound: soundBlob(mix ?? result.audio) });
-      return action;
-    }).finally(() => pending.delete(id));
+      worker.postMessage({ id, key: `scenes/${scene}/presets/${id}.zip`, joints: robot.joint_names });
+    })
+      .then(async ({ speech, mix, revalidate, ...result }) => {
+        if (revalidate && runtime) {
+          const task = validations.then(() => runtime.call('compile', { source: result.source }));
+          validations = task.catch(() => {});
+          const compiled = await task;
+          if (!compiled.report.passed) throw Error(JSON.stringify(compiled.report.errors).slice(0, 400));
+          Object.assign(result, compiled);
+        } else if (revalidate) throw Error(msg.studio.mismatch);
+        Object.assign(metadata, {
+          robot: robot.id,
+          modelVersion: robot.version,
+          interfaceVersion: packageVersion,
+          validation: result.report,
+          speech,
+          music: result.music?.meta,
+          scripts: exampleScripts(example),
+          effects: example.effects,
+        });
+        Object.assign(action, result, { mix, sound: soundBlob(mix ?? result.audio) });
+        return action;
+      })
+      .finally(() => pending.delete(id));
     pending.set(id, item);
     return item.promise;
   }

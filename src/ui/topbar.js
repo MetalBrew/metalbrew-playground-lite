@@ -17,7 +17,19 @@ import { attachPopover, button, element } from './controls.js';
 import './topbar.css';
 import { mountRobotScreen } from './hmi/screen.js';
 
-export function createTopbar({ interaction, resetScene, cameras, forceConfig, dragEnabled, onDrag, control, display, onEffector, onLayout, teleop }) {
+export function createTopbar({
+  interaction,
+  resetScene,
+  cameras,
+  forceConfig,
+  dragEnabled,
+  onDrag,
+  control,
+  display,
+  onEffector,
+  onLayout,
+  teleop,
+}) {
   const node = element('header', 'cr-topbar');
   const root = interaction.closest('#playground');
   const brand = document.querySelector('.brand');
@@ -75,12 +87,14 @@ export function createTopbar({ interaction, resetScene, cameras, forceConfig, dr
   consolePanel.append(instances, screen);
   const hmi = mountRobotScreen(screen, badge, control, display, onEffector);
   let refreshLayout;
-  consolePanel.onbeforetoggle = event => {
+  consolePanel.onbeforetoggle = (event) => {
     if (event.newState !== 'open') return;
     consolePanel.style.setProperty('--robot-top', robot.getBoundingClientRect().bottom + 13 + 'px');
     refreshLayout = onLayout(instances);
   };
-  let selected = null, states, physical = false;
+  let selected = null,
+    states,
+    physical = false;
   let picker, teleopControls;
   if (teleop) {
     const teleopButton = button(copy.teleop, GameHandle);
@@ -101,7 +115,7 @@ export function createTopbar({ interaction, resetScene, cameras, forceConfig, dr
     teleopButton.before(teleopControls);
     teleopControls.append(group);
     group.append(teleopButton, end);
-    picker = mountTeleopMenu(menu, teleopButton, teleop, active => {
+    picker = mountTeleopMenu(menu, teleopButton, teleop, (active) => {
       group.classList.toggle('is-active', active);
       end.hidden = !active;
       fitControls();
@@ -119,17 +133,21 @@ export function createTopbar({ interaction, resetScene, cameras, forceConfig, dr
   if (forceConfig) {
     settings = button(msg.createMode.settings, SettingConfig);
     const { min, max, default: initial } = forceConfig;
-    menu = popover(settings, 'cr-drag-menu', `
+    menu = popover(
+      settings,
+      'cr-drag-menu',
+      `
     <label class="notebook-input"><span><strong>${msg.notebook.dragForce}</strong><small>${msg.notebook.dragHint}</small></span>
         <input type="checkbox" role="switch" data-input="external_force" ${dragEnabled ? 'checked' : ''} aria-label="${msg.notebook.dragForce}"></label>
     <label class="notebook-force"><span>${msg.notebook.strength} <output></output></span>
-        <input type="range" class="range-detents" data-force min="${min}" max="${max}" step="0.01" value="${initial}" aria-label="${msg.notebook.strength}" title="${msg.notebook.defaultScale(initial.toFixed(2))}" style="--range-default:calc(9px + (100% - 18px) * ${(initial - min) / (max - min)})"></label>`);
+        <input type="range" class="range-detents" data-force min="${min}" max="${max}" step="0.01" value="${initial}" aria-label="${msg.notebook.strength}" title="${msg.notebook.defaultScale(initial.toFixed(2))}" style="--range-default:calc(9px + (100% - 18px) * ${(initial - min) / (max - min)})"></label>`,
+    );
     const drag = menu.querySelector('[data-input]');
     const strength = menu.querySelector('[data-force]');
     const output = menu.querySelector('output');
     function updateDrag() {
       let value = strength.valueAsNumber;
-      if (Math.abs(value - initial) < .035) value = initial;
+      if (Math.abs(value - initial) < 0.035) value = initial;
       strength.valueAsNumber = value;
       strength.setAttribute('aria-valuetext', msg.notebook.scale(value.toFixed(2)));
       strength.disabled = !drag.checked;
@@ -148,7 +166,7 @@ export function createTopbar({ interaction, resetScene, cameras, forceConfig, dr
   if (settings) divide.before(settings);
   const optional = [settings, bar.querySelector('.cr-camera')].filter(Boolean);
   function collapse(value) {
-    more.hidden = !value || !optional.some(item => item !== settings || !physical);
+    more.hidden = !value || !optional.some((item) => item !== settings || !physical);
     if (settings) settings.hidden = value && physical;
     for (const item of optional) {
       if (value) overflow.append(item);
@@ -160,10 +178,10 @@ export function createTopbar({ interaction, resetScene, cameras, forceConfig, dr
     node.style.setProperty('--brand-end', brand.offsetLeft + brand.offsetWidth + 'px');
     collapse(false);
     const stacked = getComputedStyle(node).flexDirection === 'column';
-    const left = stacked ? 0 : node.querySelector('.sim2real-panel')?.offsetWidth ?? 0;
+    const left = stacked ? 0 : (node.querySelector('.sim2real-panel')?.offsetWidth ?? 0);
     if (bar.offsetWidth + left + 14 > node.clientWidth) collapse(true);
   }
-  simulation.ontransitionend = event => {
+  simulation.ontransitionend = (event) => {
     if (event.propertyName === 'grid-template-columns') fitControls();
   };
   const resize = new ResizeObserver(() => {
@@ -175,14 +193,18 @@ export function createTopbar({ interaction, resetScene, cameras, forceConfig, dr
   resize.observe(brand);
   resize.observe(node);
   return {
-    node, reset, cameraMenu, picker, togglePanel: focus.toggle,
+    node,
+    reset,
+    cameraMenu,
+    picker,
+    togglePanel: focus.toggle,
     refreshLayout() {
       if (consolePanel.matches(':popover-open')) refreshLayout?.();
     },
     instances(items, id, real = false) {
-      const target = items.find(r => r.id === id);
+      const target = items.find((r) => r.id === id);
       picker?.target(real ? null : target);
-      if (selected === target || real && selected?.deviceId && selected.id === id) return;
+      if (selected === target || (real && selected?.deviceId && selected.id === id)) return;
       const animate = selected && !motion.reduced();
       const width = robot.offsetWidth;
       selected = target;
@@ -198,7 +220,13 @@ export function createTopbar({ interaction, resetScene, cameras, forceConfig, dr
         const after = robot.offsetWidth;
         if (width !== after) robot.animate([{ width: width + 'px' }, { width: after + 'px' }], motion.panel);
         for (const part of [avatar, name, badge]) {
-          part.animate([{ opacity: 0, translate: '0 4px' }, { opacity: 1, translate: '0 0' }], motion.panel);
+          part.animate(
+            [
+              { opacity: 0, translate: '0 4px' },
+              { opacity: 1, translate: '0 0' },
+            ],
+            motion.panel,
+          );
         }
       }
     },
@@ -207,7 +235,8 @@ export function createTopbar({ interaction, resetScene, cameras, forceConfig, dr
       states = status.robots;
       if (selected) hmi.update(states?.[selected.id]);
       const seconds = Math.floor(status.time);
-      const stamp = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+      const stamp =
+        String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
       if (time.textContent !== stamp) time.textContent = stamp;
       const value = Number.isFinite(speed) ? speed.toFixed(1) + '×' : '—';
       if (rate.textContent !== value) rate.textContent = value;
@@ -231,7 +260,7 @@ export function createTopbar({ interaction, resetScene, cameras, forceConfig, dr
       resize.disconnect();
       backdrop.remove();
       root.classList.remove('cr-real');
-      const slide = node.getAnimations().find(a => a.transitionProperty === 'translate');
+      const slide = node.getAnimations().find((a) => a.transitionProperty === 'translate');
       if (slide) void slide.finished.catch(() => {}).then(() => node.remove());
       else node.remove();
     },

@@ -3,14 +3,21 @@ export function openPhoneSignal({ role, token, onOpen, onMessage, onError, onClo
   const base = new URL('api/phone/', new URL(import.meta.env.BASE_URL, location.origin));
   const endpoint = new URL('signal', base);
   const controller = new AbortController();
-  let socket, closed = false, complete = false, polling, cleanup;
+  let socket,
+    closed = false,
+    complete = false,
+    polling,
+    cleanup;
   let outgoing = Promise.resolve();
   const seen = new Set();
   const signal = {
     completeICE: false,
     send(message) {
       if (closed || complete) return Promise.resolve();
-      if (socket) { socket.send(JSON.stringify(message.type === 'join' ? { ...message, locale } : message)); return Promise.resolve(); }
+      if (socket) {
+        socket.send(JSON.stringify(message.type === 'join' ? { ...message, locale } : message));
+        return Promise.resolve();
+      }
       outgoing = outgoing.then(() => exchange('POST', message));
       return outgoing;
     },
@@ -31,8 +38,14 @@ export function openPhoneSignal({ role, token, onOpen, onMessage, onError, onClo
   };
   async function exchange(method, message) {
     const response = await fetch(endpoint, {
-      method, cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
-      headers: { 'X-Playground-Language': locale, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      method,
+      cache: 'no-store',
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
+      headers: {
+        'X-Playground-Language': locale,
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify(message),
     });
     const result = await response.json();
@@ -40,7 +53,11 @@ export function openPhoneSignal({ role, token, onOpen, onMessage, onError, onClo
     return result;
   }
   function remove() {
-    fetch(endpoint, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` }, keepalive: true }).catch(() => {});
+    fetch(endpoint, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+      keepalive: true,
+    }).catch(() => {});
   }
   async function poll() {
     if (closed || complete) return;
@@ -49,10 +66,15 @@ export function openPhoneSignal({ role, token, onOpen, onMessage, onError, onClo
       if (closed || complete) return;
       for (const message of messages) {
         const identity = JSON.stringify(message);
-        if (!seen.has(identity)) { seen.add(identity); onMessage(message); }
+        if (!seen.has(identity)) {
+          seen.add(identity);
+          onMessage(message);
+        }
       }
       if (!closed && !complete) polling = setTimeout(poll, 700);
-    } catch (error) { if (!closed && !complete) onError(error); }
+    } catch (error) {
+      if (!closed && !complete) onError(error);
+    }
   }
   async function open() {
     try {
@@ -70,12 +92,18 @@ export function openPhoneSignal({ role, token, onOpen, onMessage, onError, onClo
         socket = new WebSocket(endpoint);
         socket.onopen = onOpen;
         socket.onmessage = ({ data }) => {
-          try { onMessage(JSON.parse(data)); } catch (error) { onError(error); }
+          try {
+            onMessage(JSON.parse(data));
+          } catch (error) {
+            onError(error);
+          }
         };
         socket.onerror = () => onError(new Error(msg.phone.checkAddress));
         socket.onclose = onClose;
       }
-    } catch (error) { if (!closed) onError(error); }
+    } catch (error) {
+      if (!closed) onError(error);
+    }
   }
   open();
   return signal;
@@ -89,10 +117,15 @@ export function gatherICE(pc) {
       clearTimeout(timer);
       pc.removeEventListener('icegatheringstatechange', change);
       pc.removeEventListener('connectionstatechange', connection);
-      if (error) reject(error); else resolve();
+      if (error) reject(error);
+      else resolve();
     }
-    function change() { if (pc.iceGatheringState === 'complete') finish(); }
-    function connection() { if (pc.connectionState === 'closed') finish(new Error(msg.phone.canceled)); }
+    function change() {
+      if (pc.iceGatheringState === 'complete') finish();
+    }
+    function connection() {
+      if (pc.connectionState === 'closed') finish(new Error(msg.phone.canceled));
+    }
     pc.addEventListener('icegatheringstatechange', change);
     pc.addEventListener('connectionstatechange', connection);
     change();

@@ -1,8 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
 
-const sourceLimit = 5, sourcePeriod = 15 * 60_000;
-const totalLimit = 30, totalPeriod = 30 * 60_000;
+const sourceLimit = 5,
+  sourcePeriod = 15 * 60_000;
+const totalLimit = 30,
+  totalPeriod = 30 * 60_000;
 const attemptRoot = 'attempts/';
 const listOptions = { paginate: false, consistency: 'strong' };
 let local, lastCleanup;
@@ -15,12 +17,16 @@ function sourceNetwork(ip) {
   const [head, tail] = address.split('::');
   const left = head ? head.split(':') : [];
   const right = tail ? tail.split(':') : [];
-  const groups = tail === undefined ? left : [...left, ...Array(8 - left.length - right.length).fill('0'), ...right];
+  const groups =
+    tail === undefined ? left : [...left, ...Array(8 - left.length - right.length).fill('0'), ...right];
   if (groups.slice(0, 5).every((group) => group === '0') && groups[5] === 'ffff') {
-    return groups.slice(6).flatMap((group) => {
-      const number = Number.parseInt(group, 16);
-      return [number >>> 8, number & 255];
-    }).join('.');
+    return groups
+      .slice(6)
+      .flatMap((group) => {
+        const number = Number.parseInt(group, 16);
+        return [number >>> 8, number & 255];
+      })
+      .join('.');
   }
   return groups.slice(0, 4).join(':');
 }
@@ -34,7 +40,9 @@ async function clean(store, window) {
   lastCleanup = window;
   try {
     const { blobs } = await store.list({ ...listOptions, prefix: attemptRoot, limit: 64 });
-    await Promise.allSettled(blobs.filter(({ key }) => Number(key.split('/')[1]) < window - 1).map(({ key }) => store.delete(key)));
+    await Promise.allSettled(
+      blobs.filter(({ key }) => Number(key.split('/')[1]) < window - 1).map(({ key }) => store.delete(key)),
+    );
   } catch {
     if (lastCleanup === window) lastCleanup = undefined;
   }
@@ -42,16 +50,20 @@ async function clean(store, window) {
 
 export async function reserveAttempt(store, clientId, signal) {
   const now = Date.now();
-  const sourceWindow = Math.floor(now / sourcePeriod), totalWindow = Math.floor(now / totalPeriod);
-  const sourceEnd = (sourceWindow + 1) * sourcePeriod, totalEnd = (totalWindow + 1) * totalPeriod;
+  const sourceWindow = Math.floor(now / sourcePeriod),
+    totalWindow = Math.floor(now / totalPeriod);
+  const sourceEnd = (sourceWindow + 1) * sourcePeriod,
+    totalEnd = (totalWindow + 1) * totalPeriod;
   const source = createHash('sha256').update(sourceNetwork(clientId)).digest('hex');
-  if (local?.window !== sourceWindow) local = { window: sourceWindow, totalExhausted: false, exhaustedSources: new Set() };
+  if (local?.window !== sourceWindow)
+    local = { window: sourceWindow, totalExhausted: false, exhaustedSources: new Set() };
   const state = local;
   if (state.totalExhausted) return retryAfter(totalEnd);
   if (state.exhaustedSources.has(source)) return retryAfter(sourceEnd);
 
   signal.throwIfAborted();
-  const prefix = `${attemptRoot}${totalWindow}/`, sourcePrefix = `${prefix}${sourceWindow}/${source}/`;
+  const prefix = `${attemptRoot}${totalWindow}/`,
+    sourcePrefix = `${prefix}${sourceWindow}/${source}/`;
   const read = async () => {
     signal.throwIfAborted();
     const { blobs } = await store.list({ ...listOptions, prefix, limit: totalLimit + 1 });

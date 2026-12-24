@@ -22,14 +22,21 @@ export function menuButton(title, icon, items, label = '') {
   const menu = element('div', 'cr-menu');
   const trigger = button(title, icon, null, label);
   attachPopover(trigger, menu, () => menu.replaceChildren(...items()));
-  menu.addEventListener('click', event => {
-    if (event.target.closest('button')) menu.hidePopover();
-  }, { capture: true });
-  menu.onkeydown = event => {
+  menu.addEventListener(
+    'click',
+    (event) => {
+      if (event.target.closest('button')) menu.hidePopover();
+    },
+    { capture: true },
+  );
+  menu.onkeydown = (event) => {
     if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
     event.preventDefault();
     const buttons = [...menu.querySelectorAll('button:enabled')];
-    buttons[(buttons.indexOf(document.activeElement) + (event.key === 'ArrowUp' ? -1 : 1) + buttons.length) % buttons.length]?.focus();
+    buttons[
+      (buttons.indexOf(document.activeElement) + (event.key === 'ArrowUp' ? -1 : 1) + buttons.length) %
+        buttons.length
+    ]?.focus();
   };
   const group = element('div', 'cr-menu-group');
   group.append(trigger, menu);
@@ -40,7 +47,7 @@ export function attachPopover(trigger, menu, prepare, { above = false } = {}) {
   menu.popover = 'auto';
   trigger.popoverTargetElement = menu;
   trigger.setAttribute('aria-haspopup', menu.getAttribute('role') || 'true');
-  menu.onbeforetoggle = event => {
+  menu.onbeforetoggle = (event) => {
     if (event.newState === 'open') prepare?.();
   };
   menu.ontoggle = () => {
@@ -48,13 +55,16 @@ export function attachPopover(trigger, menu, prepare, { above = false } = {}) {
     trigger.setAttribute('aria-expanded', String(open));
     if (!open) return;
     const rect = trigger.getBoundingClientRect();
-    menu.style.left = Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, rect.right - menu.offsetWidth)) + 'px';
+    menu.style.left =
+      Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, rect.right - menu.offsetWidth)) + 'px';
     if (above) {
       menu.style.bottom = innerHeight - rect.top + 6 + 'px';
       menu.style.setProperty('--popover-space', Math.max(0, rect.top - 18) + 'px');
     } else {
-      menu.style.top = (rect.bottom + menu.offsetHeight + 12 < innerHeight
-        ? rect.bottom + 4 : Math.max(8, rect.top - menu.offsetHeight - 4)) + 'px';
+      menu.style.top =
+        (rect.bottom + menu.offsetHeight + 12 < innerHeight
+          ? rect.bottom + 4
+          : Math.max(8, rect.top - menu.offsetHeight - 4)) + 'px';
     }
     menu.querySelector('select:enabled, button:enabled')?.focus({ preventScroll: true });
   };

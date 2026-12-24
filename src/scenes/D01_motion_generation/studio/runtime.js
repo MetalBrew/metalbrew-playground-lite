@@ -2,10 +2,17 @@ import { locale, msg } from '../../../locales/index.js';
 import { createPythonRuntime } from '../../../python/session.js';
 
 export function createStudioRuntime(environment, generation, handlers, robot) {
-  const runtime = createPythonRuntime(environment, () => new Worker(new URL('./compiler-worker.js', import.meta.url), { type: 'module', name: locale }));
-  const player = !robot && new Worker(new URL('./worker.js', import.meta.url), { type: 'module', name: locale });
+  const runtime = createPythonRuntime(
+    environment,
+    () => new Worker(new URL('./compiler-worker.js', import.meta.url), { type: 'module', name: locale }),
+  );
+  const player =
+    !robot && new Worker(new URL('./worker.js', import.meta.url), { type: 'module', name: locale });
   let mounted = false;
-  let sequence = 0, pending, model, compiler = 'idle';
+  let sequence = 0,
+    pending,
+    model,
+    compiler = 'idle';
   const { promise: ready, resolve, reject } = Promise.withResolvers();
   function send(type, value = {}, transfer = []) {
     player.postMessage({ type, id: generation, ...value }, transfer);
@@ -35,13 +42,23 @@ export function createStudioRuntime(environment, generation, handlers, robot) {
     try {
       if (!contexts.has(rate)) contexts.set(rate, new OfflineAudioContext(2, 1, rate));
       const buffer = await contexts.get(rate).decodeAudioData(bytes.buffer);
-      const left = buffer.getChannelData(0), right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : null;
-      port.postMessage({ left, right, rate: buffer.sampleRate }, right ? [left.buffer, right.buffer] : [left.buffer]);
-    } catch (error) { port.postMessage({ error: error.message }); }
-    finally { port.close(); }
+      const left = buffer.getChannelData(0),
+        right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : null;
+      port.postMessage(
+        { left, right, rate: buffer.sampleRate },
+        right ? [left.buffer, right.buffer] : [left.buffer],
+      );
+    } catch (error) {
+      port.postMessage({ error: error.message });
+    } finally {
+      port.close();
+    }
   }
   function message(data) {
-    if (data.type === 'decode') { void decode(data); return; }
+    if (data.type === 'decode') {
+      void decode(data);
+      return;
+    }
     if (data.type === 'model-ready') {
       model = data;
       resolve(data);
@@ -69,14 +86,17 @@ export function createStudioRuntime(environment, generation, handlers, robot) {
     handlers.message(data);
   }
   if (player) {
-    player.onmessage = ({ data }) => { if (data.id === generation) message(data); };
+    player.onmessage = ({ data }) => {
+      if (data.id === generation) message(data);
+    };
     player.onerror = error;
     send('load', { scene: environment.scene });
   } else message({ type: 'model-ready', robot });
   function dispatch() {
     const { request, method, value } = pending;
     clearTimeout(pending.timer);
-    if (method !== 'python') pending.timer = setTimeout(cancel, method === 'export' || method === 'import' ? 120000 : 30000);
+    if (method !== 'python')
+      pending.timer = setTimeout(cancel, method === 'export' || method === 'import' ? 120000 : 30000);
     if (method === 'measure_pose') send('call', { request, method, value });
     else {
       const samples = method === 'mix' && value.music?.samples;

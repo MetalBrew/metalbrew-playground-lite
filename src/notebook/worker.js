@@ -1,20 +1,30 @@
+import { replyBuffers } from './frame-buffers.js';
 import { instanceMetadata, transferJoints } from './instances.js';
 import { createSceneWorld, updateStatus } from '../simulation/world.js';
 import { loadSceneModule } from '../workspace/modules.js';
 import { loadIdle } from '../simulation/idle.js';
 import { createRobot, servoPower } from '../simulation/robot.js';
 import { registerCad } from '../vision/cad-pose.js';
-import { inspect, geometry, saveController, restoreController, saveState, restoreState, cameraPose } from './lab.js';
+import {
+  inspect,
+  geometry,
+  saveController,
+  restoreController,
+  saveState,
+  restoreState,
+  cameraPose,
+} from './lab.js';
 import { createFilesystem } from '../workspace/filesystem.js';
 import { msg } from '../locales/index.js';
 import { loadModels, initMujoco, simulationConfiguration } from '../simulation/engine.js';
 import { Downloads, manifest } from '../scenes/downloads.js';
 import { createMuJoCoDrag } from '../simulation/mujoco-drag.js';
 import { PhysicsClock } from '../simulation/physics-clock.js';
-import kernelSource from '../python/metalbrew_playground/notebook/_kernel.py?raw';
-const pythonSources = import.meta.glob([
-  '../python/metalbrew_sdk/**/*.py', '../python/metalbrew_playground/scene.py',
-], { query: '?raw', import: 'default', eager: true });
+import kernelSource from '../python/metalbrew_playground/notebook/kernel.py?raw';
+const pythonSources = import.meta.glob(
+  ['../python/metalbrew_sdk/**/*.py', '../python/metalbrew_playground/scene.py'],
+  { query: '?raw', import: 'default', eager: true },
+);
 import { notebookResources } from './environment.js';
 import { loadPython, registerPackages } from '../python/runtime.js';
 import { notebookCameraMounts } from '../simulation/wrist-camera-mounts.js';
@@ -23,14 +33,23 @@ import { headCamera } from './head-camera.js';
 import { createRemote } from '../sim2real/worker.js';
 
 const downloads = new Downloads((file) => send('download', file));
-let generation = 0, token = 0, mj, model, data, query, meta, buffers, idleMotion;
+let generation = 0,
+  token = 0,
+  mj,
+  model,
+  data,
+  query,
+  meta,
+  buffers,
+  idleMotion;
 const workspace = client('workspace', 'workspace');
 const clients = new Map([[workspace.id, workspace]]);
 function client(id, app, target) {
   return { id, app, target, taskId: 0, claimed: new Map(), transports: new WeakMap(), stopped: false };
 }
-const executing = () => [...clients.values()].some(c => c.run);
-const waits = new Map(), captures = new Map();
+const executing = () => [...clients.values()].some((c) => c.run);
+const waits = new Map(),
+  captures = new Map();
 const teleopInputs = new Map();
 let teleopRequested = false;
 let lastSnapshot = 0;
@@ -38,14 +57,20 @@ const pendingComms = [];
 let requestSerial = 0;
 let environment;
 let monitorJoints = false;
-let application, captureSerial = 0;
+let application,
+  captureSerial = 0;
 let drag;
-const toArray = (value) => Array.isArray(value) ? value : Array.from(value.toJs());
-let ownerSerial = 0, instanceSerial = 0, transitioning = 0;
-let remote, backendRoute = 0, selected;
-const simulations = new Map(), devices = new Map();
-const activeSlots = () => remote ? devices : simulations;
-const occupied = () => [...simulations.values()].some(slot => slot.client);
+const toArray = (value) => (Array.isArray(value) ? value : value.toJs());
+let ownerSerial = 0,
+  instanceSerial = 0,
+  transitioning = 0;
+let remote,
+  backendRoute = 0,
+  selected;
+const simulations = new Map(),
+  devices = new Map();
+const activeSlots = () => (remote ? devices : simulations);
+const occupied = () => [...simulations.values()].some((slot) => slot.client);
 const controlling = () => {
   for (const slot of simulations.values()) if (slot.running) return true;
   return false;
@@ -54,8 +79,21 @@ function slotFor(id, metadata, device, context = { model, data, query, buffers }
   const model = context.model;
   const bodies = new Set([metadata.base]);
   for (let b = metadata.base + 1; b < model.nbody; b++) if (bodies.has(model.body_parentid[b])) bodies.add(b);
-  const slot = { id, context, identity: randomUUID(), meta: metadata, remote: device, bodies, serial: ++instanceSerial,
-    position: metadata.home.slice(), velocity: metadata.home.map(() => 0), running: false, period: .01, owner: null, commands: Array.from({ length: 5 }, () => Array(metadata.home.length).fill(0)) };
+  const slot = {
+    id,
+    context,
+    identity: randomUUID(),
+    meta: metadata,
+    remote: device,
+    bodies,
+    serial: ++instanceSerial,
+    position: metadata.home.slice(),
+    velocity: metadata.home.map(() => 0),
+    running: false,
+    period: 0.01,
+    owner: null,
+    commands: Array.from({ length: 5 }, () => Array(metadata.home.length).fill(0)),
+  };
   return slot;
 }
 
@@ -63,18 +101,34 @@ function transport(slot, owner) {
   if (owner.target && slot.id !== owner.target) throw Error('Robot outside RUA binding');
   if (owner.transports.has(slot)) return owner.transports.get(slot);
   const api = createTransport(slot, owner);
-  for (const name of ['start', 'cycle', 'camera', 'cameraJpeg', 'solve', 'observation', 'cameraFrame', 'acquireSimulation']) {
+  for (const name of [
+    'start',
+    'cycle',
+    'camera',
+    'cameraJpeg',
+    'solve',
+    'observation',
+    'cameraFrame',
+    'rawViews',
+    'acquireSimulation',
+  ]) {
     const method = api[name];
     api[name] = async (...args) => {
-      try { return await method(...args); }
-      catch (error) { return { sdkError: error.message }; }
+      try {
+        return await method(...args);
+      } catch (error) {
+        return { sdkError: error.message };
+      }
     };
   }
   owner.transports.set(slot, api);
   return api;
 }
 
-let lastYield = 0, extension, createWorld, accelerated = false;
+let lastYield = 0,
+  extension,
+  createWorld,
+  accelerated = false;
 const states = new Map();
 let profile;
 async function loadProfile() {
@@ -86,8 +140,16 @@ async function loadProfile() {
   return profile;
 }
 function contextFor(model) {
-  return { model, data: new mj.MjData(model), query: new mj.MjData(model),
-    buffers: { jp: new mj.DoubleBuffer(3 * model.nv), jr: new mj.DoubleBuffer(3 * model.nv), force: new mj.DoubleBuffer(model.nv) } };
+  return {
+    model,
+    data: new mj.MjData(model),
+    query: new mj.MjData(model),
+    buffers: {
+      jp: new mj.DoubleBuffer(3 * model.nv),
+      jr: new mj.DoubleBuffer(3 * model.nv),
+      force: new mj.DoubleBuffer(model.nv),
+    },
+  };
 }
 function disposeContext(ctx) {
   for (const buffer of Object.values(ctx.buffers)) buffer.delete();
@@ -105,10 +167,12 @@ function describe(model, spec, source) {
   return info;
 }
 function describeInstances(model, robots, physics) {
-  return robots.map(spec => {
+  return robots.map((spec) => {
     const alternate = physics.alternate;
-    const source = alternate && spec.model === 'semi_lv1' && alternate.grippers === (spec.effector === 'gripper')
-      ? alternate : physics.meta;
+    const source =
+      alternate && spec.model === 'semi_lv1' && alternate.grippers === (spec.effector === 'gripper')
+        ? alternate
+        : physics.meta;
     const info = describe(model, spec, source);
     if (source?.targets) {
       info.targets = source.targets;
@@ -123,9 +187,16 @@ function describeWorld(ctx, robots, world) {
   const visualBodies = world?.visualBodies ?? [0];
   const render = geometry(mj, model, robots, visualBodies, world?.sharedGeoms);
   const movable = [false];
-  for (let body = 1; body < model.nbody; body++) movable.push(model.body_dofnum[body] > 0 || movable[model.body_parentid[body]]);
-  const meta = { ...world, dt: model.opt.timestep, visualBodies, movable, simulation: simulationConfiguration(model, {}),
-    render_bodies: Array.from({ length: model.nbody }, (_, i) => i) };
+  for (let body = 1; body < model.nbody; body++)
+    movable.push(model.body_dofnum[body] > 0 || movable[model.body_parentid[body]]);
+  const meta = {
+    ...world,
+    dt: model.opt.timestep,
+    visualBodies,
+    movable,
+    simulation: simulationConfiguration(model, {}),
+    render_bodies: Array.from({ length: model.nbody }, (_, i) => i),
+  };
   delete meta.sharedGeoms;
   return { render, meta };
 }
@@ -146,6 +217,12 @@ async function switchModel(input, preserve = false, startup = false, request) {
     const slots = new Map();
     for (const info of instances) {
       const slot = slotFor(info.id, info, null, next);
+      slot.motors = info.joints.map((name, i) => {
+        const id = mj.mj_name2id(compiled, mj.mjtObj.mjOBJ_ACTUATOR.value, info.id + '/' + name);
+        compiled.actuator_forcelimited[id] = 1;
+        compiled.actuator_forcerange.set(info.torque_limits[i], 2 * id);
+        return id;
+      });
       slot.power = servoPower(compiled, info.hand_a.flat());
       initializeRobot(slot);
       slots.set(info.id, slot);
@@ -156,7 +233,10 @@ async function switchModel(input, preserve = false, startup = false, request) {
     }
     for (const [id, slot] of slots) {
       const old = simulations.get(id);
-      if (!old || old.meta.robot !== slot.meta.robot) { for (const c of clients.values()) c.claimed.delete(id); continue; }
+      if (!old || old.meta.robot !== slot.meta.robot) {
+        for (const c of clients.values()) c.claimed.delete(id);
+        continue;
+      }
       slot.identity = old.identity;
       if (preserve) {
         if (slot.meta.end_effector === old.meta.end_effector) slot.serial = old.serial;
@@ -165,7 +245,10 @@ async function switchModel(input, preserve = false, startup = false, request) {
       }
     }
     mj.mj_forward(compiled, next.data);
-    if (!preserve) { generation++; for (const c of clients.values()) c.claimed.clear(); }
+    if (!preserve) {
+      generation++;
+      for (const c of clients.values()) c.claimed.clear();
+    }
     states.clear();
     drag?.dispose();
     application?.dispose();
@@ -188,18 +271,28 @@ async function switchModel(input, preserve = false, startup = false, request) {
     }
     return description.render;
   } catch (error) {
-    if (next && next.model !== model) { app?.dispose(); disposeContext(next); }
+    if (next && next.model !== model) {
+      app?.dispose();
+      disposeContext(next);
+    }
     throw error;
-  } finally { if (active) clock.start(); }
+  } finally {
+    if (active) clock.start();
+  }
 }
 function refreshInstances() {
   meta.robots = [...simulations.values()].map(({ id, identity, meta: info }) => ({
-    ...info, id, identity, model: info.robot, effector: info.end_effector, cameras: Object.keys(info.cameras),
+    ...info,
+    id,
+    identity,
+    model: info.robot,
+    effector: info.end_effector,
+    cameras: Object.keys(info.cameras),
   }));
 }
 function checkpoint() {
   const value = saveState(mj, model, data, application?.runtime, simulations, selected, teleopRequested);
-  value.identities = [...simulations.values()].map(slot => [slot.id, slot.identity]);
+  value.identities = [...simulations.values()].map((slot) => [slot.id, slot.identity]);
   return value;
 }
 function restore(saved) {
@@ -216,8 +309,9 @@ function restore(saved) {
 
 async function lab(input, request) {
   const { action, key = 'default', steps = 1, stride = 10 } = input;
-  const reads = ['camera', 'inspect', 'preview', 'placement'].includes(action) && !input.hold && !input.resume;
-  if (remote || !data || !reads && (executing() || occupied())) throw Error('Requires idle SIM');
+  const reads =
+    ['camera', 'inspect', 'preview', 'placement'].includes(action) && !input.hold && !input.resume;
+  if (remote || !data || (!reads && (executing() || occupied()))) throw Error('Requires idle SIM');
   if (action === 'placement') return placementBounds();
   if (input.resume) clock.start();
   if (action === 'camera') return cameraPose(mj, model, data, input.camera, selected);
@@ -228,7 +322,9 @@ async function lab(input, request) {
       transferJoints(mj, { model, data }, next);
       const { render } = describeWorld(next, input.robots, application?.runtime.meta);
       return { render, result: inspect(mj, compiled, next.data) };
-    } finally { disposeContext(next); }
+    } finally {
+      disposeContext(next);
+    }
   }
   if (action === 'apply') await switchModel(input, input.preserve, false, request);
   else if (action === 'reset') reset();
@@ -240,19 +336,21 @@ async function lab(input, request) {
     send('selection', { selected });
   }
   if (input.qpos && ['forward', 'reset'].includes(action)) {
-    if (input.qpos.length !== model.nq || !input.qpos.every(Number.isFinite)) throw Error('Expected nq=' + model.nq);
+    if (input.qpos.length !== model.nq || !input.qpos.every(Number.isFinite))
+      throw Error('Expected nq=' + model.nq);
     data.qpos.set(input.qpos);
     data.qvel.fill(0);
-    for (let j = 0; j < model.njnt; j++) if (model.jnt_type[j] <= 1) {
-      const start = model.jnt_qposadr[j] + (model.jnt_type[j] ? 0 : 3);
-      const q = data.qpos.subarray(start, start + 4);
-      const length = Math.hypot(...q);
-      if (!length) q[0] = 1;
-      else for (let i = 0; i < 4; i++) q[i] /= length;
-    }
+    for (let j = 0; j < model.njnt; j++)
+      if (model.jnt_type[j] <= 1) {
+        const start = model.jnt_qposadr[j] + (model.jnt_type[j] ? 0 : 3);
+        const q = data.qpos.subarray(start, start + 4);
+        const length = Math.hypot(...q);
+        if (!length) q[0] = 1;
+        else for (let i = 0; i < 4; i++) q[i] /= length;
+      }
     for (const slot of simulations.values()) {
       slot.robot.rebase();
-      slot.position = slot.meta.qadr.map(i => data.qpos[i]);
+      slot.position = slot.meta.qadr.map((i) => data.qpos[i]);
     }
     mj.mj_forward(model, data);
   }
@@ -265,9 +363,12 @@ async function lab(input, request) {
     try {
       for (let i = 0; i < steps; i++) {
         stepPhysics();
-        if ((i + 1) % stride === 0 && trajectory.length < 500) trajectory.push({ time: data.time, qpos: Array.from(data.qpos) });
+        if ((i + 1) % stride === 0 && trajectory.length < 500)
+          trajectory.push({ time: data.time, qpos: Array.from(data.qpos) });
       }
-    } finally { data.xfrc_applied.fill(0); }
+    } finally {
+      data.xfrc_applied.fill(0);
+    }
     mj.mj_forward(model, data);
   }
   if (input.hold) clock.stop();
@@ -278,24 +379,37 @@ async function lab(input, request) {
 function requestCamera(owner, meta, names, depth, jpeg = false, timeout, resolution, ev = 0) {
   if (owner.stopped) throw new Error(msg.kernel.stopped);
 
-  const cameras = names.map((name) => {
+  const cameras = (typeof names === 'string' ? [names] : names).map((name) => {
     const camera = meta.cameras?.[name];
     if (!camera) throw new Error(msg.kernel.cameraMissing(name));
     return { ...camera, name };
   });
-  snapshot(); mj.mj_camlight(model, data);
+  snapshot();
+  mj.mj_camlight(model, data);
   const poses = cameras.map(({ id, name, fov }) => ({
-    name, fov, depth, time: data.time, ev, resolution: resolution ?? (environment.stereo && !jpeg ? [1152, 1152] : undefined),
+    name,
+    fov,
+    depth,
+    time: data.time,
+    ev,
+    resolution: resolution ?? (environment.stereo && !jpeg ? [1152, 1152] : undefined),
     position: Array.from(data.cam_xpos.slice(id * 3, id * 3 + 3)),
     rotation: Array.from(data.cam_xmat.slice(id * 9, id * 9 + 9)),
     ...(jpeg && /^head_(left|right)_camera$/.test(name) ? { profile: headCamera } : {}),
   }));
   const request = ++captureSerial;
-  send('camera', { request, ...(jpeg ? { cameras: poses } : { camera: poses[0] }) });
+  send('camera', {
+    request,
+    ...(jpeg ? { cameras: poses } : typeof names === 'string' ? { camera: poses[0] } : { views: poses }),
+  });
   return new Promise((resolve, reject) => {
-    const timer = timeout == null
-      ? setTimeout(() => finishCapture(request, msg.kernel.cameraTimeout), environment.stereo ? 15000 : 5000)
-      : setTimeout(() => finishCapture(request, null, null), timeout * 1000);
+    const timer =
+      timeout == null
+        ? setTimeout(
+            () => finishCapture(request, msg.kernel.cameraTimeout),
+            environment.stereo ? 15000 : 5000,
+          )
+        : setTimeout(() => finishCapture(request, null, null), timeout * 1000);
     captures.set(request, { owner, resolve, reject, timer });
   });
 }
@@ -304,7 +418,8 @@ function finishCapture(request, error, frame) {
   const { resolve, reject, timer } = captures.get(request);
   captures.delete(request);
   clearTimeout(timer);
-  if (error) reject(new Error(error)); else resolve(frame);
+  if (error) reject(new Error(error));
+  else resolve(frame);
 }
 function vector(value, size) {
   const values = toArray(value);
@@ -315,17 +430,22 @@ function deviceSide(meta, side) {
   if (!meta.hand_q?.[side]?.length) throw new Error(msg.kernel.noEndEffector);
   return meta.hand_q[side];
 }
-function setHand(meta, side, values) {
+function setHand(slot, side, values) {
+  const { meta } = slot;
   vector(values, deviceSide(meta, side).length).forEach((value, i) => {
     const [lower, upper] = meta.hand_limits[side][i];
-    const bounded = Math.max(lower, Math.min(upper, value));
-    data.ctrl[meta.hand_a[side][i]] = bounded;
+    data.ctrl[meta.hand_a[side][i]] = Math.max(lower, Math.min(upper, value));
   });
 }
-const send = (type, value = {}) => self.postMessage({ ...value, type, id: token });
+const send = (type, value = {}) => {
+  self.postMessage({ ...value, type, id: token }, replyBuffers(value.reply));
+};
 const progress = (step, status) => send('progress', { step, status });
 function sitePose(meta, d, site) {
-  if (site < 0) { const b = meta.wrists[-site - 1]; return [...d.xpos.slice(b * 3, b * 3 + 3), ...d.xmat.slice(b * 9, b * 9 + 9)]; }
+  if (site < 0) {
+    const b = meta.wrists[-site - 1];
+    return [...d.xpos.slice(b * 3, b * 3 + 3), ...d.xmat.slice(b * 9, b * 9 + 9)];
+  }
   return [...d.site_xpos.slice(site * 3, site * 3 + 3), ...d.site_xmat.slice(site * 9, site * 9 + 9)];
 }
 function robotStatuses() {
@@ -339,7 +459,8 @@ function snapshot(periodic = false) {
     lastCheckpoint = performance.now();
   }
   const focus = simulations.get(selected);
-  const robots = robotStatuses(), statusRobot = robots[selected];
+  const robots = robotStatuses(),
+    statusRobot = robots[selected];
   if (application) {
     application.runtime.paused = !clock.active;
     application.runtime.robotStatus = { robot: statusRobot, robots };
@@ -347,12 +468,20 @@ function snapshot(periodic = false) {
   if (application?.snapshot) {
     application.snapshot(token, {
       ...(monitorJoints && { qpos: data.qpos.slice() }),
-      selected, targets: focus?.targets ?? focus?.meta.targets,
+      selected,
+      targets: focus?.targets ?? focus?.meta.targets,
     });
     lastSnapshot = performance.now();
     return;
   }
-  const status = { time: data.time, robot: statusRobot, robots, running: clock.active, paused: !clock.active, contacts: data.ncon };
+  const status = {
+    time: data.time,
+    robot: statusRobot,
+    robots,
+    running: clock.active,
+    paused: !clock.active,
+    contacts: data.ncon,
+  };
   const poses = new Float32Array(meta.render_bodies.length * 7);
   meta.render_bodies.forEach((body, i) => {
     poses.set(data.xpos.subarray(body * 3, body * 3 + 3), i * 7);
@@ -363,7 +492,9 @@ function snapshot(periodic = false) {
     Object.assign(status, extension.snapshot?.(runtime, poses));
     updateStatus(runtime, status);
   }
-  self.postMessage({ type: 'snapshot', id: token, poses, status, qpos: monitorJoints && data.qpos.slice() }, [poses.buffer]);
+  self.postMessage({ type: 'snapshot', id: token, poses, status, qpos: monitorJoints && data.qpos.slice() }, [
+    poses.buffer,
+  ]);
   lastSnapshot = performance.now();
   return status;
 }
@@ -374,8 +505,8 @@ function disturbance() {
   return output;
 }
 function stopSlot(slot, retain, keepGrip = false) {
+  if (!retain || slot.remote?.active) slot.remote?.stop();
   if (!retain) {
-    slot.remote?.stop();
     if (slot.client) {
       slot.robot?.release(slot.client.app);
       send('ownership', { session: slot.client.id, robot: slot.id, active: false });
@@ -384,10 +515,13 @@ function stopSlot(slot, retain, keepGrip = false) {
   }
   if (slot.running) {
     slot.robot.captureHold();
-    slot.position = slot.meta.qadr.map(i => data.qpos[i]);
-    if (!keepGrip) slot.meta.hand_a.forEach((row, side) => row.forEach((a, i) => {
-      data.ctrl[a] = data.qpos[slot.meta.hand_q[side][i]];
-    }));
+    slot.position = slot.meta.qadr.map((i) => data.qpos[i]);
+    if (!keepGrip)
+      slot.meta.hand_a.forEach((row, side) =>
+        row.forEach((a, i) => {
+          data.ctrl[a] = data.qpos[slot.meta.hand_q[side][i]];
+        }),
+      );
   }
   slot.owner = null;
   slot.running = false;
@@ -397,25 +531,37 @@ function finishControl(owner, retain = false, keepGrip = false) {
   for (const slot of activeSlots().values()) if (slot.client === owner) stopSlot(slot, retain, keepGrip);
   waits.get(owner)?.resolve();
   waits.delete(owner);
-  for (const [key, capture] of captures) if (capture.owner === owner) finishCapture(key, msg.kernel.captureEnded);
+  for (const [key, capture] of captures)
+    if (capture.owner === owner) finishCapture(key, msg.kernel.captureEnded);
 }
 function clearControl() {
   for (const owner of clients.values()) finishControl(owner);
 }
 function reserve(slot, owner) {
-  if (!slot || owner.stopped || !owner.run || activeSlots().get(slot.id) !== slot) throw Error(msg.kernel.stopped);
+  if (!slot || owner.stopped || !owner.run || activeSlots().get(slot.id) !== slot)
+    throw Error(msg.kernel.stopped);
   if (slot.client === owner) return;
-  if (slot.client || slot.robot?.task || teleopRequested && !slot.remote && slot.id === selected) {
+  if (slot.client || slot.robot?.task || (teleopRequested && !slot.remote && slot.id === selected)) {
     throw Error(slot.id + ' · ' + msg.kernel.controlActive);
   }
   slot.client = owner;
   send('ownership', { session: owner.id, robot: slot.id, active: true });
 }
 function checkOwner(slot, owner) {
-  if (slot.client !== owner || owner.stopped || !owner.run || activeSlots().get(slot.id) !== slot) throw Error(msg.kernel.expired);
+  if (slot.client !== owner || owner.stopped || !owner.run || activeSlots().get(slot.id) !== slot)
+    throw Error(msg.kernel.expired);
+}
+function releaseJoints({ motors, context: { model, data } }) {
+  const bias = model.actuator_biasprm,
+    ctrl = data.ctrl;
+  for (const a of motors) ctrl[a] = bias[10 * a + 1] = bias[10 * a + 2] = 0;
 }
 function initializeRobot(slot) {
-  const { meta, context: { data } } = slot;
+  const {
+    meta,
+    context: { data },
+  } = slot;
+  releaseJoints(slot);
   slot.power(1);
   slot.targets = undefined;
   if (meta.lift) {
@@ -424,7 +570,7 @@ function initializeRobot(slot) {
   }
   slot.robot = createRobot(meta, data);
   slot.robot.initialize(idleMotion, mj, slot.context.model);
-  slot.position = meta.qadr.map(i => data.qpos[i]);
+  slot.position = meta.qadr.map((i) => data.qpos[i]);
 }
 function reset(publish = true) {
   if (!data) throw new Error(msg.kernel.noSimulation);
@@ -438,80 +584,94 @@ function reset(publish = true) {
   mj.mj_forward(model, data);
   if (publish) snapshot();
 }
-function driveJoints(slot, positions, velocities) {
-  const { meta, commands, positionMode, running } = slot;
+function driveJoints({ meta, motors, commands, positionMode, running }, positions, velocities) {
   const direct = running && !positionMode;
-  for (let i = 0; i < meta.dofs.length; i++) {
-    const dof = meta.dofs[i];
+  const bias = model.actuator_biasprm,
+    ctrl = data.ctrl,
+    gravity = data.qfrc_bias;
+  for (let i = 0; i < motors.length; i++) {
+    const a = motors[i];
     const kp = direct ? commands[0][i] : meta.gains[i][0];
     const kd = direct ? commands[1][i] : meta.gains[i][1];
-    const q = direct ? commands[2][i] : positions[i];
-    const dq = direct ? commands[3][i] : velocities ? velocities[i] : 0;
-    const ff = running ? commands[4][i] : data.qfrc_bias[dof];
-    const torque = kp * (q - data.qpos[meta.qadr[i]]) + kd * (dq - data.qvel[dof]) + ff;
-    if (!Number.isFinite(torque)) throw Error('Invalid torque for ' + meta.joints[i]);
-    const [min, max] = meta.torque_limits[i];
-    const bounded = Math.max(min, Math.min(max, torque));
-    data.qfrc_applied[dof] += bounded;
+    const ff = running ? commands[4][i] : gravity[meta.dofs[i]];
+    const target = kp * positions[i] + kd * velocities[i] + ff;
+    if (!Number.isFinite(target)) throw Error('Invalid torque for ' + meta.joints[i]);
+    bias[10 * a + 1] = -kp;
+    bias[10 * a + 2] = -kd;
+    ctrl[a] = target;
   }
 }
 function updateTeleop(slot) {
   if (slot.solving) return;
   const inputs = [...teleopInputs.values()];
   teleopInputs.clear();
-  const poses = slot.targets ??= structuredClone(slot.meta.targets);
+  const poses = (slot.targets ??= structuredClone(slot.meta.targets));
   let yaw;
   for (const input of inputs) {
     if (input.type === 'hands') {
-      if (input.values.length === slot.meta.hand_a[input.side].length) setHand(slot.meta, input.side, Array.from(input.values));
+      if (input.values.length === slot.meta.hand_a[input.side].length)
+        setHand(slot, input.side, Array.from(input.values));
     } else if (input.type === 'target') {
       poses[input.side] = input.pose;
       yaw = input.yaw;
     } else extension.input?.(application.runtime, input);
   }
-  if (!poses || !inputs.some(input => input.type === 'target')) return;
+  if (!poses || !inputs.some((input) => input.type === 'target')) return;
   const app = application;
   slot.solving = true;
-  const q = slot.meta.qadr.slice(0, 17).map(i => data.qpos[i]);
-  app.solveTeleop(poses, q, yaw, slot, data).then(result => {
-    if (simulations.get(selected) !== slot || slot.robot.task !== 'teleop' || slot.targets !== poses) return;
-    for (let i = 0; i < result.length; i++) slot.robot.hold[i] = result[i];
-  }).catch(error => {
-    if (slot.targets === poses) faultSlot(slot, error);
-  }).finally(() => { slot.solving = false; });
+  const q = slot.meta.qadr.slice(0, 17).map((i) => data.qpos[i]);
+  app
+    .solveTeleop(poses, q, yaw, slot, data)
+    .then((result) => {
+      if (simulations.get(selected) !== slot || slot.robot.task !== 'teleop' || slot.targets !== poses)
+        return;
+      for (let i = 0; i < result.length; i++) slot.robot.hold[i] = result[i];
+    })
+    .catch((error) => {
+      if (slot.targets === poses) faultSlot(slot, error);
+    })
+    .finally(() => {
+      slot.solving = false;
+    });
 }
 function faultSlot(slot, error) {
   if (simulations.get(slot.id) !== slot) return;
   stopSlot(slot, false);
   slot.robot.fault(error.message);
-  for (const dof of slot.meta.dofs) data.qfrc_applied[dof] = 0;
+  releaseJoints(slot);
   slot.power(0);
   send('robot-error', { robot: slot.id, message: error.message });
 }
 function stepRobot(slot) {
   const { meta, robot, position, velocity } = slot;
-  if (teleopRequested && !slot.client && slot.id === selected && robot.state === 'IDLE') robot.acquire('teleop');
+  if (teleopRequested && !slot.client && slot.id === selected && !robot.task) robot.acquire('teleop');
   const idle = robot.update();
   if (slot.liftTarget != null) data.ctrl[meta.lift.actuator] = slot.liftTarget;
   if (!idle && robot.state !== 'RUN') {
+    releaseJoints(slot);
     slot.power(robot.ramp(data.qfrc_applied));
     return;
   }
   slot.power(1);
   if (idle) {
-    idle.position.forEach((q, i) => { position[i] = q; });
+    idle.position.forEach((q, i) => {
+      position[i] = q;
+    });
     driveJoints(slot, idle.position, idle.velocity);
     return;
   }
   if (slot.id === selected && robot.task === 'teleop' && teleopInputs.size) updateTeleop(slot);
   const target = slot.running ? slot.commands[2] : robot.hold;
-  if (slot.running && !slot.positionMode) return driveJoints(slot, target);
-  const cycleWait = waits.get(slot.client);
-  let horizon = cycleWait && !cycleWait.robot ? Math.max(meta.dt, cycleWait.time - data.time) : meta.dt;
+  if (slot.running && !slot.positionMode) return driveJoints(slot, target, slot.commands[3]);
+  let horizon = slot.running ? Math.max(meta.dt, slot.client.deadline - data.time) : meta.dt;
   for (let i = 0; i < target.length; i++) {
     if (!slot.running && drag.active) {
       const torque = data.qfrc_applied[meta.dofs[i]];
-      if (torque) target[i] = Math.max(meta.lower[i], Math.min(meta.upper[i], position[i] + meta.dt * torque / meta.gains[i][1]));
+      if (torque)
+        target[i] = Math.max(
+          meta.lower[i],
+          Math.min(meta.upper[i], position[i] + (meta.dt * torque) / meta.gains[i][1]),
+        );
     }
     velocity[i] = target[i] - position[i];
     if (meta.speed) horizon = Math.max(horizon, Math.abs(velocity[i]) / meta.speed[i]);
@@ -525,30 +685,36 @@ function stepRobot(slot) {
 function stepPhysics() {
   data.qfrc_applied.set(disturbance());
   for (const slot of simulations.values()) {
-    try { stepRobot(slot); }
-    catch (error) { faultSlot(slot, error); }
+    try {
+      stepRobot(slot);
+    } catch (error) {
+      faultSlot(slot, error);
+    }
   }
   if (application) application.stepWorld();
   else mj.mj_step(model, data);
 }
 function afterSteps(elapsed) {
-  if (!data.qpos.every(Number.isFinite) || data.qvel.some((v) => !Number.isFinite(v) || Math.abs(v) > 1000)) throw new Error(msg.kernel.unstable);
+  if (!data.qpos.every(Number.isFinite) || data.qvel.some((v) => !Number.isFinite(v) || Math.abs(v) > 1000))
+    throw new Error(msg.kernel.unstable);
   mj.mj_forward(model, data);
   application?.afterSteps(elapsed);
   if (performance.now() - lastSnapshot >= 30) snapshot(true);
-  for (const [owner, wait] of waits) if (wait.robot ? wait.robot.state !== 'BUSY' : data.time + 1e-9 >= wait.time) {
-    waits.delete(owner);
-    wait.resolve();
-  }
+  for (const [owner, wait] of waits)
+    if (wait.robot ? wait.robot.state !== 'BUSY' : data.time + 1e-9 >= wait.time) {
+      waits.delete(owner);
+      wait.resolve();
+    }
 }
 const clock = new PhysicsClock({
   timestep: () => meta.dt,
   interval() {
-    let dt = .01;
-    for (const wait of waits.values()) if (!wait.robot) dt = Math.min(dt, Math.max(meta.dt, wait.time - data.time));
+    let dt = 0.01;
+    for (const wait of waits.values())
+      if (!wait.robot) dt = Math.min(dt, Math.max(meta.dt, wait.time - data.time));
     return dt;
   },
-  canStep: () => (transitioning || !controlling() || waits.size > 0),
+  canStep: () => waits.size > 0 || (!transitioning && !controlling()),
   step: stepPhysics,
   afterSteps,
   error(error) {
@@ -564,19 +730,23 @@ function suspend() {
   clearControl();
 }
 async function yieldControl(owner) {
-  await (globalThis.scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0)));
+  await (globalThis.scheduler?.yield?.() ?? new Promise((resolve) => setTimeout(resolve, 0)));
   lastYield = performance.now();
   if (owner.stopped) throw Error(msg.kernel.stopped);
 }
 async function acquireSimulation(slot, owner) {
   reserve(slot, owner);
-  try { await enterSimulation(slot, owner); }
-  catch (error) { if (slot.client === owner) stopSlot(slot, false); throw error; }
+  try {
+    await enterSimulation(slot, owner);
+  } catch (error) {
+    if (slot.client === owner) stopSlot(slot, false);
+    throw error;
+  }
 }
 async function enterSimulation(slot, owner) {
   const { robot } = slot;
-  if (robot.phase === 'return_idle') await finishTransition(robot, owner);
-  if (robot.state === 'STBY' || robot.phase === 'ramp_down' || robot.phase === 'ramp_up') throw Error(msg.kernel.awaitIdle);
+  if (robot.state === 'STBY' || robot.phase === 'ramp_down' || robot.phase === 'ramp_up')
+    throw Error(msg.kernel.awaitIdle);
   if (robot.task !== owner.app) {
     if (!robot.acquire(owner.app)) throw Error(msg.kernel.controlActive);
     await finishTransition(robot, owner);
@@ -586,12 +756,13 @@ async function enterSimulation(slot, owner) {
 async function finishTransition(robot, owner) {
   transitioning++;
   try {
-    if (accelerated) {
+    if (accelerated || (!owner.target && simulations.size === 1)) {
       while (robot.state === 'BUSY') {
+        const start = data.time;
         for (let i = 0; i < 64 && robot.state === 'BUSY'; i++) stepPhysics();
-        if (robot.state === 'BUSY') await yieldControl(owner);
+        afterSteps(data.time - start);
+        if (robot.state === 'BUSY' && performance.now() - lastYield > 16) await yieldControl(owner);
       }
-      mj.mj_forward(model, data);
     } else if (robot.state === 'BUSY') {
       if (waits.has(owner)) throw Error(msg.kernel.loopActive);
       await new Promise((resolve, reject) => waits.set(owner, { robot, resolve, reject }));
@@ -599,41 +770,86 @@ async function finishTransition(robot, owner) {
     if (owner.stopped) throw Error(msg.kernel.stopped);
   } finally {
     transitioning--;
-    for (const slot of simulations.values()) if (slot.client === owner && slot.running) slot.deadline = data.time;
+    owner.deadline = data.time;
   }
 }
 function createTransport(slot, owner) {
   const { meta, remote } = slot;
   const { model, data, query, buffers } = slot.context;
-  const jointTorque = dof => data.qfrc_applied[dof];
-  function forward(q) {
+  const channels = {};
+  for (const side of ['head', 'left', 'right']) {
+    if (remote) {
+      const key = 'observation.images.' + (side === 'head' ? 'global' : side + '_wrist');
+      if (Object.hasOwn(remote.info.cameras, key)) channels[side] = key;
+    } else {
+      const suffix = side === 'head' ? 'head_left_camera' : side + '_wrist_camera';
+      const name = Object.keys(meta.cameras).find((key) => key.split('/').at(-1) === suffix);
+      if (name) channels[side] = name;
+    }
+  }
+  const jointTorque = (dof) => data.qfrc_actuator[dof] + data.qfrc_applied[dof];
+  function cameraFor(name) {
+    for (const key in meta.cameras) if (key === name || key.endsWith('/' + name)) return meta.cameras[key];
+  }
+  async function observation(name) {
+    const { q, ...frame } = await remote.observation(name);
+    if (!q) return frame;
+    const channel = name === 'observation.images.global' ? 'head' : name.split('.').at(-1);
+    const camera = cameraFor(channel + '_camera');
+    if (!camera) return { ...frame, sync: 'missing-link' };
+    forward(q);
+    mj.mj_camlight(model, query);
+    const base = meta.base,
+      id = camera.id;
+    const link = [
+      ...query.xpos.subarray(base * 3, base * 3 + 3),
+      ...query.xmat.subarray(base * 9, base * 9 + 9),
+      ...query.cam_xpos.subarray(id * 3, id * 3 + 3),
+      ...query.cam_xmat.subarray(id * 9, id * 9 + 9),
+    ];
+    return { ...frame, link, sync: 'current-state-estimate' };
+  }
+  function forward(q, side, fingers) {
     query.qpos.set(data.qpos);
     if (remote && meta.lift) {
       const height = remote.status().lift?.height;
       if (Number.isFinite(height)) query.qpos[meta.lift.qadr] = height;
     }
-    meta.qadr.forEach((index, i) => { query.qpos[index] = q[i]; });
-    query.qvel.fill(0);
-    mj.mj_forward(model, query);
+    meta.qadr.forEach((index, i) => {
+      query.qpos[index] = q[i];
+    });
+    if (fingers)
+      meta.hand_q[side].forEach((index, i) => {
+        query.qpos[index] = fingers[i];
+      });
+    mj.mj_kinematics(model, query);
   }
   return {
-    id: slot.id, get serial() { return slot.serial; }, meta,
+    id: slot.id,
+    get serial() {
+      return slot.serial;
+    },
+    meta,
     acquireSimulation: () => acquireSimulation(slot, owner),
     get cameraInfo() {
       const info = {};
-      for (const side of ['head','left','right']) {
-        const key = 'observation.images.' + (side === 'head' ? 'global' : side + '_wrist');
-        const suffix = side === 'head' ? 'head_left_camera' : side + '_wrist_camera';
-        if (remote ? !Object.hasOwn(remote.info.cameras, key) : !Object.keys(meta.cameras).some(n => n.split('/').at(-1) === suffix)) continue;
-        info[side] = { depth: !remote, calibrated: true, resolution: remote ? remote.info.cameras[key] :
-          environment.stereo ? [1152,1152] : [320,240], configurable: !remote };
+      for (const [side, key] of Object.entries(channels)) {
+        info[side] = {
+          depth: !remote,
+          calibrated: true,
+          resolution: remote ? remote.info.cameras[key] : environment.stereo ? [1152, 1152] : [320, 240],
+          configurable: !remote,
+        };
       }
       return info;
     },
-    get environment() { return remote ? 'real' : 'sim'; },
+    get environment() {
+      return remote ? 'real' : 'sim';
+    },
     get capabilities() {
       const base = remote ? ['joint_position', 'remote'] : ['mit'];
-      if (remote ? Object.keys(remote.info.cameras).length : Object.keys(meta.cameras).length) base.push('camera');
+      if (remote ? Object.keys(remote.info.cameras).length : Object.keys(meta.cameras).length)
+        base.push('camera');
       if (remote) {
         if (remote.info.grippers?.length) base.push('gripper');
         if (remote.info.wuji_hand2?.length) base.push('wuji_hand2');
@@ -641,21 +857,29 @@ function createTransport(slot, owner) {
       if (remote ? remote.info.lift : meta.lift) base.push('lift');
       return [...base, 'model'];
     },
-    get running() { return slot.client === owner && slot.owner !== null && (remote ? remote.active : slot.running) && !owner.stopped; },
-    async start(dt, positionControl, endEffector = null, options = "{}", body = true, joints = "null") {
+    get running() {
+      return (
+        slot.client === owner &&
+        slot.owner !== null &&
+        (remote ? remote.active : slot.running) &&
+        !owner.stopped
+      );
+    },
+    async start(dt, positionControl, endEffector = null, options = '{}', body = true, joints = 'null') {
       if (slot.owner !== null) throw new Error(msg.kernel.controlActive);
       if (owner.stopped) throw new Error(msg.kernel.stopped);
       if (remote) {
         reserve(slot, owner);
-        try { await remote.start(endEffector, JSON.parse(options), body, JSON.parse(joints)); }
-        catch (error) {
+        try {
+          await remote.start(endEffector, JSON.parse(options), body, JSON.parse(joints));
+        } catch (error) {
           if (!remote.active && slot.client === owner) stopSlot(slot, false);
           throw error;
         }
       } else {
         await acquireSimulation(slot, owner);
         slot.positionMode = positionControl;
-        slot.deadline = data.time;
+        owner.deadline = data.time;
         slot.running = true;
         slot.commands.forEach((row) => row.fill(0));
         meta.qadr.forEach((q, i) => {
@@ -670,7 +894,8 @@ function createTransport(slot, owner) {
     },
     stop(session, release) {
       if (slot.client !== owner || session !== slot.owner) throw new Error(msg.kernel.expired);
-      stopSlot(slot, release, true); snapshot();
+      stopSlot(slot, release, true);
+      snapshot();
     },
     joint(name) {
       if (remote) return remote.joint(name);
@@ -681,13 +906,20 @@ function createTransport(slot, owner) {
     },
     read() {
       if (remote) return remote.read(data);
-      return { time: data.time, qpos: Array.from(data.qpos), qvel: Array.from(data.qvel), torque: meta.dofs.map(jointTorque) };
+      return {
+        time: data.time,
+        qpos: Array.from(data.qpos),
+        qvel: Array.from(data.qvel),
+        torque: meta.dofs.map(jointTorque),
+      };
     },
     positionCommand(q, torque) {
       checkOwner(slot, owner);
       if (remote) return remote.write(toArray(q));
       if (!slot.running || !slot.positionMode) throw new Error(msg.kernel.positionRequired);
-      const bounded = vector(q, meta.home.length).map((value, i) => Math.max(meta.lower[i], Math.min(meta.upper[i], value)));
+      const bounded = vector(q, meta.home.length).map((value, i) =>
+        Math.max(meta.lower[i], Math.min(meta.upper[i], value)),
+      );
       if (torque != null) slot.commands[4] = vector(torque, meta.home.length);
       slot.commands[2] = bounded;
     },
@@ -696,18 +928,46 @@ function createTransport(slot, owner) {
       if (mode === 'q') query.qvel.fill(0);
       else query.qvel.set(qvel == null ? data.qvel : vector(qvel, model.nv));
       if (command != null) {
-        const rows = toArray(command);
-        meta.qadr.forEach((address, i) => { query.qpos[address] = rows[2][i]; });
-        if (mode === 'qd') meta.dofs.forEach((address, i) => { query.qvel[address] = rows[3][i]; });
+        const [position, velocity] = toArray(command);
+        meta.qadr.forEach((address, i) => {
+          query.qpos[address] = position[i];
+        });
+        if (mode === 'qd')
+          meta.dofs.forEach((address, i) => {
+            query.qvel[address] = velocity[i];
+          });
       }
-      mj.mj_forward(model, query);
-      return Array.from(query.qfrc_bias);
+      if (model.ntendon) {
+        mj.mj_forward(model, query);
+        return query.qfrc_bias;
+      }
+      mj.mj_kinematics(model, query);
+      mj.mj_comPos(model, query);
+      mj.mj_comVel(model, query);
+      mj.mj_rne(model, query, 0, buffers.force);
+      return buffers.force.GetView();
     },
-    hand(side, values) { checkOwner(slot, owner); if (remote) return remote.hand(side, toArray(values)); setHand(meta, side, values); },
+    hand(side, values) {
+      checkOwner(slot, owner);
+      if (remote) return remote.hand(side, toArray(values));
+      setHand(slot, side, values);
+    },
+    sendTools() {
+      checkOwner(slot, owner);
+      remote.sendTools();
+    },
     jawTargets() {
       if (remote) return remote.jawTargets();
       if (meta.end_effector !== 'gripper') throw Error('Requires grippers');
-      return meta.hand_a.map(([a]) => data.ctrl[a]);
+      return meta.hand_a.map(([id]) => data.ctrl[id]);
+    },
+    fingerTips(side, q, fingers) {
+      forward(toArray(q), side, toArray(fingers));
+      const prefix = side ? 'right/r_' : 'left/l_';
+      return ['thumb', 'index_finger', 'middle_finger', 'ring_finger', 'pinky'].flatMap((name) => {
+        const i = meta.sites[prefix + name + '_tip'] * 3;
+        return [query.site_xpos[i], query.site_xpos[i + 1], query.site_xpos[i + 2]];
+      });
     },
     handFeedback(side) {
       if (remote) return remote.handFeedback(side);
@@ -724,120 +984,151 @@ function createTransport(slot, owner) {
       if (!meta.lift) throw new Error(msg.kernel.noLift);
       const height = data.qpos[meta.lift.qadr];
       const { error } = slot.robot.status(slot.period);
-      return { height, position_valid: Number.isFinite(height), motor_enabled: slot.liftTarget != null && !error,
-        faults: error ? [error] : [] };
+      return {
+        height,
+        position_valid: Number.isFinite(height),
+        motor_enabled: slot.liftTarget != null && !error,
+        faults: error ? [error] : [],
+      };
     },
     lift(height) {
       if (remote) throw new Error(msg.kernel.liftReadOnly);
       if (!meta.lift) throw new Error(msg.kernel.noLift);
-      if (height != null && (!Number.isFinite(height) || height < meta.lift.range[0] || height > meta.lift.range[1])) throw new Error(msg.kernel.liftRange);
+      if (
+        height != null &&
+        (!Number.isFinite(height) || height < meta.lift.range[0] || height > meta.lift.range[1])
+      )
+        throw new Error(msg.kernel.liftRange);
       checkOwner(slot, owner);
       if (height == null) data.ctrl[meta.lift.actuator] = data.qpos[meta.lift.qadr];
       slot.liftTarget = height ?? null;
     },
     camera(name, depth, resolution, ev) {
-      return requestCamera(owner, meta, [name], depth, false, undefined, resolution && toArray(resolution), ev);
+      return requestCamera(owner, meta, name, depth, false, undefined, resolution && toArray(resolution), ev);
     },
-    cameraJpeg(names, timeout) { return requestCamera(owner, meta, toArray(names), false, true, timeout); },
-    async observation(name) {
-      const frame = await remote.observation(name);
-      if (!frame) throw Error('Camera unavailable');
-      const { states, ...result } = frame;
-      if (!states) return result;
-      const channel = name === 'observation.images.global' ? 'head' : name.split('.').at(-1);
-      const camera = Object.entries(meta.cameras).find(([name]) => name.split('/').at(-1) === channel + '_camera')?.[1];
-      if (!camera) return { ...result, sync: 'missing-link' };
-      const id = camera.id;
-      let link;
-      for (const q of states) {
-        forward(q);
-        const base = meta.base;
-        const current = [...query.xpos.slice(base*3,base*3+3), ...query.xmat.slice(base*9,base*9+9),
-          ...query.cam_xpos.slice(id*3,id*3+3), ...query.cam_xmat.slice(id*9,id*9+9)];
-        link ??= current;
-        if (current.some((v, i) => Math.abs(v - link[i]) > (i % 12 < 3 ? .0005 : .001))) {
-          return { ...result, sync: 'moving' };
-        }
-      }
-      return { ...result, link, sync: 'stationary-estimate' };
+    cameraJpeg(names, timeout) {
+      return requestCamera(owner, meta, toArray(names), false, true, timeout);
     },
-    cameraFrame(name, after, timeout) { return remote.camera(name, after, timeout); },
-    deviceInfo() { return remote.info; },
-    deviceSnapshot() { return remote.snapshot(); },
+    observation,
+    async rawViews(depth) {
+      const names = Object.values(channels);
+      const frames = remote
+        ? await Promise.all(names.map((name) => observation(name)))
+        : await requestCamera(owner, meta, names, depth);
+      return Object.fromEntries(Object.keys(channels).map((side, i) => [side, frames[i]]));
+    },
+    cameraFrame(name, after, timeout) {
+      return remote.camera(name, after, timeout);
+    },
+    deviceInfo() {
+      return remote.info;
+    },
+    deviceSnapshot() {
+      return remote.status();
+    },
     control(kp, kd, position, velocity, feedforward) {
       checkOwner(slot, owner);
       if (remote || !slot.running) throw new Error(msg.kernel.dynamicsRequired);
       slot.commands = [kp, kd, position, velocity, feedforward].map((row) => vector(row, meta.home.length));
     },
-    async cycle() {
+    async cycle(fast) {
       checkOwner(slot, owner);
-      if (remote) return remote.cycle(slot.period);
+      if (remote) return remote.cycle(slot.period) ?? yieldControl(owner);
       if (!slot.running) throw new Error(msg.kernel.stopped);
       if (waits.has(owner)) throw new Error(msg.kernel.loopActive);
-      slot.deadline = Math.max(slot.deadline, data.time - meta.dt) + slot.period;
-      if (accelerated) {
-        waits.set(owner, { time: slot.deadline, resolve() {} });
-        try {
-          let steps = 0;
-          while (data.time + 1e-9 < slot.deadline) {
-            const previous = data.time;
-            stepPhysics();
-            if (!(data.time > previous) || !Number.isFinite(slot.deadline) || ++steps > 100000) throw Error(msg.kernel.unstable);
-            if (steps % 128 === 0) await yieldControl(owner);
-          }
-          mj.mj_forward(model, data);
-        } finally { waits.delete(owner); }
+      owner.deadline = Math.max(owner.deadline, data.time - meta.dt) + slot.period;
+      if (accelerated || (fast && !owner.target && simulations.size === 1)) {
+        const start = data.time;
+        let steps = 0;
+        while (data.time + 1e-9 < owner.deadline) {
+          const previous = data.time;
+          stepPhysics();
+          if (!(data.time > previous) || !Number.isFinite(owner.deadline) || ++steps > 100000)
+            throw Error(msg.kernel.unstable);
+          if (steps % 128 === 0) await yieldControl(owner);
+        }
+        if (accelerated) mj.mj_forward(model, data);
+        else afterSteps(data.time - start);
         if (performance.now() - lastYield > 16) await yieldControl(owner);
         return;
       }
-      await new Promise((resolve, reject) => waits.set(owner, { resolve, reject, time: slot.deadline }));
+      await new Promise((resolve, reject) => waits.set(owner, { resolve, reject, time: owner.deadline }));
       if (owner.stopped) throw new Error(msg.kernel.stopped);
     },
     async solve(solver, payload) {
       const { solveKeyIK, solvePolicy } = await import('../simulation/physics.js');
       const { targets, wrists, angles, velocity } = JSON.parse(payload);
-      if (solver === 'keyik') return solveKeyIK(mj, targets, angles);
+      if (solver === 'keyik')
+        return solveKeyIK(mj, targets, angles, () => {
+          if (performance.now() - lastYield > 8) return yieldControl(owner);
+        });
       if (solver !== 'supersonic_lite') throw Error('Unknown pose solver');
-      const qpos = meta.joints.map(name => angles[name]);
+      const qpos = meta.joints.map((name) => angles[name]);
       forward(qpos);
       const prefix = meta.id + '/';
       const head = mj.mj_name2id(model, 1, prefix + 'head_pitch_link');
-      const shoulders = ['left', 'right'].map(side => mj.mj_name2id(model, 3, prefix + side + '_shoulder_pitch_joint'));
+      const shoulders = ['left', 'right'].map((side) =>
+        mj.mj_name2id(model, 3, prefix + side + '_shoulder_pitch_joint'),
+      );
       if (head < 0 || shoulders.includes(-1)) throw Error('Incomplete SuperSonicLite model');
       const point = (values, index) => Array.from(values.subarray(index * 3, index * 3 + 3));
-      const rotation = i => Array.from(query.xquat.subarray(i * 4, i * 4 + 4));
-      return solvePolicy(slot, wrists, { qpos, qvel: velocity }, {
-        origin: point(query.xpos, meta.base), base: rotation(meta.base),
-        head: point(query.xpos, head), rotation: rotation(head), shoulders: shoulders.map(i => point(query.xanchor, i)),
-      });
+      const rotation = (i) => Array.from(query.xquat.subarray(i * 4, i * 4 + 4));
+      return solvePolicy(
+        slot,
+        wrists,
+        { qpos, qvel: velocity },
+        {
+          origin: point(query.xpos, meta.base),
+          base: rotation(meta.base),
+          head: point(query.xpos, head),
+          rotation: rotation(head),
+          shoulders: shoulders.map((i) => point(query.xanchor, i)),
+        },
+      );
     },
-    pose(site, q) { forward(toArray(q)); return sitePose(meta, query, site); },
-    jacobian(site, q) {
+    pose(site, q, jacobian) {
       forward(toArray(q));
+      const pose = sitePose(meta, query, site);
+      if (!jacobian) return pose;
+      mj.mj_comPos(model, query);
       if (site < 0) mj.mj_jacBody(model, query, buffers.jp, buffers.jr, meta.wrists[-site - 1]);
       else mj.mj_jacSite(model, query, buffers.jp, buffers.jr, site);
-      return [buffers.jp.GetView(), buffers.jr.GetView()].flatMap((J) => [0, 1, 2].flatMap((axis) => meta.dofs.map((v) => J[axis * model.nv + v])));
+      for (const J of [buffers.jp.GetView(), buffers.jr.GetView()]) {
+        for (let row = 0; row < 3; row++) for (const dof of meta.dofs) pose.push(J[row * model.nv + dof]);
+      }
+      return pose;
     },
     base() {
       const i = meta.base;
-      if (remote) forward(meta.joints.map(name => remote.joint(name)[0]));
+      if (remote) forward(meta.joints.map((name) => remote.joint(name)[0]));
       const source = remote ? query : data;
       return [...source.xpos.slice(i * 3, i * 3 + 3), ...source.xmat.slice(i * 9, i * 9 + 9)];
     },
     selfCollision(q) {
       forward(vector(q, meta.qadr.length));
+      mj.mj_comPos(model, query);
+      mj.mj_collision(model, query);
       const contacts = query.contact;
       try {
         for (let i = 0; i < query.ncon; i++) {
           const c = contacts.get(i);
           try {
-            if (c.dist < 0 && [c.geom1, c.geom2].every(g => g >= 0 && slot.bodies.has(model.geom_bodyid[g]))) {
-              return [c.geom1, c.geom2].map(g => mj.mj_id2name(model, 1, model.geom_bodyid[g]) || 'geom ' + g).join(' / ');
+            if (
+              c.dist < 0 &&
+              [c.geom1, c.geom2].every((g) => g >= 0 && slot.bodies.has(model.geom_bodyid[g]))
+            ) {
+              return [c.geom1, c.geom2]
+                .map((g) => mj.mj_id2name(model, 1, model.geom_bodyid[g]) || 'geom ' + g)
+                .join(' / ');
             }
-          } finally { c.delete(); }
+          } finally {
+            c.delete();
+          }
         }
         return '';
-      } finally { contacts.delete(); }
+      } finally {
+        contacts.delete();
+      }
     },
   };
 }
@@ -856,7 +1147,11 @@ function updateDevices(added, removed, focus) {
     const [deviceModel] = loadModels(mj, source, 'Invalid device model');
     const metadata = instanceMetadata(mj, deviceModel, profile, source.spec);
     metadata.tools = source.spec.tools;
-    const target = createRemote((type, payload) => port.postMessage({ type, ...payload, session: slot.client?.id }), info, metadata);
+    const target = createRemote(
+      (type, payload) => port.postMessage({ type, ...payload, session: slot.client?.id }),
+      info,
+      metadata,
+    );
     const slot = slotFor(info.id, metadata, target, contextFor(deviceModel));
     slot.port = port;
     devices.set(info.id, slot);
@@ -874,23 +1169,35 @@ function resolve(owner, id, serial) {
 
 function placementBounds() {
   const regions = [];
-  const positions = data.geom_xpos, radii = model.geom_rbound, types = model.geom_type;
-  const mask = model.geom_contype, affinity = model.geom_conaffinity;
+  const positions = data.geom_xpos,
+    radii = model.geom_rbound,
+    types = model.geom_type;
+  const mask = model.geom_contype,
+    affinity = model.geom_conaffinity;
   for (let i = 0; i < model.ngeom; i++) {
     if (!types[i] || !(mask[i] || affinity[i])) continue;
-    const x = positions[i * 3], y = positions[i * 3 + 1], radius = radii[i];
-    if (Math.abs(x) <= radius + .5 && Number.isFinite(radius)) regions.push([y - radius, y + radius]);
+    const x = positions[i * 3],
+      y = positions[i * 3 + 1],
+      radius = radii[i];
+    if (Math.abs(x) <= radius + 0.5 && Number.isFinite(radius)) regions.push([y - radius, y + radius]);
   }
   return regions;
 }
 
 async function allocateRobot(owner, model) {
-  if (remote || controlling() || transitioning || [...simulations.values()].some(s => s.client && s.client !== owner)) throw Error('Edit the SIM layout outside a control session');
+  if (
+    remote ||
+    controlling() ||
+    transitioning ||
+    [...simulations.values()].some((s) => s.client && s.client !== owner)
+  )
+    throw Error('Edit the SIM layout outside a control session');
   const { port1, port2 } = new MessageChannel();
   const result = new Promise((resolve, reject) => {
     port1.onmessage = ({ data }) => {
       port1.close();
-      if (data.error) reject(Error(data.error)); else resolve(data);
+      if (data.error) reject(Error(data.error));
+      else resolve(data);
     };
   });
   self.postMessage({ type: 'layout', id: token, model, bounds: placementBounds(), port: port2 }, [port2]);
@@ -904,36 +1211,63 @@ async function allocateRobot(owner, model) {
 
 function deviceBridge(owner) {
   const bridge = {
-    get generation() { return generation; },
-    get revision() { return instanceSerial; },
-    get taskId() { return owner.taskId; },
-    get environment() { return remote ? 'real' : 'sim'; },
-    get selected() { return owner.selected ?? (remote ? remote.info.id : selected); },
+    get generation() {
+      return generation;
+    },
+    get revision() {
+      return instanceSerial;
+    },
+    get taskId() {
+      return owner.taskId;
+    },
+    get environment() {
+      return remote ? 'real' : 'sim';
+    },
+    get selected() {
+      return owner.selected ?? (remote ? remote.info.id : selected);
+    },
     resolve: (id, serial) => resolve(owner, id, serial),
     bind(backend, id, model, canCreate) {
-      try { return bindDevice(backend, id, model, canCreate); }
-      catch (error) { return { sdkError: error.message }; }
+      try {
+        return bindDevice(backend, id, model, canCreate);
+      } catch (error) {
+        return { sdkError: error.message };
+      }
     },
   };
   function bindDevice(backend, id, model, canCreate) {
-    if (backend && backend !== bridge.environment) throw Error('Select ' + backend.toUpperCase() + ' in Playground');
-    const matches = slot => !model || (slot.remote ? [slot.remote.info.model, slot.remote.info.robot] :
-      [slot.meta.robot, slot.meta.robotName]).includes(model);
+    if (backend && backend !== bridge.environment)
+      throw Error('Select ' + backend.toUpperCase() + ' in Playground');
+    const matches = (slot) =>
+      !model ||
+      (slot.remote
+        ? [slot.remote.info.model, slot.remote.info.robot]
+        : [slot.meta.robot, slot.meta.robotName]
+      ).includes(model);
     let slot;
     if (id != null) {
-      const candidates = [...activeSlots().values()].filter(item => item.id === id ||
-        item.remote?.info.link.address === id);
+      const candidates = [...activeSlots().values()].filter(
+        (item) => item.id === id || item.remote?.info.link.address === id,
+      );
       if (candidates.length !== 1) throw Error('Unknown or ambiguous robot: ' + id);
       slot = candidates[0];
     } else if (backend === 'sim') {
-      const candidates = [...simulations.values()].filter(item => matches(item) && !owner.claimed.has(item.id) && !item.running && (!item.client || item.client === owner) && item.robot.task !== 'teleop');
-      slot = candidates.find(item => item.id === bridge.selected) ?? candidates[0];
+      const candidates = [...simulations.values()].filter(
+        (item) =>
+          matches(item) &&
+          !owner.claimed.has(item.id) &&
+          !item.running &&
+          (!item.client || item.client === owner) &&
+          item.robot.task !== 'teleop',
+      );
+      slot = candidates.find((item) => item.id === bridge.selected) ?? candidates[0];
       if (!slot) {
         if (!canCreate) throw Error('Creating a SIM robot requires WebAssembly JSPI');
         const aliases = { 'Semi-MetalBrew-LV1': 'semi_lv1', 'Semi-MetalBrew-LV1-Lift': 'semi_lv1_lift' };
         const type = aliases[model] ?? model ?? simulations.get(selected)?.meta.robot ?? 'semi_lv1_lift';
-        return allocateRobot(owner, type).then(added => bindDevice('sim', added, model, false))
-          .catch(error => ({ sdkError: error.message }));
+        return allocateRobot(owner, type)
+          .then((added) => bindDevice('sim', added, model, false))
+          .catch((error) => ({ sdkError: error.message }));
       }
     } else slot = activeSlots().get(bridge.selected);
     if (!slot || !matches(slot)) throw Error('No matching robot in Playground');
@@ -955,7 +1289,12 @@ async function initialize(message) {
     createWorld = module.createWorld;
     return module.workspaceEngine(token, environment);
   };
-  [mj, idleMotion, extension] = await Promise.all([engine(), loadIdle(), loadSceneModule(physics.scripts, 'physics'), loadProfile()]);
+  [mj, idleMotion, extension] = await Promise.all([
+    engine(),
+    loadIdle(),
+    loadSceneModule(physics.scripts, 'physics'),
+    loadProfile(),
+  ]);
   if (environment.mode === 'dynamics' && physics.scripts.has('scene/scripts/physics.js')) {
     createWorld = createSceneWorld.bind(null, mj, downloads);
   }
@@ -973,23 +1312,23 @@ async function initialize(message) {
   snapshot();
 }
 
-let seed, boot = Promise.resolve();
-async function startKernel(owner, files) {
-  if (owner.py) return;
+let seed,
+  boot = Promise.resolve();
+function startKernel(owner, files) {
   const ready = boot.then(() => {
     if (owner.stopped) throw Error(msg.kernel.stopped);
     return initializeKernel(owner, files);
   });
   boot = ready.catch(() => {});
-  await ready;
+  return ready;
 }
 async function initializeKernel(owner, files) {
   const emit = (type, value) => send(type, { ...value, session: owner.id, cell: owner.cell });
   emit('package', { name: 'Python' });
   const env = owner.target ? { mode: 'python', packages: ['numpy'] } : environment;
   const py = await loadPython(env, downloads, () => {});
-  py.registerJsModule('_metalbrew', { bridge: deviceBridge(owner) });
-  py.registerJsModule('_metalbrew_playground', {
+  py.registerJsModule('metalbrew_bridge', { bridge: deviceBridge(owner) });
+  py.registerJsModule('metalbrew_output', {
     publish(value) {
       const event = JSON.parse(value);
       if (owner.stopped && event.kind === 'error') return;
@@ -1004,24 +1343,30 @@ async function initializeKernel(owner, files) {
   if (owner.interrupt) py.setInterruptBuffer(owner.interrupt);
   registerPackages(py, emit);
   if (owner.target) {
+    owner.robotRequest = py.runPython('from metalbrew_sdk.rua_device import request\nrequest');
     owner.py = py;
-    owner.robotRequest = py.runPython("from metalbrew_sdk._rua_device import request as _request\n_request");
     downloads.release(Object.values(notebookResources(env)).flat());
     return;
   }
   py.setStdout({ batched: (text) => emit('output', { name: 'stdout', text: `${text}\n` }) });
   py.setStderr({ batched: (text) => emit('output', { name: 'stderr', text: `${text}\n` }) });
   py.setStdin({ error: true });
-  registerCad(py, (path, bytes) => new Promise((resolve, reject) => {
-    const { port1, port2 } = new MessageChannel();
-    port1.onmessage = ({ data }) => {
-      port1.close();
-      if (data.error) reject(Error(data.error)); else resolve(data.text);
-    };
-    self.postMessage({ type: 'geometry', id: token, path, bytes, port: port2 }, [port2, bytes.buffer]);
-  }), () => token);
-  py.FS.writeFile('/home/pyodide/_metalbrew_kernel.py', kernelSource);
-  const kernel = py.pyimport('_metalbrew_kernel');
+  registerCad(
+    py,
+    (path, bytes) =>
+      new Promise((resolve, reject) => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = ({ data }) => {
+          port1.close();
+          if (data.error) reject(Error(data.error));
+          else resolve(data.text);
+        };
+        self.postMessage({ type: 'geometry', id: token, path, bytes, port: port2 }, [port2, bytes.buffer]);
+      }),
+    () => token,
+  );
+  py.FS.writeFile('/home/pyodide/metalbrew_kernel.py', kernelSource);
+  const kernel = py.pyimport('metalbrew_kernel');
   const filesystem = createFilesystem(py);
   filesystem.mount(files);
   kernel.reset(!!remote);
@@ -1033,21 +1378,27 @@ async function cancelTasks({ kernel, py } = workspace) {
   if (!kernel) return;
   const context = py.toPy({});
   try {
-    await py.runPythonAsync(`import asyncio
+    await py.runPythonAsync(
+      `import asyncio
 current = asyncio.current_task()
 tasks = [task for task in asyncio.all_tasks() if task is not current and not task.done()]
 for task in tasks:
     task.cancel()
 if tasks:
     await asyncio.gather(*tasks, return_exceptions=True)
-`, { globals: context });
-  } finally { context.destroy(); }
+`,
+      { globals: context },
+    );
+  } finally {
+    context.destroy();
+  }
 }
 async function endClient(owner) {
   owner.stopped = true;
   finishControl(owner);
   await owner.run;
   if (owner === workspace) return;
+  if (owner.preparing) await Promise.allSettled([owner.preparing]);
   if (!clients.delete(owner.id)) return;
   if (owner.interrupt) owner.interrupt[0] = 0;
   await cancelTasks(owner);
@@ -1068,7 +1419,8 @@ async function reuse(message) {
   updateDevices([], [...devices.keys()]);
   backendRoute = 0;
   workspace.kernel?.reset(!!remote);
-  generation++; for (const c of clients.values()) c.claimed.clear();
+  generation++;
+  for (const c of clients.values()) c.claimed.clear();
   seed = message.modules;
   workspace.filesystem?.mount(seed);
   token = message.id;
@@ -1077,10 +1429,27 @@ async function reuse(message) {
   progress('worker', 'done');
   for (const [step, keys] of Object.entries(notebookResources(environment))) {
     if (!['simulation', 'ik'].includes(step)) continue;
-    for (const key of keys) send('download', { key, size: manifest[key].size, loaded: manifest[key].size, cached: true, done: true });
+    for (const key of keys)
+      send('download', {
+        key,
+        size: manifest[key].size,
+        loaded: manifest[key].size,
+        cached: true,
+        done: true,
+      });
     progress(step, 'done');
   }
-  send('loaded', { meta, selected, render: geometry(mj, model, environment.physics.robots, meta.visualBodies, application?.runtime.meta.sharedGeoms) });
+  send('loaded', {
+    meta,
+    selected,
+    render: geometry(
+      mj,
+      model,
+      environment.physics.robots,
+      meta.visualBodies,
+      application?.runtime.meta.sharedGeoms,
+    ),
+  });
   snapshot();
 }
 async function execute(owner, message) {
@@ -1090,22 +1459,28 @@ async function execute(owner, message) {
   owner.stopped = false;
   if (interrupt) interrupt[0] = 0;
   const fast = !remote && !!message.fast;
-  if (fast) { accelerated = true; clock.stop(); }
-  else if (!remote) clock.start();
-  let success = true, reply;
+  if (fast) {
+    accelerated = true;
+    clock.stop();
+  } else if (!remote) clock.start();
+  let success = true,
+    reply;
   try {
     if (owner.target) {
       const slot = activeSlots().get(owner.target);
       if (remote) reserve(slot, owner);
-      else await acquireSimulation(slot, owner);
+      else if (slot?.client !== owner) await acquireSimulation(slot, owner);
     }
-    await startKernel(owner, owner === workspace ? seed : message.files ?? new Map());
+    if (!owner.py) await (owner.preparing ?? startKernel(owner, owner === workspace ? seed : message.files));
     if (owner.stopped) return;
     const { kernel, filesystem } = owner;
     if (message.rua !== undefined) {
       const result = await owner.robotRequest.callPromising(message.rua, owner.target);
-      try { reply = result.toJs({ dict_converter: Object.fromEntries }); }
-      finally { result.destroy(); }
+      try {
+        reply = result.toJs({ dict_converter: Object.fromEntries });
+      } finally {
+        result.destroy();
+      }
       return;
     }
     filesystem.sync(message.changes);
@@ -1119,7 +1494,8 @@ async function execute(owner, message) {
     for (const item of message.cells) {
       if (owner.stopped) break;
       owner.cell = item.id;
-      for (const [key, source] of claimed) if (source === item.id || !simulations.has(key)) claimed.delete(key);
+      for (const [key, source] of claimed)
+        if (source === item.id || !simulations.has(key)) claimed.delete(key);
       emit('cell', { state: 'running', count: kernel.execution_count() });
       success = await kernel.execute(item.source, item.id, 'cell-request-' + ++requestSerial);
       emit('cell', { state: owner.stopped ? 'stopped' : success ? 'done' : 'error' });
@@ -1130,7 +1506,10 @@ async function execute(owner, message) {
     if (!owner.stopped) emit('output', { name: 'stderr', text: error.message });
     emit('cell', { state: owner.stopped ? 'stopped' : 'error' });
   } finally {
-    if (fast) { accelerated = false; clock.start(); }
+    if (fast) {
+      accelerated = false;
+      clock.start();
+    }
     finishControl(owner, owner !== workspace && !owner.stopped, success && !owner.stopped);
     snapshot();
     if (owner === workspace) {
@@ -1153,14 +1532,18 @@ async function execute(owner, message) {
 self.onmessage = async ({ data: message }) => {
   try {
     if (message.type === 'load') {
-      try { await initialize(message); }
-      catch (error) {
+      try {
+        await initialize(message);
+      } catch (error) {
         if (!message.environment.physics.scripts.has('scene/scripts/physics.js')) throw error;
         throw Error('Scene with scene/scripts/physics.js · ' + (error.message || error));
       }
       return;
     }
-    if (message.type === 'reuse') { await reuse(message); return; }
+    if (message.type === 'reuse') {
+      await reuse(message);
+      return;
+    }
     if (message.id !== token) return;
     const session = message.session ?? workspace.id;
     if (message.type === 'release-control') {
@@ -1192,11 +1575,14 @@ self.onmessage = async ({ data: message }) => {
         return;
       }
       const focus = simulations.get(selected);
-      if (!focus) { application?.control(input); return; }
+      if (!focus) {
+        application?.control(input);
+        return;
+      }
       const robot = focus.robot;
       if (input.type === 'monitor-joints') monitorJoints = input.value;
       else if (input.type === 'task-stop' || input.type === 'teleop') {
-        if (input.enabled && (focus.client || robot.task && robot.task !== 'teleop')) {
+        if (input.enabled && (focus.client || (robot.task && robot.task !== 'teleop'))) {
           send('teleop-denied', { robot: selected });
           return;
         }
@@ -1210,7 +1596,8 @@ self.onmessage = async ({ data: message }) => {
         robot.idle(idleMotion);
       } else if (input.type === 'standby') robot.standby();
       else if (input.type === 'inputs') {
-        if (teleopRequested && input.robot === selected) for (const value of input.inputs) teleopInputs.set(value.type + value.side, value);
+        if (teleopRequested && input.robot === selected)
+          for (const value of input.inputs) teleopInputs.set(value.type + value.side, value);
       } else application?.control(input);
       snapshot();
       return;
@@ -1219,8 +1606,9 @@ self.onmessage = async ({ data: message }) => {
       try {
         const value = await lab(message.input, message.request);
         send('lab-result', { request: message.request, value });
+      } catch (error) {
+        send('lab-result', { request: message.request, error: error.message || String(error) });
       }
-      catch (error) { send('lab-result', { request: message.request, error: error.message || String(error) }); }
       return;
     }
     if (message.type === 'devices' && remote) {
@@ -1230,13 +1618,18 @@ self.onmessage = async ({ data: message }) => {
     if (message.type === 'backend') {
       monitorJoints = false;
       backendRoute = message.route;
-      suspend(); await shutdown();
-      if (message.route !== backendRoute) { message.devices.forEach(d => d.port.close()); return; }
+      suspend();
+      await shutdown();
+      if (message.route !== backendRoute) {
+        message.devices.forEach((d) => d.port.close());
+        return;
+      }
       updateDevices([], [...devices.keys()]);
       states.clear();
       updateDevices(message.devices, [], message.selected);
       if (!remote && data) reset();
-      generation++; for (const c of clients.values()) c.claimed.clear();
+      generation++;
+      for (const c of clients.values()) c.claimed.clear();
       workspace.kernel?.reset(!!remote);
       send('backend-ready', { backend: remote ? 'real' : 'sim', route: message.route });
       return;
@@ -1251,16 +1644,28 @@ self.onmessage = async ({ data: message }) => {
       return;
     }
     if (message.type === 'reset-scene') {
-      if (remote || executing() || occupied()) { send('scene-reset-failed', { message: msg.kernel.controlActive }); return; }
-      clock.stop(); clearControl();
+      if (remote || executing() || occupied()) {
+        send('scene-reset-failed', { message: msg.kernel.controlActive });
+        return;
+      }
+      clock.stop();
+      clearControl();
       await cancelTasks();
       if (data) reset();
-      send('scene-reset'); return;
+      send('scene-reset');
+      return;
     }
-    if (message.type === 'run') {
+    if (message.type === 'prepare-rua' || message.type === 'run') {
+      const prepare = message.type === 'prepare-rua';
       let owner = clients.get(session);
-      if (owner?.run || accelerated || message.fast && (executing() || teleopRequested ||
-          [...simulations.values()].some(slot => slot.client && slot.client.id !== session))) {
+      if (
+        owner?.run ||
+        (!prepare && accelerated) ||
+        (message.fast &&
+          (executing() ||
+            teleopRequested ||
+            [...simulations.values()].some((slot) => slot.client && slot.client.id !== session)))
+      ) {
         send('finished', { session, success: false, reason: msg.kernel.controlActive });
         return;
       }
@@ -1269,8 +1674,16 @@ self.onmessage = async ({ data: message }) => {
         owner.interrupt = message.interrupt && new Uint8Array(message.interrupt);
         clients.set(session, owner);
       }
+      if (prepare) {
+        owner.preparing ??= startKernel(owner);
+        return;
+      }
       owner.run = Promise.resolve().then(() => execute(owner, message));
-      try { await owner.run; } finally { owner.run = null; }
+      try {
+        await owner.run;
+      } finally {
+        owner.run = null;
+      }
       return;
     }
     if (message.type === 'activate' && data && !remote) clock.start();
@@ -1281,13 +1694,13 @@ self.onmessage = async ({ data: message }) => {
       owner.stopped = true;
       finishControl(owner);
       if (!owner.run) send('finished', { session, stopped: true });
-    }
-    else if (message.type === 'drag' && !remote && clock.active) drag?.set(message.value);
+    } else if (message.type === 'drag' && !remote && clock.active) drag?.set(message.value);
     else if (message.type === 'reset') {
       clock.stop();
       await shutdown();
       if (!remote && data) reset();
-      states.clear(); workspace.claimed.clear();
+      states.clear();
+      workspace.claimed.clear();
       seed = message.files;
       workspace.filesystem?.mount(seed);
       workspace.kernel?.reset(!!remote);
@@ -1300,15 +1713,21 @@ self.onmessage = async ({ data: message }) => {
 
 function updateRemote(target, message) {
   if (devices.get(target.info.id)?.remote !== target) return;
-  if (message.type === 'remote-result') { target.response(message); return; }
-  if (message.type === 'remote-control') { target.controlEvent(message.event); return; }
+  if (message.type === 'remote-result') {
+    target.response(message);
+    return;
+  }
+  if (message.type === 'remote-control') {
+    target.controlEvent(message.event);
+    return;
+  }
   if (message.type !== 'remote-state') return;
   target.receive(message.state);
 }
 
 function drainComms() {
   for (const message of pendingComms.splice(0)) {
-    const cell = workspace.cell = message.cell;
+    const cell = (workspace.cell = message.cell);
     try {
       workspace.kernel.receive(JSON.stringify(message.message), cell, message.request);
     } catch (error) {

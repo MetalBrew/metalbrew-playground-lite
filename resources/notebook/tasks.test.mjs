@@ -3,18 +3,36 @@ import assert from 'node:assert/strict';
 import { agentTasks } from '../../src/notebook/tasks.js';
 
 function runtime(backend = 'sim', confirm = async () => false) {
-  const sent = [], released = [], listeners = new Set();
-  const robots = ['Cyan', 'Amber'].map(id => ({ id, identity: id + '-1' }));
-  const devices = robots.map(info => ({ info, id: info.id }));
-  const project = { id: 'devices', files: new Map(), subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); } };
-  const tasks = agentTasks({ project, devices: () => devices, confirm,
-    send(type, data) { sent.push({ type, ...data }); }, release(session) { released.push(session); } });
+  const sent = [],
+    released = [],
+    listeners = new Set();
+  const robots = ['Cyan', 'Amber'].map((id) => ({ id, identity: id + '-1' }));
+  const devices = robots.map((info) => ({ info, id: info.id }));
+  const project = {
+    id: 'devices',
+    files: new Map(),
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+  };
+  const tasks = agentTasks({
+    project,
+    devices: () => devices,
+    confirm,
+    send(type, data) {
+      sent.push({ type, ...data });
+    },
+    release(session) {
+      released.push(session);
+    },
+  });
   function start(robot) {
     const signal = new AbortController().signal;
     const chat = robot ? { binding: { ...robot, backend, project: project.id } } : {};
     const ctx = tasks.begin(signal, chat, {
       status: () => ({ backend, ready: true, robots, selected: 'Cyan' }),
-      ruaSession: input => input.action,
+      ruaSession: (input) => input.action,
     });
     return { ...ctx, binding: chat.binding, end: () => tasks.end(signal) };
   }
@@ -23,9 +41,11 @@ function runtime(backend = 'sim', confirm = async () => false) {
 
 test('Concurrent Python runs keep output, cancellation and cleanup local to the originating turn', async () => {
   const { tasks, start, sent, released, listeners } = runtime();
-  const a = start(), b = start();
-  const first = a.runCode('x=1'), second = b.runCode('x=2');
-  const [cyan, amber] = sent.map(m => m.session);
+  const a = start(),
+    b = start();
+  const first = a.runCode('x=1'),
+    second = b.runCode('x=2');
+  const [cyan, amber] = sent.map((m) => m.session);
   assert.notEqual(cyan, amber);
   assert.throws(() => a.runCode('x=3'));
   tasks.receive({ type: 'output', session: amber, text: 'two' });
@@ -52,16 +72,22 @@ test('Concurrent Python runs keep output, cancellation and cleanup local to the 
 
 test('REAL RUA grants stay bound to the exact device and cannot authorize another chat', async () => {
   const { tasks, start, sent, robots, devices } = runtime('real');
-  const a = start(robots[0]), b = start(robots[1]), c = start();
+  const a = start(robots[0]),
+    b = start(robots[1]),
+    c = start();
   await assert.rejects(a.rua('state', b.binding));
   const runs = [a.rua('state', a.binding), b.rua('state', b.binding), c.runCode('read()')];
-  assert.deepEqual(sent.map(m => m.target), ['Cyan', 'Amber', undefined]);
+  assert.deepEqual(
+    sent.map((m) => m.target),
+    ['Cyan', 'Amber', undefined],
+  );
   assert.equal(sent[0].files, undefined);
   assert.equal(await a.permission.acquire(devices[0]), true);
   assert.equal(await a.permission.acquire(devices[1]), false);
   assert.equal(await b.permission.acquire(devices[1]), true);
   assert.equal(await c.permission.acquire(devices[0]), false);
-  for (const { session } of sent) tasks.receive({ type: 'finished', session, success: true, reply: { ok: true } });
+  for (const { session } of sent)
+    tasks.receive({ type: 'finished', session, success: true, reply: { ok: true } });
   await Promise.all(runs);
   a.end();
   assert.equal(a.permission.allowed(devices[0]), false);
@@ -74,7 +100,10 @@ test('REAL RUA grants stay bound to the exact device and cannot authorize anothe
 
 test('Agent handoffs use REAL permission for the named device', async () => {
   const asked = [];
-  const { start, tasks } = runtime('real', async (device, text) => { asked.push([device, text]); return true; });
+  const { start, tasks } = runtime('real', async (device, text) => {
+    asked.push([device, text]);
+    return true;
+  });
   const agent = start();
   const input = { action: 'send', robot: 'Amber', text: 'inspect' };
   await assert.rejects(agent.ruaSession(input), /permission/);

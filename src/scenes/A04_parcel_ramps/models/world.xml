@@ -531,8 +531,8 @@
     <general name="left_wrist_roll_joint" joint="left_wrist_roll_joint" ctrlrange="-2.67 2.67" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -6.52773328438" />
     <general name="left_wrist_yaw_joint" joint="left_wrist_yaw_joint" ctrlrange="-0.7854 0.7854" ctrllimited="false" forcerange="-12.5 12.5" input="pos" biastype="affine" gainprm="299.878" biasprm="0 -299.878060123 -4.8205937193" />
     <general name="left_wrist_pitch_joint" joint="left_wrist_pitch_joint" ctrlrange="-1.309 1.309" ctrllimited="false" forcerange="-12.5 12.5" input="pos" biastype="affine" gainprm="299.878" biasprm="0 -299.878060123 -4.73347391936" />
-    <general name="left/dm_left_gripper_drive_joint" joint="left/dm_left_gripper_drive_joint" ctrlrange="0 2.52901" forcerange="-3 3" input="pos" biastype="affine" gainprm="2.40585" biasprm="0 -2.40584626272 -0.102107286675" />
-    <general name="right/dm_right_gripper_drive_joint" joint="right/dm_right_gripper_drive_joint" ctrlrange="0 2.52901" forcerange="-3 3" input="pos" biastype="affine" gainprm="2.40585" biasprm="0 -2.40584626272 -0.102107286675" />
+    <general name="left/dm_left_gripper_drive_joint" joint="left/dm_left_gripper_drive_joint" ctrlrange="0 2.52901" forcerange="-3 3" input="pos" biastype="affine" gainprm="1.0692650056520827" biasprm="0 -1.0692650056520827 -0.06807152444988494" />
+    <general name="right/dm_right_gripper_drive_joint" joint="right/dm_right_gripper_drive_joint" ctrlrange="0 2.52901" forcerange="-3 3" input="pos" biastype="affine" gainprm="1.0692650056520827" biasprm="0 -1.0692650056520827 -0.06807152444988494" />
   </actuator>
   <custom>
     <numeric name="right_hand_mount" size="3" data="0.11879 -0.029552 -1.2824e-05" />

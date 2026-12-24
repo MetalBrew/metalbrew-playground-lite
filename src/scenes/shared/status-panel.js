@@ -4,9 +4,14 @@ export function bindStatusPanel(selector, prefix, fields, bind) {
     let panel = panels.get(detail);
     if (!panel || !detail.contains(panel.card)) {
       const card = detail.querySelector(selector);
-      if (!card) { panels.delete(detail); return; }
-      const nodes = Object.fromEntries(fields.map((name) => [name, card.querySelector(`[data-${prefix}-${name}]`)]));
-      if (Object.values(nodes).some(node => !node)) return;
+      if (!card) {
+        panels.delete(detail);
+        return;
+      }
+      const nodes = Object.fromEntries(
+        fields.map((name) => [name, card.querySelector(`[data-${prefix}-${name}]`)]),
+      );
+      if (Object.values(nodes).some((node) => !node)) return;
       panel = { card, update: bind(card, nodes) };
       panels.set(detail, panel);
     }

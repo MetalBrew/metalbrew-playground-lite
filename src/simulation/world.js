@@ -14,12 +14,32 @@ export function updateStatus(runtime, status) {
   Object.assign(status, runtime.extension.status?.(runtime, status));
 }
 
-export async function createSceneWorld(mj, downloads, environment, model, data, instances, extension, prepare) {
+export async function createSceneWorld(
+  mj,
+  downloads,
+  environment,
+  model,
+  data,
+  instances,
+  extension,
+  prepare,
+) {
   const { physics } = environment;
   const meta = bindWorld(mj, model, physics, instances, extension);
-  const runtime = { model, data, meta, extension, instances, resources: physics.resources,
-    name: environment.scene, rate: 1, layout: 0, stable: Array(5).fill(NaN),
-    hands: meta.hand_a.map(row => row.map(() => 0)), targets: structuredClone(meta.targets) };
+  const runtime = {
+    model,
+    data,
+    meta,
+    extension,
+    instances,
+    resources: physics.resources,
+    name: environment.scene,
+    rate: 1,
+    layout: 0,
+    stable: Array(5).fill(NaN),
+    hands: meta.hand_a.map((row) => row.map(() => 0)),
+    targets: structuredClone(meta.targets),
+  };
   prepare?.(runtime, meta);
   await extension.initialize?.(runtime, downloads);
   return {
@@ -34,15 +54,23 @@ export async function createSceneWorld(mj, downloads, environment, model, data, 
       mj.mj_forward(model, data);
       extension.resetAfter?.(runtime);
     },
-    control(input) { extension.message?.(runtime, input); },
+    control(input) {
+      extension.message?.(runtime, input);
+    },
     stepWorld() {
-      meta.hand_a.forEach((row, side) => row.forEach((a, i) => { runtime.hands[side][i] = data.ctrl[a]; }));
+      meta.hand_a.forEach((row, side) =>
+        row.forEach((a, i) => {
+          runtime.hands[side][i] = data.ctrl[a];
+        }),
+      );
       stepWorld(mj, runtime);
     },
     afterSteps(elapsed) {
       extension.afterSteps?.(runtime);
       extension.control?.(runtime, elapsed);
     },
-    dispose() { extension.dispose?.(runtime); },
+    dispose() {
+      extension.dispose?.(runtime);
+    },
   };
 }

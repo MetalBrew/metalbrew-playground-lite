@@ -11,12 +11,13 @@ import { conversations, activeId, chooseChat, resetChat, ruaId, syncRua, turns }
 export function chatControls(header, actions, change) {
   const t = () => msg.createMode;
   function activate(id) {
-    const live = runtime(), binding = conversations.get(id)?.binding;
+    const live = runtime(),
+      binding = conversations.get(id)?.binding;
     if (binding) {
       const state = live.status();
       if (state.switching) return;
       if (state.backend !== binding.backend || state.selected !== binding.id) {
-        live.selectRobot(binding.backend, binding.id).catch(error => live.ui.toast(error.message));
+        live.selectRobot(binding.backend, binding.id).catch((error) => live.ui.toast(error.message));
       }
     }
     const previous = activeId;
@@ -54,12 +55,12 @@ export function chatControls(header, actions, change) {
     const robot = chat.binding;
     const title = chat[0]?.subject || chat[0]?.prompt || t().newChat;
     if (robot) {
-      if (!await ask(t().resetRua, t().resetRuaConfirm(robot.id), t().resetRua)) return;
-    } else if (chat.length && !await ask(t().deleteChat, title.slice(0, 120), t().delete)) return;
+      if (!(await ask(t().resetRua, t().resetRuaConfirm(robot.id), t().resetRua))) return;
+    } else if (chat.length && !(await ask(t().deleteChat, title.slice(0, 120), t().delete))) return;
     if (conversations.get(id) !== chat) return;
     resetChat(id);
     if (id === activeId) {
-      const next = robot ? id : [...conversations.keys()].findLast(key => !conversations.get(key).binding);
+      const next = robot ? id : [...conversations.keys()].findLast((key) => !conversations.get(key).binding);
       activate(next ?? randomUUID());
     } else navigation.update();
   }
@@ -95,11 +96,19 @@ export function chatControls(header, actions, change) {
     access.disabled = !!binding;
     access.hidden = access.disabled && binding.backend !== 'real';
     if ((access.disabled || access.hidden) && panel.matches(':popover-open')) panel.hidePopover();
-    const mode = access.disabled ? 'full' : runtime()?.permission?.mode ?? 'read';
+    const mode = access.disabled ? 'full' : (runtime()?.permission?.mode ?? 'read');
     label.textContent = (binding ? '' : t().access + (locale === 'zh' ? '：' : ': ')) + t()[modes[mode]];
     access.dataset.mode = mode;
     access.title = label.textContent;
     access.setAttribute('aria-label', access.title);
   }
-  return { refresh, newChat, openRua, robots, removeChat, shortcuts: navigation.shortcuts, updateHistory: navigation.update };
+  return {
+    refresh,
+    newChat,
+    openRua,
+    robots,
+    removeChat,
+    shortcuts: navigation.shortcuts,
+    updateHistory: navigation.update,
+  };
 }

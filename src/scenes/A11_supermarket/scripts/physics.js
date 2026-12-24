@@ -3,7 +3,7 @@ import { BarcodeScanner } from '@lite/shared/barcode/scanner.js';
 
 export const catchUp = true;
 
-const settleSeconds = .16;
+const settleSeconds = 0.16;
 const maxOrderUnits = 6;
 const randomInt = (low, high) => low + Math.floor(Math.random() * (high - low + 1));
 
@@ -22,7 +22,10 @@ function orderLines(stock, previous) {
       remaining -= quantity;
       return { sku, quantity, scanned: 0, packed: 0 };
     });
-    signature = lines.map(({ sku, quantity }) => `${sku}:${quantity}`).sort().join();
+    signature = lines
+      .map(({ sku, quantity }) => `${sku}:${quantity}`)
+      .sort()
+      .join();
   } while (signature === previous);
   return { lines, signature };
 }
@@ -48,9 +51,12 @@ class OrderPicking {
         scanner.readable[i] = unit?.held && !unit.resting ? 1 : 0;
       }
     };
-    this.scanner = new BarcodeScanner(this.meta, runtime.model,
-      (samples, geom) => samples.length ? this.surfaces.get(geom)?.serial : null,
-      { maxRange: .95, confirm: false });
+    this.scanner = new BarcodeScanner(
+      this.meta,
+      runtime.model,
+      (samples, geom) => (samples.length ? this.surfaces.get(geom)?.serial : null),
+      { maxRange: 0.95, confirm: false },
+    );
     this.supported = [];
   }
 
@@ -59,7 +65,9 @@ class OrderPicking {
     this.lines = lines;
     this.signature = signature;
     const previous = this.number;
-    do { this.number = randomInt(100, 999); } while (this.number === previous);
+    do {
+      this.number = randomInt(100, 999);
+    } while (this.number === previous);
     this.result = 'pending';
     this.issue = null;
     this.last = null;
@@ -93,28 +101,36 @@ class OrderPicking {
     supported.length = 0;
     for (const unit of this.units.values()) {
       const i = unit.body * 3;
-      unit.inside = Math.abs(xipos[i] - center[0]) < opening[0] - .007 &&
-        Math.abs(xipos[i + 1] - center[1]) < opening[1] - .007 &&
-        xipos[i + 2] > center[2] + .012 && xipos[i + 2] < center[2] + height;
+      unit.inside =
+        Math.abs(xipos[i] - center[0]) < opening[0] - 0.007 &&
+        Math.abs(xipos[i + 1] - center[1]) < opening[1] - 0.007 &&
+        xipos[i + 2] > center[2] + 0.012 &&
+        xipos[i + 2] < center[2] + height;
       unit.support = false;
       unit.resting = false;
       unit.fingers = 0;
       unit.neighbors.length = 0;
     }
-    const contacts = data.contact, parents = model.geom_bodyid, mask = this.scanner.fingerMask;
+    const contacts = data.contact,
+      parents = model.geom_bodyid,
+      mask = this.scanner.fingerMask;
     for (let i = 0; i < data.ncon; i++) {
       const contact = contacts.get(i);
-      const a = contact.geom1, b = contact.geom2, bodyA = parents[a], bodyB = parents[b];
-      const first = this.byBody.get(bodyA), second = this.byBody.get(bodyB);
+      const a = contact.geom1,
+        b = contact.geom2,
+        bodyA = parents[a],
+        bodyB = parents[b];
+      const first = this.byBody.get(bodyA),
+        second = this.byBody.get(bodyB);
       if (first || second) {
         const up = contact.frame[2];
         if (first) {
           first.fingers |= mask[b];
-          first.resting ||= !mask[b] && up < -.35;
+          first.resting ||= !mask[b] && up < -0.35;
         }
         if (second) {
           second.fingers |= mask[a];
-          second.resting ||= !mask[a] && up > .35;
+          second.resting ||= !mask[a] && up > 0.35;
         }
       }
       if (first?.inside) {
@@ -139,9 +155,11 @@ class OrderPicking {
     this.unscanned = 0;
     for (const line of this.lines) line.packed = 0;
     for (const unit of this.units.values()) {
-      const v = unit.dof, fingers = unit.fingers;
-      unit.held = hands.some((hand, i) => ((fingers >>> (2 * i)) & 3) === 3 && handClosure(hand) > .25);
-      const quiet = Math.hypot(qvel[v], qvel[v + 1], qvel[v + 2]) < .095 &&
+      const v = unit.dof,
+        fingers = unit.fingers;
+      unit.held = hands.some((hand, i) => ((fingers >>> (2 * i)) & 3) === 3 && handClosure(hand) > 0.25);
+      const quiet =
+        Math.hypot(qvel[v], qvel[v + 1], qvel[v + 2]) < 0.095 &&
         Math.hypot(qvel[v + 3], qvel[v + 4], qvel[v + 5]) < 2.2;
       if (!unit.inside || !unit.support || unit.held) unit.since = Infinity;
       else if (quiet) unit.since = Math.min(unit.since, data.time);
@@ -158,26 +176,48 @@ class OrderPicking {
     this.scanner.update(runtime, this.project);
     if (this.result === 'pending') {
       if (this.scanner.read) this.scan(this.scanner.read);
-      if (this.result === 'pending' && !this.unscanned && this.lines.every(({ packed, quantity }) => packed === quantity)) {
+      if (
+        this.result === 'pending' &&
+        !this.unscanned &&
+        this.lines.every(({ packed, quantity }) => packed === quantity)
+      ) {
         this.result = 'complete';
       }
     }
     const { number, lines, result, last, issue, unscanned, scanner, meta } = this;
     return {
-      number, lines, result, last, issue, unscanned, display: meta.display,
-      active: scanner.active, laser: scanner.fan.subarray(0, scanner.laserCount * 6),
+      number,
+      lines,
+      result,
+      last,
+      issue,
+      unscanned,
+      display: meta.display,
+      active: scanner.active,
+      laser: scanner.fan.subarray(0, scanner.laserCount * 6),
     };
   }
 }
 
-export function initialize(runtime) { runtime.orderPicking = new OrderPicking(runtime); }
-export function reset(runtime) { runtime.orderPicking.reset(); }
-export function resetMotion(runtime) { runtime.orderPicking.scanner.reset(); }
-export function snapshot(runtime) { return { supermarket: runtime.orderPicking.snapshot(runtime) }; }
-export function dispose(runtime) { runtime.orderPicking?.scanner.dispose(); }
+export function initialize(runtime) {
+  runtime.orderPicking = new OrderPicking(runtime);
+}
+export function reset(runtime) {
+  runtime.orderPicking.reset();
+}
+export function resetMotion(runtime) {
+  runtime.orderPicking.scanner.reset();
+}
+export function snapshot(runtime) {
+  return { supermarket: runtime.orderPicking.snapshot(runtime) };
+}
+export function dispose(runtime) {
+  runtime.orderPicking?.scanner.dispose();
+}
 
 export function transfer({ orderPicking: before }, { orderPicking: after }) {
-  for (const key of ['number', 'signature', 'result', 'issue', 'last', 'unscanned', 'lines']) after[key] = structuredClone(before[key]);
+  for (const key of ['number', 'signature', 'result', 'issue', 'last', 'unscanned', 'lines'])
+    after[key] = structuredClone(before[key]);
   for (const [serial, unit] of after.units) {
     const { scanned, packed, since } = before.units.get(serial);
     Object.assign(unit, { scanned, packed, since });
@@ -186,5 +226,5 @@ export function transfer({ orderPicking: before }, { orderPicking: after }) {
 
 export function bind(meta, indices, tools, scoped) {
   const refs = meta.bindings.supermarket;
-  refs.fingers = tools.flatMap(tool => scoped(tool.profile.bindings.supermarket.fingers, tool.id));
+  refs.fingers = tools.flatMap((tool) => scoped(tool.profile.bindings.supermarket.fingers, tool.id));
 }

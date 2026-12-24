@@ -16,12 +16,17 @@ export function editCell(project, { action, id, type, source, index, path = proj
   if (!path) throw Error(msg.createMode.noNotebook);
   const book = parseDocument(project.files.get(path));
   const cells = book.cells;
-  const i = cells.findIndex(cell => cell.id === id);
+  const i = cells.findIndex((cell) => cell.id === id);
   if (action !== 'insert' && i === -1) throw Error('Missing cell');
   if (action === 'insert') {
     id = randomUUID();
-    cells.splice(index ?? cells.length, 0, { cell_type: type, id, source: source ?? '', metadata: {},
-      ...(type === 'code' && { outputs: [], execution_count: null }) });
+    cells.splice(index ?? cells.length, 0, {
+      cell_type: type,
+      id,
+      source: source ?? '',
+      metadata: {},
+      ...(type === 'code' && { outputs: [], execution_count: null }),
+    });
   } else if (action === 'delete') cells.splice(i, 1);
   else if (action === 'move') cells.splice(index, 0, ...cells.splice(i, 1));
   else if (action === 'edit') cells[i].source = source;
@@ -36,7 +41,7 @@ export function createCellControls({ project, detail, editors }) {
   function markdown(row, id) {
     if (row.querySelector('textarea')) return;
     const field = element('textarea', 'cr-md');
-    field.value = parseDocument(project.files.get(project.book)).cells.find(c => c.id === id).source;
+    field.value = parseDocument(project.files.get(project.book)).cells.find((c) => c.id === id).source;
     const initial = field.value;
     field.rows = Math.min(18, Math.max(5, field.value.split('\n').length + 3));
     row.replaceChildren(field);
@@ -44,13 +49,17 @@ export function createCellControls({ project, detail, editors }) {
     field.onblur = () => {
       field.remove();
       if (!row.isConnected || !project.book) return;
-      const latest = parseDocument(project.files.get(project.book)).cells.find(c => c.id === id);
+      const latest = parseDocument(project.files.get(project.book)).cells.find((c) => c.id === id);
       if (!latest || row.childNodes.length) return;
       row.innerHTML = renderMarkdown(latest.source);
       decorate();
     };
-    field.onkeydown = event => {
-      if (event.key === 'Escape') { field.value = initial; field.oninput(); field.blur(); }
+    field.onkeydown = (event) => {
+      if (event.key === 'Escape') {
+        field.value = initial;
+        field.oninput();
+        field.blur();
+      }
       if (event.key === 'Enter' && event.shiftKey) field.blur();
     };
     field.focus();
@@ -58,11 +67,15 @@ export function createCellControls({ project, detail, editors }) {
   function add(type, index) {
     const id = editCell(project, { action: 'insert', type, index });
     const editor = editors.get(id);
-    if (editor) { editor.dom.scrollIntoView({ block: 'nearest' }); editor.focus(); }
-    else markdown(doc.querySelector('[data-markdown="' + id + '"]'), id);
+    if (editor) {
+      editor.dom.scrollIntoView({ block: 'nearest' });
+      editor.focus();
+    } else markdown(doc.querySelector('[data-markdown="' + id + '"]'), id);
   }
-  footer.append(button(msg.createMode.insertCode, Code, () => add('code'), 'Python'),
-    button(msg.createMode.insertMarkdown, Text, () => add('markdown'), 'Markdown'));
+  footer.append(
+    button(msg.createMode.insertCode, Code, () => add('code'), 'Python'),
+    button(msg.createMode.insertMarkdown, Text, () => add('markdown'), 'Markdown'),
+  );
   function decorate() {
     for (const row of doc.querySelectorAll(':scope > [data-cell], :scope > [data-markdown]')) {
       if (row.querySelector('.cr-cell-tools, .cr-md')) continue;
@@ -78,11 +91,16 @@ export function createCellControls({ project, detail, editors }) {
         }
         item(msg.createMode.codeBelow, Code, () => add('code', index() + 1));
         item(msg.createMode.markdownBelow, Text, () => add('markdown', index() + 1));
-        for (const [icon, delta, label] of [[Up, -1, msg.createMode.moveUp], [Down, 1, msg.createMode.moveDown]]) {
-          if (doc.children[index() + delta]) item(label, icon, () => editCell(project, { id, action: 'move', index: index() + delta }));
+        for (const [icon, delta, label] of [
+          [Up, -1, msg.createMode.moveUp],
+          [Down, 1, msg.createMode.moveDown],
+        ]) {
+          if (doc.children[index() + delta])
+            item(label, icon, () => editCell(project, { id, action: 'move', index: index() + delta }));
         }
         item(msg.createMode.delete, Delete, async () => {
-          if (await ask(msg.createMode.deleteThisCell, '', msg.createMode.delete) && row.isConnected) editCell(project, { action: 'delete', id });
+          if ((await ask(msg.createMode.deleteThisCell, '', msg.createMode.delete)) && row.isConnected)
+            editCell(project, { action: 'delete', id });
         });
         return items;
       });
@@ -93,11 +111,15 @@ export function createCellControls({ project, detail, editors }) {
     }
   }
   decorate();
-  const unsubscribe = project.subscribe((changes, origin) => { if (origin !== 'editor') decorate(); });
+  const unsubscribe = project.subscribe((changes, origin) => {
+    if (origin !== 'editor') decorate();
+  });
   return () => {
     unsubscribe();
     footer.remove();
-    doc.querySelectorAll('.cr-cell-tools').forEach(item => item.remove());
-    doc.querySelectorAll('[data-markdown]').forEach(item => { item.ondblclick = null; });
+    doc.querySelectorAll('.cr-cell-tools').forEach((item) => item.remove());
+    doc.querySelectorAll('[data-markdown]').forEach((item) => {
+      item.ondblclick = null;
+    });
   };
 }

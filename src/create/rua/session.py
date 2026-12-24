@@ -11,22 +11,50 @@ import math
 import traceback
 
 import numpy as np
-from _rua import activity, invoke, publish, team
+from metalbrew_sdk.browser import ensure_package
 from metalbrew_sdk.camera.frame import CameraFrame
 from metalbrew_sdk.rua import RUA
-from PIL import Image
 from pyodide.ffi import run_sync
+from rua_session import activity, invoke, publish
+
+moved = False
 
 
 def call(op, *, channel=None, **args):
+    global moved
+    if "solver" in args and args["solver"] != active_solver:
+        raise ValueError("Use the solver selected in RUA")
     payload = json.dumps(
         dict(op=op, **args), allow_nan=False, default=lambda x: x.tolist()
     )
     result = run_sync(invoke(payload, channel)).to_py()
+    motion = op in (
+        "goto",
+        "arc",
+        "hands",
+        "gripper",
+        "pick_place",
+        "write",
+    ) and not args.get("dry_run")
+    if motion:
+        moved = True
     if "error" in result:
         raise RuntimeError(result["error"])
+    if "views" in result:
+        return result["views"]
     if "frame" not in result:
-        return json.loads(result["json"])
+        value = json.loads(result["json"])
+        if motion and isinstance(value, dict):
+            if op == "hands":
+                for side, angles in value.items():
+                    print(side, "angles", np.round(angles, 3))
+            else:
+                print(
+                    op,
+                    "both" if args.get("other") is not None else args["side"],
+                    feedback(value),
+                )
+        return value
     meta = json.loads(result["frame"])
     shape = meta.pop("shape")
     for key in ("position", "rotation"):
@@ -42,6 +70,9 @@ def call(op, *, channel=None, **args):
 
 
 def as_image(image):
+    ensure_package("PIL")
+    from PIL import Image
+
     if isinstance(image, CameraFrame):
         image = image.rgb
     if not isinstance(image, Image.Image):
@@ -61,7 +92,11 @@ def photo(image):
 
 def preview(image, shared=False):
     output = io.BytesIO()
-    as_image(image).save(output, format="PNG")
+    picture = as_image(image)
+    if not shared and picture.mode == "RGB":
+        picture.save(output, format="JPEG", quality=90)
+    else:
+        picture.save(output, format="PNG", compress_level=1)
     publish(output.getvalue(), shared)
 
 
@@ -80,7 +115,7 @@ def compact(value):
         value = value.item()
     if isinstance(value, str):
         return value[:96]
-    if isinstance(value, (int, float)) and math.isfinite(value):
+    if isinstance(value, int) or isinstance(value, float) and math.isfinite(value):
         return value
     if (
         isinstance(value, (tuple, list))
@@ -96,8 +131,13 @@ def arguments(signature, args, kwargs):
     params = {}
     for key, value in bound.items():
         if key == "self":
-            if isinstance(value, CameraFrame):
-                params["cam"] = value.camera
+            continue
+        elif key == "frames" and isinstance(value, (tuple, list)):
+            params["count"] = len(value)
+        elif key in ("left", "right") and isinstance(value, (list, tuple, np.ndarray)):
+            params[key] = compact(value[:3])
+        elif key in ("hand", "left", "right") and isinstance(value, dict):
+            params[key] = ", ".join(value)
         elif key == "joints" and isinstance(value, dict):
             params["count"] = len(value)
         elif key == "model" and isinstance(value, dict):
@@ -120,19 +160,20 @@ def feedback(value):
         return {"camera": value.camera, "resolution": value.rgb.shape[1::-1]}
     if isinstance(value, dict):
         result = {}
-        keys = "ok reachable blocked solver at width holding position center extent error_m"
+        keys = "ok solver at width_m effort position center extent error_m err_deg"
         for key in keys.split():
             if (item := compact(value.get(key))) is not None:
                 result[key] = item
+        if "tcps" in value:
+            result["tcps"] = value["tcps"]
+        if "stages" in value:
+            result["stages"] = value["stages"]
         return result or None
     return compact(value)
 
 
 def emit(**event):
-    try:
-        activity(json.dumps(event, allow_nan=False))
-    except (TypeError, ValueError, OverflowError):
-        activity('{"method":"python"}' if "method" in event else '{"done":true}')
+    activity(json.dumps(event, allow_nan=False))
 
 
 active = False
@@ -148,12 +189,7 @@ def traced(function):
             return function(*args, **kwargs)
         active = True
         try:
-            try:
-                params = arguments(signature, args, kwargs)
-            except (TypeError, ValueError, OverflowError):
-                emit(method="python")
-            else:
-                emit(method=function.__name__, args=params)
+            emit(method=function.__name__, args=arguments(signature, args, kwargs))
             value = function(*args, **kwargs)
             failed = isinstance(value, dict) and value.get("ok") is False
             emit(
@@ -195,9 +231,9 @@ class Team:
         return call("wait_for", channel="team", peer=peer, after=after, timeout=timeout)
 
 
-for cls in (RUA, CameraFrame, Team):
+for cls in (RUA, Team):
     for method, function in inspect.getmembers(cls, inspect.isfunction):
-        if not method.startswith("_"):
+        if not method.startswith("_") and method not in ("frame", "resolve_model"):
             setattr(cls, method, traced(function))
 display = traced(display)
 
@@ -216,8 +252,6 @@ def load(name, globals=None, locals=None, fromlist=(), level=0):
     ):
         raise ImportError("Only local numerical and vision modules are available")
     if name == "cv2":
-        from metalbrew_sdk._browser import ensure_package
-
         ensure_package(name)
     return __import__(name, fromlist=fromlist)
 
@@ -234,19 +268,127 @@ scope = {
     "np": np,
     "math": math,
     "display": display,
+    "team": Team(),
 }
-if team:
-    scope["team"] = Team()
+reserved = frozenset(scope) | {"s", "views", "f", "observe", "start", "before", "hands"}
 
 
-def execute(code):
+snapshot = {"s": None, "views": {}, "hands": {}}
+prefix = ""
+last_value = None
+
+
+def observe():
+    global moved, snapshot
+    moved = False
+    robot = scope["robot"]
+    before = snapshot
+    previous = before["s"]
+    scope.update(s=None, views={}, f=None, hands={}, before=before)
+    state = scope["s"] = robot.state()
+    snapshot = {key: scope[key] for key in ("s", "views", "hands")}
+    scope.setdefault("start", snapshot)
+    print(state.capabilities, state.arms, state.cameras)
+    if state.cameras:
+        try:
+            views = robot.look("all", tile=True, raw=state.backend == "real")
+        except (RuntimeError, ValueError, OSError) as exc:
+            print("Views unavailable:", exc)
+        else:
+            scope["views"].update(views)
+            scope["f"] = next(iter(views.values()))
+            for key, frame in views.items():
+                prior = before["views"].get(key)
+                repeated = prior is not None and (
+                    frame.sequence is not None
+                    and prior.sequence == frame.sequence
+                    or frame.time is not None
+                    and prior.time == frame.time
+                )
+                print(
+                    key,
+                    "same sequence/time" if repeated else "",
+                    frame.rgb.shape[:2],
+                    frame.sync,
+                    "sequence",
+                    frame.sequence,
+                    "time",
+                    frame.time,
+                )
+    for side, arm in state.arms.items():
+        if previous:
+            old = previous.arms[side]
+            if "tcp" in arm and "tcp" in old:
+                print(
+                    side,
+                    "delta_xyz_m",
+                    np.round(np.subtract(arm["tcp"][:3], old["tcp"][:3]), 5),
+                )
+            if arm.get("width_m") is not None and old.get("width_m") is not None:
+                print(side, "delta_width_m", round(arm["width_m"] - old["width_m"], 5))
+        if arm["tool"] == "wuji_hand2":
+            try:
+                hand = scope["hands"][side] = robot.hand(side)
+            except (RuntimeError, ValueError) as exc:
+                print(side, "hand unavailable:", exc)
+                continue
+            print(
+                side,
+                "angles",
+                np.round(hand.angles, 3),
+                "effort",
+                np.round(hand.effort, 3),
+            )
+            if hand.tips is not None:
+                print(side, "tips", np.round(hand.tips, 4))
+                pinch = np.linalg.norm(hand.tips[1:] - hand.tips[0], axis=1)
+                print(side, "thumb_gaps_m", np.round(pinch, 4))
+                prior = before["hands"].get(side)
+                if prior is not None and prior.tips is not None:
+                    print(side, "delta_tips_m", np.round(hand.tips - prior.tips, 4))
+
+
+scope["observe"] = observe
+
+
+saved_names = set()
+
+
+def skill_globals(table):
+    for symbol in table.get_symbols():
+        if symbol.is_referenced() and symbol.is_global():
+            yield symbol.get_name()
+    for child in table.get_children():
+        yield from skill_globals(child)
+
+
+def execute(code, partial=False, solver="ik"):
+    global prefix, last_value, active_solver
+    active_solver = scope["robot"].solver = solver
     try:
-        tree = ast.parse(code, "<robot>")
+        if prefix is None:
+            return None
+        if not code.startswith(prefix):
+            raise ValueError("Python arguments changed during streaming")
+        try:
+            tree = ast.parse(code[len(prefix) :], "<robot>")
+        except SyntaxError:
+            if partial:
+                return
+            raise
+        if partial and not all(
+            isinstance(node, (ast.Assign, ast.Expr, ast.Import, ast.ImportFrom))
+            for node in tree.body
+        ):
+            return
         for node in ast.walk(tree):
+            if partial and isinstance(node, ast.Name) and node.id == "team":
+                return
             if isinstance(node, ast.Attribute) and (
                 node.attr.startswith("_")
                 or node.attr
                 in {
+                    "request",
                     "gi_frame",
                     "cr_frame",
                     "ag_frame",
@@ -274,19 +416,78 @@ def execute(code):
                 node.id if isinstance(node, ast.Name) else node.name
             ).startswith("__"):
                 raise ValueError("Private names unavailable")
-        last = (
-            tree.body.pop().value
-            if tree.body and isinstance(tree.body[-1], ast.Expr)
-            else None
-        )
-        exec(compile(tree, "<robot>", "exec"), scope)
-        if last is not None:
-            value = eval(compile(ast.Expression(last), "<robot>", "eval"), scope)
-            if isinstance(value, CameraFrame):
-                print(value.camera, value.frame_id, value.rgb.shape, "t =", value.time)
-            elif value is not None:
-                print(repr(value))
-        return True
+        skills = {}
+        for node in tree.body:
+            if not isinstance(node, ast.FunctionDef) or not any(
+                isinstance(d, ast.Name) and d.id == "skill" for d in node.decorator_list
+            ):
+                continue
+            if node.name in reserved or len(node.decorator_list) != 1:
+                raise ValueError("Use @skill alone on a new function name")
+            if (
+                node.returns
+                or node.type_params
+                or any(
+                    isinstance(a, ast.arg) and a.annotation for a in ast.walk(node.args)
+                )
+            ):
+                raise ValueError("Use a plain function without annotations for @skill")
+            for default in (*node.args.defaults, *node.args.kw_defaults):
+                if default is not None:
+                    ast.literal_eval(default)
+            node.decorator_list.clear()
+            skills[node.name] = {
+                "source": ast.unparse(node),
+                "signature": f"{node.name}({ast.unparse(node.args)})",
+                "purpose": (ast.get_docstring(node) or "").split("\n", 1)[0][:120],
+            }
+        for name, skill in skills.items():
+            table = symtable.symtable(skill["source"], "<skill>", "exec")
+            missing = (
+                set(skill_globals(table))
+                - reserved
+                - allowed.keys()
+                - saved_names
+                - skills.keys()
+            )
+            if missing:
+                raise ValueError(
+                    f"{name} needs turn-local names: {', '.join(sorted(missing))}"
+                )
+        if tree.body:
+            last = (
+                tree.body.pop().value if isinstance(tree.body[-1], ast.Expr) else None
+            )
+            if tree.body:
+                exec(compile(tree, "<robot>", "exec"), scope)
+            last_value = (
+                eval(compile(ast.Expression(last), "<robot>", "eval"), scope)
+                if last
+                else None
+            )
+        if partial:
+            prefix = code
+            return
+        if isinstance(last_value, CameraFrame):
+            print(
+                last_value.camera,
+                last_value.frame_id,
+                last_value.rgb.shape,
+                "t =",
+                last_value.time,
+            )
+        elif last_value is not None:
+            print(repr(last_value))
+        return json.dumps(skills) if skills else ""
     except Exception as exc:
+        prefix = None
         print("".join(traceback.format_exception(exc, limit=-4)))
-        return False
+        return None
+    finally:
+        if not partial:
+            prefix, last_value = "", None
+            if moved:
+                try:
+                    observe()
+                except (RuntimeError, ValueError, TimeoutError) as exc:
+                    print("Observation incomplete:", exc)

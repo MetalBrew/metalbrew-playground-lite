@@ -22,10 +22,20 @@ export function readPose(buffer, result) {
   if (!(buffer instanceof ArrayBuffer) || buffer.byteLength !== POSE_BYTES) return false;
   const view = new DataView(buffer);
   if (view.getUint32(0, true) !== PROTOCOL) return false;
-  result.quaternion.set(view.getFloat32(28, true), view.getFloat32(32, true), view.getFloat32(36, true), view.getFloat32(24, true));
+  result.quaternion.set(
+    view.getFloat32(28, true),
+    view.getFloat32(32, true),
+    view.getFloat32(36, true),
+    view.getFloat32(24, true),
+  );
   result.position.set(view.getFloat32(40, true), view.getFloat32(44, true), view.getFloat32(48, true));
   result.time = view.getFloat64(16, true);
-  if (!Number.isFinite(result.time) || ![result.position.x, result.position.y, result.position.z].every(Number.isFinite) || !(Math.abs(result.quaternion.length() - 1) <= 0.02)) return false;
+  if (
+    !Number.isFinite(result.time) ||
+    ![result.position.x, result.position.y, result.position.z].every(Number.isFinite) ||
+    !(Math.abs(result.quaternion.length() - 1) <= 0.02)
+  )
+    return false;
   result.calibration = view.getUint32(12, true);
   result.epoch = view.getUint32(4, true);
   result.sequence = view.getUint32(8, true);

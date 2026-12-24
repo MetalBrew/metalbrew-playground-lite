@@ -1,7 +1,7 @@
 import { unzipSync } from 'fflate';
 
 export function decodeIdle(bytes) {
-  const files = unzipSync(bytes, { filter: file => !file.name.startsWith('body_') });
+  const files = unzipSync(bytes, { filter: (file) => !file.name.startsWith('body_') });
   function array(key, Type = Float32Array) {
     const file = files[key + '.npy'];
     const start = 10 + new DataView(file.buffer, file.byteOffset).getUint16(8, true);
@@ -14,11 +14,16 @@ export function decodeIdle(bytes) {
   const size = names.length / width;
   const loop = (key, columns) => array(key).subarray(start * columns, end * columns);
   const joints = Array.from({ length: width }, (_, i) =>
-    String.fromCodePoint(...names.subarray(i * size, (i + 1) * size)).replace(/\0+$/, ''));
+    String.fromCodePoint(...names.subarray(i * size, (i + 1) * size)).replace(/\0+$/, ''),
+  );
   return {
-    frames: end - start, fps: array('fps')[0], joints,
-    position: loop('joint_pos', width), velocity: loop('joint_vel', width),
-    gripper: loop('gripper_pos', 2), wuji_hand2: loop('hand_pos', 40),
+    frames: end - start,
+    fps: array('fps')[0],
+    joints,
+    position: loop('joint_pos', width),
+    velocity: loop('joint_vel', width),
+    gripper: loop('gripper_pos', 2),
+    wuji_hand2: loop('hand_pos', 40),
   };
 }
 
@@ -34,14 +39,24 @@ export async function loadIdle() {
 
 export function idlePreview(motion, joints) {
   const body = motion.joints.length;
-  const columns = joints.slice(0, body).map(name => motion.joints.indexOf(name));
-  if (columns.includes(-1) || joints.length !== body + 40) throw Error('Invalid preview robot');
+  const channels = joints.map((name, i) => {
+    if (i < body) return [motion.position, body, motion.joints.indexOf(name)];
+    const side = name.includes('left') ? 0 : 1;
+    if (name.startsWith('dm_')) return [motion.gripper, 2, side];
+    const first = joints.indexOf(side ? 'right/r_thumb_cmc_flex' : 'left/l_thumb_cmc_flex');
+    return [motion.wuji_hand2, 40, side * 20 + i - first];
+  });
+  if (channels.some((channel) => channel[2] < 0)) throw Error('Invalid preview robot');
   return (seconds, target) => {
-    const frame = Math.floor(seconds * motion.fps) % motion.frames;
-    for (let i = 0; i < body; i++) target[i] = motion.position[frame * body + columns[i]];
-    const offset = frame * 40;
-    target.set(motion.wuji_hand2.subarray(offset + 20, offset + 40), body);
-    target.set(motion.wuji_hand2.subarray(offset, offset + 20), body + 20);
+    const time = (seconds * motion.fps) % motion.frames;
+    const frame = Math.floor(time),
+      next = (frame + 1) % motion.frames,
+      fraction = time - frame;
+    for (let i = 0; i < channels.length; i++) {
+      const [values, width, column] = channels[i];
+      const start = values[frame * width + column];
+      target[i] = start + (values[next * width + column] - start) * fraction;
+    }
     return target;
   };
 }

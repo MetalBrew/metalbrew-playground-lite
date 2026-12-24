@@ -4,5 +4,9 @@ const hooks = import.meta.glob('../../src/scenes/*/scripts/recording.js', { eage
 export const recordingSpecs = new Map();
 for (const [id, config] of manifests) {
   if (!config.teleop || !config.recording) continue;
-  recordingSpecs.set(id, { models: [config.model], ...config.recording, ...hooks['../../src/scenes/' + id + '/scripts/recording.js'] });
+  recordingSpecs.set(id, {
+    models: [config.model],
+    ...config.recording,
+    ...hooks['../../src/scenes/' + id + '/scripts/recording.js'],
+  });
 }

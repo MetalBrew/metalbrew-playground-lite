@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import mujoco
 import numpy as np
 
@@ -50,7 +52,7 @@ def workcell():
 
 
 class PrintingScene(RobotScene):
-    camera = {
+    camera: ClassVar = {
         "position": [-0.52, 1.78, 0.83],
         "target": [0.44, 1.035, 0.015],
     }

@@ -1,4 +1,16 @@
-import { Box3, Color, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, PlaneGeometry, Quaternion, Ray, ShaderMaterial, Vector3 } from 'three';
+import {
+  Box3,
+  Color,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  Matrix4,
+  Mesh,
+  PlaneGeometry,
+  Quaternion,
+  Ray,
+  ShaderMaterial,
+  Vector3,
+} from 'three';
 import { boilingTemperature } from '@lite/shared/liquid/physics.js';
 
 const count = 24;
@@ -7,9 +19,17 @@ const steamTemperature = 70;
 export function bottleSteam(root, invalidate) {
   const geometry = new InstancedBufferGeometry().copy(new PlaneGeometry(1, 1));
   geometry.instanceCount = count;
-  geometry.setAttribute('seed', new InstancedBufferAttribute(Float32Array.from({ length: count }, (_, i) => i / count), 1));
+  geometry.setAttribute(
+    'seed',
+    new InstancedBufferAttribute(
+      Float32Array.from({ length: count }, (_, i) => i / count),
+      1,
+    ),
+  );
   const material = new ShaderMaterial({
-    transparent: true, depthWrite: false, toneMapped: false,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
     uniforms: { time: { value: 0 }, strength: { value: 0 }, tint: { value: new Color('#e4eef2') } },
     vertexShader: `
       attribute float seed;
@@ -62,14 +82,15 @@ export function bottleSteam(root, invalidate) {
   const mesh = new Mesh(geometry, material);
   mesh.name = 'thermos_steam';
   mesh.frustumCulled = mesh.visible = false;
-  let target = 0, last = performance.now();
+  let target = 0,
+    last = performance.now();
 
   function fade() {
     const now = performance.now();
     const strength = material.uniforms.strength;
     const remaining = (strength.value - target) * Math.exp((last - now) / 120);
     last = now;
-    strength.value = Math.abs(remaining) < .001 ? target : target + remaining;
+    strength.value = Math.abs(remaining) < 0.001 ? target : target + remaining;
     mesh.visible = target > 0 || strength.value > 0;
   }
 
@@ -78,18 +99,29 @@ export function bottleSteam(root, invalidate) {
     if (material.uniforms.strength.value !== target) invalidate?.();
   };
 
-  const inverse = new Matrix4(), transform = new Matrix4(), bounds = new Box3();
-  const lids = root.children.filter(({ userData }) => ['objects/cup', 'objects/stopper'].includes(userData.name)).map((body) => {
-    const box = new Box3();
-    inverse.copy(body.matrixWorld).invert();
-    body.traverse((part) => {
-      if (!part.isMesh) return;
-      part.geometry.computeBoundingBox();
-      box.union(bounds.copy(part.geometry.boundingBox).applyMatrix4(transform.multiplyMatrices(inverse, part.matrixWorld)));
+  const inverse = new Matrix4(),
+    transform = new Matrix4(),
+    bounds = new Box3();
+  const lids = root.children
+    .filter(({ userData }) => ['objects/cup', 'objects/stopper'].includes(userData.name))
+    .map((body) => {
+      const box = new Box3();
+      inverse.copy(body.matrixWorld).invert();
+      body.traverse((part) => {
+        if (!part.isMesh) return;
+        part.geometry.computeBoundingBox();
+        box.union(
+          bounds
+            .copy(part.geometry.boundingBox)
+            .applyMatrix4(transform.multiplyMatrices(inverse, part.matrixWorld)),
+        );
+      });
+      return { offset: body.userData.mujoco_body * 7, box };
     });
-    return { offset: body.userData.mujoco_body * 7, box };
-  });
-  const ray = new Ray(), up = new Vector3(), lidPosition = new Vector3(), hit = new Vector3();
+  const ray = new Ray(),
+    up = new Vector3(),
+    lidPosition = new Vector3(),
+    hit = new Vector3();
   const rotation = new Quaternion();
 
   function mouthCovered(poses) {
@@ -98,7 +130,11 @@ export function bottleSteam(root, invalidate) {
       rotation.set(poses[offset + 4], poses[offset + 5], poses[offset + 6], poses[offset + 3]).conjugate();
       ray.origin.copy(mesh.position).sub(lidPosition).applyQuaternion(rotation);
       ray.direction.copy(up).applyQuaternion(rotation);
-      if (box.containsPoint(ray.origin) || ray.intersectBox(box, hit) && hit.distanceToSquared(ray.origin) < .021 ** 2) return true;
+      if (
+        box.containsPoint(ray.origin) ||
+        (ray.intersectBox(box, hit) && hit.distanceToSquared(ray.origin) < 0.021 ** 2)
+      )
+        return true;
     }
     return false;
   }
@@ -110,12 +146,18 @@ export function bottleSteam(root, invalidate) {
       fade();
       target = 0;
       if (state) {
-        mesh.position.set(0, 0, state.mouth + .003).applyQuaternion(flaskRotation).add(flaskPosition);
+        mesh.position
+          .set(0, 0, state.mouth + 0.003)
+          .applyQuaternion(flaskRotation)
+          .add(flaskPosition);
         material.uniforms.time.value = time;
         if (state.volume && state.temperature > steamTemperature && !state.sealed && !state.covered) {
           up.set(0, 0, 1).applyQuaternion(flaskRotation);
           if (!mouthCovered(poses)) {
-            const heat = Math.min(1, (state.temperature - steamTemperature) / (boilingTemperature - steamTemperature));
+            const heat = Math.min(
+              1,
+              (state.temperature - steamTemperature) / (boilingTemperature - steamTemperature),
+            );
             target = heat ** 4;
           }
         }

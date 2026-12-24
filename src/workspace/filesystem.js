@@ -3,8 +3,11 @@ import { equal, normalizePath } from './store.js';
 const root = '/workspace';
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 export function fileContent(bytes) {
-  try { return bytes.includes(0) ? bytes : decoder.decode(bytes); }
-  catch { return bytes; }
+  try {
+    return bytes.includes(0) ? bytes : decoder.decode(bytes);
+  } catch {
+    return bytes;
+  }
 }
 
 export function fileChanges(before, after, prefix = '') {
@@ -12,21 +15,24 @@ export function fileChanges(before, after, prefix = '') {
   for (const path of before.keys()) {
     if (path.startsWith(prefix) && !after.has(path.slice(prefix.length))) changes.set(path, undefined);
   }
-  for (const [path, value] of after) if (!equal(before.get(prefix + path), value)) changes.set(prefix + path, value);
+  for (const [path, value] of after)
+    if (!equal(before.get(prefix + path), value)) changes.set(prefix + path, value);
   return changes;
 }
 
 export function update(files, changes) {
   for (const [path, value] of changes) {
-    if (value === undefined) files.delete(path); else files.set(path, value);
+    if (value === undefined) files.delete(path);
+    else files.set(path, value);
   }
 }
 
 export function createFilesystem(py) {
   const fs = py.FS;
-  let mirror = new Map(), invalidate = false;
+  let mirror = new Map(),
+    invalidate = false;
   const stamps = new Map();
-  const stamp = stat => [stat.ino, stat.size, +stat.mtime, +stat.ctime].join('/');
+  const stamp = (stat) => [stat.ino, stat.size, +stat.mtime, +stat.ctime].join('/');
   function remove(path) {
     const stat = fs.lstat(path);
     if (fs.isDir(stat.mode)) {
@@ -53,16 +59,21 @@ export function createFilesystem(py) {
     }
     if (data === null) fs.mkdir(target);
     else if (data !== undefined) fs.writeFile(target, data);
-    else while (parent !== root && !mirror.has(parent.slice(root.length + 1)) && fs.readdir(parent).length === 2) {
-      fs.rmdir(parent);
-      parent = parent.slice(0, parent.lastIndexOf('/'));
-    }
+    else
+      while (
+        parent !== root &&
+        !mirror.has(parent.slice(root.length + 1)) &&
+        fs.readdir(parent).length === 2
+      ) {
+        fs.rmdir(parent);
+        parent = parent.slice(0, parent.lastIndexOf('/'));
+      }
   }
   function refresh() {
     if (!invalidate) return;
     invalidate = false;
     py.runPython(`
-def _refresh():
+def refresh_workspace():
     import importlib, sys
     expired = []
     for name, module in list(sys.modules.items()):
@@ -74,8 +85,8 @@ def _refresh():
     for name in expired:
         sys.modules.pop(name, None)
     importlib.invalidate_caches()
-_refresh()
-del _refresh
+refresh_workspace()
+del refresh_workspace
 `);
   }
   function sync(changes) {
@@ -85,7 +96,8 @@ del _refresh
     for (const [path, data] of ordered) {
       if (equal(mirror.get(path), data)) continue;
       write(path, data);
-      if (data === undefined) mirror.delete(path); else mirror.set(path, data);
+      if (data === undefined) mirror.delete(path);
+      else mirror.set(path, data);
       if (path.endsWith('.py')) invalidate = true;
     }
     refresh();
@@ -110,10 +122,13 @@ sys.path[:] = dict.fromkeys(['/workspace', '/workspace/scene', '/home/pyodide', 
     collect() {
       const next = new Map();
       function scan(dir) {
-        const names = fs.readdir(root + '/' + dir).filter(name => !['.', '..', '__pycache__'].includes(name));
+        const names = fs
+          .readdir(root + '/' + dir)
+          .filter((name) => !['.', '..', '__pycache__'].includes(name));
         if (dir && (!names.length || mirror.has(dir.slice(0, -1)))) next.set(dir.slice(0, -1), null);
         for (const name of names) {
-          const path = dir + name, target = root + '/' + path;
+          const path = dir + name,
+            target = root + '/' + path;
           normalizePath(path);
           const stat = fs.lstat(target);
           if (fs.isDir(stat.mode)) scan(path + '/');

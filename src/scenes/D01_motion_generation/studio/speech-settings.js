@@ -13,9 +13,12 @@ export function createSpeechSettings() {
     ${apiKeyField('minimaxKey', msg.speech.optional)}
     <div class="studio-settings-actions">${apiIndicator(msg.speech.untested)}${button('test-tts', msg.speech.preview)}</div>
     <audio controls hidden></audio><p class="studio-api-status" role="status"></p>`;
-  const input = fields.querySelector('input'), test = fields.querySelector('button');
-  const mode = fields.querySelector('strong'), audio = fields.querySelector('audio');
-  const status = fields.querySelector('.studio-api-status'), indicator = bindApiIndicator(fields);
+  const input = fields.querySelector('input'),
+    test = fields.querySelector('button');
+  const mode = fields.querySelector('strong'),
+    audio = fields.querySelector('audio');
+  const status = fields.querySelector('.studio-api-status'),
+    indicator = bindApiIndicator(fields);
   input.required = false;
   let request, url;
   function reset() {
@@ -42,31 +45,54 @@ export function createSpeechSettings() {
   };
   test.onclick = async () => {
     reset();
-    const current = request = new AbortController();
+    const current = (request = new AbortController());
     const key = input.value.trim();
     test.disabled = true;
     indicator('loading', msg.speech.testing);
     try {
       const { synthesizeMinimax } = await import('./minimax.js');
-      const result = await synthesizeMinimax([{ text: msg.speech.sampleText, emotion: 'happy' }], key, current.signal);
+      const result = await synthesizeMinimax(
+        [{ text: msg.speech.sampleText, emotion: 'happy' }],
+        key,
+        current.signal,
+      );
       if (current !== request) return;
       url = URL.createObjectURL(soundBlob(result.audio));
       audio.src = url;
       audio.hidden = false;
-      const { lines: [line], sampleCount, sampleRate } = result.meta;
-      indicator('success', msg.speech.generated((sampleCount / sampleRate).toFixed(2), line.words.length || line.sentences.length));
+      const {
+        lines: [line],
+        sampleCount,
+        sampleRate,
+      } = result.meta;
+      indicator(
+        'success',
+        msg.speech.generated(
+          (sampleCount / sampleRate).toFixed(2),
+          line.words.length || line.sentences.length,
+        ),
+      );
       audio.scrollIntoView({ block: 'nearest' });
     } catch (error) {
       if (current !== request) return;
       indicator('error', msg.api.failed);
       status.textContent = error.message;
     } finally {
-      if (current === request) { request = null; test.disabled = false; }
+      if (current === request) {
+        request = null;
+        test.disabled = false;
+      }
     }
   };
   return {
     fields,
-    open() { input.value = loadSpeechKey(); reset(); },
-    dispose() { input.value = ''; reset(); },
+    open() {
+      input.value = loadSpeechKey();
+      reset();
+    },
+    dispose() {
+      input.value = '';
+      reset();
+    },
   };
 }

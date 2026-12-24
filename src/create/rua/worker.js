@@ -3,14 +3,23 @@ import { loadPython, registerPackages } from '../../python/runtime.js';
 import { Downloads } from '../../scenes/downloads.js';
 import session from './session.py?raw';
 
-const sources = import.meta.glob('../../python/metalbrew_sdk/{geometry,rua,_browser,_messages,camera/frame,camera/vision,camera/_tags}.py',
-  { eager: true, query: '?raw', import: 'default' });
+const sources = import.meta.glob(
+  '../../python/metalbrew_sdk/{geometry,rua,browser,messages,camera/frame,camera/camera,camera/vision,camera/tags}.py',
+  { eager: true, query: '?raw', import: 'default' },
+);
 
 let request, output, frames, running;
-function print(line) { output = (output + line + '\n').slice(-24000); }
+function print(line) {
+  output = (output + line + '\n').slice(-24000);
+}
 
-async function init(team) {
-  const py = await loadPython({ mode: 'python', packages: ['numpy', 'pillow'] }, new Downloads(() => {}), () => {}, Object.create(null));
+async function init() {
+  const py = await loadPython(
+    { mode: 'python', packages: ['numpy', 'pillow'] },
+    new Downloads(() => {}),
+    () => {},
+    Object.create(null),
+  );
   registerCad(py);
   registerPackages(py, () => {});
   for (const [key, source] of Object.entries(sources)) {
@@ -18,20 +27,20 @@ async function init(team) {
     py.FS.mkdirTree(file.slice(0, file.lastIndexOf('/')));
     py.FS.writeFile(file, source);
   }
-  py.registerJsModule('_metalbrew', { bridge: null });
-  py.registerJsModule('_rua', {
-    team,
-    activity(event) { self.postMessage({ activity: JSON.parse(event) }); },
+  py.registerJsModule('metalbrew_bridge', { bridge: null });
+  py.registerJsModule('rua_session', {
+    activity(event) {
+      self.postMessage({ activity: JSON.parse(event) });
+    },
     invoke(payload, type) {
       if (!running || request) throw Error('Robot busy');
-      return new Promise(resolve => {
+      return new Promise((resolve) => {
         request = resolve;
         self.postMessage({ payload, type });
       });
     },
     publish(bytes, shared) {
-      const data = bytes.toJs();
-      frames.push({ data: new Uint8Array(data), shared });
+      frames.push({ data: bytes.toJs(), shared });
     },
   });
   py.setStdout({ batched: print });
@@ -39,21 +48,38 @@ async function init(team) {
   return py.runPython(session + '\nexecute');
 }
 
-let ready;
-self.onmessage = async ({ data }) => {
+const ready = init().catch((error) => self.postMessage({ error: error.message }));
+let queue = Promise.resolve();
+self.onmessage = ({ data }) => {
   if (data.reply) {
     const resolve = request;
     request = null;
     resolve?.(data.reply);
     return;
   }
-  output = '';
-  frames = [];
-  running = true;
-  try {
-    const execute = await (ready ??= init(!!data.team));
-    const success = await execute.callPromising(data.code);
-    self.postMessage({ result: { success, output, framesForChat: frames } }, frames.map(f => f.data.buffer));
-  } catch (error) { self.postMessage({ error: error.message }); }
-  finally { running = false; frames = null; }
+  queue = queue.then(async () => {
+    if (!frames) {
+      output = '';
+      frames = [];
+    }
+    const execute = await ready;
+    if (!execute) return;
+    if (data.skills && (await execute.callPromising(data.skills, false, data.solver)) == null) throw Error(output);
+    running = true;
+    if (data.partial) prefix += data.code;
+    const saved = await execute.callPromising(
+      data.partial ? prefix : data.code,
+      !!data.partial,
+      data.solver,
+    );
+    running = false;
+    if (data.partial) return;
+    const result = { success: saved != null, output, framesForChat: frames };
+    self.postMessage(
+      { result, skills: saved && JSON.parse(saved) },
+      frames.map((f) => f.data.buffer),
+    );
+    frames = null;
+  });
+  queue.catch((error) => self.postMessage({ error: error.message }));
 };

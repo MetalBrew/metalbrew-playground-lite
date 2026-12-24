@@ -2,11 +2,9 @@ from enum import IntEnum
 
 from pyodide.ffi import jsnull
 
-from .._browser import BrowserBackend
+from ..browser import BrowserBackend
 
 __all__ = ["Control_Type", "DM_Motor_Type", "Motor", "MotorControl"]
-
-_DEFAULT_FEEDBACK = (0.0, 0.0, 0.0, 0xFF, 0, 0)
 
 
 class DM_Motor_Type(IntEnum):
@@ -54,10 +52,12 @@ class Control_Type(IntEnum):
 class Motor:
     def __init__(self, motor_type: DM_Motor_Type, slave_id: int, master_id: int):
         self.motor_type, self.slave_id, self.master_id = motor_type, slave_id, master_id
-        self._feedback = _DEFAULT_FEEDBACK
+        self.feedback = None
 
     def get_status(self):
-        return self._feedback
+        if self.feedback is None:
+            raise RuntimeError(f"Missing feedback for motor 0x{self.slave_id:02X}")
+        return self.feedback
 
 
 class MotorControl:
@@ -65,23 +65,23 @@ class MotorControl:
         self, can_interface="can0", motors=None, group="RightArm", *, instance=None
     ):
         self.can_interface = can_interface
-        self._group = group
-        self._backend = BrowserBackend(instance=instance)
-        self._motors = {}
-        self._axes = None
+        self.group = group
+        self.backend = BrowserBackend(instance=instance)
+        self.motors = {}
+        self.axes = None
         for motor in motors or ():
             self.add_motor(motor)
 
     def add_motor(self, motor):
-        if self._axes is not None:
+        if self.axes is not None:
             raise RuntimeError("Cannot add motors after initialization")
-        if motor.slave_id in self._motors:
+        if motor.slave_id in self.motors:
             raise ValueError(f"Duplicate motor ID 0x{motor.slave_id:02X}")
-        self._motors[motor.slave_id] = motor
+        self.motors[motor.slave_id] = motor
 
     def init(self):
-        if self._axes is None:
-            info = self._backend.device_info()
+        if self.axes is None:
+            info = self.backend.device_info()
             bus = next(
                 (
                     bus
@@ -92,48 +92,42 @@ class MotorControl:
             )
             if bus is None or self.can_interface not in info["devices"]:
                 raise RuntimeError(f"{self.can_interface}: device is unavailable")
-            if self._group and self._group != bus["group"]:
+            if self.group and self.group != bus["group"]:
                 raise RuntimeError(f"{self.can_interface}: motor group does not match")
             axes = {
                 spec["id"]: ("joints", info["joints"].index(spec["joint"]))
                 for spec in bus["motors"]
                 if spec["joint"] in info["joints"]
             }
-            for spec in (
-                info["robot_config"]
-                .get("eef", {})
-                .get("gripper", {})
-                .get("devices", ())
-            ):
+            for spec in info["robot_config"]["eef"]["gripper"]["devices"]:
                 if (
                     spec["interface"] == self.can_interface
                     and spec["side"] in info["grippers"]
                 ):
                     axes[spec["id"]] = ("grippers", spec["side"])
-            self._axes = axes
+            self.axes = axes
         return self
 
     @property
     def online(self):
-        return frozenset(self.init()._axes or ())
+        return frozenset(self.init().axes)
 
     def refresh_status(self, ids=None):
-        axes = self.init()._axes
-        assert axes is not None
-        snapshot = self._backend.device_snapshot()
+        axes = self.init().axes
+        snapshot = self.backend.device_snapshot()
         result = []
-        for identifier in self._motors if ids is None else ids:
-            motor = self._motors[identifier]
-            motor._feedback = _DEFAULT_FEEDBACK
-            if identifier in axes and snapshot:
+        for identifier in self.motors if ids is None else ids:
+            motor = self.motors[identifier]
+            motor.feedback = None
+            if identifier in axes:
                 group, index = axes[identifier]
                 feedback = snapshot[group][index]
                 if feedback is not None and feedback is not jsnull:
-                    motor._feedback = tuple(feedback)
-                    result.append((identifier, list(feedback)))
+                    motor.feedback = tuple(feedback)
+                    result.append((identifier, feedback))
         return result
 
     def close(self, *, disable=True):
-        self._axes = None
-        for motor in self._motors.values():
-            motor._feedback = _DEFAULT_FEEDBACK
+        self.axes = None
+        for motor in self.motors.values():
+            motor.feedback = None

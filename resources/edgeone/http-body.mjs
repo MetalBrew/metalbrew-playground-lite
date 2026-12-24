@@ -11,9 +11,12 @@ export async function readText(message, limit, signal) {
     return decoder.decode(bytes);
   }
   const reader = message.body.getReader();
-  const cancel = () => { void reader.cancel().catch(() => {}); };
+  const cancel = () => {
+    void reader.cancel().catch(() => {});
+  };
   signal.addEventListener('abort', cancel, { once: true });
-  let size = 0, text = '';
+  let size = 0,
+    text = '';
   try {
     while (true) {
       const { done, value } = await reader.read();
@@ -23,6 +26,11 @@ export async function readText(message, limit, signal) {
       if (size > limit) throw new SizeLimit();
       text += decoder.decode(value, { stream: true });
     }
-  } catch (error) { cancel(); throw error; }
-  finally { signal.removeEventListener('abort', cancel); reader.releaseLock(); }
+  } catch (error) {
+    cancel();
+    throw error;
+  } finally {
+    signal.removeEventListener('abort', cancel);
+    reader.releaseLock();
+  }
 }

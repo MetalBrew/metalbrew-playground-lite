@@ -15,11 +15,16 @@ test('D01 presets match the sources and the validated physics model', () => {
     const bytes = readFileSync(new URL(file, root));
     resources[scene + file] = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
   }
-  const names = readdirSync(presets).filter(name => name.endsWith('.zip'));
-  assert.deepEqual(names.sort(), Object.keys(motions).map(id => 'demo-' + id + '.zip').sort());
+  const names = readdirSync(presets).filter((name) => name.endsWith('.zip'));
+  assert.deepEqual(
+    names.sort(),
+    Object.keys(motions)
+      .map((id) => 'demo-' + id + '.zip')
+      .sort(),
+  );
   for (const [id, source] of Object.entries(motions)) {
     const bytes = readFileSync(new URL('demo-' + id + '.zip', presets));
-    const files = unzipSync(bytes, { filter: file => file.name.endsWith('.json') });
+    const files = unzipSync(bytes, { filter: (file) => file.name.endsWith('.json') });
     const { version, resources: hashes, report } = JSON.parse(strFromU8(files['preset.json']));
     assert.equal(version, packageVersion, id);
     assert.deepEqual(hashes, resources, id);

@@ -2,7 +2,10 @@ import { BufferAttribute, BufferGeometry, DynamicDrawUsage, LineBasicMaterial, L
 import { fanCount } from './code128.js';
 
 export function scannerLaser(root) {
-  const laser = new LineSegments(new BufferGeometry(), new LineBasicMaterial({ color: '#ff272d', toneMapped: false, depthWrite: false }));
+  const laser = new LineSegments(
+    new BufferGeometry(),
+    new LineBasicMaterial({ color: '#ff272d', toneMapped: false, depthWrite: false }),
+  );
   const laserCoords = new Float32Array((fanCount - 1) * 6);
   const laserBuffer = new BufferAttribute(laserCoords, 3).setUsage(DynamicDrawUsage);
   laser.geometry.setAttribute('position', laserBuffer);

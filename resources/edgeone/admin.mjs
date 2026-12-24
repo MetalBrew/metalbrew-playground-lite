@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { limitWrites } from './limits.mjs';
 
-const hash = value => createHash('sha256').update(value).digest();
+const hash = (value) => createHash('sha256').update(value).digest();
 
 export async function checkAdmin({ request, env, clientIp }, store, password) {
   const secret = env?.ADMIN_PASSWORD ?? process.env.ADMIN_PASSWORD;

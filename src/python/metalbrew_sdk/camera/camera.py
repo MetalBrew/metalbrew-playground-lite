@@ -3,16 +3,16 @@ from time import perf_counter
 
 import numpy as np
 
-from .._browser import BrowserBackend
+from ..browser import BrowserBackend
 
-_CAMERA_NAMES = {
+CAMERA_NAMES = {
     "observation.images.global": ("head_left_camera", "head_right_camera"),
     "observation.images.left_wrist": ("left_wrist_camera",),
     "observation.images.right_wrist": ("right_wrist_camera",),
 }
 
 
-def _jpeg_rgb(data):
+def jpeg_rgb(data):
     from PIL import Image
 
     if not data or len(data) > 8 << 20:
@@ -24,43 +24,43 @@ def _jpeg_rgb(data):
 
 
 def decode_jpeg(data: bytes):
-    return _jpeg_rgb(data)[:, :, ::-1].copy()
+    return jpeg_rgb(data)[:, :, ::-1].copy()
 
 
 class Cameras:
     def __init__(self, *names, address=None):
-        self._backend = BrowserBackend(
+        self.backend = BrowserBackend(
             backend="real" if address is not None else None, instance=address
         )
-        if self._backend.environment == "real":
-            available = self._backend.device_info()["cameras"]
+        if self.backend.environment == "real":
+            available = self.backend.device_info()["cameras"]
             self.names = frozenset(names or available)
             if not self.names.issubset(available):
                 raise ValueError("Requested camera is unavailable in this environment")
         else:
-            self.names = frozenset(names or _CAMERA_NAMES)
+            self.names = frozenset(names or CAMERA_NAMES)
             available = {
                 camera.rsplit("/", 1)[-1]: camera
-                for camera in self._backend.metadata["cameras"]
+                for camera in self.backend.metadata["cameras"]
             }
-            self._cameras = {
+            self.cameras = {
                 name: tuple(
                     available[camera] for camera in candidates if camera in available
                 )
-                for name, candidates in _CAMERA_NAMES.items()
+                for name, candidates in CAMERA_NAMES.items()
                 if name in self.names
             }
-            if self.names != self._cameras.keys() or any(
-                len(cameras) != len(_CAMERA_NAMES[name])
-                for name, cameras in self._cameras.items()
+            if self.names != self.cameras.keys() or any(
+                len(cameras) != len(CAMERA_NAMES[name])
+                for name, cameras in self.cameras.items()
             ):
                 raise ValueError("Requested camera is unavailable in this environment")
-        self._frames = {}
-        self._sequence = dict.fromkeys(self.names, 0)
-        self._closed = False
+            self.sequence = dict.fromkeys(self.names, 0)
+        self.frames = {}
+        self.closed = False
 
     def __enter__(self):
-        if self._closed:
+        if self.closed:
             raise RuntimeError("Camera session must be opened once")
         return self
 
@@ -68,29 +68,29 @@ class Cameras:
         self.close()
 
     def snapshot(self):
-        self._backend.check()
-        return self._frames.copy()
+        self.backend.check()
+        return self.frames.copy()
 
     def next_frame(self, name, after_sequence=None, timeout=None):
         if name not in self.names:
             raise KeyError(name)
-        if self._closed:
+        if self.closed:
             return None
         if timeout is not None and not 0 <= timeout <= (2**31 - 1) / 1000:
             raise ValueError("Invalid camera timeout")
-        if self._backend.environment == "real":
-            frame = self._backend.camera_frame(name, after_sequence, timeout)
+        if self.backend.environment == "real":
+            frame = self.backend.camera_frame(name, after_sequence, timeout)
             if frame is None:
                 return None
             sequence, packet = frame
         else:
-            packet = self._backend.camera_jpeg(self._cameras[name], timeout)
+            packet = self.backend.camera_jpeg(self.cameras[name], timeout)
             if packet is None:
                 return None
-            sequence = self._sequence[name] + 1
-        self._sequence[name] = sequence
-        self._frames[name] = packet, perf_counter()
+            self.sequence[name] += 1
+            sequence = self.sequence[name]
+        self.frames[name] = packet, perf_counter()
         return sequence, packet
 
     def close(self):
-        self._closed = True
+        self.closed = True

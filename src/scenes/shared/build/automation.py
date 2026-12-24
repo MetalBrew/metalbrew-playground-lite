@@ -68,6 +68,7 @@ def mesh(directory, spec, body, name, asset, pos, color):
 class Workcell(RobotScene):
     render_flex = True
     camera: ClassVar = {"position": [0.10, 2.46, 0.51], "target": [0.36, 0.87, 0]}
+
     def __init__(self, spec, names, view):
         self.view = view
         super().__init__(

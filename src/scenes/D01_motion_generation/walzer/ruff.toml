@@ -1,0 +1,2 @@
+extend = "../../../../ruff.toml"
+builtins = ["np", "music", "check_sync"]

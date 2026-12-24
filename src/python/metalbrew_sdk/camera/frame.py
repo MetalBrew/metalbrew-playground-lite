@@ -1,8 +1,21 @@
+from functools import lru_cache
 from itertools import count
 
 import numpy as np
 
-_frame_ids = count(1)
+frame_ids = count(1)
+
+
+@lru_cache(maxsize=2)
+def calibration_maps(width, height):
+    import cv2
+
+    f = 174.6157089922509 * width / 640
+    x, y = (width - 1) / 2, (height - 1) / 2
+    k = np.array([[f, 0, x], [0, f, y], [0, 0, 1]])
+    return f, cv2.fisheye.initUndistortRectifyMap(
+        k, np.zeros(4), np.eye(3), k, (width, height), cv2.CV_16SC2
+    )
 
 
 class CameraFrame:
@@ -22,19 +35,82 @@ class CameraFrame:
         principal=None,
         frame_id=None,
         sync="simulation",
-        state_interval=None,
+        calibration=None,
     ):
         self.instance = instance
         self.rgb, self.depth = rgb, depth
-        self.sync, self.state_interval = sync, state_interval
+        self.sync = sync
+        self.calibration = calibration
         self.position, self.rotation = position, rotation
         self.focal, self.time = focal, time
         self.camera, self.sequence, self.ev = camera, sequence, ev
-        self.frame_id = frame_id if frame_id is not None else next(_frame_ids)
+        self.frame_id = frame_id if frame_id is not None else next(frame_ids)
         self.principal = (
             (np.array(rgb.shape[1::-1]) - 1) / 2
             if principal is None
             else np.asarray(principal)
+        )
+
+    @classmethod
+    def from_sim(cls, value, instance, origin, R):
+        size = value["height"], value["width"]
+        return cls(
+            np.asarray(value["rgb"], np.uint8).reshape(*size, 3),
+            np.asarray(value["depth"], np.float32).reshape(size)
+            if value.get("depth") is not None
+            else None,
+            R.T @ (value["position"] - origin),
+            R.T @ np.asarray(value["rotation"]).reshape(3, 3) * [1, -1, -1],
+            size[0] / (2 * np.tan(np.deg2rad(value["fov"]) / 2)),
+            value["time"],
+            camera=value["name"].split("/")[-1],
+            instance=instance,
+            ev=value["ev"],
+        )
+
+    @classmethod
+    def from_packet(cls, packet, camera, instance):
+        from .camera import jpeg_rgb
+
+        return cls(
+            jpeg_rgb(bytes(packet["jpeg"])),
+            camera=camera,
+            instance=instance,
+            sequence=packet["sequence"],
+            sync="raw",
+            calibration=(packet["sync"], packet.get("link")),
+        )
+
+    def calibrated(self):
+        """Rectify the original REAL image using its saved pose estimate before cropping."""
+        if self.sync != "raw":
+            return self
+        if self.calibration is None:
+            raise ValueError("Calibrate the full frame before cropping")
+        from ..browser import ensure_package
+
+        ensure_package("cv2")
+        import cv2
+
+        sync, link = self.calibration
+        position = rotation = None
+        if link is not None:
+            origin, base, point, axes = np.split(np.asarray(link), [3, 12, 15])
+            R = base.reshape(3, 3).T
+            position = R @ (point - origin)
+            rotation = R @ axes.reshape(3, 3) * [1, -1, -1]
+        focal, maps = calibration_maps(*self.rgb.shape[1::-1])
+        return CameraFrame(
+            cv2.remap(self.rgb, *maps, cv2.INTER_LINEAR),
+            position=position,
+            rotation=rotation,
+            focal=focal,
+            time=self.time,
+            camera=self.camera,
+            instance=self.instance,
+            sequence=self.sequence,
+            frame_id=self.frame_id,
+            sync=sync,
         )
 
     @property
@@ -70,7 +146,6 @@ class CameraFrame:
             principal=self.principal - [x, y],
             frame_id=self.frame_id,
             sync=self.sync,
-            state_interval=self.state_interval,
         )
 
     def project(self, xyz):
@@ -86,7 +161,7 @@ class CameraFrame:
         """Show a small color preview without resizing the captured arrays."""
         from io import BytesIO
 
-        from .._browser import ensure_package
+        from ..browser import ensure_package
 
         ensure_package("PIL")
         from PIL import Image

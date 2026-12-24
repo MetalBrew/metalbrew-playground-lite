@@ -1,22 +1,42 @@
-import { AdditiveBlending, Color, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, SRGBColorSpace } from 'three';
+import {
+  AdditiveBlending,
+  Color,
+  Mesh,
+  MeshBasicMaterial,
+  PlaneGeometry,
+  ShaderMaterial,
+  SRGBColorSpace,
+} from 'three';
 import { emissionLayer } from './render-state.js';
 
 export function indicatorGlow(lamp) {
   if (!lamp) return () => {};
   const { h, s, l } = lamp.material.color.getHSL({}, SRGBColorSpace);
-  const core = new Mesh(lamp.geometry, new MeshBasicMaterial({
-    color: new Color().setHSL(h, s, Math.max(l, .87), SRGBColorSpace),
-    transparent: true, depthWrite: false, fog: false, toneMapped: false, side: lamp.material.side,
-  }));
+  const core = new Mesh(
+    lamp.geometry,
+    new MeshBasicMaterial({
+      color: new Color().setHSL(h, s, Math.max(l, 0.87), SRGBColorSpace),
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+      side: lamp.material.side,
+    }),
+  );
   core.layers.set(emissionLayer);
   core.renderOrder = 1;
   core.visible = false;
   lamp.geometry.computeBoundingSphere();
-  const radius = Math.max(.021, lamp.geometry.boundingSphere.radius * 3.6);
-  const halo = new Mesh(new PlaneGeometry(1, 1), new ShaderMaterial({
-    transparent: true, depthWrite: false, toneMapped: false, blending: AdditiveBlending,
-    uniforms: { tint: { value: lamp.material.color }, radius: { value: radius } },
-    vertexShader: `
+  const radius = Math.max(0.021, lamp.geometry.boundingSphere.radius * 3.6);
+  const halo = new Mesh(
+    new PlaneGeometry(1, 1),
+    new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+      blending: AdditiveBlending,
+      uniforms: { tint: { value: lamp.material.color }, radius: { value: radius } },
+      vertexShader: `
       uniform float radius;
       varying vec2 shape;
       void main() {
@@ -27,7 +47,7 @@ export function indicatorGlow(lamp) {
         gl_Position = projectionMatrix * center;
       }
     `,
-    fragmentShader: `
+      fragmentShader: `
       uniform vec3 tint;
       varying vec2 shape;
       void main() {
@@ -37,7 +57,8 @@ export function indicatorGlow(lamp) {
         #include <colorspace_fragment>
       }
     `,
-  }));
+    }),
+  );
   halo.layers.set(emissionLayer);
   halo.frustumCulled = false;
   halo.visible = false;

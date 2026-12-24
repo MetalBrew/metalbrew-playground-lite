@@ -1,6 +1,4 @@
-import {
-  CircleGeometry, Group, Mesh, MeshPhysicalMaterial, Quaternion, Vector3,
-} from 'three';
+import { CircleGeometry, Group, Mesh, MeshPhysicalMaterial, Quaternion, Vector3 } from 'three';
 import { indicatorGlow } from '@lite/rendering/indicator-glow.js';
 import { puddleVisual } from '@lite/shared/liquid/puddle-visual.js';
 import { waterFlow } from '@lite/shared/liquid/flow-visual.js';
@@ -8,15 +6,17 @@ import { cableVisual } from './cable-visual.js';
 import { bottleSteam } from './steam.js';
 
 export function initialize(root, invalidate) {
-  const cables = ['objects/hose', 'objects/heater_cord'].map(name => cableVisual(root, name)).filter(Boolean);
+  const cables = ['objects/hose', 'objects/heater_cord']
+    .map((name) => cableVisual(root, name))
+    .filter(Boolean);
   const effects = new Group();
   root.add(effects);
   const flow = waterFlow();
   const table = puddleVisual();
   const steam = bottleSteam(root, invalidate);
   const surface = new Mesh(
-    new CircleGeometry(.030, 36),
-    new MeshPhysicalMaterial({ color: 0x62bed1, roughness: .14, metalness: .15, clearcoat: 1 }),
+    new CircleGeometry(0.03, 36),
+    new MeshPhysicalMaterial({ color: 0x62bed1, roughness: 0.14, metalness: 0.15, clearcoat: 1 }),
   );
   surface.name = 'thermos_water_surface';
   surface.visible = false;
@@ -44,7 +44,7 @@ export function initialize(root, invalidate) {
     if (surface.visible) {
       surface.position.set(0, 0, state.surface).applyQuaternion(flaskRotation).add(flaskPosition);
       surface.quaternion.copy(flaskRotation);
-      surface.scale.setScalar(state.surfaceRadius / .03);
+      surface.scale.setScalar(state.surfaceRadius / 0.03);
     }
     steam.update(state, status.time, poses, flaskPosition, flaskRotation);
   };

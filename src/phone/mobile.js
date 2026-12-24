@@ -30,8 +30,14 @@ class MotionTracker {
   }
   start() {
     if (this.listening) return;
-    if (!window.isSecureContext) { this.onState('error', msg.mobile.secureContext); return; }
-    if (!window.DeviceMotionEvent) { this.onState('error', msg.mobile.unsupported); return; }
+    if (!window.isSecureContext) {
+      this.onState('error', msg.mobile.secureContext);
+      return;
+    }
+    if (!window.DeviceMotionEvent) {
+      this.onState('error', msg.mobile.unsupported);
+      return;
+    }
     window.addEventListener('devicemotion', this.onMotion);
     screenEvents.addEventListener(screenEvent, this.onScreen);
     this.listening = true;
@@ -40,7 +46,8 @@ class MotionTracker {
     this.start();
     if (!this.listening) return;
     const request = window.DeviceMotionEvent.requestPermission;
-    if (!this.permitted && request && await request.call(window.DeviceMotionEvent) !== 'granted') throw new Error(msg.mobile.permissionDenied);
+    if (!this.permitted && request && (await request.call(window.DeviceMotionEvent)) !== 'granted')
+      throw new Error(msg.mobile.permissionDenied);
     if (!this.listening) return;
     this.permitted = true;
     if (!this.calibrated) this.onState('uncalibrated');
@@ -62,7 +69,10 @@ class MotionTracker {
   }
   calibrate() {
     this.reset();
-    if (!this.permitted || !this.lastMotion || performance.now() - this.lastMotion > STALE_MS) { this.onState('uncalibrated', msg.mobile.retryData); return; }
+    if (!this.permitted || !this.lastMotion || performance.now() - this.lastMotion > STALE_MS) {
+      this.onState('uncalibrated', msg.mobile.retryData);
+      return;
+    }
     this.collecting = true;
     this.onState('calibrating', msg.mobile.holdStill);
     this.calibrationTimer = setTimeout(() => this.reset(msg.mobile.calibrationFailed), 5000);
@@ -76,24 +86,48 @@ class MotionTracker {
     this.position.set(0, 0, 0);
   }
   sample(event) {
-    const ag = event.accelerationIncludingGravity, gyro = event.rotationRate;
-    if (document.hidden || !ag || !gyro || ![ag.x, ag.y, ag.z, gyro.alpha, gyro.beta, gyro.gamma].every(Number.isFinite)) return;
+    const ag = event.accelerationIncludingGravity,
+      gyro = event.rotationRate;
+    if (
+      document.hidden ||
+      !ag ||
+      !gyro ||
+      ![ag.x, ag.y, ag.z, gyro.alpha, gyro.beta, gyro.gamma].every(Number.isFinite)
+    )
+      return;
     const now = event.timeStamp > 1e12 ? event.timeStamp - performance.timeOrigin : event.timeStamp;
     const age = performance.now() - now;
     if (now <= this.lastMotion || age > STALE_MS || age < -100) return;
     if ((this.calibrated || this.collecting) && now - this.lastMotion > 120) this.reset(msg.imu.interrupted);
     this.lastMotion = now;
-    if (this.permissionTimer) { clearTimeout(this.permissionTimer); this.permissionTimer = undefined; }
-    if (!this.permitted) { this.permitted = true; this.onState('uncalibrated'); }
+    if (this.permissionTimer) {
+      clearTimeout(this.permissionTimer);
+      this.permissionTimer = undefined;
+    }
+    if (!this.permitted) {
+      this.permitted = true;
+      this.onState('uncalibrated');
+    }
     const sign = appleMobile ? -1 : 1;
-    const frame = { t: now, ag: [ag.x * sign, ag.y * sign, ag.z * sign], gyro: appleMobile ? [gyro.alpha, gyro.beta, gyro.gamma] : [gyro.beta, gyro.gamma, gyro.alpha] };
+    const frame = {
+      t: now,
+      ag: [ag.x * sign, ag.y * sign, ag.z * sign],
+      gyro: appleMobile ? [gyro.alpha, gyro.beta, gyro.gamma] : [gyro.beta, gyro.gamma, gyro.alpha],
+    };
     if (this.collecting) {
-      if (this.frames.length === 4096) { this.reset(msg.mobile.invalidSamples); return; }
+      if (this.frames.length === 4096) {
+        this.reset(msg.mobile.invalidSamples);
+        return;
+      }
       this.frames.push(frame);
       if (now - this.frames[0].t < 3000) return;
       clearTimeout(this.calibrationTimer);
-      try { this.filter = new InertialTracker(this.frames); }
-      catch (error) { this.reset(error.message); return; }
+      try {
+        this.filter = new InertialTracker(this.frames);
+      } catch (error) {
+        this.reset(error.message);
+        return;
+      }
       this.frames = [];
       this.orientation.set(this.filter.q[1], this.filter.q[2], this.filter.q[3], this.filter.q[0]);
       this.reference.copy(this.orientation).invert();
@@ -101,8 +135,12 @@ class MotionTracker {
       this.calibrated = true;
       this.onState('ready', msg.mobile.calibrated);
     } else if (this.calibrated) {
-      try { this.filter.sample(frame); }
-      catch (error) { this.reset(error.message); return; }
+      try {
+        this.filter.sample(frame);
+      } catch (error) {
+        this.reset(error.message);
+        return;
+      }
     }
     if (!this.calibrated) return;
     const q = this.filter.q;
@@ -123,23 +161,43 @@ class MotionTracker {
   }
 }
 
-
 const root = document.querySelector('#phone-app');
 const noticeIcon = icon('notice', 40);
-createMobileShell(root, `${mobileEnded}<section id="sensor-permission" class="mobile-permission"><h1>${noticeIcon}<span>${msg.mobile.accessTitle}</span></h1><p id="sensor-description">${msg.mobile.accessBody}</p><button type="button" id="enable-sensors">${msg.mobile.requestAccess}</button></section><section id="sensor-calibration" class="mobile-calibration"><h1>${noticeIcon}<span>${msg.mobile.calibrateTitle}</span></h1><ol><li>${msg.mobile.faceUp}</li><li>${msg.mobile.pointForward}</li></ol><p id="calibration-description" hidden></p><button type="button" id="calibrate-sensors">${msg.mobile.calibrate}</button></section>${mobileConnection}<div class="choice-group mobile-side" role="group" aria-label="${msg.common.chooseHand}">${[0, 1].map((side) => `<button type="button" data-side="${side}" aria-pressed="${side === 0}">${icon('palm', 32)}<span>${side ? msg.common.rightHand : msg.common.leftHand}</span></button>`).join('')}</div><button type="button" id="mobile-grip" class="mobile-grip primary"></button><button type="button" id="hold-control" class="mobile-hold" aria-pressed="false"><span class="hold-grip hold-grip-left" aria-hidden="true">${icon('drag', 28)}${icon('drag', 28)}${icon('drag', 28)}</span><span class="hold-content">${icon('tap', 78)}<strong id="hold-title">${msg.mobile.hold}</strong><span id="hold-label">${msg.mobile.track}</span></span><span class="hold-grip hold-grip-right" aria-hidden="true">${icon('drag', 28)}${icon('drag', 28)}${icon('drag', 28)}</span></button><button type="button" id="recalibrate-sensors" class="mobile-recalibrate" hidden>${msg.mobile.recalibrate}</button><p id="mobile-message" class="mobile-message" role="status" aria-live="polite">${msg.mobile.connectingDesktop}</p>`);
-const elements = Object.fromEntries([...root.querySelectorAll('[id]')].map((element) => [element.id, element]));
+createMobileShell(
+  root,
+  `${mobileEnded}<section id="sensor-permission" class="mobile-permission"><h1>${noticeIcon}<span>${msg.mobile.accessTitle}</span></h1><p id="sensor-description">${msg.mobile.accessBody}</p><button type="button" id="enable-sensors">${msg.mobile.requestAccess}</button></section><section id="sensor-calibration" class="mobile-calibration"><h1>${noticeIcon}<span>${msg.mobile.calibrateTitle}</span></h1><ol><li>${msg.mobile.faceUp}</li><li>${msg.mobile.pointForward}</li></ol><p id="calibration-description" hidden></p><button type="button" id="calibrate-sensors">${msg.mobile.calibrate}</button></section>${mobileConnection}<div class="choice-group mobile-side" role="group" aria-label="${msg.common.chooseHand}">${[0, 1].map((side) => `<button type="button" data-side="${side}" aria-pressed="${side === 0}">${icon('palm', 32)}<span>${side ? msg.common.rightHand : msg.common.leftHand}</span></button>`).join('')}</div><button type="button" id="mobile-grip" class="mobile-grip primary"></button><button type="button" id="hold-control" class="mobile-hold" aria-pressed="false"><span class="hold-grip hold-grip-left" aria-hidden="true">${icon('drag', 28)}${icon('drag', 28)}${icon('drag', 28)}</span><span class="hold-content">${icon('tap', 78)}<strong id="hold-title">${msg.mobile.hold}</strong><span id="hold-label">${msg.mobile.track}</span></span><span class="hold-grip hold-grip-right" aria-hidden="true">${icon('drag', 28)}${icon('drag', 28)}${icon('drag', 28)}</span></button><button type="button" id="recalibrate-sensors" class="mobile-recalibrate" hidden>${msg.mobile.recalibrate}</button><p id="mobile-message" class="mobile-message" role="status" aria-live="polite">${msg.mobile.connectingDesktop}</p>`,
+);
+const elements = Object.fromEntries(
+  [...root.querySelectorAll('[id]')].map((element) => [element.id, element]),
+);
 const get = (id) => elements[id];
 const sideButtons = root.querySelectorAll('[data-side]');
 get('connection-dot').innerHTML = statusDot('red');
 const connectionDot = get('connection-dot').firstElementChild;
 const { room, token } = readPhonePairing();
-let peer, connected = false, ready = false, sensorState = 'waiting', side = 0, grippers = true, grips = [false, false];
-let held = false, activeEpoch = 0, pending = 0, requestNumber = 0, sequence = 0, pointer = null;
+let peer,
+  connected = false,
+  ready = false,
+  sensorState = 'waiting',
+  side = 0,
+  grippers = true,
+  grips = [false, false];
+let held = false,
+  activeEpoch = 0,
+  pending = 0,
+  requestNumber = 0,
+  sequence = 0,
+  pointer = null;
 let ended = !room || !token;
 let calibration = 0;
-let clockOffset = null, lastClockSync = 0, wakeLock, wakePending = false, watchdog;
+let clockOffset = null,
+  lastClockSync = 0,
+  wakeLock,
+  wakePending = false,
+  watchdog;
 let sensorDetail = '';
-let message = '', computer = room ? room.slice(0, 6) : '';
+let message = '',
+  computer = room ? room.slice(0, 6) : '';
 const poseView = new DataView(new ArrayBuffer(POSE_BYTES));
 const motion = new MotionTracker({
   onState(state, detail) {
@@ -154,8 +212,14 @@ const motion = new MotionTracker({
   },
   onSample(time, quaternion, position) {
     if (!connected) return;
-    if (time - lastClockSync >= 30000) { peer.send({ type: 'ping', time }); lastClockSync = time; }
-    if (clockOffset !== null) peer.pose(writePose(poseView, calibration, activeEpoch, ++sequence, time + clockOffset, quaternion, position));
+    if (time - lastClockSync >= 30000) {
+      peer.send({ type: 'ping', time });
+      lastClockSync = time;
+    }
+    if (clockOffset !== null)
+      peer.pose(
+        writePose(poseView, calibration, activeEpoch, ++sequence, time + clockOffset, quaternion, position),
+      );
   },
 });
 
@@ -163,19 +227,25 @@ function update() {
   const enabled = !!activeEpoch;
   connectionDot.classList.toggle('green', connected);
   connectionDot.classList.toggle('red', !connected);
-  get('connection-label').textContent = ended ? msg.common.disconnected : connected ? msg.common.connected : msg.common.connecting;
+  get('connection-label').textContent = ended
+    ? msg.common.disconnected
+    : connected
+      ? msg.common.connected
+      : msg.common.connecting;
   get('computer-name').textContent = computer;
   get('disconnect').disabled = !connected || ended;
   get('session-ended').hidden = !ended;
   get('session-ended').querySelector('p').textContent = message || msg.mobile.reconnect;
   const authorized = motion.permitted;
-  get('sensor-permission').hidden = ended || authorized && sensorState !== 'error';
+  get('sensor-permission').hidden = ended || (authorized && sensorState !== 'error');
   get('enable-sensors').disabled = ended;
   get('sensor-description').textContent = sensorState === 'error' ? message : msg.mobile.accessBody;
-  get('enable-sensors').textContent = sensorState === 'error' ? msg.mobile.requestAgain : msg.mobile.requestAccess;
+  get('enable-sensors').textContent =
+    sensorState === 'error' ? msg.mobile.requestAgain : msg.mobile.requestAccess;
   get('sensor-calibration').hidden = ended || sensorState === 'ready';
   get('calibrate-sensors').disabled = ended || !authorized || sensorState === 'calibrating';
-  get('calibrate-sensors').textContent = sensorState === 'calibrating' ? msg.mobile.calibrating : msg.mobile.calibrate;
+  get('calibrate-sensors').textContent =
+    sensorState === 'calibrating' ? msg.mobile.calibrating : msg.mobile.calibrate;
   get('calibration-description').textContent = sensorDetail;
   get('calibration-description').hidden = !sensorDetail;
   get('recalibrate-sensors').hidden = ended || sensorState !== 'ready';
@@ -191,12 +261,20 @@ function update() {
   grip.setAttribute('aria-pressed', String(grips[side]));
   const label = `${grips[side] ? msg.mobile.open : msg.mobile.close} <span>${gripTarget(side, grippers)}</span>`;
   if (grip.innerHTML !== label) grip.innerHTML = label;
-  get('hold-control').disabled = ended || !connected || !ready || sensorState !== 'ready' || clockOffset === null;
+  get('hold-control').disabled =
+    ended || !connected || !ready || sensorState !== 'ready' || clockOffset === null;
   get('hold-control').classList.toggle('tracking', enabled);
   get('hold-control').setAttribute('aria-pressed', String(enabled));
   get('hold-title').textContent = enabled ? '' : held ? msg.mobile.preparing : msg.mobile.hold;
-  get('hold-label').textContent = enabled ? msg.mobile.tracking : held ? msg.mobile.settingReference : msg.mobile.track;
-  get('mobile-message').textContent = ended ? '' : message || (enabled ? msg.mobile.releaseHint : ready ? msg.mobile.movementHint : msg.mobile.waitingScene);
+  get('hold-label').textContent = enabled
+    ? msg.mobile.tracking
+    : held
+      ? msg.mobile.settingReference
+      : msg.mobile.track;
+  get('mobile-message').textContent = ended
+    ? ''
+    : message ||
+      (enabled ? msg.mobile.releaseHint : ready ? msg.mobile.movementHint : msg.mobile.waitingScene);
 }
 
 function watchMotion() {
@@ -213,7 +291,8 @@ function release(reason = '') {
   motion.end();
   activeEpoch = pending = 0;
   if (wasHeld) peer?.send({ type: 'stop', request: stoppedRequest });
-  if (pointer !== null && get('hold-control').hasPointerCapture(pointer)) get('hold-control').releasePointerCapture(pointer);
+  if (pointer !== null && get('hold-control').hasPointerCapture(pointer))
+    get('hold-control').releasePointerCapture(pointer);
   pointer = null;
   if (reason) message = reason;
   update();
@@ -232,7 +311,10 @@ function control(value) {
     update();
   } else if (value.type === 'begin') {
     if (!held || pending !== value.request) return;
-    if (!motion.calibrated || performance.now() - motion.lastMotion > STALE_MS) { release(msg.mobile.noData); return; }
+    if (!motion.calibrated || performance.now() - motion.lastMotion > STALE_MS) {
+      release(msg.mobile.noData);
+      return;
+    }
     activeEpoch = value.epoch;
     message = '';
     update();
@@ -254,7 +336,8 @@ function disconnect(reason) {
   ended = true;
   release();
   peer?.send({ type: 'bye' });
-  peer?.close(); peer = null;
+  peer?.close();
+  peer = null;
   connected = ready = false;
   motion.dispose();
   sensorState = 'waiting';
@@ -264,14 +347,17 @@ function disconnect(reason) {
 }
 
 async function keepAwake() {
-  if (ended || document.hidden || !navigator.wakeLock || wakePending || wakeLock && !wakeLock.released) return;
+  if (ended || document.hidden || !navigator.wakeLock || wakePending || (wakeLock && !wakeLock.released))
+    return;
   wakePending = true;
   try {
     const lock = await navigator.wakeLock.request('screen');
     if (ended || document.hidden) await lock.release();
     else wakeLock = lock;
-  } catch {}
-  finally { wakePending = false; }
+  } catch {
+  } finally {
+    wakePending = false;
+  }
 }
 
 get('enable-sensors').onclick = async () => {
@@ -279,16 +365,38 @@ get('enable-sensors').onclick = async () => {
   try {
     await motion.enable();
     if (motion.permitted) await keepAwake();
-  } catch (error) { sensorState = 'error'; message = error.message; peer?.send({ type: 'sensor', state: 'error' }); update(); }
+  } catch (error) {
+    sensorState = 'error';
+    message = error.message;
+    peer?.send({ type: 'sensor', state: 'error' });
+    update();
+  }
 };
-get('calibrate-sensors').onclick = () => { if (ended) return; release(); motion.calibrate(); };
-get('recalibrate-sensors').onclick = () => { if (ended) return; release(); motion.reset(); };
+get('calibrate-sensors').onclick = () => {
+  if (ended) return;
+  release();
+  motion.calibrate();
+};
+get('recalibrate-sensors').onclick = () => {
+  if (ended) return;
+  release();
+  motion.reset();
+};
 get('disconnect').onclick = () => disconnect(msg.mobile.connectionLost);
-sideButtons.forEach((button) => { button.onclick = () => { release(); peer?.send({ type: 'select', side: Number(button.dataset.side) }); }; });
+sideButtons.forEach((button) => {
+  button.onclick = () => {
+    release();
+    peer?.send({ type: 'select', side: Number(button.dataset.side) });
+  };
+});
 get('mobile-grip').onclick = () => peer?.send({ type: 'grip', side });
 get('hold-control').onpointerdown = (event) => {
   if (event.button !== 0 || held || get('hold-control').disabled) return;
-  if (performance.now() - motion.lastMotion > STALE_MS) { message = msg.mobile.imuInterrupted; update(); return; }
+  if (performance.now() - motion.lastMotion > STALE_MS) {
+    message = msg.mobile.imuInterrupted;
+    update();
+    return;
+  }
   event.preventDefault();
   get('hold-control').setPointerCapture(event.pointerId);
   pointer = event.pointerId;
@@ -297,13 +405,28 @@ get('hold-control').onpointerdown = (event) => {
   motion.begin(pressedAt);
   pending = ++requestNumber;
   message = '';
-  if (!peer?.send({ type: 'begin', request: pending, calibration, time: pressedAt + clockOffset, quaternionWXYZ: [motion.relative.w, motion.relative.x, motion.relative.y, motion.relative.z] })) release(msg.mobile.notReady);
+  if (
+    !peer?.send({
+      type: 'begin',
+      request: pending,
+      calibration,
+      time: pressedAt + clockOffset,
+      quaternionWXYZ: [motion.relative.w, motion.relative.x, motion.relative.y, motion.relative.z],
+    })
+  )
+    release(msg.mobile.notReady);
   if (held) watchMotion();
   update();
 };
-get('hold-control').onpointerup = (event) => { if (event.pointerId === pointer) release(); };
-get('hold-control').onpointercancel = (event) => { if (event.pointerId === pointer) release(); };
-get('hold-control').onlostpointercapture = () => { if (held) release(); };
+get('hold-control').onpointerup = (event) => {
+  if (event.pointerId === pointer) release();
+};
+get('hold-control').onpointercancel = (event) => {
+  if (event.pointerId === pointer) release();
+};
+get('hold-control').onlostpointercapture = () => {
+  if (held) release();
+};
 get('hold-control').oncontextmenu = (event) => event.preventDefault();
 window.addEventListener('blur', () => release());
 document.addEventListener('visibilitychange', () => {
@@ -312,14 +435,15 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', () => disconnect(msg.mobile.pageClosed));
 
-
 if (!room || !token) {
   message = msg.mobile.instructions;
   update();
 } else {
   try {
     peer = createPeer({
-      role: 'phone', room, token,
+      role: 'phone',
+      room,
+      token,
       onOpen() {
         if (ended) return;
         connected = true;
@@ -331,11 +455,17 @@ if (!room || !token) {
         update();
       },
       onControl: control,
-      onStatus(reason) { disconnect(reason); },
-      onClose(reason) { disconnect(reason); },
+      onStatus(reason) {
+        disconnect(reason);
+      },
+      onClose(reason) {
+        disconnect(reason);
+      },
     });
     update();
-  } catch (error) { disconnect(error.message || msg.mobile.webRtc); }
+  } catch (error) {
+    disconnect(error.message || msg.mobile.webRtc);
+  }
 }
 
 if (!ended) motion.start();

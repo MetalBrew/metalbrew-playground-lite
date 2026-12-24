@@ -12,18 +12,32 @@ export function runInferenceWorker(ort, runtime, executionProviders) {
   const loaded = new Map();
   const downloads = new Downloads(({ key, loaded: bytes, size }) => {
     loaded.set(key, { bytes, size });
-    self.postMessage({ stage: 'models', fraction: [...loaded.values()].reduce((sum, f) => sum + f.bytes / f.size, 0) / (files.length + handFiles.length) * .9 });
+    self.postMessage({
+      stage: 'models',
+      fraction:
+        ([...loaded.values()].reduce((sum, f) => sum + f.bytes / f.size, 0) /
+          (files.length + handFiles.length)) *
+        0.9,
+    });
   });
-  let sessions, estimate, xy, hands, handDetector, frame = 0;
+  let sessions,
+    estimate,
+    xy,
+    hands,
+    handDetector,
+    frame = 0;
   async function prepare(count, mirrored) {
     const [wasm, module, ...weights] = await downloads.load(files);
-    ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 1)) : 1;
+    ort.env.wasm.numThreads = self.crossOriginIsolated
+      ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 1))
+      : 1;
     const moduleUrl = URL.createObjectURL(new Blob([module], { type: 'text/javascript' }));
     ort.env.wasm.wasmPaths = { mjs: moduleUrl };
     ort.env.wasm.wasmBinary = wasm.buffer;
     try {
       sessions = [];
-      for (const weight of weights) sessions.push(await ort.InferenceSession.create(weight, { executionProviders }));
+      for (const weight of weights)
+        sessions.push(await ort.InferenceSession.create(weight, { executionProviders }));
       estimate = createPoseEstimator(ort, sessions[0], sessions[1], mirrored);
       xy = new Float32Array(count * 51);
       hands = createHandObservations(count, mirrored);
@@ -38,7 +52,8 @@ export function runInferenceWorker(ort, runtime, executionProviders) {
     let wasmBinaryPath;
     try {
       const [{ createHandLandmarker }, [wasm, weights]] = await Promise.all([
-        import('./hand-landmarker.js'), downloads.load(handFiles),
+        import('./hand-landmarker.js'),
+        downloads.load(handFiles),
       ]);
       wasmBinaryPath = URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' }));
       handDetector = await createHandLandmarker(mirrored, { wasmLoaderPath, wasmBinaryPath }, weights);
@@ -61,19 +76,28 @@ export function runInferenceWorker(ort, runtime, executionProviders) {
           xy.set(points, frame * 51);
           const detections = await handDetector.detect(data.image, points);
           hands.add(frame++, detections, points, data.image.width, data.image.height);
-        } finally { data.image.close(); }
+        } finally {
+          data.image.close();
+        }
         self.postMessage({ result: true });
         return;
       }
       if (data.type === 'lift') {
         handDetector.dispose();
         await Promise.all([sessions[0].release(), sessions[1].release()]);
-        const xyz = await liftPose(ort, sessions[2], xy, data.aspect, (fraction) => self.postMessage({ stage: 'lift', fraction }));
+        const xyz = await liftPose(ort, sessions[2], xy, data.aspect, (fraction) =>
+          self.postMessage({ stage: 'lift', fraction }),
+        );
         const tracked = hands.finish();
         const transfer = [xy.buffer, xyz.buffer];
         if (tracked) transfer.push(tracked.frames.buffer, tracked.projected.buffer);
-        self.postMessage({ result: { xy, xyz, handFrames: tracked?.frames, handPoints: tracked?.projected } }, transfer);
+        self.postMessage(
+          { result: { xy, xyz, handFrames: tracked?.frames, handPoints: tracked?.projected } },
+          transfer,
+        );
       } else throw Error('Unknown inference request: ' + data.type);
-    } catch (error) { self.postMessage({ error: error.message }); }
+    } catch (error) {
+      self.postMessage({ error: error.message });
+    }
   };
 }

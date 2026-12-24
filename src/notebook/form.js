@@ -18,17 +18,20 @@ export function renderSourceForm(form, editor, { params, markdown }, renderMarkd
       param.choices.forEach((value, i) => input.add(new Option(String(value), i)));
       input.selectedIndex = param.choices.indexOf(param.current);
     } else {
-      input.type = ({ boolean: 'checkbox', date: 'date', number: 'number', integer: 'number', slider: 'range' })[param.type] || 'text';
+      input.type =
+        { boolean: 'checkbox', date: 'date', number: 'number', integer: 'number', slider: 'range' }[
+          param.type
+        ] || 'text';
       if (param.type === 'boolean') {
         field.classList.add('notebook-param-switch');
         input.setAttribute('role', 'switch');
         input.checked = param.current;
-      }
-      else input.value = param.current;
+      } else input.value = param.current;
       if (input.type === 'number' || input.type === 'range') {
         if (Number.isFinite(param.min)) input.min = param.min;
         if (Number.isFinite(param.max)) input.max = param.max;
-        input.step = Number.isFinite(param.step) && param.step > 0 ? param.step : param.type === 'integer' ? 1 : 'any';
+        input.step =
+          Number.isFinite(param.step) && param.step > 0 ? param.step : param.type === 'integer' ? 1 : 'any';
         input.value = param.current;
       }
     }
@@ -38,23 +41,39 @@ export function renderSourceForm(form, editor, { params, markdown }, renderMarkd
       output.textContent = input.value;
       output.setAttribute('for', input.id);
       field.append(output);
-      input.oninput = () => { output.textContent = input.value; };
+      input.oninput = () => {
+        output.textContent = input.value;
+      };
     }
     input.onchange = () => {
-      const value = param.choices ? param.choices[input.selectedIndex] : param.type === 'boolean' ? input.checked :
-        ['number', 'integer', 'slider'].includes(param.type) ? input.valueAsNumber : input.value;
-      if (value === undefined || !input.checkValidity() || (typeof value === 'number' && !Number.isFinite(value))) {
+      const value = param.choices
+        ? param.choices[input.selectedIndex]
+        : param.type === 'boolean'
+          ? input.checked
+          : ['number', 'integer', 'slider'].includes(param.type)
+            ? input.valueAsNumber
+            : input.value;
+      if (
+        value === undefined ||
+        !input.checkValidity() ||
+        (typeof value === 'number' && !Number.isFinite(value))
+      ) {
         input.value = param.current;
         return;
       }
       if (value === param.current) return;
-      const focused = input === document.activeElement || input.closest('.select-control')?.contains(document.activeElement);
+      const focused =
+        input === document.activeElement ||
+        input.closest('.select-control')?.contains(document.activeElement);
       editor.dispatch({ changes: { from: param.from, to: param.to, insert: pythonLiteral(value) } });
       onParamChange();
-      if (focused) queueMicrotask(() => {
-        const replacement = document.getElementById(input.id);
-        (replacement?.closest('.select-control')?.querySelector('.select-trigger') || replacement)?.focus({ preventScroll: true });
-      });
+      if (focused)
+        queueMicrotask(() => {
+          const replacement = document.getElementById(input.id);
+          (replacement?.closest('.select-control')?.querySelector('.select-trigger') || replacement)?.focus({
+            preventScroll: true,
+          });
+        });
     };
     field.append(input);
     const layout = input.type === 'checkbox' ? 'switch' : input.type === 'range' ? 'range' : 'stacked';

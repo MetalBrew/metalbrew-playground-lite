@@ -9,7 +9,17 @@ import { key } from '../../teleop/controls.js';
 import { cameraAccessError } from '../../vision/camera-access.js';
 
 async function finalizeRecording(blob) {
-  const { BlobSource, BufferTarget, Conversion, Input, MP4, Mp4OutputFormat, Output, WEBM, WebMOutputFormat } = await import('mediabunny');
+  const {
+    BlobSource,
+    BufferTarget,
+    Conversion,
+    Input,
+    MP4,
+    Mp4OutputFormat,
+    Output,
+    WEBM,
+    WebMOutputFormat,
+  } = await import('mediabunny');
   const mp4 = blob.type.startsWith('video/mp4');
   const input = new Input({ source: new BlobSource(blob), formats: [MP4, WEBM] });
   const target = new BufferTarget();
@@ -18,7 +28,14 @@ async function finalizeRecording(blob) {
     const conversion = await Conversion.init({ input, output });
     if (!conversion.isValid) throw new Error(msg.recording.format);
     await conversion.execute();
-    return new File([target.buffer], msg.recording.filename(new Date().toLocaleTimeString(document.documentElement.lang, { hour12: false }).replaceAll(':', ''), mp4 ? 'mp4' : 'webm'), { type: mp4 ? 'video/mp4' : 'video/webm' });
+    return new File(
+      [target.buffer],
+      msg.recording.filename(
+        new Date().toLocaleTimeString(document.documentElement.lang, { hour12: false }).replaceAll(':', ''),
+        mp4 ? 'mp4' : 'webm',
+      ),
+      { type: mp4 ? 'video/mp4' : 'video/webm' },
+    );
   } finally {
     input.dispose();
   }
@@ -58,7 +75,13 @@ export function createVideoCamera(onConfirm, onClose) {
   const clock = record.querySelector('span');
   const status = dialog.querySelector('.video-imitation-camera-status');
   const retry = dialog.querySelector('.video-imitation-camera-retry');
-  let request = 0, stream, recorder, timer, video, url, playback;
+  let request = 0,
+    stream,
+    recorder,
+    timer,
+    video,
+    url,
+    playback;
 
   function fitCameraFrame(media) {
     const { videoWidth, videoHeight } = media;
@@ -73,7 +96,8 @@ export function createVideoCamera(onConfirm, onClose) {
     actions.hidden = controls.hidden = !reviewing;
     recording.hidden = !canRecord;
     status.hidden = !message;
-    retry.hidden = state !== 'error' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined';
+    retry.hidden =
+      state !== 'error' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined';
     updateLoadingStep(status, { active: state === 'opening' || state === 'processing' });
     status.innerHTML = message ? loadingStepContent('') : '';
     if (message) status.lastElementChild.textContent = message;
@@ -115,8 +139,13 @@ export function createVideoCamera(onConfirm, onClose) {
       return;
     }
     try {
-      const camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
-      if (current !== request) { camera.getTracks().forEach((track) => track.stop()); return; }
+      const camera = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      });
+      if (current !== request) {
+        camera.getTracks().forEach((track) => track.stop());
+        return;
+      }
       stream = camera;
       live.srcObject = stream;
       await live.play();
@@ -133,7 +162,8 @@ export function createVideoCamera(onConfirm, onClose) {
   }
 
   function showRecording() {
-    const current = request, chunks = [];
+    const current = request,
+      chunks = [];
     const fail = (message) => {
       if (current !== request) return;
       reset();
@@ -141,9 +171,13 @@ export function createVideoCamera(onConfirm, onClose) {
       closeButton.focus();
     };
     try {
-      const mimeType = ['video/webm;codecs=vp8', 'video/mp4', 'video/webm'].find((type) => MediaRecorder.isTypeSupported(type));
+      const mimeType = ['video/webm;codecs=vp8', 'video/mp4', 'video/webm'].find((type) =>
+        MediaRecorder.isTypeSupported(type),
+      );
       recorder = new MediaRecorder(stream, mimeType ? { mimeType } : {});
-      recorder.ondataavailable = ({ data }) => { if (data.size) chunks.push(data); };
+      recorder.ondataavailable = ({ data }) => {
+        if (data.size) chunks.push(data);
+      };
       recorder.onerror = () => fail(msg.recording.interrupted);
       recorder.onstop = async () => {
         if (current !== request) return;
@@ -166,7 +200,9 @@ export function createVideoCamera(onConfirm, onClose) {
       };
       recorder.start();
       const start = performance.now();
-      const update = () => { clock.textContent = playbackTime((performance.now() - start) / 1000).padStart(5, '0'); };
+      const update = () => {
+        clock.textContent = playbackTime((performance.now() - start) / 1000).padStart(5, '0');
+      };
       update();
       timer = setInterval(update, 150);
       setState('recording');
@@ -181,9 +217,22 @@ export function createVideoCamera(onConfirm, onClose) {
   }
 
   closeButton.onclick = close;
-  retry.onclick = () => { closeButton.focus(); void startCamera(); };
-  retake.onclick = () => { closeButton.hidden = false; closeButton.focus({ preventScroll: true }); void startCamera(); };
-  confirm.onclick = () => { const file = video; if (file) { close(); onConfirm(file); } };
+  retry.onclick = () => {
+    closeButton.focus();
+    void startCamera();
+  };
+  retake.onclick = () => {
+    closeButton.hidden = false;
+    closeButton.focus({ preventScroll: true });
+    void startCamera();
+  };
+  confirm.onclick = () => {
+    const file = video;
+    if (file) {
+      close();
+      onConfirm(file);
+    }
+  };
   record.onclick = toggleRecording;
   dialog.onkeydown = (event) => {
     event.stopPropagation();
@@ -193,8 +242,12 @@ export function createVideoCamera(onConfirm, onClose) {
       if (!event.repeat) toggleRecording();
     }
   };
-  live.onresize = () => { if (stream) fitCameraFrame(live); };
-  review.onresize = () => { if (dialog.dataset.state === 'review' && video) fitCameraFrame(review); };
+  live.onresize = () => {
+    if (stream) fitCameraFrame(live);
+  };
+  review.onresize = () => {
+    if (dialog.dataset.state === 'review' && video) fitCameraFrame(review);
+  };
   review.onloadedmetadata = () => {
     if (!dialog.open || !video) return;
     if (!Number.isFinite(review.duration) || review.duration <= 0) {
@@ -212,9 +265,13 @@ export function createVideoCamera(onConfirm, onClose) {
     if (dialog.dataset.state !== 'review') return;
     playback.position(review.currentTime);
   };
-  review.onplay = review.onpause = review.onended = () => {
-    if (dialog.dataset.state === 'review') playback.state(msg.recording.preview, !review.paused, review.ended);
-  };
+  review.onplay =
+    review.onpause =
+    review.onended =
+      () => {
+        if (dialog.dataset.state === 'review')
+          playback.state(msg.recording.preview, !review.paused, review.ended);
+      };
   function playbackFailed() {
     if (!dialog.open || !video) return;
     setState('error', msg.recording.playbackFailed);
@@ -226,15 +283,23 @@ export function createVideoCamera(onConfirm, onClose) {
     if (review.paused) {
       if (review.ended) review.currentTime = 0;
       const current = request;
-      void review.play().catch(error => {
+      void review.play().catch((error) => {
         if (current === request && error.name !== 'AbortError') playbackFailed();
       });
     } else review.pause();
   };
-  controls.oninput = (event) => { review.currentTime = Number(event.target.value); };
+  controls.oninput = (event) => {
+    review.currentTime = Number(event.target.value);
+  };
 
   return {
-    open() { modal.open(); void startCamera(); },
-    dispose() { modal.close({ remove: true }); reset(); },
+    open() {
+      modal.open();
+      void startCamera();
+    },
+    dispose() {
+      modal.close({ remove: true });
+      reset();
+    },
   };
 }

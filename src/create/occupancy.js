@@ -2,7 +2,7 @@ import { element } from '../ui/controls.js';
 import { horizontalList } from '../ui/list.js';
 import { locale } from '../locales/index.js';
 
-const colorOf = robot => robot.color || '#25c5ce';
+const colorOf = (robot) => robot.color || '#25c5ce';
 
 export function robotChip(robot) {
   const chip = element('span', 'robot-chip', robot.id);
@@ -40,7 +40,7 @@ export function updateBadges(tags, chat, backend, node) {
     const [label, count] = row.children;
     label.textContent = locale === 'zh' ? '正在占用：' : 'In use: ';
     count.textContent = locale === 'zh' ? `占用（${robots.length}）` : `In use (${robots.length})`;
-    count.title = label.textContent + robots.map(robot => robot.id).join(', ');
+    count.title = label.textContent + robots.map((robot) => robot.id).join(', ');
     robotTrack(row).replaceChildren(...robots.map(robotChip));
   } else row?.remove();
   let real = tags.querySelector('.agent-real');
@@ -60,7 +60,17 @@ export function chatStatus(chat) {
       icon.textContent = 'Zz';
     }
     icon.role = 'img';
-    icon.title = chat.task?.wake ? (locale === 'zh' ? '休眠中' : 'Sleeping') : chat.task ? (locale === 'zh' ? '运行中' : 'Running') : (locale === 'zh' ? '未读' : 'Unread');
+    icon.title = chat.task?.wake
+      ? locale === 'zh'
+        ? '休眠中'
+        : 'Sleeping'
+      : chat.task
+        ? locale === 'zh'
+          ? '运行中'
+          : 'Running'
+        : locale === 'zh'
+          ? '未读'
+          : 'Unread';
     icon.setAttribute('aria-label', icon.title);
     return icon;
   }

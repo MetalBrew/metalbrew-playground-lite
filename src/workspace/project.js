@@ -8,7 +8,7 @@ export function createProject({ entry, notebook, pythonModules = {}, homes, reso
     ['playground.json', JSON.stringify(config, null, 2)],
     ...Object.entries(homes).map(([lang, html]) => [config.home.replace('{lang}', lang), html]),
     [config.objects, '<mujoco>\n  <worldbody/>\n</mujoco>\n'],
-    ...resources ?? [],
+    ...(resources ?? []),
   ]);
   if (notebook) files.set(mainFile, documentSource(notebook));
   for (const [name, source] of Object.entries(pythonModules)) {
@@ -17,12 +17,15 @@ export function createProject({ entry, notebook, pythonModules = {}, homes, reso
   return openWorkspace(entry.id, files);
 }
 
-const documents = import.meta.glob(['../scenes/*/*/notebook.ipynb', '../scenes/*/ui/home_*.html', '../scenes/*/ui/panel.css'], { query: '?raw', import: 'default' });
+const documents = import.meta.glob(
+  ['../scenes/*/*/notebook.ipynb', '../scenes/*/ui/home_*.html', '../scenes/*/ui/panel.css'],
+  { query: '?raw', import: 'default' },
+);
 const python = import.meta.glob('../scenes/*/*.py', { query: '?raw', import: 'default' });
 export async function readIntroduction(entry, { workspace = false } = {}) {
   const state = workspace && projects.get(entry.id);
   if (state?.base && entry.config.home) {
-    const read = path => state.changes.has(path) ? state.changes.get(path) : state.base.get(path);
+    const read = (path) => (state.changes.has(path) ? state.changes.get(path) : state.base.get(path));
     return { intro: read(entry.config.home.replace('{lang}', locale)), css: read('scene/ui/panel.css') };
   }
   const root = '../scenes/' + entry.id + '/ui/';
@@ -42,8 +45,11 @@ export async function projectSources(entry) {
     documents[root + locale + '/notebook.ipynb']?.(),
     ...modules.map(([, load]) => load()),
   ]);
-  const pythonModules = Object.fromEntries(modules.map(([path], i) => [
-    `metalbrew_playground.scenes.${entry.id}.${path.slice(root.length, -3)}`, files[i],
-  ]));
+  const pythonModules = Object.fromEntries(
+    modules.map(([path], i) => [
+      `metalbrew_playground.scenes.${entry.id}.${path.slice(root.length, -3)}`,
+      files[i],
+    ]),
+  );
   return { entry, homes: { zh, en }, notebook: source && JSON.parse(source), pythonModules };
 }

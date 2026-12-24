@@ -16,8 +16,11 @@ export async function loadSceneModule(files, name, resolveAsset) {
   const path = 'scene/scripts/' + name + '.js';
   if (!files.has(path)) return {};
   const modules = sceneModules(files, resolveAsset);
-  try { return await modules.load(path); }
-  finally { modules.dispose(); }
+  try {
+    return await modules.load(path);
+  } finally {
+    modules.dispose();
+  }
 }
 
 const shared = import.meta.glob('../scenes/shared/**/*.js');
@@ -34,7 +37,8 @@ const libraries = {
 };
 for (const [path, load] of Object.entries(shared)) libraries[path.replace('../scenes/', '@lite/')] = load;
 
-const resolve = (path, name) => name.startsWith('.') ? new URL(name, 'https://workspace/' + path).pathname.slice(1) : name;
+const resolve = (path, name) =>
+  name.startsWith('.') ? new URL(name, 'https://workspace/' + path).pathname.slice(1) : name;
 
 export async function validateScripts(files) {
   for (const [path, source] of files) {
@@ -47,17 +51,21 @@ export async function validateScripts(files) {
         if (!statement.source) continue;
         const dep = resolve(path, statement.source.value);
         if (dep === '@lite/assets' || Object.hasOwn(libraries, dep)) continue;
-        if (!dep.startsWith('scene/') || typeof files.get(dep) !== 'string') throw Error('Missing module ' + dep);
+        if (!dep.startsWith('scene/') || typeof files.get(dep) !== 'string')
+          throw Error('Missing module ' + dep);
         if (dep.endsWith('.json')) JSON.parse(files.get(dep));
       }
-    } catch (error) { throw Error(path + ' · ' + error.message); }
+    } catch (error) {
+      throw Error(path + ' · ' + error.message);
+    }
   }
 }
 
 export function sceneModules(files, resolveAsset) {
-  const urls = new Map(), assets = new Map();
+  const urls = new Map(),
+    assets = new Map();
   const id = 'lite_' + randomUUID();
-  const registry = globalThis[id] = Object.create(null);
+  const registry = (globalThis[id] = Object.create(null));
   function asset(path) {
     if (resolveAsset) return resolveAsset(path);
     if (!files.has('scene/assets/' + path)) throw Error('Missing scene/' + path);
@@ -73,18 +81,25 @@ export function sceneModules(files, resolveAsset) {
     let source = files.get(path);
     if (typeof source === 'function') source = await source();
     if (path === '@lite/assets' || Object.hasOwn(libraries, path)) {
-      const namespace = registry[path] = path === '@lite/assets' ? { asset } : await libraries[path]();
+      const namespace = (registry[path] = path === '@lite/assets' ? { asset } : await libraries[path]());
       const ref = 'globalThis[' + JSON.stringify(id) + '][' + JSON.stringify(path) + ']';
-      source = Object.keys(namespace).map(key => key === 'default'
-        ? 'export default ' + ref + '.default;'
-        : 'export const ' + key + ' = ' + ref + '.' + key + ';').join('\n');
+      source = Object.keys(namespace)
+        .map((key) =>
+          key === 'default'
+            ? 'export default ' + ref + '.default;'
+            : 'export const ' + key + ' = ' + ref + '.' + key + ';',
+        )
+        .join('\n');
     } else if (path.endsWith('.json')) {
       source = 'export default ' + JSON.stringify(JSON.parse(source));
     } else {
       if (!path.startsWith('scene/') || !path.endsWith('.js')) throw Error('Unsupported module ' + path);
       if (typeof source !== 'string') throw Error('Missing module ' + path);
-      let result = '', cursor = 0;
-      for (const match of source.matchAll(/^[ \t]*(?:import|export)\s+(?:(?:[^'";]+?)\s+from\s+)?(['"])([^'"]+)\1/gm)) {
+      let result = '',
+        cursor = 0;
+      for (const match of source.matchAll(
+        /^[ \t]*(?:import|export)\s+(?:(?:[^'";]+?)\s+from\s+)?(['"])([^'"]+)\1/gm,
+      )) {
         const name = match[2];
         const dep = resolve(path, name);
         const url = await link(dep, [...parents, path]);

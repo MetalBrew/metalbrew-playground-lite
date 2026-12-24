@@ -19,10 +19,21 @@ async function bundle(input, platform, requiredExport) {
   try {
     const { output } = await build.generate({ format: 'es', codeSplitting: false });
     const chunk = output.find((item) => item.type === 'chunk');
-    if (output.length !== 1 || chunk.imports.some((name) => platform !== 'node' || !isBuiltin(name)) || chunk.dynamicImports.length) throw new Error(`函数未完整打包：${input}`);
+    if (
+      output.length !== 1 ||
+      chunk.imports.some((name) => platform !== 'node' || !isBuiltin(name)) ||
+      chunk.dynamicImports.length
+    )
+      throw new Error(`函数未完整打包：${input}`);
     const ast = parseAst(chunk.code);
-    const exports = ast.body.filter((node) => node.type === 'ExportNamedDeclaration').flatMap((node) => [node.declaration?.id?.name, ...node.specifiers.map((item) => item.exported.name || item.exported.value)]);
-    if (!exports.includes(requiredExport)) throw new Error(`函数缺少可识别的命名导出 ${requiredExport}：${input}`);
+    const exports = ast.body
+      .filter((node) => node.type === 'ExportNamedDeclaration')
+      .flatMap((node) => [
+        node.declaration?.id?.name,
+        ...node.specifiers.map((item) => item.exported.name || item.exported.value),
+      ]);
+    if (!exports.includes(requiredExport))
+      throw new Error(`函数缺少可识别的命名导出 ${requiredExport}：${input}`);
     return chunk.code;
   } finally {
     await build.close();
@@ -30,9 +41,13 @@ async function bundle(input, platform, requiredExport) {
 }
 
 const middleware = await bundle('middleware.js', 'browser', 'middleware');
-const functionEntries = ['phone', 'workshop', 'sim2real'].map((name) => `cloud-functions/api/${name}/[[path]].js`);
+const functionEntries = ['phone', 'workshop', 'sim2real'].map(
+  (name) => `cloud-functions/api/${name}/[[path]].js`,
+);
 functionEntries.push('cloud-functions/api/gifts.js');
-const functions = await Promise.all(functionEntries.map(async (path) => ({ path, code: await bundle(path, 'node', 'onRequest') })));
+const functions = await Promise.all(
+  functionEntries.map(async (path) => ({ path, code: await bundle(path, 'node', 'onRequest') })),
+);
 cpSync(join(root, 'dist'), output, { recursive: true });
 writeFileSync(join(output, 'middleware.js'), middleware);
 for (const { path, code } of functions) {
@@ -41,7 +56,21 @@ for (const { path, code } of functions) {
   writeFileSync(target, code);
 }
 const config = JSON.parse(readFileSync(join(root, 'edgeone.json')));
-writeFileSync(join(output, 'edgeone.json'), JSON.stringify(Object.fromEntries(['headers', 'redirects', 'rewrites', 'cloudFunctions'].filter((key) => config[key]).map((key) => [key, config[key]])), null, 2));
-writeFileSync(join(output, 'package.json'), JSON.stringify({ name: 'metalbrew-playground-lite-upload', private: true, type: 'module' }));
+writeFileSync(
+  join(output, 'edgeone.json'),
+  JSON.stringify(
+    Object.fromEntries(
+      ['headers', 'redirects', 'rewrites', 'cloudFunctions']
+        .filter((key) => config[key])
+        .map((key) => [key, config[key]]),
+    ),
+    null,
+    2,
+  ),
+);
+writeFileSync(
+  join(output, 'package.json'),
+  JSON.stringify({ name: 'metalbrew-playground-lite-upload', private: true, type: 'module' }),
+);
 execFileSync('zip', ['-q', '-r', archive, '.'], { cwd: output });
 console.log(`直接上传包已生成：${archive}`);

@@ -22,12 +22,12 @@
   "models": {
     "cylinder": {
       "body": "objects/cylinder",
-      "description": "Cylinder",
+      "description": "Cylinder, 60 mm tall. Tag 1 on top, grip 16 mm below it.",
       "symmetry": "z"
     },
     "pad": {
       "body": "objects/pad",
-      "description": "Coaster",
+      "description": "Coaster, tag 2 on the support surface.",
       "symmetry": "z"
     }
   }

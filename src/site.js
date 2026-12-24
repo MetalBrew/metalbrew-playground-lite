@@ -10,10 +10,21 @@ import { glyph } from './ui/lite-icons.js';
 import { performanceMode, observePerformanceMode } from './ui/performance-mode.js';
 import { createBrand, createHeaderBackdrop } from './ui/brand.js';
 import { createExplore, enterIcon } from './explore/index.js';
-import { createLoadingScreen, showLoadingPhase, setLoadingScreenVisible, workspaceStep } from './ui/loading-screen.js';
+import {
+  createLoadingScreen,
+  showLoadingPhase,
+  setLoadingScreenVisible,
+  workspaceStep,
+} from './ui/loading-screen.js';
 import { sceneEntry, firstScene } from './scenes/index.js';
 import { demoFor } from './demos/index.js';
-import { canOpenOnDevice, mobileDevice, mobileWorkspace, sideBySide, touchInput } from './ui/mobile-layout.js';
+import {
+  canOpenOnDevice,
+  mobileDevice,
+  mobileWorkspace,
+  sideBySide,
+  touchInput,
+} from './ui/mobile-layout.js';
 
 const sceneView = document.querySelector('#scene-view');
 const sceneCanvas = sceneView.querySelector('#scene');
@@ -51,13 +62,28 @@ window.addEventListener('languagechange', () => {
   labelTabs();
   if (!shop.inert) switchView('workshop', false);
 });
-document.body.append(brand, back, enter, tabs, shop, createHeaderBackdrop('explore-header-backdrop'), pending, loadingScreen);
+document.body.append(
+  brand,
+  back,
+  enter,
+  tabs,
+  shop,
+  createHeaderBackdrop('explore-header-backdrop'),
+  pending,
+  loadingScreen,
+);
 document.body.classList.toggle('mobile-device', mobileDevice);
 const syncPerformanceMode = (enabled) => document.body.classList.toggle('performance-mode', enabled);
 syncPerformanceMode(performanceMode);
 observePerformanceMode(syncPerformanceMode);
 
-let gallery, workspace, opening, view, origin, lastScene = firstScene, revision = 0;
+let gallery,
+  workspace,
+  opening,
+  view,
+  origin,
+  lastScene = firstScene,
+  revision = 0;
 let renderedURL, finishExit;
 enter.href = sceneURL(lastScene);
 
@@ -72,10 +98,13 @@ function syncMobileLayout() {
 
 function setURL(scene, demo, push = false, workshop = false) {
   const url = new URL(location.href);
-  if (workshop) url.searchParams.set('workshop', ''); else url.searchParams.delete('workshop');
+  if (workshop) url.searchParams.set('workshop', '');
+  else url.searchParams.delete('workshop');
   url.hash = '';
-  if (scene) url.searchParams.set('scene', scene); else url.searchParams.delete('scene');
-  if (demo) url.searchParams.set('demo', '1'); else url.searchParams.delete('demo');
+  if (scene) url.searchParams.set('scene', scene);
+  else url.searchParams.delete('scene');
+  if (demo) url.searchParams.set('demo', '1');
+  else url.searchParams.delete('demo');
   if (scene) {
     lastScene = scene;
     enter.href = sceneURL(scene);
@@ -88,15 +117,23 @@ function setURL(scene, demo, push = false, workshop = false) {
 }
 
 function workspaceModule() {
-  opening ??= import('./main.js').then(({ app }) => {
-    app.navigation({ exploreURL: homeURL, update(scene, demo) {
-      if (view !== 'workspace') return;
-      setURL(scene, demo);
-    } });
-    document.body.classList.add('workspace-ready');
-    workspace = app;
-    return app;
-  }).catch((error) => { opening = null; throw error; });
+  opening ??= import('./main.js')
+    .then(({ app }) => {
+      app.navigation({
+        exploreURL: homeURL,
+        update(scene, demo) {
+          if (view !== 'workspace') return;
+          setURL(scene, demo);
+        },
+      });
+      document.body.classList.add('workspace-ready');
+      workspace = app;
+      return app;
+    })
+    .catch((error) => {
+      opening = null;
+      throw error;
+    });
   return opening;
 }
 
@@ -105,21 +142,24 @@ function switchView(next, animate) {
   const showShop = next === 'workshop';
   shop.inert = !showShop;
   if (!showShop && view === 'workshop') {
-    const remove = () => { if (shop.inert) shop.replaceChildren(); };
-    requestAnimationFrame(() => Promise.allSettled(shop.getAnimations().map(a => a.finished)).then(remove));
+    const remove = () => {
+      if (shop.inert) shop.replaceChildren();
+    };
+    requestAnimationFrame(() => Promise.allSettled(shop.getAnimations().map((a) => a.finished)).then(remove));
   }
   for (const tab of tabs.children) {
     if (showShop === tab.hasAttribute('data-workshop-link')) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
   }
   document.body.classList.toggle('is-workshop', showShop);
-  if (showShop) void import('./workshop/gallery.js').then(({ browse }) => {
-    if (shop.inert) return;
-    browse(shop, id => {
-      setURL(id, false, true);
-      void render(id);
+  if (showShop)
+    void import('./workshop/gallery.js').then(({ browse }) => {
+      if (shop.inert) return;
+      browse(shop, (id) => {
+        setURL(id, false, true);
+        void render(id);
+      });
     });
-  });
   const body = document.body;
   if (animate && !motion.reduced()) body.classList.add('view-transition');
   const previous = view;
@@ -174,7 +214,10 @@ async function render(scene, demo = false, trigger) {
         if (finishExit !== finish) return;
         finishExit = null;
         if (narrow) leaveWorkspace();
-        else { releaseUI?.(); resetWorkspaceLoading(); }
+        else {
+          releaseUI?.();
+          resetWorkspaceLoading();
+        }
         syncMobileLayout();
       };
       finishExit = finish;
@@ -185,7 +228,9 @@ async function render(scene, demo = false, trigger) {
     switchView(new URLSearchParams(location.search).has('workshop') ? 'workshop' : 'explore', true);
     if (animateExit) {
       const finish = finishExit;
-      const visibility = controls.getAnimations().find((animation) => animation.transitionProperty === 'visibility');
+      const visibility = controls
+        .getAnimations()
+        .find((animation) => animation.transitionProperty === 'visibility');
       if (visibility) void visibility.finished.then(finish, finish);
       else finish();
     }
@@ -200,7 +245,8 @@ async function render(scene, demo = false, trigger) {
   const demoEntry = demo && demoFor(scene);
   const fromExplore = view && view !== 'workspace';
   const loadWorkspace = !workspace;
-  const immediateLoading = !demoEntry && (loadWorkspace || fromExplore || document.body.classList.contains('workspace-entry'));
+  const immediateLoading =
+    !demoEntry && (loadWorkspace || fromExplore || document.body.classList.contains('workspace-entry'));
   if (fromExplore) {
     const focused = document.activeElement;
     origin = trigger || (focused === enter || gallery?.root.contains(focused) ? focused : null);
@@ -220,7 +266,10 @@ async function render(scene, demo = false, trigger) {
     controls.inert = view !== 'workspace';
     if (request !== revision) return;
     pending.hidden = true;
-    void app.open(scene, demo, { immediateLoading, startup: loadWorkspace ? [{ ...workspaceStep, value: 1 }] : [] });
+    void app.open(scene, demo, {
+      immediateLoading,
+      startup: loadWorkspace ? [{ ...workspaceStep, value: 1 }] : [],
+    });
   } catch (error) {
     if (request !== revision) return;
     console.error(error);
@@ -231,7 +280,9 @@ async function render(scene, demo = false, trigger) {
 }
 
 function readRoute() {
-  document.querySelectorAll('dialog.ws-modal[open]').forEach(dialog => dialog.dispatchEvent(new Event('cancel')));
+  document
+    .querySelectorAll('dialog.ws-modal[open]')
+    .forEach((dialog) => dialog.dispatchEvent(new Event('cancel')));
   renderedURL = location.href;
   const params = new URLSearchParams(location.search);
   const demo = params.has('demo');
@@ -240,8 +291,18 @@ function readRoute() {
 }
 
 document.addEventListener('click', (event) => {
-  if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-  const link = event.target.closest('a[data-workshop-link], a[data-explore-link], a[data-open-scene], a[data-enter-workspace]');
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey
+  )
+    return;
+  const link = event.target.closest(
+    'a[data-workshop-link], a[data-explore-link], a[data-open-scene], a[data-enter-workspace]',
+  );
   if (!link) return;
   event.preventDefault();
   if (link.hasAttribute('data-workshop-link')) {
@@ -259,11 +320,18 @@ document.addEventListener('click', (event) => {
     void render(scene, false, link);
   }
 });
-window.addEventListener('popstate', () => { if (location.href !== renderedURL) readRoute(); });
+window.addEventListener('popstate', () => {
+  if (location.href !== renderedURL) readRoute();
+});
 const viewport = window.visualViewport;
 function syncKeyboard() {
-  const editing = mobileWorkspace.matches && viewport.scale === 1 && !document.activeElement?.closest('dialog') && document.activeElement?.matches(
-    'input:not([type=range],[type=checkbox],[type=radio]),textarea,[contenteditable=true]');
+  const editing =
+    mobileWorkspace.matches &&
+    viewport.scale === 1 &&
+    !document.activeElement?.closest('dialog') &&
+    document.activeElement?.matches(
+      'input:not([type=range],[type=checkbox],[type=radio]),textarea,[contenteditable=true]',
+    );
   const visible = editing && document.documentElement.clientHeight - viewport.height > 80;
   const root = document.documentElement;
   root.classList.toggle('has-keyboard', !!visible);

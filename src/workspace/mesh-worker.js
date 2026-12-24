@@ -15,7 +15,7 @@ async function meshOBJ(path, bytes) {
   }
   root.updateMatrixWorld(true);
   const parts = [];
-  root.traverse(node => {
+  root.traverse((node) => {
     if (!node.isMesh) return;
     if (node.isSkinnedMesh || node.isInstancedMesh) throw Error('Expected a static mesh');
     parts.push(part(node.geometry, node.matrixWorld));
@@ -29,9 +29,14 @@ self.onmessage = async ({ data: { path, bytes, compress } }) => {
       const { strToU8, gzipSync } = await import('fflate');
       const packed = gzipSync(strToU8(bytes), { filename: compress, mtime: 0 });
       self.postMessage(packed, [packed.buffer]);
-    } catch (error) { self.postMessage({ error: error.message }); }
+    } catch (error) {
+      self.postMessage({ error: error.message });
+    }
     return;
   }
-  try { self.postMessage(await meshOBJ(path, bytes)); }
-  catch (error) { self.postMessage({ error: error.message }); }
+  try {
+    self.postMessage(await meshOBJ(path, bytes));
+  } catch (error) {
+    self.postMessage({ error: error.message });
+  }
 };

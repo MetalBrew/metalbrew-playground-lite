@@ -14,7 +14,8 @@ const trackingSteps = [
 export function cameraPreview({ label, retry = false, overlay = false, remote = false }) {
   const placeholder = `${gestureGlyph(Camera, 40)}<strong>${msg.camera.accessRequired}</strong>`;
   const tracking = overlay || remote;
-  const media = remote ? `<div class="gesture-remote-status">${gestureGlyph(Camera, 36)}<strong>${label}</strong></div>`
+  const media = remote
+    ? `<div class="gesture-remote-status">${gestureGlyph(Camera, 36)}<strong>${label}</strong></div>`
     : `<canvas data-camera-fill hidden aria-hidden="true"></canvas><video autoplay playsinline muted aria-label="${label}"></video>`;
   return `<div class="gesture-preview${tracking ? ' gesture-tracking-preview' : ''}${remote ? ' gesture-remote-preview' : ''}" data-state="loading">
     <div class="gesture-preview-media">${media}${tracking ? '<canvas data-camera-overlay aria-hidden="true"></canvas>' : ''}</div>
@@ -33,7 +34,9 @@ export function bindCameraPreview(frame) {
   const loading = frame.querySelector('.gesture-preview-loading');
   const progress = loading.querySelector('strong');
   const announcement = frame.querySelector('[data-camera-announcement]');
-  const announce = (message) => { if (announcement.textContent !== message) announcement.textContent = message; };
+  const announce = (message) => {
+    if (announcement.textContent !== message) announcement.textContent = message;
+  };
   const placeholder = frame.querySelector('.gesture-preview-placeholder');
   const steps = [...loading.querySelectorAll('[data-step]')];
   const completed = new Set();
@@ -41,9 +44,15 @@ export function bindCameraPreview(frame) {
   placeholder.inert = true;
 
   function renderProgress() {
-    const current = updateLoadingSteps(steps, steps.map((step) => completed.has(step.dataset.step)));
+    const current = updateLoadingSteps(
+      steps,
+      steps.map((step) => completed.has(step.dataset.step)),
+    );
     const pending = steps[current];
-    const value = trackingSteps.reduce((total, [step, , weight]) => total + (completed.has(step) ? weight : 0), 0);
+    const value = trackingSteps.reduce(
+      (total, [step, , weight]) => total + (completed.has(step) ? weight : 0),
+      0,
+    );
     progress.textContent = `${value}%`;
     if (pending) announce(`${loadingLabel} · ${pending.textContent}`);
     loading.style.setProperty('--tracking-progress', value);

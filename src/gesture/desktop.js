@@ -15,12 +15,17 @@ import { createGestureVision } from './vision.js';
 import { cameraFeedback, bindCameraFeedback } from './status.js';
 import './style.css';
 
-const reveal = (name, contents = '') => `<div class="gesture-reveal ${name}"><div><div>${contents}</div></div></div>`;
+const reveal = (name, contents = '') =>
+  `<div class="gesture-reveal ${name}"><div><div>${contents}</div></div></div>`;
 const cameraPanel = (label, retry = false) => cameraPreview({ label, retry, overlay: true }) + cameraFeedback;
-const phonePanel = () => reveal('gesture-phone-pairing', pairingView(msg.camera.pairingCode))
-  + reveal('gesture-phone-connected', `
+const phonePanel = () =>
+  reveal('gesture-phone-pairing', pairingView(msg.camera.pairingCode)) +
+  reveal(
+    'gesture-phone-connected',
+    `
   <div class="phone-connection">${statusDot('green')}<strong>${msg.common.connected}</strong><span data-gesture-phone-name></span></div>
-  ${cameraPreview({ label: msg.camera.phoneReady, remote: true })}${cameraFeedback}`);
+  ${cameraPreview({ label: msg.camera.phoneReady, remote: true })}${cameraFeedback}`,
+  );
 const cameraLayout = () => `<div class="gesture-io" data-phone="false"><div class="gesture-phone-module">
   <div class="gesture-phone-header">
     <span class="gesture-phone-title" aria-hidden="true">${msg.camera.usePhoneWithIcon(icon('phone', 32))}</span>
@@ -40,8 +45,17 @@ export function createGestureDesktop(actions) {
   const guide = createGestureGuide();
   const remoteInput = { pose: { position: new Vector3(), quaternion: new Quaternion() }, anchor: null };
   let panel, layout, phoneButton, phoneClose, config, local, phone;
-  let run, phoneMode = false, request, peer, expiry, connection, hasShownGuide = false, remoteTimer, remoteHandTimer;
-  let paused = false, scale = 1;
+  let run,
+    phoneMode = false,
+    request,
+    peer,
+    expiry,
+    connection,
+    hasShownGuide = false,
+    remoteTimer,
+    remoteHandTimer;
+  let paused = false,
+    scale = 1;
 
   function clearRun() {
     const current = run;
@@ -74,18 +88,28 @@ export function createGestureDesktop(actions) {
     if (current !== run) return;
     const { preview } = current;
     preview.video.srcObject = stream;
-    const complete = (step) => { if (current === run) preview.complete(step); };
+    const complete = (step) => {
+      if (current === run) preview.complete(step);
+    };
     current.vision = createGestureVision({
       video: preview.video,
-      onCameraReady() { complete('environment'); },
-      onModelReady() { complete('model'); },
+      onCameraReady() {
+        complete('environment');
+      },
+      onModelReady() {
+        complete('model');
+      },
       onModelError(error) {
         if (current !== run) return;
         current.feedback.error(error);
         preview.state('live');
       },
-      onFov(value) { if (current === run) current.feedback.fov(value); },
-      onFrame() { complete('ready'); },
+      onFov(value) {
+        if (current === run) current.feedback.fov(value);
+      },
+      onFrame() {
+        complete('ready');
+      },
       onPreviewFrame: preview.showFrame,
       onPose(control, changed, landmarks, _observedAt, width, height) {
         if (current !== run) return;
@@ -94,7 +118,9 @@ export function createGestureDesktop(actions) {
         const points = landmarks ?? (control.pose ? undefined : null);
         showTracking(current, active, points, width, height);
       },
-      onError(reason) { failRun(current, reason); },
+      onError(reason) {
+        failRun(current, reason);
+      },
     });
   }
 
@@ -112,10 +138,15 @@ export function createGestureDesktop(actions) {
     const current = prepare(local, true);
     try {
       current.local = await openGestureCamera('user');
-      if (current !== run) { stopStream(current.local); return; }
+      if (current !== run) {
+        stopStream(current.local);
+        return;
+      }
       current.local.getVideoTracks()[0].onended = () => failRun(current, msg.camera.noFrames);
       vision(current, current.local);
-    } catch (error) { failRun(current, cameraError(error)); }
+    } catch (error) {
+      failRun(current, cameraError(error));
+    }
   }
 
   function renderPhone() {
@@ -123,7 +154,8 @@ export function createGestureDesktop(actions) {
     const connected = phase === 'connected';
     setVisible(phone.pairing, !connected);
     setVisible(phone.node, connected);
-    if (connected) phone.node.querySelector('[data-gesture-phone-name]').textContent = name || msg.camera.phone;
+    if (connected)
+      phone.node.querySelector('[data-gesture-phone-name]').textContent = name || msg.camera.phone;
     else updatePairingView(phone.pairing, connection);
   }
 
@@ -155,7 +187,10 @@ export function createGestureDesktop(actions) {
 
   function receiveFrame(buffer) {
     if (connection.camera !== 'ready' || !(buffer instanceof ArrayBuffer)) return;
-    if (buffer.byteLength === POSE_BYTES) { receivePose(buffer); return; }
+    if (buffer.byteLength === POSE_BYTES) {
+      receivePose(buffer);
+      return;
+    }
     if (buffer.byteLength === POSE_BYTES + handPreviewBytes) receivePose(buffer.slice(0, POSE_BYTES));
     const hand = readHandPreview(buffer);
     if (!hand || hand.camera !== connection.sequence || hand.sequence <= connection.lastHand) return;
@@ -170,8 +205,13 @@ export function createGestureDesktop(actions) {
   function receivePose(buffer) {
     if (paused || !actions.canMove()) return;
     const value = remoteInput.pose;
-    if (!readPose(buffer, value) || value.calibration !== connection.sequence || value.epoch <= connection.released
-      || value.sequence <= connection.lastPose) return;
+    if (
+      !readPose(buffer, value) ||
+      value.calibration !== connection.sequence ||
+      value.epoch <= connection.released ||
+      value.sequence <= connection.lastPose
+    )
+      return;
     const age = performance.now() - value.time;
     if (age > STALE_MS || age < -100) return;
     connection.lastPose = value.sequence;
@@ -191,8 +231,12 @@ export function createGestureDesktop(actions) {
       renderPhone();
     } else if (message.type === 'ping' && Number.isFinite(message.time)) {
       peer.send({ type: 'pong', time: message.time, desktop: performance.now(), handPreview: true });
-    } else if (message.type === 'camera' && message.state === 'loading'
-      && Number.isSafeInteger(message.sequence) && message.sequence > connection.sequence) {
+    } else if (
+      message.type === 'camera' &&
+      message.state === 'loading' &&
+      Number.isSafeInteger(message.sequence) &&
+      message.sequence > connection.sequence
+    ) {
       stopRemote();
       clearRemoteHand();
       connection.sequence = message.sequence;
@@ -212,8 +256,13 @@ export function createGestureDesktop(actions) {
         phone.feedback.error(typeof message.reason === 'string' ? message.reason.slice(0, 160) : '');
       } else if (message.type === 'camera-step' && connection.camera === 'loading') {
         if (phone.preview.complete(message.step) && message.step === 'ready') connection.camera = 'ready';
-      } else if (message.type === 'camera-fov' && ['sampling', 'pending', 'done', 'failed'].includes(message.state)
-        && Number.isFinite(message.degrees) && message.degrees > 0 && message.degrees < 180) {
+      } else if (
+        message.type === 'camera-fov' &&
+        ['sampling', 'pending', 'done', 'failed'].includes(message.state) &&
+        Number.isFinite(message.degrees) &&
+        message.degrees > 0 &&
+        message.degrees < 180
+      ) {
         phone.feedback.fov(message);
       } else if (message.type === 'release' && Number.isSafeInteger(message.epoch)) {
         connection.released = Math.max(connection.released, message.epoch);
@@ -241,7 +290,9 @@ export function createGestureDesktop(actions) {
       connection.qr = qr;
       renderPhone();
       peer = createPeer({
-        role: 'desktop', room: room.id, token: room.ownerToken,
+        role: 'desktop',
+        room: room.id,
+        token: room.ownerToken,
         onOpen() {
           if (!matching()) return;
           clearTimeout(expiry);
@@ -250,17 +301,26 @@ export function createGestureDesktop(actions) {
           phone.preview.state('loading', msg.camera.waitingPhone);
           renderPhone();
         },
-        onPose(buffer) { if (matching()) receiveFrame(buffer); },
-        onControl(message) { if (matching()) phoneControl(message); },
+        onPose(buffer) {
+          if (matching()) receiveFrame(buffer);
+        },
+        onControl(message) {
+          if (matching()) phoneControl(message);
+        },
         onStatus(reason) {
           if (!matching()) return;
           if (connection.phase === 'connected') failed(reason);
-          else { connection.detail = reason; renderPhone(); }
+          else {
+            connection.detail = reason;
+            renderPhone();
+          }
         },
         onClose: failed,
       });
       expiry = setTimeout(() => failed(msg.camera.expired), Math.max(0, room.expiresAt - Date.now()));
-    } catch (error) { failed(error.message || msg.camera.serviceFailed); }
+    } catch (error) {
+      failed(error.message || msg.camera.serviceFailed);
+    }
   }
 
   function setPhone(value) {
@@ -274,7 +334,10 @@ export function createGestureDesktop(actions) {
     setVisible(config, value);
     setVisible(local.node, !value);
     if (value) void pair();
-    else { closePairing(); void startLocal(); }
+    else {
+      closePairing();
+      void startLocal();
+    }
   }
 
   function render(container, helpers) {
@@ -283,37 +346,51 @@ export function createGestureDesktop(actions) {
       phone?.preview.dispose();
       panel = container;
       actions.setActive(true);
-      helpers.animatePanel(panel, `<div class="gesture-heading"><button type="button" class="gesture-guide-trigger">${msg.camera.guideWithIcon(icon('tips', 17))}</button></div>
-        ${reveal('gesture-guide-slot')}${cameraLayout()}<div class="gesture-keys">${helpers.keys()}</div>${helpers.scaleSlider()}`, () => {
-        panel.classList.add('gesture-mounting');
-        layout = panel.querySelector('.gesture-io');
-        config = layout.querySelector('.gesture-phone-config');
-        config.id = 'gesture-phone-config';
-        phoneButton = layout.querySelector('[data-gesture-phone]');
-        phoneClose = layout.querySelector('[data-gesture-phone-close]');
-        const bindView = (node) => ({ node, preview: bindCameraPreview(node.querySelector('.gesture-preview')), feedback: bindCameraFeedback(node.querySelector('.gesture-status')) });
-        local = bindView(layout.querySelector('.gesture-camera-zone'));
-        phone = bindView(config.querySelector('.gesture-phone-connected'));
-        phone.pairing = config.querySelector('.gesture-phone-pairing');
-        setVisible(config, false);
-        setVisible(phone.node, false);
-        setVisible(phone.pairing, false);
-        setVisible(local.node, true);
-        guide.mount(panel.querySelector('.gesture-guide-slot'), panel.querySelector('.gesture-guide-trigger'));
-        if (!hasShownGuide) { guide.open(false); hasShownGuide = true; }
-        panel.getBoundingClientRect();
-        panel.classList.remove('gesture-mounting');
-        layout.onclick = ({ target }) => {
-          if (target.closest('[data-gesture-phone]')) setPhone(true);
-          if (target.closest('[data-gesture-phone-close]')) setPhone(false);
-          if (target.closest('[data-phone-refresh]')) void pair();
-          if (target.closest('[data-gesture-start]')) void startLocal();
-          if (target.closest('[data-gesture-calibrate]')) {
-            if (phoneMode) peer?.send({ type: 'recalibrate', sequence: connection.sequence });
-            else run?.vision?.calibrate();
+      helpers.animatePanel(
+        panel,
+        `<div class="gesture-heading"><button type="button" class="gesture-guide-trigger">${msg.camera.guideWithIcon(icon('tips', 17))}</button></div>
+        ${reveal('gesture-guide-slot')}${cameraLayout()}<div class="gesture-keys">${helpers.keys()}</div>${helpers.scaleSlider()}`,
+        () => {
+          panel.classList.add('gesture-mounting');
+          layout = panel.querySelector('.gesture-io');
+          config = layout.querySelector('.gesture-phone-config');
+          config.id = 'gesture-phone-config';
+          phoneButton = layout.querySelector('[data-gesture-phone]');
+          phoneClose = layout.querySelector('[data-gesture-phone-close]');
+          const bindView = (node) => ({
+            node,
+            preview: bindCameraPreview(node.querySelector('.gesture-preview')),
+            feedback: bindCameraFeedback(node.querySelector('.gesture-status')),
+          });
+          local = bindView(layout.querySelector('.gesture-camera-zone'));
+          phone = bindView(config.querySelector('.gesture-phone-connected'));
+          phone.pairing = config.querySelector('.gesture-phone-pairing');
+          setVisible(config, false);
+          setVisible(phone.node, false);
+          setVisible(phone.pairing, false);
+          setVisible(local.node, true);
+          guide.mount(
+            panel.querySelector('.gesture-guide-slot'),
+            panel.querySelector('.gesture-guide-trigger'),
+          );
+          if (!hasShownGuide) {
+            guide.open(false);
+            hasShownGuide = true;
           }
-        };
-      });
+          panel.getBoundingClientRect();
+          panel.classList.remove('gesture-mounting');
+          layout.onclick = ({ target }) => {
+            if (target.closest('[data-gesture-phone]')) setPhone(true);
+            if (target.closest('[data-gesture-phone-close]')) setPhone(false);
+            if (target.closest('[data-phone-refresh]')) void pair();
+            if (target.closest('[data-gesture-start]')) void startLocal();
+            if (target.closest('[data-gesture-calibrate]')) {
+              if (phoneMode) peer?.send({ type: 'recalibrate', sequence: connection.sequence });
+              else run?.vision?.calibrate();
+            }
+          };
+        },
+      );
       void startLocal();
     }
     helpers.updateKeys(target.side);
@@ -340,13 +417,26 @@ export function createGestureDesktop(actions) {
   }
 
   return {
-    render, stop,
-    side(value) { if (target.side !== value) { target.setSide(value); hold(); } },
-    get activeSide() { return target.side; },
-    get scale() { return scale; },
+    render,
+    stop,
+    side(value) {
+      if (target.side !== value) {
+        target.setSide(value);
+        hold();
+      }
+    },
+    get activeSide() {
+      return target.side;
+    },
+    get scale() {
+      return scale;
+    },
     setScale(value) {
       const next = teleopScale(value);
-      if (next !== scale) { scale = next; hold(); }
+      if (next !== scale) {
+        scale = next;
+        hold();
+      }
       return scale;
     },
     hold,

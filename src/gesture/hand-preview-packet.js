@@ -27,12 +27,15 @@ export function readHandPreview(buffer) {
   if (start !== 0 && start !== POSE_BYTES) return null;
   const view = new DataView(buffer, start);
   if (view.getUint32(0, true) !== PROTOCOL) return null;
-  const width = view.getUint16(12, true), height = view.getUint16(14, true), time = view.getFloat64(16, true);
+  const width = view.getUint16(12, true),
+    height = view.getUint16(14, true),
+    time = view.getFloat64(16, true);
   if (!width || !height || !Number.isFinite(time)) return null;
   const points = [];
   for (let i = 0; i < joints; i++) {
     const offset = headerBytes + i * 8;
-    const x = view.getFloat32(offset, true), y = view.getFloat32(offset + 4, true);
+    const x = view.getFloat32(offset, true),
+      y = view.getFloat32(offset + 4, true);
     if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
     points.push({ x, y });
   }

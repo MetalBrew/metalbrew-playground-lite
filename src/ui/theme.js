@@ -7,12 +7,16 @@ import Computer from '@icon-park/svg/es/icons/Computer';
 const holidayKey = 'metalbrew.holidayDecorations';
 const holidayListeners = new Set();
 export let holidayDecorations = true;
-try { holidayDecorations = localStorage.getItem(holidayKey) !== 'false'; } catch {}
+try {
+  holidayDecorations = localStorage.getItem(holidayKey) !== 'false';
+} catch {}
 
 export function setHolidayDecorations(enabled) {
   if (holidayDecorations === enabled) return;
   holidayDecorations = enabled;
-  try { localStorage.setItem(holidayKey, String(enabled)); } catch {}
+  try {
+    localStorage.setItem(holidayKey, String(enabled));
+  } catch {}
   for (const listener of holidayListeners) listener(enabled);
 }
 
@@ -28,17 +32,23 @@ const system = matchMedia('(prefers-color-scheme: dark)');
 const listeners = new Set();
 let mode = document.documentElement.dataset.themeMode || 'auto';
 if (!document.documentElement.dataset.themeMode) {
-  try { const saved = localStorage.getItem('metalbrew-theme'); if (modes.includes(saved)) mode = saved; } catch {}
+  try {
+    const saved = localStorage.getItem('metalbrew-theme');
+    if (modes.includes(saved)) mode = saved;
+  } catch {}
 }
 
-export const currentTheme = () => document.documentElement.dataset.theme || (system.matches ? 'dark' : 'light');
+export const currentTheme = () =>
+  document.documentElement.dataset.theme || (system.matches ? 'dark' : 'light');
 
 function apply() {
-  const theme = mode === 'auto' ? system.matches ? 'dark' : 'light' : mode;
+  const theme = mode === 'auto' ? (system.matches ? 'dark' : 'light') : mode;
   const root = document.documentElement;
   root.dataset.themeMode = mode;
   root.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#ced7d8' : '#141414');
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', theme === 'light' ? '#ced7d8' : '#141414');
   for (const listener of listeners) listener(theme);
 }
 
@@ -50,7 +60,9 @@ export function observeTheme(listener) {
 
 export function setThemeMode(value) {
   mode = value;
-  try { localStorage.setItem('metalbrew-theme', mode); } catch {}
+  try {
+    localStorage.setItem('metalbrew-theme', mode);
+  } catch {}
   apply();
 }
 
@@ -81,7 +93,9 @@ export function createDisplayControls(container) {
   container.append(language);
 }
 
-system.addEventListener('change', () => { if (mode === 'auto') apply(); });
+system.addEventListener('change', () => {
+  if (mode === 'auto') apply();
+});
 window.addEventListener('storage', (event) => {
   if (event.key !== 'metalbrew-theme' && event.key !== null) return;
   mode = modes.includes(event.newValue) ? event.newValue : 'auto';

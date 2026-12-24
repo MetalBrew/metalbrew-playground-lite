@@ -4,18 +4,18 @@ import json
 
 import numpy as np
 
-from .._browser import ensure_package, wait
+from ..browser import ensure_package, wait
 from ..geometry import Pose, rotation_vector
 
 
-def _cv():
+def opencv():
     ensure_package("cv2")
     import cv2
 
     return cv2
 
 
-def _mesh(mesh):
+def mesh_arrays(mesh):
     vertices = np.asarray(mesh["vertices"], dtype=np.float32)
     triangles = np.asarray(mesh["triangles"])
     if (
@@ -32,8 +32,8 @@ def _mesh(mesh):
     return vertices.ravel(), triangles.astype(np.uint32).ravel()
 
 
-def _compute(op, frame, model, pose):
-    from _rua_cad import compute
+def project_model(op, frame, model, pose):
+    from rua_cad import compute
 
     if frame.rotation is None:
         raise ValueError("Camera calibration required")
@@ -50,7 +50,7 @@ def _compute(op, frame, model, pose):
         model = model["id"]
     buffers = ()
     if isinstance(model, dict):
-        buffers = _mesh(model)
+        buffers = mesh_arrays(model)
         model = None
     elif not isinstance(model, str):
         raise TypeError("Expected a model ID or triangle mesh")
@@ -67,43 +67,47 @@ def _compute(op, frame, model, pose):
     ).to_py()
 
 
-def triangulate(*views):
-    """Least-squares intersection of rays, with independent image and metric residuals."""
-    if len(views) < 2:
-        raise ValueError("Need two or more views")
-    if any(f.rotation is None for f, _ in views):
-        raise ValueError("Camera calibration required")
-    if any(np.shape(uv) != (2,) or not np.isfinite(uv).all() for _, uv in views):
-        raise ValueError("Expected one finite pixel pair per view")
+def intersections(views):
     centers = np.array([f.position for f, _ in views], float)
-    rays = np.array([f.rays(uv)[0] for f, uv in views])
-    rays /= np.linalg.norm(rays, axis=1, keepdims=True)
-    projectors = np.eye(3) - rays[:, :, None] * rays[:, None, :]
-    pos, _, rank, s = np.linalg.lstsq(
-        projectors.reshape(-1, 3), (projectors @ centers[..., None]).ravel(), rcond=None
+    rays = np.stack([f.rays(uv) for f, uv in views], axis=1)
+    rays /= np.linalg.norm(rays, axis=2, keepdims=True)
+    projectors = np.eye(3) - rays[..., :, None] * rays[..., None, :]
+    values, axes = np.linalg.eigh(projectors.sum(axis=1))
+    valid = values[:, 0] > np.finfo(float).eps * values[:, -1]
+    indices = np.flatnonzero(valid)
+    rhs = (projectors[indices] @ centers[..., None]).sum(axis=1)
+    basis = axes[indices]
+    xyz = (basis @ ((basis.swapaxes(1, 2) @ rhs) / values[indices, :, None]))[..., 0]
+    forward = np.array([f.rotation[:, 2] for f, _ in views])
+    visible = np.all(np.sum((xyz[:, None] - centers) * forward, axis=2) > 0, axis=1)
+    indices = indices[visible]
+    xyz = xyz[visible]
+    errors = np.stack(
+        [
+            np.linalg.norm(f.project(xyz) - np.atleast_2d(uv)[indices], axis=1)
+            for f, uv in views
+        ],
+        axis=1,
     )
-    if rank < 3 or np.any(np.sum((pos - centers) * rays, axis=1) <= 0):
-        raise ValueError("Degenerate views")
-    return {
-        "position": pos,
-        "error_px": np.array(
-            [np.linalg.norm(f.project(pos)[0] - uv) for f, uv in views]
-        ),
-        "error_m": np.linalg.norm(np.cross(pos - centers, rays), axis=1),
-        "condition": float(s[0] / s[-1]),
-    }
+    metric = np.linalg.norm(np.cross(xyz[:, None] - centers, rays[indices]), axis=2)
+    condition = np.sqrt(values[indices, -1] / values[indices, 0])
+    for i, pos, px, m, cond in zip(indices, xyz, errors, metric, condition):
+        yield (
+            i,
+            {"position": pos, "error_px": px, "error_m": m, "condition": float(cond)},
+        )
 
 
 class Vision:
     def models(self):
         """Authorized model types, independent of observed instances."""
-        from _rua_cad import catalog
+        from rua_cad import catalog
 
         return json.loads(wait(catalog, None))
 
     def model(self, name, *, scale=1.0):
         """An ID returns a fit handle. Source paths are available in the Notebook kernel only."""
-        from _rua_cad import catalog, geometry
+        from rua_cad import catalog, geometry
 
         if "." not in str(name):
             if scale != 1 or not name:
@@ -116,14 +120,14 @@ class Vision:
             mesh["vertices"] = (np.asarray(mesh["vertices"]) * scale).tolist()
         return mesh
 
-    def _model(self, model):
+    def resolve_model(self, model):
         return self.model(model) if isinstance(model, str) and "." in model else model
 
     def pose(self, cam, model, position, quaternion):
         """Local Edge-ICP refinement in base metres. Validate in an independent view."""
-        f = self._frame(cam)
+        f = self.frame(cam)
         seed = Pose(position, quaternion)
-        row = _compute("fit", f, self._model(model), seed)
+        row = project_model("fit", f, self.resolve_model(model), seed)
         local = Pose(row[:3], row[3:7])
         result = Pose.from_rotation(
             f.position + f.rotation @ local.position, f.rotation @ local.rotation
@@ -139,10 +143,10 @@ class Vision:
 
     def outline(self, cam, model, pose, *, mask=None, show=False):
         """Compare projected silhouette with real edges or a supplied instance mask."""
-        cv = _cv()
-        f = self._frame(cam)
+        cv = opencv()
+        f = self.frame(cam)
         area = np.asarray(
-            _compute("outline", f, self._model(model), pose), np.uint8
+            project_model("outline", f, self.resolve_model(model), pose), np.uint8
         ).reshape(f.rgb.shape[:2])
         if not area.any():
             raise ValueError("Model outside image")
@@ -169,14 +173,14 @@ class Vision:
         if show:
             image = f.rgb.copy()
             image[cv.dilate(border.astype(np.uint8), kernel) > 0] = [0, 255, 130]
-            self._display(image)
+            self.display(image)
         return result
 
     def segment(self, cam, *, at=None, box=None, exclude=()):
         """SlimSAM prompts in original frame pixels. Returns (frame, boolean mask)."""
-        from _rua_cad import compute
+        from rua_cad import compute
 
-        f = self._frame(cam)
+        f = self.frame(cam)
         points = []
         if box is not None:
             x, y, w, h = box
@@ -201,11 +205,20 @@ class Vision:
 
     def triangulate(self, *views):
         """Each view is a (frame, (x,y)) observation of one stationary point."""
-        return triangulate(*views)
+        if len(views) < 2 or any(
+            np.shape(uv) != (2,) or not np.isfinite(uv).all() for _, uv in views
+        ):
+            raise ValueError(
+                "Supply a finite pixel pair for each of at least two views"
+            )
+        result = next(intersections(views), None)
+        if result is None:
+            raise ValueError("Degenerate views")
+        return result[1]
 
-    def match(self, first, second, *, mask=None, other_mask=None, max_error=2.0):
-        """Automatic mutual feature matches verified by calibrated reprojection."""
-        cv = _cv()
+    def match(self, first, second, *, mask=None, other_mask=None, max_error=np.inf):
+        """Mutual SIFT matches ranked by reprojection residual, optionally capped in pixels."""
+        cv = opencv()
         detector = cv.SIFT_create(nfeatures=1600)
 
         def features(f, m):
@@ -220,22 +233,21 @@ class Vision:
         b, y = features(second, other_mask)
         if x is None or y is None:
             return []
-        if first.rotation is None or second.rotation is None:
-            raise ValueError("Camera calibration required")
-        pairs = []
-        for hit in cv.BFMatcher(crossCheck=True).match(x, y):
-            u, v = a[hit.queryIdx].pt, b[hit.trainIdx].pt
-            try:
-                item = triangulate((first, u), (second, v))
-            except ValueError:
-                continue
-            if max(item["error_px"]) <= max_error:
-                pairs.append(dict(item, pixels=(u, v), distance=hit.distance))
-        return sorted(pairs, key=lambda row: row["distance"])
+        hits = cv.BFMatcher(crossCheck=True).match(x, y)
+        if not hits:
+            return []
+        u = [a[hit.queryIdx].pt for hit in hits]
+        v = [b[hit.trainIdx].pt for hit in hits]
+        pairs = [
+            dict(item, pixels=(u[i], v[i]), distance=hits[i].distance)
+            for i, item in intersections(((first, u), (second, v)))
+            if max(item["error_px"]) <= max_error
+        ]
+        return sorted(pairs, key=lambda row: (max(row["error_px"]), row["distance"]))
 
     def locate(self, points, *views, initial=None):
         """Fit one rigid pose to corresponding local landmarks in one or several frames."""
-        cv = _cv()
+        cv = opencv()
         p = np.ascontiguousarray(points, dtype=float)
         if (
             not views

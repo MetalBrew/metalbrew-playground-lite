@@ -1,11 +1,17 @@
 import {
-  BufferAttribute, BufferGeometry, CubicBezierCurve3, DynamicDrawUsage, Mesh, Quaternion, Vector3,
+  BufferAttribute,
+  BufferGeometry,
+  CubicBezierCurve3,
+  DynamicDrawUsage,
+  Mesh,
+  Quaternion,
+  Vector3,
 } from 'three';
 
 const sides = 16;
 const divisions = 4;
 const circle = Array.from({ length: sides }, (_, i) => {
-  const angle = 2 * Math.PI * i / sides;
+  const angle = (2 * Math.PI * i) / sides;
   return [Math.cos(angle), Math.sin(angle)];
 });
 
@@ -26,13 +32,16 @@ export function cableVisual(root, name) {
   const radius = capsule.boundingBox.max.x;
   terminal.geometry.computeBoundingBox();
   const halfLength = terminal.geometry.boundingBox.max.z - radius;
-  const ends = [-halfLength, halfLength].map(z => new Vector3(0, 0, z).applyMatrix4(terminal.matrix));
+  const ends = [-halfLength, halfLength].map((z) => new Vector3(0, 0, z).applyMatrix4(terminal.matrix));
   const lastLink = links.at(-1).parent.getWorldPosition(new Vector3());
   const world = new Vector3();
-  if (terminal.parent.localToWorld(world.copy(ends[0])).distanceToSquared(lastLink) >
-      terminal.parent.localToWorld(world.copy(ends[1])).distanceToSquared(lastLink)) ends.reverse();
+  if (
+    terminal.parent.localToWorld(world.copy(ends[0])).distanceToSquared(lastLink) >
+    terminal.parent.localToWorld(world.copy(ends[1])).distanceToSquared(lastLink)
+  )
+    ends.reverse();
 
-  const offsets = links.map(link => link.parent.userData.mujoco_body * 7);
+  const offsets = links.map((link) => link.parent.userData.mujoco_body * 7);
   const terminalOffset = terminal.parent.userData.mujoco_body * 7;
   for (const link of links) link.removeFromParent();
   terminal.removeFromParent();
@@ -48,7 +57,8 @@ export function cableVisual(root, name) {
   const indices = [];
   for (let ring = 0; ring < rings - 1; ring++) {
     for (let side = 0; side < sides; side++) {
-      const a = ring * sides + side, b = ring * sides + (side + 1) % sides;
+      const a = ring * sides + side,
+        b = ring * sides + ((side + 1) % sides);
       indices.push(a, b, b + sides, a, b + sides, a + sides);
     }
   }
@@ -64,9 +74,14 @@ export function cableVisual(root, name) {
 
   const curve = new CubicBezierCurve3();
   const rotation = new Quaternion();
-  const center = new Vector3(), tangent = new Vector3(), previous = new Vector3();
-  const across = new Vector3(), binormal = new Vector3(), normal = new Vector3();
-  const x = new Vector3(1, 0, 0), y = new Vector3(0, 1, 0);
+  const center = new Vector3(),
+    tangent = new Vector3(),
+    previous = new Vector3();
+  const across = new Vector3(),
+    binormal = new Vector3(),
+    normal = new Vector3();
+  const x = new Vector3(1, 0, 0),
+    y = new Vector3(0, 1, 0);
 
   return (poses) => {
     for (let i = 0; i < offsets.length; i++) points[i].fromArray(poses, offsets[i]);
@@ -88,7 +103,7 @@ export function cableVisual(root, name) {
     tangents[count - 2].copy(directions.at(-1));
     tangents[count - 1].copy(directions.at(-1));
 
-    across.crossVectors(tangents[0], Math.abs(tangents[0].x) < .8 ? x : y).normalize();
+    across.crossVectors(tangents[0], Math.abs(tangents[0].x) < 0.8 ? x : y).normalize();
     previous.copy(tangents[0]);
     let vertex = 0;
     for (let i = 0; i < directions.length; i++) {
@@ -98,10 +113,14 @@ export function cableVisual(root, name) {
       curve.v2.copy(points[i + 1]).addScaledVector(tangents[i + 1], -length);
       curve.v3.copy(points[i + 1]);
       for (let j = i ? 1 : 0; j <= divisions; j++) {
-        const t = j / divisions, u = 1 - t;
+        const t = j / divisions,
+          u = 1 - t;
         curve.getPoint(t, center);
-        tangent.copy(tangents[i]).multiplyScalar(u * u * length)
-          .addScaledVector(curve.v2, 2 * u * t).addScaledVector(curve.v1, -2 * u * t)
+        tangent
+          .copy(tangents[i])
+          .multiplyScalar(u * u * length)
+          .addScaledVector(curve.v2, 2 * u * t)
+          .addScaledVector(curve.v1, -2 * u * t)
           .addScaledVector(tangents[i + 1], t * t * length);
         if (tangent.lengthSq() > 1e-12) tangent.normalize();
         else tangent.copy(previous);

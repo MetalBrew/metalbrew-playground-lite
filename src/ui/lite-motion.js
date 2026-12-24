@@ -1,5 +1,5 @@
 let preference;
-export const motionPreference = () => preference ??= matchMedia('(prefers-reduced-motion: reduce)');
+export const motionPreference = () => (preference ??= matchMedia('(prefers-reduced-motion: reduce)'));
 
 export const motion = {
   scene: { duration: 200 },

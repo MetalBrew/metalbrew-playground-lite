@@ -3,18 +3,38 @@ import { teams } from '../create/storage.js';
 import { robotLabel } from './robot-label.js';
 import { headCover } from '../rendering/materials.js';
 import {
-  Vector3, Group, Mesh, MeshStandardMaterial, PointLight, SphereGeometry, BoxGeometry, CylinderGeometry, CapsuleGeometry,
-  PlaneGeometry, BufferGeometry, Float32BufferAttribute, DataTexture, SRGBColorSpace, Color, DoubleSide,
+  Vector3,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  PointLight,
+  SphereGeometry,
+  BoxGeometry,
+  CylinderGeometry,
+  CapsuleGeometry,
+  PlaneGeometry,
+  BufferGeometry,
+  Float32BufferAttribute,
+  DataTexture,
+  SRGBColorSpace,
+  Color,
+  DoubleSide,
 } from 'three';
 
 function geometry({ type, size: [x, y, z], vertices, faces, uv, indices }) {
   switch (type) {
-    case 0: return new PlaneGeometry(x ? x * 2 : 10, y ? y * 2 : 10);
-    case 2: return new SphereGeometry(x, 32, 20);
-    case 3: return new CapsuleGeometry(x, 2 * y, 10, 32).rotateX(Math.PI / 2);
-    case 4: return new SphereGeometry(1, 32, 20).scale(x, y, z);
-    case 5: return new CylinderGeometry(x, x, 2 * y, 48).rotateX(Math.PI / 2);
-    case 6: return new BoxGeometry(2 * x, 2 * y, 2 * z);
+    case 0:
+      return new PlaneGeometry(x ? x * 2 : 10, y ? y * 2 : 10);
+    case 2:
+      return new SphereGeometry(x, 32, 20);
+    case 3:
+      return new CapsuleGeometry(x, 2 * y, 10, 32).rotateX(Math.PI / 2);
+    case 4:
+      return new SphereGeometry(1, 32, 20).scale(x, y, z);
+    case 5:
+      return new CylinderGeometry(x, x, 2 * y, 48).rotateX(Math.PI / 2);
+    case 6:
+      return new BoxGeometry(2 * x, 2 * y, 2 * z);
     case 7: {
       const result = new BufferGeometry();
       result.setAttribute('position', new Float32BufferAttribute(vertices, 3));
@@ -23,18 +43,23 @@ function geometry({ type, size: [x, y, z], vertices, faces, uv, indices }) {
       result.dispose();
       if (uv) {
         const coords = new Float32Array(indices.length * 2);
-        indices.forEach((i, j) => { coords[2 * j] = uv[2 * i]; coords[2 * j + 1] = 1 - uv[2 * i + 1]; });
+        indices.forEach((i, j) => {
+          coords[2 * j] = uv[2 * i];
+          coords[2 * j + 1] = 1 - uv[2 * i + 1];
+        });
         triangles.setAttribute('uv', new Float32BufferAttribute(coords, 2));
       }
       triangles.computeVertexNormals();
       return triangles;
     }
-    default: throw Error('Unsupported geometry: ' + type);
+    default:
+      throw Error('Unsupported geometry: ' + type);
   }
 }
 
 export function renderEnvironment(visual, { geoms, lights, robots }) {
-  const root = new Group(), bodies = new Map();
+  const root = new Group(),
+    bodies = new Map();
   root.rotation.x = -Math.PI / 2;
   function body(id) {
     if (!bodies.has(id)) {
@@ -48,7 +73,12 @@ export function renderEnvironment(visual, { geoms, lights, robots }) {
   for (const geom of geoms) {
     const [r, g, b, opacity] = geom.rgba;
     if (!opacity) continue;
-    const material = new MeshStandardMaterial({ color: new Color(r, g, b), transparent: opacity < 1, opacity, side: DoubleSide });
+    const material = new MeshStandardMaterial({
+      color: new Color(r, g, b),
+      transparent: opacity < 1,
+      opacity,
+      side: DoubleSide,
+    });
     if (geom.texture) {
       const { width, height, channels, bytes } = geom.texture;
       const rgba = new Uint8Array(width * height * 4);
@@ -74,7 +104,8 @@ export function renderEnvironment(visual, { geoms, lights, robots }) {
     light.position.fromArray(pos);
     body(id).add(light);
   }
-  const borrowed = [], covers = [];
+  const borrowed = [],
+    covers = [];
   for (const { spec, bodies: indices } of robots) {
     for (const source of visual.robotBodies(spec)) {
       if (!source) continue;
@@ -94,7 +125,8 @@ export function renderEnvironment(visual, { geoms, lights, robots }) {
       }
     }
   }
-  const labels = new Map(), point = new Vector3();
+  const labels = new Map(),
+    point = new Vector3();
   let stage;
   function onMessage({ detail }) {
     if (detail) {
@@ -104,13 +136,21 @@ export function renderEnvironment(visual, { geoms, lights, robots }) {
   }
   function positionLabels() {
     if (!stage) return;
-    const { camera, renderer: { domElement } } = stage;
-    const width = domElement.clientWidth, height = domElement.clientHeight;
+    const {
+      camera,
+      renderer: { domElement },
+    } = stage;
+    const width = domElement.clientWidth,
+      height = domElement.clientHeight;
     for (const { head, root: anchor, position } of labels.values()) {
-      head.localToWorld(point.set(0, 0, holidayDecorations ? .34 : .19)).project(camera);
-      const visible = root.visible && head.visible && Math.max(Math.abs(point.z), Math.abs(point.x), Math.abs(point.y)) <= 1;
+      head.localToWorld(point.set(0, 0, holidayDecorations ? 0.34 : 0.19)).project(camera);
+      const visible =
+        root.visible &&
+        head.visible &&
+        Math.max(Math.abs(point.z), Math.abs(point.x), Math.abs(point.y)) <= 1;
       anchor.style.visibility = visible ? '' : 'hidden';
-      if (visible) position(Math.round((1 + point.x) * width / 2), Math.round((1 - point.y) * height / 2));
+      if (visible)
+        position(Math.round(((1 + point.x) * width) / 2), Math.round(((1 - point.y) * height) / 2));
     }
   }
   visual.scene.add(root);
@@ -150,11 +190,11 @@ export function renderEnvironment(visual, { geoms, lights, robots }) {
     dispose() {
       stage?.controls.removeEventListener('change', positionLabels);
       teams.sim.events.removeEventListener('change', onMessage);
-      labels.forEach(label => label.root.remove());
+      labels.forEach((label) => label.root.remove());
       root.removeFromParent();
       for (const cover of covers) cover.dispose();
       for (const mesh of borrowed) mesh.removeFromParent();
-      root.traverse(node => {
+      root.traverse((node) => {
         node.geometry?.dispose();
         node.material?.map?.dispose();
         node.material?.dispose();

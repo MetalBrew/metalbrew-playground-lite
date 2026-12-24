@@ -21,11 +21,13 @@ export function rotate(q, v) {
 }
 
 export function level(g) {
-  const a = scale(g, 1 / (norm(g) || 1)), w = 1 + a[2];
+  const a = scale(g, 1 / (norm(g) || 1)),
+    w = 1 + a[2];
   return w < 1e-8 ? [0, 1, 0, 0] : unit([w, a[1], -a[0], 0]);
 }
 
 export function integrate(q, omega, dt) {
-  const n = norm(omega), theta = n * dt;
+  const n = norm(omega),
+    theta = n * dt;
   return theta < 1e-12 ? q : unit(mul(q, [Math.cos(theta / 2), ...scale(omega, Math.sin(theta / 2) / n)]));
 }

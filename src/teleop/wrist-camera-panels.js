@@ -5,12 +5,16 @@ import { icon } from '../ui/lite-icons.js';
 import { switchInput } from '../ui/toggle-field.js';
 
 const sides = [
-  ...[['L', msg.common.left], ['R', msg.common.right]].map(([label, side]) =>
-    ({ label, name: msg.wrist.camera(side), live: msg.wrist.live(side) })),
+  ...[
+    ['L', msg.common.left],
+    ['R', msg.common.right],
+  ].map(([label, side]) => ({ label, name: msg.wrist.camera(side), live: msg.wrist.live(side) })),
   { label: msg.wrist.headLabel, name: msg.wrist.head, live: msg.wrist.headLive },
 ];
-const inset = 24, gap = 20, aspect = 3 / 2;
-const hiddenFrame = { opacity: 0, scale: .9 };
+const inset = 24,
+  gap = 20,
+  aspect = 3 / 2;
+const hiddenFrame = { opacity: 0, scale: 0.9 };
 const visibleFrame = { opacity: 1, scale: 1 };
 const clamp = (value, max) => Math.min(Math.max(value, 0), Math.max(max, 0));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -27,7 +31,8 @@ export function createWristCameraPanels(root, left, right, redraw) {
 
   const grip = icon('dot', 7).repeat(10);
   const panels = sides.map(({ label, name }, side) => {
-    const panel = document.createElement('figure'), shadow = document.createElement('div');
+    const panel = document.createElement('figure'),
+      shadow = document.createElement('div');
     panel.id = `wrist-camera-${side}`;
     panel.className = 'wrist-camera-window';
     shadow.className = 'wrist-camera-shadow';
@@ -38,10 +43,21 @@ export function createWristCameraPanels(root, left, right, redraw) {
     return { side, panel, shadow, canvas: null, point: null, anchor: null, mount: null, enabled: false };
   });
 
-  const cameraIcon = Camera({ theme: 'outline', size: 26, fill: 'currentColor', strokeWidth: 3.5 }).replace(/<\?xml[^>]*\?>/, '');
+  const cameraIcon = Camera({ theme: 'outline', size: 26, fill: 'currentColor', strokeWidth: 3.5 }).replace(
+    /<\?xml[^>]*\?>/,
+    '',
+  );
   const animations = new Set();
-  let ready = false, level = true, active = false, queued = false, arranging = false, disposed = false;
-  let drag = null, bounds, space = null, revision = 0;
+  let ready = false,
+    level = true,
+    active = false,
+    queued = false,
+    arranging = false,
+    disposed = false;
+  let drag = null,
+    bounds,
+    space = null,
+    revision = 0;
   let demoPanel, liveMounts, sceneControls;
 
   function measure() {
@@ -50,14 +66,19 @@ export function createWristCameraPanels(root, left, right, redraw) {
     const playback = narrow && demoPanel && root.querySelector('.demo-playback:not([inert])');
     const split = document.body.classList.contains('split-workspace');
     const header = sceneControls?.closest('.cr-instruments') ?? root.querySelector('.mobile-catalog-open');
-    const top = narrow ? header?.getBoundingClientRect().bottom ?? 0 : Math.max(0, right.offsetTop - inset);
+    const top = narrow ? (header?.getBoundingClientRect().bottom ?? 0) : Math.max(0, right.offsetTop - inset);
     const dock = demoPanel?.parentElement ?? right;
-    const bottom = narrow ? playback?.offsetTop ?? (split ? innerHeight : dock.offsetTop) : Math.min(innerHeight, right.offsetTop + right.offsetHeight + inset);
+    const bottom = narrow
+      ? (playback?.offsetTop ?? (split ? innerHeight : dock.offsetTop))
+      : Math.min(innerHeight, right.offsetTop + right.offsetHeight + inset);
     const edge = (demoPanel ?? right).offsetLeft;
     const width = split ? dock.offsetLeft : narrow ? innerWidth : Math.max(0, edge - start);
     const height = Math.max(0, bottom - top);
     const rows = panels[2].mount ? 3 : 2;
-    const tileWidth = Math.max(0, Math.floor(Math.min(332, width - 2 * inset, (height - 2 * inset - (rows - 1) * gap) * aspect / rows)));
+    const tileWidth = Math.max(
+      0,
+      Math.floor(Math.min(332, width - 2 * inset, ((height - 2 * inset - (rows - 1) * gap) * aspect) / rows)),
+    );
     return { left: narrow ? 0 : start, top, width, height, tileWidth, tileHeight: tileWidth / aspect };
   }
 
@@ -66,13 +87,14 @@ export function createWristCameraPanels(root, left, right, redraw) {
   }
 
   function overlaps(a, b) {
-    return Math.abs(a.x - b.x) < space.dx - .001 && Math.abs(a.y - b.y) < space.dy - .001;
+    return Math.abs(a.x - b.x) < space.dx - 0.001 && Math.abs(a.y - b.y) < space.dy - 0.001;
   }
 
   function closestFree(point, occupied) {
     const xs = [point.x, ...occupied.flatMap(({ x }) => [x - space.dx, x + space.dx])];
     const ys = [point.y, ...occupied.flatMap(({ y }) => [y - space.dy, y + space.dy])];
-    return xs.flatMap((x) => ys.map((y) => limit({ x, y })))
+    return xs
+      .flatMap((x) => ys.map((y) => limit({ x, y })))
       .filter((candidate) => occupied.every((other) => !overlaps(candidate, other)))
       .sort((a, b) => distance(a, point) - distance(b, point))[0];
   }
@@ -100,11 +122,13 @@ export function createWristCameraPanels(root, left, right, redraw) {
 
   function animate(view, frames, duration) {
     if (motion.reduced()) return Promise.resolve();
-    return Promise.all([view.panel, view.shadow].map((element) => {
-      const animation = element.animate(frames, { ...motion.panel, duration });
-      animations.add(animation);
-      return animation.finished.catch(() => {}).finally(() => animations.delete(animation));
-    }));
+    return Promise.all(
+      [view.panel, view.shadow].map((element) => {
+        const animation = element.animate(frames, { ...motion.panel, duration });
+        animations.add(animation);
+        return animation.finished.catch(() => {}).finally(() => animations.delete(animation));
+      }),
+    );
   }
 
   function attachCanvas(view) {
@@ -114,7 +138,8 @@ export function createWristCameraPanels(root, left, right, redraw) {
       view.panel.prepend(view.canvas);
       view.stop = view.mount?.stream?.(view.canvas);
     }
-    view.panel.querySelector('figcaption').textContent = sides[view.side].label + (view.mount.stream ? ' · REAL' : '');
+    view.panel.querySelector('figcaption').textContent =
+      sides[view.side].label + (view.mount.stream ? ' · REAL' : '');
   }
 
   function reveal(view, point) {
@@ -146,13 +171,23 @@ export function createWristCameraPanels(root, left, right, redraw) {
     if (bounds && Object.keys(next).every((key) => next[key] === bounds[key])) return false;
     bounds = next;
     const { left: x, top, width, height, tileWidth, tileHeight } = next;
-    Object.assign(area.style, { left: `${x}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+    Object.assign(area.style, {
+      left: `${x}px`,
+      top: `${top}px`,
+      width: `${width}px`,
+      height: `${height}px`,
+    });
     area.style.setProperty('--wrist-camera-width', `${tileWidth}px`);
     area.style.setProperty('--wrist-camera-height', `${tileHeight}px`);
-    space = tileWidth >= 64 ? {
-      x: width - 2 * inset - tileWidth, y: height - 2 * inset - tileHeight,
-      dx: tileWidth + gap, dy: tileHeight + gap,
-    } : null;
+    space =
+      tileWidth >= 64
+        ? {
+            x: width - 2 * inset - tileWidth,
+            y: height - 2 * inset - tileHeight,
+            dx: tileWidth + gap,
+            dy: tileHeight + gap,
+          }
+        : null;
     revision++;
     for (const animation of animations) animation.cancel();
     const visible = panels.filter(({ canvas }) => canvas);
@@ -165,15 +200,19 @@ export function createWristCameraPanels(root, left, right, redraw) {
   }
 
   function route(from, to, occupied) {
-    const clear = (a, b) => occupied.every((point) => {
-      const nearest = {
-        x: Math.max(Math.min(a.x, b.x), Math.min(point.x, Math.max(a.x, b.x))),
-        y: Math.max(Math.min(a.y, b.y), Math.min(point.y, Math.max(a.y, b.y))),
-      };
-      return !overlaps(nearest, point);
-    });
+    const clear = (a, b) =>
+      occupied.every((point) => {
+        const nearest = {
+          x: Math.max(Math.min(a.x, b.x), Math.min(point.x, Math.max(a.x, b.x))),
+          y: Math.max(Math.min(a.y, b.y), Math.min(point.y, Math.max(a.y, b.y))),
+        };
+        return !overlaps(nearest, point);
+      });
     if (clear(from, to)) return [to];
-    for (const corner of [{ x: to.x, y: from.y }, { x: from.x, y: to.y }]) {
+    for (const corner of [
+      { x: to.x, y: from.y },
+      { x: from.x, y: to.y },
+    ]) {
       if (clear(from, corner) && clear(corner, to)) return [corner, to];
     }
     return null;
@@ -186,26 +225,42 @@ export function createWristCameraPanels(root, left, right, redraw) {
         queued = false;
         const version = revision;
         const desired = active && space ? panels.filter(({ enabled, mount }) => enabled && mount) : [];
-        await Promise.all(panels.filter((view) => view.canvas && !desired.includes(view)).map((view) => hide(view, version)));
+        await Promise.all(
+          panels.filter((view) => view.canvas && !desired.includes(view)).map((view) => hide(view, version)),
+        );
         if (queued || version !== revision || !space) continue;
 
         const targets = placements(desired);
-        const movers = desired.filter((view) => view.canvas && distance(view.point, targets.get(view)) > .01);
+        const movers = desired.filter(
+          (view) => view.canvas && distance(view.point, targets.get(view)) > 0.01,
+        );
         while (movers.length && !queued && version === revision) {
-          const paths = movers.map((view) => route(view.point, targets.get(view),
-            desired.filter((other) => other !== view && other.canvas).map(({ point }) => point)));
+          const paths = movers.map((view) =>
+            route(
+              view.point,
+              targets.get(view),
+              desired.filter((other) => other !== view && other.canvas).map(({ point }) => point),
+            ),
+          );
           const index = paths.findIndex(Boolean);
           if (index < 0) {
             await Promise.all(movers.map((view) => hide(view, version)));
             break;
           }
-          const [view] = movers.splice(index, 1), path = paths[index];
-          const movement = animate(view, [view.point, ...path].map((point) => ({ transform: translate(point) })), 230);
+          const [view] = movers.splice(index, 1),
+            path = paths[index];
+          const movement = animate(
+            view,
+            [view.point, ...path].map((point) => ({ transform: translate(point) })),
+            230,
+          );
           place(view, targets.get(view));
           await movement;
         }
         if (queued || version !== revision) continue;
-        await Promise.all(desired.filter(({ canvas }) => !canvas).map((view) => reveal(view, targets.get(view))));
+        await Promise.all(
+          desired.filter(({ canvas }) => !canvas).map((view) => reveal(view, targets.get(view))),
+        );
       }
     } finally {
       arranging = false;
@@ -222,7 +277,8 @@ export function createWristCameraPanels(root, left, right, redraw) {
     const wasActive = active;
     const host = demoPanel ?? sceneControls;
     const buttons = host?.querySelectorAll('[data-wrist-camera-side]') ?? [];
-    const available = !document.body.classList.contains('mobile-device') && (!!demoPanel || ready && !right.inert);
+    const available =
+      !document.body.classList.contains('mobile-device') && (!!demoPanel || (ready && !right.inert));
     active = available && buttons.length > 0;
     if (active) area.hidden = false;
     const resized = active && syncBounds();
@@ -238,19 +294,21 @@ export function createWristCameraPanels(root, left, right, redraw) {
       toggle.closest('label').hidden = panels.some(({ mount }) => mount?.stream);
       toggle.disabled = !available || !panels.some(({ mount }) => mount);
       toggle.checked = level;
-      host.querySelector('[data-wrist-camera-space]').hidden = !!space || !active || !panels.some(({ enabled }) => enabled);
+      host.querySelector('[data-wrist-camera-space]').hidden =
+        !!space || !active || !panels.some(({ enabled }) => enabled);
     }
     if (drag && (!active || !space || !drag.view.enabled || !drag.view.mount)) endDrag(drag.id);
     if (refreshLayout || resized || wasActive !== active) schedule();
   }
 
   function dragTo(point, desired, occupied) {
-    let x = desired.x, y = desired.y;
+    let x = desired.x,
+      y = desired.y;
     for (const other of occupied) {
-      if (Math.abs(point.y - other.y) < space.dy - .001) {
+      if (Math.abs(point.y - other.y) < space.dy - 0.001) {
         x = point.x < other.x ? Math.min(x, other.x - space.dx) : Math.max(x, other.x + space.dx);
       }
-      if (Math.abs(x - other.x) < space.dx - .001) {
+      if (Math.abs(x - other.x) < space.dx - 0.001) {
         y = point.y < other.y ? Math.min(y, other.y - space.dy) : Math.max(y, other.y + space.dy);
       }
     }
@@ -276,10 +334,13 @@ export function createWristCameraPanels(root, left, right, redraw) {
     });
     panel.addEventListener('pointermove', (event) => {
       if (drag?.view !== view || drag.id !== event.pointerId || !space) return;
-      const desired = limit({ x: event.clientX - bounds.left - inset - drag.x, y: event.clientY - bounds.top - inset - drag.y });
+      const desired = limit({
+        x: event.clientX - bounds.left - inset - drag.x,
+        y: event.clientY - bounds.top - inset - drag.y,
+      });
       const occupied = panels.filter((other) => other !== view && other.canvas).map(({ point }) => point);
       const point = dragTo(view.point, desired, occupied);
-      if (distance(view.point, point) <= .01) return;
+      if (distance(view.point, point) <= 0.01) return;
       view.anchor = point;
       place(view, point);
     });
@@ -300,7 +361,7 @@ export function createWristCameraPanels(root, left, right, redraw) {
     revision++;
     for (const animation of animations) animation.cancel();
     if (drag) endDrag(drag.id);
-    panels.forEach(view => {
+    panels.forEach((view) => {
       const mount = mounts?.[view.side];
       if (view.mount === mount) return;
       if (view.canvas) remove(view);
@@ -314,7 +375,15 @@ export function createWristCameraPanels(root, left, right, redraw) {
 
   function cameraControls(head) {
     const title = head ? msg.wrist.cameras : msg.wrist.title;
-    return `<section class="wrist-camera-controls" aria-label="${title}"><h3>${title}</h3><div class="wrist-camera-settings"><div class="grip-controls wrist-camera-buttons" role="group" aria-label="${head ? title : msg.wrist.both}">${sides.slice(0, head ? 3 : 2).map(({ label, name }, side) => `<button type="button" data-action="wrist-camera-${side}" data-wrist-camera-side="${side}" aria-controls="wrist-camera-${side}" aria-pressed="false" aria-label="${name}"><strong>${label}</strong><span class="icon" aria-hidden="true">${cameraIcon}</span></button>`).join('')}</div><label class="wrist-camera-level"><span>${msg.wrist.horizon}</span>${switchInput('wrist-camera-level', true)}</label><small data-wrist-camera-space hidden>${msg.wrist.space}</small></div></section>`;
+    return `<section class="wrist-camera-controls" aria-label="${title}"><h3>${title}</h3><div class="wrist-camera-settings"><div class="grip-controls wrist-camera-buttons" role="group" aria-label="${head ? title : msg.wrist.both}">${sides
+      .slice(0, head ? 3 : 2)
+      .map(
+        ({ label, name }, side) =>
+          `<button type="button" data-action="wrist-camera-${side}" data-wrist-camera-side="${side}" aria-controls="wrist-camera-${side}" aria-pressed="false" aria-label="${name}"><strong>${label}</strong><span class="icon" aria-hidden="true">${cameraIcon}</span></button>`,
+      )
+      .join(
+        '',
+      )}</div><label class="wrist-camera-level"><span>${msg.wrist.horizon}</span>${switchInput('wrist-camera-level', true)}</label><small data-wrist-camera-space hidden>${msg.wrist.space}</small></div></section>`;
   }
 
   return {
@@ -322,7 +391,10 @@ export function createWristCameraPanels(root, left, right, redraw) {
     notebookControls: cameraControls(true),
     sync,
 
-    setReady(value) { ready = value; sync(); },
+    setReady(value) {
+      ready = value;
+      sync();
+    },
     setScene(mounts, host) {
       sceneControls = host;
       liveMounts = mounts;
@@ -340,15 +412,23 @@ export function createWristCameraPanels(root, left, right, redraw) {
       view.anchor = null;
       sync(true);
     },
-    setLevel(value) { level = value; redraw(); },
-    get level() { return level; },
+    setLevel(value) {
+      level = value;
+      redraw();
+    },
+    get level() {
+      return level;
+    },
     preview(canvas, mount) {
       if (preview) preview.canvas = null;
       preview = canvas ? { canvas, mount } : null;
       redraw();
     },
     get views() {
-      const views = active && space ? panels.filter(({ canvas, mount, enabled }) => canvas && mount && !mount.stream && enabled) : [];
+      const views =
+        active && space
+          ? panels.filter(({ canvas, mount, enabled }) => canvas && mount && !mount.stream && enabled)
+          : [];
       if (preview) views.push(preview);
       return views;
     },

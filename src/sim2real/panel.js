@@ -13,8 +13,38 @@ const sdk = { devices: new Map() };
 
 function openDevice(pool, motion) {
   const item = {
-    running(lease) {
-      item.lease = lease;
+    async acquire(op, args) {
+      if (item.info.controlAllowed === false) throw Error(msg.robot.wifi);
+      if (item.lease || item.acquiring || item.stopping) throw Error(msg.robot.active);
+      const attempt = (item.acquiring = Symbol());
+      pool.listener?.refresh();
+      try {
+        if (item.releasing) await item.releasing;
+        if (attempt !== item.acquiring) throw Error(msg.robot.ended);
+        const result = await item.connection.request(op, args);
+        if (attempt !== item.acquiring) throw Error(msg.robot.ended);
+        if (!result?.lease) throw Error('Missing REAL lease');
+        item.running = true;
+        item.lease = result.lease;
+        return result;
+      } finally {
+        if (item.acquiring === attempt) item.acquiring = null;
+        pool.listener?.refresh();
+      }
+    },
+    release(lease) {
+      if (!lease || item.lease !== lease) return;
+      item.lease = null;
+      item.releasing = item.connection
+        .request('release', { lease })
+        .catch((reason) => item.connection.close(reason))
+        .finally(() => {
+          item.releasing = null;
+        });
+    },
+    standby() {
+      item.acquiring = item.lease = null;
+      item.running = false;
       pool.listener?.refresh();
     },
   };
@@ -25,10 +55,12 @@ function openDevice(pool, motion) {
       pool.listener?.state?.(value, item);
     },
     onControl(event) {
-      if (event.event === 'standby' && item.lease === event.lease) item.running(null);
+      if (event.lease && item.lease !== event.lease) return;
+      if (event.event === 'standby') item.standby();
       pool.listener?.control?.(event, item);
     },
     onClose(reason) {
+      item.standby();
       const paired = pool.devices.delete(item.connection);
       if (pool.selected === item) pool.selected = pool.devices.values().next().value;
       pool.listener?.closed(item, reason, paired);
@@ -38,13 +70,24 @@ function openDevice(pool, motion) {
   return item;
 }
 
-window.addEventListener('pagehide', event => {
+window.addEventListener('pagehide', (event) => {
   if (event.persisted) return;
   sdk.listener = null;
   for (const { connection } of sdk.devices.values()) connection.close();
 });
 
-export function createRobotPanel({ interaction, host, change, state, control, motion = false, pairing, prepare, prepareDevice, switchMode }) {
+export function createRobotPanel({
+  interaction,
+  host,
+  change,
+  state,
+  control,
+  motion = false,
+  pairing,
+  prepare,
+  prepareDevice,
+  switchMode,
+}) {
   const panel = document.createElement('section');
   panel.dataset.languageGroup = 'robot';
   panel.className = 'sim2real-panel panel glass';
@@ -67,7 +110,7 @@ export function createRobotPanel({ interaction, host, change, state, control, mo
         <div class="sim2real-inputs">
           <div class="sim2real-code">
             <div aria-hidden="true">${'<span></span>'.repeat(4)}</div>
-            <input id="sim2real-code" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="${msg.robot.code}">
+            <input id="sim2real-code" type="text" autocapitalize="characters" autocorrect="off" autocomplete="one-time-code" enterkeyhint="go" spellcheck="false" aria-label="${msg.robot.code}">
           </div>
           <input class="sim2real-ip" id="sim2real-ip" type="text" autocomplete="off" spellcheck="false" aria-label="${msg.robot.ip}" hidden>
         </div>
@@ -82,17 +125,24 @@ export function createRobotPanel({ interaction, host, change, state, control, mo
       <div class="sim2real-section" inert><div><div class="sim2real-run"><strong>RUN</strong><button type="button">${msg.robot.stopControl}</button></div></div></div>
       <div class="sim2real-section" inert><div><div class="sim2real-end">${sessionEndButton(msg.robot.disconnect)}</div></div></div>
     </div></div></div>`;
-  const entry = panel.querySelector('.sim2real-entry'), expanded = panel.querySelector('.sim2real-expanded');
+  const entry = panel.querySelector('.sim2real-entry'),
+    expanded = panel.querySelector('.sim2real-expanded');
   if (host) entry.insertAdjacentHTML('beforeend', glyph(Down, 15));
-  const form = panel.querySelector('form'), code = form.querySelector('#sim2real-code');
+  const form = panel.querySelector('form'),
+    code = form.querySelector('#sim2real-code');
   const slots = [...code.parentElement.querySelectorAll('span')];
-  const verifyView = panel.querySelector('.sim2real-verify'), verifyButton = verifyView.querySelector('button');
-  const paths = panel.querySelector('.sim2real-paths'), pathList = panel.querySelector('.sim2real-path-list');
+  const verifyView = panel.querySelector('.sim2real-verify'),
+    verifyButton = verifyView.querySelector('button');
+  const paths = panel.querySelector('.sim2real-paths'),
+    pathList = panel.querySelector('.sim2real-path-list');
   const linkType = panel.querySelector('.sim2real-status .sim2real-link-type');
   const label = form.querySelector('label');
-  const status = panel.querySelector('.sim2real-status strong'), errorLabel = panel.querySelector('.sim2real-error');
-  const device = panel.querySelector('.sim2real-device'), link = panel.querySelector('.sim2real-link');
-  const ip = form.querySelector('.sim2real-ip'), submit = form.querySelector('[type=submit]');
+  const status = panel.querySelector('.sim2real-status strong'),
+    errorLabel = panel.querySelector('.sim2real-error');
+  const device = panel.querySelector('.sim2real-device'),
+    link = panel.querySelector('.sim2real-link');
+  const ip = form.querySelector('.sim2real-ip'),
+    submit = form.querySelector('[type=submit]');
   const disconnect = panel.querySelector('.session-end');
   const stopControl = panel.querySelector('.sim2real-run button');
   const mode = panel.querySelector('.notebook-environment');
@@ -168,7 +218,8 @@ export function createRobotPanel({ interaction, host, change, state, control, mo
     } else show(real);
   };
   function selectMode(real) {
-    for (const button of mode.querySelectorAll('button')) setPressed(button, (button.dataset.mode === 'real') === real);
+    for (const button of mode.querySelectorAll('button'))
+      setPressed(button, (button.dataset.mode === 'real') === real);
   }
   let currentMode;
   function updateMode(session) {
@@ -181,7 +232,13 @@ export function createRobotPanel({ interaction, host, change, state, control, mo
     else if (host && session.real && controlAllowed) title.textContent = msg.createMode.realControl;
     else title.textContent = controlAllowed ? msg.common.connected : msg.robot.readOnly;
     if (previous !== title.textContent && !transition.reduced()) {
-      title.animate([{ opacity: 0, translate: '0 4px' }, { opacity: 1, translate: '0 0' }], transition.panel);
+      title.animate(
+        [
+          { opacity: 0, translate: '0 4px' },
+          { opacity: 1, translate: '0 0' },
+        ],
+        transition.panel,
+      );
     }
     entry.title = device.textContent || msg.robot.connectRobot;
     for (const button of mode.querySelectorAll('button')) {
@@ -189,13 +246,24 @@ export function createRobotPanel({ interaction, host, change, state, control, mo
       button.disabled = pending || !!session?.returning || !!session?.switching;
       button.classList.toggle('is-live', real && connected);
     }
-    selectMode(session?.switching ? session.switching === 'real' : !!session?.real || !connected && (pending || !expanded.inert));
+    selectMode(
+      session?.switching
+        ? session.switching === 'real'
+        : !!session?.real || (!connected && (pending || !expanded.inert)),
+    );
   }
-  let remote, manual = false, pending = false, disposed = false, approval, pathChoice, controlAllowed;
+  let remote,
+    manual = false,
+    pending = false,
+    disposed = false,
+    approval,
+    pathChoice,
+    controlAllowed;
   const pool = motion ? { devices: new Map() } : sdk;
   const { devices } = pool;
   function refresh() {
-    stopControl.closest('.sim2real-section').inert = pending || !remote || !selected?.lease;
+    stopControl.closest('.sim2real-section').inert =
+      pending || !remote || !(selected?.running || selected?.acquiring);
     stopControl.disabled = !!selected?.stopping;
   }
   const listener = { state, control, closed, refresh };
@@ -216,7 +284,7 @@ export function createRobotPanel({ interaction, host, change, state, control, mo
     device.textContent = motion ? info.id : `${info.robot} · ${info.id}`;
     error();
     renderForm();
-    if (changed || activate && !motion) change(item, reason, [...devices.values()], activate);
+    if (changed || (activate && !motion)) change(item, reason, [...devices.values()], activate);
     else updateMode(currentMode);
   }
   function renderDevices() {
@@ -264,7 +332,7 @@ export function createRobotPanel({ interaction, host, change, state, control, mo
     focusInput();
   }
   function closed(item, reason, paired) {
-    if (disposed || !paired && remote !== item.connection) return;
+    if (disposed || (!paired && remote !== item.connection)) return;
     if (remote === item.connection) stop(reason);
     else {
       if (selected === item) selected = pool.selected;
@@ -291,11 +359,17 @@ export function createRobotPanel({ interaction, host, change, state, control, mo
     if (!value && !remote && selected && !pending) select(selected, null, false);
     if (!focus) return;
     if (value) {
-      if (approval || remote) (pathList.querySelector('button:enabled') || (approval ? verifyButton : disconnect)).focus({ preventScroll: true });
+      if (approval || remote)
+        (pathList.querySelector('button:enabled') || (approval ? verifyButton : disconnect)).focus({
+          preventScroll: true,
+        });
       else focusInput();
     } else if (moveFocus) trigger.focus({ preventScroll: true });
   };
-  function error(text = '') { errorLabel.textContent = text; errorLabel.closest('.sim2real-section').inert = !text; }
+  function error(text = '') {
+    errorLabel.textContent = text;
+    errorLabel.closest('.sim2real-section').inert = !text;
+  }
   function stop(reason) {
     const restoreFocus = expanded.contains(document.activeElement) && !expanded.inert;
     const before = remote;
@@ -334,7 +408,9 @@ export function createRobotPanel({ interaction, host, change, state, control, mo
       if (expanded.inert) show(true, false);
     }
   }
-  function updateSubmit() { submit.disabled = manual ? !ip.value.trim() : code.value.length !== slots.length; }
+  function updateSubmit() {
+    submit.disabled = manual ? !ip.value.trim() : code.value.length !== slots.length;
+  }
   function renderForm() {
     refresh();
     renderDevices();
@@ -350,8 +426,7 @@ export function createRobotPanel({ interaction, host, change, state, control, mo
     link.textContent = manual ? msg.robot.useCode : msg.robot.manual;
     updateSubmit();
   }
-  function selectPath(options, preferredAddress) {
-    if (options.some(path => path.address === preferredAddress)) return preferredAddress;
+  function selectPath(options) {
     return new Promise((resolve, reject) => {
       pathChoice = { reject };
       status.textContent = msg.robot.waiting;
@@ -395,18 +470,21 @@ export function createRobotPanel({ interaction, host, change, state, control, mo
       const item = openDevice(pool, motion);
       connection = item.connection;
       remote = connection;
-      const model = prepare ? await prepare() : undefined;
-      if (connection !== remote) return;
-      const info = await connection.connect({
-        ...values,
-        selectPath: options => selectPath(options, preferredAddress),
-        verify: (value) => new Promise((resolve, reject) => {
-          approval = { resolve, reject, value };
-          verifyView.querySelector('strong').textContent = value;
-          renderForm();
-          if (document.activeElement === disconnect) verifyButton.focus({ preventScroll: true });
+      const [model, info] = await Promise.all([
+        prepare?.(),
+        connection.connect({
+          ...values,
+          preferredAddress,
+          selectPath,
+          verify: (value) =>
+            new Promise((resolve, reject) => {
+              approval = { resolve, reject, value };
+              verifyView.querySelector('strong').textContent = value;
+              renderForm();
+              if (document.activeElement === disconnect) verifyButton.focus({ preventScroll: true });
+            }),
         }),
-      });
+      ]);
       if (connection !== remote) return;
       const prepared = motion ? { model } : await prepareDevice(info);
       if (connection !== remote) return;
@@ -421,11 +499,19 @@ export function createRobotPanel({ interaction, host, change, state, control, mo
   }
   function dismissOutside(event) {
     const target = event.target;
-    if (expanded.inert || expanded.contains(target) || (inline ?? entry).contains(target) || (!inline && mode.contains(target))) return;
+    if (
+      expanded.inert ||
+      expanded.contains(target) ||
+      (inline ?? entry).contains(target) ||
+      (!inline && mode.contains(target))
+    )
+      return;
     show(false, false);
   }
   entry.onclick = () => show(expanded.inert);
-  panel.onkeydown = (event) => { if (event.key === 'Escape') show(false); };
+  panel.onkeydown = (event) => {
+    if (event.key === 'Escape') show(false);
+  };
   verifyButton.onclick = () => {
     const task = approval;
     if (!task) return;
@@ -441,58 +527,51 @@ export function createRobotPanel({ interaction, host, change, state, control, mo
       slot.classList.toggle('is-current', i === selected || (i > selected && i < code.selectionEnd));
     });
   }
-  const clean = value => value.replace(/[^a-zA-Z0-9ａ-ｚＡ-Ｚ０-９]/g, '').normalize('NFKC').toUpperCase().slice(0, slots.length);
+  const clean = (value) =>
+    value
+      .normalize('NFKC')
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .toUpperCase();
   function normalizeCode() {
     const caret = clean(code.value.slice(0, code.selectionStart)).length;
-    code.value = clean(code.value);
+    code.value = clean(code.value).slice(0, slots.length);
     code.setSelectionRange(caret, caret);
+    error();
     showCode();
     updateSubmit();
   }
-  const heldKeys = new Set();
-  code.onblur = () => {
-    heldKeys.clear();
-    code.readOnly = false;
-  };
-  code.onkeyup = event => {
-    heldKeys.delete(event.code);
-    showCode();
-  };
-  code.onkeydown = event => {
-    if (!event.code || event.code === 'Unidentified') {
-      code.readOnly = false;
-      return;
-    }
-    const shortcut = event.ctrlKey || event.metaKey || event.altKey;
-    let key = event.key;
-    if (!key || key === 'Process' || key === 'Unidentified') {
-      if (!/^(?:Key[A-Z]|(?:Digit|Numpad)[0-9])$/.test(event.code)) return;
-      if (event.shiftKey && event.code.startsWith('Digit')) return event.preventDefault();
-      key = event.code.slice(-1);
-    }
-    code.readOnly = !shortcut && key.length === 1;
-    if (!code.readOnly) return;
+  code.onpaste = (event) => {
+    const text = event.clipboardData.getData('text').trim();
+    const value = clean(text.match(/[?&]pair=([^&#]+)/i)?.[1] ?? text);
     event.preventDefault();
-    if (event.repeat || heldKeys.has(event.code)) return;
-    heldKeys.add(event.code);
-    const character = clean(key);
-    if (!character || code.selectionStart >= slots.length) return;
-    code.setRangeText(character, code.selectionStart, Math.max(code.selectionEnd, code.selectionStart + 1), 'end');
-    showCode();
-    updateSubmit();
+    if (!value || value.length > slots.length) return;
+    const start = value.length === slots.length ? 0 : code.selectionStart;
+    code.setRangeText(value, start, Math.max(code.selectionEnd, start + value.length), 'end');
+    normalizeCode();
   };
-  code.onbeforeinput = event => {
-    if (event.data && !event.isComposing && !clean(event.data)) event.preventDefault();
+  code.onkeydown = (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const key =
+      event.key === 'Process' || event.key === 'Unidentified'
+        ? event.code.match(/^(?:Key|Digit|Numpad)([A-Z0-9])$/)?.[1]
+        : event.key;
+    if (key?.length !== 1) return;
+    event.preventDefault();
+    const start = code.selectionStart;
+    if (event.repeat || start === slots.length || !clean(key)) return;
+    code.setRangeText(key, start, Math.max(code.selectionEnd, start + 1), 'end');
+    normalizeCode();
   };
-  code.oninput = event => { if (!event.isComposing) normalizeCode(); };
+  code.oninput = (event) => {
+    if (!event.isComposing) normalizeCode();
+  };
   code.addEventListener('compositionend', normalizeCode);
-  code.onfocus = code.onselect = showCode;
-  code.onpointerdown = event => {
-    code.readOnly = false;
+  code.onfocus = code.onselect = code.onkeyup = showCode;
+  code.onpointerdown = (event) => {
     if (event.button !== 0) return;
     event.preventDefault();
     focusInput();
-    const slot = slots.findIndex(item => event.clientX <= item.getBoundingClientRect().right);
+    const slot = slots.findIndex((item) => event.clientX <= item.getBoundingClientRect().right);
     const index = Math.min(slot < 0 ? slots.length - 1 : slot, code.value.length);
     code.setSelectionRange(index, Math.min(index + 1, code.value.length));
     showCode();
@@ -502,11 +581,19 @@ export function createRobotPanel({ interaction, host, change, state, control, mo
     event.preventDefault();
     if (!submit.disabled) start(manual ? { ip: ip.value.trim() } : { code: code.value });
   };
-  link.onclick = () => { manual = !manual; error(); renderForm(); focusInput(); };
+  link.onclick = () => {
+    manual = !manual;
+    error();
+    renderForm();
+    focusInput();
+  };
   async function disconnectRobot() {
     error();
     const connection = remote;
-    if (!connection || pending) { stop(); return; }
+    if (!connection || pending) {
+      stop();
+      return;
+    }
     const previousStatus = status.textContent;
     disconnect.disabled = true;
     list.inert = true;
@@ -518,28 +605,37 @@ export function createRobotPanel({ interaction, host, change, state, control, mo
       if (remote === connection) {
         status.textContent = previousStatus;
         error(reason.message);
-        if (disposed) { stop(reason); throw reason; }
+        if (disposed) {
+          stop(reason);
+          throw reason;
+        }
       }
+    } finally {
+      list.inert = false;
+      disconnect.disabled = false;
+      mode.inert = false;
     }
-    finally { list.inert = false; disconnect.disabled = false; mode.inert = false; }
   }
   stopControl.onclick = async () => {
     const item = selected;
-    if (!item?.lease || item.stopping) return;
+    if (!item || item.stopping || !(item.running || item.acquiring)) return;
     item.stopping = true;
+    const lease = item.lease;
+    item.acquiring = item.lease = null;
     refresh();
-    control?.({ event: 'standby', lease: item.lease, error: msg.robot.ended }, item);
     try {
-      await item.connection.request('release');
-      item.running(null);
+      control?.({ event: 'standby', lease, error: msg.robot.ended }, item);
+      if (item.releasing) await item.releasing;
+      await item.connection.request('exit');
+      item.standby();
     } catch (reason) {
       if (item === selected) error(reason.message);
     } finally {
       item.stopping = false;
-      refresh();
+      pool.listener?.refresh();
     }
   };
-  disconnect.onclick = () => pending ? show(false) : disconnectRobot();
+  disconnect.onclick = () => (pending ? show(false) : disconnectRobot());
   let detachedLanguage = msg;
   mountPanel(interaction);
   if (pool.selected) select(pool.selected, null, false);
@@ -549,20 +645,33 @@ export function createRobotPanel({ interaction, host, change, state, control, mo
     showCode();
     void start({ code: pairing.code }, pairing.address);
   }
-  return { updateMode, addDevice, select, mount(anchor, nextHost) {
-    host = nextHost;
-    if (detachedLanguage !== msg) updateLabels(detachedLanguage, panel);
-    mountPanel(anchor);
-  }, detach() { show(false); detachedLanguage = msg; unmountPanel(); }, disconnect: disconnectRobot, dispose() {
-    if (disposed) return;
-    disposed = true;
-    if (pool.listener === listener) pool.listener = null;
-    unmountPanel();
-    if (pending) stop();
-    if (!motion) return;
-    for (const { connection } of devices.values()) {
-      if (connection !== remote || !disconnect.disabled) void connection.disconnect().catch(() => connection.close());
-    }
-    devices.clear();
-  } };
+  return {
+    updateMode,
+    addDevice,
+    select,
+    mount(anchor, nextHost) {
+      host = nextHost;
+      if (detachedLanguage !== msg) updateLabels(detachedLanguage, panel);
+      mountPanel(anchor);
+    },
+    detach() {
+      show(false);
+      detachedLanguage = msg;
+      unmountPanel();
+    },
+    disconnect: disconnectRobot,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      if (pool.listener === listener) pool.listener = null;
+      unmountPanel();
+      if (pending) stop();
+      if (!motion) return;
+      for (const { connection } of devices.values()) {
+        if (connection !== remote || !disconnect.disabled)
+          void connection.disconnect().catch(() => connection.close());
+      }
+      devices.clear();
+    },
+  };
 }

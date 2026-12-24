@@ -13,21 +13,22 @@ const joints = 17 * 3;
 function headDirection({ xy, xyz, aspect }, offset) {
   const neck = unit(cameraToRobot(difference(xyz, offset + 30, offset + 24)));
   const face = cameraToRobot(difference(xyz, offset + 27, offset + 30));
-  const leftEar = offset + 9, rightEar = offset + 12;
-  const dx = (xy[leftEar] - xy[rightEar]) * .5;
-  const dy = (xy[leftEar + 1] - xy[rightEar + 1]) * .5 / aspect;
+  const leftEar = offset + 9,
+    rightEar = offset + 12;
+  const dx = (xy[leftEar] - xy[rightEar]) * 0.5;
+  const dy = ((xy[leftEar + 1] - xy[rightEar + 1]) * 0.5) / aspect;
   const confidence = Math.min(xy[offset + 2], xy[leftEar + 2], xy[rightEar + 2]);
-  const weight = dx > .005 ? clamp((confidence - .3) / .5, 0, 1) : 0;
-  let yaw = Math.atan2(face[1], Math.max(.04, face[0]));
-  let pitch = Math.atan2(neck[0], Math.max(.3, neck[2]));
+  const weight = dx > 0.005 ? clamp((confidence - 0.3) / 0.5, 0, 1) : 0;
+  let yaw = Math.atan2(face[1], Math.max(0.04, face[0]));
+  let pitch = Math.atan2(neck[0], Math.max(0.3, neck[2]));
   if (weight) {
     const span = dx * dx + dy * dy;
     const x = xy[offset] - xy[leftEar] + dx;
     const y = (xy[offset + 1] - xy[leftEar + 1]) / aspect + dy;
     yaw += weight * (Math.atan2(x * dx + y * dy, span) - yaw);
-    pitch += .8 * weight * (Math.atan2(y * dx - x * dy, span) - .16 - pitch);
+    pitch += 0.8 * weight * (Math.atan2(y * dx - x * dy, span) - 0.16 - pitch);
   }
-  return [Math.cos(yaw), Math.sin(yaw), -Math.tan(clamp(pitch, -.85, .85))];
+  return [Math.cos(yaw), Math.sin(yaw), -Math.tan(clamp(pitch, -0.85, 0.85))];
 }
 
 function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivisions } = {}) {
@@ -39,7 +40,7 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
     return [addresses[index], robot.lower[index] + jointMargin, robot.upper[index] - jointMargin];
   };
   const kinematics = () => mj.mj_kinematics(model, data);
-  const [headYaw, headPitch] = ['head_yaw_joint', 'head_pitch_joint'].map(name => limits(name)[0]);
+  const [headYaw, headPitch] = ['head_yaw_joint', 'head_pitch_joint'].map((name) => limits(name)[0]);
   const torso = 9 * mj.mj_name2id(model, mj.mjtObj.mjOBJ_BODY.value, 'waist_pitch_link');
   const previous = init.slice();
   data.qpos.set(init);
@@ -49,20 +50,32 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
     for (const [address, coefficient] of terms) row[addresses.indexOf(address)] = coefficient;
     handConstraints.push({ row: Array.from(row), lower, upper });
   };
-  const { hands: handGeometry, observe, fitFingers, bounds: handBounds } =
-    createHandMotion(mj, model, data, limits, init, kinematics, addConstraint);
+  const {
+    hands: handGeometry,
+    observe,
+    fitFingers,
+    bounds: handBounds,
+  } = createHandMotion(mj, model, data, limits, init, kinematics, addConstraint, robot);
   const upperBody = createUpperBodyMotion(mj, model, data, limits, kinematics, handGeometry);
-  const lower = robot.lower.map((value) => value + jointMargin), upper = robot.upper.map((value) => value - jointMargin);
-  const maxStep = addresses.map(() => .26);
+  const lower = robot.lower.map((value) => value + jointMargin),
+    upper = robot.upper.map((value) => value - jointMargin);
+  const maxStep = addresses.map(() => 0.26);
   for (const [address, min, max] of handBounds) {
     const i = addresses.indexOf(address);
     lower[i] = min;
     upper[i] = max;
-    maxStep[i] = robot.joint_names[i].includes('/') ? .42 : .29;
+    maxStep[i] = robot.joint_names[i].includes('/') || robot.joint_names[i].startsWith('dm_') ? 0.42 : 0.29;
   }
-  const collision = createCollisionFit(mj, model, data, meta, qp, { lower, upper, maxStep, coupled: handConstraints, subdivisions });
+  const collision = createCollisionFit(mj, model, data, meta, qp, {
+    lower,
+    upper,
+    maxStep,
+    coupled: handConstraints,
+    subdivisions,
+  });
   const positions = collision.home.slice();
-  let lastPose = collision.home, retargeted = false;
+  let lastPose = collision.home,
+    retargeted = false;
   function retarget(source, angles, start, end, onFrame) {
     retargeted = true;
     if (start === 0) {
@@ -77,10 +90,12 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
       kinematics();
       const [x, y, z] = headDirection(source, offset);
       const rotation = data.xmat;
-      const local = (i) => x * rotation[torso + i] + y * rotation[torso + 3 + i] + z * rotation[torso + 6 + i];
-      const forward = local(0), lateral = local(1);
-      data.qpos[headYaw] = clamp(Math.atan2(lateral, Math.max(.1, forward)), -1.1, 1.1);
-      data.qpos[headPitch] = clamp(Math.atan2(-local(2), Math.hypot(forward, lateral)), -.72, .72);
+      const local = (i) =>
+        x * rotation[torso + i] + y * rotation[torso + 3 + i] + z * rotation[torso + 6 + i];
+      const forward = local(0),
+        lateral = local(1);
+      data.qpos[headYaw] = clamp(Math.atan2(lateral, Math.max(0.1, forward)), -1.1, 1.1);
+      data.qpos[headPitch] = clamp(Math.atan2(-local(2), Math.hypot(forward, lateral)), -0.72, 0.72);
       fitFingers(observations, previous);
       lastPose = collision.fit(lastPose);
       previous.set(data.qpos);
@@ -94,7 +109,8 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
       collision.fit(positions);
       kinematics();
     }
-    addresses.forEach((address, j) => { positions[j] = data.qpos[address]; });
+    const qpos = data.qpos;
+    for (let j = 0; j < addresses.length; j++) positions[j] = qpos[addresses[j]];
     retargeted = false;
   }
   function snapshot() {
@@ -103,7 +119,8 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
       kinematics();
       retargeted = false;
     }
-    const origins = data.xpos, rotations = data.xquat;
+    const origins = data.xpos,
+      rotations = data.xquat;
     for (let i = 0; i < model.nbody; i++) {
       const out = (meta.render_bodies?.[i] ?? i) * 7;
       for (let j = 0; j < 3; j++) poses[out + j] = origins[i * 3 + j];
@@ -113,14 +130,36 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
   }
   return {
     smoothTrack(track, progress) {
-      return smoothVideoTrajectory(track, robot.joint_names, (pose) => {
-        retargeted = true;
-        return collision.correct(pose);
-      }, progress);
+      return smoothVideoTrajectory(
+        track,
+        robot.joint_names,
+        (pose) => {
+          retargeted = true;
+          return collision.correct(pose);
+        },
+        progress,
+      );
     },
-    metadata: robot, retarget, applyPose, snapshot, positions, count: addresses.length, jointNames: robot.joint_names,
+    metadata: robot,
+    retarget,
+    applyPose,
+    previewIdle(target) {
+      collision.set(target);
+      kinematics();
+      for (let i = 0; i < positions.length; i++) positions[i] = target[i];
+      retargeted = false;
+    },
+    snapshot,
+    positions,
+    count: addresses.length,
+    jointNames: robot.joint_names,
     initialPositions: collision.home,
-    dispose() { collision.dispose(); qp.dispose(); data.delete(); model.delete(); },
+    dispose() {
+      collision.dispose();
+      qp.dispose();
+      data.delete();
+      model.delete();
+    },
   };
 }
 
@@ -142,8 +181,13 @@ export async function prepareRobotMotion(downloads, scene) {
   const files = [`scenes/${scene}/physics.mjb`, `scenes/${scene}/physics.json`];
   const resources = [...files, 'physics/daqp.mjs', 'physics/daqp.wasm'];
   try {
-    const [mj, [bytes]] = await Promise.all([initMujoco(downloads), downloads.load(resources)]);
-    const meta = downloads.json(files[1]);
-    return loadRobotMotion(mj, bytes, meta, await initQP(downloads));
-  } finally { downloads.release(['mujoco', ...resources]); }
+    const [mj, [bytes], qp] = await Promise.all([
+      initMujoco(downloads),
+      downloads.load(files),
+      initQP(downloads),
+    ]);
+    return loadRobotMotion(mj, bytes, downloads.json(files[1]), qp);
+  } finally {
+    downloads.release(['mujoco', ...resources]);
+  }
 }

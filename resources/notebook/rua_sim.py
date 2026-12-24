@@ -61,13 +61,16 @@ def exercise(page):
         return output
 
     run("from js import fetch", success=False)
-    run("robot._call('inspect')", success=False)
+    run("robot.request('state')", success=False)
     if tower:
-        run(
-            Path(__file__).with_name("rua_hanoi.py").read_text()
-            + "\nmoves = hanoi(robot)"
+        print(
+            1,
+            run(
+                Path(__file__).with_name("rua_hanoi.py").read_text()
+                + "\nmoves = hanoi(robot)\nnext(moves)"
+            ).strip(),
         )
-        for step in range(1, 8):
+        for step in range(2, 8):
             print(step, run("next(moves)").strip())
         post, *rings = page.evaluate("""async () => {
             endTask();
@@ -115,7 +118,7 @@ except ValueError:
     run("""s = robot.state()
 t = np.array(s['arms']['right']['tcp'])
 center = t[:3] + [.06,0,0]
-assert robot.arc(center, 5, dry_run=True)['reachable']
+assert robot.arc(center, 5, dry_run=True).ok
 assert robot.arc(center, 5, grip='open')['error_m'] < .001
 assert robot.arc(center, -5)['error_m'] < .001
 robot.home()
@@ -172,23 +175,22 @@ pick = close['pose'].position + [0., 0., .014]
 robot.goto(pick, speed=.05, **vertical)
 robot.gripper('close')""")
     run("""robot.goto(pick, by=up, **vertical)
-assert robot.state()['arms']['right']['width'] > .04
+width = robot.state()['arms']['right']['width_m']
 robot.goto(place, by=up, **vertical)
-placement = robot.goto(place, speed=.05, contact=True, **vertical)
-assert placement.error_m < .004
+placement = robot.goto(place, speed=.05, **vertical)
 robot.gripper('open')
 robot.goto(place, by=up, **vertical)
 robot.home()
-robot.wait(.5)""")
-    # Ground truth belongs exclusively to the evaluator, after the worker exits.
+robot.wait(.5)
+assert width > .04
+assert placement.error_m < .004""")
     cylinder, pad = page.evaluate("""async () => {
         endTask();
         const { bodies } = await host.runtime().lab({action:'inspect'});
         return ['cylinder', 'pad'].map(id => bodies.find(b => b.name === 'objects/' + id).position);
     }""")
-    page.wait_for_function(
-        "host.runtime().status().simulation.robot.state === 'IDLE'", timeout=60000
-    )
+    page.wait_for_function("host.runtime().status().simulation.robot.task === null")
+    assert page.evaluate("host.runtime().status().simulation.robot.state") == "RUN"
     xy = dist(cylinder[:2], pad[:2])
     height = cylinder[2] - pad[2]
     if xy > 0.005 or abs(height - 0.0314) > 0.002:

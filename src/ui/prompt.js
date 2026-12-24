@@ -5,8 +5,13 @@ import { bindDialog } from './dialog.js';
 import { msg } from '../locales/index.js';
 import { button, element } from './controls.js';
 
-export function ask(title, description, action, { initial, validate, alternative, signal, source, warning = false } = {}) {
-  return new Promise(resolve => {
+export function ask(
+  title,
+  description,
+  action,
+  { initial, validate, alternative, signal, source, warning = false } = {},
+) {
+  return new Promise((resolve) => {
     const dialog = element('dialog', 'cr-dialog');
     const form = element('form', '');
     const modal = bindDialog(dialog, () => finish(null));
@@ -37,7 +42,7 @@ export function ask(title, description, action, { initial, validate, alternative
     if (alternative) footer.append(button(alternative, null, () => finish('alternative')));
     footer.append(submit);
     form.append(footer);
-    form.onsubmit = event => {
+    form.onsubmit = (event) => {
       event.preventDefault();
       const name = field.value.trim();
       if (editing) {
@@ -56,7 +61,10 @@ export function ask(title, description, action, { initial, validate, alternative
     modal.open();
     if (editing) {
       field.focus();
-      field.setSelectionRange(initial.lastIndexOf('/') + 1, initial.lastIndexOf('.') > initial.lastIndexOf('/') ? initial.lastIndexOf('.') : initial.length);
+      field.setSelectionRange(
+        initial.lastIndexOf('/') + 1,
+        initial.lastIndexOf('.') > initial.lastIndexOf('/') ? initial.lastIndexOf('.') : initial.length,
+      );
     }
   });
 }

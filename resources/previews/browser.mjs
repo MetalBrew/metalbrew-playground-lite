@@ -8,15 +8,29 @@ import WebSocket from 'ws';
 export async function withPreview({ root, directory, port, viewport, gpu }, run) {
   const host = '127.0.0.1';
   const server = await createServer({ root, server: { host, port, strictPort: true } });
-  let browser, socket, sessionId, sequence = 0;
+  let browser,
+    socket,
+    sessionId,
+    sequence = 0;
   try {
     await server.listen();
     const graphics = gpu
-      ? ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=vulkan', '--enable-features=Vulkan', '--disable-vulkan-surface']
+      ? [
+          '--enable-gpu',
+          '--ignore-gpu-blocklist',
+          '--use-angle=vulkan',
+          '--enable-features=Vulkan',
+          '--disable-vulkan-surface',
+        ]
       : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'];
     browser = spawn(process.env.BROWSER_BIN || 'chromium', [
-      '--headless', '--no-sandbox', '--enable-webgl', ...graphics, '--remote-debugging-port=0',
-      `--user-data-dir=${join(directory, 'browser')}`, 'about:blank',
+      '--headless',
+      '--no-sandbox',
+      '--enable-webgl',
+      ...graphics,
+      '--remote-debugging-port=0',
+      `--user-data-dir=${join(directory, 'browser')}`,
+      'about:blank',
     ]);
     const endpoint = await new Promise((resolve, reject) => {
       browser.once('error', reject);
@@ -57,7 +71,8 @@ export async function withPreview({ root, directory, port, viewport, gpu }, run)
     const { targetId } = await call('Target.createTarget', { url: 'about:blank' });
     ({ sessionId } = await call('Target.attachToTarget', { targetId, flatten: true }));
     await call('Page.enable');
-    if (viewport) await call('Emulation.setDeviceMetricsOverride', { ...viewport, deviceScaleFactor: 1, mobile: false });
+    if (viewport)
+      await call('Emulation.setDeviceMetricsOverride', { ...viewport, deviceScaleFactor: 1, mobile: false });
     const url = `http://${host}:${port}/resources/previews/preview.html`;
     await Promise.all([
       call('Page.navigate', { url }).then(({ errorText }) => {

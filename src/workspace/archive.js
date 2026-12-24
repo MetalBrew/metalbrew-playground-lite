@@ -10,11 +10,13 @@ async function compile(models, inspect) {
   const worker = new Worker(new URL('./archive-worker.js', import.meta.url), { type: 'module' });
   try {
     return await new Promise((resolve, reject) => {
-      worker.onerror = event => reject(Error(event.message || 'Cannot load MuJoCo'));
-      worker.onmessage = ({ data }) => data.error ? reject(Error(data.error)) : resolve(data.bodies);
+      worker.onerror = (event) => reject(Error(event.message || 'Cannot load MuJoCo'));
+      worker.onmessage = ({ data }) => (data.error ? reject(Error(data.error)) : resolve(data.bodies));
       worker.postMessage({ models, inspect });
     });
-  } finally { worker.terminate(); }
+  } finally {
+    worker.terminate();
+  }
 }
 
 export async function readArchive(data) {
@@ -25,12 +27,14 @@ export async function readArchive(data) {
   for (const [name, bytes] of Object.entries(entries)) {
     const path = normalizePath(name.replace(/\/$/, ''));
     if (name.endsWith('/')) {
-      if (!Object.keys(entries).some(key => key !== name && key.startsWith(name))) files.set(path, null);
+      if (!Object.keys(entries).some((key) => key !== name && key.startsWith(name))) files.set(path, null);
       continue;
     }
     let value = bytes;
     if (!binaries(path) && !bytes.includes(0)) {
-      try { value = utf8.decode(bytes); } catch {}
+      try {
+        value = utf8.decode(bytes);
+      } catch {}
     }
     files.set(path, value);
   }
@@ -40,7 +44,8 @@ export async function readArchive(data) {
   for (const lang of ['zh', 'en']) {
     const path = config.home.replace('{lang}', lang);
     if (typeof files.get(path) !== 'string' || !files.get(path).trim()) throw Error('Missing ' + path);
-    if (!config.title?.[lang]?.trim() || !config.summary?.[lang]?.trim()) throw Error('Missing title / summary · ' + lang);
+    if (!config.title?.[lang]?.trim() || !config.summary?.[lang]?.trim())
+      throw Error('Missing title / summary · ' + lang);
   }
 
   await validateScripts(files);
@@ -56,7 +61,8 @@ export async function readArchive(data) {
   }
   if (config.demo) {
     const info = JSON.parse(files.get(config.demo));
-    if (!(files.get(info.file) instanceof Uint8Array) || !files.get(info.file).length) throw Error('Missing ' + info.file);
+    if (!(files.get(info.file) instanceof Uint8Array) || !files.get(info.file).length)
+      throw Error('Missing ' + info.file);
   }
   const bodies = await compile(models, !!config.visual);
   if (config.visual) {

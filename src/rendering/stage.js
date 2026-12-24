@@ -24,7 +24,9 @@ class SceneOrbitControls extends OrbitControls {
 
   constructor(camera, canvas) {
     super(camera);
-    const down = this._onPointerDown, move = this._onPointerMove, up = this._onPointerUp;
+    const down = this._onPointerDown,
+      move = this._onPointerMove,
+      up = this._onPointerUp;
     this._onPointerDown = (event) => {
       if (!this._pointers.length) this.pointerType = event.pointerType;
       if (event.pointerType === this.pointerType) down(event);
@@ -50,7 +52,8 @@ class SceneOrbitControls extends OrbitControls {
   _handleTouchStartDollyPan(event) {
     const { z, w } = this._readTouchPair(event, this.touchStart);
     const angleFromHorizontal = Math.atan2(Math.abs(w), Math.abs(z));
-    this.touchGesture = this.enableRotate && Math.abs(z) >= 18 && angleFromHorizontal <= Math.PI / 3 ? null : 'navigate';
+    this.touchGesture =
+      this.enableRotate && Math.abs(z) >= 18 && angleFromHorizontal <= Math.PI / 3 ? null : 'navigate';
     this.touchFirstMove = null;
     this._panOffset.set(0, 0, 0);
     this._sphericalDelta.set(0, 0, 0);
@@ -58,14 +61,15 @@ class SceneOrbitControls extends OrbitControls {
 
   _handleTouchMoveDollyPan(event) {
     const camera = this.object;
-    const start = this.touchStart, end = this._readTouchPair(event, this.touchEnd);
+    const start = this.touchStart,
+      end = this._readTouchPair(event, this.touchEnd);
     if (!this.touchGesture) {
       this.touchGesture = this._classifyTouchGesture(start, end, event.timeStamp);
       if (!this.touchGesture) return;
     }
     if (this.touchGesture === 'pitch') {
       const angle = this.getPolarAngle();
-      const delta = THREE.MathUtils.degToRad((start.y - end.y) * .4 * this.rotateSpeed);
+      const delta = THREE.MathUtils.degToRad((start.y - end.y) * 0.4 * this.rotateSpeed);
       const pitch = THREE.MathUtils.clamp(angle + delta, this.minPolarAngle, this.maxPolarAngle);
       const offset = camera.position.sub(this.target);
       const right = this.touchPan.crossVectors(camera.up, offset).normalize();
@@ -73,24 +77,32 @@ class SceneOrbitControls extends OrbitControls {
       start.copy(end);
       return;
     }
-    const startSpan = Math.hypot(start.z, start.w), endSpan = Math.hypot(end.z, end.w);
-    const twist = this.enableRotate && Math.min(startSpan, endSpan) >= 18
-      ? Math.atan2(start.z * end.w - start.w * end.z, start.z * end.z + start.w * end.w) * this.rotateSpeed : 0;
+    const startSpan = Math.hypot(start.z, start.w),
+      endSpan = Math.hypot(end.z, end.w);
+    const twist =
+      this.enableRotate && Math.min(startSpan, endSpan) >= 18
+        ? Math.atan2(start.z * end.w - start.w * end.z, start.z * end.z + start.w * end.w) * this.rotateSpeed
+        : 0;
     const distance = this.getDistance();
-    const scale = this.enableZoom && startSpan > 0 && endSpan > 0
-      ? this._clampDistance(distance * Math.pow(startSpan / endSpan, this.zoomSpeed)) / distance : 1;
+    const scale =
+      this.enableZoom && startSpan > 0 && endSpan > 0
+        ? this._clampDistance(distance * Math.pow(startSpan / endSpan, this.zoomSpeed)) / distance
+        : 1;
     const bounds = this.domElement.getBoundingClientRect();
-    const left = bounds.left + window.scrollX, top = bounds.top + window.scrollY;
+    const left = bounds.left + window.scrollX,
+      top = bounds.top + window.scrollY;
     camera.updateMatrixWorld();
     const depth = this.touchPivot.copy(this.target).project(camera).z;
-    const pivot = this.touchPivot.set(
-      (start.x - left) / bounds.width * 2 - 1, 1 - (start.y - top) / bounds.height * 2, depth,
-    ).unproject(camera);
+    const pivot = this.touchPivot
+      .set(((start.x - left) / bounds.width) * 2 - 1, 1 - ((start.y - top) / bounds.height) * 2, depth)
+      .unproject(camera);
     const pan = this.touchPan.set(0, 0, 0);
     if (this.enablePan) {
-      pan.set(
-        (end.x - left) / bounds.width * 2 - 1, 1 - (end.y - top) / bounds.height * 2, depth,
-      ).unproject(camera).sub(pivot).multiplyScalar(-this.panSpeed);
+      pan
+        .set(((end.x - left) / bounds.width) * 2 - 1, 1 - ((end.y - top) / bounds.height) * 2, depth)
+        .unproject(camera)
+        .sub(pivot)
+        .multiplyScalar(-this.panSpeed);
     }
     camera.position.add(pan).sub(pivot).multiplyScalar(scale).applyAxisAngle(camera.up, twist).add(pivot);
     this.target.add(pan).sub(pivot).multiplyScalar(scale).applyAxisAngle(camera.up, twist).add(pivot);
@@ -98,13 +110,19 @@ class SceneOrbitControls extends OrbitControls {
   }
 
   _classifyTouchGesture(start, end, time) {
-    const dx = end.x - start.x, dy = end.y - start.y;
-    const spanX = (end.z - start.z) / 2, spanY = (end.w - start.w) / 2;
-    const ax = dx + spanX, ay = dy + spanY;
-    const bx = dx - spanX, by = dy - spanY;
-    const movedA = Math.hypot(ax, ay) >= 5, movedB = Math.hypot(bx, by) >= 5;
+    const dx = end.x - start.x,
+      dy = end.y - start.y;
+    const spanX = (end.z - start.z) / 2,
+      spanY = (end.w - start.w) / 2;
+    const ax = dx + spanX,
+      ay = dy + spanY;
+    const bx = dx - spanX,
+      by = dy - spanY;
+    const movedA = Math.hypot(ax, ay) >= 5,
+      movedB = Math.hypot(bx, by) >= 5;
     if (!movedA && !movedB) return null;
-    if (movedA && Math.abs(ax) >= Math.abs(ay) || movedB && Math.abs(bx) >= Math.abs(by)) return 'navigate';
+    if ((movedA && Math.abs(ax) >= Math.abs(ay)) || (movedB && Math.abs(bx) >= Math.abs(by)))
+      return 'navigate';
     if (movedA && movedB) {
       return ay * by > 0 && Math.abs(dy) >= 1.5 * Math.hypot(spanX, spanY) ? 'pitch' : 'navigate';
     }
@@ -114,7 +132,8 @@ class SceneOrbitControls extends OrbitControls {
 
   _readTouchPair(event, pair) {
     const other = this._getSecondPointerPosition(event);
-    const dx = event.pageX - other.x, dy = event.pageY - other.y;
+    const dx = event.pageX - other.x,
+      dy = event.pageY - other.y;
     const direction = event.pointerId === this._pointers[0] ? 1 : -1;
     return pair.set(other.x + dx / 2, other.y + dy / 2, dx * direction, dy * direction);
   }
@@ -145,14 +164,20 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   key.position.set(2.5, 5, 2);
   key.target.position.set(0.3, 0.7, 0);
   key.castShadow = true;
+  let studio = false;
   function setShadowSize() {
-    const size = immersive ? 1024 : performanceMode ? 1536 : 2048;
+    const size = immersive ? 1024 : performanceMode || studio ? 1536 : 2048;
     key.shadow.mapSize.setScalar(size);
     key.shadow.map?.setSize(size, size);
   }
   setShadowSize();
   Object.assign(key.shadow.camera, {
-    left: -2.8, right: 2.8, top: 2.8, bottom: -2.8, near: 0.5, far: 12,
+    left: -2.8,
+    right: 2.8,
+    top: 2.8,
+    bottom: -2.8,
+    near: 0.5,
+    far: 12,
   });
   key.shadow.normalBias = 0.006;
   key.shadow.bias = -0.0001;
@@ -166,29 +191,43 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   leftAccent.position.set(-1.5, 1.8, 1);
   leftAccent.target.position.set(0.2, 1.1, 0);
   scene.add(leftAccent, leftAccent.target);
-  const rightAccent = new THREE.DirectionalLight(new THREE.Color().setHSL(h, s / 2, l, THREE.SRGBColorSpace), 2.2);
+  const rightAccent = new THREE.DirectionalLight(
+    new THREE.Color().setHSL(h, s / 2, l, THREE.SRGBColorSpace),
+    2.2,
+  );
   rightAccent.position.set(1.5, 1.6, -1.8);
   rightAccent.target.position.set(0.2, 1.1, 0);
   scene.add(rightAccent, rightAccent.target);
 
   const floorGeometry = new THREE.PlaneGeometry(120, 120);
-  const floor = new THREE.Mesh(floorGeometry, new THREE.MeshStandardMaterial({
-    color: '#151515', roughness: 0.92, metalness: 0.08,
-  }));
+  const floor = new THREE.Mesh(
+    floorGeometry,
+    new THREE.MeshStandardMaterial({
+      color: '#151515',
+      roughness: 0.92,
+      metalness: 0.08,
+    }),
+  );
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -0.012;
   floor.receiveShadow = true;
   scene.add(floor);
 
   const grids = [];
-  for (const [divisions, opacity] of [[120, 0.08], [30, 0.16]]) {
+  for (const [divisions, opacity] of [
+    [120, 0.08],
+    [30, 0.16],
+  ]) {
     const grid = new THREE.GridHelper(30, divisions, '#8c8c8c', '#8c8c8c');
     grid.position.y = -0.004;
     grid.material.transparent = true;
     grid.material.vertexColors = false;
     grid.material.toneMapped = true;
     grid.material.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', '#include <fog_fragment>\n#ifdef USE_FOG\ngl_FragColor.a *= 1.0 - fogFactor;\n#endif');
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <fog_fragment>',
+        '#include <fog_fragment>\n#ifdef USE_FOG\ngl_FragColor.a *= 1.0 - fogFactor;\n#endif',
+      );
     };
     grid.material.opacity = opacity;
     grid.material.depthWrite = false;
@@ -215,7 +254,9 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   controls.dampingFactor = 0.12;
   controls.screenSpacePanning = false;
   controls.mouseButtons = {
-    LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN,
+    LEFT: THREE.MOUSE.ROTATE,
+    MIDDLE: THREE.MOUSE.PAN,
+    RIGHT: THREE.MOUSE.PAN,
   };
   controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
   controls.minPolarAngle = 0.08;
@@ -232,29 +273,49 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   let handlesEnabled = false;
   let wristMarkers;
   let loading = false;
-  let handleMode = 'mixed', hovered = null, dragged = null;
+  let handleMode = 'mixed',
+    hovered = null,
+    dragged = null;
   let frame = 0;
   let viewInsets = null;
-  let zoomTarget = null, zoomVelocity = 0, zoomTime = 0;
+  let zoomTarget = null,
+    zoomVelocity = 0,
+    zoomTime = 0;
   const zoomOffset = new THREE.Vector3();
-  function cancelZoom() { zoomTarget = null; zoomVelocity = 0; }
+  function cancelZoom() {
+    zoomTarget = null;
+    zoomVelocity = 0;
+  }
   function zoomWheel(event) {
     if (!controls.enabled || !controls.enableZoom || immersive) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 100 : 1;
-    const delta = -Math.log(0.95) * event.deltaY * unit * (event.ctrlKey ? 10 : 1) * 0.01 * controls.zoomSpeed;
-    if (motion.reduced()) { controls.dollyIn(Math.exp(delta)); return; }
-    if (zoomTarget === null) { zoomTarget = Math.log(controls.getDistance()); zoomTime = performance.now(); }
-    zoomTarget = THREE.MathUtils.clamp(zoomTarget + delta, Math.log(controls.minDistance), Math.log(controls.maxDistance));
+    const delta =
+      -Math.log(0.95) * event.deltaY * unit * (event.ctrlKey ? 10 : 1) * 0.01 * controls.zoomSpeed;
+    if (motion.reduced()) {
+      controls.dollyIn(Math.exp(delta));
+      return;
+    }
+    if (zoomTarget === null) {
+      zoomTarget = Math.log(controls.getDistance());
+      zoomTime = performance.now();
+    }
+    zoomTarget = THREE.MathUtils.clamp(
+      zoomTarget + delta,
+      Math.log(controls.minDistance),
+      Math.log(controls.maxDistance),
+    );
     invalidate();
   }
   function updateZoom(now) {
     if (zoomTarget === null) return;
     const dt = Math.min(0.05, Math.max(0, (now - zoomTime) / 1000));
     zoomTime = now;
-    const current = Math.log(controls.getDistance()), difference = current - zoomTarget;
-    const decay = Math.exp(-24 * dt), step = (zoomVelocity + 24 * difference) * dt;
+    const current = Math.log(controls.getDistance()),
+      difference = current - zoomTarget;
+    const decay = Math.exp(-24 * dt),
+      step = (zoomVelocity + 24 * difference) * dt;
     const next = zoomTarget + (difference + step) * decay;
     zoomVelocity = (zoomVelocity - 24 * step) * decay;
     zoomOffset.subVectors(camera.position, controls.target).multiplyScalar(Math.exp(next - current));
@@ -263,16 +324,24 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     else invalidate();
   }
   canvas.addEventListener('wheel', zoomWheel, { capture: true, passive: false });
-  const basis = new THREE.Matrix4().makeRotationX(-Math.PI / 2), inverseBasis = basis.clone().invert(), handleMatrix = new THREE.Matrix4();
-  const cameraToWorld = new Quaternion().setFromRotationMatrix(inverseBasis), viewBasis = cameraToWorld.clone();
-  const stationToWorld = new Matrix4(), worldToStation = new Matrix4();
-  const offset = new Vector3(), rotation = new Quaternion(), unit = new Vector3(1, 1, 1);
+  const basis = new THREE.Matrix4().makeRotationX(-Math.PI / 2),
+    inverseBasis = basis.clone().invert(),
+    handleMatrix = new THREE.Matrix4();
+  const cameraToWorld = new Quaternion().setFromRotationMatrix(inverseBasis),
+    viewBasis = cameraToWorld.clone();
+  const stationToWorld = new Matrix4(),
+    worldToStation = new Matrix4();
+  const offset = new Vector3(),
+    rotation = new Quaternion(),
+    unit = new Vector3(1, 1, 1);
   function updateTeleopFrame(poses, { base, ikOrigin }) {
     if (ikOrigin) {
       const i = base * 7;
       rotation.set(poses[i + 4], poses[i + 5], poses[i + 6], poses[i + 3]).normalize();
       offset.fromArray(ikOrigin).negate().applyQuaternion(rotation);
-      offset.x += poses[i]; offset.y += poses[i + 1]; offset.z += poses[i + 2];
+      offset.x += poses[i];
+      offset.y += poses[i + 1];
+      offset.z += poses[i + 2];
       stationToWorld.compose(offset, rotation, unit);
     } else stationToWorld.identity();
     worldToStation.copy(stationToWorld).invert();
@@ -302,7 +371,12 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
         target.updateMatrixWorld();
         handleMatrix.copy(worldToStation).multiply(inverseBasis).multiply(target.matrixWorld).multiply(basis);
         const e = handleMatrix.elements;
-        onTarget?.(side, [[e[0], e[4], e[8], e[12]], [e[1], e[5], e[9], e[13]], [e[2], e[6], e[10], e[14]], [0, 0, 0, 1]]);
+        onTarget?.(side, [
+          [e[0], e[4], e[8], e[12]],
+          [e[1], e[5], e[9], e[13]],
+          [e[2], e[6], e[10], e[14]],
+          [0, 0, 0, 1],
+        ]);
         invalidate();
       });
       return { handle, helper, mode, resize: createHandleStyle(handle) };
@@ -313,20 +387,32 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   let handlesVisible = false;
   function refreshHandles() {
     handlesVisible = false;
-    handles.forEach(({ transforms }) => transforms.forEach(({ handle, helper, mode }) => {
-      helper.visible = !loading && handlesEnabled && !!active && (handleMode === 'mixed' || handleMode === mode) && (!dragged || dragged === handle);
-      if (helper.visible && !helper.parent) scene.add(helper);
-      else if (!helper.visible && helper.parent) helper.removeFromParent();
-      handle.enabled = helper.visible && (dragged === handle || hovered === handle);
-      handlesVisible ||= helper.visible;
-    }));
+    handles.forEach(({ transforms }) =>
+      transforms.forEach(({ handle, helper, mode }) => {
+        helper.visible =
+          !loading &&
+          handlesEnabled &&
+          !!active &&
+          (handleMode === 'mixed' || handleMode === mode) &&
+          (!dragged || dragged === handle);
+        if (helper.visible && !helper.parent) scene.add(helper);
+        else if (!helper.visible && helper.parent) helper.removeFromParent();
+        handle.enabled = helper.visible && (dragged === handle || hovered === handle);
+        handlesVisible ||= helper.visible;
+      }),
+    );
   }
   function hoverHandle(event) {
     if (!handlesVisible || dragged || (event.type === 'pointermove' && event.buttons)) return;
     const box = canvas.getBoundingClientRect();
-    const pointer = { x: (event.clientX - box.left) / box.width * 2 - 1, y: 1 - (event.clientY - box.top) / box.height * 2, button: event.button };
+    const pointer = {
+      x: ((event.clientX - box.left) / box.width) * 2 - 1,
+      y: 1 - ((event.clientY - box.top) / box.height) * 2,
+      button: event.button,
+    };
     const hoveredAxis = hovered?.axis;
-    let next = null, distance = Infinity;
+    let next = null,
+      distance = Infinity;
     handles.forEach(({ target, transforms }) => {
       target.getWorldPosition(projected).project(camera);
       const d = Math.hypot(projected.x - pointer.x, projected.y - pointer.y);
@@ -335,17 +421,30 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
         if (!helper.visible) return;
         helper.updateMatrixWorld(true);
         handle.pointerHover(pointer);
-        if (handle.axis && d < distance) { next = handle; distance = d; }
+        if (handle.axis && d < distance) {
+          next = handle;
+          distance = d;
+        }
       });
     });
-    handles.forEach(({ transforms }) => transforms.forEach(({ handle }) => { if (handle !== next) handle.axis = null; }));
+    handles.forEach(({ transforms }) =>
+      transforms.forEach(({ handle }) => {
+        if (handle !== next) handle.axis = null;
+      }),
+    );
     const changed = hovered !== next || hoveredAxis !== next?.axis;
     hovered = next;
-    if (changed) { refreshHandles(); invalidate(); }
+    if (changed) {
+      refreshHandles();
+      invalidate();
+    }
   }
   function startHandle(event) {
     if (event.button !== 0 || !event.isPrimary) {
-      if (!dragged) { hovered = null; refreshHandles(); }
+      if (!dragged) {
+        hovered = null;
+        refreshHandles();
+      }
       return;
     }
     cancelZoom();
@@ -353,7 +452,11 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     if (hovered) controls.enabled = false;
   }
   function leaveHandle() {
-    if (!dragged && hovered) { hovered = null; refreshHandles(); invalidate(); }
+    if (!dragged && hovered) {
+      hovered = null;
+      refreshHandles();
+      invalidate();
+    }
   }
   function cancelHandle() {
     dragged?.pointerUp({ button: 0 });
@@ -374,7 +477,8 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   for (const light of lights) light.layers.enable(overlayLayer);
   const renderState = createRenderState(scene, camera);
   let occlusion = immersive || performanceMode ? null : createAmbientOcclusion(renderer, scene, camera);
-  let shadowRevision = -1, snowFrame;
+  let shadowRevision = -1,
+    snowFrame;
   function renderFrame() {
     if (winter?.group.visible) winter.updateVisibility();
     const revision = renderState.update();
@@ -382,11 +486,13 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     const autoUpdate = scene.matrixWorldAutoUpdate;
     scene.matrixWorldAutoUpdate = false;
     try {
-      if (active && occlusion) occlusion.render(revision);
+      if (active && occlusion && !studio) occlusion.render(revision);
       else renderer.render(scene, camera);
       shadowRevision = revision.scene;
       if (!renderer.getRenderTarget()) afterRender?.(revision);
-    } finally { scene.matrixWorldAutoUpdate = autoUpdate; }
+    } finally {
+      scene.matrixWorldAutoUpdate = autoUpdate;
+    }
   }
   function invalidate() {
     if (immersive) return;
@@ -394,20 +500,34 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   }
   function render(now) {
     frame = 0;
-    if (!loading) { updateZoom(now); controls.update(); }
+    if (!loading) {
+      updateZoom(now);
+      controls.update();
+    }
     tick?.();
     renderFrame();
     clearTimeout(snowFrame);
-    if (winter?.group.visible && !loading && !motion.reduced()) snowFrame = setTimeout(invalidate, performanceMode ? 65 : 40);
+    if (winter?.group.visible && !loading && !motion.reduced())
+      snowFrame = setTimeout(invalidate, performanceMode ? 65 : 40);
   }
   controls.addEventListener('change', invalidate);
 
-  let viewportWidth = 0, viewportHeight = 0, pixelRatioLimit = Infinity;
+  let viewportWidth = 0,
+    viewportHeight = 0,
+    pixelRatioLimit = Infinity;
   function applyViewInsets() {
     if (!viewportWidth || !viewportHeight || renderer.xr.isPresenting) return;
     camera.aspect = viewportWidth / viewportHeight;
     camera.zoom = viewInsets?.zoom ?? 1;
-    if (viewInsets) camera.setViewOffset(viewportWidth, viewportHeight, ((viewInsets.right || 0) - (viewInsets.left || 0)) / 2, ((viewInsets.bottom || 0) - (viewInsets.top || 0)) / 2, viewportWidth, viewportHeight);
+    if (viewInsets)
+      camera.setViewOffset(
+        viewportWidth,
+        viewportHeight,
+        ((viewInsets.right || 0) - (viewInsets.left || 0)) / 2,
+        ((viewInsets.bottom || 0) - (viewInsets.top || 0)) / 2,
+        viewportWidth,
+        viewportHeight,
+      );
     else camera.clearViewOffset();
     invalidate();
   }
@@ -420,24 +540,32 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     if (renderer.xr.isPresenting) return;
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
-    const maxRatio = performanceMode ? Math.min(1.75, Math.sqrt(1_100_000 / (width * height))) : Infinity;
+    const pixels = width * height;
+    const maxRatio = performanceMode
+      ? Math.min(1.75, Math.sqrt(1_100_000 / pixels))
+      : studio
+        ? Math.sqrt(2_073_600 / pixels)
+        : Infinity;
     const ratio = immersive ? 1 : Math.min(window.devicePixelRatio, maxRatio, pixelRatioLimit);
     if (width !== viewportWidth || height !== viewportHeight || ratio !== renderer.getPixelRatio()) {
       renderer.setDrawingBufferSize(width, height, ratio);
-      viewportWidth = width; viewportHeight = height;
+      viewportWidth = width;
+      viewportHeight = height;
     }
     occlusion?.resize(canvas.width, canvas.height);
     applyViewInsets();
     onResize?.();
   }
-  const unobservePerformance = !immersive && observePerformanceMode((enabled) => {
-    setShadowSize();
-    occlusion?.dispose();
-    occlusion = enabled ? null : createAmbientOcclusion(renderer, scene, camera);
-    occlusion?.setTheme(currentTheme());
-    renderState.invalidate();
-    resize();
-  });
+  const unobservePerformance =
+    !immersive &&
+    observePerformanceMode((enabled) => {
+      setShadowSize();
+      occlusion?.dispose();
+      occlusion = enabled ? null : createAmbientOcclusion(renderer, scene, camera);
+      occlusion?.setTheme(currentTheme());
+      renderState.invalidate();
+      resize();
+    });
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(canvas);
 
@@ -445,7 +573,8 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   function cancelCameraTransition() {
     if (!cameraTransition) return;
     cancelAnimationFrame(cameraTransition.frame);
-    cameraTransition.finish(); cameraTransition = null;
+    cameraTransition.finish();
+    cameraTransition = null;
   }
   function setCamera(config) {
     cancelCameraTransition();
@@ -462,26 +591,56 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   function transitionCamera(config) {
     cancelCameraTransition();
     cancelZoom();
-    if (motion.reduced()) { setCamera(config); return Promise.resolve(); }
-    const position = camera.position.clone(), target = controls.target.clone(), endPosition = new THREE.Vector3().fromArray(config.position), endTarget = new THREE.Vector3().fromArray(config.target);
-    const started = performance.now(), damping = controls.enableDamping;
-    controls.enableDamping = false; controls.enabled = false; controls.update();
+    if (motion.reduced()) {
+      setCamera(config);
+      return Promise.resolve();
+    }
+    const position = camera.position.clone(),
+      target = controls.target.clone(),
+      endPosition = new THREE.Vector3().fromArray(config.position),
+      endTarget = new THREE.Vector3().fromArray(config.target);
+    const started = performance.now(),
+      damping = controls.enableDamping;
+    controls.enableDamping = false;
+    controls.enabled = false;
+    controls.update();
     return new Promise((resolve) => {
-      const task = { frame: 0, finish() { controls.enableDamping = damping; controls.enabled = !loading; resolve(); } };
+      const task = {
+        frame: 0,
+        finish() {
+          controls.enableDamping = damping;
+          controls.enabled = !loading;
+          resolve();
+        },
+      };
       cameraTransition = task;
       function step() {
-        const t = Math.min(1, (performance.now() - started) / 440), blend = t * t * (3 - 2 * t);
-        camera.position.lerpVectors(position, endPosition, blend); controls.target.lerpVectors(target, endTarget, blend);
-        controls.update(); invalidate();
+        const t = Math.min(1, (performance.now() - started) / 440),
+          blend = t * t * (3 - 2 * t);
+        camera.position.lerpVectors(position, endPosition, blend);
+        controls.target.lerpVectors(target, endTarget, blend);
+        controls.update();
+        invalidate();
         if (t < 1) task.frame = requestAnimationFrame(step);
-        else { cameraTransition = null; task.finish(); }
+        else {
+          cameraTransition = null;
+          task.finish();
+        }
       }
       task.frame = requestAnimationFrame(step);
     });
   }
 
-  function setModel(model, { frameCamera = true } = {}) {
-    if (active === model) { update(); return; }
+  function setModel(model, { frameCamera = true, studio: nextStudio = false } = {}) {
+    if (model && studio !== nextStudio) {
+      studio = nextStudio;
+      setShadowSize();
+      resize();
+    }
+    if (active === model) {
+      update();
+      return;
+    }
     if (active) active.removeFromParent();
     active = model;
     teleopRuler.setSurface(active);
@@ -492,7 +651,9 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
         const center = bounds.getCenter(new THREE.Vector3());
         const radius = bounds.getSize(new THREE.Vector3()).length() / 2;
         controls.target.copy(center);
-        camera.position.copy(center).add(new THREE.Vector3(1, 0.65, 1.15).normalize().multiplyScalar(radius * 3.1));
+        camera.position
+          .copy(center)
+          .add(new THREE.Vector3(1, 0.65, 1.15).normalize().multiplyScalar(radius * 3.1));
         controls.update();
       }
     }
@@ -504,8 +665,11 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
 
   function showWristMarkers(bodies, { wrists, render_bodies }) {
     if (handlesEnabled) setHandles(false);
-    wristMarkers ??= [createWristMarker('L', '#2474df', '#12388c'), createWristMarker('R', '#e5601a', '#962b08')];
-    const size = 2 * 34 / (Math.max(1, viewportHeight) * camera.projectionMatrix.elements[5]);
+    wristMarkers ??= [
+      createWristMarker('L', '#2474df', '#12388c'),
+      createWristMarker('R', '#e5601a', '#962b08'),
+    ];
+    const size = (2 * 34) / (Math.max(1, viewportHeight) * camera.projectionMatrix.elements[5]);
     wristMarkers.forEach((marker, side) => {
       const body = wrists[side];
       const link = bodies instanceof Map ? bodies.get(body) : bodies[render_bodies?.[body] ?? body];
@@ -519,7 +683,7 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
 
   function setHandles(enabled, targets, callback) {
     if (wristMarkers?.[0].parent) {
-      wristMarkers.forEach(marker => marker.removeFromParent());
+      wristMarkers.forEach((marker) => marker.removeFromParent());
       invalidate();
     }
     if (!enabled && !handlesEnabled) return;
@@ -529,7 +693,11 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     handles.forEach(({ target, transforms }, side) => {
       if (enabled && targets?.[side] && !transforms.some(({ handle }) => handle.dragging)) {
         const pose = targets[side];
-        handleMatrix.set(...pose.flat()).premultiply(stationToWorld).premultiply(basis).multiply(inverseBasis);
+        handleMatrix
+          .set(...pose.flat())
+          .premultiply(stationToWorld)
+          .premultiply(basis)
+          .multiply(inverseBasis);
         if (!target.matrix.equals(handleMatrix)) {
           handleMatrix.decompose(target.position, target.quaternion, target.scale);
           target.updateMatrixWorld();
@@ -544,12 +712,14 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     if (dragged) cancelHandle();
     handleMode = mode;
     hovered = null;
-    handles.forEach(({ transforms }) => transforms.forEach(({ handle, mode: operation, resize }) => {
-      resize(operation === 'translate' ? 0.72 : 0.46);
-      handle.showXY = handle.showYZ = handle.showXZ = operation === 'rotate' || mode !== 'mixed';
-      handle.showE = mode === 'rotate';
-      handle.showXYZE = true;
-    }));
+    handles.forEach(({ transforms }) =>
+      transforms.forEach(({ handle, mode: operation, resize }) => {
+        resize(operation === 'translate' ? 0.72 : 0.46);
+        handle.showXY = handle.showYZ = handle.showXZ = operation === 'rotate' || mode !== 'mixed';
+        handle.showE = mode === 'rotate';
+        handle.showXYZE = true;
+      }),
+    );
     refreshHandles();
     invalidate();
   }
@@ -559,7 +729,10 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     invalidate();
   }
 
-  function setTick(callback) { tick = callback; invalidate(); }
+  function setTick(callback) {
+    tick = callback;
+    invalidate();
+  }
 
   function setPixelRatioLimit(value) {
     if (pixelRatioLimit === value) return;
@@ -570,7 +743,10 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   function setLoading(value) {
     canvas.setAttribute('aria-busy', String(value));
     loading = value;
-    if (value) { cancelZoom(); cancelHandle(); }
+    if (value) {
+      cancelZoom();
+      cancelHandle();
+    }
     controls.enabled = !immersive && !value;
     refreshHandles();
     invalidate();
@@ -596,7 +772,7 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     handles.forEach(({ transforms }) => transforms.forEach(({ handle }) => handle.dispose()));
     environment.dispose();
     teleopRuler.dispose();
-    wristMarkers?.forEach(marker => {
+    wristMarkers?.forEach((marker) => {
       marker.removeFromParent();
       marker.material.map.dispose();
       marker.material.dispose();
@@ -622,7 +798,9 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     ambient.groundColor.set(light ? '#929a99' : '#5b5b5b');
     ambient.intensity = light ? 0.75 : 0.65;
     leftAccent.color.set(light ? '#ffffff' : '#00b992');
-    rightAccent.color.copy(light ? leftAccent.color : new THREE.Color().setHSL(h, s / 2, l, THREE.SRGBColorSpace));
+    rightAccent.color.copy(
+      light ? leftAccent.color : new THREE.Color().setHSL(h, s / 2, l, THREE.SRGBColorSpace),
+    );
     leftAccent.intensity = light ? 0.4 : 1.5;
     rightAccent.intensity = light ? 0.3 : 1.2;
     grids.forEach((grid, index) => {
@@ -636,7 +814,35 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     renderer.shadowMap.needsUpdate = true;
     invalidate();
   });
-  return { setModel, setCamera, transitionCamera, updateTeleopFrame, setHandles, showWristMarkers, setHandleMode, setLoading, setTick, setPixelRatioLimit, update, invalidate, renderFrame, scene, camera, renderer, controls, dispose, viewRotation(result) { return result.copy(camera.quaternion).premultiply(viewBasis); }, setTeleopScale(value, active) { teleopRuler.setScale(value); teleopRuler.setActive(active); invalidate(); }, setViewInsets };
+  return {
+    setModel,
+    setCamera,
+    transitionCamera,
+    updateTeleopFrame,
+    setHandles,
+    showWristMarkers,
+    setHandleMode,
+    setLoading,
+    setTick,
+    setPixelRatioLimit,
+    update,
+    invalidate,
+    renderFrame,
+    scene,
+    camera,
+    renderer,
+    controls,
+    dispose,
+    viewRotation(result) {
+      return result.copy(camera.quaternion).premultiply(viewBasis);
+    },
+    setTeleopScale(value, active) {
+      teleopRuler.setScale(value);
+      teleopRuler.setActive(active);
+      invalidate();
+    },
+    setViewInsets,
+  };
 }
 
 function createWristMarker(letter, color, shade) {
@@ -645,7 +851,7 @@ function createWristMarker(letter, color, shade) {
   const ctx = canvas.getContext('2d');
   const ball = ctx.createRadialGradient(42, 28, 1, 64, 64, 58);
   ball.addColorStop(0, '#ffffff');
-  ball.addColorStop(.38, color);
+  ball.addColorStop(0.38, color);
   ball.addColorStop(1, shade);
   ctx.beginPath();
   ctx.arc(64, 64, 57, 0, 2 * Math.PI);
@@ -659,9 +865,15 @@ function createWristMarker(letter, color, shade) {
   ctx.fillText(letter, 64, 92);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  const marker = new THREE.Sprite(new THREE.SpriteMaterial({
-    map, sizeAttenuation: false, depthTest: false, depthWrite: false, toneMapped: false,
-  }));
+  const marker = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map,
+      sizeAttenuation: false,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
   marker.name = `wrist-${letter}`;
   marker.layers.set(overlayLayer);
   marker.renderOrder = 1000;
@@ -671,13 +883,18 @@ function createWristMarker(letter, color, shade) {
 function createHandleStyle(handle) {
   const gizmo = handle.getHelper().getObjectByProperty('isTransformControlsGizmo', true);
   const shapes = [...gizmo.gizmo[handle.mode].children, ...gizmo.picker[handle.mode].children]
-    .filter(({ geometry }) => ['CylinderGeometry', 'TorusGeometry', 'OctahedronGeometry'].includes(geometry.type))
+    .filter(({ geometry }) =>
+      ['CylinderGeometry', 'TorusGeometry', 'OctahedronGeometry'].includes(geometry.type),
+    )
     .map(({ geometry, name }) => {
       const axis = 'XYZ'.indexOf(name);
       let anchor = 0;
       if (geometry.type === 'CylinderGeometry' && geometry.parameters.height === 0.1) {
         geometry.computeBoundingBox();
-        anchor = Math.sign(geometry.boundingBox.min.getComponent(axis) + geometry.boundingBox.max.getComponent(axis)) * 0.5;
+        anchor =
+          Math.sign(
+            geometry.boundingBox.min.getComponent(axis) + geometry.boundingBox.max.getComponent(axis),
+          ) * 0.5;
       }
       return { geometry, source: geometry.attributes.position.array.slice(), axis, anchor };
     });
@@ -689,15 +906,20 @@ function createHandleStyle(handle) {
       for (let i = 0; i < source.length; i += 3) {
         if (geometry.type === 'TorusGeometry') {
           const normal = axis < 0 ? 2 : axis;
-          const radial = Math.hypot(source[i + (normal + 1) % 3], source[i + (normal + 2) % 3]);
+          const radial = Math.hypot(source[i + ((normal + 1) % 3)], source[i + ((normal + 2) % 3)]);
           for (let j = 0; j < 3; j++) {
-            const center = j === normal ? 0 : source[i + j] * geometry.parameters.radius / radial;
+            const center = j === normal ? 0 : (source[i + j] * geometry.parameters.radius) / radial;
             position.array[i + j] = center + (source[i + j] - center) * thickness;
           }
         } else {
           for (let j = 0; j < 3; j++) {
             const value = source[i + j];
-            position.array[i + j] = geometry.type !== 'CylinderGeometry' || j !== axis ? value * thickness : anchor ? anchor + (value - anchor) * thickness : value;
+            position.array[i + j] =
+              geometry.type !== 'CylinderGeometry' || j !== axis
+                ? value * thickness
+                : anchor
+                  ? anchor + (value - anchor) * thickness
+                  : value;
           }
         }
       }
@@ -707,7 +929,6 @@ function createHandleStyle(handle) {
     }
   };
 }
-
 
 const matrix = new Matrix4();
 const inverse = new Matrix4();
@@ -728,15 +949,29 @@ async function simplifyRobot(originals) {
     const { attributes } = geometry;
     const triangles = index.count / 3;
     const [indices] = MeshoptSimplifier.simplifyWithAttributes(
-      index.array, attributes.position.array, 3, attributes.normal.array, 3,
-      [0.01, 0.01, 0.01], null, Math.floor(triangles / 3) * 3, 0.002,
+      index.array,
+      attributes.position.array,
+      3,
+      attributes.normal.array,
+      3,
+      [0.01, 0.01, 0.01],
+      null,
+      Math.floor(triangles / 3) * 3,
+      0.002,
     );
     geometries.set(geometry, new THREE.BufferAttribute(indices, 1));
   }
   return geometries;
 }
 
-export async function loadModel(key, downloads, progress = () => {}, invalidate, project, sceneId = modelRoot(key)) {
+export async function loadModel(
+  key,
+  downloads,
+  progress = () => {},
+  invalidate,
+  project,
+  sceneId = modelRoot(key),
+) {
   const keys = project ? [] : modelResources(key);
   const bytes = await downloads.load(keys);
   progress('active');
@@ -745,9 +980,10 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate,
   try {
     const base = self.location.origin + import.meta.env.BASE_URL;
     const files = project?.urls ?? new Map(keys.map((name, index) => [name, bytes[index]]));
-    for (const [path, data] of files) urls.set(new URL(path, base).href, URL.createObjectURL(new Blob([data])));
+    for (const [path, data] of files)
+      urls.set(new URL(path, base).href, URL.createObjectURL(new Blob([data])));
     const manager = new THREE.LoadingManager();
-    manager.setURLModifier(url => {
+    manager.setURLModifier((url) => {
       const resolved = urls.get(new URL(url, self.location.origin).href);
       if (project && !resolved && !/^(blob|data):/.test(url)) throw Error('Missing project asset ' + url);
       return resolved ?? url;
@@ -760,12 +996,18 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate,
     downloads.release(keys);
   }
   scene.updateMatrixWorld(true);
-  const extension = project?.extension ?? await loadSceneModule(scriptSources(sceneId), 'visual', name => sceneAsset(sceneId, name));
+  const extension =
+    project?.extension ??
+    (await loadSceneModule(scriptSources(sceneId), 'visual', (name) => sceneAsset(sceneId, name)));
   const root = scene.getObjectByName('mujoco');
   if (!root && extension?.initialize) throw Error('Missing mujoco root in scene.gltf');
   const effect = await extension?.initialize?.(root, invalidate);
-  const updateVisual = typeof effect === 'function' ? effect
-    : typeof effect?.update === 'function' ? effect.update.bind(effect) : null;
+  const updateVisual =
+    typeof effect === 'function'
+      ? effect
+      : typeof effect?.update === 'function'
+        ? effect.update.bind(effect)
+        : null;
   const bodies = [];
   const skins = [];
   const groups = new Map();
@@ -775,12 +1017,19 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate,
   scene.traverse((object) => {
     const body = /^body_(\d+)$/.exec(object.name);
     const skin = /^skin_(\d+)$/.exec(object.name);
-    if (body) { bodies[Number(body[1])] = object; object.matrixAutoUpdate = false; }
-    if (skin && object.isMesh) { skins[Number(skin[1])] = object; object.frustumCulled = false; }
+    if (body) {
+      bodies[Number(body[1])] = object;
+      object.matrixAutoUpdate = false;
+    }
+    if (skin && object.isMesh) {
+      skins[Number(skin[1])] = object;
+      object.frustumCulled = false;
+    }
     if (!object.isMesh) return;
     applyMaterial(object);
     const robot = object.parent?.userData.robot;
-    if (robot && !skin && object.geometry.index?.count >= 6_000 && object.geometry.attributes.normal) robotGeometries.set(object.geometry, object.geometry.index);
+    if (robot && !skin && object.geometry.index?.count >= 6_000 && object.geometry.attributes.normal)
+      robotGeometries.set(object.geometry, object.geometry.index);
     object.castShadow = true;
     object.receiveShadow = true;
     const scenery = robot === false;
@@ -790,15 +1039,13 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate,
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(object);
   });
-  let simplified, disposed = false;
+  let simplified,
+    disposed = false;
   async function updateDetail(enabled) {
     if (!robotGeometries.size) return;
     let indices = robotGeometries;
     if (enabled) {
-      simplified ??= simplifyRobot(robotGeometries).catch((error) => {
-        console.warn(error);
-        return robotGeometries;
-      });
+      simplified ??= simplifyRobot(robotGeometries);
       indices = await simplified;
       if (disposed || !performanceMode) return;
     }
@@ -812,7 +1059,8 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate,
   if (performanceMode) await updateDetail(true);
   const unobserveDetail = observePerformanceMode(updateDetail);
   const batches = [];
-  const hidden = new Set(), hiddenMatrix = new Matrix4().makeScale(0, 0, 0);
+  const hidden = new Set(),
+    hiddenMatrix = new Matrix4().makeScale(0, 0, 0);
   for (const meshes of groups.values()) {
     if (meshes.length < 3) continue;
     const instances = new InstancedMesh(meshes[0].geometry, meshes[0].material, meshes.length);
@@ -826,18 +1074,19 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate,
     batches.push({ instances, meshes, hidden: [] });
   }
   const hats = [];
-  for (const body of bodies) if (body?.userData.name === 'head_pitch_link') {
-    const hat = santaHat();
-    body.add(hat);
-    hats.push(hat.material);
-  }
-  const unobserveHats = observeHolidayDecorations(enabled => {
+  for (const body of bodies)
+    if (body?.userData.name === 'head_pitch_link') {
+      const hat = santaHat();
+      body.add(hat);
+      hats.push(hat.material);
+    }
+  const unobserveHats = observeHolidayDecorations((enabled) => {
     for (const material of hats) material.visible = enabled;
   });
   let bodyIds, geomIds;
   const nodes = {
-    body: id => bodies[bodyIds?.get(id) ?? id],
-    geom: id => scene.getObjectByName(`geom_${geomIds?.get(id) ?? id}`),
+    body: (id) => bodies[bodyIds?.get(id) ?? id],
+    geom: (id) => scene.getObjectByName(`geom_${geomIds?.get(id) ?? id}`),
   };
   let fieldGeom, fieldMesh;
   function update(snapshot, forceTransforms = false, visualBodies) {
@@ -849,32 +1098,47 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate,
       if (!body) continue;
       const id = visualBodies ? visualBodies[i] : i;
       if (id == null || id < 0) continue;
-      const offset = id * 7, position = body.position, rotation = body.quaternion;
+      const offset = id * 7,
+        position = body.position,
+        rotation = body.quaternion;
       if (offset + 6 >= poses.length) continue;
-      if (!updateVisual && position.x === poses[offset] && position.y === poses[offset + 1] && position.z === poses[offset + 2] &&
-          rotation.w === poses[offset + 3] && rotation.x === poses[offset + 4] && rotation.y === poses[offset + 5] && rotation.z === poses[offset + 6]) continue;
+      if (
+        !updateVisual &&
+        position.x === poses[offset] &&
+        position.y === poses[offset + 1] &&
+        position.z === poses[offset + 2] &&
+        rotation.w === poses[offset + 3] &&
+        rotation.x === poses[offset + 4] &&
+        rotation.y === poses[offset + 5] &&
+        rotation.z === poses[offset + 6]
+      )
+        continue;
       position.fromArray(poses, offset);
       rotation.set(poses[offset + 4], poses[offset + 5], poses[offset + 6], poses[offset + 3]);
       body.updateMatrix();
       transformsChanged = true;
     }
-    if (snapshot.skins) snapshot.skins.forEach((vertices, index) => {
-      const mesh = skins[index];
-      if (!mesh) return;
-      const position = mesh.geometry.attributes.position;
-      if (!vertices.some((value, i) => position.array[i] !== Math.fround(value))) return;
-      position.array.set(vertices);
-      position.needsUpdate = true;
-      mesh.geometry.computeVertexNormals();
-    });
+    if (snapshot.skins)
+      snapshot.skins.forEach((vertices, index) => {
+        const mesh = skins[index];
+        if (!mesh) return;
+        const position = mesh.geometry.attributes.position;
+        if (!vertices.some((value, i) => position.array[i] !== Math.fround(value))) return;
+        position.array.set(vertices);
+        position.needsUpdate = true;
+        mesh.geometry.computeVertexNormals();
+      });
     if (snapshot.field) {
       const { geom, values } = snapshot.field;
-      if (fieldGeom !== geom) { fieldGeom = geom; fieldMesh = nodes.geom(geom); }
+      if (fieldGeom !== geom) {
+        fieldGeom = geom;
+        fieldMesh = nodes.geom(geom);
+      }
       if (fieldMesh?.geometry) {
         const attribute = fieldMesh.geometry.attributes.position;
         let changed = false;
         for (let i = 0; i < values.length; i++) {
-          const z = Math.fround(values[i] * .1);
+          const z = Math.fround(values[i] * 0.1);
           if (attribute.getZ(i) === z) continue;
           attribute.setZ(i, z);
           changed = true;
@@ -907,44 +1171,67 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate,
   bodies.forEach((body, i) => {
     position.copy(body.position);
     quaternion.copy(body.quaternion);
-    initial.set([position.x, position.y, position.z, quaternion.w, quaternion.x, quaternion.y, quaternion.z], i * 7);
+    initial.set(
+      [position.x, position.y, position.z, quaternion.w, quaternion.x, quaternion.y, quaternion.z],
+      i * 7,
+    );
   });
   update({ poses: initial }, true);
   const originalTransforms = new WeakMap();
   function applyLayout(meta) {
     if (!meta?.visualBodies) return;
-    const byId = values => new Map(values.map((id, index) => [id, index]));
+    const byId = (values) => new Map(values.map((id, index) => [id, index]));
     bodyIds = byId(meta.visualBodies);
     geomIds = byId(meta.visualGeoms ?? []);
     fieldGeom = undefined;
-    for (const body of bodies) if (body) {
-      body.visible = true;
-      hidden.delete(body);
-    }
+    for (const body of bodies)
+      if (body) {
+        body.visible = true;
+        hidden.delete(body);
+      }
     for (const { index, initial, pose } of meta.staticGeoms ?? []) {
       const node = scene.getObjectByName('geom_' + index);
       if (!node) continue;
-      if (!pose) { hidden.add(node); node.visible = false; continue; }
+      if (!pose) {
+        hidden.add(node);
+        node.visible = false;
+        continue;
+      }
       if (!originalTransforms.has(node)) originalTransforms.set(node, node.matrix.clone());
-      const matrixFor = ([x, y, z, w, i, j, k]) => new Matrix4().makeRotationFromQuaternion(new Quaternion(i, j, k, w)).setPosition(x, y, z);
-      node.matrix.copy(matrixFor(pose)).multiply(matrixFor(initial).invert()).multiply(originalTransforms.get(node));
+      const matrixFor = ([x, y, z, w, i, j, k]) =>
+        new Matrix4().makeRotationFromQuaternion(new Quaternion(i, j, k, w)).setPosition(x, y, z);
+      node.matrix
+        .copy(matrixFor(pose))
+        .multiply(matrixFor(initial).invert())
+        .multiply(originalTransforms.get(node));
       node.matrix.decompose(node.position, node.quaternion, node.scale);
     }
-    setBodyVisibility(bodies.flatMap((body, i) => body && (body.userData.robot || !(meta.visualBodies[i] >= 0)) ? [body.userData.name] : []), false);
+    setBodyVisibility(
+      bodies.flatMap((body, i) =>
+        body && (body.userData.robot || !(meta.visualBodies[i] >= 0)) ? [body.userData.name] : [],
+      ),
+      false,
+    );
   }
   function setBodyVisibility(names, visible) {
-    for (const body of bodies) if (body && names.includes(body.userData.name)) {
-      body.visible = visible;
-      if (visible) hidden.delete(body); else hidden.add(body);
-    }
-    for (const batch of batches) batch.hidden = batch.meshes.map((mesh) => {
-      for (let parent = mesh; parent; parent = parent.parent) if (hidden.has(parent)) return true;
-      return false;
-    });
+    for (const body of bodies)
+      if (body && names.includes(body.userData.name)) {
+        body.visible = visible;
+        if (visible) hidden.delete(body);
+        else hidden.add(body);
+      }
+    for (const batch of batches)
+      batch.hidden = batch.meshes.map((mesh) => {
+        for (let parent = mesh; parent; parent = parent.parent) if (hidden.has(parent)) return true;
+        return false;
+      });
     updateInstances();
   }
-  const originals = new Map(), ghosts = new Map();
-  let ghosted = false, ghostFrame, opacity = 1;
+  const originals = new Map(),
+    ghosts = new Map();
+  let ghosted = false,
+    ghostFrame,
+    opacity = 1;
   function setEnvironmentGhosted(value, roots) {
     if (value === ghosted && !disposed) return;
     ghosted = value;
@@ -971,7 +1258,9 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate,
       if (roots) for (const root of roots) root?.traverse(dim);
       else environmentMeshes.forEach(dim);
     }
-    const start = performance.now(), from = opacity, target = value ? .28 : 1;
+    const start = performance.now(),
+      from = opacity,
+      target = value ? 0.28 : 1;
     const animate = !disposed && !motion.reduced() && ghosts.size;
     function fade(now) {
       const t = animate ? Math.min(1, Math.max(0, (now - start) / motion.panel.duration)) : 1;
@@ -989,40 +1278,68 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate,
     fade(start);
   }
   const templates = new Map();
-  const robotKey = spec => spec.model === 'semi_lv1_lift' ? 'shared/lift'
-    : spec.effector === 'hand' ? 'shared/tabletop/hand' : 'shared/tabletop';
-  const ownKey = robotKey({ model: bodies.some(b => b?.userData.name === 'lift_mast') ? 'semi_lv1_lift' : 'semi_lv1',
-    effector: key.endsWith('/hand') ? 'hand' : 'gripper' });
+  const robotKey = (spec) =>
+    spec.model === 'semi_lv1_lift'
+      ? 'shared/lift'
+      : spec.effector === 'hand'
+        ? 'shared/tabletop/hand'
+        : 'shared/tabletop';
+  const ownKey = robotKey({
+    model: bodies.some((b) => b?.userData.name === 'lift_mast') ? 'semi_lv1_lift' : 'semi_lv1',
+    effector: key.endsWith('/hand') ? 'hand' : 'gripper',
+  });
   async function prepareRobots(robots = []) {
     const keys = new Set(robots.map(robotKey));
     keys.delete(ownKey);
-    await Promise.all([...keys].map(id => {
-      if (!templates.has(id)) {
-        const task = loadModel(id, new Downloads(() => {})).then(view => {
-          if (disposed) { view.dispose(); return; }
-          templates.set(id, view);
-          return view;
-        }).catch(error => { templates.delete(id); throw error; });
-        templates.set(id, task);
-      }
-      return templates.get(id);
-    }));
+    await Promise.all(
+      [...keys].map((id) => {
+        if (!templates.has(id)) {
+          const task = loadModel(id, new Downloads(() => {}))
+            .then((view) => {
+              if (disposed) {
+                view.dispose();
+                return;
+              }
+              templates.set(id, view);
+              return view;
+            })
+            .catch((error) => {
+              templates.delete(id);
+              throw error;
+            });
+          templates.set(id, task);
+        }
+        return templates.get(id);
+      }),
+    );
   }
   function robotBodies(spec) {
     const id = robotKey(spec);
     return id === ownKey ? bodies : templates.get(id)?.bodies;
   }
   progress('done');
-  return { scene, update, bodies, skins, prepareRobots, robotBodies, syncTransforms: updateInstances, applyLayout, setBodyVisibility, setEnvironmentGhosted, reset: () => update({ poses: initial }), dispose() {
-    disposed = true;
-    unobserveDetail();
-    unobserveHats();
-    for (const view of templates.values()) view.dispose?.();
-    templates.clear();
-    setEnvironmentGhosted(false);
-    disposeScene(scene);
-  } };
-
+  return {
+    scene,
+    update,
+    bodies,
+    skins,
+    prepareRobots,
+    robotBodies,
+    syncTransforms: updateInstances,
+    applyLayout,
+    setBodyVisibility,
+    setEnvironmentGhosted,
+    reset: () => update({ poses: initial }),
+    dispose() {
+      disposed = true;
+      unobserveDetail();
+      unobserveHats();
+      for (const view of templates.values()) view.dispose?.();
+      templates.clear();
+      setEnvironmentGhosted(false);
+      disposeScene(scene);
+    },
+  };
 }
 
 export function disposeScene(scene) {

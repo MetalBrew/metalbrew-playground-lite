@@ -41,9 +41,9 @@ export function renderOutputImage(src) {
 function luminance(data, index) {
   const linear = (channel) => {
     const value = channel / 255;
-    return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   };
-  return .2126 * linear(data[index]) + .7152 * linear(data[index + 1]) + .0722 * linear(data[index + 2]);
+  return 0.2126 * linear(data[index]) + 0.7152 * linear(data[index + 1]) + 0.0722 * linear(data[index + 2]);
 }
 
 function edgeTone(image) {
@@ -64,19 +64,24 @@ function edgeTone(image) {
   const background = luminance(data, 0);
   let lowContrast = 0;
   let edgeBrightness = 0;
-  const edges = [[1, 1, width], [size * (size - 1) + 1, 1, width], [size, size, height], [2 * size - 1, size, height]];
+  const edges = [
+    [1, 1, width],
+    [size * (size - 1) + 1, 1, width],
+    [size, size, height],
+    [2 * size - 1, size, height],
+  ];
   for (const [start, stride, length] of edges) {
     const weight = length / sampleCount;
     for (let i = 0; i < sampleCount; i++) {
       const brightness = luminance(data, (start + i * stride) * 4);
-      const contrast = (Math.max(brightness, background) + .05) / (Math.min(brightness, background) + .05);
+      const contrast = (Math.max(brightness, background) + 0.05) / (Math.min(brightness, background) + 0.05);
       if (contrast >= 1.5) continue;
       lowContrast += weight;
       edgeBrightness += weight * brightness;
     }
   }
-  if (lowContrast < (width + height) * 2 / 3) return '';
-  return edgeBrightness / lowContrast > .18 ? 'dark' : 'light';
+  if (lowContrast < ((width + height) * 2) / 3) return '';
+  return edgeBrightness / lowContrast > 0.18 ? 'dark' : 'light';
 }
 
 export function createImagePreview(detail, onOpen) {
@@ -126,16 +131,19 @@ export function createImagePreview(detail, onOpen) {
   function render(position) {
     const geometry = focusGeometry(position);
     const { centerX, centerY, width, height, appearance } = geometry;
-    const left = centerX - width / 2, top = centerY - height / 2;
+    const left = centerX - width / 2,
+      top = centerY - height / 2;
     dialog.style.setProperty('--preview-appearance', appearance);
     renderFocusBackdrop(backdrop, geometry, bounds.width, bounds.height);
     const values = { left, top, width, height };
-    for (const [key, value] of Object.entries(values)) dialog.style.setProperty(`--preview-${key}`, `${value}px`);
+    for (const [key, value] of Object.entries(values))
+      dialog.style.setProperty(`--preview-${key}`, `${value}px`);
   }
 
   function measure() {
-    const width = dialog.clientWidth, height = dialog.clientHeight;
-    const margin = clamp(Math.min(width, height) * .04, 12, 32);
+    const width = dialog.clientWidth,
+      height = dialog.clientHeight;
+    const margin = clamp(Math.min(width, height) * 0.04, 12, 32);
     const { naturalWidth: imageWidth, naturalHeight: imageHeight } = image;
     const maximum = Math.min((width - margin * 2) / imageWidth, (height - margin * 2) / imageHeight);
     const displayed = Math.min(anchor.width / imageWidth, anchor.height / imageHeight);
@@ -144,7 +152,8 @@ export function createImagePreview(detail, onOpen) {
 
   function previewTarget() {
     const { width: viewportWidth, height: viewportHeight, margin } = bounds;
-    const width = image.naturalWidth * targetScale, height = image.naturalHeight * targetScale;
+    const width = image.naturalWidth * targetScale,
+      height = image.naturalHeight * targetScale;
     const left = anchoredOffset(anchor.left + anchor.width / 2, width, viewportWidth, margin);
     const top = anchoredOffset(anchor.top + anchor.height / 2, height, viewportHeight, margin);
     return focusPose({ left, top, width, height }, 1);
@@ -190,8 +199,13 @@ export function createImagePreview(detail, onOpen) {
     syncSourceVisibility();
     const destination = hiddenSource === source ? placeholder : hiddenSource?.querySelector('img');
     const rect = destination?.getBoundingClientRect();
-    const visible = rect?.width && rect.height
-      && rect.right > 0 && rect.left < bounds.width && rect.bottom > 0 && rect.top < bounds.height;
+    const visible =
+      rect?.width &&
+      rect.height &&
+      rect.right > 0 &&
+      rect.left < bounds.width &&
+      rect.bottom > 0 &&
+      rect.top < bounds.height;
     frame.classList.toggle('is-fading', !visible);
     if (visible) closingPose = focusPose(rect, 0);
     return closingPose;
@@ -233,15 +247,19 @@ export function createImagePreview(detail, onOpen) {
     event.stopPropagation();
     if (dialog.dataset.state !== 'open' || !['+', '=', '-'].includes(event.key)) return;
     event.preventDefault();
-    zoomBy(event.key === '-' ? -.16 : .16);
+    zoomBy(event.key === '-' ? -0.16 : 0.16);
   });
-  dialog.addEventListener('wheel', (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (dialog.dataset.state !== 'open') return;
-    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? dialog.clientHeight : 1;
-    zoomBy(clamp(event.deltaY * unit, -160, 160) * -.002);
-  }, { passive: false });
+  dialog.addEventListener(
+    'wheel',
+    (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (dialog.dataset.state !== 'open') return;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? dialog.clientHeight : 1;
+      zoomBy(clamp(event.deltaY * unit, -160, 160) * -0.002);
+    },
+    { passive: false },
+  );
 
   return {
     dispose() {

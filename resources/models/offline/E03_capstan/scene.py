@@ -1,5 +1,6 @@
 """Half-wrap traction bench. SI units; dimensions and spring rates are teaching parameters."""
 
+import itertools
 from math import cos, pi, sin
 
 import mujoco as mj
@@ -71,7 +72,7 @@ def create():
     arc = [
         (RADIUS * cos(i * pi / 32), -RADIUS * sin(i * pi / 32), 0) for i in range(33)
     ]
-    for start, end in zip(arc, arc[1:]):
+    for start, end in itertools.pairwise(arc):
         strand(bench, start, end)
     for side, x, color in (("blue", -RADIUS, BLUE), ("orange", RADIUS, ORANGE)):
         box(bench, side + "_rail", (x, SPAN, -0.04), (0.044, 0.36, 0.016), STEEL)

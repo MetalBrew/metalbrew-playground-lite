@@ -1,5 +1,14 @@
 export class PhysicsClock {
-  constructor({ timestep, step, afterSteps, error, budget = 6, interval = () => .008, catchUp = () => false, canStep = () => true }) {
+  constructor({
+    timestep,
+    step,
+    afterSteps,
+    error,
+    budget = 6,
+    interval = () => 0.008,
+    catchUp = () => false,
+    canStep = () => true,
+  }) {
     Object.assign(this, { timestep, step, afterSteps, error, budget, interval, catchUp, canStep });
     this.active = false;
   }
@@ -17,7 +26,8 @@ export class PhysicsClock {
   }
   tick() {
     if (!this.active) return;
-    const now = performance.now(), dt = this.timestep();
+    const now = performance.now(),
+      dt = this.timestep();
     const elapsed = (now - this.previous) / 1000;
     this.previous = now;
     let steps = 0;
@@ -38,6 +48,10 @@ export class PhysicsClock {
       this.error(error);
       return;
     }
-    if (this.active) this.timer = setTimeout(() => this.tick(), Math.max(0, (this.interval() - this.remaining) * 1000 - (performance.now() - now)));
+    if (this.active)
+      this.timer = setTimeout(
+        () => this.tick(),
+        Math.max(0, (this.interval() - this.remaining) * 1000 - (performance.now() - now)),
+      );
   }
 }

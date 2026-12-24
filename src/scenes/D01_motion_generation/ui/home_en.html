@@ -3,6 +3,8 @@
 <p>How would your robot greet a visitor? Press play beside a motion and watch the head turn, hand lift and final pose in 3D. Choose <strong>New motion</strong> to choreograph your own greeting.</p>
 <a class="guide-card" href="#library"><i data-icon="PlayOne"></i><span><strong>Open motion library</strong></span><i data-icon="Right"></i></a>
 
+<p>Use the robot icon beside <strong>Reset</strong> to choose a hand or gripper for each side. Existing motions use finger curl to drive gripper closure.</p>
+
 <h2><i data-icon="Magic"></i>Give the robot a short scene</h2>
 
 <a class="guide-card" href="#chat"><i data-icon="Message"></i><span><strong>Greet a visitor in four seconds. Look to the left, wave twice with your right hand, say “Welcome in!” and lower your hand to your side.</strong></span><i data-icon="Right"></i></a>
@@ -13,6 +15,6 @@
 
 <p>Open the joint data and watch when the wrist changes direction. If the wave feels rushed, ask for a longer pause between waves while keeping the head turn and ending. Loop a playlist in selection order to check the transitions.</p>
 
-<p>Downloaded examples and generated files live in <a class="guide-inline" href="#workspace"><code>actions</code></a> in the workspace. Edit a motion and regenerate it from the list. Each motion produces a 100 Hz <code>.npz</code> trajectory checked in MuJoCo. Checks exclude palm and finger collisions. The device controller handles execution on hardware.</p>
+<p>Downloaded examples and generated files live in <a class="guide-inline" href="#workspace"><code>actions</code></a> in the workspace. Edit a motion and regenerate it from the list. Each motion produces a 100 Hz <code>.npz</code> trajectory checked in MuJoCo. Checks exclude hand and gripper collisions. The device controller handles execution on hardware.</p>
 
 <aside class="guide-note"><i data-icon="Download"></i><p><strong>Export your motion package before reloading.</strong> Reloading or closing the page clears the workspace and chats.</p></aside>

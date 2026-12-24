@@ -14,15 +14,19 @@ export function zipImport(panel, receive, toast, disabled = () => false) {
     if (input.files.length) submit(input.files);
     input.value = '';
   };
-  const clear = () => { delete panel.dataset.zipDrop; };
-  panel.ondragover = event => {
+  const clear = () => {
+    delete panel.dataset.zipDrop;
+  };
+  panel.ondragover = (event) => {
     if (!event.dataTransfer.types.includes('Files')) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = disabled() ? 'none' : 'copy';
     if (!disabled()) panel.dataset.zipDrop = msg.common.dropZip;
   };
-  panel.ondragleave = event => { if (!panel.contains(event.relatedTarget)) clear(); };
-  panel.ondrop = event => {
+  panel.ondragleave = (event) => {
+    if (!panel.contains(event.relatedTarget)) clear();
+  };
+  panel.ondrop = (event) => {
     if (!event.dataTransfer.types.includes('Files')) return;
     event.preventDefault();
     clear();

@@ -9,7 +9,7 @@ const galleryCameras = {
   worktableOblique: { position: [1.5, 1.84, 1.35], target: [0.4, 0.98, 0], fov: 33 },
   worktableOperator: { position: [-0.38, 1.67, 0.69], target: [0.47, 0.92, -0.02], fov: 39 },
   worktableSide: { position: [0.2, 1.69, 1.17], target: [0.3, 0.95, -0.06], fov: 33 },
-  worktableFront: { position: [-0.58, 1.82, 0.48], target: [0.40, 1.06, -0.015], fov: 39 },
+  worktableFront: { position: [-0.58, 1.82, 0.48], target: [0.4, 1.06, -0.015], fov: 39 },
   wideWorkstation: { position: [-1.85, 2.79, 1.12], target: [0.43, 0.65, 0.16], fov: 39 },
   articulated: { frameArticulation: true, fov: 33 },
   simulation: { fov: 28, fill: 0.72 },
@@ -32,13 +32,17 @@ const worker = new Worker(new URL('../../src/simulation/worker.js', import.meta.
 function frameGalleryModel(model, { frameArticulation, fill = 0.83 } = {}) {
   const { camera, controls } = stage;
   camera.updateMatrixWorld();
-  const vertical = Math.tan(camera.fov * Math.PI / 360) * fill;
+  const vertical = Math.tan((camera.fov * Math.PI) / 360) * fill;
   const horizontal = vertical * camera.aspect;
   const point = new Vector3();
-  const transform = new Matrix4(), view = new Matrix4();
-  let right = -Infinity, left = -Infinity, top = -Infinity, bottom = -Infinity;
+  const transform = new Matrix4(),
+    view = new Matrix4();
+  let right = -Infinity,
+    left = -Infinity,
+    top = -Infinity,
+    bottom = -Infinity;
   model.traverseVisible((mesh) => {
-    if (!mesh.isMesh || frameArticulation && mesh.parent.userData.mujoco_body === 0) return;
+    if (!mesh.isMesh || (frameArticulation && mesh.parent.userData.mujoco_body === 0)) return;
     const vertices = mesh.geometry.attributes.position;
     for (let i = 0; i < (mesh.isInstancedMesh ? mesh.count : 1); i++) {
       view.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld);
@@ -54,12 +58,15 @@ function frameGalleryModel(model, { frameArticulation, fill = 0.83 } = {}) {
   });
   if (!Number.isFinite(right)) return;
   const distance = Math.max(right + left, top + bottom) / 2;
-  const position = point.set((right - left) * horizontal / 2, (top - bottom) * vertical / 2, distance).applyMatrix4(camera.matrixWorld);
+  const position = point
+    .set(((right - left) * horizontal) / 2, ((top - bottom) * vertical) / 2, distance)
+    .applyMatrix4(camera.matrixWorld);
   const target = position.clone().add(controls.target).sub(camera.position);
   stage.setCamera({ position: position.toArray(), target: target.toArray() });
 }
 
-let visual, generation = 0;
+let visual,
+  generation = 0;
 window.captureScene = async (name, theme, gallery = false) => {
   window.dispatchEvent(new StorageEvent('storage', { key: 'metalbrew-theme', newValue: theme }));
   stage.setModel(null);
@@ -70,15 +77,18 @@ window.captureScene = async (name, theme, gallery = false) => {
   stage.setCamera(galleryCamera?.position ? galleryCamera : scenes[name].camera);
   const id = ++generation;
   const entry = sceneEntry(name);
-  const physical = name.startsWith('shared/') || entry?.studio ? Promise.resolve(null) : new Promise((resolve, reject) => {
-    worker.onmessage = ({ data }) => {
-      if (data.id !== id) return;
-      if (data.type === 'loaded') resolve(data);
-      if (data.type === 'error') reject(new Error(data.message));
-    };
-    worker.onerror = (event) => reject(new Error(event.message));
-    worker.postMessage({ type: 'load', id, name });
-  });
+  const physical =
+    name.startsWith('shared/') || entry?.studio
+      ? Promise.resolve(null)
+      : new Promise((resolve, reject) => {
+          worker.onmessage = ({ data }) => {
+            if (data.id !== id) return;
+            if (data.type === 'loaded') resolve(data);
+            if (data.type === 'error') reject(new Error(data.message));
+          };
+          worker.onerror = (event) => reject(new Error(event.message));
+          worker.postMessage({ type: 'load', id, name });
+        });
   const [model, snapshot] = await Promise.all([loadModel(name, downloads), physical]);
   visual = model;
   if (snapshot) visual.update(snapshot);

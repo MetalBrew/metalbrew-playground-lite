@@ -15,7 +15,9 @@ import { createGestureVision } from './vision.js';
 import './mobile-camera.css';
 
 const root = document.querySelector('#phone-app');
-createMobileShell(root, `${mobileConnection}${mobileEnded}
+createMobileShell(
+  root,
+  `${mobileConnection}${mobileEnded}
   <section class="mobile-camera" aria-label="${msg.mobile.camera}">
     <h1>${msg.mobile.cameraWithIcon(icon('phone', 26))}</h1>
     ${cameraPreview({ label: msg.mobile.cameraFeed, overlay: true })}
@@ -23,7 +25,8 @@ createMobileShell(root, `${mobileConnection}${mobileEnded}
       <button type="button" data-facing="user" aria-pressed="true">${msg.mobile.front(gestureGlyph(FlipCamera, 20))}</button>
       <button type="button" data-facing="environment" aria-pressed="false">${msg.mobile.rear(gestureGlyph(Camera, 19))}</button>
     </div>${cameraFeedback}
-  </section>`);
+  </section>`,
+);
 
 const get = (id) => root.querySelector(`#${id}`);
 const { room, token } = readPhonePairing();
@@ -36,19 +39,37 @@ const dot = get('connection-dot');
 const poseView = new DataView(new ArrayBuffer(POSE_BYTES));
 const handView = new DataView(new ArrayBuffer(handPreviewBytes));
 const poseAndHandView = new DataView(new ArrayBuffer(POSE_BYTES + handPreviewBytes));
-let peer, stream, vision, wakeLock, sequence = 0, facing = 'user';
-let connected = false, ended = false;
-let epoch = 0, activeEpoch = 0, poseSequence = 0, lastPing = -Infinity, clockOffset = null;
-let handSequence = 0, lastHandSent = -Infinity, canPreviewHand = false;
+let peer,
+  stream,
+  vision,
+  wakeLock,
+  sequence = 0,
+  facing = 'user';
+let connected = false,
+  ended = false;
+let epoch = 0,
+  activeEpoch = 0,
+  poseSequence = 0,
+  lastPing = -Infinity,
+  clockOffset = null;
+let handSequence = 0,
+  lastHandSent = -Infinity,
+  canPreviewHand = false;
 
 get('computer-name').textContent = room?.slice(0, 6) || '';
 function updateConnection() {
   dot.innerHTML = statusDot(connected ? 'green' : ended ? 'red' : 'yellow');
-  get('connection-label').textContent = connected ? msg.common.connected : ended ? msg.common.disconnected : msg.common.connecting;
+  get('connection-label').textContent = connected
+    ? msg.common.connected
+    : ended
+      ? msg.common.disconnected
+      : msg.common.connecting;
   get('disconnect').disabled = !connected;
   get('session-ended').hidden = !ended;
   section.hidden = ended;
-  sourceButtons.forEach((button) => { button.disabled = !connected; });
+  sourceButtons.forEach((button) => {
+    button.disabled = !connected;
+  });
 }
 function clearCamera() {
   vision?.stop();
@@ -75,7 +96,7 @@ function finish(reason) {
 }
 
 async function keepAwake() {
-  if (!connected || document.hidden || wakeLock && !wakeLock.released || !navigator.wakeLock) return;
+  if (!connected || document.hidden || (wakeLock && !wakeLock.released) || !navigator.wakeLock) return;
   try {
     const lock = await navigator.wakeLock.request('screen');
     if (connected) wakeLock = lock;
@@ -117,13 +138,20 @@ async function selectCamera(value) {
     stream = video.srcObject = next;
     track.onended = () => failCamera(attempt, msg.camera.noFrames);
     const complete = (step) => {
-      if (sequence === attempt && preview.complete(step)) peer.send({ type: 'camera-step', sequence: attempt, step });
+      if (sequence === attempt && preview.complete(step))
+        peer.send({ type: 'camera-step', sequence: attempt, step });
     };
     vision = createGestureVision({
       video,
-      onCameraReady() { complete('environment'); },
-      onModelReady() { complete('model'); },
-      onFrame() { complete('ready'); },
+      onCameraReady() {
+        complete('environment');
+      },
+      onModelReady() {
+        complete('model');
+      },
+      onFrame() {
+        complete('ready');
+      },
       onPreviewFrame: preview.showFrame,
       onFov(result) {
         if (sequence !== attempt || result.state === 'waiting') return;
@@ -157,7 +185,9 @@ async function selectCamera(value) {
           peer.pose(writeHandPreview(view, attempt, ++handSequence, time, width, height, landmarks, pose));
         } else if (pose) peer.pose(pose);
       },
-      onError(reason) { failCamera(attempt, reason); },
+      onError(reason) {
+        failCamera(attempt, reason);
+      },
     });
   } catch (error) {
     failCamera(attempt, cameraError(error));
@@ -179,20 +209,29 @@ function control(message) {
   }
 }
 
-sourceButtons.forEach((button) => { button.onclick = () => selectCamera(button.dataset.facing); });
+sourceButtons.forEach((button) => {
+  button.onclick = () => selectCamera(button.dataset.facing);
+});
 section.querySelector('[data-gesture-calibrate]').onclick = () => vision?.calibrate();
 get('disconnect').onclick = () => finish(msg.mobile.cameraLost);
 window.addEventListener('pagehide', () => {
   finish(msg.mobile.pageLeft);
   preview.dispose();
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) void keepAwake(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) void keepAwake();
+});
 updateConnection();
 if (!room || !token) finish(msg.mobile.cameraInstructions);
 else {
   try {
     peer = createPeer({
-      role: 'phone', room, token, onControl: control, onStatus: finish, onClose: finish,
+      role: 'phone',
+      room,
+      token,
+      onControl: control,
+      onStatus: finish,
+      onClose: finish,
       onOpen() {
         connected = true;
         updateConnection();
@@ -202,5 +241,7 @@ else {
         void selectCamera(facing);
       },
     });
-  } catch (error) { finish(cameraError(error)); }
+  } catch (error) {
+    finish(cameraError(error));
+  }
 }

@@ -15,11 +15,46 @@ const greetings = [
 
 const recommendations = [
   [HandUp, ['动作生成', 'New motion'], ['帮我编排一段动作，主题是', 'Choreograph a motion about ']],
-  [Edit, ['动作改编', 'Remix'], ['展示「挥手问候」的动作卡片，保留原版，改编成一次依依不舍的告别。', 'Show the greeting card and make a separate, reluctant farewell version.']],
-  [Video, ['视频模仿', 'From video'], ['从我上传的视频中提取上半身动作，检查遮挡和抖动，再编成可播放的动作。', 'Recreate the upper-body motion in my video, checking for occlusion and jitter.']],
-  [Music, ['节奏配乐', 'Music'], ['写一段八拍的原创配乐，让机器人跟着重拍打响指。', 'Compose eight beats of original music and sync finger snaps to the accents.']],
-  [Voice, ['台词配音', 'Voice'], ['为这句台词配音，按实际语速编排手势和停顿：', 'Voice this line and time the gestures and pauses to the recording: ']],
-  [Check, ['姿态检查', 'Pose check'], ['检查当前动作的验证报告，测量三个关键姿态的手掌位置，给出改进建议。', 'Read the validation report, measure palm positions at three key poses and suggest improvements.']],
+  [
+    Edit,
+    ['动作改编', 'Remix'],
+    [
+      '展示「挥手问候」的动作卡片，保留原版，改编成一次依依不舍的告别。',
+      'Show the greeting card and make a separate, reluctant farewell version.',
+    ],
+  ],
+  [
+    Video,
+    ['视频模仿', 'From video'],
+    [
+      '从我上传的视频中提取上半身动作，检查遮挡和抖动，再编成可播放的动作。',
+      'Recreate the upper-body motion in my video, checking for occlusion and jitter.',
+    ],
+  ],
+  [
+    Music,
+    ['节奏配乐', 'Music'],
+    [
+      '写一段八拍的原创配乐，让机器人跟着重拍打响指。',
+      'Compose eight beats of original music and sync finger snaps to the accents.',
+    ],
+  ],
+  [
+    Voice,
+    ['台词配音', 'Voice'],
+    [
+      '为这句台词配音，按实际语速编排手势和停顿：',
+      'Voice this line and time the gestures and pauses to the recording: ',
+    ],
+  ],
+  [
+    Check,
+    ['姿态检查', 'Pose check'],
+    [
+      '检查当前动作的验证报告，测量三个关键姿态的手掌位置，给出改进建议。',
+      'Read the validation report, measure palm positions at three key poses and suggest improvements.',
+    ],
+  ],
 ];
 
 const ideas = [
@@ -156,19 +191,19 @@ const ideas = [
   ['一边读睡前故事，一边演大灰狼', 'Act out a wolf in a bedtime story'],
 ];
 
-const normalize = text => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const normalize = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 export function createMotionWelcome(actions) {
   const seen = new Set();
   let previous = [];
   function pick() {
-    const existing = new Set(actions().map(action => normalize(action.metadata.name)));
-    const pool = ideas.filter(pair => !pair.some(text => existing.has(normalize(text))));
+    const existing = new Set(actions().map((action) => normalize(action.metadata.name)));
+    const pool = ideas.filter((pair) => !pair.some((text) => existing.has(normalize(text))));
     const batch = [];
     while (batch.length < Math.min(3, pool.length)) {
-      const available = pool.filter(pair => !batch.includes(pair) && !previous.includes(pair));
-      const candidates = available.length ? available : pool.filter(pair => !batch.includes(pair));
-      let fresh = candidates.filter(pair => !seen.has(pair));
+      const available = pool.filter((pair) => !batch.includes(pair) && !previous.includes(pair));
+      const candidates = available.length ? available : pool.filter((pair) => !batch.includes(pair));
+      let fresh = candidates.filter((pair) => !seen.has(pair));
       if (!fresh.length) {
         seen.clear();
         fresh = candidates;

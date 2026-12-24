@@ -35,12 +35,12 @@ import Usb from '@icon-park/svg/es/icons/Usb';
 import VirtualRealityGlasses from '@icon-park/svg/es/icons/VirtualRealityGlasses';
 import VrGlasses from '@icon-park/svg/es/icons/VrGlasses';
 
-
 export function renderGlyph(symbol, size = 18, { theme = 'outline', strokeWidth = 2.5 } = {}) {
   return symbol({ theme, size, fill: 'currentColor', strokeWidth }).replace(/<\?xml[^>]*>/g, '');
 }
 
-export const glyph = (symbol, size) => `<span class="icon" aria-hidden="true">${renderGlyph(symbol, size, { theme: symbol === PlayOne ? 'filled' : 'outline' })}</span>`;
+export const glyph = (symbol, size) =>
+  `<span class="icon" aria-hidden="true">${renderGlyph(symbol, size, { theme: symbol === PlayOne ? 'filled' : 'outline' })}</span>`;
 
 const icons = {
   tips: [Tips, 3.2],
@@ -84,7 +84,8 @@ const icons = {
 
 export function icon(name, size = 24) {
   const [symbol, strokeWidth, theme] = icons[name];
-  return `<span class="icon" aria-hidden="true">${renderGlyph(symbol, Math.round(size * .9), { theme, strokeWidth })}</span>`;
+  return `<span class="icon" aria-hidden="true">${renderGlyph(symbol, Math.round(size * 0.9), { theme, strokeWidth })}</span>`;
 }
 
-export const statusDot = color => `<span class="xr-dot ${color}" aria-hidden="true">${renderGlyph(Round, 9, { theme: 'filled' })}</span>`;
+export const statusDot = (color) =>
+  `<span class="xr-dot ${color}" aria-hidden="true">${renderGlyph(Round, 9, { theme: 'filled' })}</span>`;

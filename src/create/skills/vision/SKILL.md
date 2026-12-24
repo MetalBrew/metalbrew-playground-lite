@@ -1,4 +1,12 @@
 # 视觉定位 / Visual localization
-Use observe with position and target in scene world metres for independent offscreen views. Try a high oblique overview then a close view. Never orbit the user's camera. Keep observations and saved keyframes clean. Use depth and color centroids for localization. Only add a label when the user requests a marker at a specific pixel or matched color. Never put a caption on the image. Use a calibrated sensor for closed loop control. For AprilTags inspect B10_tags and C01_tag_pick and reuse their detection and transform helpers. Check missing depth, occlusion and reprojection error before moving.
 
-For CAD alignment use a calibrated SDK camera frame with RUA.pose, not an observe screenshot. Supply a close initial pose in robot base coordinates (metres, wxyz), for example from a tag with a known offset to the mesh origin. Check robot.models() for authorized shapes. In regular chat or Notebook a workspace model can also be read through robot.model("scene/models/part.step"). Match units and axes to reality. Use the RUA skill for prompt masks, RGB-only landmarks, triangulation and independent contour checks. A low edge residual can accompany a wrong pose. RUA chat receives fit handles only.
+Use observe(position,target) for independent SIM views in world metres without moving the user's camera.
+Keep images clean unless the user asks for markers. Use calibrated SDK frames for control.
+B10_tags and C01_tag_pick show tag transforms.
+Treat occlusion and reprojection errors as measurements, not automatic stops.
+
+For CAD use RUA.pose with a nearby base-frame model origin (metres, wxyz).
+Account for tag offsets, units and axes. robot.models() lists authorized shapes; regular chat and Notebook
+also accept robot.model("scene/models/part.step").
+Use masks, landmarks, triangulation or an independent contour when needed; low residual alone does not prove a
+pose.

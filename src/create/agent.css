@@ -130,7 +130,10 @@
 .is-rua .agent-title { align-items:center; flex-wrap:nowrap }
 .agent-title .cr-badge { flex:none; border:1px solid color-mix(in srgb,var(--robot-color) 65%,transparent) }
 .agent-title .cr-badge.is-idle { background:transparent; border-style:dashed }
-.agent-title small { color:var(--muted); font-size:var(--text-caption); font-weight:450; flex:1 0 3em; max-width:max-content }
+.rua-keyik { display:flex; align-items:center; gap:5px; font-size:var(--text-caption); cursor:pointer }
+.rua-keyik:has(:disabled) { opacity:.55 }
+.rua-keyik input[role=switch] { width:40px; height:23px; flex-basis:40px }
+.rua-keyik input[role=switch]::after { width:18px; height:17px }
 .cr-heading > button { flex-shrink:0 }
 .cr-chat .studio-composer .agent-field { min-width:0 }
 .cr-chat mark { border-radius:5px; background:color-mix(in srgb,var(--accent) 19%,transparent); color:inherit; box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 13%,transparent) }
