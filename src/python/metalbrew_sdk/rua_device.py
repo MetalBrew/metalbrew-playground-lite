@@ -11,7 +11,7 @@ from metalbrew_bridge import bridge
 from .arm import CLOSED, jaw_angle, target_pose
 from .camera import CameraFrame
 from .geometry import Pose, rotation_error, rotation_vector
-from .robot import Robot
+from .robot import Robot, joint_vector
 
 
 def pack_pose(p):
@@ -37,16 +37,15 @@ def robot_state(robot):
         "cameras": backend.transport.cameraInfo.to_py(),
         "arms": {},
     }
-    joints = result["joints"]
-    q = np.array(
-        [joints.get(name, (np.nan,))[0] for name in backend.metadata["joints"]]
-    )
-    measured = np.isfinite(q).all()
+    q = joint_vector(backend.metadata["joints"], result["joints"])
     for side in ("right", "left"):
         arm = getattr(robot, side)
         row = {"tool": backend.tool(side)}
-        if measured and side + "_tcp" in backend.metadata.get("sites", {}):
-            row["tcp"] = pack_pose(arm.pose_at(q))
+        if side + "_tcp" in backend.metadata.get("sites", {}):
+            if arm.kinematic_angles(q, required=False) is None:
+                row["why"] = f"Missing waist or {side} arm feedback"
+            else:
+                row["tcp"] = pack_pose(arm.pose_at(q))
         if row["tool"] == "gripper":
             row.update(arm.gripper.feedback())
         result["arms"][side] = row
@@ -124,7 +123,10 @@ def dispatch(op, *, instance, side="right", **args):
         actual = robot.write(duration=args["duration"], **joints)
         return [float(q) if math.isfinite(q) else None for q in actual]
     if op == "hands":
-        return {side: q.tolist() for side, q in robot.hands(**args).items()}
+        return {
+            side: None if q is None else q.tolist()
+            for side, q in robot.hands(**args).items()
+        }
     arm = getattr(robot, side)
     if op == "hand":
         return arm.hand.feedback()
@@ -159,7 +161,10 @@ def dispatch(op, *, instance, side="right", **args):
             hands=hands,
         ) as state
     ):
-        start = robot.angles()
+        start = robot.angles(side=side, required=not preview)
+        if start is None:
+            return {"ok": False, "solver": solver, "why": "Incomplete joint feedback"}
+        warnings = [] if preview and np.isfinite(start).all() else None
         current = arm.pose_at(start)
         arc = None
         if op == "arc":
@@ -230,7 +235,8 @@ def dispatch(op, *, instance, side="right", **args):
         if gripper:
             result.update(arm.gripper.feedback())
         if shape:
-            result["angles"] = arm.hand.angles.tolist()
+            angles = arm.hand.angles
+            result["angles"] = None if angles is None else angles.tolist()
         return result
 
 

@@ -40,7 +40,6 @@
 .studio-api-indicator[data-state=loading] .icon{animation:studio-loading .9s linear infinite}
 @keyframes studio-loading{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.studio-api-indicator[data-state=loading] .icon{animation:none}}
-.studio-new .icon svg{width:20px;height:20px}
 .right-panels>.studio-intro{padding-bottom:var(--panel-padding-x)}
 .studio-settings-actions{flex-wrap:wrap}
 @media(any-pointer:coarse){

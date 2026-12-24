@@ -79,7 +79,7 @@ test('a SIM reload preserves the running chat and gates tools until the new runt
   assert.equal(stops, 3);
 });
 
-test('RUA resets only its robot and cannot carry history to another robot, backend or example', () => {
+test('RUA keeps REAL history across projects and isolates SIM, robots and backends', () => {
   chooseChat('agent', 'A');
   const agent = turns();
   agent.push({ prompt: 'Keep this' });
@@ -116,7 +116,7 @@ test('RUA resets only its robot and cannot carry history to another robot, backe
   conversations.get(real).push({ prompt: 'A only' });
   syncRua('B', { real: robots });
   assert.equal(conversations.has(cyan), false);
-  assert.equal(conversations.get(real).length, 0);
+  assert.equal(conversations.get(real)[0].prompt, 'A only');
   assert.equal(conversations.get(real).binding.project, 'B');
   assert.equal(turns(), agent);
   assert.equal(agent.length, 1);

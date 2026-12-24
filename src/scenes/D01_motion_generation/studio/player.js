@@ -1,3 +1,4 @@
+import { escape } from '../../../ui/escape.js';
 import Down from '@icon-park/svg/es/icons/Down';
 import Motion from '@icon-park/svg/es/icons/AssemblyLine';
 import { glyph } from '../../../ui/lite-icons.js';
@@ -8,7 +9,7 @@ import Cycle from '@icon-park/svg/es/icons/PlayCycle';
 import Next from '@icon-park/svg/es/icons/Next';
 import Volume from '@icon-park/svg/es/icons/VolumeNotice';
 import VolumeMute from '@icon-park/svg/es/icons/VolumeMute';
-import { button, escape } from '../../../authoring/panels.js';
+import { button } from '../../../authoring/panels.js';
 import { msg } from '../../../locales/index.js';
 import { motion } from '../../../ui/lite-motion.js';
 import { bindPlaybackControls, playbackControls } from '../../../ui/playback-controls.js';

@@ -1,4 +1,4 @@
-import { escape } from '../../../authoring/panels.js';
+import { escape } from '../../../ui/escape.js';
 
 export function scoreView(music) {
   const { tracks, bpm, seconds, events } = music.timeline;

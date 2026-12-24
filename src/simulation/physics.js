@@ -431,7 +431,7 @@ async function prepare(name, id, extension, groups, idle) {
     impedance[eq * 5] = 0.9;
     impedance[eq * 5 + 1] = 0.95;
   }
-  meta.simulation = simulationConfiguration(model, meta);
+  meta.simulation = simulationConfiguration(model);
   for (const [key, value] of Object.entries(meta.collision_masks)) collisionModel[key].set(value);
   delete meta.collision_masks;
   const runtime = {
@@ -1215,7 +1215,8 @@ export async function workspaceEngine(id, environment) {
   token = id;
   await Promise.all([
     initialize(id, environment.teleop ? 'KeyIK' : null),
-    downloads.load(environment.engines?.includes('Jolt') ? ['jolt'] : []),
+    environment.engines?.includes('Jolt') &&
+      downloads.load(['jolt']).then(() => progress('particles', 'done', id)),
   ]);
   if (environment.teleop) progress('ik', 'done', id);
   return self.mj;

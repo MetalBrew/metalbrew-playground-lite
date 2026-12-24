@@ -1,8 +1,9 @@
 export function createTeam(running) {
   let members = new Map(),
     sequence = 0;
-  const board = [],
-    threads = new Map(),
+  let project, board;
+  const boards = new Map(),
+    threads = new WeakMap(),
     delivered = new WeakMap();
   const events = new EventTarget();
   const changed = (detail = null) => events.dispatchEvent(new CustomEvent('change', { detail }));
@@ -12,32 +13,28 @@ export function createTeam(running) {
       .filter((id) => id !== binding.id)
       .map((id) => ({ id, active: running(id), last_direct_id: channel(binding, id).at(-1)?.id ?? null }));
 
-  function sync(bindings) {
-    const next = new Map(bindings.map((b) => [b.id, b]));
-    if (next.size === members.size && bindings.every((b) => members.get(b.id) === b)) return;
-    const previous = members.values().next().value;
-    if (
-      !previous ||
-      !bindings.length ||
-      previous.project !== bindings[0].project ||
-      previous.backend !== bindings[0].backend
-    ) {
-      board.length = 0;
-    }
-    for (const [key, thread] of threads) {
-      if (thread.pair.some((b) => next.get(b.id) !== b)) threads.delete(key);
-    }
-    members = next;
+  function sync(id, bindings) {
+    if (project === id && bindings.length === members.size && bindings.every((b) => members.get(b.id) === b))
+      return;
+    project = id;
+    board = boards.get(id);
+    members = new Map(bindings.map((b) => [b.id, b]));
     changed();
   }
 
   function channel(binding, peer, create = false) {
     if (!available(binding)) throw Error('RUA team unavailable');
-    if (peer == null) return board;
-    if (peer === binding.id || !members.has(peer)) throw Error('Unknown RUA peer. Check team.peers()');
-    const key = JSON.stringify([binding.id, peer].sort());
-    if (create && !threads.has(key)) threads.set(key, { pair: [binding, members.get(peer)], messages: [] });
-    return threads.get(key)?.messages ?? [];
+    if (peer == null) {
+      if (create && !board) boards.set(project, (board = []));
+      return board ?? [];
+    }
+    const other = members.get(peer);
+    if (other === binding || !other) throw Error('Unknown RUA peer. Check team.peers()');
+    const [a, b] = binding.id < peer ? [binding.group, other.group] : [other.group, binding.group];
+    let pairs = threads.get(a);
+    if (create && !pairs) threads.set(a, (pairs = new WeakMap()));
+    if (create && !pairs.has(b)) pairs.set(b, []);
+    return pairs?.get(b) ?? [];
   }
 
   function history(binding, peer, after = 0, before = null) {
@@ -48,7 +45,9 @@ export function createTeam(running) {
     ) {
       throw Error('Expected a valid message ID');
     }
-    return channel(binding, peer).filter((m) => m.id > after && (before == null || m.id < before));
+    const log = channel(binding, peer);
+    if (!after && before == null) return log;
+    return log.filter((m) => m.id > after && (before == null || m.id < before));
   }
 
   function post(binding, peer, text, photo) {
@@ -61,7 +60,6 @@ export function createTeam(running) {
       Object.defineProperty(message, 'photo', { value: photo });
     }
     log.push(message);
-    if (log.length > 64) log.shift();
     changed(message);
     return message.id;
   }
@@ -69,7 +67,8 @@ export function createTeam(running) {
   function wait(binding, peer, after, timeout, signal) {
     if (!Number.isFinite(timeout) || timeout < 0 || timeout > 60)
       throw Error('Expected timeout in seconds from 0 to 60');
-    const recipient = members.get(peer);
+    const recipient = members.get(peer),
+      origin = project;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => finish(null), timeout * 1000);
       function finish(value, error) {
@@ -82,7 +81,7 @@ export function createTeam(running) {
       function check() {
         try {
           signal.throwIfAborted();
-          if (recipient !== members.get(peer)) throw Error('RUA peer changed');
+          if (project !== origin || recipient !== members.get(peer)) throw Error('RUA peer changed');
           const message = history(binding, peer, after).find((m) => m.from !== binding.id);
           if (message) finish(message);
         } catch (error) {
@@ -97,11 +96,12 @@ export function createTeam(running) {
 
   function connect(binding, signal, wake) {
     if (!available(binding)) return;
+    const origin = project;
     let known = members;
     return {
       request({ op, peer = null, text, photo, after, before, timeout }) {
         signal.throwIfAborted();
-        if (!available(binding)) throw Error('RUA team unavailable');
+        if (project !== origin || !available(binding)) throw Error('RUA team unavailable');
         if (op === 'peers') {
           known = members;
           return peers(binding);
@@ -122,16 +122,31 @@ export function createTeam(running) {
         throw Error('Invalid RUA message request');
       },
       receive() {
-        if (!available(binding)) return;
-        const cursor = delivered.get(binding) ?? 0;
-        const incoming = history(binding, null, cursor);
-        for (const { pair, messages } of threads.values()) {
-          if (pair.includes(binding)) incoming.push(...messages.filter((m) => m.id > cursor));
+        if (project !== origin || !available(binding)) return;
+        const { group } = binding;
+        let cursors = delivered.get(group);
+        if (!cursors) delivered.set(group, (cursors = new WeakMap()));
+        const unread = [],
+          updates = [];
+        for (const peer of [null, ...members.keys()]) {
+          if (peer === binding.id) continue;
+          const log = channel(binding, peer);
+          const offset = cursors.get(log) ?? 0;
+          if (offset === log.length) continue;
+          for (let i = offset; i < log.length; i++) {
+            if (log[i].from !== binding.id) unread.push(log[i]);
+          }
+          updates.push([log, log.length]);
         }
-        const unread = incoming.filter((m) => m.from !== binding.id).sort((a, b) => a.id - b.id);
-        if (!unread.length) return;
-        const data = { count: unread.length, latest: unread.slice(-8) };
-        return { data, acknowledge: () => delivered.set(binding, unread.at(-1).id) };
+        if (!unread.length) {
+          acknowledge();
+          return;
+        }
+        unread.sort((a, b) => a.id - b.id);
+        function acknowledge() {
+          for (const [log, end] of updates) cursors.set(log, Math.max(end, cursors.get(log) ?? 0));
+        }
+        return { data: { count: unread.length, latest: unread.slice(-8) }, acknowledge };
       },
     };
   }

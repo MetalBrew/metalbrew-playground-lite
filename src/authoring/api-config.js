@@ -2,6 +2,11 @@ const storageKey = 'metalbrew.playground.api';
 const speechKey = 'metalbrew.playground.minimax';
 const apiEvent = 'playground-api-config';
 let temporary = {};
+let redeemed = false;
+
+export const modelConfigured = ({ baseUrl, apiKey, model }) =>
+  [baseUrl, apiKey, model].every((value) => typeof value === 'string' && value.trim());
+export const canRedeem = (config) => !redeemed && !modelConfigured(config);
 
 function changed(models) {
   window.dispatchEvent(new CustomEvent(apiEvent, { detail: models }));
@@ -36,6 +41,7 @@ export function applyGift({ llm, speechKey: speech, overwrite }, models) {
   }
   if (llm) temporary.llm = overwrite ? undefined : llm;
   if (speech) temporary.speechKey = overwrite ? undefined : speech;
+  redeemed = true;
   changed(models);
   window.dispatchEvent(new Event('playground-gift'));
 }

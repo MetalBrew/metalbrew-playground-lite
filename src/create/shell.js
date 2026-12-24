@@ -51,7 +51,7 @@ export async function shell(command, signal, folder) {
       framesForChat.push(...frames);
       const changes = fileChanges(before, ctx.project.files, dir + '/');
       update(before, changes);
-      message = { success, stdout, stderr: stderr || reason || '', changes };
+      message = { success, stdout, stderr: [stderr, reason].filter(Boolean).join('\n'), changes };
     }
   } finally {
     clearTimeout(timer);

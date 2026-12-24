@@ -1,14 +1,11 @@
-import { projectEnvironment } from '../workspace/config.js';
 import Box from '@icon-park/svg/es/icons/Box';
 import Caution from '@icon-park/svg/es/icons/Caution';
 import Close from '@icon-park/svg/es/icons/Close';
 import Experiment from '@icon-park/svg/es/icons/Experiment';
-import Magic from '@icon-park/svg/es/icons/Magic';
 import More from '@icon-park/svg/es/icons/More';
-import Setting from '@icon-park/svg/es/icons/Setting';
 import project from '../../package.json';
 import { msg } from '../locales/index.js';
-import { environmentVersions, notebookRuntimeEnvironment } from '../notebook/environment.js';
+import { environmentVersions } from '../notebook/environment.js';
 import { featureIcon } from '../scenes/features.js';
 import { glyph } from './lite-icons.js';
 import { createFocusBackdrop, renderFocusBackdrop } from './focus-backdrop.js';
@@ -28,30 +25,19 @@ const anchoredBounds = ({ offsetWidth: width, offsetHeight: height }) => ({
   height,
 });
 
-function runtimeEnvironment(entry) {
-  if (entry.lab === 'video') return { label: msg.features.playback, physics: false };
-  return { label: entry.workspace ? msg.engine.torque : msg.features.position, physics: true };
-}
-
-function simulationRows(entry, configuration) {
-  const environment = runtimeEnvironment(entry);
-  const rows = [
-    [msg.ui.runMode, environment.label],
-    ...(environment.physics
-      ? [['MuJoCo', project.dependencies['@mujoco/mujoco'], 'https://mujoco.org/']]
-      : []),
+function simulationRows(entry, config) {
+  return [
+    ['MuJoCo', project.dependencies['@mujoco/mujoco'], 'https://mujoco.org/'],
     ...(entry.engines?.includes('Jolt')
       ? [['Jolt', project.dependencies['jolt-physics'], 'https://jrouwe.github.io/JoltPhysics/']]
       : []),
+    [msg.ui.timestep, `${Number((config.timestep * 1000).toFixed(3))} ms`],
+    [msg.ui.solver, config.solver],
+    [msg.ui.integrator, config.integrator],
+    [msg.ui.iterations, String(config.iterations)],
+    [msg.ui.bodies, String(config.bodies)],
+    [msg.ui.dof, String(config.dof)],
   ];
-  if (configuration)
-    rows.push(
-      [msg.ui.timestep, `${Number((configuration.timestep * 1000).toFixed(3))} ms`],
-      [msg.ui.solver, configuration.solver],
-      [msg.ui.integrator, configuration.integrator],
-      [msg.ui.drive, configuration.drive],
-    );
-  return rows;
 }
 
 function simulationDuration(time) {
@@ -129,7 +115,6 @@ export function createWorkspaceInformation(leftPanels) {
   const rateBox = rateValue.closest('.simulation-rate');
   const notebookCount = notebook.node.querySelector('.configuration-packages');
   let entry,
-    environment,
     open = false,
     restoreTriggerFocus = false;
   let panelBounds, viewportWidth, viewportHeight, targetPose;
@@ -219,7 +204,7 @@ export function createWorkspaceInformation(leftPanels) {
   }
 
   function renderMetrics() {
-    if (!open || !environment?.physics) return;
+    if (!open || runtime.node.hidden) return;
     const speed = status?.paused ? undefined : Number.isFinite(status?.rate) ? status.rate : rate;
     const duration = simulationDuration(status?.time),
       displayed = Number.isFinite(speed) ? speed.toFixed(1) : null;
@@ -259,8 +244,14 @@ export function createWorkspaceInformation(leftPanels) {
     else transition.retarget(targetPose, { push: true });
   }
 
-  function renderRuntime(configuration) {
-    renderRows(runtime, simulationRows(entry, configuration));
+  function updateIcons() {
+    const symbols = sections.filter(({ node }) => !node.hidden).map(({ symbol }) => symbol.innerHTML);
+    const displayed = symbols.length > 2 ? [symbols[0], glyph(More)] : symbols;
+    const icons = displayed.length
+      ? `<span class="workspace-info-icons" aria-hidden="true">${displayed.join('')}</span>`
+      : '';
+    trigger.innerHTML = icons;
+    source.innerHTML = icons;
   }
 
   trigger.addEventListener('click', () => setOpen(!open));
@@ -290,47 +281,28 @@ export function createWorkspaceInformation(leftPanels) {
     render(next) {
       if (next === entry) return;
       entry = next;
-      environment = runtimeEnvironment(entry);
-      const physics = environment.physics;
-      runtime.symbol.innerHTML = physics ? featureIcon('simulation') : glyph(Setting);
-      runtime.symbol.nextElementSibling.textContent = physics ? msg.ui.simulation : msg.ui.configuration;
-      metrics.hidden = !physics;
-      renderRuntime();
-      const poseModels =
-        entry.lab === 'video' && entry.config.poseModels.map(([name, key]) => [name, msg.catalog[key]]);
-      notebook.node.hidden = !(entry.workspace || entry.studio || poseModels);
-      if (!notebook.node.hidden) {
-        const studio = entry.studio || poseModels;
-        const versions =
-          poseModels ||
-          environmentVersions(
-            entry.workspace ? notebookRuntimeEnvironment(projectEnvironment(entry.config)) : entry.studio,
-          );
-        notebook.symbol.innerHTML = glyph(studio ? Magic : Experiment);
-        notebook.symbol.nextElementSibling.textContent = studio
-          ? msg.catalog.creative
-          : msg.createMode.workspace;
-        notebookCount.title = poseModels ? msg.ui.models : msg.ui.libraryCount;
-        const count = poseModels ? versions.length : Math.max(0, versions.length - 2);
-        notebookCount.innerHTML = `<b>${count}</b><span>${poseModels ? msg.common.model : msg.ui.packages}</span>`;
-        renderRows(notebook, versions);
-      }
-      const symbols = sections.filter(({ node }) => !node.hidden).map(({ symbol }) => symbol.innerHTML);
-      const displayed = symbols.length > 2 ? [symbols[0], glyph(More)] : symbols;
-      const icons = displayed.length
-        ? `<span class="workspace-info-icons" aria-hidden="true">${displayed.join('')}</span>`
-        : '';
-      trigger.innerHTML = icons;
-      source.innerHTML = icons;
+      runtime.node.hidden = notebook.node.hidden = true;
+      updateIcons();
       resetMetrics();
+    },
+    configurePython(environment) {
+      notebook.node.hidden = !environment;
+      const rows = environmentVersions(environment);
+      renderRows(notebook, rows);
+      notebookCount.title = msg.ui.libraryCount;
+      notebookCount.innerHTML = environment
+        ? `<b>${environment.packages.length}</b><span>${msg.ui.packages}</span>`
+        : '';
+      updateIcons();
     },
     configure(configuration) {
-      if (!configuration || !environment?.physics) return;
+      runtime.node.hidden = !configuration;
       resetMetrics();
-      renderRuntime(configuration);
+      if (configuration) renderRows(runtime, simulationRows(entry, configuration));
+      updateIcons();
     },
     observe(next) {
-      if (!environment?.physics) return;
+      if (runtime.node.hidden) return;
       status = next;
       if (Number.isFinite(status.time)) {
         const now = performance.now(),

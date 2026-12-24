@@ -1,17 +1,19 @@
 import { msg } from '../locales/index.js';
 
-export function createExecution(workspace, toast, isolated = false) {
+export function createExecution(workspace, toast, mode = 'workspace') {
   const pending = new Map(),
     log = [];
   let current, output;
-  const dispose = workspace.subscribe((changes, origin, move) => {
+  const dispose = mode === 'rua' ? () => {} : workspace.subscribe(changed);
+  function changed(changes, origin, move) {
     if (move || [...changes.values()].includes(undefined))
       for (const item of [...log, current]) {
         if (!item?.path || !changes.has(item.path) || changes.get(item.path) != null) continue;
         item.path = move && move.to + item.path.slice(move.from.length);
       }
-    if (isolated || origin !== 'kernel') for (const [path, value] of changes) pending.set(path, value);
-  });
+    if (mode === 'agent' || origin !== 'kernel')
+      for (const [path, value] of changes) pending.set(path, value);
+  }
   function print(text, cell, error = false) {
     if (!text) return;
     const item = {
@@ -47,8 +49,8 @@ export function createExecution(workspace, toast, isolated = false) {
     listen(fn) {
       output = fn;
     },
-    cancel() {
-      if (current) current.cancelled = true;
+    cancel(reason = 'Stopped') {
+      if (current) current.cancelled ??= reason;
     },
     get owner() {
       return current?.owner;
@@ -66,8 +68,8 @@ export function createExecution(workspace, toast, isolated = false) {
     finish(success, reason, reply) {
       current?.resolve({
         reply,
-        success: success && !current.cancelled,
-        reason,
+        success: !!success && !current.cancelled,
+        reason: current.cancelled ?? reason,
         ...(current.streams ?? { output: current.text }),
         framesForChat: current.framesForChat,
       });

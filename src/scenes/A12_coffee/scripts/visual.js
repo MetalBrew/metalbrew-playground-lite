@@ -1,3 +1,4 @@
+import { sans } from '@lite/ui/typography.js';
 import { msg } from './messages.js';
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { waterFlow } from '@lite/shared/liquid/flow-visual.js';
@@ -6,7 +7,6 @@ import { liquidSurface } from '@lite/shared/liquid/surface-visual.js';
 import { displayPalette as palette } from '@lite/shared/display-palette.js';
 import { cupLimit, drinks } from './drinks.js';
 
-const fonts = '"Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
 const width = 904,
   height = 256;
 const machineSteps = () => ({
@@ -38,8 +38,8 @@ function canvasPlane(parent, size, pixels, depth) {
   return { texture, ctx: canvas.getContext('2d') };
 }
 
-function write(ctx, text, x, y, size, color, weight = 600, font = fonts, maxWidth = ctx.canvas.width) {
-  ctx.font = `${weight} ${size}px ${font}`;
+function write(ctx, text, x, y, size, color, weight = 600, maxWidth = ctx.canvas.width) {
+  ctx.font = `${weight} ${size}px ${sans}`;
   ctx.fillStyle = color;
   ctx.fillText(text, x, y, maxWidth);
 }
@@ -65,7 +65,7 @@ function screen(parent, size) {
 
     const titleColor =
       stage === 'paused' ? palette.warning : stage === 'ready' ? palette.success : palette.text;
-    write(ctx, title, 29, 144, 58, titleColor, 800, fonts, recipe ? 550 : width - 60);
+    write(ctx, title, 29, 144, 58, titleColor, 800, recipe ? 550 : width - 60);
     write(
       ctx,
       stage === 'cup' && misaligned ? msg.coffee.centerCup : guidance,
@@ -74,21 +74,11 @@ function screen(parent, size) {
       33,
       '#465852',
       600,
-      fonts,
       width - 60,
     );
     if (recipe) {
       ctx.textAlign = 'right';
-      write(
-        ctx,
-        `${shown} / ${recipe.volume} mL`,
-        width - 30,
-        141,
-        36,
-        palette.text,
-        750,
-        'system-ui, sans-serif',
-      );
+      write(ctx, `${shown} / ${recipe.volume} mL`, width - 30, 141, 36, palette.text, 750);
       ctx.textAlign = 'left';
       ctx.fillStyle = palette.inset;
       ctx.fillRect(30, 221, width - 60, 9);
@@ -119,8 +109,8 @@ function button(parent, size, drink) {
     ctx.fillRect(17, 18, 12, 94);
     ctx.textAlign = 'center';
     const ink = selected ? palette.onHeader : palette.text;
-    write(ctx, drink.label, 153, 63, 49, ink, 750, fonts, 228);
-    write(ctx, drink.mark, 153, 105, 23, ink, 700, 'system-ui, sans-serif');
+    write(ctx, drink.label, 153, 63, 49, ink, 750, 228);
+    write(ctx, drink.mark, 153, 105, 23, ink, 700);
     texture.needsUpdate = true;
   };
 }

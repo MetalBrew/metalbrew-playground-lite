@@ -109,7 +109,7 @@ body:not(.is-workshop) .site-tabs [data-explore-link] { color:var(--accent-ink) 
   .ws-search { width:100% }
   .ws-search input { flex:1 }
 }
-.ws-code { width:100%; resize:none; border:none; border-radius:12px; background:var(--surface-soft); color:var(--ink); padding:12px; height:94px; font:14px/1.5 monospace }
+.ws-code { width:100%; resize:none; border:none; border-radius:12px; background:var(--surface-soft); color:var(--ink); padding:12px; height:94px; font:14px/1.5 var(--font-mono) }
 .ws-terms pre { white-space:pre-wrap; font-size:12px }
 .cr-sidebar .notebook-toolbar .cr-menu-group:has(.ws-publish) { display:flex; margin-left:auto }
 .cr-sidebar .notebook-toolbar .cr-menu-group:has(.ws-publish)+.cr-button { margin-left:0 }

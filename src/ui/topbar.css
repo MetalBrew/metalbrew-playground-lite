@@ -109,7 +109,6 @@
   min-height:42px; padding:8px 12px; font-size:var(--text-compact); font-weight:var(--weight-heading);
   background:var(--demo-strong); color:var(--demo-on-strong); --button-hover-background:var(--demo-strong-hover);
 }
-.demo-emoji { font:16px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif }
 .cr-instruments .cr-teleop-menu[popover] { display:block; overscroll-behavior:contain }
 .cr-teleop-menu .teleop-back { display:grid; place-items:center; width:32px; height:32px; padding:0; border-radius:50% }
 .cr-teleop-menu .teleop-target { margin-left:auto }
@@ -186,7 +185,7 @@
 .performance-mode .cr-robot-console .select-menu { background:var(--surface-solid) }
 @media (prefers-reduced-motion:no-preference) {
   .cr-sim-controls { transition:grid-template-columns var(--motion-panel) var(--ease),opacity var(--motion-feedback) }
-  .cr-instruments, .cr-chat .cr-heading {
+  .cr-instruments {
     transition:background-color var(--motion-panel) var(--ease);
   }
   .sim2real-entry .icon { transition:color var(--motion-feedback) }
@@ -225,7 +224,8 @@
 }
 :root[data-theme=light] #playground.cr-real { --on-accent: #fff }
 .cr-real .cr-topbar .sim2real-entry .icon { color: var(--sim2real-accent) }
-.cr-real :is(.cr-heading,.cr-instruments) { background: var(--sim2real-tint) }
+.cr-real .cr-instruments { background: var(--sim2real-tint) }
+.cr-real .chat-top { background: linear-gradient(var(--sim2real-tint), transparent 80%) }
 .cr-real .notebook-window:not(.is-running) .notebook-execution { background: var(--surface-active) }
 .cr-real .cr-chat .studio-send { background: var(--accent); color: var(--on-accent) }
 @media (max-width: 1250px) {

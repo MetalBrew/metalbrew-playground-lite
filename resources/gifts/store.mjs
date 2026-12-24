@@ -2,7 +2,21 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomUUID }
 
 const options = { cacheControl: 'no-store' };
 
+// Serialize contenders in this isolate before acquiring the shared Blob marker.
+const pending = new Map();
 async function exclusive(store, id, run) {
+  const previous = pending.get(id) ?? Promise.resolve();
+  const next = previous.then(() => withMarker(store, id, run));
+  const tail = next.catch(() => {});
+  pending.set(id, tail);
+  try {
+    return await next;
+  } finally {
+    if (pending.get(id) === tail) pending.delete(id);
+  }
+}
+
+async function withMarker(store, id, run) {
   const prefix = 'locks/' + id + '/';
   const now = Date.now(),
     marker = prefix + now + '-' + randomUUID();

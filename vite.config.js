@@ -5,7 +5,8 @@ import { pipeline } from 'node:stream';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, normalizePath } from 'vite';
-import { Skill } from './src/ui/custom-icons.js';
+import * as customIcons from './src/ui/custom-icons.js';
+import { renderGlyph } from './src/ui/icon-park.js';
 import { normalizeBuildCommit, sourceBuildCommit } from './resources/edgeone/build-commit.mjs';
 import { apiDevelopment } from './resources/edgeone/dev.mjs';
 import { prepareCompression, removeRawCopies } from './resources/models/compression.mjs';
@@ -58,24 +59,23 @@ function iconPark() {
   const metadata = new Map(
     require('@icon-park/svg/icons.json').map((item) => [item.name.replaceAll('-', ''), item]),
   );
-  const index = names
-    .map((name) => {
-      const { title, category, tag } = metadata.get(name.toLowerCase());
-      return [name, title, category, ...tag].join(' ');
-    })
-    .join('\n');
-  const files = new Map(
-    names.map((name) => [
-      name + '.svg',
-      () =>
-        library[name]({ theme: 'outline', size: 48, fill: 'currentColor', strokeWidth: 2.5 }).replace(
-          /^.*?<svg /,
-          '<svg ',
-        ),
-    ]),
-  );
-  files.set('Skill.svg', () => Skill({ size: 48 }));
-  files.set('index.txt', () => index + '\nSkill 技能 Lite Agent skill');
+  const files = new Map();
+  const index = [];
+  function add(name, symbol, keywords) {
+    if (files.has(name + '.svg')) throw Error('Duplicate icon ' + name);
+    files.set(name + '.svg', () => renderGlyph(symbol, 48));
+    index.push(name + ' ' + keywords.replace(/\s+/g, ' ').trim());
+  }
+  for (const name of names) {
+    const { title, category, tag } = metadata.get(name.toLowerCase());
+    add(name, library[name], [title, category, ...tag].join(' '));
+  }
+  for (const [name, symbol] of Object.entries(customIcons)) add(name, symbol, symbol.keywords);
+  const customDir = join(root, 'src/ui/icons');
+  for (const file of readdirSync(customDir).filter((file) => file.endsWith('.svg'))) {
+    add(file.slice(0, -4), () => readFileSync(join(customDir, file), 'utf8'), '浏览器 browser');
+  }
+  files.set('index.txt', () => index.join('\n'));
   files.set('LICENSE.txt', () => readFileSync(join(root, 'node_modules/@icon-park/svg/LICENSE'), 'utf8'));
   return {
     name: 'icon-park',
@@ -136,15 +136,15 @@ function sceneDistribution(files) {
 }
 
 function resourceManifest(files, worker = false) {
-  let serving = false,
-    compressed;
+  let serving = false;
   return {
     name: 'scene-resource-manifest',
     configResolved(config) {
       serving = config.command === 'serve';
-      if (!serving) compressed = prepareCompression(root, resourceDirectories, runtimes, files);
+      if (!serving && !worker) compressed = prepareCompression(root, resourceDirectories, runtimes, files);
     },
     writeBundle({ dir }) {
+      if (worker) return;
       for (const [key, file] of files) {
         if (compressed.has(file)) continue;
         const path = join(dir, key);
@@ -199,6 +199,8 @@ function resourceManifest(files, worker = false) {
         );
       };
       for (const [key, path] of files) {
+        // Workspace meshes, renders and recordings are loaded on the main thread.
+        if (worker && (/\/(?:assets|teleop)\//.test(key) || /\.(?:gltf|webp)$/.test(key))) continue;
         add(key, path, `import.meta.env.BASE_URL+${JSON.stringify(key)}`);
         if (key.endsWith('/scene.json')) scenes[key.slice(7, -11)] = JSON.parse(readFileSync(path, 'utf8'));
       }
@@ -241,6 +243,7 @@ function resourceManifest(files, worker = false) {
 }
 
 const files = sceneFiles();
+let compressed;
 export default defineConfig(({ command, mode }) => ({
   define: { __PLAYGROUND_BUILD__: JSON.stringify(buildDetails()) },
   optimizeDeps: {

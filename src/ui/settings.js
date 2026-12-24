@@ -1,3 +1,5 @@
+import Bug from '@icon-park/svg/es/icons/Bug';
+import { agentDebug, setAgentDebug } from '../create/debug-mode.js';
 import Shield from '@icon-park/svg/es/icons/Shield';
 import Gift from '@icon-park/svg/es/icons/Gift';
 import SettingConfig from '@icon-park/svg/es/icons/SettingConfig';
@@ -59,6 +61,9 @@ function generalSettings(t) {
     </label>
     <label class="settings-row">${glyph(Speed)}<span>${msg.ui.performanceMode}<small>${t.performance}</small></span>
       ${switchInput('performance-mode', performanceMode)}
+    </label>
+    <label class="settings-row">${glyph(Bug)}<span>${t.agentDebug}<small>${t.agentDebugHint}</small></span>
+      ${switchInput('agent-debug', agentDebug)}
     </label>
     <a class="settings-row" href="https://github.com/MetalBrew/metalbrew-playground-lite" target="_blank" rel="noopener noreferrer">
       ${glyph(Github)}<span>${t.repository}</span>GitHub ${glyph(ArrowRightUp, 16)}
@@ -172,6 +177,7 @@ export function openSettings(section = 'general', provider = 'llm') {
       setPressed(button, button.dataset.lang === locale);
     find('input[name="holiday-decorations"]').checked = holidayDecorations;
     find('input[name="performance-mode"]').checked = performanceMode;
+    find('input[name="agent-debug"]').checked = agentDebug;
     find('output').textContent = '';
   }
   function refreshGift() {
@@ -210,6 +216,7 @@ export function openSettings(section = 'general', provider = 'llm') {
     setPerformanceMode(event.target.checked);
     sync();
   };
+  find('input[name="agent-debug"]').onchange = (event) => setAgentDebug(event.target.checked);
   find('[data-reset]').onclick = () => {
     sync();
     confirmation.hidden = false;
@@ -224,6 +231,7 @@ export function openSettings(section = 'general', provider = 'llm') {
   };
   find('[data-confirm]').onclick = () => {
     resetAPI();
+    setAgentDebug(false);
     setThemeMode('auto');
     setHolidayDecorations(true);
     setPerformanceMode(defaultPerformanceMode);

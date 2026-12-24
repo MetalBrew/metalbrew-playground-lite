@@ -1,7 +1,7 @@
 import { motion } from '../ui/lite-motion.js';
 import { msg } from '../locales/index.js';
 import Camera from '@icon-park/svg/es/icons/Camera';
-import { icon } from '../ui/lite-icons.js';
+import { icon, renderGlyph } from '../ui/lite-icons.js';
 import { switchInput } from '../ui/toggle-field.js';
 
 const sides = [
@@ -43,10 +43,7 @@ export function createWristCameraPanels(root, left, right, redraw) {
     return { side, panel, shadow, canvas: null, point: null, anchor: null, mount: null, enabled: false };
   });
 
-  const cameraIcon = Camera({ theme: 'outline', size: 26, fill: 'currentColor', strokeWidth: 3.5 }).replace(
-    /<\?xml[^>]*\?>/,
-    '',
-  );
+  const cameraIcon = renderGlyph(Camera, 26, { strokeWidth: 3.5 });
   const animations = new Set();
   let ready = false,
     level = true,
@@ -406,14 +403,20 @@ export function createWristCameraPanels(root, left, right, redraw) {
       if (panel) observer.observe(panel);
       useMounts(panel ? mounts : liveMounts);
     },
-    toggle(side) {
+    get feeds() {
+      return panels.map((view) => !!view.mount && view.enabled);
+    },
+    toggle(side, enabled = !panels[side].enabled) {
       const view = panels[side];
-      view.enabled = !view.enabled;
+      if (!view?.mount) throw Error('Camera unavailable');
+      if (view.enabled === enabled) return;
+      view.enabled = enabled;
       view.anchor = null;
       sync(true);
     },
     setLevel(value) {
       level = value;
+      sync();
       redraw();
     },
     get level() {

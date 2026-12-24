@@ -1,13 +1,13 @@
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { protocol, reasoningParams } from './reasoning.js';
-import { endpoint } from './api.js';
+import { endpoint } from './endpoint.js';
 
-export async function languageModel(config) {
+export async function languageModel(config, transport = fetch) {
   const baseURL = endpoint(config, '').slice(0, -1);
   const options = {
     apiKey: config.apiKey,
     baseURL,
-    fetch: (url, init) => fetch(url, { ...init, credentials: 'omit' }),
+    fetch: (url, init) => transport(url, { ...init, credentials: 'omit' }),
   };
   const { effort, model } = config;
   switch (protocol(config)) {

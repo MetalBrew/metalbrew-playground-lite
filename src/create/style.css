@@ -143,7 +143,7 @@ body.is-notebook:not(.mobile-workspace) #playground > .cr-sidebar:has(> #interac
 .cr-sidebar .notebook-toolbar>.cr-button[aria-expanded=true] { color: var(--accent-ink); background: var(--surface-active) }
 .cr-sidebar .notebook-window-actions { overflow: hidden }
 body.is-notebook #playground > .cr-sidebar > #detail, body.is-notebook #playground > .cr-sidebar > .cr-chat { overflow: hidden }
-.cr-chat { position: relative; --chat-header: 50px; border-radius: var(--panel-radius); display: flex; flex-direction: column }
+.cr-chat { position: relative; --chat-header: 64px; border-radius: var(--panel-radius); display: flex; flex-direction: column }
 .cr-chat .studio-compose-surface { background: var(--card); border: 1px solid var(--border-soft); border-radius: 18px; padding: 7px; gap: 4px }
 .cr-chat .studio-composer { padding: 10px; width: 100%; flex: none }
 .cr-chat .studio-compose-row { align-items: center; gap: 3px }
@@ -184,7 +184,7 @@ body.is-notebook #playground > .cr-sidebar > #detail, body.is-notebook #playgrou
 }
 .cr-button svg { flex: none }
 .cr-button:hover { color: var(--ink) }
-.cr-line { display: block; width: 100%; color: var(--ink); background: transparent; padding: 1px; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; font: 12px/1.6 'JetBrains Mono Variable', monospace }
+.cr-line { display: block; width: 100%; color: var(--ink); background: transparent; padding: 1px; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; font: 12px/1.6 var(--font-mono) }
 .cr-line.error, .cr-error { color: var(--error-ink) }
 .cr-tree-bar { gap: 0; font-size: var(--text-caption); border-bottom: 1px solid var(--border-soft); min-height: 48px }
 .cr-tree-bar strong { margin-right: auto }
@@ -206,7 +206,7 @@ body.is-notebook #playground > .cr-sidebar > #detail, body.is-notebook #playgrou
 .cr-add { margin: 0 0 18px; gap: 6px }
 .cr-add button { background: var(--surface-hover); padding: 8px 12px }
 .notebook-document>article { position: relative }
-.cr-md { width: 100%; border: 0; border-radius: 10px; background: var(--code-bg); color: var(--ink); padding: 14px; font: 13px/1.6 monospace; resize: vertical }
+.cr-md { width: 100%; border: 0; border-radius: 10px; background: var(--code-bg); color: var(--ink); padding: 14px; font: 13px/1.6 var(--font-mono); resize: vertical }
 .cr-heading { height: var(--chat-header); padding-inline: 16px 10px; z-index: 1 }
 .cr-heading strong { font-size: var(--text-section) }
 .cr-badge { padding: 3px 6px; font-size: 11px; font-weight: 650; color: var(--accent-ink); line-height: 14px; background: var(--surface-active); border-radius: 6px }
@@ -218,7 +218,6 @@ body.is-notebook #playground > .cr-sidebar > #detail, body.is-notebook #playgrou
 .cr-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px }
 .cr-button:disabled { opacity: .4 }
 .cr-log:empty:after { content: attr(data-empty); color: var(--muted); display: block; padding: 12px 0; font-size: var(--text-compact) }
-.cr-previous { font-size: var(--text-caption); color: var(--muted); text-align: center }
 .cr-sidebar .notebook-toolbar>.cr-button { height: 32px; padding-inline: 10px; background: var(--card) }
 .cr-sidebar .cell-heading { min-width: 0; overflow: hidden }
 .cr-tab button:first-child { padding-left: 14px; display: block; max-width: 215px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }

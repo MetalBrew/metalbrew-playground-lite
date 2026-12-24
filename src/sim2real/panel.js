@@ -9,10 +9,25 @@ import { mobileWorkspace } from '../ui/mobile-layout.js';
 import { sessionEndButton } from '../teleop/controls.js';
 import { openRobot } from './connection.js';
 
+export function takePairing() {
+  const url = new URL(location.href);
+  const code = url.searchParams.get('pair')?.toUpperCase();
+  const pairing = /^[A-Z0-9]{4}$/.test(code || '')
+    ? { code, address: url.searchParams.get('address') }
+    : null;
+  if (pairing) {
+    url.searchParams.delete('pair');
+    url.searchParams.delete('address');
+    history.replaceState(history.state, '', url);
+  }
+  return pairing;
+}
+
 const sdk = { devices: new Map() };
 
 function openDevice(pool, motion) {
   const item = {
+    connectionId: {},
     async acquire(op, args) {
       if (item.info.controlAllowed === false) throw Error(msg.robot.wifi);
       if (item.lease || item.acquiring || item.stopping) throw Error(msg.robot.active);
@@ -646,6 +661,7 @@ export function createRobotPanel({
     void start({ code: pairing.code }, pairing.address);
   }
   return {
+    open: () => show(true),
     updateMode,
     addDevice,
     select,

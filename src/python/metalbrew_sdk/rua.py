@@ -427,7 +427,7 @@ class RUA(Vision):
         """Read 5 × 4 joint angles and efforts, limits and five base-frame fingertip positions."""
         return Result(
             {
-                k: np.asarray(v) if v is not None else None
+                k: np.asarray(v) if isinstance(v, list) else v
                 for k, v in self.request("hand", side=side).items()
             }
         )

@@ -22,7 +22,7 @@ test('workspace modules can allocate IDs on HTTP origins without crypto.randomUU
 
 const idle = decodeIdle(readFileSync(new URL('../simulation/idle.npz', scenes)));
 
-test('SIM starts breathing, runs a single app and hands over without another transition', () => {
+test('SIM returns to idle when an app releases control', () => {
   const data = { time: 0, qpos: [0, 0], qvel: [0, 0], ctrl: [] };
   const meta = {
     joints: ['right_shoulder_pitch_joint', 'right_shoulder_roll_joint'],
@@ -58,12 +58,13 @@ test('SIM starts breathing, runs a single app and hands over without another tra
   assert.equal(robot.task, 'playground');
   robot.release('playground');
   assert.equal(robot.task, null);
+  assert.equal(robot.state, 'IDLE');
+  assert.deepEqual([...robot.update().position], meta.home);
   data.time += 5;
-  assert.equal(robot.update(), null);
-  assert.equal(robot.state, 'RUN');
-  assert.deepEqual([...robot.hold], meta.home);
+  assert.deepEqual([...robot.update().position], first);
+  assert.equal(robot.acquire(''), false);
   assert.ok(robot.acquire('teleop'));
-  assert.equal(robot.state, 'RUN');
+  assert.equal(robot.state, 'BUSY');
   assert.equal(robot.task, 'teleop');
   robot.release('teleop');
   assert.equal(robot.task, null);
@@ -100,14 +101,22 @@ test('both arms follow OS interpolation from the measured pose, including an int
   robot.release('teleop');
   assert.deepEqual([...robot.hold], data.qpos);
   assert.equal(robot.task, null);
+  assert.equal(robot.state, 'IDLE');
+  assert.deepEqual([...robot.update().position], data.qpos);
   assert.ok(robot.acquire('rua'));
-  assert.equal(robot.state, 'RUN');
+  data.time += 5;
   assert.equal(robot.update(), null);
-  assert.deepEqual([...robot.hold], data.qpos);
+  assert.equal(robot.state, 'RUN');
+  assert.equal(robot.status().task, 'rua');
+  robot.release('rua');
+  assert.equal(robot.state, 'IDLE');
+});
+
+test('OS idle recording loops every 18 seconds', () => {
+  assert.equal(idle.frames / idle.fps, 18);
 });
 
 test('default IDLE uses the OS absolute first frame, rate, velocity and both end effectors', () => {
-  assert.equal(idle.frames / idle.fps, 36);
   const elbow = idle.joints.indexOf('right_elbow_joint');
   for (const [end, dt, count] of [
     ['gripper', 0.002, 2],
@@ -210,14 +219,16 @@ test('SIM ramps down, releases motor forces, then starts waist before arms', () 
   robot.idle(idle);
   assert.equal(robot.status().phase, 'ramp_up');
   assert.deepEqual(sample(6), [0, 1, 0, 0]);
-  assert.deepEqual(sample(8.5), [0, 1, 0.5, 0]);
+  const waist = idle.position[idle.joints.indexOf('waist_yaw_joint')];
+  const torque = (gain) => gain * (20 * (0.5 + gain * (waist - 0.5) - 0.5) + 8 - 2);
+  assert.deepEqual(sample(8.5), [0, 1, torque(0.5), 0]);
   data.qpos[2] = 1;
-  assert.deepEqual(sample(11), [0, 1, -4, 0]);
+  assert.deepEqual(sample(11), [0, 1, torque(1), 0]);
   assert.equal(sample(12.25)[0], 0.5);
   data.time = 13.5;
   assert.deepEqual(
     [...robot.update().position],
-    [0, idle.position[idle.joints.indexOf('right_elbow_joint')]],
+    [waist, idle.position[idle.joints.indexOf('right_elbow_joint')]],
   );
   assert.equal(robot.state, 'IDLE');
   assert.ok(robot.acquire('playground'));
@@ -260,6 +271,7 @@ test('all workspace scenes include both local home pages, model variants and wor
       for (const [, name] of html.matchAll(/data-icon="([^"]+)"/g)) {
         assert.ok(
           Object.hasOwn(customIcons, name) ||
+            existsSync(new URL('../ui/icons/' + name + '.svg', scenes)) ||
             existsSync(new URL('../../node_modules/@icon-park/svg/es/icons/' + name + '.js', scenes)),
           id + ': ' + name,
         );

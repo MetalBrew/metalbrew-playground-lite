@@ -418,7 +418,9 @@ function renderUI(time) {
             ? failure.slice(0, 180)
             : [...steps]
                 .filter(([id]) => labels[id])
-                .map(([id, value]) => `${value === 'done' ? '✓' : '◌'}  ${labels[id]}`)
+                .map(([id, value]) =>
+                  value === 'done' ? `${labels[id]} · ${msg.common.done}` : labels[id] + '…',
+                )
                 .join('\n'),
         },
         ...(failure ? [{ buttons: [{ id: 'retry', text: msg.webxr.reload, primary: true }] }] : []),

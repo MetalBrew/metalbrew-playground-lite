@@ -1,8 +1,9 @@
+import Announcement from '@icon-park/svg/es/icons/Announcement';
 import { msg } from '../locales/index.js';
 import { gestureIcon } from '../gesture/graphics.js';
 import { element } from './controls.js';
 import { motion } from './lite-motion.js';
-import { icon } from './lite-icons.js';
+import { glyph, icon } from './lite-icons.js';
 import { robotAvatar } from './robot-avatar.js';
 
 export function targetBadge(robot) {
@@ -21,7 +22,7 @@ export function mountTeleopMenu(menu, trigger, { ui, start }, onActive) {
   const demo = element('button', 'teleop-demo');
   demo.type = 'button';
   demo.dataset.action = 'demo';
-  demo.innerHTML = `<span class="demo-emoji" aria-hidden="true">📢</span><span>${msg.ui.watchDemo}</span>${icon('arrow', 18)}`;
+  demo.innerHTML = `${glyph(Announcement, 18)}<span>${msg.ui.watchDemo}</span>${icon('arrow', 18)}`;
   demo.onclick = () => menu.hidePopover();
   const solvers = element('label', 'teleop-solver', msg.ui.ik);
   const select = element('select', '');

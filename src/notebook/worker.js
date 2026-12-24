@@ -194,7 +194,7 @@ function describeWorld(ctx, robots, world) {
     dt: model.opt.timestep,
     visualBodies,
     movable,
-    simulation: simulationConfiguration(model, {}),
+    simulation: simulationConfiguration(model),
     render_bodies: Array.from({ length: model.nbody }, (_, i) => i),
   };
   delete meta.sharedGeoms;
@@ -815,9 +815,12 @@ function createTransport(slot, owner) {
       const height = remote.status().lift?.height;
       if (Number.isFinite(height)) query.qpos[meta.lift.qadr] = height;
     }
-    meta.qadr.forEach((index, i) => {
-      query.qpos[index] = q[i];
-    });
+    // Unmeasured joints outside the requested chain stay at the model pose.
+    if (q) {
+      for (let i = 0; i < meta.qadr.length; i++) {
+        if (!remote || Number.isFinite(q[i])) query.qpos[meta.qadr[i]] = q[i];
+      }
+    }
     if (fingers)
       meta.hand_q[side].forEach((index, i) => {
         query.qpos[index] = fingers[i];
@@ -1100,7 +1103,7 @@ function createTransport(slot, owner) {
     },
     base() {
       const i = meta.base;
-      if (remote) forward(meta.joints.map((name) => remote.joint(name)[0]));
+      if (remote) forward();
       const source = remote ? query : data;
       return [...source.xpos.slice(i * 3, i * 3 + 3), ...source.xmat.slice(i * 9, i * 9 + 9)];
     },
@@ -1298,6 +1301,7 @@ async function initialize(message) {
   if (environment.mode === 'dynamics' && physics.scripts.has('scene/scripts/physics.js')) {
     createWorld = createSceneWorld.bind(null, mj, downloads);
   }
+  progress('simulation', 'active');
   const render = await switchModel(physics, false, true);
   if (message.checkpoint) restore(message.checkpoint);
   else if (extension.step || extension.beforeStep) {
@@ -1341,7 +1345,7 @@ async function initializeKernel(owner, files) {
     py.FS.writeFile(file, source);
   }
   if (owner.interrupt) py.setInterruptBuffer(owner.interrupt);
-  registerPackages(py, emit);
+  owner.refreshPackages = registerPackages(py, emit, owner === workspace);
   if (owner.target) {
     owner.robotRequest = py.runPython('from metalbrew_sdk.rua_device import request\nrequest');
     owner.py = py;
@@ -1424,9 +1428,11 @@ async function reuse(message) {
   seed = message.modules;
   workspace.filesystem?.mount(seed);
   token = message.id;
+  workspace.refreshPackages?.(true);
   states.clear();
   if (data) reset(false);
   progress('worker', 'done');
+  if (environment.engines?.includes('Jolt')) progress('particles', 'done');
   for (const [step, keys] of Object.entries(notebookResources(environment))) {
     if (!['simulation', 'ik'].includes(step)) continue;
     for (const key of keys)
@@ -1498,6 +1504,7 @@ async function execute(owner, message) {
         if (source === item.id || !simulations.has(key)) claimed.delete(key);
       emit('cell', { state: 'running', count: kernel.execution_count() });
       success = await kernel.execute(item.source, item.id, 'cell-request-' + ++requestSerial);
+      owner.refreshPackages();
       emit('cell', { state: owner.stopped ? 'stopped' : success ? 'done' : 'error' });
       if (!success) break;
     }
@@ -1548,7 +1555,10 @@ self.onmessage = async ({ data: message }) => {
     const session = message.session ?? workspace.id;
     if (message.type === 'release-control') {
       const owner = clients.get(session);
-      if (!remote && owner?.app === 'agent' && !owner.run) finishControl(owner);
+      if (owner?.app === 'agent' && !owner.run) {
+        finishControl(owner);
+        snapshot();
+      }
       return;
     }
     if (message.type === 'end-task') {

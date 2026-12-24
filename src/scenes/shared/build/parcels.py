@@ -277,8 +277,9 @@ class ParcelWorkstation(RobotScene):
         )
         self.tune_position_servos()
         self.model.opt.solver = mujoco.mjtSolver.mjSOL_NEWTON
-        self.model.geom_solref[self.model.geom_contype >= 128] = (0.006, 1)
-        self.model.geom_solimp[self.model.geom_contype >= 128] = (
+        environment = (self.model.geom_contype & (128 | 256)) != 0
+        self.model.geom_solref[environment] = (0.006, 1)
+        self.model.geom_solimp[environment] = (
             0.99,
             0.9999,
             0.0001,

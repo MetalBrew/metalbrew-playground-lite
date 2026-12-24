@@ -24,9 +24,10 @@ export function chatNavigation(header, activate, newChat, remove) {
     if (show) update();
   });
   history.setAttribute('aria-expanded', 'false');
-  const add = button(t.newChat, Plus, newChat);
-  const reset = button(t.resetRua, Refresh, () => remove(activeId));
-  header.append(history, add, reset);
+  const add = button(t.newChatShort, Plus, newChat, element('span', '', t.newChatShort));
+  const reset = button(t.resetRua, Refresh, () => remove(activeId), element('span', '', t.reset));
+  history.classList.add('chat-sidebar-toggle');
+  header.append(add, reset, history);
   const bar = element('div', 'cr-tree-bar');
   bar.append(
     element('strong', '', t.chats),
@@ -61,10 +62,11 @@ export function chatNavigation(header, activate, newChat, remove) {
     newChat();
     runtime().picked();
   }
+  let newPage;
   function entry(id, previous, short) {
     if (!id) {
-      if (previous) return previous;
-      const start = button(t.newChat, Plus, startChat, t.newChat);
+      const start = previous?.title === t.newChat ? previous : button(t.newChat, Plus, startChat, t.newChat);
+      start.setAttribute('aria-pressed', String(newPage));
       start.classList.add('chat-start');
       return start;
     }
@@ -136,6 +138,19 @@ export function chatNavigation(header, activate, newChat, remove) {
   }
   function update() {
     t = msg.createMode;
+    if (add.title !== t.newChatShort) {
+      for (const [node, title] of [
+        [history, t.chats],
+        [add, t.newChatShort],
+        [reset, t.resetRua],
+      ]) {
+        node.title = title;
+        node.setAttribute('aria-label', title);
+      }
+      add.lastChild.textContent = t.newChatShort;
+      reset.lastChild.textContent = t.reset;
+      bar.firstChild.textContent = t.chats;
+    }
     const rua = [],
       agents = [],
       groups = new Map();
@@ -145,8 +160,10 @@ export function chatNavigation(header, activate, newChat, remove) {
       if (chat.binding) rua.push(id);
       else if (chat.length || chat.draft || chat.attachments?.length) agents.push(id);
     }
-    add.hidden = !!turns()?.binding;
-    reset.hidden = !add.hidden;
+    const current = turns();
+    newPage = !current?.binding && !agents.includes(activeId);
+    add.hidden = !!current?.binding || !current?.length;
+    reset.hidden = !current?.binding;
     history.toggleAttribute('data-unread', unread);
     document.getElementById('create-tab-0')?.toggleAttribute('data-unread', unread);
 
@@ -175,7 +192,7 @@ export function chatNavigation(header, activate, newChat, remove) {
     const items = [];
     if (rua.length)
       items.push({ heading: t.ruaAgents, hint: t.ruaDescription }, ...rua.map((id) => ({ id })));
-    items.push({ heading: 'Agent', hint: t.agentDescription }, { start: true });
+    items.push({ heading: t.globalChat, hint: t.agentDescription }, { start: true });
     for (const id of agents) {
       const folder = directories.get(id);
       if (!groups.has(folder)) groups.set(folder, []);

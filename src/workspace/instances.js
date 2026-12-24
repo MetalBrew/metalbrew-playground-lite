@@ -56,6 +56,25 @@ function extract(doc) {
   return { root, names, links, key };
 }
 
+function deviceJoints(doc, section, root, { id, model }) {
+  function joint(body, name, axis, range, type = 'hinge') {
+    const node = doc.createElement('joint');
+    for (const [key, value] of Object.entries({ name: id + '/' + name, type, axis, range }))
+      node.setAttribute(key, value);
+    const parent = body === 'base_link' ? root : root.querySelector('body[name="' + id + '/' + body + '"]');
+    parent.append(node);
+  }
+  joint('head_yaw_link', 'head_yaw_joint', '0 0 1', '-2.618 2.618');
+  joint('head_pitch_link', 'head_pitch_joint', '0 1 0', '-1.57 1.57');
+  if (model === 'semi_lv1_lift') {
+    joint('base_link', 'lift_joint', '0 0 1', '0 0.3', 'slide');
+    const lift = doc.createElement('motor');
+    lift.setAttribute('name', id + '/lift');
+    lift.setAttribute('joint', id + '/lift_joint');
+    section('actuator').append(lift);
+  }
+}
+
 export async function assemble(xml, robots, additions) {
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
   const world = doc.querySelector('worldbody');
@@ -101,7 +120,14 @@ export async function assemble(xml, robots, additions) {
     return cache.get(key);
   }
   for (const robot of robots) {
-    const source = await load(robot);
+    const device = robot.tools;
+    const template = device
+      ? {
+          model: 'semi_lv1',
+          effector: device.left === 'wuji_hand2' && device.right === 'wuji_hand2' ? 'hand' : 'gripper',
+        }
+      : robot;
+    const source = await load(template);
     function scoped(node, names = source.names) {
       const copy = node.cloneNode(true);
       for (const child of [copy, ...copy.querySelectorAll('*')]) {
@@ -112,17 +138,23 @@ export async function assemble(xml, robots, additions) {
     }
     const body = scoped(source.root);
     let links = source.links;
-    if (robot.handSide) {
-      const hand = await load({ ...robot, effector: 'hand' });
-      const side = robot.handSide;
-      const wrist = side + '_wrist_pitch_link';
-      body
-        .querySelector('body[name="' + robot.id + '/' + wrist + '"]')
-        .replaceWith(scoped(hand.root.querySelector('body[name="' + wrist + '"]'), hand.names));
-      const belongs = ([, node]) =>
-        [...node.attributes].some((a) => refs.test(a.name) && a.value.startsWith(side + '/'));
-      links = links.filter((row) => !belongs(row));
-      for (const [tag, node] of hand.links.filter(belongs)) section(tag).append(scoped(node, hand.names));
+    if (device) {
+      deviceJoints(doc, section, body, robot);
+      for (const [side, tool] of Object.entries(device)) {
+        if (tool && (tool === 'wuji_hand2') === (template.effector === 'hand')) continue;
+        const belongs = ([, node]) =>
+          [...node.attributes].some((a) => refs.test(a.name) && a.value.startsWith(side + '/'));
+        links = links.filter((row) => !belongs(row));
+        const wrist = side + '_wrist_pitch_link';
+        const mount = body.querySelector('body[name="' + robot.id + '/' + wrist + '"]');
+        if (!tool) {
+          mount.querySelector('body[name^="' + robot.id + '/' + side + '/"]')?.remove();
+          continue;
+        }
+        const hand = await load({ ...template, effector: 'hand' });
+        mount.replaceWith(scoped(hand.root.querySelector('body[name="' + wrist + '"]'), hand.names));
+        for (const [tag, node] of hand.links.filter(belongs)) section(tag).append(scoped(node, hand.names));
+      }
     }
     place(body, robot);
     world.append(body);

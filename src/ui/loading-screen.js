@@ -5,8 +5,30 @@ import { motion } from './lite-motion.js';
 
 const exits = new WeakMap();
 
-export const workspaceStep = { id: 'workspace', label: msg.loading.workspace, resources: [] };
-export const stageStep = { id: 'stage', label: msg.loading.renderer, resources: [] };
+export function loadingPlan(entry, { workspace, stage, teleop, readOnly, observer, workerStarted }) {
+  const t = msg.loading;
+  const steps = [];
+  const add = (id, label = t[id]) => steps.push({ id, label, resources: [] });
+  if (workspace) add('workspace');
+  if (stage) add('stage', t.renderer);
+  if (teleop) add('teleop');
+  add('scene', t.interface);
+  if (entry.preview) add('model');
+  if (!readOnly) {
+    if (entry.lab === 'video') {
+      add('simulation', t.motion);
+      add('video');
+    } else {
+      if (entry.studio || !observer || !workerStarted) add('worker', entry.studio ? t.generator : t.worker);
+      add('simulation');
+      if (entry.teleop) add('ik', t.keyik);
+      if (entry.engines?.includes('Jolt')) add('particles');
+      else if (observer && entry.config.resources?.length) add('resources');
+    }
+  }
+  add('ready', t.firstFrame);
+  return steps;
+}
 
 export function createLoadingScreen() {
   const screen = document.createElement('div');
@@ -60,7 +82,13 @@ export function finishLoadingScreen(screen, onExit) {
 export function setLoadingSteps(screen, steps) {
   const list = screen.querySelector('ol');
   list.style.transform = '';
-  list.innerHTML = loadingStepRows(steps);
+  if (
+    list.children.length !== steps.length ||
+    steps.some(
+      ({ id, label }, i) => list.children[i].dataset.step !== id || list.children[i].textContent !== label,
+    )
+  )
+    list.innerHTML = loadingStepRows(steps);
   updateLoadingSteps(
     list.children,
     steps.map(({ value }) => value === 1),

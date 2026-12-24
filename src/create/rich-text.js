@@ -6,10 +6,10 @@ import { Image } from '@tiptap/extension-image';
 import TextBold from '@icon-park/svg/es/icons/TextBold';
 import TextItalic from '@icon-park/svg/es/icons/TextItalic';
 import Link from '@icon-park/svg/es/icons/LinkOne';
+import Check from '@icon-park/svg/es/icons/Check';
 import Down from '@icon-park/svg/es/icons/Down';
 import { element, button } from '../ui/controls.js';
 import { locale } from '../locales/index.js';
-import { ask } from '../ui/prompt.js';
 import './rich-text.css';
 
 const t = (zh, en) => (locale === 'zh' ? zh : en);
@@ -37,32 +37,72 @@ function formatting(editor, host) {
   select.prepend(label);
   for (const [name, , command] of styles)
     choices.append(
-      button(name, null, () => {
-        command(editor.chain().focus()).run();
-        choices.hidden = true;
-      }),
+      button(
+        name,
+        Check,
+        () => {
+          command(editor.chain().focus()).run();
+          choices.hidden = true;
+        },
+        name,
+      ),
     );
-  const link = button(t('链接', 'Link'), Link, async () => {
-    const href = await ask(t('链接', 'Link'), '', t('应用', 'Apply'), {
-      initial: editor.getAttributes('link').href || 'https://',
-    });
-    if (href && !editor.isDestroyed) editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
+  const url = element('input', 'rich-url');
+  url.placeholder = 'https://';
+  url.setAttribute('aria-label', t('链接地址', 'Link URL'));
+  const apply = button(t('应用', 'Apply'), Check, () => {
+    const href = url.value.trim();
+    const chain = editor.chain().focus().extendMarkRange('link');
+    (href ? chain.setLink({ href }) : chain.unsetLink()).run();
+    hide();
   });
+  const link = button(t('链接', 'Link'), Link, () => {
+    choices.hidden = true;
+    url.value = editor.getAttributes('link').href || '';
+    tools.classList.add('editing-link');
+    position();
+    url.focus();
+    url.select();
+  });
+  url.onkeydown = (event) => {
+    event.stopPropagation();
+    if (event.isComposing) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      apply.click();
+    } else if (event.key === 'Escape') {
+      hide();
+      editor.commands.focus();
+    }
+  };
   const bold = button(t('粗体', 'Bold'), TextBold, () => editor.chain().focus().toggleBold().run());
   const italic = button(t('斜体', 'Italic'), TextItalic, () => editor.chain().focus().toggleItalic().run());
-  tools.append(link, bold, italic, select, choices);
-  tools.onmousedown = (e) => e.preventDefault();
+  bold.classList.add('rich-bold');
+  tools.append(link, bold, italic, select, choices, url, apply);
+  tools.onmousedown = (event) => {
+    if (event.target !== url) event.preventDefault();
+  };
+  tools.onfocusout = (event) => {
+    if (!tools.contains(event.relatedTarget)) hide();
+  };
   host.append(tools);
   function hide() {
+    tools.classList.remove('editing-link');
     choices.hidden = true;
     if (tools.matches(':popover-open')) tools.hidePopover();
   }
+  let selecting = false,
+    rect;
+  function position() {
+    tools.style.left = Math.max(8, Math.min(innerWidth - tools.offsetWidth - 8, rect.left)) + 'px';
+    tools.style.top = (rect.top > 55 ? rect.top - tools.offsetHeight - 6 : rect.bottom + 5) + 'px';
+  }
   function update() {
+    if (selecting || tools.contains(document.activeElement)) return;
     const { empty, from, to } = editor.state.selection;
     if (!host.isConnected || !editor.isFocused || empty || !editor.state.doc.textBetween(from, to))
       return hide();
-    const rect =
-      window.getSelection()?.rangeCount && window.getSelection().getRangeAt(0).getBoundingClientRect();
+    rect = window.getSelection()?.rangeCount && window.getSelection().getRangeAt(0).getBoundingClientRect();
     if (!rect || !rect.width) return hide();
     label.textContent =
       styles.slice(1).find(([, key, , attrs]) => editor.isActive(key, attrs))?.[0] ?? styles[0][0];
@@ -71,8 +111,7 @@ function formatting(editor, host) {
     for (const [key, control] of Object.entries({ bold, italic, link }))
       control.setAttribute('aria-pressed', editor.isActive(key));
     if (!tools.matches(':popover-open')) tools.showPopover();
-    tools.style.left = Math.max(8, Math.min(innerWidth - tools.offsetWidth - 8, rect.left)) + 'px';
-    tools.style.top = (rect.top > 55 ? rect.top - tools.offsetHeight - 6 : rect.bottom + 5) + 'px';
+    position();
     choices.classList.toggle('above', rect.top > innerHeight / 2);
   }
   let frame;
@@ -80,10 +119,25 @@ function formatting(editor, host) {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(update);
   }
+  function endSelection() {
+    selecting = false;
+    document.removeEventListener('pointerup', endSelection, true);
+    document.removeEventListener('pointercancel', endSelection, true);
+    refresh();
+  }
+  editor.view.dom.addEventListener('pointerdown', () => {
+    selecting = true;
+    hide();
+    document.addEventListener('pointerup', endSelection, true);
+    document.addEventListener('pointercancel', endSelection, true);
+  });
   editor
     .on('transaction', refresh)
-    .on('blur', hide)
+    .on('blur', ({ event }) => {
+      if (!tools.contains(event.relatedTarget)) hide();
+    })
     .on('destroy', () => {
+      if (selecting) endSelection();
       cancelAnimationFrame(frame);
       tools.remove();
     });

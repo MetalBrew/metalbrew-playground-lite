@@ -1,6 +1,6 @@
 @font-face {
   font-family:'Pairing Mono';
-  src:url('../ui/hmi/fonts/PairingMono-Bold.ttf') format('truetype');
+  src:url('./PairingMono-Bold.ttf') format('truetype');
   font-weight:700;
   font-display:swap;
 }
@@ -121,7 +121,7 @@
 .sim2real-code{position:relative}
 .sim2real-code>div{display:flex;gap:7px}
 .sim2real-code span{width:clamp(34px,15cqi,46px);height:48px;display:grid;place-items:center;border-radius:var(--control-radius,8px);background:var(--sim2real-code-bg);box-shadow:inset 0 0 0 1px var(--sim2real-code-edge);color:var(--ink);transition:box-shadow var(--motion-feedback)}
-.sim2real-code span,.sim2real-verify strong{font:700 22px/1 'Pairing Mono',monospace}
+.sim2real-code span,.sim2real-verify strong{font:700 22px/1 'Pairing Mono',var(--font-mono)}
 .sim2real-code input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:text}
 .sim2real-code:focus-within .is-current{box-shadow:inset 0 0 0 2px var(--sim2real-accent)}
 .sim2real-ip{width:100%;min-height:42px;padding:9px 12px;background:var(--surface-low);color:var(--ink);border:1px solid var(--border);border-radius:var(--control-radius,8px);font-size:var(--text-body);font-weight:var(--weight-body)}

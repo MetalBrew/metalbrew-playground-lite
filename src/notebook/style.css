@@ -67,7 +67,7 @@
 .notebook-cell .cell-action[data-nb="stop"]{color:var(--danger)}
 .notebook-cell .cell-action[data-nb="stop"]:hover{background:#f56c6c24}
 .notebook-cell .cell-action:hover{background:var(--surface-hover)}
-.cell-output{font-family:'JetBrains Mono Variable',monospace;font-size:var(--text-caption);line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;max-height:600px;overflow:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:var(--border) transparent;margin:0;padding:var(--cell-inset);background:var(--surface-low);border-top:1px solid var(--border-soft);color:var(--ink)}
+.cell-output{font-family:var(--font-mono);font-size:var(--text-caption);line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;max-height:600px;overflow:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:var(--border) transparent;margin:0;padding:var(--cell-inset);background:var(--surface-low);border-top:1px solid var(--border-soft);color:var(--ink)}
 .cell-output.has-error{color:var(--error-ink)}
 .notebook-cell .cm-editor{outline:none}
 .notebook-cell .cm-editor .cm-content{line-height:1.65}
@@ -115,7 +115,7 @@
 .cell-result>pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
 .notebook-form .notebook-markdown p:first-child{margin-top:0}
 .notebook-form:not([hidden])+.cell-result:not([hidden]){margin-top:12px}
-.cell-output :is(.notebook-markdown,.notebook-form-fields,.notebook-widget,.cell-parameter-notice-body){white-space:normal;font-family:"Source Han Sans SC VF","Noto Sans SC Variable","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif;color:var(--ink)}
+.cell-output :is(.notebook-markdown,.notebook-form-fields,.notebook-widget,.cell-parameter-notice-body){white-space:normal;font-family:var(--font-sans);color:var(--ink)}
 .cell-output .notebook-markdown{font-size:var(--text-body)}
 .cell-output .notebook-markdown a{color:var(--link)}
 .cell-output .notebook-form .notebook-markdown{color:color-mix(in srgb,var(--ink) 82%,transparent)}

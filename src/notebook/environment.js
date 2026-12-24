@@ -72,26 +72,15 @@ export function environmentIdentity({ physics, ...environment }) {
   ]);
 }
 
-export const resourceLabels = {
-  simulation: msg.loading.simulation,
-  ik: msg.notebook.fitting,
-  python: msg.notebook.pyodide,
-  'pyodide-kernel': msg.notebook.kernel,
-  ipywidgets: msg.notebook.widgets,
-  numpy: msg.notebook.numpy,
-  scipy: msg.notebook.scipy,
-  matplotlib: msg.notebook.matplotlib,
-  pillow: msg.notebook.pillow,
-  'opencv-python': msg.notebook.opencv,
-};
-
 export function environmentVersions(environment) {
   if (!environment) return [];
   const result = [
-    ['Python', lock.info.python, 'https://www.python.org/'],
-    ['Pyodide', project.dependencies.pyodide, 'https://pyodide.org/'],
+    ['Python', environment.python, 'https://www.python.org/'],
+    ['Pyodide', environment.pyodide, 'https://pyodide.org/'],
   ];
   const sites = {
+    pygments: ['Pygments'],
+    'prompt-toolkit': ['prompt_toolkit'],
     ipython: ['IPython', 'https://ipython.org/'],
     ipywidgets: ['ipywidgets', 'https://ipywidgets.readthedocs.io/'],
     numpy: ['NumPy', 'https://numpy.org/'],
@@ -100,8 +89,9 @@ export function environmentVersions(environment) {
     pillow: ['Pillow', 'https://python-pillow.org/'],
     'opencv-python': ['OpenCV', 'https://opencv.org/'],
   };
-  for (const name of packageClosure(environment.packages))
-    if (sites[name])
-      result.push([sites[name][0], packages[name.replaceAll('_', '-')].version, sites[name][1]]);
+  for (const [name, version] of environment.packages) {
+    const [title, url] = sites[name] ?? [name];
+    result.push([title, version || '—', url]);
+  }
   return result;
 }

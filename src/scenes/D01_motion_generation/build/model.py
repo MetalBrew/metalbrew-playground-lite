@@ -166,7 +166,12 @@ def export(variant, tools):
     (target / "physics.json").write_text(
         json.dumps(clean(meta), ensure_ascii=False, separators=(",", ":")) + "\n"
     )
-    result = export_scene(SimpleNamespace(model=model, data=data), name)
+    result = export_scene(
+        SimpleNamespace(
+            model=model, data=data, hidden_bodies=(), hidden_geoms=(), render_flex=False
+        ),
+        name,
+    )
     result["camera"] = {"position": [1.70, 1.19, 0.27], "target": [0, 0.89, 0]}
     print(f"{name}: {len(names)} joints, MuJoCo {mujoco.__version__}")
     return name, result

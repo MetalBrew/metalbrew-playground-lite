@@ -239,13 +239,17 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
     request,
     close,
     preview(name, after) {
-      if (!previews.has(name)) {
-        previews.set(
-          name,
-          request('camera', { name, after, timeout: 2, preview: true }).finally(() => previews.delete(name)),
-        );
+      // The gateway allows one pending preview per camera.
+      const pending = previews.get(name);
+      if (pending) {
+        if (pending.after === after) return pending.frame;
+        return pending.frame.then(() => this.preview(name, after));
       }
-      return previews.get(name);
+      const frame = request('camera', { name, after, timeout: 2, preview: true }).finally(() =>
+        previews.delete(name),
+      );
+      previews.set(name, { after, frame });
+      return frame;
     },
     command(value) {
       if (state.readyState !== 'open') return close(Error(msg.robot.disconnected));

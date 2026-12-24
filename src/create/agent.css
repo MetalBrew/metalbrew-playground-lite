@@ -4,7 +4,7 @@
 .agent-menu small { margin-bottom: 7px }
 .agent-menu [aria-pressed=true], .cr-chat .cr-button[aria-pressed=true] { color:var(--accent-ink);background:var(--surface-active) }
 .agent-badges { display:flex; align-items:center; flex:none; white-space:nowrap }
-.agent-badges:has(.agent-robots) { flex:1 0 min(13em, 44%) }
+.agent-badges:has(.agent-robots) { min-width:0; flex:1 1 min(13em, 44%) }
 .agent-badges .agent-robots { order:-1 }
 .agent-badges .agent-real {
   order:1; flex:none; text-align:center; overflow:hidden; width:4em; margin-inline-start:4px;
@@ -121,20 +121,48 @@
   .agent-diff { animation:agent-enter .2s var(--ease) both }
   @keyframes agent-enter { from { opacity:0; transform:translateY(-8px) scale(.985) } }
 }
-.agent-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .cr-heading .agent-title {
-  display:flex; align-items:baseline; gap:7px; flex:0 1 auto; margin-inline-end:auto;
-  flex-wrap:wrap; overflow:hidden; height:1.5em; line-height:1.5
+  min-width:0; margin-inline-end:auto; display:flex; flex-direction:column; gap:4px; line-height:1.25
 }
-.agent-title > * { text-overflow:ellipsis; overflow:hidden; white-space:nowrap }
-.is-rua .agent-title { align-items:center; flex-wrap:nowrap }
-.agent-title .cr-badge { flex:none; border:1px solid color-mix(in srgb,var(--robot-color) 65%,transparent) }
+.cr-heading:has(.agent-robots) .agent-title { min-width:6em }
+.agent-title > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.chat-tags { display:flex; align-items:center; gap:4px; min-width:0 }
+.agent-title .cr-badge { flex:none; border:1px solid var(--border-soft) }
+.chat-tags .cr-badge { display:block; color:var(--muted); background:transparent }
+.is-rua .agent-title .cr-badge { border-color:color-mix(in srgb,var(--robot-color) 65%,transparent) }
+.chat-example { position:relative; min-width:4em; overflow:hidden }
+.chat-example .cr-badge { width:max-content; white-space:nowrap }
+.chat-example:not(.is-short) > :last-child { display:none }
+.chat-example.is-short > :first-child { visibility:hidden }
+.chat-example.is-short > :last-child { position:absolute; inset:0 auto auto 0 }
+.agent-title:has(.chat-tags > :first-child[hidden]), .is-rua .agent-title { flex-direction:row; gap:7px; align-items:center }
 .agent-title .cr-badge.is-idle { background:transparent; border-style:dashed }
 .rua-keyik { display:flex; align-items:center; gap:5px; font-size:var(--text-caption); cursor:pointer }
 .rua-keyik:has(:disabled) { opacity:.55 }
 .rua-keyik input[role=switch] { width:40px; height:23px; flex-basis:40px }
 .rua-keyik input[role=switch]::after { width:18px; height:17px }
 .cr-heading > button { flex-shrink:0 }
+.cr-chat .cr-heading > .cr-button:has(span) {
+  width:auto; min-width:32px; padding-inline:7px; gap:5px; white-space:nowrap; font-size:var(--text-compact)
+}
+.cr-heading .chat-sidebar-toggle {
+  position:relative; z-index:1; margin-inline-start:3px; background:var(--card); box-shadow:inset 0 0 0 1px var(--border-soft)
+}
+@container (width < 476px) {
+  .cr-heading:has(.agent-debug-export:not([hidden])):has(.agent-robots, > [aria-haspopup]:not([hidden])) > button:not(.agent-debug-export) span { display:none }
+}
+@container (width < 340px) {
+  .cr-heading:has(.agent-debug-export:not([hidden])) > button span { display:none }
+}
+@container (width < 390px) {
+  .cr-heading:has(.agent-robots) > button:not(.agent-debug-export) span { display:none }
+}
+@container (width < 350px) {
+  .is-rua .cr-heading:has(> [aria-haspopup]:not([hidden])) > button span { display:none }
+}
+@container (width < 300px) {
+  .cr-heading > button span { display:none }
+}
 .cr-chat .studio-composer .agent-field { min-width:0 }
 .cr-chat mark { border-radius:5px; background:color-mix(in srgb,var(--accent) 19%,transparent); color:inherit; box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 13%,transparent) }
 .cr-chat .studio-compose-row :is([data-studio=attach],.studio-send) { width:32px; height:32px; padding:0 }

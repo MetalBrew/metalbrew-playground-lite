@@ -14,6 +14,7 @@ const base = '/examples/D01_motion_generation/';
 function summary({ id, metadata, report, example }) {
   return {
     id,
+    scene: 'D01_motion_generation',
     name: metadata.name,
     version: metadata.version,
     example: !!example,
@@ -147,6 +148,7 @@ export function motionTools({ action, active, access, signal, media, text, edita
         for (const event of events) counts[event[2]]++;
         return {
           music_id,
+          warnings: result.warnings,
           path: write(ref, JSON.stringify(result.timeline)),
           ...timing,
           ...result.levels,

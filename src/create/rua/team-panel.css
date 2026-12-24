@@ -1,3 +1,11 @@
+.rua-trigger-slot { flex:none; anchor-name:--rua-trigger }
+.cr-heading > button:popover-open {
+  position:fixed; position-anchor:--rua-trigger; inset:auto; right:anchor(right); top:anchor(top);
+  margin:0; border:0; overflow:visible
+}
+.chat-top .cr-heading > button[aria-haspopup][aria-expanded=true]:hover {
+  background:color-mix(in srgb,var(--robot-color) 28%,transparent); color:var(--ink)
+}
 .cr-popover.rua-team {
   width:min(350px,100vw - 20px); grid-template-rows:auto auto minmax(0,1fr);
   height:min(408px,60dvh); padding:12px; overflow:clip; white-space:normal
@@ -12,7 +20,7 @@
 .rua-team article { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:3px 7px; align-items:center; padding:9px 6px }
 .rua-team article + article { border-top:1px solid var(--border-soft) }
 .rua-team article p { grid-column:2/-1; white-space:pre-wrap; margin:0; line-height:1.55; overflow-wrap:anywhere }
-.rua-team .robot-avatar, .rua-team .robot-avatar svg { width:24px; height:24px }
+.rua-team .robot-avatar { width:24px; height:24px }
 .rua-team time { color:var(--muted); font-size:var(--text-caption); line-height:1.5 }
 .rua-team-empty {
   display:grid; justify-items:center; align-content:center; gap:12px; min-height:100%;

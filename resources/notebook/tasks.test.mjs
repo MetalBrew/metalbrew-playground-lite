@@ -28,13 +28,16 @@ function runtime(backend = 'sim', confirm = async () => false) {
     },
   });
   function start(robot) {
-    const signal = new AbortController().signal;
+    const controller = new AbortController();
+    const { signal } = controller;
     const chat = robot ? { binding: { ...robot, backend, project: project.id } } : {};
+    const errors = [];
+    chat.task = { controller, stop: () => controller.abort(), controlError: (error) => errors.push(error) };
     const ctx = tasks.begin(signal, chat, {
       status: () => ({ backend, ready: true, robots, selected: 'Cyan' }),
       ruaSession: (input) => input.action,
     });
-    return { ...ctx, binding: chat.binding, end: () => tasks.end(signal) };
+    return { ...ctx, signal, errors, binding: chat.binding, end: () => tasks.end(signal) };
   }
   return { tasks, sent, released, start, listeners, robots, devices };
 }
@@ -113,5 +116,57 @@ test('Agent handoffs use REAL permission for the named device', async () => {
   agent.permission.set('full');
   assert.equal(await agent.ruaSession(input), 'send');
   assert.deepEqual(asked, [['Amber · Amber', 'inspect']]);
+  tasks.dispose();
+});
+
+test('a dedicated RUA turn holds no workspace subscription', () => {
+  const {start, robots, listeners} = runtime();
+  const rua = start(robots[0]);
+  assert.equal(listeners.size, 0);
+  rua.end();
+});
+
+test('Control loss returns the cause to global tools and stops only bound RUA turns', async () => {
+  const { tasks, start, sent, robots, released } = runtime();
+  const agent = start();
+  const run = agent.runCode('move()');
+  const { session } = sent.at(-1);
+  const task = tasks.get(session);
+  task.interruptControl('Cyan stopped from SIM');
+  assert.equal(sent.at(-1).type, 'stop');
+  assert.deepEqual(released, [session]);
+  tasks.receive({ type: 'finished', session, stopped: true });
+  const result = await run;
+  assert.equal(result.success, false);
+  assert.match(result.reason, /Cyan stopped from SIM/);
+  assert.deepEqual(agent.errors, []);
+  const next = agent.runCode('inspect()');
+  tasks.receive({ type: 'finished', session, success: true });
+  assert.equal((await next).success, true);
+  task.interruptControl('Cyan disconnected');
+  assert.equal(sent.at(-1).type, 'release-control');
+  assert.match(agent.errors[0], /Cyan disconnected/);
+  assert.equal(agent.signal.aborted, false);
+
+  const rua = start(robots[0]);
+  const pending = rua.rua('state', rua.binding);
+  tasks.get(sent.at(-1).session).interruptControl('Cyan stopped');
+  assert.equal(rua.signal.aborted, true);
+  tasks.dispose();
+  await assert.rejects(pending, /Interrupted/);
+});
+
+test('REAL permission changes preserve the global turn and report the interruption reason', async () => {
+  const { tasks, start, sent } = runtime('real');
+  const agent = start();
+  agent.permission.set('full');
+  const run = agent.runCode('move()');
+  const { session } = sent.at(-1);
+  agent.permission.revoke();
+  tasks.receive({ type: 'finished', session, success: true });
+  const result = await run;
+  assert.equal(result.success, false);
+  assert.match(result.reason, /permission changed/);
+  assert.equal(agent.signal.aborted, false);
   tasks.dispose();
 });

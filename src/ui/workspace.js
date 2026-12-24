@@ -27,7 +27,6 @@ import {
   finishLoadingScreen,
   setLoadingScreenVisible,
   setLoadingSteps,
-  showLoadingPhase,
 } from './loading-screen.js';
 import { loadingProgress, loadingProgressMarkup } from './loading-progress.js';
 import AllApplication from '@icon-park/svg/es/icons/AllApplication';
@@ -237,26 +236,13 @@ export function createUI(actions, { standalone = true } = {}) {
     setLoadingScreenVisible(loadingScreen, false);
     releaseLoadingBackdrop();
   }
-  function loadingPhase(steps) {
-    loadingShown = false;
-    cancelAnimationFrame(progressFrame);
-    progressFrame = 0;
-    document.body.classList.add('is-loading');
-    showLoadingPhase(loadingScreen, steps);
-  }
   function loading(steps, immediate = false) {
     setReady(false);
     loadingSteps = steps.map((step) => ({ value: 0, ...step }));
-    const size = (step) => step.resources.reduce((sum, key) => sum + manifest[key].size, 0);
-    loadingSteps.sort((a, b) => {
-      if (a.id === 'ready' || b.id === 'ready') return Number(a.id === 'ready') - Number(b.id === 'ready');
-      return size(a) - size(b);
-    });
-    loadingResources = new Map(
-      steps
-        .flatMap((step) => step.resources)
-        .map((key) => [key, { size: manifest[key].size, loaded: 0, cached: null }]),
-    );
+    loadingResources = new Map();
+    for (const step of loadingSteps) {
+      for (const key of step.resources) loadingResources.set(key, { size: manifest[key].size, loaded: 0 });
+    }
     sceneState.innerHTML = '';
     setLoadingSteps(loadingScreen, loadingSteps);
     if (!immediate) {
@@ -273,13 +259,6 @@ export function createUI(actions, { standalone = true } = {}) {
   }
   function showLoading() {
     cancelAnimationFrame(progressFrame);
-    const cached = (step) =>
-      step.resources.length > 0 && step.resources.every((key) => loadingResources.get(key).cached === true);
-    const rows = new Map(
-      [...loadingScreen.querySelector('ol').children].map((row) => [row.dataset.step, row]),
-    );
-    loadingSteps.sort((a, b) => Number(cached(b)) - Number(cached(a)));
-    loadingScreen.querySelector('ol').append(...loadingSteps.map(({ id }) => rows.get(id)));
     loadingShown = true;
     document.body.classList.add('is-loading');
     setLoadingScreenVisible(loadingScreen, true);
@@ -288,14 +267,17 @@ export function createUI(actions, { standalone = true } = {}) {
   function progress(id, status) {
     const step = loadingSteps.find((entry) => entry.id === id);
     if (!step) return;
-    step.value =
-      typeof status === 'number' ? Math.min(1, Math.max(0, status)) : status === 'done' ? 1 : step.value;
+    const value = typeof status === 'number' ? status : status === 'done' ? 1 : 0.15;
+    step.value = Math.max(step.value, Math.min(1, value));
     scheduleProgress();
   }
-  function resource(file) {
-    if (!loadingResources.has(file.key)) return;
-    const previous = loadingResources.get(file.key);
-    loadingResources.set(file.key, { ...file, cached: previous.cached === true || file.cached });
+  function resource(file, group) {
+    if (!loadingResources.has(file.key)) {
+      const step = loadingSteps.find(({ id }) => id === group);
+      if (!step) return;
+      step.resources.push(file.key);
+    }
+    loadingResources.set(file.key, file);
     scheduleProgress();
   }
   function scheduleProgress() {
@@ -306,18 +288,22 @@ export function createUI(actions, { standalone = true } = {}) {
     if (!loadingSteps.length) return;
     let total = 0,
       received = 0;
-    for (const file of loadingResources.values()) {
-      if (file.cached) continue;
-      total += file.size;
-      received += file.loaded;
+    let initialized = 0;
+    for (const step of loadingSteps) {
+      let bytes = 0,
+        loaded = 0;
+      for (const key of step.resources) {
+        const file = loadingResources.get(key);
+        bytes += file.size;
+        loaded += file.loaded;
+      }
+      total += bytes;
+      received += loaded;
+      // Downloads contribute to their own task. Parsing and initialization still have to finish.
+      initialized += Math.max(step.value, bytes ? (0.6 * loaded) / bytes : 0);
     }
-    const initialized = loadingSteps.reduce((sum, step) => sum + step.value, 0) / loadingSteps.length;
-    const downloadBudget = total ? 0.7 : 0;
-    const actual = Math.min(
-      99,
-      (downloadBudget * (total ? received / total : 0) + (1 - downloadBudget) * initialized) * 100,
-    );
-    if (loadingShown && !complete) progressNumber.set(actual);
+    if (loadingShown && !complete)
+      progressNumber.set(Math.min(99, (100 * initialized) / loadingSteps.length));
     progressBar.setAttribute(
       'aria-valuetext',
       msg.ui.progress(
@@ -348,10 +334,7 @@ export function createUI(actions, { standalone = true } = {}) {
     progressFrame = 0;
     const wasLoading = document.body.classList.contains('is-loading');
     const complete = reveal && wasLoading && loadingScreen.classList.contains('visible');
-    if (complete) {
-      for (const step of loadingSteps) step.value = 1;
-      renderProgress(true);
-    }
+    if (complete) renderProgress(true);
     loadingShown = false;
     document.body.classList.toggle('is-finishing-load', complete);
     document.body.classList.remove('is-loading', 'is-switching', 'workspace-entry');
@@ -387,7 +370,7 @@ export function createUI(actions, { standalone = true } = {}) {
     link.className = 'catalog-item catalog-explore';
     link.href = url;
     link.dataset.exploreLink = '';
-    link.innerHTML = `<span class="icon" aria-hidden="true">${Compass({ size: 20, theme: 'outline', strokeWidth: 3, fill: 'currentColor' })}</span>${msg.ui.explore}`;
+    link.innerHTML = `${glyph(Compass, 20, { strokeWidth: 3 })}${msg.ui.explore}`;
     if (!readOnly) attachProjects(catalogPanel, catalogueList, actions.select, toast);
     const links = document.createElement('div');
     links.className = 'catalog-destinations';
@@ -1240,6 +1223,7 @@ export function createUI(actions, { standalone = true } = {}) {
         solver: () => state.backend,
         progress,
         configureSimulation,
+        configurePython: information.configurePython,
         observeSimulation,
         animateLayout,
         enhanceSelect: overlays.enhanceSelect,
@@ -1261,7 +1245,6 @@ export function createUI(actions, { standalone = true } = {}) {
     setReady,
     toast,
     state,
-    loadingPhase,
     loading,
     progress,
     resource,

@@ -1,3 +1,4 @@
+import { clamp } from './math.js';
 import { mobileDevice } from './device.js';
 import { motion } from './lite-motion.js';
 import { msg } from '../locales/index.js';
@@ -23,7 +24,6 @@ const dragThreshold = 6;
 const springRate = 19;
 const projectTime = 0.18;
 const headerTarget = '.mobile-sheet-header';
-const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 
 export function createMobileSheet(root, sidebar) {
   const track = document.createElement('div');

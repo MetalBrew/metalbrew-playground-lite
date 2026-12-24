@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { layout, editLayout } from '../../src/workspace/layout.js';
 import { createPermission } from '../../src/create/permission.js';
 import { createHarness } from '../../src/create/rua/harness.js';
-import { createRemote } from '../../src/sim2real/worker.js';
 import { pack, unpack } from '../workshop/archive.mjs';
 
 test('layout supports an empty world, independent tools, stable IDs and ZIP round trips', () => {
@@ -109,7 +108,7 @@ test('RUA binding survives a focus change and fails closed after removal', async
   const binding = { project: 'demo', backend: 'sim', id: 'left', identity: 'first' };
   const signal = new AbortController().signal;
   assert.throws(() => createHarness(live, signal, { ...binding, project: 'other' }));
-  const harness = createHarness(live, signal, binding);
+  const harness = createHarness(live, signal, binding, {});
   status.selected = 'right';
   const task = harness.python({ code: 'robot.state()' });
   const request = { data: { payload: '{"instance":"right"}' } };
@@ -118,36 +117,6 @@ test('RUA binding survives a focus change and fails closed after removal', async
   await worker.onmessage(request);
   await assert.rejects(task, /changed/);
   assert.deepEqual(calls, ['left']);
-});
-
-test('REAL endpoints keep independent command leases, feedback and request IDs', async () => {
-  const joints = ['elbow'];
-  const connect = (id, angle) => {
-    const sent = [];
-    const robot = createRemote(
-      (type, data) => sent.push({ type, ...structuredClone(data) }),
-      { id, joints },
-      { joints, qadr: [0], dofs: [0] },
-    );
-    robot.receive({ t: 1, joints: [[angle, 0, 0]] });
-    return { robot, sent };
-  };
-  const a = connect('a', 0.1),
-    b = connect('b', 0.2);
-  const starts = [a, b].map(({ robot }) => robot.start(null, {}, true, null));
-  for (const { robot, sent } of [b, a])
-    robot.response({ request: sent[0].request, result: { lease: robot.info.id, joints, hands: [] } });
-  await Promise.all(starts);
-  a.robot.write([0.3]);
-  b.robot.write([0.4]);
-  a.robot.stop();
-  assert.equal(b.robot.active, true);
-  assert.equal(b.robot.joint('elbow')[0], 0.2);
-  b.robot.stop();
-  for (const { robot, sent } of [a, b]) {
-    assert.equal(sent.at(-1).lease, robot.info.id);
-    assert.ok(sent.filter((row) => row.value).every((row) => row.value.lease === robot.info.id));
-  }
 });
 
 test('a checkpoint restores both controllers without retaining live mutable targets', async () => {

@@ -19,6 +19,26 @@ from .lift.lift import Lift
 __all__ = ["Pose", "Robot", "real", "sim"]
 
 
+def real_joints(backend):
+    names = backend.device_info()["joints"]
+    rows = backend.device_snapshot()["joints"]
+    return {
+        name: tuple(None if v is jsnull else v for v in row[:3])
+        for name, row in zip(names, rows, strict=True)
+        if row is not jsnull and row and row[0] is not jsnull and row[0] is not None
+    }
+
+
+def joint_vector(names, rows, column=0):
+    return np.array(
+        [
+            row[column] if len(row := rows.get(name, ())) > column else np.nan
+            for name in names
+        ],
+        dtype=float,
+    )
+
+
 def sim(model=None):
     """Allocate a matching SIM instance, adding one if needed."""
     return Robot(backend="sim", model=model)
@@ -213,13 +233,7 @@ class RobotState:
         elif self.simulation:
             np.take(self.backend.read()["qpos"], self.comp.act_qadr, out=result)
         else:
-            names = self.backend.device_info()["joints"]
-            rows = dict(
-                zip(names, self.backend.device_snapshot()["joints"], strict=True)
-            )
-            for i, name in enumerate(self.names):
-                row = rows[name]
-                result[i] = np.nan if row is None or row is jsnull else row[0]
+            result[:] = joint_vector(self.names, real_joints(self.backend))
         return result
 
     def hold(self):
@@ -231,7 +245,9 @@ class RobotState:
     def check_target(self, name, angle):
         """Validate a joint target in radians without changing the command."""
         i = self.joint_index[name]
-        if not math.isfinite(angle) or not self.lower[i] <= angle <= self.upper[i]:
+        if not math.isfinite(angle):
+            raise ValueError(f"Nonfinite target: {name}")
+        if self.simulation and not self.lower[i] <= angle <= self.upper[i]:
             raise ValueError(f"Target outside joint limits: {name}")
 
     def sample(self):
@@ -380,13 +396,7 @@ class Robot:
             q, dq, torque = backend.transport.joint(key).to_py()
             return q, dq, None if torque is jsnull else torque
         if backend.environment == "real":
-            names = backend.device_info()["joints"]
-            rows = backend.device_snapshot()["joints"]
-            return {
-                joint: tuple(row[:3])
-                for joint, row in zip(names, rows, strict=True)
-                if row is not None and row is not jsnull
-            }
+            return real_joints(backend)
         meta = backend.metadata
         values = backend.read()
         torque = values["torque"]
@@ -408,26 +418,24 @@ class Robot:
             )
         return backend
 
-    def angles(self, *, required=True):
+    def angles(self, *, required=True, side=None):
         backend = self.connect()
         if self.active and self.control.control_body:
             q = self.control.q.copy()
         else:
-            rows = self.read()
-            q = np.array(
-                [rows.get(name, (np.nan,))[0] for name in backend.metadata["joints"]]
-            )
-        if not np.isfinite(q).all():
-            if not required:
-                return None
+            q = joint_vector(backend.metadata["joints"], self.read())
+        if side is not None:
+            return getattr(self, side).kinematic_angles(q, required=required)
+        if np.isfinite(q).all():
+            return q
+        if required:
             raise RuntimeError("Nonfinite joint feedback")
-        return q
 
     def fk(self, side, joints=None):
         """Wrist pose in the robot base frame, with optional angle overrides."""
         if side not in ("left", "right"):
             raise ValueError("Expected left or right")
-        q = self.angles()
+        q = self.angles(side=side)
         if joints is not None:
             names = self.connect().metadata["joints"]
             for name, value in joints.items():
@@ -461,7 +469,7 @@ class Robot:
         if solver == "keyik" and not np.isfinite(q[self.body_axes]).all():
             raise RuntimeError("KeyIK requires waist and both arm positions")
         goals = []
-        for arm, goal in ((self.left, left), (self.right, right)):
+        for arm, goal in arms:
             current = arm.pose_at(q, wrist=True)
             target = current if goal is None else target_pose(goal, current)
             if goal is not None and lift_height is not None:
@@ -919,8 +927,9 @@ class Robot:
             position_control="mit" not in backend.capabilities,
             joints=names if backend.environment == "real" else None,
         )
-        for name, target in zip(names, command[2], strict=True):
-            state.check_target(name, target)
+        if state.simulation:
+            for name, target in zip(names, command[2], strict=True):
+                state.check_target(name, target)
         axes = state.indices(names)
         if tau is not None:
             state.mode = None

@@ -1,6 +1,6 @@
 import { msg } from '../locales/index.js';
 import { mobileDevice } from '../ui/mobile-layout.js';
-import { createRobotPanel } from './panel.js';
+import { createRobotPanel, takePairing } from './panel.js';
 import { createMotionSession } from './motion-session.js';
 
 let panel, session, active, parked;
@@ -92,16 +92,7 @@ export function createMotionStream(scene) {
       panel.open();
     },
     mount(interaction, host) {
-      const url = new URL(location.href);
-      const code = url.searchParams.get('pair')?.toUpperCase();
-      const pairing = /^[A-Z0-9]{4}$/.test(code || '')
-        ? { code, address: url.searchParams.get('address') }
-        : null;
-      if (pairing) {
-        url.searchParams.delete('pair');
-        url.searchParams.delete('address');
-        history.replaceState(history.state, '', url);
-      }
+      const pairing = takePairing();
       if (mobileDevice && !pairing && !session) return;
       active = scene;
       if (session) {

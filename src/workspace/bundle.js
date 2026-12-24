@@ -88,6 +88,7 @@ async function seed(entry, report) {
   for (const file of config.assets ?? []) resources.set(file, 'scene/assets/' + file.split('/').at(-1));
   const downloads = new Downloads(report);
   const keys = [...resources.keys()];
+  for (const key of keys) report({ key, loaded: 0, size: manifest[key].size });
   const [data, profile] = await Promise.all([
     downloads.load(keys),
     config.mode === 'workcell' &&
@@ -233,9 +234,9 @@ export async function loadProject(base, report, { demo = false, current } = {}) 
           path.startsWith('scene/') &&
           !/\.(html|ipynb|py)$/.test(path) &&
           (includeObjects || path !== entry.config.objects);
-        return [...new Set([...snapshot.keys(), ...files.keys()])].some(
-          (path) => dependency(path) && files.get(path) !== snapshot.get(path),
-        );
+        for (const [path, value] of files) if (dependency(path) && value !== snapshot.get(path)) return true;
+        for (const path of snapshot.keys()) if (!files.has(path) && dependency(path)) return true;
+        return false;
       },
     };
   } catch (error) {

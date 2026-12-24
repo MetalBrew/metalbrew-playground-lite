@@ -1,10 +1,10 @@
+import { sans } from '@lite/ui/typography.js';
 import { asset } from '@lite/assets';
 import { msg } from './messages.js';
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { displayPalette as palette } from '@lite/shared/display-palette.js';
 
 const ink = '#42544e';
-const font = '"Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
 const spoolColors = { amber: '#dc9a53', cobalt: '#4276b1', eucalyptus: '#658d7a', coral: '#cb6556' };
 const markSizes = {
   printer_brand: [0.102, 0.01953],
@@ -43,7 +43,7 @@ function plane(parent, size, texture, transparent = false, depth = 0) {
 }
 
 function text(ctx, value, x, y, size, color, weight = 600, maxWidth = ctx.canvas.width) {
-  ctx.font = `${weight} ${size}px ${font}`;
+  ctx.font = `${weight} ${size}px ${sans}`;
   ctx.fillStyle = color;
   ctx.fillText(value, x, y, maxWidth);
 }

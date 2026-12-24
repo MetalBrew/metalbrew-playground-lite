@@ -5,6 +5,6 @@ export function frameBuffers(frame) {
 }
 
 export function replyBuffers(reply) {
-  if (reply?.views) return Object.values(reply.views).flatMap(frameBuffers);
+  if (reply?.views) return [...new Set(Object.values(reply.views).flatMap(frameBuffers))];
   if (reply?.frame) return frameBuffers(reply);
 }

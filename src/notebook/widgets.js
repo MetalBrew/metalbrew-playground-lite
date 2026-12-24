@@ -1,3 +1,4 @@
+import { toBase64 } from '../authoring/base64.js';
 import { msg } from '../locales/index.js';
 import * as base from '@jupyter-widgets/base';
 import * as controls from '@jupyter-widgets/controls';
@@ -69,15 +70,6 @@ const modules = {
 
 function fromBase64(value) {
   return Uint8Array.from(atob(value), (char) => char.charCodeAt(0)).buffer;
-}
-
-function toBase64(value) {
-  const bytes = ArrayBuffer.isView(value)
-    ? new Uint8Array(value.buffer, value.byteOffset, value.byteLength)
-    : new Uint8Array(value);
-  let raw = '';
-  for (let i = 0; i < bytes.length; i += 8192) raw += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  return btoa(raw);
 }
 
 class NotebookWidgets extends ManagerBase {

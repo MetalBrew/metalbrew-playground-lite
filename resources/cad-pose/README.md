@@ -14,7 +14,7 @@
 rustup target add wasm32-unknown-unknown
 cargo build --manifest-path resources/cad-pose/Cargo.toml --locked --release --target wasm32-unknown-unknown --target-dir tmp/cadbuild
 cp tmp/cadbuild/wasm32-unknown-unknown/release/lite_cad_pose.wasm public/vision/cad-pose/
-node --test resources/notebook/rua.test.mjs
+node --test resources/create/rua.test.mjs
 ```
 
 发布时保留 `public/vision/cad-pose/` 下的 LICENSE 和 NOTICE。

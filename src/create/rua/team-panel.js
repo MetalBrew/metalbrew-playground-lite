@@ -12,7 +12,12 @@ import { createImagePreview, renderOutputImage } from '../../notebook/image-prev
 import './team-panel.css';
 
 export function teamPanel(header) {
-  const trigger = button('', Comments);
+  const trigger = button(
+    msg.createMode.teamChat,
+    Comments,
+    null,
+    element('span', '', msg.createMode.teamChat),
+  );
   trigger.hidden = true;
   trigger.setAttribute('aria-expanded', 'false');
   const panel = element('section', 'cr-popover rua-team');
@@ -30,7 +35,7 @@ export function teamPanel(header) {
   observeScrollEdges(list);
   createImagePreview(list, () => {});
   header.append(trigger, panel);
-  const seen = new WeakSet(),
+  const seen = new WeakMap(),
     tabs = new Map(),
     rows = new Map();
   let owner,
@@ -51,13 +56,17 @@ export function teamPanel(header) {
     const channels = [null, ...team.peers(owner).map((p) => p.id)];
     if (!channels.includes(selected)) selected = null;
     const log = team.history(owner, selected);
-    if (open) for (const message of log) seen.add(message);
+    if (open) seen.set(log, log.length);
     const unread = new Set(
-      channels.filter((id) =>
-        (id === selected ? log : team.history(owner, id)).some((m) => m.from !== owner.id && !seen.has(m)),
-      ),
+      channels.filter((id) => {
+        const messages = id === selected ? log : team.history(owner, id);
+        const offset = seen.get(messages) ?? 0;
+        for (let i = messages.length - 1; i >= offset; i--) if (messages[i].from !== owner.id) return true;
+        return false;
+      }),
     );
     trigger.toggleAttribute('data-unread', !!unread.size);
+    if (trigger.lastChild.textContent !== t.teamChat) trigger.lastChild.textContent = t.teamChat;
     trigger.title = t.teamTitle(owner.id);
     trigger.setAttribute('aria-label', trigger.title);
     if (!open) return;
@@ -124,8 +133,22 @@ export function teamPanel(header) {
     );
   }
   attachPopover(trigger, panel, () => refresh(true));
-  const focus = createPanelFocus(document.body, { clearTrigger: true });
-  panel.addEventListener('toggle', () => focus.toggle(trigger, panel, panel.matches(':popover-open')));
+  const focus = createPanelFocus(document.body);
+  const slot = element('span', 'rua-trigger-slot');
+  panel.addEventListener('toggle', () => {
+    const open = panel.matches(':popover-open');
+    focus.toggle(trigger, panel, open);
+    if (open) {
+      slot.style.width = trigger.offsetWidth + 'px';
+      slot.style.height = trigger.offsetHeight + 'px';
+      trigger.before(slot);
+      trigger.popover = 'manual';
+      trigger.showPopover();
+    } else {
+      trigger.popover = null;
+      slot.remove();
+    }
+  });
   for (const team of Object.values(teams)) team.events.addEventListener('change', () => refresh());
   return () => {
     if (owner !== turns()?.binding || (owner && trigger.title !== msg.createMode.teamTitle(owner.id)))

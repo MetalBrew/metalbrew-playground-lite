@@ -1,6 +1,6 @@
 import { locale, msg } from '../locales/index.js';
-import { applyGift } from './api-config.js';
-import { giftProfile } from './gift-format.js';
+import { applyGift, canRedeem } from './api-config.js';
+import { giftProfile, isGiftCode } from './gift-format.js';
 import { listModels, selectModel } from './api.js';
 
 export async function giftRequest(body) {
@@ -22,8 +22,12 @@ export async function giftRequest(body) {
 }
 
 let redeeming = false;
-export async function redeemGift(code, notify) {
-  if (redeeming) return notify(msg.gift.busy);
+export async function redeemGift(code, config, notify) {
+  if (!isGiftCode(code) || !canRedeem(config)) return false;
+  if (redeeming) {
+    notify(msg.gift.busy);
+    return;
+  }
   redeeming = true;
   try {
     const result = await giftRequest({ code });
@@ -37,13 +41,15 @@ export async function redeemGift(code, notify) {
     try {
       applyGift(profile, models);
     } catch {
-      throw Error(msg.gift.saveFailed);
+      notify(msg.gift.saveFailed);
+      return false;
     }
     notify(
       (profile.overwrite ? msg.gift.saved : msg.gift.temporary) + (llm && !llm.model ? msg.gift.select : ''),
     );
-  } catch (error) {
-    notify(error.message);
+    return true;
+  } catch {
+    return false;
   } finally {
     redeeming = false;
   }

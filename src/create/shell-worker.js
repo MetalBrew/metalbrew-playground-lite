@@ -18,6 +18,7 @@ const writes = new Set([
   'mv',
   'link',
 ]);
+let dirty = false;
 const commandFs = new Proxy(fs, {
   get(target, key) {
     const method = target[key];
@@ -25,7 +26,9 @@ const commandFs = new Proxy(fs, {
     if (!writes.has(key) && !destination.has(key)) return method.bind(target);
     return async (...args) => {
       const check = (path) => {
-        if (protectedMount.test(target.resolvePath('/', path))) throw Error('Read-only mount: ' + path);
+        const resolved = target.resolvePath('/', path);
+        if (protectedMount.test(resolved)) throw Error('Read-only mount: ' + path);
+        if (resolved === '/' || /^\/workspace(?:\/|$)/.test(resolved)) dirty = true;
       };
       if (writes.has(key)) check(args[0]);
       if (destination.has(key)) check(args[1]);
@@ -50,6 +53,8 @@ async function sync(changes) {
   }
 }
 async function snapshot() {
+  if (!dirty) return new Map();
+  dirty = false;
   const files = new Map();
   for (const path of fs.getAllPaths()) {
     if (!path.startsWith('/workspace/')) continue;

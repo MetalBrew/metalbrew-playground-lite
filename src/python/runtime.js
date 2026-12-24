@@ -73,9 +73,28 @@ export async function loadPython(environment, downloads, progress, jsglobals = s
   }
 }
 
-export function registerPackages(py, send) {
+export function registerPackages(py, send, report = false) {
+  let previous;
+  function refresh(force = false) {
+    if (!report) return;
+    const names = Object.keys(py.loadedPackages)
+      .map((name) => name.toLowerCase().replaceAll('_', '-'))
+      .sort();
+    const key = names.join(',');
+    if (!force && key === previous) return;
+    previous = key;
+    const versions = JSON.parse(py.runPython("__import__('metalbrew_packages').versions()"));
+    send('environment', {
+      python: py.runPython("__import__('sys').version.split()[0]"),
+      pyodide: py.version,
+      packages: names.map((name) => [name, versions[name]]),
+    });
+  }
   py.registerJsModule('metalbrew_notebook', {
-    packageStatus: (name) => send('package', { name, external: true }),
+    packageStatus(name) {
+      send('package', { name, external: true });
+      if (!name) refresh();
+    },
     async loadImports(source) {
       let failure, loading;
       try {
@@ -91,9 +110,14 @@ export function registerPackages(py, send) {
         });
         if (failure) throw Error(failure);
       } finally {
-        if (loading) send('package', { name: '' });
+        if (loading) {
+          send('package', { name: '' });
+          refresh();
+        }
       }
     },
   });
   py.FS.writeFile('/home/pyodide/metalbrew_packages.py', packagesSource);
+  refresh();
+  return refresh;
 }

@@ -19,7 +19,7 @@ export function resetChat(id) {
   chat.task?.stop();
   if (chat.binding) {
     conversations.set(id, Object.assign([], { binding: { ...chat.binding } }));
-    syncTeam();
+    syncTeam(chat.binding.project);
     return;
   }
   conversations.delete(id);
@@ -30,12 +30,12 @@ export const ruaId = (name, backend = 'sim') => 'rua:' + backend + ':' + name;
 
 const makeTeam = (backend) => createTeam((id) => !!conversations.get(ruaId(id, backend))?.task);
 export const teams = { sim: makeTeam('sim'), real: makeTeam('real') };
-function syncTeam() {
+function syncTeam(project) {
   const members = { sim: [], real: [] };
   for (const [id, { binding }] of conversations) {
     if (binding && id === ruaId(binding.id, binding.backend)) members[binding.backend].push(binding);
   }
-  for (const backend in teams) teams[backend].sync(members[backend]);
+  for (const backend in teams) teams[backend].sync(project, members[backend]);
 }
 
 const realChats = new WeakMap();
@@ -49,9 +49,10 @@ export function syncRua(project, roster) {
     const target = chat.binding;
     if (!target) continue;
     const robot = targets.get(id);
-    if (!robot || target.project !== project || target.identity !== robot.identity) {
+    const same = robot && target.identity === robot.identity && target.connection === robot.connection;
+    if (!same || target.project !== project) {
       chat.task?.stop();
-      if (target.backend === 'real' && robot?.identity === target.identity) {
+      if (target.backend === 'real' && same) {
         target.project = project;
         directories.set(id, project);
         continue;
@@ -64,12 +65,12 @@ export function syncRua(project, roster) {
   for (const [id, { id: name, identity, color, backend, connection }] of targets) {
     if (!conversations.has(id)) {
       const chat = realChats.get(connection) ?? [];
-      chat.binding ??= { backend, id: name, identity, connection };
+      chat.binding ??= { backend, id: name, identity, connection, group: connection ?? {} };
       Object.assign(chat.binding, { project, color });
       conversations.set(id, chat);
       directories.set(id, project);
       realChats.delete(connection);
     } else conversations.get(id).binding.color = color;
   }
-  syncTeam();
+  syncTeam(project);
 }

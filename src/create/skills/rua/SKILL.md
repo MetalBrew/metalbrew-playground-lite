@@ -26,33 +26,9 @@ SIM enters its working pose on first use. REAL reads do not acquire control.
   robot.home() moves to the first robot.state() snapshot of this turn; take that snapshot before moving if
   needed. robot.wait(seconds) is explicit.
 
-## Parallel jaws
+<!-- gripper -->
 
-- Only on a gripper side. Set side= on gripper, pick_place, goto and arc.
-  Use grip='open' or 'close' on goto or arc to overlap jaw travel with arm motion.
-- Parallel jaws: robot.gripper('close'), 'open' or width in metres (0–.105). Read .width_m and .effort.
-  For a transfer use robot.pick_place(pick,place,clearance=.055) with base TCP xyz and current orientation.
-  Compare .stages entries closed, lifted, placed (before opening) and released for width_m and effort.
-  When the next move depends on contact, split the transfer into goto and gripper calls with observe().
-  For visible tags, use robot.tags(views['head'].calibrated()) and known dimensions.
-  Inspect the grasp from a wrist and the destination from the head. Reobserve after release.
-
-## Wuji Hand 2
-
-- Use hand and hands only on wuji_hand2 sides. For a mixed pair send just that hand's keyword.
-  Approach with fingers open, shape during travel, check measured tips and effort before lifting.
-- h=robot.hand(side): .angles and .effort (5×4), .limits (5×4×2), .tips (5×3 base metres or None without
-  joint feedback).
-  Thumb, index, middle, ring, little; bend, spread, proximal and distal curl in radians.
-  Thumb uses CMC flexion/abduction, MCP and IP. Effort is not contact force.
-  Use hands[side] from observe(). Compare thumb gaps, finger effort and tip motion with the object in view.
-  For a handoff confirm the receiving fingers support the load before opening the donor.
-- robot.hands(right={'index':.5,'thumb':[None,-.3,.25,.1]},left=L,duration=.4) interpolates one or both hands.
-  Omit untouched fingers and use None for unchanged joints. Scalar curls the last two joints.
-  L can also be 5×4. Returns measured angles by side.
-- For sequences use robot.hands(frames=[{'right':{'index':.5},'duration':.3},{'right':{'index':0},'left':{'middle':.3}}]).
-  With goto or arc pass hand=pose to shape the same hand during travel.
-  Reuse successful sequences as parameterized skills, not fixed world positions.
+<!-- wuji_hand2 -->
 
 ## Observe
 

@@ -4,7 +4,7 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "test": "node --test resources/gifts/*.test.mjs resources/notebook/*.test.mjs resources/workshop/*.test.mjs src/scenes/D*/build/*.test.mjs",
+    "test": "node --test resources/*/*.test.mjs src/scenes/D*/build/*.test.mjs",
     "dev": "vite --host 127.0.0.1",
     "dev:record": "node resources/recorder/server.mjs",
     "build:record": "vite build --mode recorder",
@@ -37,7 +37,6 @@
     "@codemirror/view": "6.44.4",
     "@edgeone/pages-blob": "0.0.21",
     "@fontsource-variable/jetbrains-mono": "5.3.1",
-    "@fontsource-variable/noto-sans-sc": "5.3.2",
     "@icon-park/svg": "1.4.2",
     "@jupyter-widgets/base": "6.0.12",
     "@jupyter-widgets/base-manager": "1.0.13",
