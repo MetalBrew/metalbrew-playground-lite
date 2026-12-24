@@ -48,7 +48,11 @@ export function agentTasks({
     if (!permissions.has(chat))
       permissions.set(
         chat,
-        createPermission(confirm, () => chat.task?.stop()),
+        createPermission(confirm, () => {
+          const task = signals.get(chat.task?.controller?.signal);
+          if (task && (task.execution.owner || chat.robots?.size))
+            task.interruptControl('REAL control permission changed');
+        }),
       );
     return permissions.get(chat);
   }
@@ -71,7 +75,7 @@ export function agentTasks({
     const { id, interrupt, worker } = prepared ? draft : allocate();
     if (prepared) draft = undefined;
     const permission = permissionFor(chat);
-    const execution = createExecution(project, report, true);
+    const execution = createExecution(project, report, chat.binding ? 'rua' : 'agent');
     const task = {
       id,
       signal,
@@ -80,14 +84,23 @@ export function agentTasks({
       permission,
       interrupt,
       worker,
+      interruptControl(reason) {
+        if (chat.binding) return chat.task?.stop();
+        const error = 'Robot control ended: ' + reason;
+        permission.end();
+        if (execution.owner) stop(error);
+        else send('release-control', { session: id });
+        release(id);
+        if (!execution.owner || (execution.job && !execution.job.result)) chat.task?.controlError(error);
+      },
       submitted: prepared,
       selected: chat.binding?.id ?? live.status().selected,
     };
     tasks.set(id, task);
     signals.set(signal, task);
-    function stop() {
+    function stop(reason) {
       if (!execution.owner) return;
-      execution.cancel();
+      execution.cancel(reason);
       if (interrupt) interrupt[0] = 2;
       send('stop', { session: id });
     }

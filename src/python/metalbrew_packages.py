@@ -1,8 +1,16 @@
+import json
+from importlib.metadata import distributions
 from pathlib import Path
 from shlex import split
 
 from metalbrew_notebook import loadImports, packageStatus
 from pyodide.code import find_imports
+
+
+def versions():
+    return json.dumps(
+        {d.name.lower().replace("_", "-"): d.version for d in distributions() if d.name}
+    )
 
 
 async def load_imports(source):

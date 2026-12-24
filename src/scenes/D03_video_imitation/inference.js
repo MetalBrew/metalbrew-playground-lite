@@ -1,3 +1,4 @@
+import { clamp } from './direction-fit.js';
 import { msg } from '../../locales/index.js';
 const detectionSize = 416,
   poseWidth = 192,
@@ -12,7 +13,6 @@ const mean = [123.675, 116.28, 103.53],
   std = [58.395, 57.12, 57.375];
 const threshold = 0.3;
 const average = (...values) => values.reduce((sum, value) => sum + value, 0) / values.length;
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 function tensorFromImage(rgba, buffer, rgb) {
   const length = rgba.length / 4;

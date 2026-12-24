@@ -21,7 +21,7 @@
 #example-page .description-text > :is(h2,h3) {
   display: flex; gap: 8px; align-items: center; line-height: var(--guide-heading-line); text-wrap: pretty;
 }
-#example-page i[data-icon] {
+:where(#example-page) i[data-icon] {
   background: currentColor; display: inline-block; flex: none; font-size: 20px; color: var(--guide-accent); width: 1em; height: 1em;
 }
 #example-page .guide-card {

@@ -91,7 +91,7 @@ function portable(messages) {
     .filter((m) => m.content.length);
 }
 
-async function request(options, signal, text, delivered, onTool) {
+async function request(options, signal, text, delivered, onTool, trace) {
   let step;
   const { stream } = experimental_streamTextLowMemory({
     ...options,
@@ -105,6 +105,7 @@ async function request(options, signal, text, delivered, onTool) {
   });
   for await (const part of stream) {
     signal.throwIfAborted();
+    trace?.part(part);
     if (part.type.endsWith('-delta') || part.type === 'tool-call') delivered();
     if (part.type === 'text-delta') text(part.text);
     else if (part.type === 'error') throw part.error;
@@ -144,7 +145,7 @@ async function streamPython(send, schema, execute, signal, messages, notes, stre
   const assistant = { role: 'assistant', content: [] };
   let pending = Promise.resolve(true);
   function input(id, name) {
-    const entry = { name, json: '', sent: -1 };
+    const entry = { id, name, json: '', offset: 0, prefix: '' };
     inputs.set(id, entry);
     queue.push(entry);
     return entry;
@@ -178,17 +179,22 @@ async function streamPython(send, schema, execute, signal, messages, notes, stre
         )
           return;
         const end = entry.json.lastIndexOf('\\n');
-        if (end < 0 || end <= entry.sent || !/^\s*\{\s*"code"\s*:\s*"/.test(entry.json)) return;
-        entry.sent = end;
-        let code;
+        if (end < entry.offset) return;
+        if (!entry.offset) {
+          const header = /^\s*\{\s*"code"\s*:\s*"/.exec(entry.json);
+          if (!header) return;
+          entry.offset = header[0].length;
+        }
+        let addition;
         try {
-          code = JSON.parse(entry.json.slice(0, end + 2) + '"}').code;
+          addition = JSON.parse('"' + entry.json.slice(entry.offset, end + 2) + '"');
         } catch {
           return;
         }
-        if (!code.endsWith('\n') || !code.trim()) return;
-        entry.prefix = { type: 'tool-call', toolName: 'python', toolCallId: part.id, input: { code } };
-        streamCode(part.id, code);
+        if (!addition.endsWith('\n') || (!entry.prefix && !addition.trim())) return;
+        entry.offset = end + 2;
+        entry.prefix += addition;
+        streamCode(part.id, addition);
         return;
       }
       const parsed = schema.safeParse(args);
@@ -209,7 +215,7 @@ async function streamPython(send, schema, execute, signal, messages, notes, stre
       entry.prefix &&
       (entry.call.invalid ||
         entry.call.toolName !== entry.name ||
-        !entry.call.input?.code?.startsWith(entry.prefix.input.code))
+        !entry.call.input?.code?.startsWith(entry.prefix))
     ) {
       throw Error('Python arguments changed during streaming');
     }
@@ -263,8 +269,14 @@ async function streamPython(send, schema, execute, signal, messages, notes, stre
     return step;
   } catch (error) {
     controller.abort(error);
-    const prefix = queue[0]?.prefix;
-    if (prefix && !results.length) {
+    const entry = queue[0];
+    if (entry?.prefix && !results.length) {
+      const prefix = {
+        type: 'tool-call',
+        toolName: 'python',
+        toolCallId: entry.id,
+        input: { code: entry.prefix },
+      };
       const result = toolResult(prefix);
       result.output.value =
         'Interrupted during streaming. Earlier statements may have run. Inspect before continuing.';
@@ -283,7 +295,7 @@ const parallel = new Set([
   'inspect_environment',
 ]);
 async function perform(calls, execute) {
-  for (let i = 0; i < calls.length;) {
+  for (let i = 0; i < calls.length; ) {
     if (!parallel.has(calls[i].toolName)) {
       await execute(calls[i], i++);
       continue;
@@ -294,11 +306,22 @@ async function perform(calls, execute) {
   }
 }
 
-async function summarizeContext(adapter, signal, budget, input) {
-  const result = await generateText({
-    ...adapter,
+function generateOnce(adapter, trace, options) {
+  const result = generateText({ ...adapter, ...options, maxRetries: 0 });
+  trace?.observe(result);
+  return result;
+}
+
+export async function generate(item, config, purpose, options) {
+  const trace = item?.debug?.model(config, purpose);
+  const adapter = await languageModel(config, trace?.fetch);
+  return generateOnce(adapter, trace, options);
+}
+
+async function summarizeContext(adapter, trace, signal, budget, input) {
+  trace?.begin('summary');
+  const result = await generateOnce(adapter, trace, {
     abortSignal: signal,
-    maxRetries: 0,
     timeout: 60000,
     maxOutputTokens: Math.min(4096, Math.ceil(budget / 5)),
     instructions:
@@ -308,13 +331,14 @@ async function summarizeContext(adapter, signal, budget, input) {
   return result.text;
 }
 
-export async function compactHistory(messages, config, media) {
-  const adapter = await languageModel(config);
+export async function compactHistory(item, config, media) {
+  const trace = item.debug?.model(config, 'summary');
+  const adapter = await languageModel(config, trace?.fetch);
   const { threshold } = contextBudget(config, config.metadata);
   return compact(
-    messages,
+    item.messages,
     threshold,
-    (input) => summarizeContext(adapter, undefined, threshold, input),
+    (input) => summarizeContext(adapter, trace, undefined, threshold, input),
     media,
     true,
   );
@@ -341,7 +365,8 @@ export async function runLoop({
     ...(previous?.deployment === item.deployment ? history : portable(history)),
     ...prompt,
   ]);
-  const adapter = await languageModel(config);
+  const trace = item?.debug?.model(config, 'chat');
+  const adapter = await languageModel(config, trace?.fetch);
   const { threshold } = contextBudget(config, config.metadata);
   const available = Object.values(tools);
   const python = available.length === 1 && tools.python?.inputSchema;
@@ -352,6 +377,7 @@ export async function runLoop({
       0,
     );
   const budget = Math.max(512, threshold - overhead);
+  item.debug?.record('context.budget', { threshold, overhead, budget });
   const last = previous?.deployment === item.deployment ? previous?.usage?.totalTokens : 0;
   let measured = (last || 0) + estimate(prompt) - overhead;
   for (;;) {
@@ -360,10 +386,13 @@ export async function runLoop({
       const next = await compact(
         messages,
         budget,
-        (input) => summarizeContext(adapter, signal, budget, input),
+        (input) => summarizeContext(adapter, trace, signal, budget, input),
         !!tools.read_file,
       );
-      if (next) messages = item.messages = next;
+      if (next) {
+        item.debug?.record('context.compacted', { before: messages.length, after: next.length });
+        messages = item.messages = next;
+      }
       measured = 0;
     }
     signal.throwIfAborted();
@@ -405,14 +434,16 @@ export async function runLoop({
       if (!additions.length) return;
       messages.push(...additions);
       additions.length = 0;
+      item.debug?.record('messages.delivered', { notes: pending.map((n) => n.sent), mail: mail?.data });
       mail?.acknowledge();
       for (const note of pending) note.update('delivered');
     }
     function streamTextDelta(delta) {
       text(start && item.answer.length === start && delta ? '\n\n' + delta : delta);
     }
-    const send = (active, onTool) =>
-      request(
+    const send = (active, onTool) => {
+      trace?.begin('chat');
+      const stream = request(
         {
           ...adapter,
           instructions,
@@ -423,7 +454,11 @@ export async function runLoop({
         streamTextDelta,
         delivered,
         onTool,
+        trace,
       );
+      trace?.observe(stream);
+      return stream;
+    };
     const step = python
       ? await streamPython(send, python, execute, signal, messages, item.notes, streamCode)
       : await send(signal);

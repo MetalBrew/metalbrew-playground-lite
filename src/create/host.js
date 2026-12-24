@@ -5,7 +5,8 @@ export const activeProject = () => live?.project;
 const scopes = new WeakMap();
 export const runtime = (signal) => {
   const scope = scopes.get(signal);
-  return scope && scope.live === live ? scope.context : live;
+  if (!scope) return live;
+  if (scope.live === live) return scope.context;
 };
 
 export async function reloadWorkspace(id, rebuild) {

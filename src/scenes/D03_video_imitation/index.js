@@ -339,6 +339,7 @@ export function createStudio({
   const { project } = workspace;
   const cards = new Map();
   const bridge = {
+    openConnection: () => motionStream.openConnection(),
     video: true,
     welcome: {
       skill: 'motion',
@@ -406,6 +407,7 @@ export function createStudio({
           events.signal.throwIfAborted();
         }
         robot = loaded;
+        progress('simulation', 'done');
         target = new Float64Array(robot.count);
         return loaded;
       })
@@ -859,10 +861,11 @@ export function createStudio({
             if (label) label.textContent = data.name ? msg.notebook.installing(data.name) : '';
           }
         },
-        loaded.metadata,
-      );
-    },
-  );
+        error: (error) => onError(error.message),
+      },
+      loaded.metadata,
+    );
+  });
   return {
     ready,
     resetScene: bridge.reset,

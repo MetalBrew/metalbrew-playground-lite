@@ -1,5 +1,23 @@
+import Connect from '@icon-park/svg/es/icons/Connect';
+import HandUp from '@icon-park/svg/es/icons/HandUp';
+import {
+  Gripper,
+  HmiBack,
+  HmiNext,
+  HmiUp,
+  HmiPlay,
+  HmiStop,
+  HmiCamera,
+  HmiInfo,
+  HmiChip,
+  HmiArm,
+  HmiHand,
+  HmiLift,
+  HmiTeleop,
+} from '../custom-icons.js';
 import { canChangeEffector, robotModels } from '../../workspace/layout.js';
-import { icon as liteIcon } from '../lite-icons.js';
+import { renderGlyph } from '../icon-park.js';
+import { escape } from '../escape.js';
 import { motion } from '../lite-motion.js';
 import { locale, msg } from '../../locales/index.js';
 import { edgeViewport, observeScrollEdges } from '../list.js';
@@ -36,7 +54,7 @@ function board(canvas, state, previous) {
       const letter = letters[word[Math.floor((x - 1) / 6)]];
       ctx.fillStyle = colors[word];
       for (let y = 0; y < 7; y++) {
-        ctx.globalAlpha = letter?.[y] & (1 << ((x - 1) % 6)) ? 1 : 0.1875;
+        ctx.globalAlpha = letter?.[y] & (1 << (x - 1) % 6) ? 1 : 0.1875;
         ctx.beginPath();
         ctx.arc(8.35 + x * 11.3, y * 11 + 5.5, radius, 0, 2 * Math.PI);
         ctx.fill();
@@ -49,16 +67,14 @@ function board(canvas, state, previous) {
 
 const colors = { STBY: '#d1d9df', IDLE: '#15ffbf', RUN: '#75ceff', BUSY: '#ffc563', FAULT: '#ff9195' };
 const text = (zh, en) => (locale === 'zh' ? zh : en);
-const icon = (id, size = 34) =>
-  `<i aria-hidden="true" style="--size:${size}px;--x:${-(id % 8) * size}px;--y:${-Math.floor(id / 8) * size}px"></i>`;
+const icon = (symbol, size = 34) =>
+  `<i aria-hidden="true">${renderGlyph(symbol, size, { strokeWidth: 4 })}</i>`;
 const button = (id, content, style = '', label = '') =>
   `<button type="button" data-screen="${id}" class="${style}"${label ? ` aria-label="${label}" title="${label}"` : ''}>${content}</button>`;
 const time = (seconds) =>
   [Math.floor(seconds / 60), Math.floor(seconds % 60)].map((n) => String(n).padStart(2, '0')).join(':');
 
-const escapeText = (value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 const systemTitle = () => text('系统状态', 'System status');
-const exitTitle = (state) => (state === 'RUN' ? text('退出运行', 'Exit RUN') : msg.createMode.standby);
 const cameraNames = () => [
   text('左腕相机', 'Left wrist'),
   text('右腕相机', 'Right wrist'),
@@ -68,7 +84,7 @@ const cameraNames = () => [
 function heading(title, subtitle = '') {
   return (
     '<div class="hmi-heading">' +
-    button('back', icon(28), '', msg.createMode.screenBack) +
+    button('back', icon(HmiBack), '', msg.createMode.screenBack) +
     title +
     (subtitle ? '<span>' + subtitle + '</span>' : '') +
     '</div>'
@@ -78,14 +94,13 @@ function heading(title, subtitle = '') {
 function section(key, glyph, name, value, rows, tone = 'var(--mint)') {
   return `<details class="disclosure" data-section="${key}" style="--tone:${tone}">
     <summary>${glyph == null ? '' : '<span>' + icon(glyph) + '</span>'}
-      <div>${name}${value ? '<b>' + value + '</b>' : ''}</div>${icon(38, 26)}
+      <div>${name}${value ? '<b>' + value + '</b>' : ''}</div>${icon(HmiUp, 26)}
     </summary>${rows}</details>`;
 }
 
-function info(name, value, glyph) {
+function info(name, value) {
   return (
     '<div class="hmi-value">' +
-    (glyph ? icon(glyph) : '') +
     (name ? '<span>' + name + '</span>' : '') +
     '<output>' +
     value +
@@ -120,7 +135,7 @@ function feedback(meta) {
     map
       .get(group)
       .push(
-        `<div><span>${escapeText(label)}</span><output data-q="${q}" ${slide ? 'data-slide' : ''}>—</output></div>`,
+        `<div><span>${escape(label)}</span><output data-q="${q}" ${slide ? 'data-slide' : ''}>—</output></div>`,
       );
   }
   const end = meta.end_effector === 'gripper' ? msg.ui.gripper : text('灵巧手', 'Hands');
@@ -136,7 +151,7 @@ function feedback(meta) {
         .join('');
       return section(
         key,
-        hand ? 13 : 9,
+        hand ? HmiHand : HmiArm,
         hand ? end : text('关节角', 'Joint angles'),
         count + text(' 个关节', ' joints'),
         rows,
@@ -146,7 +161,7 @@ function feedback(meta) {
   if (meta.lift)
     html += section(
       'lift',
-      10,
+      HmiLift,
       text('升降柱', 'Lift'),
       '',
       `<div class="hmi-value"><span>${text('高度', 'Height')}</span><output data-q="${meta.lift.qadr}" data-slide>—</output></div>`,
@@ -156,8 +171,14 @@ function feedback(meta) {
     semi_lv1_lift: [text('LV1 半身升降版', 'LV1 torso with lift'), 'Semi-MetalBrew-LV1-Lift'],
   };
   const model = models[meta.robot];
-  if (model) html += section('model', 6, text('机型', 'Model'), model[0], info('', model[1]));
+  if (model) html += section('model', HmiChip, text('机型', 'Model'), model[0], info('', model[1]));
   return html;
+}
+
+function appName(task) {
+  const copy = msg.createMode;
+  const names = { agent: copy.globalChat, rua: 'RUA', workspace: copy.workspace, teleop: copy.teleop };
+  return names[task] ?? copy.idlePose;
 }
 
 function systemList(current, meta, name, glyph) {
@@ -172,14 +193,15 @@ function systemList(current, meta, name, glyph) {
         : current.phase === 'ramp_down'
           ? text('缓停中', 'Stopping')
           : text('缓启中', 'Starting'),
-    RUN: task ? text('运行中', 'Running') : name,
+    RUN: text('运行中', 'Running'),
     FAULT: text('故障', 'Fault'),
   }[state];
   let content = '';
-  if (state === 'STBY') content = button('idle', '<span>' + icon(39) + '</span>' + copy.idle, 'hmi-service');
-  if (state === 'IDLE' || (state === 'RUN' && !task))
-    content = button('stop', '<span>' + icon(27) + '</span>' + exitTitle(state), 'hmi-service hmi-end');
-  if (error) content += '<div class="hmi-error">' + escapeText(error) + '</div>';
+  if (state === 'STBY')
+    content = button('idle', '<span>' + icon(HmiPlay) + '</span>' + copy.idle, 'hmi-service');
+  if (state === 'IDLE')
+    content = button('stop', '<span>' + icon(HmiStop) + '</span>' + copy.standby, 'hmi-service hmi-end');
+  if (error) content += '<div class="hmi-error">' + escape(error) + '</div>';
   if (task) {
     content +=
       '<div class="hmi-task">' +
@@ -189,8 +211,8 @@ function systemList(current, meta, name, glyph) {
         '',
         copy.currentTask,
       ) +
-      button('stop', icon(27), 'hmi-end', copy.stopTask) +
-      button('task', icon(29), '', copy.currentTask) +
+      button('stop', icon(HmiStop), 'hmi-end', copy.stopTask) +
+      button('task', icon(HmiNext), '', copy.currentTask) +
       '</div>';
   }
   content += info(text('当前状态', 'State'), phase + (hz ? ' · ' + hz + ' Hz' : ''));
@@ -198,11 +220,11 @@ function systemList(current, meta, name, glyph) {
   if (mounts.some(Boolean)) {
     const names = cameraNames();
     const cameras = [2, 0, 1]
-      .map((i) => (mounts[i] ? button('view-' + i, names[i] + icon(29, 26), 'hmi-value') : ''))
+      .map((i) => (mounts[i] ? button('view-' + i, names[i] + icon(HmiNext, 26), 'hmi-value') : ''))
       .join('');
     content += section(
       'camera',
-      31,
+      HmiCamera,
       text('相机', 'Cameras'),
       mounts.filter(Boolean).length + ' / 3',
       cameras,
@@ -247,20 +269,18 @@ function home(current, meta, name, glyph) {
   const cameras = meta.cameraMounts?.filter(Boolean).length ?? 0;
   const model = robotModels[meta.model];
   const hand = meta.end_effector === 'wuji_hand2';
-  const identity = `<b class="hmi-id" style="--robot-color:${meta.color}">${escapeText(meta.id)}</b>`;
+  const identity = `<b class="hmi-id" style="--robot-color:${meta.color}">${escape(meta.id)}</b>`;
   const strip = `<div class="hmi-strip">${identity}<span>${model.name}</span><span>${hand ? 'Hand 2' : msg.ui.gripper}</span>
-    <span>${icon(31, 23)}${cameras}</span><b>SIM</b></div>`;
+    <span>${icon(HmiCamera, 23)}${cameras}</span><b>SIM</b></div>`;
   const matrix =
     '<canvas class="hmi-board" width="960" height="154" role="img" aria-label="' + state + '"></canvas>';
-  const claw =
-    '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M9 3h6v4H9zM5 7h14v5H5zM6 12v8h3v-4m9-4v8h-3v-4"/></svg>';
   const slider =
     model.effectors.length > 1
       ? `<div class="hmi-tools" role="group" aria-label="${msg.createMode.actuator}">
-    <button type="button" data-effector="gripper" aria-pressed="${!hand}">${claw}${msg.ui.gripper}</button>
-    <button type="button" data-effector="hand" aria-pressed="${hand}">${liteIcon('palm', 29)}Hand 2</button></div>`
+    <button type="button" data-effector="gripper" aria-pressed="${!hand}">${renderGlyph(Gripper, 26)}${msg.ui.gripper}</button>
+    <button type="button" data-effector="hand" aria-pressed="${hand}">${renderGlyph(HandUp, 26)}Hand 2</button></div>`
       : '';
-  const system = button('system', icon(41, 27) + systemTitle() + icon(29, 23), 'hmi-system');
+  const system = button('system', icon(HmiInfo, 27) + systemTitle() + icon(HmiNext, 23), 'hmi-system');
   const controls = '<div class="hmi-controls">' + system + slider + '</div>';
   if (!task) return strip + matrix + controls;
   const session = button(
@@ -282,7 +302,7 @@ function home(current, meta, name, glyph) {
     controls +
     '<div class="hmi-running">' +
     session +
-    button('stop', icon(27, 36), 'hmi-end', msg.createMode.stopTask) +
+    button('stop', icon(HmiStop, 36), 'hmi-end', msg.createMode.stopTask) +
     '</div>'
   );
 }
@@ -356,10 +376,8 @@ export function mountRobotScreen(screen, badge, control, display, onEffector) {
     const mounts = meta.cameraMounts ?? [];
     if (history.at(-1) === 'camera' && !mounts[camera]) history.pop();
     const page = history.at(-1) ?? 'home';
-    const name =
-      { agent: 'Agent', rua: 'RUA', workspace: text('工作区', 'Workspace'), teleop: copy.teleop }[task] ??
-      (state === 'RUN' ? text('保持姿态', 'Holding position') : copy.idlePose);
-    const glyph = { agent: 44, rua: 44, workspace: 44, teleop: 15 }[task];
+    const name = appName(task);
+    const glyph = task === 'teleop' ? HmiTeleop : Connect;
     screen.dataset.page = page;
     screen.dataset.state = state;
     screen.style.setProperty('--state', colors[state]);
@@ -399,18 +417,18 @@ export function mountRobotScreen(screen, badge, control, display, onEffector) {
         '<div class="hmi-session"><span>' +
         icon(glyph, 60) +
         '</span><time></time></div>' +
-        button('stop', icon(27) + text('停止', 'Stop'), 'hmi-action');
+        button('stop', icon(HmiStop) + text('停止', 'Stop'), 'hmi-action');
     } else if (page === 'stop') {
       panel.innerHTML =
-        heading(task ? copy.stopTask : exitTitle(state)) +
+        heading(task ? copy.stopTask : copy.standby) +
         '<div class="hmi-confirm"><span>' +
-        icon(27, 60) +
+        icon(HmiStop, 60) +
         '</span>' +
         name +
         '<time></time></div>' +
         button(
           'accept',
-          icon(27) + (task ? copy.confirmStop : text('确认退出', 'Confirm exit')),
+          icon(HmiStop) + (task ? copy.confirmStop : text('确认退出', 'Confirm exit')),
           'hmi-action',
         );
     }
@@ -484,8 +502,9 @@ export function mountRobotScreen(screen, badge, control, display, onEffector) {
     if (!value) return;
     const before = current;
     current = value;
-    if (before?.state !== value.state) {
-      badge.textContent = value.state;
+    if (before?.state !== value.state || before?.task !== value.task || badge.lang !== locale) {
+      badge.lang = locale;
+      badge.textContent = value.state === 'RUN' ? 'RUN · ' + appName(value.task) : value.state;
       badge.dataset.state = value.state;
     }
     if (!popup.matches(':popover-open')) return;

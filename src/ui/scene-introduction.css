@@ -72,6 +72,5 @@
   box-shadow: inset 0 0 0 1px var(--border-soft);
   --button-hover-background: color-mix(in srgb, var(--surface-solid) 88%, var(--ink));
 }
-.right-panels > #interaction:empty { display: none }
 .right-panels .scene-introduction { margin-inline: 3px }
 .right-panels .scene-introduction:not(:last-child) { margin-bottom: 18px }

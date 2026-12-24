@@ -40,7 +40,7 @@ Vite 将 runtime 和 teleop 直接映射到部署路径 `scenes/<ID>/` 和 `scen
    普通工作台由 [bundle.js](../../src/workspace/bundle.js) 生成运行快照，交给 [Notebook](../../src/notebook/index.js) 和 Worker。
    可用能力取自工作区配置。用户导入的项目不注册实验室入口。
 3. D 系列沿用专用界面与控制通道。录制工具、手机只读预览与 XR 按能力筛选例程。演示播放走独立的轨迹解码和渲染流程。
-4. [离线原型](../../resources/models/offline/) 保留已下架例程的建模与算法源文件，不进入目录、工作区或部署资源。
+4. 下架例程连同专属资源移至仓库外归档。
    重新上架时按 [新例程工作流](new-scene.md) 制作完整例程。
 
 ## 实现原则

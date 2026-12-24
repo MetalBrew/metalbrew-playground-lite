@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, unlinkSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -107,6 +108,8 @@ for (const file of models) {
   config.resources = [...new Set(config.resources)];
   writeFileSync(configPath, JSON.stringify(config) + '\n');
 }
+if (versions.has('shared/tabletop/hand'))
+  execFileSync('python3', [join(root, '../resources/notebook/robot_assets.py')]);
 const shared = new Set(JSON.parse(readFileSync(join(root, '../src/notebook/robot-assets.json'))));
 const referenced = new Set();
 let packedSize = 0,

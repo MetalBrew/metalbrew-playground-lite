@@ -10,5 +10,7 @@ Specify robot, reference frame and units; bases differ.
 - team.sleep() suspends an idle turn until explicitly woken or messaged by the user.
   End the response there. Do not poll.
 - team.history() or team.history(peer) reads 12 recent messages. Page with before=id or after=id.
-  Keep private threads private. team.wait_for(id,peer=peer,timeout=15) waits for the next reply (None on
-  timeout); omit peer for public replies.
+  Broadcast history stays with the project. Private history follows the connected pair.
+  Resetting a chat does not erase either history. Keep private threads private.
+  team.wait_for(id,peer=peer,timeout=15) waits for the next reply and returns None on timeout.
+  Omit peer for public replies.

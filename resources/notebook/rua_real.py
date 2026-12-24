@@ -12,6 +12,7 @@ export function openRobot({onState,onClose}) {
   function tick() {
     sequence++;
     onState({t: sequence/60, grippers: {left:[0,0,0],right:[0,0,0]}, hands:{}, joints: joints.map((name,i) =>
+      window.missingRight && name.startsWith('right_') ? null :
       [window.moving && (name.startsWith('right_') || name === 'head_pitch_joint') ? sequence*.02 :
        name==='head_yaw_joint' ? window.yaw || 0 : 0,0,0])});
   }
@@ -75,7 +76,7 @@ def exercise(page):
       if (rt.status().selected !== 'R1') throw Error(JSON.stringify(rt.status()));
       const signal=window.signal=new AbortController().signal;
       const ctx=await host.readyRuntime(rt.project.id, signal, Object.assign([],{binding,robots:new Map()}));
-      window.h=(await import('/src/create/rua/harness.js')).createHarness(ctx, signal, binding);
+      window.h=(await import('/src/create/rua/harness.js')).createHarness(ctx, signal, binding, {});
     }""")
 
     def check(code):
@@ -88,6 +89,8 @@ def exercise(page):
 
     check("""s=robot.state()
 assert s.arms['right']['tool']=='wuji_hand2' and 'width_m' not in s.arms['right']
+h=robot.hand('right')
+assert h.angles is None and h.error and h.tips is None
 assert s.arms['left']['tool']=='gripper' and np.isclose(s.arms['left']['width_m'],.105)
 head=robot.camera('head')
 right=robot.camera('right',crop=(20,10,200,180))
@@ -105,7 +108,13 @@ assert robot.outline(right,"cylinder",robot.locate(
     [[-.024,-.024,0],[.024,-.024,0],[.024,.024,0],[-.024,.024,0]],
     (right,[[60,50],[140,50],[140,130],[60,130]]))["pose"])["mask"].any()
 """)
-    page.evaluate("window.yaw=.3")
+    page.evaluate("window.missingRight=true")
+    check("""robot.camera('head',raw=True)
+p=robot.goto(by=[0,0,0],side='left',dry_run=True)
+assert p.ok and p.warning
+assert not robot.goto(by=[0,0,0],side='right',dry_run=True).ok
+""")
+    page.evaluate("window.missingRight=false;window.yaw=.3")
     check("""rotated=robot.camera('head')
 assert rotated.sync=='current-state-estimate'
 assert np.isclose(np.trace(rotated.rotation @ head.rotation.T),1+2*np.cos(.3))

@@ -1,3 +1,4 @@
+import { renderGlyph } from './icon-park.js';
 import ArrowLeft from '@icon-park/svg/es/icons/ArrowLeft';
 import ArrowRight from '@icon-park/svg/es/icons/ArrowRight';
 import Caution from '@icon-park/svg/es/icons/Caution';
@@ -35,12 +36,10 @@ import Usb from '@icon-park/svg/es/icons/Usb';
 import VirtualRealityGlasses from '@icon-park/svg/es/icons/VirtualRealityGlasses';
 import VrGlasses from '@icon-park/svg/es/icons/VrGlasses';
 
-export function renderGlyph(symbol, size = 18, { theme = 'outline', strokeWidth = 2.5 } = {}) {
-  return symbol({ theme, size, fill: 'currentColor', strokeWidth }).replace(/<\?xml[^>]*>/g, '');
-}
+export { renderGlyph };
 
-export const glyph = (symbol, size) =>
-  `<span class="icon" aria-hidden="true">${renderGlyph(symbol, size, { theme: symbol === PlayOne ? 'filled' : 'outline' })}</span>`;
+export const glyph = (symbol, size, options = { theme: symbol === PlayOne ? 'filled' : 'outline' }) =>
+  `<span class="icon" aria-hidden="true">${renderGlyph(symbol, size, options)}</span>`;
 
 const icons = {
   tips: [Tips, 3.2],
@@ -83,8 +82,8 @@ const icons = {
 };
 
 export function icon(name, size = 24) {
-  const [symbol, strokeWidth, theme] = icons[name];
-  return `<span class="icon" aria-hidden="true">${renderGlyph(symbol, Math.round(size * 0.9), { theme, strokeWidth })}</span>`;
+  const [symbol, strokeWidth, theme = 'outline'] = icons[name];
+  return glyph(symbol, Math.round(size * 0.9), { theme, strokeWidth });
 }
 
 export const statusDot = (color) =>

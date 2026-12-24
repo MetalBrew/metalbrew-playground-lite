@@ -1,3 +1,4 @@
+import { sans } from '../ui/typography.js';
 import { Matrix4, Vector3 } from 'three';
 
 export function virtualCamera({ position = [1.05, -0.88, 1.36], target = [0.32, 0, 0.76], fov = 52 } = {}) {
@@ -92,7 +93,7 @@ export async function observe(ctx, input, signal) {
     view.fillStyle = 'white';
     view.shadowBlur = 4;
     view.shadowColor = 'black';
-    view.font = 'bold 13px sans-serif';
+    view.font = `bold 13px ${sans}`;
     view.fillText(input.label, u + 10, v);
   }
   if (input.save) {

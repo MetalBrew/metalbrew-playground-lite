@@ -60,9 +60,12 @@ export async function collectImages(files, frames, origin, signal) {
   for (const [i, frame] of frames.entries()) {
     signal.throwIfAborted();
     const { data, mediaType } = imageBytes(frame);
-    const bitmap = await createImageBitmap(new Blob([data], { type: mediaType }));
-    const { width, height } = bitmap;
-    bitmap.close();
+    let { width, height } = frame;
+    if (!width || !height) {
+      const bitmap = await createImageBitmap(new Blob([data], { type: mediaType }));
+      ({ width, height } = bitmap);
+      bitmap.close();
+    }
     if (!width || !height) throw Error('Empty frame');
     const digest = crypto.subtle
       ? hex(new Uint8Array(await crypto.subtle.digest('SHA-256', data))).slice(0, 24)

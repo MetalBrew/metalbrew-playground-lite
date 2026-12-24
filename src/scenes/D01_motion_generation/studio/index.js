@@ -1,3 +1,4 @@
+import { escape } from '../../../ui/escape.js';
 import Share from '@icon-park/svg/es/icons/Share';
 import { zipImport } from '../../../ui/zip-import.js';
 import { setPressed } from '../../../ui/choice-state.js';
@@ -23,7 +24,7 @@ import { createSpeechRuntime } from './speech-runtime.js';
 import { createPresetLoader, presetRow } from './presets.js';
 import { createSpeechPlayback } from './speech-playback.js';
 
-import { button, escape, insertStudioLibrary, mountStudioPanels } from '../../../authoring/panels.js';
+import { button, insertStudioLibrary, mountStudioPanels } from '../../../authoring/panels.js';
 import { download, openWorkspace } from '../../../workspace/store.js';
 import { mountEffectors } from '../../../authoring/effectors.js';
 import { createTopbar } from '../../../ui/topbar.js';
@@ -75,7 +76,8 @@ export function createStudio({
   const runtime = createStudioRuntime(environment, generation, {
     message(data) {
       if (disposed) return;
-      if (data.type === 'download') resource(data);
+      if (data.type === 'environment') elements?.ui.configurePython(data.packages ? data : null);
+      else if (data.type === 'download') resource(data);
       else if (data.type === 'package') {
         const label = elements?.detail.querySelector('.notebook-running-label');
         if (label) label.textContent = data.name ? msg.notebook.installing(data.name) : '';
@@ -93,7 +95,6 @@ export function createStudio({
         if (visual) stage.invalidate();
       } else if (data.type === 'motion') motionStream.frame(data);
       else if (data.type === 'model-ready') {
-        progress('worker', 'done');
         robot = data.robot;
         simulation = data.simulation;
         elements?.ui.configureSimulation(data.simulation);
@@ -156,6 +157,7 @@ export function createStudio({
     };
   }
   const bridge = {
+    openConnection: () => motionStream.openConnection(),
     reset() {
       resetPlayback();
     },

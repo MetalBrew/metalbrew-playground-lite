@@ -20,8 +20,8 @@ import {
   resourceIdentity,
   previewResource,
 } from './scenes/resources.js';
-import { notebookResources, notebookRuntimeEnvironment, resourceLabels } from './notebook/environment.js';
-import { stageStep } from './ui/loading-screen.js';
+import { notebookResources } from './notebook/environment.js';
+import { loadingPlan } from './ui/loading-screen.js';
 import {
   canOpenOnDevice,
   mobileDevice,
@@ -462,7 +462,9 @@ function startNotebook(module, page, generation, name) {
     stage,
     generation,
     resource: downloadProgress,
-    progress: ui.progress,
+    progress: (step, status) => {
+      if (generation === id) ui.progress(step, status);
+    },
     onError: ui.toast,
     async reload(preparedPage, current) {
       if (!preparedPage) return loadSelection(name);
@@ -507,7 +509,7 @@ async function loadSelection(
     demoAssets = null,
     playerModule = null,
     immediateLoading = false,
-    startup = [],
+    startup = false,
   } = {},
 ) {
   const preparedPage = prepared?.page;
@@ -620,41 +622,8 @@ async function loadSelection(
     if (crossCategory) showLoading();
     else setTimeout(showLoading, Math.max(0, motion.loadingDelay - (performance.now() - loadingStarted)));
   }
-  function beginLoading(key, components = [], workerLabel) {
-    const previewKey = scenes[key] && !immediateLoading && previewResource(key, currentTheme());
-    ui.loading(
-      [
-        ...startup,
-        {
-          id: 'scene',
-          label: notebookEntry ? msg.createMode.workspace : msg.loading.interface,
-          resources: [],
-        },
-        ...(workerLabel ? [{ id: 'worker', label: workerLabel, resources: [] }] : []),
-        ...(key
-          ? [
-              {
-                id: 'model',
-                label: msg.loading.model,
-                resources:
-                  retainedVisual || notebookEntry
-                    ? []
-                    : [...modelResources(key), ...(manifest[previewKey] ? [previewKey] : [])],
-              },
-            ]
-          : []),
-        ...components,
-        { id: 'ready', label: msg.loading.ready, resources: [] },
-      ],
-      immediateLoading,
-    );
-    void Promise.all([panel, authoringModule]).then(
-      () => {
-        if (generation === id) ui.progress('scene', 'done');
-      },
-      () => {},
-    );
-    prepareView(key);
+  function progress(step, status = 'done') {
+    if (!demo && generation === id) ui.progress(step, status);
   }
   function enterScene(nextVisual, key, commitPanel, apply = () => {}, interactive = false) {
     if (generation !== id) return false;
@@ -665,6 +634,7 @@ async function loadSelection(
     if (generation !== id) return false;
     visual = nextVisual;
     modelName = key;
+    progress('ready');
     ui.loaded(interactive);
     return true;
   }
@@ -718,10 +688,71 @@ async function loadSelection(
   }
   ui.select(entry, releaseUI, !demo && (notebookEntry || entry.studio));
   const needsTeleop = entry.teleop && !demo && !readOnlyDevice && xr === idle;
+  if (!demo) {
+    const steps = loadingPlan(entry, {
+      workspace: startup,
+      stage: needsStage,
+      teleop: needsTeleop,
+      readOnly: readOnlyTeleop,
+      observer,
+      workerStarted: worker && workerStarted,
+    });
+    const resources = {};
+    if (notebookEntry || entry.studio) {
+      const { simulation, ik } = notebookResources(notebookEntry || entry.studio);
+      resources.simulation = simulation.filter((key) => key !== 'jolt');
+      if (ik) resources.ik = ik;
+      if (simulation.includes('jolt')) resources.particles = ['jolt'];
+    } else if (!readOnlyTeleop) {
+      resources.simulation = ['mujoco', ...scenePhysicsFiles(key)];
+      resources.ik = runtimeResources.filter((name) => name !== 'mujoco');
+      for (const group of scenePhysicsGroups(key, name)) resources[group.id] = group.resources;
+    }
+    if (scenes[key] && !retainedVisual) {
+      const assets = modelResources(key);
+      resources.model = notebookEntry ? assets.filter((file) => file.startsWith('models/')) : assets;
+    }
+    for (const step of steps) step.resources = resources[step.id] ?? [];
+    ui.loading(steps, immediateLoading);
+    if (startup) progress('workspace');
+    if (prepared) {
+      for (const id of ['worker', 'simulation', 'particles', 'ik']) progress(id);
+    }
+  }
+  const bundle = notebookEntry && import('./workspace/bundle.js');
+  const sceneModule = demo
+    ? null
+    : preparedPage
+      ? Promise.resolve(preparedPage)
+      : notebookEntry
+        ? bundle.then((module) =>
+            module.loadProject(sceneEntry(name), (file) => {
+              if (generation === id) ui.resource(file, 'scene');
+            }),
+          )
+        : entry.workspace
+          ? import('./workspace/project.js').then((module) => module.readIntroduction(entry))
+          : entry.load();
+  const panel = !demo && ui.scenePanel(sceneModule, !!notebookEntry, entry);
+  const authoringModule = demo
+    ? null
+    : entry.studio
+      ? entry.loadStudio()
+      : notebookEntry
+        ? import('./notebook/index.js')
+        : null;
+  if (!demo) {
+    void Promise.all([panel, authoringModule]).then(
+      () => progress('scene'),
+      () => {},
+    );
+  }
   if (needsStage || needsTeleop) {
-    if (needsStage && !demo && immediateLoading) ui.loadingPhase([...startup, stageStep]);
     try {
-      await Promise.all([ensureStage(), needsTeleop && ensureTeleop()]);
+      await Promise.all([
+        needsStage && ensureStage().then(() => progress('stage')),
+        needsTeleop && ensureTeleop().then(() => progress('teleop')),
+      ]);
     } catch (error) {
       prepared?.client.dispose();
       prepared?.runtime.dispose();
@@ -735,8 +766,8 @@ async function loadSelection(
       demoAssets?.dispose();
       return;
     }
-    if (needsStage) startup = [...startup, { ...stageStep, value: 1 }];
   }
+  if (!demo) prepareView(key);
   setWorkspaceURL(name, Boolean(demo));
   workerWait?.reject(new DOMException(msg.loading.changed, 'AbortError'));
   workerWait = null;
@@ -768,20 +799,6 @@ async function loadSelection(
     }
     return;
   }
-  const bundle = notebookEntry && import('./workspace/bundle.js');
-  const sceneModule = preparedPage
-    ? Promise.resolve(preparedPage)
-    : notebookEntry
-      ? bundle.then((module) => module.loadProject(sceneEntry(name), downloadProgress))
-      : entry.workspace
-        ? import('./workspace/project.js').then((module) => module.readIntroduction(entry))
-        : entry.load();
-  const panel = ui.scenePanel(sceneModule, !!notebookEntry, entry);
-  const authoringModule = entry.studio
-    ? entry.loadStudio()
-    : notebookEntry
-      ? import('./notebook/index.js')
-      : null;
   if (entry.studio || notebookEntry) {
     worker?.postMessage({ type: 'stop', id });
     const studio = entry.studio;
@@ -793,13 +810,12 @@ async function loadSelection(
       }
       let client;
       if (studio) {
-        beginLoading(key, steps, msg.loading.generator);
         client = module.createStudio({
           page,
           stage,
           generation,
           resource: downloadProgress,
-          progress: ui.progress,
+          progress,
           onError: ui.toast,
           environment: studio,
           resumeMotion,
@@ -832,6 +848,7 @@ async function loadSelection(
         client.dispose();
         return;
       }
+      progress('ready', 0.4);
       if (!studio) await nextVisual.prepareRobots(page.physics.robots);
       if (generation !== id) {
         client.dispose();
@@ -857,7 +874,6 @@ async function loadSelection(
   if (readOnlyTeleop) {
     worker?.terminate();
     worker = null;
-    beginLoading(key);
     try {
       const [nextVisual, commitPanel] = await Promise.all([prepareVisual(key), panel]);
       if (!enterScene(nextVisual, key, commitPanel, () => nextVisual.reset())) return;
@@ -869,15 +885,6 @@ async function loadSelection(
     return;
   }
   ensureWorker();
-  beginLoading(
-    key,
-    [
-      { id: 'simulation', label: msg.loading.simulation, resources: ['mujoco', ...scenePhysicsFiles(key)] },
-      { id: 'ik', label: msg.loading.keyik, resources: runtimeResources.filter((key) => key !== 'mujoco') },
-      ...scenePhysicsGroups(key, name),
-    ],
-    workerStarted ? undefined : msg.loading.worker,
-  );
   try {
     const physical = new Promise((resolve, reject) => {
       workerWait = { id: generation, resolve, reject };
@@ -1169,7 +1176,7 @@ function drawWristCameras(revision) {
   wristCameraView.update(visual, views, level, revision, wristCamerasDirty);
   wristCamerasDirty = false;
 }
-async function openWorkspace(name, demo, { immediateLoading = false, startup = [] } = {}) {
+async function openWorkspace(name, demo, { immediateLoading = false, startup = false } = {}) {
   if (demo && demoFor(name)) {
     if (workspaceActive && (!ready || current !== name || demoPlayer || demoRequest)) leaveWorkspace();
     workspaceActive = true;

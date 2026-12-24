@@ -67,9 +67,18 @@ class Arm:
             raise ValueError(f"No calibrated tool center for {self.name}")
         return sites[name]
 
+    def kinematic_angles(self, q, *, required=True):
+        """Only the waist and this arm contribute to this wrist in base coordinates."""
+        groups = self.robot.backend.metadata["groups"]
+        axes = groups["waist"] + self.axes
+        if np.isfinite(q[axes]).all():
+            return q
+        if required:
+            raise RuntimeError(f"Missing waist or {self.name} arm feedback")
+
     @property
     def tcp(self):
-        return self.pose_at(self.robot.angles())
+        return self.pose_at(self.robot.angles(side=self.name))
 
     def pose_at(self, q, wrist=False):
         backend = self.robot.backend
@@ -314,8 +323,8 @@ class Arm:
             control.target[axes] = sample
 
         self.robot.execute(duration, command, fast=True)
-        q = state.q
-        return self.pose_at(q) if np.isfinite(q).all() else None
+        q = self.kinematic_angles(state.q, required=False)
+        return self.pose_at(q) if q is not None else None
 
 
 class Hand:
@@ -333,23 +342,25 @@ class Hand:
 
     @property
     def angles(self):
-        return np.asarray(
-            self.device().device_state(self.index, "wuji_hand2")[0]
-        ).reshape(5, 4)
+        q = self.device().device_state(self.index, "wuji_hand2")[0]
+        return None if q is None else np.asarray(q).reshape(5, 4)
 
     def feedback(self):
         """Joint angles, effort, limits and fingertip positions in base metres, thumb first."""
         backend = self.device()
-        q, effort = backend.device_state(self.index, "wuji_hand2")
-        joints = self.robot.angles(required=False)
+        q, effort, error = backend.transport.handFeedback(self.index).to_py()
+        joints = (
+            self.robot.angles(required=False, side=self.side) if q is not None else None
+        )
         tips = None
         if joints is not None:
             xyz = backend.transport.fingerTips(self.index, joints.tolist(), q).to_py()
             origin, rotation = backend.base()
             tips = (np.asarray(xyz).reshape(5, 3) - origin) @ rotation
         return {
-            "angles": np.asarray(q).reshape(5, 4),
-            "effort": np.asarray(effort).reshape(5, 4),
+            "angles": None if q is None else np.asarray(q).reshape(5, 4),
+            "error": error or None,
+            "effort": None if effort is None else np.asarray(effort).reshape(5, 4),
             "limits": np.asarray(backend.metadata["hand_limits"][self.index]).reshape(
                 5, 4, 2
             ),
@@ -357,7 +368,7 @@ class Hand:
         }
 
     def shape(self, pose):
-        limits = self.device().metadata["hand_limits"][self.index]
+        backend = self.device()
         if isinstance(pose, dict):
             values = []
             for finger, angles in pose.items():
@@ -373,6 +384,9 @@ class Hand:
             values = list(enumerate(np.asarray(pose, float).reshape(20)))
         if not values:
             raise ValueError("Supply a hand target")
+        if backend.environment == "real":
+            return values
+        limits = backend.metadata["hand_limits"][self.index]
         for i, q in values:
             lo, hi = limits[i]
             if not lo <= q <= hi:
@@ -399,7 +413,8 @@ class Hand:
 
     def bend(self, finger, angle, *, duration=0.8):
         """Set the last two joints of one finger and return its four angles."""
-        return self.move({finger: angle}, duration=duration)[self.fingers.index(finger)]
+        angles = self.move({finger: angle}, duration=duration)
+        return None if angles is None else angles[self.fingers.index(finger)]
 
     def move(self, angles, *, duration=0.8):
         """Move named fingers or a 5 × 4 pose and return measured angles in radians."""

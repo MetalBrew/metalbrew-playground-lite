@@ -1,3 +1,4 @@
+import { escape } from '../ui/escape.js';
 import { locale, msg } from '../locales/index.js';
 import './style.css';
 import { renderHome } from '../ui/home.js';
@@ -12,11 +13,6 @@ import { glyph } from '../ui/lite-icons.js';
 
 import { sceneEntry } from '../scenes/index.js';
 
-export const escape = (value) =>
-  String(value).replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  );
 export const button = (action, label, symbol, className = '', disabled = false) =>
   `<button type="button" data-studio="${action}" class="${className}" title="${label}" aria-label="${label}" ${disabled ? 'disabled' : ''}>${symbol ? glyph(symbol) : ''}<span>${label}</span></button>`;
 export const apiIndicator = (label) =>

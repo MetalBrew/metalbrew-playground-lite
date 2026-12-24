@@ -71,3 +71,18 @@ export function describeEntry(base, config) {
   else delete entry.endEffectors;
   return entry;
 }
+
+const runtimeKeys = [
+  'scene', 'model', 'mode', 'effector', 'teleop', 'real', 'effectors', 'solver',
+  'engines', 'stereo', 'demo', 'title',
+];
+
+export function sameConfig(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b))
+    return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => sameConfig(a[key], b[key]));
+}
+
+export const runtimeChanged = (current, next) => runtimeKeys.some((key) => !sameConfig(current[key], next[key]));

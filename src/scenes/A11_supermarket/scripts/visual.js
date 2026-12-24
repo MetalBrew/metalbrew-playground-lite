@@ -1,3 +1,4 @@
+import { sans } from '@lite/ui/typography.js';
 import { msg } from './messages.js';
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { scannerLaser } from '@lite/shared/barcode/laser.js';
@@ -6,7 +7,6 @@ import { productImage, productKeys, productName } from './products.js';
 
 const W = 676,
   H = 912;
-const font = '"Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
 
 function drawOrder(ctx, order, images) {
   ctx.fillStyle = displayPalette.paper;
@@ -16,14 +16,14 @@ function drawOrder(ctx, order, images) {
   ctx.fillStyle = displayPalette.onHeader;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `800 51px ${font}`;
+  ctx.font = `800 51px ${sans}`;
   ctx.fillText(msg.market.store, W / 2, 77);
   ctx.textAlign = 'left';
   ctx.fillStyle = displayPalette.text;
-  ctx.font = `800 49px ${font}`;
+  ctx.font = `800 49px ${sans}`;
   ctx.fillText(msg.market.order, 43, 220);
   const numberX = 55 + ctx.measureText(msg.market.order).width;
-  ctx.font = `600 38px ${font}`;
+  ctx.font = `600 38px ${sans}`;
   ctx.fillText(`No.${order.number}`, numberX, 223);
   ctx.fillStyle = displayPalette.line;
   ctx.fillRect(43, 260, W - 86, 3);
@@ -41,9 +41,9 @@ function drawOrder(ctx, order, images) {
       ctx.drawImage(image, 90 - width / 2, top + 48 - height / 2, width, height);
     }
     ctx.fillStyle = displayPalette.text;
-    ctx.font = `700 45px ${font}`;
+    ctx.font = `700 45px ${sans}`;
     ctx.fillText(productName(sku), 157, top + 49, 365);
-    ctx.font = `800 48px ${font}`;
+    ctx.font = `800 48px ${sans}`;
     ctx.textAlign = 'right';
     ctx.fillText(`×${quantity}`, W - 55, top + 49);
     ctx.textAlign = 'left';
@@ -51,7 +51,7 @@ function drawOrder(ctx, order, images) {
     ctx.fillRect(43, top + 113, W - 86, 3);
   });
   if (order.result === 'pending') return;
-  ctx.font = `700 31px ${font}`;
+  ctx.font = `700 31px ${sans}`;
   ctx.fillStyle = order.result === 'complete' ? displayPalette.success : displayPalette.warning;
   ctx.fillText(order.result === 'complete' ? msg.market.complete : msg.market.failed, 47, H - 63, W - 94);
 }

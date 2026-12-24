@@ -1,3 +1,4 @@
+import { clamp } from './math.js';
 import { motion } from './lite-motion.js';
 import { msg } from '../locales/index.js';
 import { icon } from './lite-icons.js';
@@ -54,7 +55,6 @@ export function createUIOverlays(root) {
       attachmentObserver.observe(root, { childList: true, subtree: true });
     else attachmentObserver.disconnect();
   }
-  const clamp = (value, minimum, maximum) => Math.max(minimum, Math.min(value, maximum));
 
   function positionTooltip() {
     moveFrame = 0;

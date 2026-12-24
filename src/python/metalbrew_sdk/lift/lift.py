@@ -25,10 +25,16 @@ class LiftControl:
 
     @property
     def height(self):
+        """Measured stroke in metres, or None when the device has no valid reading."""
         state = self.status
         if state is None or state["faults"] or not state["position_valid"]:
-            raise RuntimeError("Lift position unavailable")
-        return state["height"]
+            return None
+        height = state["height"]
+        return (
+            height
+            if isinstance(height, (int, float)) and math.isfinite(height)
+            else None
+        )
 
     @property
     def status(self):
@@ -53,7 +59,10 @@ class LiftControl:
         if self.closed:
             raise RuntimeError("Lift has been closed")
         lower, upper = self.lift_spec["range"]
-        self.backend.lift(max(lower, min(upper, self.height)))
+        height = self.height
+        if height is None:
+            raise RuntimeError("Lift position unavailable")
+        self.backend.lift(max(lower, min(upper, height)))
         self.enabled = True
 
     def disable(self):

@@ -39,7 +39,7 @@ def exercise(page):
         chat.robots = new Map();
         const signal = new AbortController().signal;
         const scoped = await host.readyRuntime(rt.project.id, signal, chat);
-        window.h = (await import('/src/create/rua/harness.js')).createHarness(scoped, signal, chat.binding);
+        window.h = (await import('/src/create/rua/harness.js')).createHarness(scoped, signal, chat.binding, {});
         window.endTask = () => { h.close(); rt.endAgentTask(signal); };
     }""",
         tower,

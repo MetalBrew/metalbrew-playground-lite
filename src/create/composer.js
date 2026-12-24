@@ -3,7 +3,7 @@ import { modelLabel, modelMenu } from './model-menu.js';
 import { contextBudget, reasoningProfile } from '../authoring/reasoning.js';
 import { msg } from '../locales/index.js';
 import { listModels } from '../authoring/api.js';
-import { loadAPI, saveAPI, observeAPI } from '../authoring/api-config.js';
+import { loadAPI, modelConfigured, saveAPI, observeAPI } from '../authoring/api-config.js';
 import { attachPopover, button, element } from '../ui/controls.js';
 import { turns } from './storage.js';
 
@@ -79,7 +79,7 @@ export function createComposerControls({ actions, configure }) {
   }
   async function fetchModels() {
     const config = loadAPI();
-    if (!config.apiKey || !config.baseUrl || !config.model || catalog || request) return;
+    if (catalog || request || !modelConfigured(config)) return;
     const current = (request = new AbortController());
     try {
       const result = await listModels(config, AbortSignal.any([current.signal, AbortSignal.timeout(20000)]));

@@ -49,13 +49,6 @@ def create_model():
                 bodyname1=f"{side}_wrist_roll_link",
                 bodyname2=f"{side}_wrist_pitch_link",
             )
-        for geom in spec.geoms:
-            if geom.name.startswith(("left/", "right/")) and (
-                geom.contype or geom.conaffinity
-            ):
-                geom.group = 3
-                if geom.name.endswith("_finger_collision"):
-                    geom.friction = (4, 0.02, 0.0001)
         for actuator in spec.actuators:
             if actuator.name not in robot.JOINT_KPKD:
                 continue

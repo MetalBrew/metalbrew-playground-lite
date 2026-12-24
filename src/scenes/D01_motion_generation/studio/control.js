@@ -1,6 +1,7 @@
 import { msg } from '../../../locales/index.js';
 import { prepareDevice } from '../../../sim2real/devices.js';
-import { createRobotPanel } from '../../../sim2real/panel.js';
+import { initialHandAngles } from '../../../sim2real/hand-feedback.js';
+import { createRobotPanel, takePairing } from '../../../sim2real/panel.js';
 
 export function createStudioControl({ model, activate, pause, send, onError }) {
   let panel,
@@ -54,7 +55,9 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
     current.axes = result.joints.map((name) => {
       const i = names.indexOf(name);
       if (i < 0) throw Error(msg.robot.mismatch);
-      pose[i] = result.state.joints[info.joints.indexOf(name)]?.[0];
+      const angle = result.state.joints[info.joints.indexOf(name)]?.[0];
+      if (!Number.isFinite(angle)) throw Error(msg.robot.incomplete + ' · ' + name);
+      pose[i] = angle;
       return i;
     });
     for (const [side, index] of current.drives) {
@@ -63,10 +66,9 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
       pose[index] = angle;
     }
     current.fingers = result.hands.map((side) => {
-      const row = result.state.hands[side];
-      if (row?.[2] || row?.[0]?.length !== 20) throw Error(row?.[2] || msg.robot.noHand);
+      const angles = initialHandAngles(result.state, side);
       fingers[side].forEach((index, i) => {
-        pose[index] = row[0][i];
+        pose[index] = angles[i];
       });
       return [side, fingers[side]];
     });
@@ -98,16 +100,7 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
       panel.open();
     },
     mount(interaction, host) {
-      const url = new URL(location.href);
-      const code = url.searchParams.get('pair')?.toUpperCase();
-      const pairing = /^[A-Z0-9]{4}$/.test(code || '')
-        ? { code, address: url.searchParams.get('address') }
-        : null;
-      if (pairing) {
-        url.searchParams.delete('pair');
-        url.searchParams.delete('address');
-        history.replaceState(history.state, '', url);
-      }
+      const pairing = takePairing();
       panel = createRobotPanel({
         interaction,
         host,

@@ -126,7 +126,6 @@ export async function renderMusic({ source, intensity = 1, duration }, downloads
   if (source.includes('gm_')) await loadSamplePacks(['fluid']);
   const compiled = compileProgram(program),
     { score, warnings } = compiled;
-  if (warnings.length) throw new Error(warnings.map((w) => w.message ?? w).join('\n'));
   if (!score.events.length || score.seconds > 120 || compiled.needs?.length)
     throw new Error(msg.studio.invalidMusic);
   const length = duration ?? Math.min(120, score.seconds + (score.loop === false ? (score.tail ?? 0) : 0));
@@ -167,5 +166,13 @@ export async function renderMusic({ source, intensity = 1, duration }, downloads
     columns: ['start', 'duration', 'track', 'midi', 'velocity', 'sound'],
     events,
   };
-  return { meta: { source, intensity }, score, timeline, samples, sampleRate, levels };
+  return {
+    meta: { source, intensity },
+    score,
+    timeline,
+    samples,
+    sampleRate,
+    levels,
+    warnings: warnings.map((w) => w.message ?? String(w)),
+  };
 }

@@ -1,3 +1,4 @@
+import { sans } from '../ui/typography.js';
 import { msg } from '../locales/index.js';
 import {
   Box3,
@@ -68,7 +69,7 @@ export function createTeleopRuler() {
       texture,
       draw(text, ink = color) {
         context.clearRect(0, 0, width, 96);
-        context.font = '650 56px "Source Han Sans", sans-serif';
+        context.font = `650 56px ${sans}`;
         context.fillStyle = ink;
         context.textAlign = align;
         context.textBaseline = 'middle';

@@ -179,7 +179,7 @@ body:is(.is-loading, .is-switching, .is-finishing-load) .workspace-info-trigger 
   text-decoration: none;
   border-radius: 5px;
 }
-.configuration-items > :is(a, div) > span { flex-shrink: 0; }
+.configuration-items > :is(a, div) > span { min-width: 0; overflow-wrap: anywhere; }
 .configuration-items > a { transition: background-color var(--motion-feedback) var(--ease), color var(--motion-feedback) var(--ease); }
 .configuration-items > a:is(:hover, :focus-visible) { color: var(--ink); background: var(--surface-hover); }
 .configuration-items strong {

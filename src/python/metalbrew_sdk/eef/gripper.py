@@ -21,7 +21,4 @@ class DMGripper:
         self.backend.hand(self.side, [position])
 
     def close(self):
-        if not self.closed:
-            position, _ = self.backend.device_state(self.side, "gripper")
-            self.backend.hand(self.side, position)
-            self.closed = True
+        self.closed = True

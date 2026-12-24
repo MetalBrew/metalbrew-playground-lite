@@ -40,9 +40,3 @@
 .focus-backdrop-blur-center { --blur-radius: 16px; --blur-extent: .49 }
 
 body > .focus-backdrop { position:fixed; z-index:12 }
-.focus-backdrop.clear-trigger > div {
-  mask-image:var(--focus-gradient), radial-gradient(circle var(--trigger-radius)
-    at calc(var(--trigger-x) - var(--blur-left, 0px)) calc(var(--trigger-y) - var(--blur-top, 0px)),
-    transparent 100%, #000 150%);
-  mask-composite:intersect;
-}

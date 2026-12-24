@@ -1,6 +1,9 @@
 import { msg } from '../locales/index.js';
+import { handFeedback, initialHandAngles } from './hand-feedback.js';
+
 export function createRemote(send, info, meta) {
-  const sources = meta.joints.map((name) => info.joints.indexOf(name));
+  const jointIndices = new Map(info.joints.map((name, i) => [name, i]));
+  const sources = meta.joints.map((name) => jointIndices.get(name));
   const pending = new Map();
   const qpos = [],
     qvel = [],
@@ -36,19 +39,6 @@ export function createRemote(send, info, meta) {
   function jointRow(snapshot, index) {
     const row = snapshot.joints[index];
     if (!Number.isFinite(row?.[0])) throw new Error(msg.robot.incomplete + ' · ' + info.joints[index]);
-    return row;
-  }
-
-  function handRow(snapshot, side) {
-    const row = snapshot.hands?.[side];
-    if (row?.[2]) throw new Error(row[2]);
-    if (
-      row?.[0]?.length !== 20 ||
-      row[1]?.length !== 20 ||
-      !row[0].every(Number.isFinite) ||
-      !row[1].every(Number.isFinite)
-    )
-      throw new Error(msg.robot.noHand + ' · ' + side);
     return row;
   }
 
@@ -97,7 +87,7 @@ export function createRemote(send, info, meta) {
       return !!lease && !activation;
     },
     joint(name) {
-      return jointRow(status(), info.joints.indexOf(name)).slice(0, 3);
+      return jointRow(status(), jointIndices.get(name)).slice(0, 3);
     },
     receive(state) {
       if (!Number.isFinite(state.t) || state.t <= sample?.t) return;
@@ -115,7 +105,6 @@ export function createRemote(send, info, meta) {
     },
     async start(kind, options, controlBody, selection) {
       if (activation || lease) throw new Error(msg.robot.active);
-      if (info.controlAllowed === false) throw new Error(msg.robot.wifi);
       const grippers = kind === 'gripper',
         wuji = kind === 'wuji_hand2';
       if (!controlBody && !grippers && !wuji) throw new Error(msg.robot.handUnsupported);
@@ -141,7 +130,7 @@ export function createRemote(send, info, meta) {
             if (!Number.isFinite(q)) throw Error(msg.robot.incomplete);
             jaws[side] = q;
           }
-        hands = Object.fromEntries(result.hands.map((side) => [side, handRow(feedback, side)[0]]));
+        hands = Object.fromEntries(result.hands.map((side) => [side, initialHandAngles(feedback, side)]));
         endEffector = kind;
         activation = null;
       } catch (error) {
@@ -175,11 +164,11 @@ export function createRemote(send, info, meta) {
       return sides.map((side) => jaws[side] ?? NaN);
     },
     handFeedback(side) {
-      return handRow(status(), sides[side]);
+      return handFeedback(status(), sides[side]);
     },
     deviceState(side, kind) {
       if ((kind ?? endEffector) === 'wuji_hand2') {
-        const [positions, efforts] = handRow(status(), sides[side]);
+        const [positions, efforts] = handFeedback(status(), sides[side]);
         return [positions, efforts];
       }
       const values = status().grippers?.[sides[side]];
@@ -198,7 +187,11 @@ export function createRemote(send, info, meta) {
       if (!frame) throw Error('Camera unavailable');
       const joints = sample && status().joints;
       const q = joints && sources.map((i) => joints[i]?.[0]);
-      return q?.every(Number.isFinite) ? { ...frame, q } : { ...frame, sync: 'missing-state' };
+      const group = name.endsWith('.global') ? 'head' : name.split('.').at(-1).replace('_wrist', '_arm');
+      const measured = (indices) => indices.every((i) => Number.isFinite(q[i]));
+      return q && measured(meta.groups.waist) && measured(meta.groups[group])
+        ? { ...frame, q }
+        : { ...frame, sync: 'missing-state' };
     },
     camera(name, after, timeout) {
       return request('camera', { name, after, timeout });

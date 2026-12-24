@@ -30,6 +30,7 @@ const libraries = {
   '@lite/teleop/hand-skills.js': () => import('../teleop/hand-skills.js'),
   '@lite/rendering/indicator-glow.js': () => import('../rendering/indicator-glow.js'),
   '@lite/rendering/render-state.js': () => import('../rendering/render-state.js'),
+  '@lite/ui/typography.js': () => import('../ui/typography.js'),
   '@lite/ui/choice-state.js': () => import('../ui/choice-state.js'),
   '@lite/ui/playback-controls.js': () => import('../ui/playback-controls.js'),
   '@lite/demos/recording-format.js': () => import('../demos/recording-format.js'),

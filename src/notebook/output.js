@@ -1,4 +1,3 @@
-import '@fontsource-variable/noto-sans-sc';
 import DOMPurify from 'dompurify';
 import { Marked } from 'marked';
 import markedKatex from 'marked-katex-extension';

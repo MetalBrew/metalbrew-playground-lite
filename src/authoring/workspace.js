@@ -61,6 +61,7 @@ export function mountWorkspace({ panels, project, stage, runtime, status, motion
     editors: new Map(),
     runCode,
     motion,
+    openConnection: motion.openConnection,
     resetScene: motion.reset,
     status: () => ({
       ...status(),

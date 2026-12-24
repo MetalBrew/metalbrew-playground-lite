@@ -1,6 +1,6 @@
+import { escape } from '../../../ui/escape.js';
 import { msg } from '../../../locales/index.js';
 import { motion } from '../../../ui/lite-motion.js';
-import { escape } from '../../../authoring/panels.js';
 import { styleLabels, voices } from './speech-data.js';
 
 function writtenSyllables(word) {

@@ -1,3 +1,4 @@
+import { clamp } from '../ui/math.js';
 import { bindDialog } from '../ui/dialog.js';
 import { createFocusBackdrop, renderFocusBackdrop } from '../ui/focus-backdrop.js';
 import { createFocusMotion, focusGeometry, focusPose } from '../ui/focus-motion.js';
@@ -8,7 +9,6 @@ import { glyph } from '../ui/lite-icons.js';
 import { observeTheme } from '../ui/theme.js';
 import './image-preview.css';
 
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const previewZoom = 1.7;
 
 function easeToEdge(value, start, end) {

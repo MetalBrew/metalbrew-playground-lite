@@ -21,6 +21,7 @@ export function createPythonRuntime(environment, createWorker) {
     worker.terminate();
     worker = null;
     reusable = false;
+    connection?.message({ type: 'environment' });
     connection?.error(error);
   }
   function start(preserve = false) {
@@ -32,6 +33,7 @@ export function createPythonRuntime(environment, createWorker) {
         ? new Uint8Array(new SharedArrayBuffer(1))
         : null;
     worker = createWorker();
+    connection.message({ type: 'environment' });
     worker.onmessage = ({ data }) => {
       if (data.id !== current) return;
       if (data.type === 'checkpoint') {

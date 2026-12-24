@@ -14,7 +14,7 @@ import {
   createLoadingScreen,
   showLoadingPhase,
   setLoadingScreenVisible,
-  workspaceStep,
+  loadingPlan,
 } from './ui/loading-screen.js';
 import { sceneEntry, firstScene } from './scenes/index.js';
 import { demoFor } from './demos/index.js';
@@ -177,10 +177,18 @@ function switchView(next, animate) {
   syncMobileLayout();
 }
 
-function showWorkspaceLoading() {
+function showWorkspaceLoading(entry) {
   document.querySelector('#scene-fade').style.opacity = '';
   document.body.classList.add('is-loading', 'workspace-entry');
-  showLoadingPhase(loadingScreen, [workspaceStep]);
+  showLoadingPhase(
+    loadingScreen,
+    loadingPlan(entry, {
+      workspace: true,
+      stage: true,
+      teleop: entry.teleop && !mobileDevice,
+      readOnly: entry.teleop && mobileDevice,
+    }),
+  );
 }
 
 function resetWorkspaceLoading() {
@@ -252,7 +260,7 @@ async function render(scene, demo = false, trigger) {
     origin = trigger || (focused === enter || gallery?.root.contains(focused) ? focused : null);
   }
   if (immediateLoading) {
-    if (loadWorkspace) showWorkspaceLoading();
+    if (loadWorkspace) showWorkspaceLoading(sceneEntry(scene));
     else document.body.classList.add('is-loading', 'workspace-entry');
   } else if (loadWorkspace) resetWorkspaceLoading();
   switchView('workspace', !initial);
@@ -268,7 +276,7 @@ async function render(scene, demo = false, trigger) {
     pending.hidden = true;
     void app.open(scene, demo, {
       immediateLoading,
-      startup: loadWorkspace ? [{ ...workspaceStep, value: 1 }] : [],
+      startup: loadWorkspace,
     });
   } catch (error) {
     if (request !== revision) return;

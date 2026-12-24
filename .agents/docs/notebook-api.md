@@ -35,7 +35,7 @@ REAL 需要 Notebook 协议 v1 的 Gateway。原生 OS 默认仿真，真机需�
 | 升降台 | 带可动升降台的模型可读写 | 只读 |
 | 相机取帧 | RGB，可选深度和标定信息 | 网关提供完整 JPEG，无深度 |
 | 位姿计算对象 `Pose` | 可用 | 可用 |
-| 腕部正逆解、工具中心运动、夹爪快捷操作 | 需要对应模型和末端 | 需要匹配的机器人模型、标定的工具和完整关节反馈。动作需要网关控制权 |
+| 腕部正逆解、工具中心运动、夹爪快捷操作 | 需要对应模型和末端 | 根据操作使用对应的模型、工具和运动链反馈。动作需要网关控制权 |
 | AprilTag 基座定位 | 标定 RGB-D | 使用标签边长、RGB 角点和当前关节估计位姿，不要求静止 |
 | Robot.home() | 回到场景初始关节角 | 仅 RUA.home() 可回到首个状态快照 |
 
@@ -105,12 +105,12 @@ OS 已有的 `robot.pose()` 在 Lite 采用本地求解器，和正解一起列�
 
 | 调用 | 作用 |
 | --- | --- |
-| `hand = arm.hand`、`hand.angles` | 选灵巧手，读取五行四列的角度表（rad）。每行是一根手指，从拇指到小指。 |
+| `hand = arm.hand`、`hand.angles` | 选灵巧手，读取五行四列的角度表（rad）。每行是一根手指，从拇指到小指。无有效角度时返回 `None`。 |
 | `hand.bend(finger, angle, *, duration=0.8)` | 将一根手指末端两个关节设到指定角度（rad），返回这根手指的四个实测角度。名称为 `"thumb"`、`"index"`、`"middle"`、`"ring"`、`"little"`。 |
-| `hand.feedback()` | 按拇指到小指返回 `angles`、`effort`（5×4）、关节范围 `limits`（5×4×2）和由反馈估算的基座系指尖位置 `tips`（5×3，米，全身反馈不完整时为 `None`）。关节力矩不等于接触力。 |
+| `hand.feedback()` | 返回 `angles`、`effort`（5×4）、`limits`（5×4×2）、基座系指尖位置 `tips`（5×3，米）和 `error`。手部反馈不可用时保留关节范围，返回错误说明，其余测量为 `None`。仅缺力矩时 `effort` 为 `None`，缺腰部或本侧手臂反馈时 `tips` 为 `None`。 |
 | `hand.move(angles, *, duration=0.8)` | 整手 5×4（rad）或按指指定，如 `{"index": 0.6, "thumb": [None, -0.4, 0.3, 0.2]}`。标量弯末两节，`None` 和未指定的手指保留起始目标。 |
 | `robot.hands(left=L, right=R, duration=0.8)` | 两手同步插值，返回实测角度。也可传 `frames=[{"right": {"index": 0.6}, "duration": 0.3}, {"left": {"thumb": 0.2}, "right": {"index": 0}}]`，每帧可指定时长，一次会话执行。 |
-| `lift = robot.lift`、`lift.height` | 读取升降台行程（m）。无有效反馈时抛出异常。SIM 和 REAL 的 `lift.status` 都提供 `height`、`position_valid`、`motor_enabled`、`faults`。真机反馈缺失或过期时返回 `None`。 |
+| `lift = robot.lift`、`lift.height` | 读取升降台行程（m）。无反馈、位置无效或有故障时返回 `None`。SIM 和 REAL 的 `lift.status` 都提供 `height`、`position_valid`、`motor_enabled`、`faults`，无样本时为 `None`。 |
 | `lift.move(height, *, duration=2)` | 仅 SIM 可用。在会话外调用，自动启停，运行指定秒数并返回此时的行程（m）。 |
 
 ### 位姿和腕部运动学
@@ -140,7 +140,7 @@ SDK 的位置以机器人基座为原点，x 向前、y 向左、z 向上，单�
 | `with robot.motion() as state` | 多步移动和开合共用一次控制会话，搬运时保持夹紧指令。单步调用自动管理会话。 |
 
 [末端移动](../../src/python/metalbrew_sdk/arm.py)默认沿直线插点求解。`linear=False` 只求终点逆解，再做关节插值。
-保留关节限位和路径自碰撞检查，不自动绕开外部障碍。动作结束不等待误差收敛，不自动补发修正动作。
+SIM 检查关节限位。SIM 和显式预演检查路径自碰撞。REAL 直接传递目标，机端负责执行限制。IK 仍使用模型的关节范围，路径规划不自动绕开外部障碍。动作结束不等待误差收敛，不自动补发修正动作。
 
 ### 相机与 AprilTag
 
@@ -208,9 +208,10 @@ f = robot.look("head", grid=True)
 - `robot.goto(xyz, by=delta, side="right")` 的 `by` 用米，省略 xyz 时相对当前 TCP。
   `robot.arc(center, angle, axis="z")` 绕轴转动位置和姿态。弧角及 yaw、pitch、roll 用度，关节用弧度，四元数顺序 wxyz。
   可选 `dry_run=True` 只规划路径，读 `.ok` 和失败时的 `.why`。预演不预测道具接触。
+  REAL 单臂预演需要腰部和本侧关节角。其他关节反馈不全时跳过全身自碰撞估计，反馈齐全时如预测到自碰撞也会通过 `result.get("warning")` 提示。请单独查看提示，`.ok` 仅表示路径求解结果。
 - 两种后端的 `ok` 均只表示指令完成。实测 `at`、`tcp` 在反馈不全时为 `None`，有测量时返回 `error_m`、`err_deg`。
   夹爪只报告 `width_m`、`effort`，不推断受阻或夹持。
-  `robot.hand(side)` 返回与 `arm.hand.feedback()` 相同的数据，支持 `.angles`、`.effort`、`.limits`、`.tips`。
+  `robot.hand(side)` 返回与 `arm.hand.feedback()` 相同的数据，支持 `.angles`、`.effort`、`.limits`、`.tips`、`.error`。
   `goto` 和 `arc` 可用 `hand=` 同步改变同侧手型。
 - `robot.gripper("close")` 合拢，`robot.gripper("open")` 张开，`robot.gripper(0.035)` 指定开口宽度（米）。已知物体尺寸时优先指定开口，结合开度、电机力矩和图像判断抓取状态。
 - `robot.write(joints, duration=1)`、`robot.hands(left=L, right=R)`、`robot.gripper("open")` 和 `robot.home()` 都会驱动设备。
@@ -219,11 +220,11 @@ f = robot.look("head", grid=True)
 - `robot.tags()` 从头部相机直接返回标签 ID 到 `Pose` 的映射。
   `robot.pick_place(pick, place, side="right", clearance=0.055)` 与 SDK 的 `arm.pick_place` 共用同一抓放动作。
   用实测位置和物体尺寸计算目标，不读取道具真值。
-- 从机器人头像或 `/RUA` 进入会话。只开放隔离的 Python 工具，不挂载工作区或仿真检查接口。每轮预置 `robot`、`np`、`math`、`display`，不自动拍照。
+- 从机器人头像或 `/RUA` 进入会话。只开放隔离的 Python 工具，不挂载工作区或仿真检查接口。每轮预置 `robot`、`np`、`math`、`display`。每轮开始及执行动作的代码单元结束时自动观察。最后一次动作后已调用 `observe()` 时复用这次观察。
   首个调用里换行结束的顶层赋值和表达式可边生成边执行，复合语句等完整代码，按序执行且同轮保留变量。`/stop` 或断流不回滚、不重放已发送动作。
   连接 REAL 时此模式固定为完整权限，普通聊天仍使用原权限设置。
 - 仅在 RUA 聊天里，可用 `@skill` 标记独立的顶层函数（无其他装饰器、类型注解或动态默认值）。整格成功才保存，同名替换。下一轮只恢复函数定义，不自动执行；实测结果可用于改写函数。
-  技能随本页的例程、后端和机器人会话隔离，重置会话或切换例程后清空。`/new` 开普通聊天，`/delete` 删除普通聊天或请求重置当前 RUA 会话。
+  技能不得依赖本轮临时全局变量。编辑历史消息时，技能回退到该轮之前。重置会话清空技能，切换项目重建 SIM 会话，REAL 会话和技能跟随本页同一连接。`/new` 开普通聊天，`/delete` 删除普通聊天或请求重置当前 RUA 会话。
 - 在运行 Vite 的开发环境中，用 `uv run --with playwright python resources/notebook/rua_sim.py` 验证 C01。
   可设置 `VITE_PORT` 和 `CHROMIUM`。加 `--hanoi` 可运行[三环汉诺塔](../../resources/notebook/rua_hanoi.py)。
   脚本只在 SIM 运行，控制程序退出后由独立评分代码检查落点。
@@ -246,10 +247,10 @@ Notebook 和原生 SDK 不提供页面会话工具。
 | `team.history(peer=None, after=0, before=None)` | 默认读取公共留言，传入对方 ID 则读取双方往来。返回编号在指定范围内的最近 12 条，不含边界。将最早一条的编号传入 before 可向前翻页。 |
 | `team.wait_for(after, peer=None, timeout=15)` | 等待指定私聊或公共留言中编号大于 after 的第一条他人消息。超时返回 None。最长等待 60 秒，任务停止时取消。 |
 
-每条消息含 `id`、`time`（Unix 毫秒）、`from`、`to`（公共留言为 None）和 `text`。发送成功只表示写入记录。每条最多 1000 个字符，每个频道保留最近 64 条。
+每条消息含 `id`、`time`（Unix 毫秒）、`from`、`to`（公共留言为 None）和 `text`。发送成功只表示写入记录。每条最多 1000 个字符。历史记录可分页读取。
 下一次模型请求自动附带未读总数及最近 8 条，更多内容可主动查看。等待回复时使用发送返回的编号，这样对方在等待开始前发来的回复也能读到。
 
-记录保存在页面内存，不进入工作区或导出文件。切换例程或刷新页面会清空记录。SIM 和 REAL 的留言、私信彼此隔离。重置一方的会话、删除或替换机器人会清除相关私聊，公共留言仍留在当前场景。
+记录保存在页面内存，不进入工作区或导出文件。刷新页面后清空。SIM 和 REAL 各自独立。公共留言跟随项目，切走再返回、重置会话、移除或替换机器人都保留已有广播。私聊跟随双方的连接组，同一组重置会话后仍可查阅。REAL 同一组连接可跨项目延续，任一方重连后新建私聊。
 已经送入对方聊天上下文的内容不会被撤回。私聊仅在两个 RUA 之间投递，消息也会进入相应的模型请求。页面上的用户可以在聊天列表查看完整记录。公共留言和私信都会在发送机器人头顶短暂显示，私信标有收件人。
 这些气泡与名称标签只在页面显示，不进入机器人相机画面。
 

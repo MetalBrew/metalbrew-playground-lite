@@ -26,7 +26,6 @@
 .studio-action .studio-badges{max-width:60%;flex-wrap:wrap;justify-content:flex-end}
 .studio-action-row>.studio-icon{position:absolute;inset-block:0;inset-inline-end:var(--action-width);height:max-content;margin-block:auto}
 .studio-badges{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;white-space:nowrap;flex-shrink:0}
-.studio-motion-info{min-width:0;flex:1}
 .studio-motion-label{display:flex;align-items:center;gap:5px;font-size:var(--text-caption);font-weight:var(--weight-control);color:var(--accent-ink)}
 .studio-playlist-button{display:flex;align-items:center;gap:5px;padding:5px 9px;border-radius:var(--radius-control);font-size:var(--text-caption);line-height:1.5}
 .studio-playlist-button svg{width:14px;height:14px}

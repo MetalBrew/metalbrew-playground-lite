@@ -10,6 +10,10 @@
 .rich-tools:popover-open { display:flex; align-items:center; gap:2px; position:fixed; inset:auto; font-size:13px }
 .rich-tools .cr-button { display:flex; align-items:center; gap:6px; padding:7px; border-radius:10px; color:inherit; background:transparent; min-height:32px; font:inherit }
 .rich-tools .cr-button:is(:hover,[aria-pressed=true]) { background:var(--surface-hover); color:var(--accent-ink) }
+.rich-bold svg [stroke-width] { stroke-width:6 }
+.rich-tools:not(.editing-link) :is(.rich-url,.rich-url + button),
+.rich-tools.editing-link > :not(.rich-url,.rich-url + button) { display:none }
+.rich-url { width:min(230px, 100vw - 64px); padding:6px 9px; font:inherit; border:0; border-radius:10px; color:inherit; background:var(--surface-low) }
 .rich-blocks { position:absolute; right:0; top:calc(100% + 5px); min-width:140px }
 .rich-blocks.above { top:auto; bottom:calc(100% + 5px) }
 .rich-blocks .cr-button { width:100%; padding:7px 12px }
@@ -30,4 +34,5 @@
 .cr-markdown>.cr-button:hover { color:var(--ink); background:var(--surface-hover) }
 .cr-markdown>section { flex:1; min-height:0; overflow:auto; scrollbar-width:thin }
 .cr-markdown .rich-document { padding:4px 20px 48px; user-select:text }
-.rich-blocks .cr-button[aria-checked=true]::after { content:'✓'; margin-left:auto }
+.rich-blocks .cr-button svg { order:1; margin-left:auto }
+.rich-blocks .cr-button:not([aria-checked=true]) svg { display:none }

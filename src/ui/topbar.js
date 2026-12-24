@@ -129,7 +129,7 @@ export function createTopbar({
     camera.insertAdjacentHTML('beforeend', glyph(Down, 15));
     cameraMenu = popover(camera, 'cr-camera-menu', cameras);
   }
-  let settings, menu;
+  let settings, menu, setForce;
   if (forceConfig) {
     settings = button(msg.createMode.settings, SettingConfig);
     const { min, max, default: initial } = forceConfig;
@@ -154,6 +154,11 @@ export function createTopbar({
       output.textContent = value.toFixed(2) + '×';
       onDrag?.(drag.checked, value);
     }
+    setForce = (enabled, value) => {
+      drag.checked = enabled;
+      strength.valueAsNumber = value;
+      updateDrag();
+    };
     menu.oninput = updateDrag;
     updateDrag();
   }
@@ -196,6 +201,7 @@ export function createTopbar({
     node,
     reset,
     cameraMenu,
+    setForce,
     picker,
     togglePanel: focus.toggle,
     refreshLayout() {

@@ -25,10 +25,9 @@ export function renderFocusBackdrop(
   backdrop.style.setProperty('--focus-appearance', appearance);
 }
 
-export function createPanelFocus(host, { clearTrigger = false } = {}) {
+export function createPanelFocus(host) {
   const backdrop = createFocusBackdrop();
   backdrop.hidden = true;
-  backdrop.classList.toggle('clear-trigger', clearTrigger);
   host.prepend(backdrop);
   let origin, panel;
   const motion = createFocusMotion(
@@ -41,12 +40,6 @@ export function createPanelFocus(host, { clearTrigger = false } = {}) {
     if (!panel) return;
     if (!panel.isConnected) return toggle(open.get(panel), panel, false);
     if (!panel.offsetHeight || !panel.offsetWidth) return;
-    if (clearTrigger) {
-      const rect = open.get(panel).getBoundingClientRect();
-      backdrop.style.setProperty('--trigger-x', rect.left + rect.width / 2 + 'px');
-      backdrop.style.setProperty('--trigger-y', rect.top + rect.height / 2 + 'px');
-      backdrop.style.setProperty('--trigger-radius', Math.max(rect.width, rect.height) * 0.64 + 'px');
-    }
     const dock = panel.offsetParent?.getBoundingClientRect();
     const target = focusPose(
       {
@@ -76,10 +69,6 @@ export function createPanelFocus(host, { clearTrigger = false } = {}) {
       origin = focusPose(open.get(panel).getBoundingClientRect(), 0);
       update();
       observer.observe(panel);
-      if (clearTrigger) {
-        observer.observe(host);
-        observer.observe(open.get(panel).parentElement);
-      }
     } else if (!backdrop.hidden) motion.retarget(origin);
   }
   return {

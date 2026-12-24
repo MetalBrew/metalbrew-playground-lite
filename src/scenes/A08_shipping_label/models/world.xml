@@ -124,7 +124,7 @@
                               <geom name="right/dm_right_gripper_left_finger_shank_2_collision" type="mesh" contype="64" conaffinity="385" condim="4" group="3" solref="0.006" density="1000" mesh="right/dm_right_gripper_left_finger_contact_shank_2" />
                               <geom name="right/dm_right_gripper_left_finger_shank_3_collision" type="mesh" contype="64" conaffinity="385" condim="4" group="3" solref="0.006" density="1000" mesh="right/dm_right_gripper_left_finger_contact_shank_3" />
                               <geom name="right/dm_right_gripper_left_finger_shank_4_collision" quat="1 0 0 0" type="mesh" contype="64" conaffinity="385" condim="4" group="3" solref="0.006" density="1000" mesh="right/dm_right_gripper_left_finger_contact_shank_4" />
-                              <geom name="right/dm_right_gripper_left_finger_collision" quat="1 0 0 0" type="mesh" contype="64" conaffinity="385" condim="4" group="3" friction="4 0.02" solref="0.006" density="1000" mesh="right/dm_right_gripper_left_finger_contact_pad" />
+                              <geom name="right/dm_right_gripper_left_finger_collision" quat="1 0 0 0" type="mesh" contype="64" conaffinity="385" condim="4" group="3" friction="6 0.03" solref="0.006" density="1000" mesh="right/dm_right_gripper_left_finger_contact_pad" />
                               <geom name="right/scissor-left-pad" size="0.0075 0.002 0.0058" pos="0.04045 0.0112 0.0002" type="box" contype="0" conaffinity="512" condim="3" group="3" priority="1" friction="0.32 0.004" solref="0.004" />
                             </body>
                             <body name="right/dm_right_gripper_right_finger" pos="0.104756 -0.0867511 3.8072e-10">
@@ -136,7 +136,7 @@
                               <geom name="right/dm_right_gripper_right_finger_shank_2_collision" quat="1 0 0 0" type="mesh" contype="64" conaffinity="385" condim="4" group="3" solref="0.006" density="1000" mesh="right/dm_right_gripper_right_finger_contact_shank_2" />
                               <geom name="right/dm_right_gripper_right_finger_shank_3_collision" type="mesh" contype="64" conaffinity="385" condim="4" group="3" solref="0.006" density="1000" mesh="right/dm_right_gripper_right_finger_contact_shank_3" />
                               <geom name="right/dm_right_gripper_right_finger_shank_4_collision" quat="1 0 0 0" type="mesh" contype="64" conaffinity="385" condim="4" group="3" solref="0.006" density="1000" mesh="right/dm_right_gripper_right_finger_contact_shank_4" />
-                              <geom name="right/dm_right_gripper_right_finger_collision" quat="1 0 0 0" type="mesh" contype="64" conaffinity="385" condim="4" group="3" friction="4 0.02" solref="0.006" density="1000" mesh="right/dm_right_gripper_right_finger_contact_pad" />
+                              <geom name="right/dm_right_gripper_right_finger_collision" quat="1 0 0 0" type="mesh" contype="64" conaffinity="385" condim="4" group="3" friction="6 0.03" solref="0.006" density="1000" mesh="right/dm_right_gripper_right_finger_contact_pad" />
                               <geom name="right/scissor-right-pad" size="0.0075 0.002 0.0058" pos="0.04045 -0.0112 0.0002" type="box" contype="0" conaffinity="512" condim="3" group="3" priority="1" friction="0.32 0.004" solref="0.004" />
                             </body>
                           </body>
@@ -196,7 +196,7 @@
                               <geom name="left/dm_left_gripper_left_finger_shank_2_collision" quat="1 0 0 0" type="mesh" contype="64" conaffinity="385" condim="4" group="3" solref="0.006" density="1000" mesh="left/dm_left_gripper_left_finger_contact_shank_2" />
                               <geom name="left/dm_left_gripper_left_finger_shank_3_collision" type="mesh" contype="64" conaffinity="385" condim="4" group="3" solref="0.006" density="1000" mesh="left/dm_left_gripper_left_finger_contact_shank_3" />
                               <geom name="left/dm_left_gripper_left_finger_shank_4_collision" quat="1 0 0 0" type="mesh" contype="64" conaffinity="385" condim="4" group="3" solref="0.006" density="1000" mesh="left/dm_left_gripper_left_finger_contact_shank_4" />
-                              <geom name="left/dm_left_gripper_left_finger_collision" quat="1 0 0 0" type="mesh" contype="64" conaffinity="385" condim="4" group="3" friction="4 0.02" solref="0.006" density="1000" mesh="left/dm_left_gripper_left_finger_contact_pad" />
+                              <geom name="left/dm_left_gripper_left_finger_collision" quat="1 0 0 0" type="mesh" contype="64" conaffinity="385" condim="4" group="3" friction="6 0.03" solref="0.006" density="1000" mesh="left/dm_left_gripper_left_finger_contact_pad" />
                               <geom name="left/scissor-left-pad" size="0.0075 0.002 0.0058" pos="0.04045 -0.0112 0.0002" type="box" contype="0" conaffinity="512" condim="3" group="3" priority="1" friction="0.32 0.004" solref="0.004" />
                             </body>
                             <body name="left/dm_left_gripper_right_finger" pos="0.104756 0.0867511 3.8072e-10">
@@ -208,7 +208,7 @@
                               <geom name="left/dm_left_gripper_right_finger_shank_2_collision" quat="1 0 0 0" type="mesh" contype="64" conaffinity="385" condim="4" group="3" solref="0.006" density="1000" mesh="left/dm_left_gripper_right_finger_contact_shank_2" />
                               <geom name="left/dm_left_gripper_right_finger_shank_3_collision" type="mesh" contype="64" conaffinity="385" condim="4" group="3" solref="0.006" density="1000" mesh="left/dm_left_gripper_right_finger_contact_shank_3" />
                               <geom name="left/dm_left_gripper_right_finger_shank_4_collision" quat="1 0 0 0" type="mesh" contype="64" conaffinity="385" condim="4" group="3" solref="0.006" density="1000" mesh="left/dm_left_gripper_right_finger_contact_shank_4" />
-                              <geom name="left/dm_left_gripper_right_finger_collision" quat="1 0 0 0" type="mesh" contype="64" conaffinity="385" condim="4" group="3" friction="4 0.02" solref="0.006" density="1000" mesh="left/dm_left_gripper_right_finger_contact_pad" />
+                              <geom name="left/dm_left_gripper_right_finger_collision" quat="1 0 0 0" type="mesh" contype="64" conaffinity="385" condim="4" group="3" friction="6 0.03" solref="0.006" density="1000" mesh="left/dm_left_gripper_right_finger_contact_pad" />
                               <geom name="left/scissor-right-pad" size="0.0075 0.002 0.0058" pos="0.04045 0.0112 0.0002" type="box" contype="0" conaffinity="512" condim="3" group="3" priority="1" friction="0.32 0.004" solref="0.004" />
                             </body>
                           </body>

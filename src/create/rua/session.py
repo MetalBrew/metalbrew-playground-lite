@@ -8,6 +8,7 @@ import inspect
 import io
 import json
 import math
+import symtable
 import traceback
 
 import numpy as np
@@ -27,7 +28,6 @@ def call(op, *, channel=None, **args):
     payload = json.dumps(
         dict(op=op, **args), allow_nan=False, default=lambda x: x.tolist()
     )
-    result = run_sync(invoke(payload, channel)).to_py()
     motion = op in (
         "goto",
         "arc",
@@ -38,6 +38,7 @@ def call(op, *, channel=None, **args):
     ) and not args.get("dry_run")
     if motion:
         moved = True
+    result = run_sync(invoke(payload, channel)).to_py()
     if "error" in result:
         raise RuntimeError(result["error"])
     if "views" in result:
@@ -47,7 +48,9 @@ def call(op, *, channel=None, **args):
         if motion and isinstance(value, dict):
             if op == "hands":
                 for side, angles in value.items():
-                    print(side, "angles", np.round(angles, 3))
+                    print(
+                        side, "angles", None if angles is None else np.round(angles, 3)
+                    )
             else:
                 print(
                     op,
@@ -97,7 +100,7 @@ def preview(image, shared=False):
         picture.save(output, format="JPEG", quality=90)
     else:
         picture.save(output, format="PNG", compress_level=1)
-    publish(output.getvalue(), shared)
+    publish(output.getvalue(), shared, picture.width, picture.height)
 
 
 def display(image):
@@ -160,7 +163,7 @@ def feedback(value):
         return {"camera": value.camera, "resolution": value.rgb.shape[1::-1]}
     if isinstance(value, dict):
         result = {}
-        keys = "ok solver at width_m effort position center extent error_m err_deg"
+        keys = "ok solver at width_m effort position center extent error_m err_deg warning error"
         for key in keys.split():
             if (item := compact(value.get(key))) is not None:
                 result[key] = item
@@ -328,16 +331,20 @@ def observe():
                 print(side, "delta_width_m", round(arm["width_m"] - old["width_m"], 5))
         if arm["tool"] == "wuji_hand2":
             try:
-                hand = scope["hands"][side] = robot.hand(side)
+                hand = robot.hand(side)
             except (RuntimeError, ValueError) as exc:
                 print(side, "hand unavailable:", exc)
                 continue
+            if hand.angles is None:
+                print(side, "hand unavailable:", hand.error)
+                continue
+            scope["hands"][side] = hand
             print(
                 side,
                 "angles",
                 np.round(hand.angles, 3),
                 "effort",
-                np.round(hand.effort, 3),
+                None if hand.effort is None else np.round(hand.effort, 3),
             )
             if hand.tips is not None:
                 print(side, "tips", np.round(hand.tips, 4))
@@ -478,9 +485,12 @@ def execute(code, partial=False, solver="ik"):
             )
         elif last_value is not None:
             print(repr(last_value))
+        saved_names.update(skills)
         return json.dumps(skills) if skills else ""
     except Exception as exc:
         prefix = None
+        if moved:
+            print("Motion may be partially complete. Check the updated observation.")
         print("".join(traceback.format_exception(exc, limit=-4)))
         return None
     finally:

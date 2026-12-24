@@ -1,6 +1,17 @@
+@import './fonts/index.css';
+@import '@fontsource-variable/jetbrains-mono/index.css';
+
+:where(button,input,select,textarea){font:inherit}
+:where(pre,code,kbd,samp){font-family:var(--font-mono)}
+
 @keyframes spin{to{transform:rotate(360deg)}}
 
 :root{
+  --font-sans:"Lite Han VF",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono Variable","Lite Han VF",ui-monospace,monospace;
+  font-family:var(--font-sans);
+  font-kerning:normal;
+  font-synthesis:style;
   --page-bg:#141414;
   --ink:#f5f5f5;
   --text:#dedede;

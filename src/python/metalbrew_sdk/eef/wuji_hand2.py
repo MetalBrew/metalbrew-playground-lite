@@ -68,12 +68,13 @@ class WujiHand:
         return self.backend.transport.handFeedback(self.side).to_py()
 
     def get_status(self):
-        return np.asarray(self.feedback()[0]).reshape(5, 4)
+        positions = self.feedback()[0]
+        return None if positions is None else np.asarray(positions).reshape(5, 4)
 
     def get_feedback(self, position, effort):
         positions, efforts, _ = self.feedback()
-        np.copyto(position, positions)
-        np.copyto(effort, efforts)
+        np.copyto(position, np.nan if positions is None else positions)
+        np.copyto(effort, np.nan if efforts is None else efforts)
 
     def control_pos(self, value):
         self.check()
@@ -86,11 +87,5 @@ class WujiHand:
             self.backend.hand(self.side, target)
 
     def close(self):
-        if self.closed:
-            return
-        try:
-            if self.control and (self.end_effector is None or self.end_effector.active):
-                self.control_pos(self.feedback()[0])
-        finally:
-            self.control = False
-            self.closed = True
+        self.control = False
+        self.closed = True

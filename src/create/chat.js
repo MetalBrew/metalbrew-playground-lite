@@ -1,4 +1,6 @@
-import { loadAPI } from '../authoring/api-config.js';
+import { loadAPI, modelConfigured } from '../authoring/api-config.js';
+import { startDebug } from './debug-mode.js';
+import Download from '@icon-park/svg/es/icons/Download';
 import Copy from '@icon-park/svg/es/icons/Copy';
 import Check from '@icon-park/svg/es/icons/Check';
 import Edit from '@icon-park/svg/es/icons/Edit';
@@ -38,7 +40,7 @@ import { randomUUID } from '../authoring/uuid.js';
 import { requestPanel } from './request.js';
 import { ask } from '../ui/prompt.js';
 import { draftField } from './draft.js';
-import { downloadWorkspace, beginChanges, finishChanges, undoChanges } from '../workspace/store.js';
+import { download, downloadWorkspace, beginChanges, finishChanges, undoChanges } from '../workspace/store.js';
 
 function copyButton(label, value) {
   let timer;
@@ -142,13 +144,14 @@ export function createChat() {
       }
       if (!item) return ctx.ui.toast(msg.createMode.noContext);
       const config = composer.config();
-      if (!config.apiKey || !config.model) return configure();
+      if (!modelConfigured(config)) return configure();
       const history = item.messages;
       compacting = true;
       ctx.ui.toast(msg.createMode.compacting);
       const { compactHistory } = await import('./engine.js');
-      const next = await compactHistory(history, config, !chat.binding);
+      const next = await compactHistory(item, config, !chat.binding);
       if (!next || item.messages !== history || chat.at(-1) !== item || task) return;
+      item.debug?.record('context.compacted', { manual: true, before: history.length, after: next.length });
       item.messages = next;
       if (item.usage) delete item.usage.totalTokens;
       composer.refreshUsage();
@@ -254,6 +257,7 @@ export function createChat() {
     field.host.addEventListener(
       'keydown',
       (event) => {
+        if (event.target.closest('.rich-tools')) return;
         if (event.isComposing || event.shiftKey || !['Enter', 'Escape'].includes(event.key)) return;
         event.preventDefault();
         event.stopPropagation();
@@ -265,10 +269,7 @@ export function createChat() {
     editor.onsubmit = (event) => {
       event.preventDefault();
       if (send.disabled) return;
-      const code = decodeCode(field.value);
-      if (!isGiftCode(code)) return submit(field.value, item);
-      cancelEdit();
-      return redeemGift(code, runtime().ui.toast);
+      return dispatchDraft(field, item);
     };
     field.focus();
     editor.scrollIntoView({ block: 'nearest' });
@@ -289,6 +290,7 @@ export function createChat() {
           () => !anyEditing() && current === runtime() && !current.status().busy,
         );
         current.permission.revoke();
+        item.debug?.record('workspace.undo');
         delete item.diff;
         item.messages?.push({
           role: 'user',
@@ -306,7 +308,18 @@ export function createChat() {
   const configure = () => openSettings('models');
   const heading = element('strong', 'agent-title');
   const subject = element('span', '');
-  const example = element('small', '');
+  const tags = element('small', 'chat-tags');
+  const global = element('span', 'cr-badge');
+  const example = element('span', 'chat-example');
+  const full = element('span', 'cr-badge');
+  const short = element('span', 'cr-badge');
+  example.append(full, short);
+  tags.append(global, example);
+  const fitExample = new ResizeObserver(() => {
+    example.classList.toggle('is-short', full.offsetWidth > example.clientWidth);
+  });
+  fitExample.observe(example);
+  fitExample.observe(full);
   const rua = element('span', 'cr-badge', 'RUA');
   heading.append(subject, rua, tags);
   const exportDebug = button(msg.createMode.exportDebug, Download, async () => {
@@ -361,15 +374,26 @@ export function createChat() {
     }
   }
   document.addEventListener('visibilitychange', markRead);
-  function updateTitle() {
-    const topic = chat[0]?.subject || chat[0]?.prompt.slice(0, 64);
-    subject.textContent = chat.binding?.id || topic || 'Agent';
-    example.hidden = !!chat.binding;
-    example.textContent = title();
-    indicators();
+  function updateSubject() {
+    const topic = chat[0]?.subject || (chat[0]?.prompt ?? input.value).trim().slice(0, 64);
+    subject.textContent = chat.binding?.id || topic || msg.createMode.newChat;
     heading.title = chat.binding
       ? [chat.binding.id, topic].filter(Boolean).join(' · ')
       : subject.textContent + ' · /workspace/' + directory();
+  }
+  function updateTitle() {
+    updateExport();
+    updateSubject();
+    tags.hidden = !!chat.binding;
+    global.hidden = !chat.length;
+    global.textContent = msg.createMode.globalTag;
+    if (!chat.binding) {
+      const scene = sceneEntry(directory());
+      const code = scene ? scene.id[0] + scene.number : directory();
+      short.textContent = '@' + code;
+      example.title = full.textContent = scene ? short.textContent + '-' + scene.title : short.textContent;
+    }
+    indicators();
   }
   const menus = chatControls(header, actions, (previousId) => {
     hideCommands();
@@ -535,6 +559,7 @@ export function createChat() {
         call.result = error || msg.createMode.interrupted;
         turn.updates.get(call)?.();
       }
+    item.debug?.record('turn.end', { cancelled: turn.cancelled, reason: item.reason, error });
     item.error = error;
     item.elapsed = Math.round((Date.now() - item.sent) / 1000);
     view.finish();
@@ -566,31 +591,57 @@ export function createChat() {
     runtime()?.endAgentTask?.(turn.controller.signal);
     finish(turn, msg.createMode.agentStopped);
   }
-  function stopAll(except) {
+  function stopAll(except, keepGlobal) {
     uploading?.abort();
     uploading = null;
-    for (const conversation of conversations.values())
-      if (conversation.task && conversation.task.controller.signal !== except) stop(conversation.task);
+    for (const conversation of conversations.values()) {
+      if (!conversation.task || conversation.task.controller.signal === except) continue;
+      if (!conversation.binding && keepGlobal?.(conversation)) continue;
+      stop(conversation.task);
+    }
   }
   form.onsubmit = (event) => {
     event.preventDefault();
     if (empty()) return;
     const code = decodeCode(input.value);
     const slash = input.value.trim().match(/^\/([a-z]*)(?:\s+([\s\S]*))?$/i);
-    if (slash && (!isGiftCode(code) || /^\/stop$/i.test(input.value))) {
+    if (slash && !isGiftCode(code)) {
       const [, name, draft] = slash;
       if (draft && !/^(rua|new)$/i.test(name)) return runtime().ui.toast(msg.createMode.unknownCommand);
       if (command(name.toLowerCase(), draft) === false) return;
       if (draft) send(draft);
       return;
     }
-    if (isGiftCode(code)) {
-      input.value = '';
-      controls();
-      return redeemGift(code, runtime().ui.toast);
-    }
-    send(input.value);
+    return dispatchDraft(input, null, code);
   };
+  async function dispatchDraft(field, editing, code = decodeCode(field.value)) {
+    const draft = field.value;
+    if (/^\/stop$/i.test(draft)) {
+      if (!editing) return command('stop');
+      cancelEdit();
+      return stop();
+    }
+    if (isGiftCode(code)) {
+      const owner = chat,
+        editor = cancelEdit;
+      const redeemed = await redeemGift(code, composer.config(!!chat.binding), runtime().ui.toast);
+      if (owner !== chat) {
+        if (redeemed && !editing && owner.draft === draft) delete owner.draft;
+        return;
+      }
+      if ((editing && editor !== cancelEdit) || field.value !== draft) return;
+      if (redeemed === undefined) return;
+      if (redeemed) {
+        if (editing) cancelEdit();
+        else {
+          input.value = '';
+          controls();
+        }
+        return;
+      }
+    }
+    return editing ? submit(draft, editing) : send(draft);
+  }
   function send(draft) {
     if (!task) return submit(draft);
     const text = draft.trim();
@@ -613,6 +664,7 @@ export function createChat() {
       at: item.answer.length,
       after: item.calls.length,
     };
+    item.debug?.record('message.queued', { sent: entry.sent, sender: entry.sender, text: entry.text });
     item.notes.push(entry);
     view.note(entry);
     turn.wake?.(entry);
@@ -654,7 +706,7 @@ export function createChat() {
     }
     if (action !== 'send' || !text?.trim()) throw Error('Expected a message');
     const config = composer.config(true);
-    if (!config.apiKey || !config.model) throw Error('Configure a model first');
+    if (!modelConfigured(config)) throw Error('Configure a model first');
     if (target.task) enqueue(target.task, { text, sender, photo });
     else void launch(target, text, config, [], { sender, photo });
     return { robot, status: status(target) };
@@ -675,7 +727,7 @@ export function createChat() {
     }
     const prompt = draft.trim() || msg.createMode.attachmentPrompt,
       config = composer.config(!!chat.binding);
-    if (!config.apiKey || !config.model) {
+    if (!modelConfigured(config)) {
       configure();
       return;
     }
@@ -734,6 +786,18 @@ export function createChat() {
     item.debug?.record('turn.start', { model: config.model, editing: !!editing });
     conversation.push(item);
     conversation.activity = item.sent;
+    const agent = import('./agent.js');
+    if (!conversation.binding && conversation.length === 1) {
+      void agent
+        .then(({ generateTitle }) => generateTitle(config, item))
+        .then((subject) => {
+          if (!subject || !runtime()) return;
+          item.subject = subject;
+          if (chat[0] === item) updateTitle();
+          else menus.updateHistory();
+        })
+        .catch((error) => runtime()?.ui.toast(error.message.replaceAll(config.apiKey, '[key]')));
+    }
     const diff = conversation.binding ? null : beginChanges(!anyEditing());
     const view = message(item, focused);
     conversation.robots = new Map();
@@ -743,6 +807,7 @@ export function createChat() {
       conversation,
       diff,
       stop: () => stop(turn),
+      controlError: (text) => enqueue(turn, { sender: 'Runtime', text }),
       changed: indicators,
       controller: new AbortController(),
       updates: new Map(),
@@ -794,8 +859,10 @@ export function createChat() {
       };
       doneCall.progress = (value) => {
         if (conversation.task !== turn) return;
-        if (conversation.binding) recordActivity(call, value);
-        else call.progress = value;
+        if (conversation.binding) {
+          item.debug?.record('rua.activity', { toolCallId, ...value });
+          recordActivity(call, value);
+        } else call.progress = value;
         frame ??= requestAnimationFrame(() => {
           update();
           if (chat === conversation && following) messages.scrollTop = messages.scrollHeight;
@@ -828,7 +895,7 @@ export function createChat() {
       signal.throwIfAborted();
       item.paths = pending.map((a) => a.id);
       showFiles(view.bubble, item);
-      const { runAgent, generateTitle } = await import('./agent.js');
+      const { runAgent } = await agent;
       signal.throwIfAborted();
       function usage({ totalTokens, inputTokens, outputTokens }) {
         item.usage = {
@@ -869,21 +936,6 @@ export function createChat() {
                 ? null
                 : msg.createMode.noReply,
       );
-      const first = conversation[0];
-      if (
-        !conversation.binding &&
-        !item.error &&
-        conversation.find((turn) => !turn.error && turn.answer.trim()) === item
-      ) {
-        void generateTitle(config, item)
-          .then((subject) => {
-            if (!subject || !runtime()) return;
-            first.subject = subject;
-            if (chat === conversation) updateTitle();
-            else menus.updateHistory();
-          })
-          .catch((error) => runtime()?.ui.toast(error.message.replaceAll(config.apiKey, '[key]')));
-      }
     } catch (error) {
       if (signal.aborted) return;
       turn.controller.abort(error);
@@ -900,11 +952,13 @@ export function createChat() {
   }
   input.host.addEventListener('draftchange', () => {
     updateSend();
+    if (!chat.binding && !chat.length) updateSubject();
     if (chat.binding && !task) runtime()?.warmRua(input.value.trim() ? chat.binding : undefined);
   });
   input.host.addEventListener(
     'keydown',
     (event) => {
+      if (event.target.closest('.rich-tools')) return;
       if (!event.defaultPrevented && event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
         event.stopPropagation();

@@ -130,19 +130,15 @@ export function createRobot(meta, data) {
       return state;
     },
     acquire(name) {
+      if (!name) return false;
       if (task === name) return true;
-      if (state === 'RUN' && !task) {
-        task = name;
-        return true;
-      }
       if (state !== 'IDLE') return false;
       enter('BUSY', name, 'enter_app');
       return true;
     },
     release(name) {
       if (!name || name !== task) return;
-      if (state === 'RUN') task = null;
-      else if (phase === 'enter_app') enter('RUN');
+      enter('IDLE', null, 'return_idle');
     },
     rebase,
     captureHold: capturePose,
@@ -152,7 +148,7 @@ export function createRobot(meta, data) {
       enter('BUSY', null, 'ramp_up');
     },
     standby() {
-      if (state === 'IDLE' || (state === 'RUN' && !task)) enter('BUSY', null, 'ramp_down');
+      if (state === 'IDLE') enter('BUSY', null, 'ramp_down');
     },
     fault(message) {
       error = message;
@@ -167,21 +163,29 @@ export function createRobot(meta, data) {
       const elapsed = data.time - since;
       if (phase === 'ramp_down' && elapsed >= stopTime) enter('STBY');
       if (phase === 'ramp_up' && elapsed >= startTime * (staged ? 1.5 : 1)) enter('IDLE');
-      if (phase === 'enter_app') {
+      if (phase === 'enter_app' || phase === 'return_idle') {
+        const returning = phase === 'return_idle';
         if (elapsed >= startTime) {
-          enter('RUN', task);
-          return null;
+          if (!returning) {
+            enter('RUN', task);
+            return null;
+          }
+          enter('IDLE');
+          return sampleIdle(0);
         }
         const t = elapsed / startTime,
           u = 1 - t;
         const blend = stopping(u);
-        hand.forEach((id, i) => {
-          data.ctrl[id] = fingers[i] + blend * (homeHand[i] - fingers[i]);
-        });
+        const target = returning ? sampleIdle(0, blend).position : meta.home;
+        if (!returning) {
+          hand.forEach((id, i) => {
+            data.ctrl[id] = fingers[i] + blend * (homeHand[i] - fingers[i]);
+          });
+        }
         const weight = cubic(t),
           rate = (6 * t * u) / startTime;
         for (let i = 0; i < pose.length; i++) {
-          const delta = meta.home[i] - pose[i];
+          const delta = target[i] - pose[i];
           sample.position[i] = pose[i] + weight * delta + startTime * t * u * u * sourceVelocity[i];
           sample.velocity[i] = rate * delta + sourceVelocity[i] * u * (1 - 3 * t);
         }

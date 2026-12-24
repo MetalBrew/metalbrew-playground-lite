@@ -2,7 +2,7 @@ from typing import ClassVar
 
 import mujoco
 
-from ...shared.build.coffee import (
+from .models import (
     BUTTON_NAMES,
     BUTTON_SIZE,
     BUTTON_TRAVEL,

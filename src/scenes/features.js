@@ -4,24 +4,23 @@ import '../sim2real/style.css';
 import Magic from '@icon-park/svg/es/icons/Magic';
 import GameHandle from '@icon-park/svg/es/icons/GameHandle';
 import Cube from '@icon-park/svg/es/icons/Cube';
-import mujoco from './mujoco.svg?raw';
+import { Mujoco } from '../ui/custom-icons.js';
+import { renderGlyph } from '../ui/icon-park.js';
 import { mobileDevice } from '../ui/mobile-layout.js';
 
 const glyphs = { sim2real: Connect, studio: Magic, particles: Cube, teleop: GameHandle };
 let iconId = 0;
 function filledIcon(name, size) {
   const id = `feature-icon-${++iconId}`;
-  return glyphs[name]({ size, theme: 'filled', strokeWidth: 3, fill: 'currentColor' })
-    .replace(/<\?xml[^>]*\?>/, '')
-    .replace(
-      /<svg([^>]*)>([\s\S]*)<\/svg>/,
-      (_, attributes, paths) =>
-        `<svg${attributes}><defs><mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48" style="mask-type:luminance">${paths.replace(/#fff/gi, '#000').replaceAll('currentColor', '#fff')}</mask><mask id="${id}-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48" style="mask-type:luminance"><rect width="48" height="48" fill="#fff"/><g transform="translate(6 6) scale(.75)"><rect width="48" height="48" fill="#000" mask="url(#${id})"/></g></mask></defs><rect class="feature-glyph" width="48" height="48" fill="currentColor" mask="url(#${id})"/><circle class="feature-disc" cx="24" cy="24" r="24" fill="currentColor" mask="url(#${id}-cutout)"/></svg>`,
-    );
+  return renderGlyph(glyphs[name], size, { theme: 'filled', strokeWidth: 3 }).replace(
+    /<svg([^>]*)>([\s\S]*)<\/svg>/,
+    (_, attributes, paths) =>
+      `<svg${attributes}><defs><mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48" style="mask-type:luminance">${paths.replace(/#fff/gi, '#000').replaceAll('currentColor', '#fff')}</mask><mask id="${id}-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48" style="mask-type:luminance"><rect width="48" height="48" fill="#fff"/><g transform="translate(6 6) scale(.75)"><rect width="48" height="48" fill="#000" mask="url(#${id})"/></g></mask></defs><rect class="feature-glyph" width="48" height="48" fill="currentColor" mask="url(#${id})"/><circle class="feature-disc" cx="24" cy="24" r="24" fill="currentColor" mask="url(#${id}-cutout)"/></svg>`,
+  );
 }
 export const featureIcon = (name, size = 20) =>
   name === 'simulation'
-    ? `<span class="simulation-mark" aria-hidden="true">${mujoco}</span>`
+    ? `<span class="simulation-mark" aria-hidden="true">${renderGlyph(Mujoco, size)}</span>`
     : `<span class="icon" aria-hidden="true">${filledIcon(name, size)}</span>`;
 
 export function sceneFeatures(entry) {

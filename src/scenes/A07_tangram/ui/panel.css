@@ -6,7 +6,10 @@
 .shape-status .pieces{gap:13px}
 .shape-status .pieces>span{align-items:center;font-size:var(--text-compact);font-weight:var(--weight-control);line-height:1.4}
 .piece-label{display:flex;align-items:center;gap:7px}
-.piece-symbol{width:16px;text-align:center;font-family:system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;font-size:17px;line-height:1;color:var(--soft-ink)}
+.shape-status .piece-label i[data-icon]{font-size:17px;color:var(--soft-ink)}
+[data-piece="4"] i[data-icon="Round"]{transform:scaleY(.65)}
+i[data-icon="Rectangle"]{transform:rotate(90deg)}
 .shape-status small{display:flex;align-items:center;gap:4px;font-size:var(--text-caption);font-weight:var(--weight-control);color:var(--muted)}
 .shape-status small.complete{color:var(--success)}
-.piece-check{display:inline-flex}
+.shape-status small i[data-icon]{color:inherit;font-size:15px}
+.shape-status small:not(.complete) i[data-icon]{display:none}

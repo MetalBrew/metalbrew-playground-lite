@@ -340,6 +340,12 @@ test('D01 loads the full performance skill without unrelated Notebook instructio
     ['motion'],
   );
   assert.match(motion.text, /projected_hands/);
+  const video = motion.render(new Set(['video'])),
+    studioText = motion.render(new Set(['studio']));
+  assert.match(video, /projected_hands/);
+  assert.doesNotMatch(video, /check_sync\(motion/);
+  assert.match(studioText, /check_sync\(motion/);
+  assert.doesNotMatch(studioText, /## D03/);
   for (const file of ['motion-design.md', 'robot.md']) {
     assert.ok(motion.text.includes(readFileSync('src/scenes/' + studio + '/' + file, 'utf8')), file);
   }
@@ -354,6 +360,9 @@ test('D01 loads the full performance skill without unrelated Notebook instructio
     selectSkills(['rua'], 'C01_tag_pick').map((s) => s.id),
     ['rua'],
   );
+  const hand = ordinary[0].render(new Set(['wuji_hand2']));
+  assert.match(hand, /## Wuji Hand 2/);
+  assert.doesNotMatch(hand, /## Parallel jaws/);
   assert.ok(!ordinary.includes(motion));
   assert.ok(selectSkills(['motion'], 'B01_feedback').includes(motion));
 });

@@ -1,3 +1,4 @@
+import { sans } from '../ui/typography.js';
 import {
   CanvasTexture,
   Euler,
@@ -78,23 +79,23 @@ export function createPanels(action) {
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = colors.accent;
-    ctx.font = '650 19px system-ui';
+    ctx.font = `650 19px ${sans}`;
     ctx.fillText('METALBREW · WEBXR', 38, 49);
     ctx.fillStyle = colors.text;
-    ctx.font = '750 34px system-ui';
+    ctx.font = `750 34px ${sans}`;
     ctx.fillText(title, 38, 103);
     let y = 136;
     view.buttons = [];
     for (const row of rows) {
       if (row.label) {
         ctx.fillStyle = colors.muted;
-        ctx.font = '500 23px system-ui';
+        ctx.font = `500 23px ${sans}`;
         ctx.fillText(row.label, 38, y + 20);
         y += 37;
       }
       if (row.text) {
         ctx.fillStyle = colors.text;
-        ctx.font = '500 25px system-ui';
+        ctx.font = `500 25px ${sans}`;
         y = wrap(ctx, row.text, 38, y + 24, 692, 37) + 14;
       }
       if (!row.buttons) continue;
@@ -115,7 +116,7 @@ export function createPanels(action) {
         ctx.roundRect(x, y, width, 64, 18);
         ctx.fill();
         ctx.fillStyle = button.selected || button.primary ? '#163c32' : colors.text;
-        ctx.font = '650 25px system-ui';
+        ctx.font = `650 25px ${sans}`;
         ctx.textAlign = 'center';
         ctx.fillText(button.text, x + width / 2, y + 41, width - 20);
         ctx.textAlign = 'start';
@@ -126,7 +127,7 @@ export function createPanels(action) {
     }
     if (footer) {
       ctx.fillStyle = colors.muted;
-      ctx.font = '500 22px system-ui';
+      ctx.font = `500 22px ${sans}`;
       wrap(ctx, footer, 38, Math.max(y + 20, canvas.height - 96), 692, 32);
     }
     view.texture.needsUpdate = true;

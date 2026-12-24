@@ -1,9 +1,3 @@
-.coffee-status dl > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
 .coffee-status header > span, .coffee-status dt, .coffee-status p { color: var(--muted); }
 .coffee-status progress { width: 100%; height: 6px; margin: 10px 0 0; accent-color: var(--success); }
 .coffee-status dl {

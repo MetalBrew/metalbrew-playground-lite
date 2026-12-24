@@ -3,11 +3,6 @@
   font-weight: 700;
   src: url('./fonts/BarlowCondensed-Bold.ttf') format('truetype');
 }
-@font-face {
-  font-family: 'HMI Han';
-  font-weight: 700;
-  src: url('./fonts/hmi-han.woff2') format('woff2');
-}
 .cr-robot strong[data-state] { color: #cedde9 }
 .cr-robot strong[data-state=RUN] { color: #75ceff }
 .cr-robot strong[data-state=IDLE] { color: #15ffbf }
@@ -29,7 +24,7 @@
   width: var(--size); height: var(--size);
   overflow: hidden; padding: 0; border: none; border-radius: var(--robot-radius);
   background: #262626; color: white; color-scheme: dark;
-  font: 700 22px/1.2 'Barlow Condensed', 'HMI Han', sans-serif;
+  font: 700 22px/1.2 'Barlow Condensed', var(--font-sans);
   user-select: none; touch-action: manipulation;
 }
 .cr-instruments .cr-hmi[data-state=IDLE] { --wash: #155e4e; --shade: #0b3028 }
@@ -41,10 +36,7 @@
   clip-path: inset(0); letter-spacing: 0; text-align: left;
   background: linear-gradient(var(--wash), transparent 94px);
 }
-.cr-hmi i {
-  width: var(--size); height: var(--size); flex: none; display: block; background: currentColor;
-  mask: url('./hmi.png') var(--x) var(--y) / 800% 600% no-repeat;
-}
+.cr-hmi i { display:flex; flex:none }
 .cr-hmi b { font: inherit; font-size: 24px }
 .cr-hmi button, .cr-hmi summary {
   display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; padding: 0; border: none;

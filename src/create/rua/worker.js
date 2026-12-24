@@ -39,8 +39,8 @@ async function init() {
         self.postMessage({ payload, type });
       });
     },
-    publish(bytes, shared) {
-      frames.push({ data: bytes.toJs(), shared });
+    publish(bytes, shared, width, height) {
+      frames.push({ data: bytes.toJs(), shared, width, height });
     },
   });
   py.setStdout({ batched: print });
@@ -49,7 +49,8 @@ async function init() {
 }
 
 const ready = init().catch((error) => self.postMessage({ error: error.message }));
-let queue = Promise.resolve();
+let queue = Promise.resolve(),
+  prefix = '';
 self.onmessage = ({ data }) => {
   if (data.reply) {
     const resolve = request;
@@ -74,6 +75,7 @@ self.onmessage = ({ data }) => {
     );
     running = false;
     if (data.partial) return;
+    prefix = '';
     const result = { success: saved != null, output, framesForChat: frames };
     self.postMessage(
       { result, skills: saved && JSON.parse(saved) },

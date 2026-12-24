@@ -1,3 +1,4 @@
+import { sans } from '../ui/typography.js';
 import { motion } from '../ui/lite-motion.js';
 import { DynamicDrawUsage, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -860,7 +861,7 @@ function createWristMarker(letter, color, shade) {
   ctx.lineWidth = 6;
   ctx.strokeStyle = ctx.fillStyle = '#fff';
   ctx.stroke();
-  ctx.font = 'bold 76px sans-serif';
+  ctx.font = `bold 76px ${sans}`;
   ctx.textAlign = 'center';
   ctx.fillText(letter, 64, 92);
   const map = new THREE.CanvasTexture(canvas);

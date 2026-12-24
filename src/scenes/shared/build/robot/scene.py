@@ -130,26 +130,13 @@ class RobotScene:
         self.error = ""
         for side, mount, asset in zip(SIDES, mounts, assets, strict=True):
             attach_end_effector(spec, eef_type, side, asset, mount)
-        for geom in spec.geoms:
-            if (
-                grippers
-                and geom.name.startswith(("left/", "right/"))
-                and (geom.contype or geom.conaffinity)
-            ):
-                geom.contype = 64
-                geom.conaffinity = 385
-                geom.group = 3
-                geom.condim = 4
-                geom.solref = (0.006, 1)
-                if geom.name.endswith("_finger_collision"):
-                    geom.friction = (4, 0.02, 0.0001)
-            if geom.group == 2:
-                geom.contype = 64
-                geom.conaffinity = 511
-                geom.condim = 4
-                geom.group = 3
-                if geom.meshname.endswith("_tip_sensor_frame"):
-                    geom.friction = (4, 0.02, 0.0001)
+        if grippers:
+            for geom in spec.geoms:
+                if geom.name.startswith(("left/", "right/")) and geom.group == 3:
+                    geom.contype = 64
+                    geom.conaffinity = 385
+                    geom.condim = 4
+                    geom.solref = (0.006, 1)
         for side in SIDES:
             target = spec.worldbody.add_body(name=f"{side}_wrist_target", mocap=True)
             target.add_geom(

@@ -1,3 +1,4 @@
+import { glyph, renderGlyph } from '../ui/lite-icons.js';
 import { motionPreference } from '../ui/lite-motion.js';
 import { msg } from '../locales/index.js';
 import Compass from '@icon-park/svg/es/icons/CompassOne';
@@ -12,12 +13,11 @@ import { featureTags } from '../scenes/features.js';
 import { observeTheme } from '../ui/theme.js';
 import { canOpenOnDevice } from '../ui/mobile-layout.js';
 
-export const exploreIcon = (symbol = Compass, size = 22) =>
-  `<span class="icon" aria-hidden="true">${symbol({ size, theme: 'outline', strokeWidth: 3, fill: 'currentColor' })}</span>`;
+export const exploreIcon = (symbol = Compass, size = 22) => glyph(symbol, size, { strokeWidth: 3 });
 const sceneAsset = (scene, file) => manifest[`scenes/${scene}/${file}`];
 const placeholderURL = (asset) => (asset?.placeholder ? `url(${asset.placeholder})` : 'none');
-const playIcon = Play({ size: 30, theme: 'filled', fill: 'currentColor' });
-const pauseIcon = Pause({ size: 30, strokeWidth: 7, strokeLinecap: 'butt', fill: 'currentColor' });
+const playIcon = renderGlyph(Play, 30, { theme: 'filled' });
+const pauseIcon = renderGlyph(Pause, 30, { strokeWidth: 7, strokeLinecap: 'butt' });
 
 function featuredCard(entry, index, sceneURL) {
   const { id, title, summary } = entry;

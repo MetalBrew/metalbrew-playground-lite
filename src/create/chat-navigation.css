@@ -17,7 +17,8 @@
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--robot-color) 25%,transparent)
 }
 .chat-tabs .chat-robot .chat-open:hover { background:var(--surface-active) }
-.chat-tabs .chat-row .chat-open[aria-pressed=true] {
+.chat-history .chat-start[aria-pressed=true],
+.chat-tabs .cr-button[aria-pressed=true] {
   color:var(--accent-ink); font-weight:600;
   background:color-mix(in srgb,var(--tab-color,var(--accent)) 26%,var(--card));
   box-shadow:inset 0 0 0 2px var(--tab-color,var(--accent))
@@ -36,7 +37,6 @@
   --surface-active:color-mix(in srgb,var(--robot-color) 16%,transparent)
 }
 .chat-row .robot-avatar { width:27px; height:27px; margin-left:-4px }
-.chat-row .robot-avatar svg { width:100%; height:100% }
 .chat-copy { display:grid; min-width:0; gap:1px; line-height:1.45 }
 .chat-name { font-weight:600; color:var(--accent-ink); overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .chat-subject { overflow:hidden; white-space:nowrap }

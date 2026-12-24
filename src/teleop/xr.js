@@ -1,3 +1,5 @@
+import { iconURL } from '../ui/icon-park.js';
+import { escape } from '../ui/escape.js';
 import { msg } from '../locales/index.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { Downloads, manifest } from '../scenes/downloads.js';
@@ -10,11 +12,6 @@ const app = config.xr;
 const apkURL = manifest['xr/metalbrew-xr.apk'].url;
 const apkRevision = new URL(apkURL).searchParams.get('asset');
 
-const escape = (value) =>
-  String(value).replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  );
 const makeJoint = () => ({ position: new Float64Array(3), quaternionWXYZ: new Float64Array(4), flags: 0 });
 function readRotation(view, offset, q) {
   const largest = view.getUint8(offset + 6);
@@ -333,7 +330,7 @@ export function createXR(actions) {
           ? msg.xr.unsupported(browser[1])
           : msg.xr.noFeature;
       const logo = (name, label) =>
-        `<img class="xr-browser-logo-${name}" src="${import.meta.env.BASE_URL}browsers/${name}.svg" alt="${label}" width="80" height="80">`;
+        `<img class="xr-browser-logo-${name}" src="${iconURL('Logo' + name[0].toUpperCase() + name.slice(1) + '.svg')}" alt="${label}" width="80" height="80">`;
       animatePanel(
         container,
         `<div class="xr-browser-guide"><p>${heading}</p><p>${msg.xr.requires}<br>${reason}</p><div class="xr-browser-switch">${browser ? logo(...browser) : `<span class="xr-browser-current">${msg.xr.current}<br>${msg.xr.browser}</span>`}<span class="xr-browser-arrow" aria-hidden="true"></span><div class="xr-browser-targets">${logo('edge', 'Microsoft Edge')}${logo('chrome', 'Google Chrome')}</div></div></div>`,

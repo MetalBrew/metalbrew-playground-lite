@@ -1,3 +1,4 @@
+import { glyph } from './lite-icons.js';
 import { msg, switchLanguage } from '../locales/index.js';
 import Translate from '@icon-park/svg/es/icons/Translate';
 import Sun from '@icon-park/svg/es/icons/Sun';
@@ -76,7 +77,7 @@ export function createDisplayControls(container) {
     const label = msg.theme.switch(msg.theme[mode], msg.theme[next]);
     button.title = label;
     button.setAttribute('aria-label', label);
-    button.innerHTML = `<span class="icon" aria-hidden="true">${icons[mode]({ theme: 'outline', size: 19, fill: 'currentColor', strokeWidth: 3 })}</span>`;
+    button.innerHTML = glyph(icons[mode], 19, { strokeWidth: 3 });
   }
   observeTheme(updateThemeButton);
   window.addEventListener('languagechange', updateThemeButton);
@@ -88,7 +89,7 @@ export function createDisplayControls(container) {
   language.className = 'display-toggle language-toggle';
   language.title = msg.language.switch;
   language.setAttribute('aria-label', language.title);
-  language.innerHTML = `<span class="icon" aria-hidden="true">${Translate({ theme: 'outline', size: 19, fill: 'currentColor', strokeWidth: 3 })}</span>`;
+  language.innerHTML = glyph(Translate, 19, { strokeWidth: 3 });
   language.addEventListener('click', switchLanguage);
   container.append(language);
 }

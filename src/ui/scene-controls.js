@@ -1,3 +1,4 @@
+import { escape } from './escape.js';
 import { msg } from '../locales/index.js';
 import { icon } from './lite-icons.js';
 import { featureTags } from '../scenes/features.js';
@@ -5,15 +6,12 @@ import { catalog, sceneCategory, workshop } from '../scenes/index.js';
 
 export const button = (action, text, cls = '', extra = '') =>
   `<button type="button" data-action="${action}" class="${cls}" ${extra}>${text}</button>`;
-export const resetSceneButton = () =>
-  button('reset', msg.ui.reset(icon('refresh', 23)), 'primary reset-scene');
-const titleText = (entry) => String(entry.title).replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 const sceneBreadcrumb = (entry) =>
-  `<div class="breadcrumb"><span>${(catalog[sceneCategory(entry.id)] ?? workshop).title}</span>${icon('right', 14)}<bdi>${entry.number} <span>${titleText(entry)}</span></bdi></div>`;
+  `<div class="breadcrumb"><span>${(catalog[sceneCategory(entry.id)] ?? workshop).title}</span>${icon('right', 14)}<bdi>${entry.number} <span>${escape(entry.title)}</span></bdi></div>`;
 export function sceneIntroduction(entry, content, id = 'scene-introduction') {
   return `<section class="scene-introduction" aria-labelledby="scene-heading">
     ${sceneBreadcrumb(entry)}
-    <h1 id="scene-heading">${titleText(entry)}</h1>
+    <h1 id="scene-heading">${escape(entry.title)}</h1>
     ${featureTags(entry, { labels: true })}
     <article id="${id}"><div class="description-text">${content}</div></article>
   </section>`;

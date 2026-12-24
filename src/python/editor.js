@@ -1,5 +1,5 @@
+import { renderGlyph } from '../ui/icon-park.js';
 import { msg } from '../locales/index.js';
-import '@fontsource-variable/jetbrains-mono';
 import { Compartment, EditorState } from '@codemirror/state';
 import {
   EditorView,
@@ -36,7 +36,7 @@ const highlight = HighlightStyle.define([
   {
     tag: tags.comment,
     color: 'var(--code-comment)',
-    fontFamily: '"Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif',
+    fontFamily: 'var(--font-sans)',
     fontStyle: 'normal',
   },
   { tag: tags.operator, color: 'var(--code-operator)' },
@@ -46,7 +46,7 @@ const highlight = HighlightStyle.define([
 const editorAppearance = {
   '&': { backgroundColor: 'transparent', color: 'var(--code-ink)', fontSize: '13px' },
   '.cm-content': {
-    fontFamily: '"JetBrains Mono Variable", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", monospace',
+    fontFamily: 'var(--font-mono)',
     lineHeight: '1.75',
     padding: '8px 0 14px',
     caretColor: 'var(--accent-ink)',
@@ -156,12 +156,7 @@ export function createPythonEditor({
 }
 
 export function codeFoldButton(expand, action, sourceId) {
-  const icon = (expand ? Down : Up)({
-    theme: 'outline',
-    size: 14,
-    fill: 'currentColor',
-    strokeWidth: 3,
-  }).replace(/<\?xml[^>]*>/g, '');
+  const icon = renderGlyph(expand ? Down : Up, 14, { strokeWidth: 3 });
   return `<button type="button" class="cell-${expand ? 'expand' : 'collapse'}" ${action} aria-controls="${sourceId}" ${expand ? 'aria-expanded="false"' : `aria-label="${msg.notebook.collapseCell}" title="${msg.notebook.collapseCell}"`} aria-hidden="true" inert>${expand ? msg.notebook.expandCell : ''}${icon}</button>`;
 }
 

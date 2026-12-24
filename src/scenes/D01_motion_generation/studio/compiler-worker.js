@@ -185,6 +185,7 @@ async function validate(result) {
   return Object.assign(result, validated);
 }
 
+let refreshPackages;
 async function request(message) {
   if (message.type === 'model') {
     robot = message.robot;
@@ -197,7 +198,7 @@ async function request(message) {
     const { environment } = message;
     progress('worker', 'done');
     [py] = await Promise.all([loadPython(environment, downloads, progress), modelReady]);
-    registerPackages(py, send);
+    refreshPackages = registerPackages(py, send, true);
     py.FS.writeFile('/home/pyodide/studio_motion.py', compiler);
     await py.runPythonAsync(
       'import json, metalbrew_packages\nfrom studio_motion import compile_motion, export_package, import_package',
@@ -258,6 +259,7 @@ async function request(message) {
       } catch (error) {
         value = { success: false, output: request.output() + error.message };
       }
+      refreshPackages();
       value.changes = filesystem.collect();
     } else if (message.method === 'mix') {
       value = await mixTrack(message.value);

@@ -68,7 +68,7 @@ const operations = {
 
 function entryCard({ name: tool, card }) {
   const motion = tool !== 'show_run_card';
-  const scene = card.scene ?? 'D01_motion_generation';
+  const { scene } = card;
   const local = runtime()?.project.id === scene;
   const t = msg.createMode;
   const row = element('div', 'agent-card');

@@ -1,3 +1,4 @@
+import { deviceRoutes } from '../sim2real/routes.js';
 import { frameBuffers } from './frame-buffers.js';
 import { prepareDevice, realRobot } from '../sim2real/devices.js';
 import { editRobots } from './layout.js';
@@ -54,7 +55,7 @@ import { renderSourceForm } from './form.js';
 import { notebookOutput, renderBundle, renderMarkdown, renderTextOutput, widgetViewMime } from './output.js';
 import { createImagePreview } from './image-preview.js';
 import { homePath, renderHome } from '../ui/home.js';
-import { configuredEntry } from '../workspace/config.js';
+import { configuredEntry, sameConfig, runtimeChanged } from '../workspace/config.js';
 export { createNotebookRuntime } from './runtime.js';
 
 const button = (action, text, symbol, cls = '') =>
@@ -124,7 +125,7 @@ export function createNotebook({
     remoteNotice = false;
   let workerRoute = 0;
   let switched;
-  const roster = () => ({
+  const roster = (connections = false) => ({
     sim: latestMeta.robots.map(({ id, identity, color, model, effector, cameras }) => ({
       id,
       identity,
@@ -134,9 +135,12 @@ export function createNotebook({
       tools: { left: effector, right: effector },
       cameras,
     })),
-    real: paired.map(realRobot),
+    real: paired.map((device) => {
+      const robot = realRobot(device);
+      if (connections) robot.connection = device.connectionId;
+      return robot;
+    }),
   });
-  const routes = new Map();
   const confirm = (device, source, request, signal) =>
     ask(
       msg.createMode.approveReal,
@@ -157,6 +161,10 @@ export function createNotebook({
     release: releaseSession,
     changed: taskChanged,
   });
+  const { routes, releaseRemote, closeRoutes, connectRoute, interruptOwned } = deviceRoutes(
+    (session) => (session === 'workspace' ? permission : tasks.get(session)?.permission),
+    () => !disposed && backend === 'real' && !switching && !document.hidden,
+  );
   function ownership({ session, robot, active }) {
     const task = tasks.get(session);
     if (active) {
@@ -185,91 +193,9 @@ export function createNotebook({
     for (const route of routes.values()) if (route.lease?.session === session) releaseRemote(route);
     for (const [robot, owner] of owners) if (owner === session) ownership({ session, robot, active: false });
   }
-  function interruptControl(session) {
+  function interruptControl(session, reason) {
     if (session === 'workspace') stop();
-    else tasks.get(session)?.chat.task?.stop();
-  }
-  function releaseRemote(route) {
-    if (!route) {
-      routes.forEach(releaseRemote);
-      return;
-    }
-    if (!route.lease) return;
-    const { device, id } = route.lease;
-    route.lease = null;
-    device.release(id);
-  }
-  function closeRoutes() {
-    releaseRemote();
-    for (const route of routes.values()) route.port.close();
-    routes.clear();
-  }
-  function connectRoute(device) {
-    const { port1, port2 } = new MessageChannel();
-    const route = { device, port: port1 };
-    routes.set(device, route);
-    port1.onmessage = ({ data }) => remoteMessage(route, data);
-    return { info: { ...device.info, id: device.id }, model: device.model, state: device.state, port: port2 };
-  }
-  async function remoteMessage(route, data) {
-    const { port, device } = route;
-    const { session } = data;
-    const grant = session === 'workspace' ? permission : tasks.get(session)?.permission;
-    const owns = () => route.lease?.session === session && route.lease?.device === device;
-    const current = () => !disposed && routes.get(device) === route;
-    if (!current()) return;
-    if (data.type === 'remote-release') {
-      if (owns() && route.lease.id === data.lease) releaseRemote(route);
-    } else if (data.type === 'remote-command') {
-      if (
-        backend === 'real' &&
-        !switching &&
-        !document.hidden &&
-        grant?.allowed(device) &&
-        owns() &&
-        route.lease.id === data.value.lease
-      )
-        device.connection.command(data.value);
-    } else if (data.type === 'remote-request') {
-      const control = data.op !== 'camera';
-      let attempt;
-      try {
-        if (control) {
-          if (
-            !['acquire', 'acquire-joints', 'acquire-hand'].includes(data.op) ||
-            !(await grant?.acquire(device, data)) ||
-            !current() ||
-            !grant?.allowed(device) ||
-            document.hidden ||
-            route.lease ||
-            route.acquiring
-          )
-            throw Error('REAL control not authorized');
-          attempt = route.acquiring = grant.signal;
-        }
-        const result = control
-          ? await device.acquire(data.op, data.args)
-          : await device.connection.request(data.op, data.args);
-        if (control) {
-          if (device.lease !== result.lease) throw Error(msg.robot.ended);
-          route.lease = { session, device, id: result.lease };
-          if (attempt.aborted || !current() || document.hidden) {
-            releaseRemote(route);
-            throw Error('REAL control interrupted');
-          }
-        }
-        if (current())
-          port.postMessage(
-            { type: 'remote-result', request: data.request, result },
-            result?.jpeg ? [result.jpeg.buffer] : [],
-          );
-      } catch (error) {
-        if (current())
-          port.postMessage({ type: 'remote-result', request: data.request, error: error.message });
-      } finally {
-        if (attempt) route.acquiring = null;
-      }
-    }
+    else tasks.get(session)?.interruptControl(reason);
   }
   function updateEnvironment() {
     if (!elements || !sim2real) return;
@@ -310,7 +236,7 @@ export function createNotebook({
     }
     return { backend, selected: backend === 'real' ? remote.id : selected };
   }
-  function setBackend(next, force = false, signal) {
+  function setBackend(next, force = false, signal, disconnect) {
     if (disposed || (!force && (next === (switching || backend) || (next === 'real' && !remote)))) return;
     switched?.();
     switched = null;
@@ -322,7 +248,12 @@ export function createNotebook({
     resetting = false;
     execution.finish(false, 'Backend changed to ' + next);
     cancelRecovery();
-    create?.stopAgent(signal);
+    create?.stopAgent(signal, (chat) => disconnect || chat.robots.size);
+    for (const session of new Set(owners.values())) {
+      const task = tasks.get(session);
+      if (task && task.signal !== signal)
+        task.interruptControl(disconnect || 'Backend changed to ' + next.toUpperCase());
+    }
     tasks.dispose(backend === 'real');
     releaseSession('workspace');
     closeRoutes();
@@ -350,14 +281,16 @@ export function createNotebook({
     if (disposed) return;
     paired = devices;
     remote = value;
-    if (!value && (switching || backend) === 'real') return setBackend('sim', true);
+    const disconnected = reason?.message || 'Robot disconnected';
+    if (!value && (switching || backend) === 'real')
+      return setBackend('sim', true, undefined, disconnected + ' (switched to SIM)');
     if (value && switching === 'real') return setBackend('real', true);
     if (value && backend === 'real' && !switching) {
       const removed = [];
       for (const [device, route] of routes)
         if (!paired.includes(device)) {
           removed.push(device.id);
-          interruptControl(owners.get(device.id));
+          interruptControl(owners.get(device.id), device.id + ' · ' + disconnected);
           releaseRemote(route);
           route.port.close();
           routes.delete(device);
@@ -564,11 +497,16 @@ export function createNotebook({
     visual.added = new Map(custom.bodies.map((body) => [Number(body.name.slice(5)), body]));
     if (topbar && backend === 'sim') focusRobot(selected);
   }
+  let python;
   runtime.connect(
     generation,
     {
       error: runtimeError,
       message(data) {
+        if (data.type === 'environment') {
+          python = data.packages ? data : null;
+          return elements?.ui.configurePython(python);
+        }
         if (data.type === 'ownership') return ownership(data);
         if (data.type === 'teleop-denied') {
           create?.leaveTeleop();
@@ -590,6 +528,7 @@ export function createNotebook({
           pendingLayout = null;
           forceInput?.cancel();
           latestMeta = data.meta;
+          elements?.ui.configureSimulation(latestMeta.simulation);
           if (!latestMeta.robots.some((r) => r.id === selected)) selected = latestMeta.robots[0]?.id;
           mountWorld(data.render);
         } else if (data.type === 'selection') {
@@ -632,6 +571,7 @@ export function createNotebook({
           clearLab('Runtime reloaded');
           loaded = true;
           latestMeta = data.meta;
+          elements?.ui.configureSimulation(latestMeta.simulation);
           selected = data.selected;
           if (visual) mountWorld(data.render);
           else initialRender = data.render;
@@ -1074,6 +1014,7 @@ export function createNotebook({
     window.addEventListener('languagechange', changeLanguage);
     elements = { interaction, detail, ui };
     ui.configureSimulation(latestMeta.simulation);
+    ui.configurePython(python);
     interaction.classList.remove('preparing');
     detail.classList.add('notebook-window');
     home = preview?.node ?? document.createElement('section');
@@ -1119,8 +1060,7 @@ export function createNotebook({
             const status = latestFrame.status.robots[selected];
             if (owners.has(selected) || status?.task)
               return ui.toast(selected + ' · ' + msg.kernel.controlActive);
-            if (!['IDLE', 'RUN'].includes(status?.state))
-              return ui.toast(selected + ' · ' + msg.createMode.teleopIdle);
+            if (status?.state !== 'IDLE') return ui.toast(selected + ' · ' + msg.createMode.teleopIdle);
           }
           create.showTeleop(method, robot);
           return true;
@@ -1136,7 +1076,8 @@ export function createNotebook({
         preview: wristCameras.preview,
       },
       control(message) {
-        if (message.type === 'task-stop' && owners.has(selected)) interruptControl(owners.get(selected));
+        if (message.type === 'task-stop' && owners.has(selected))
+          interruptControl(owners.get(selected), selected + ' stopped from the SIM screen');
         else {
           if (message.type === 'task-stop') create?.leaveTeleop();
           control(message);
@@ -1187,7 +1128,7 @@ export function createNotebook({
       <span class="icon" aria-hidden="true">${glyph(Info, 17)}</span><span role="status">${msg.notebook.changed}</span>
       <button type="button" data-nb="run-cell">${msg.notebook.rerun}</button>
     </div></div></div>`;
-    detail.innerHTML = `<header class="notebook-toolbar"><div class="notebook-window-actions"><div class="notebook-execution">${button('run-all', msg.notebook.runAll, Play, 'notebook-traffic green')}<div class="notebook-running" aria-hidden="true" inert><span class="notebook-running-label">${msg.notebook.runningPython}</span><button type="button" data-nb="stop" class="danger-action" aria-label="${msg.notebook.stopExecution}">${Square({ theme: 'filled', size: 14, fill: 'currentColor' })}<span>${msg.notebook.stop}</span></button></div></div>${button('download', msg.createMode.exportWorkspace, Download, 'notebook-traffic yellow')}${button('reset', msg.createMode.resetWorkspace, Refresh, 'notebook-traffic red')}<div class="workspace-robots"></div></div></header>${realNotice}<div class="notebook-status" role="status"></div><div class="cr-document-scroll"><div class="notebook-document"></div></div>`;
+    detail.innerHTML = `<header class="notebook-toolbar"><div class="notebook-window-actions"><div class="notebook-execution">${button('run-all', msg.notebook.runAll, Play, 'notebook-traffic green')}<div class="notebook-running" aria-hidden="true" inert><span class="notebook-running-label">${msg.notebook.runningPython}</span><button type="button" data-nb="stop" class="danger-action" aria-label="${msg.notebook.stopExecution}">${glyph(Square, 14, { theme: 'filled' })}<span>${msg.notebook.stop}</span></button></div></div>${button('download', msg.createMode.exportWorkspace, Download, 'notebook-traffic yellow')}${button('reset', msg.createMode.resetWorkspace, Refresh, 'notebook-traffic red')}<div class="workspace-robots"></div></div></header>${realNotice}<div class="notebook-status" role="status"></div><div class="cr-document-scroll"><div class="notebook-document"></div></div>`;
     const doc = detail.querySelector('.notebook-document');
     function mountCell(c, row) {
       if (c.cell_type === 'markdown') {
@@ -1370,10 +1311,7 @@ export function createNotebook({
         project.reset();
         execution.reset();
         create.reset();
-        if (
-          page.needsReload() ||
-          JSON.stringify(entry.config) !== JSON.stringify(JSON.parse(project.files.get(sceneManifest)))
-        )
+        if (page.needsReload() || !sameConfig(entry.config, JSON.parse(project.files.get(sceneManifest))))
           return reloadWorkspace(project.id, reload);
         clearOutputs();
         resetWidgets();
@@ -1409,7 +1347,7 @@ export function createNotebook({
           const route = routes.get(device);
           route?.port.postMessage({ type: 'remote-control', event });
           if (route && (!event.lease || event.lease === route.lease?.id)) {
-            interruptControl(owners.get(device.id));
+            interruptControl(owners.get(device.id), device.id + ' · ' + (event.error || event.event));
             releaseRemote(route);
           }
         },
@@ -1441,10 +1379,20 @@ export function createNotebook({
         installWorkspace(project.id, files);
         return reloadWorkspace(project.id, reload);
       },
-      roster() {
+      roster: () => roster(true),
+      openConnection: robotPanel?.open,
+      workspaceSettings({ drag, strength, horizon, camera, visible = true } = {}) {
+        if (drag != null || strength != null) {
+          if (backend !== 'sim') throw Error('Requires SIM');
+          topbar.setForce(drag ?? dragEnabled, strength ?? forceStrength);
+        }
+        if (horizon != null) wristCameras.setLevel(horizon);
+        if (camera != null) wristCameras.toggle(camera, visible);
         return {
-          sim: latestMeta.robots,
-          real: paired.map((device) => ({ ...realRobot(device), connection: device.model.spec })),
+          drag: dragEnabled,
+          strength: forceStrength,
+          horizon: wristCameras.level,
+          feeds: wristCameras.feeds,
         };
       },
       selectRobot,
@@ -1499,7 +1447,7 @@ export function createNotebook({
       const current = () =>
         canControl() &&
         !next.needsReload(true) &&
-        JSON.stringify(config) === JSON.stringify(JSON.parse(project.files.get(sceneManifest)));
+        sameConfig(config, JSON.parse(project.files.get(sceneManifest)));
       if (!current()) throw Error('Scene changed during reload');
       return reload(next, current);
     } catch (error) {
@@ -1535,21 +1483,7 @@ export function createNotebook({
         typeof project.files.get(settings.objects) !== 'string'
       )
         throw Error('Missing home or scene file');
-      const rebuild = [
-        'scene',
-        'model',
-        'mode',
-        'effector',
-        'teleop',
-        'real',
-        'effectors',
-        'solver',
-        'engines',
-        'stereo',
-        'demo',
-        'title',
-      ].some((key) => JSON.stringify(settings[key]) !== JSON.stringify(entry.config[key]));
-      if (page.needsReload() || rebuild) {
+      if (page.needsReload() || runtimeChanged(entry.config, settings)) {
         return await prepareReload();
       }
       entry.config = settings;
@@ -1566,8 +1500,7 @@ export function createNotebook({
   }
   function visibility() {
     if (document.hidden && backend === 'real') {
-      if (busy) stop();
-      if (tasks.busy) create?.stopAgent();
+      interruptOwned((session) => interruptControl(session, 'Page hidden during REAL control'));
     }
   }
   function updateInputs() {
