@@ -180,12 +180,13 @@ def feedback(value):
         return {"camera": value.camera, "resolution": value.rgb.shape[1::-1]}
     if isinstance(value, dict):
         result = {}
-        keys = "ok solver at width_m effort position center extent error_m anchor_at anchor_error_m err_deg warning error"
+        keys = "ok solver pitch duration segment segments at width_m effort position center extent error_m anchor_at anchor_error_m err_deg warning error"
         for key in keys.split():
             if (item := compact(value.get(key))) is not None:
                 result[key] = item
-        if "tcps" in value:
-            result["tcps"] = value["tcps"]
+        for key in ("tcps", "ik_error", "opposite_wrist"):
+            if key in value:
+                result[key] = value[key]
         return result or None
     return compact(value)
 
@@ -462,7 +463,7 @@ def load(name, globals=None, locals=None, fromlist=(), level=0):
         "random",
         "collections",
     ):
-        raise ImportError("Only local numerical and vision modules are available")
+        raise ImportError(f"Module {name!r} is unavailable in RUA")
     if name == "cv2":
         ensure_package(name)
     return __import__(name, fromlist=fromlist)

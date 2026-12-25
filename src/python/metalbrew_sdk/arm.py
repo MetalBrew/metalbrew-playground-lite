@@ -44,6 +44,17 @@ def target_pose(goal, current):
     raise ValueError("Expected Pose, xyz or xyz + wxyz")
 
 
+class IKError(ValueError):
+    def __init__(self, side, position, v, w, segment, segments):
+        self.segment, self.segments = segment, segments
+        self.error_m = float(np.linalg.norm(v))
+        self.err_deg = math.degrees(np.linalg.norm(w))
+        super().__init__(
+            f"{side} IK step {segment}/{segments} did not converge at {position.round(4)} "
+            f"({self.error_m * 1000:.1f} mm, {self.err_deg:.2f} deg)"
+        )
+
+
 class Arm:
     def __init__(self, robot, index):
         self.robot, self.index = robot, index
@@ -60,6 +71,10 @@ class Arm:
     def axes(self):
         return self.robot.backend.metadata["groups"][self.name + "_arm"]
 
+    @property
+    def chain(self):
+        return self.robot.backend.metadata["groups"]["waist"] + self.axes
+
     def site(self, wrist):
         sites = self.robot.backend.metadata["sites"]
         name = self.name + ("_wrist" if wrist else "_tcp")
@@ -69,9 +84,7 @@ class Arm:
 
     def kinematic_angles(self, q, *, required=True):
         """Only the waist and this arm contribute to this wrist in base coordinates."""
-        groups = self.robot.backend.metadata["groups"]
-        axes = groups["waist"] + self.axes
-        if np.isfinite(q[axes]).all():
+        if np.isfinite(q[self.chain]).all():
             return q
         if required:
             raise RuntimeError(f"Missing waist or {self.name} arm feedback")
@@ -91,13 +104,12 @@ class Arm:
         rotation = tcp.rotation.T
         return rotation @ (wrist.position - tcp.position), rotation @ wrist.rotation
 
-    def ik_frame(self, wrist=False):
+    def ik_frame(self, axes):
         backend = self.robot.backend
-        axes = self.axes
         lo, hi = (np.asarray(backend.metadata[key])[axes] for key in ("lower", "upper"))
-        return self.site(wrist), axes, lo, hi, *backend.base()
+        return self.site(False), axes, lo, hi, *backend.base()
 
-    def solve(self, start, position, rotation, frame):
+    def solve(self, start, position, rotation, frame, segment, segments):
         backend = self.robot.backend
         site, axes, lo, hi, origin, R = frame
         pos = origin + R @ position
@@ -131,7 +143,7 @@ class Arm:
             q[axes] = next_q
         if error <= 1:
             return q
-        raise ValueError(f"{self.name} IK outside joint reach at {position.round(4)}")
+        raise IKError(self.name, position, v, w, segment, segments)
 
     def plan(
         self,
@@ -140,6 +152,7 @@ class Arm:
         goal,
         speed,
         linear,
+        axes,
         *,
         arc=None,
         anchor_path=None,
@@ -165,7 +178,6 @@ class Arm:
             angle = max(angle, span)
         robot = self.robot
         backend = robot.backend
-        axes = robot.body_axes if keyik else self.axes
         if keyik:
             if not np.isfinite(start[axes]).all():
                 raise RuntimeError("KeyIK requires waist and both arm positions")
@@ -182,7 +194,7 @@ class Arm:
                 angle = max(angle, np.linalg.norm(second_rot))
             targets = []
         else:
-            frame = self.ik_frame()
+            frame = self.ik_frame(axes)
         n = (
             max(1, math.ceil(max(distance / POSITION_STEP, angle / ANGLE_STEP)))
             if linear
@@ -212,7 +224,7 @@ class Arm:
                     ].tolist()
                 targets.append([fixed, moving] if self.index else [moving, fixed])
             else:
-                a = self.solve(a, position, orientation, frame)
+                a = self.solve(a, position, orientation, frame, segment, n)
                 path[segment] = a[axes]
         if keyik:
             path[1:] = robot.keyik_path(start, targets)
@@ -229,20 +241,20 @@ class Arm:
             target, opening = jaw
             duration = max(duration, abs(target - opening) / JAW_SPEED)
         dt = robot.control.dt if robot.active else 1 / robot.control_hz
-        return path, max(1, math.ceil(duration / dt)) * dt, axes
+        return path, max(1, math.ceil(duration / dt)) * dt
 
     def move(self, target, *, speed=0.15, acceleration=0.8, linear=True, keyik=False):
-        with self.robot.control_session(
-            axes=self.robot.body_axes if keyik else self.axes
-        ) as state:
+        axes = self.robot.body_axes if keyik else self.axes
+        with self.robot.control_session(axes=axes) as state:
             start = self.robot.angles(side=self.name)
             initial = self.pose_at(start)
-            path, duration, axes = self.plan(
+            path, duration = self.plan(
                 start,
                 initial,
                 target_pose(target, initial),
                 speed,
                 linear,
+                axes,
                 acceleration=acceleration,
                 keyik=keyik,
             )

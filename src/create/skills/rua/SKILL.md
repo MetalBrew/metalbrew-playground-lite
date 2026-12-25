@@ -11,9 +11,11 @@ SIM enters its working pose on first use. REAL reads do not acquire control.
   Set quaternion=wxyz or yaw,pitch,roll in degrees (Z-Y-X, positive pitch down).
   robot.arc(center, angle, axis='z') rotates TCP and orientation, right-hand degrees up to 180.
   Use the selected solver without overriding it.
+  With numerical IK, preview goto(...,waist=True,dry_run=True) for distant targets before relaxing grasp angles. This solves the waist and selected arm together. Inspect .joints and .get("opposite_wrist") in base xyz+wxyz. The opposite arm follows the torso. Keep waist=True for execution only when that motion is suitable.
   With KeyIK enabled, one target holds the opposite wrist in base coordinates.
   Dual targets accept xyz or xyz+wxyz per side and return both measured poses in .tcps.
   Preview uncertain routes with dry_run=True on goto, arc, write or write_chain before committing. Read .ok and .get('why') for the plan and .get('warning') separately.
+  When pitch is flexible, preview once with pitch=[90,75,60,45], dry_run=True in task preference order. Check .ok and use the returned scalar .pitch only if it suits the grasp. Keep required angles fixed. A failed intermediate step does not prove the endpoint unreachable. Recheck localization and preview a different approach.
   Compare feasible goto or arc previews using .ik_error[side] (error_m, err_deg) and .duration. These are planning estimates. Verify the result after motion.
   On self-collision rejection, use the named links and segment to change the target or route via a waypoint, then retry.
   Partial feedback limits the check to measured links.
@@ -25,7 +27,7 @@ SIM enters its working pose on first use. REAL reads do not acquire control.
   For tagged transfers, detect both IDs in the live view. Use geometry for offsets, never for initial XYZ.
   Check grasp width and effort after lifting, relocalize the support, then transfer. If a tag is hidden, change view or use verified visible geometry; never substitute an old pose.
   After release and retreat, use successive views to check stability, orientation and full footprint containment, not just center alignment.
-- When s.lift is present, read s.lift["height"] and s.lift["range"] in metres. robot.lift(height) accepts only the absolute stroke in metres and returns the measured height. The lift sets its own speed. Check feedback and refresh views before reusing base-frame targets.
+- When s.lift is present, read s.lift["height"] and s.lift["range"] in metres. robot.lift(height) accepts only the absolute stroke in metres and returns the measured height. The lift sets its own speed. The base rises with the lift. For a stationary object, subtract the measured lift increase from its previous base z and reobserve. Repeating the same base xyz after a lift change does not extend reach.
 - robot.write({joint_name:radians},duration=1.) synchronizes exact joint names. For a joint move use robot.write_chain(angles,side=side,duration=1.) in s.chains[side] order (waist first). s.joints[name][0] is the measured angle.
   s.time is the state sample time in seconds. Check s.error_rad (target minus measurement) only for measured axes.
   Compare s.targets[name] with s.joints[name][0] across fresh samples. Avoid chasing transient error during settling.
@@ -48,7 +50,8 @@ SIM enters its working pose on first use. REAL reads do not acquire control.
   SIM accepts resolution=(w,h), ev=stops. robot.image() and raw=True give fast REAL RGB without calibration.
 - f.rgb, f.depth (optical metres), f.K, f.rotation, f.position. Pixels (x,y) from top left.
   REAL has no depth. g=views['head'].calibrated() uses the pose estimate at receipt.
-  Display g before selecting pixels. Head pixels shift after rectification. Wrist RGB is unchanged. Crop g afterwards.
+  Head pixels shift after rectification. For a smaller view use h=g.resized(640) then robot.look(h,grid=True). Pick pixels in h and pass h to to_world. Keep g for full-resolution tags. Use the same cropped frame for display and geometry.
+  z is the observed point height in base metres. If projected coordinates disagree with the scene, verify the plane and use tags or triangulate matched pixels from distinct views before planning.
   robot.to_world(f,xy) uses depth, z=known_plane or pair=(g,uv). robot.to_pixel(xyz,f) projects.
   robot.tags(f,size=.024) maps visible IDs to Pose (.position, .quaternion) by depth or RGB square PnP; size is black border side in metres.
 - robot.measure(robot.find(f,at=xy,tolerance=.008)) gives visible center, extent, top and box_xy.
