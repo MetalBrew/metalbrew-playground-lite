@@ -5,7 +5,6 @@
   "teleop": false,
   "real": true,
   "mode": "workcell",
-  "stereo": true,
   "title": {
     "zh": "头部与腕部相机",
     "en": "Head and wrist cameras"

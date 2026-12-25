@@ -4,7 +4,13 @@ import { streamCamera } from '../sim2real/camera-preview.js';
 import { cameraLayout, cameraChannels } from '../workspace/cameras.js';
 import { sceneManifest } from '../workspace/scene.js';
 import { virtualCamera } from '../workspace/observation.js';
-import { cameraEvents, realCameras, removeCamera, pairCameras } from '../sim2real/camera-nodes.js';
+import {
+  cameraEvents,
+  realCameras,
+  removeCamera,
+  pairCameras,
+  setCameraNote,
+} from '../sim2real/camera-nodes.js';
 
 function pixels(width, height) {
   const canvas = document.createElement('canvas');
@@ -16,7 +22,7 @@ function draw({ width, height, rgb }, ctx = pixels(width, height)) {
   if (ctx.canvas.width !== width) ctx.canvas.width = width;
   if (ctx.canvas.height !== height) ctx.canvas.height = height;
   const image = ctx.createImageData(width, height);
-  for (let i = 0, j = 0; i < rgb.length; ) {
+  for (let i = 0, j = 0; i < rgb.length;) {
     image.data[j++] = rgb[i++];
     image.data[j++] = rgb[i++];
     image.data[j++] = rgb[i++];
@@ -25,7 +31,23 @@ function draw({ width, height, rgb }, ctx = pixels(width, height)) {
   ctx.putImageData(image, 0, 0);
   return ctx.canvas;
 }
-async function readReal(camera) {
+function region(width, height, crop) {
+  const [x, y, w, h] = crop;
+  if (
+    crop.length !== 4 ||
+    !crop.every(Number.isInteger) ||
+    x < 0 ||
+    y < 0 ||
+    w <= 0 ||
+    h <= 0 ||
+    x + w > width ||
+    y + h > height
+  )
+    throw Error('Crop outside frame');
+  return { width: w, height: h, principal: [(width - 1) / 2 - x, (height - 1) / 2 - y], fullHeight: height };
+}
+
+async function readReal(camera, crop) {
   const { connection, name, video } = camera;
   let ctx, sequence;
   if (video) {
@@ -36,24 +58,25 @@ async function readReal(camera) {
     drawCamera(camera, ctx);
     sequence = video.getVideoPlaybackQuality().totalVideoFrames;
   } else {
-    const frame = await connection.preview(name);
-    if (!frame) throw Error('Camera offline');
+    const frame = await connection.request('camera', { name, preview: true });
+    if (!frame) throw Error(name + ': no new camera frame');
     const bitmap = await createImageBitmap(new Blob([frame.jpeg], { type: 'image/jpeg' }));
     ctx = pixels(bitmap.width, bitmap.height);
     ctx.drawImage(bitmap, 0, 0);
     bitmap.close();
     sequence = frame.sequence;
   }
-  const { width, height } = ctx.canvas;
-  const data = ctx.getImageData(0, 0, width, height).data;
+  const view = crop && region(ctx.canvas.width, ctx.canvas.height, crop);
+  const { width, height } = view || ctx.canvas;
+  const data = ctx.getImageData(crop?.[0] ?? 0, crop?.[1] ?? 0, width, height).data;
   const rgb = new Uint8Array(width * height * 3);
-  for (let i = 0, j = 0; i < data.length; ) {
+  for (let i = 0, j = 0; i < data.length;) {
     rgb[j++] = data[i++];
     rgb[j++] = data[i++];
     rgb[j++] = data[i++];
     i++;
   }
-  return { width, height, rgb, sequence };
+  return { ...view, width, height, rgb, sequence };
 }
 
 export function createCameraNodes({ project, entry, stage, lab, state, changed }) {
@@ -147,7 +170,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
         if (!Number.isFinite(fov) || fov < 1 || fov > 179) throw Error('Invalid vertical FOV');
         node.fov = fov;
       }
-      if (note != null) node.note = note;
+      if (note != null) setCameraNote(node, note);
     } else if (action === 'add') nodes.push({ id, position, target, fov, note });
     else if (action === 'edit') {
       Object.assign(node, {
@@ -165,64 +188,76 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
       refresh();
     } else cameraEvents.dispatchEvent(new Event('change'));
   }
-  async function read(id, robot, preview = false) {
+  async function read(id, robot, preview = false, crop) {
     const mode = backend(),
       version = revision;
     const node = (mode === 'sim' ? sim() : realCameras()).find((c) => c.id === id);
     const body =
       !node &&
-      (preview || robot ? previews(mode) : mounted(mode)).find((c) => c.id === id && (!robot || c.robot === robot));
+      (preview || robot ? previews(mode) : mounted(mode)).find(
+        (c) => c.id === id && (!robot || c.robot === robot),
+      );
     if (!body && (!node || (robot && !allowed(node, robot, mode)))) throw Error('Camera unavailable: ' + id);
     let frame;
     if (mode === 'sim') {
       const pose = body
         ? await lab({ action: 'camera', camera: body.robot + '/' + body.name })
         : virtualCamera(preview && draft?.id === id ? draft : node);
-      frame = await stage.captureCamera({ ...pose, resolution: preview ? undefined : [640, 480] });
-    } else frame = await readReal(body || node);
+      frame = await stage.captureCamera(pose.resolution || preview ? pose : { ...pose, resolution: [640, 480] });
+      if (crop) {
+        const { width, height, rgb } = frame;
+        const view = region(width, height, crop);
+        const pixels = new Uint8Array(view.width * view.height * 3);
+        for (let i = 0; i < view.height; i++) {
+          const start = ((crop[1] + i) * width + crop[0]) * 3;
+          pixels.set(rgb.subarray(start, start + view.width * 3), i * view.width * 3);
+        }
+        frame = { ...frame, ...view, rgb: pixels };
+      }
+    } else frame = await readReal(body || node, crop);
     if (backend() !== mode || (!preview && revision !== version)) throw Error('Camera changed');
-    const { rgb, width, height, sequence } = frame;
-    return { rgb, width, height, sequence, fov: node?.fov ?? frame.fov };
+    const { rgb, width, height, sequence, principal, fullHeight } = frame;
+    return { rgb, width, height, sequence, principal, fullHeight, fov: node?.fov ?? frame.fov, fisheye: frame.fisheye };
   }
-  async function rua({ op, id }, robot) {
+  async function rua({ op, id, crop }, robot) {
     if (op === 'list') return { json: JSON.stringify(visible(robot)) };
     if (op === 'views') {
-      const mode = backend();
-      const primary = mode === 'real' ? 'head_camera' : 'head_left_camera';
-      const sources = previews(mode)
-        .filter((c) => c.robot === robot && c.key === 'head' && c.lens !== primary)
-        .map((c) => ['onboard/' + c.lens, c.id, 'onboard']);
+      const sources = [];
       for (const node of visible(robot)) sources.push(['external/' + node.id, node.id, 'external']);
-      const entries = await Promise.all(sources.map(async ([key, source, sync]) => {
-        try {
-          return [key, await cameraFrame(source, robot, sync)];
-        } catch (error) {
-          return [key, { error: error.message }];
-        }
-      }));
+      const entries = await Promise.all(
+        sources.map(async ([key, source, sync]) => {
+          try {
+            return [key, await cameraFrame(source, robot, sync)];
+          } catch (error) {
+            return [key, { error: error.message }];
+          }
+        }),
+      );
       return { views: Object.fromEntries(entries) };
     }
     if (op === 'onboard') {
-      const match = mounted().find((c) => c.robot === robot && c.key === id);
+      const match = previews(backend()).find((c) => c.robot === robot && (c.key === id || c.lens === id));
       if (!match) throw Error('Unknown onboard camera');
       id = match.id;
     } else if (op !== 'read' || typeof id !== 'string' || id.includes('/'))
       throw Error('Unknown camera operation');
-    return cameraFrame(id, robot, op === 'onboard' ? 'onboard' : 'external');
+    return cameraFrame(id, robot, op === 'onboard' ? 'onboard' : 'external', crop);
   }
-  async function cameraFrame(id, robot, sync) {
-    const { width, height, rgb, sequence, fov } = await read(id, robot);
-    const focal = fov ? height / (2 * Math.tan((fov * Math.PI) / 360)) : null;
+  async function cameraFrame(id, robot, sync, crop) {
+    const { width, height, rgb, sequence, fov, principal, fullHeight, fisheye } = await read(id, robot, false, crop);
+    const focal = fov ? (fullHeight ?? height) / (2 * Math.tan((fov * Math.PI) / 360)) : null;
     return {
       rgb,
       frame: JSON.stringify({
-        camera: id,
+        camera: fisheye ? 'head_camera' : id,
+        principal,
         shape: [height, width, 3],
         position: null,
         rotation: null,
         focal,
         sequence,
-        sync,
+        sync: fisheye ? 'raw' : sync,
+        calibration: fisheye && !crop ? [sync, null, null, fisheye] : null,
       }),
     };
   }
@@ -241,6 +276,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
         width: frame.width,
         height: frame.height,
         fov: frame.fov,
+        horizontalFov: frame.fisheye && (frame.fisheye * 180) / Math.PI,
       };
     }
     if (input.action !== 'list') edit(input, 'agent');
@@ -273,7 +309,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
       timer;
     async function tick() {
       if (stopped) return;
-      // Keep the tile until setSources snapshots the outgoing layout.
+
       if (!document.hidden && !state().switching)
         try {
           const frame = await read(id, null, true);
@@ -305,6 +341,9 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     edit,
     access,
     visible,
+    async snapshot(id, robot) {
+      return createImageBitmap(draw(await read(id, robot)));
+    },
     agent,
     rua,
     stream,

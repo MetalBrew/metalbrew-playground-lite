@@ -2,7 +2,7 @@ import { nextDeadline } from './clock.js';
 import { msg } from '../locales/index.js';
 import { handFeedback, initialHandAngles } from './hand-feedback.js';
 
-export function createRemote(send, info, meta) {
+export function createRemote(send, info, meta, onState) {
   const jointIndices = new Map(info.joints.map((name, i) => [name, i]));
   const sources = meta.joints.map((name) => jointIndices.get(name));
   const pending = new Map();
@@ -13,7 +13,7 @@ export function createRemote(send, info, meta) {
   let jaws = {},
     hands = {},
     endEffector = null;
-  let deadline;
+  let deadline, timer, resume;
   let sample,
     serial = 0,
     lease,
@@ -59,17 +59,6 @@ export function createRemote(send, info, meta) {
       qvel[meta.dofs[i]] = row?.[1] ?? NaN;
       torque[i] = row?.[2] ?? NaN;
     }
-    if (meta.lift && Number.isFinite(snapshot.lift?.height))
-      qpos[meta.lift.qadr] = q[meta.lift.qadr] = snapshot.lift.height;
-    for (let i = 0; i < sides.length; i++) {
-      const side = sides[i];
-      const angles =
-        meta.tools[side] === 'gripper' ? snapshot.grippers?.[side] : snapshot.hands?.[side]?.[0];
-      if (!angles) continue;
-      const axes = meta.hand_q[i];
-      for (let j = 0; j < axes.length; j++)
-        if (Number.isFinite(angles[j])) qpos[axes[j]] = q[axes[j]] = angles[j];
-    }
     return { time, qpos, qvel, torque };
   }
 
@@ -79,7 +68,17 @@ export function createRemote(send, info, meta) {
     return hands;
   }
 
+  function wake() {
+    const resolve = resume;
+    resume = undefined;
+    resolve();
+  }
+
   function stop() {
+    if (resume) {
+      clearTimeout(timer);
+      wake();
+    }
     const owned = lease;
     deadline = undefined;
     lease = null;
@@ -105,7 +104,9 @@ export function createRemote(send, info, meta) {
       return jointRow(status(), jointIndices.get(name)).slice(0, 3);
     },
     receive(state) {
-      if (!sample || state.t > sample.t) sample = state;
+      if (sample && state.t <= sample.t) return;
+      sample = state;
+      onState?.(state);
     },
     controlEvent(event) {
       if (!lease || event.lease !== lease) return;
@@ -199,11 +200,18 @@ export function createRemote(send, info, meta) {
     cycle(dt) {
       const now = performance.now();
       deadline = nextDeadline(deadline ?? now, dt * 1000, now);
-      return new Promise((resolve) => setTimeout(resolve, deadline - now));
+      return new Promise((resolve) => {
+        resume = resolve;
+        timer = setTimeout(wake, deadline - now);
+      });
+    },
+    async preview(name) {
+      const frame = await request('camera', { name, preview: true });
+      if (!frame) throw Error(name + ': no new camera frame');
+      return frame;
     },
     async observation(name) {
-      const frame = await this.camera(name, null, 2);
-      if (!frame) throw Error('Camera unavailable');
+      const frame = await this.preview(name);
       const joints = sample && status().joints;
       const q = joints && sources.map((i) => joints[i]?.[0]);
       const group = name.endsWith('.global') ? 'head' : name.split('.').at(-1).replace('_wrist', '_arm');

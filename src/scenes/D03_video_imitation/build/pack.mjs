@@ -1,7 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import loadMujoco from '@mujoco/mujoco';
-import loadDaqp from '../../../../public/physics/daqp.mjs';
-import { createQP } from '../../../simulation/qp.js';
 import { handFrameSize } from '../hand-skeleton.js';
 import { loadRobotMotion } from '../motion.js';
 import { encodeTrack } from '../track.js';
@@ -17,16 +15,10 @@ if (!destination || ![fps, widthOverHeight].every((value) => Number.isFinite(val
 }
 const model = new URL('../../D01_motion_generation/runtime/', import.meta.url);
 const mj = await loadMujoco();
-const qp = createQP(
-  await loadDaqp({
-    wasmBinary: readFileSync(new URL('../../../../public/physics/daqp.wasm', import.meta.url)),
-  }),
-);
 const robot = loadRobotMotion(
   mj,
   readFileSync(new URL('physics.mjb', model)),
   JSON.parse(readFileSync(new URL('physics.json', model), 'utf8')),
-  qp,
   { jointMargin: 0.04, subdivisions: 48 },
 );
 try {

@@ -18,7 +18,8 @@ export function Mujoco({ size = 24 } = {}) {
 Mujoco.keywords = '仿真 MuJoCo simulation';
 
 let serial = 0;
-const robotHead = 'M8 17Q8 11 16 9L35 6Q40 5 44 8L54 14Q58 17 58 23V42Q58 49 51 51L32 55Q26 56 22 53L12 47Q8 45 8 39Z';
+const robotHead =
+  'M8 17Q8 11 16 9L35 6Q40 5 44 8L54 14Q58 17 58 23V42Q58 49 51 51L32 55Q26 56 22 53L12 47Q8 45 8 39Z';
 export function RobotAvatar({ size = 24, real = false, empty = false } = {}) {
   if (empty)
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
@@ -42,7 +43,6 @@ export function RobotAvatar({ size = 24, real = false, empty = false } = {}) {
 }
 RobotAvatar.keywords = '机器人头像 Lite Robot avatar';
 
-// Match the HMI panel's original silhouettes and insets on its 256-unit grid.
 function panelIcon(keywords, shapes) {
   const render = ({ size = 24 } = {}) =>
     `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">${shapes}</svg>`;

@@ -16,8 +16,13 @@
 .focus-backdrop-shade {
   inset: 0;
   background: color-mix(in srgb, var(--page-bg) 82%, transparent);
-  --focus-gradient: radial-gradient(ellipse var(--focus-halo-x) var(--focus-halo-y)
-    at var(--focus-x) var(--focus-y), #000 16%, #000b 43%, #0003 75%, transparent 100%);
+  --focus-gradient: radial-gradient(
+    ellipse var(--focus-halo-x) var(--focus-halo-y) at var(--focus-x) var(--focus-y),
+    #000 16%,
+    #000b 43%,
+    #0003 75%,
+    transparent 100%
+  );
 }
 
 .focus-backdrop-blur {
@@ -31,19 +36,31 @@
     max(0px, 100% - var(--focus-y) - var(--blur-y)) var(--blur-left);
   -webkit-backdrop-filter: blur(var(--blur-radius));
   backdrop-filter: blur(var(--blur-radius));
-  --focus-gradient: radial-gradient(ellipse var(--blur-x) var(--blur-y)
-    at calc(var(--focus-x) - var(--blur-left)) calc(var(--focus-y) - var(--blur-top)),
-    #000 18%, #000a 50%, transparent 100%);
+  --focus-gradient: radial-gradient(
+    ellipse var(--blur-x) var(--blur-y) at calc(var(--focus-x) - var(--blur-left))
+      calc(var(--focus-y) - var(--blur-top)),
+    #000 18%,
+    #000a 50%,
+    transparent 100%
+  );
 }
 
-.focus-backdrop-blur-middle { --blur-radius: 9px; --blur-extent: .73 }
-.focus-backdrop-blur-center { --blur-radius: 16px; --blur-extent: .49 }
+.focus-backdrop-blur-middle {
+  --blur-radius: 9px;
+  --blur-extent: 0.73;
+}
+.focus-backdrop-blur-center {
+  --blur-radius: 16px;
+  --blur-extent: 0.49;
+}
 
-body > .focus-backdrop { position:fixed }
-.workspace-information:has(> .focus-backdrop:not([hidden])) { position:relative }
-
-/* Keep the active panel and its blur together above floating camera windows. */
+body > .focus-backdrop {
+  position: fixed;
+}
+.workspace-information:has(> .focus-backdrop:not([hidden])) {
+  position: relative;
+}
 body > .focus-backdrop,
-:is(.cr-topbar,.workspace-information,.example-browser):has(> .focus-backdrop:not([hidden])) {
-  z-index:40;
+:is(.cr-topbar, .workspace-information, .example-browser):has(> .focus-backdrop:not([hidden])) {
+  z-index: 40;
 }

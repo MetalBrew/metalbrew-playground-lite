@@ -5,7 +5,6 @@
   "teleop": false,
   "real": true,
   "mode": "workcell",
-  "stereo": true,
   "title": {
     "zh": "AprilTag 定位",
     "en": "AprilTag localization"

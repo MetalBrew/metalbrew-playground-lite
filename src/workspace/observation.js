@@ -48,8 +48,8 @@ export async function observe(ctx, input, signal) {
     : virtualCamera(input);
   const frame = await ctx.stage.captureCamera({
     ...pose,
-    depth: true,
-    resolution: input.resolution ?? (input.camera && ctx.entry.config.stereo ? [1152, 1152] : undefined),
+    depth: !pose.fisheye,
+    resolution: input.resolution ?? pose.resolution,
     ev: input.ev,
   });
   signal.throwIfAborted();
@@ -67,7 +67,7 @@ export async function observe(ctx, input, signal) {
       x += i % width;
       y += Math.floor(i / width);
     }
-    const gray = depth[i] ? 255 / (1 + depth[i]) : 0;
+    const gray = depth?.[i] ? 255 / (1 + depth[i]) : 0;
     pixels.data.set(input.depth ? [gray, gray, gray, 255] : [r, g, b, 255], i * 4);
   }
   view.putImageData(pixels, 0, 0);
@@ -75,7 +75,7 @@ export async function observe(ctx, input, signal) {
     input.pixel ?? (count ? [Math.round(x / count), Math.round(y / count)] : [width >> 1, height >> 1]);
   const [u, v] = point;
   if (u >= width || v >= height) throw Error('Pixel outside frame');
-  const z = depth[v * width + u];
+  const z = depth?.[v * width + u] ?? null;
   const focal = height / (2 * Math.tan((pose.fov * Math.PI) / 360));
   const world = z
     ? pose.position.map(

@@ -5,7 +5,6 @@
   "teleop": false,
   "real": true,
   "mode": "workcell",
-  "stereo": true,
   "title": {
     "zh": "把圆柱放上杯垫",
     "en": "Place a cylinder on a coaster"

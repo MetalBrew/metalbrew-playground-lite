@@ -163,7 +163,6 @@ export function renderEnvironment(visual, { geoms, lights, robots }) {
         y <= height - bottom;
       anchor.style.visibility = visible ? '' : 'hidden';
       if (visible) {
-        // Keep the name and its edit control clear of the sidebars and the tab rail.
         const radius = anchor.offsetWidth / 2;
         const inset = right ? 108 : 46;
         const at = Math.max(left + radius + 8, Math.min(width - right - inset - radius, x));

@@ -1,24 +1,40 @@
 <h1>Tool motion and gripper</h1>
 
-<p>Imagine holding a pen. Knowing where your wrist is won’t tell you exactly where the tip touches the page. In this lesson, track the point between the gripper fingers, the <strong>tool center point (TCP)</strong>.</p>
+<p>
+  Imagine holding a pen. Knowing where your wrist is won’t tell you exactly where the tip touches the page. In
+  this lesson, track the point between the gripper fingers, the <strong>tool center point (TCP)</strong>.
+</p>
 
 <a class="guide-card" href="#file/notebook.ipynb">
   <i data-icon="Notebook"></i>
-  <span><strong>Open notebook</strong><small>Try an empty grasp in SIM and track both position and opening</small></span>
+  <span
+    ><strong>Open notebook</strong
+    ><small>Try an empty grasp in SIM and track both position and opening</small></span
+  >
   <i data-icon="Right"></i>
 </a>
 
 <h2><i data-icon="Aiming"></i>Save a starting pose</h2>
 
-<p><code>start = arm.tcp</code> saves the gripper’s current position and orientation. Check the third coordinate of <code>start.position</code>, then run the move. Several joints work together to raise the gripper center <strong>3 cm</strong>.</p>
+<p>
+  <code>start = arm.tcp</code> saves the gripper’s current position and orientation. Check the third
+  coordinate of <code>start.position</code>, then run the move. Several joints work together to raise the
+  gripper center <strong>3 cm</strong>.
+</p>
 
 <pre><code>arm.move(start.offset(z=0.03))</code></pre>
 
 <h2><i data-icon="Hands"></i>Move the tool, then the fingers</h2>
 
 <ol class="guide-steps">
-  <li>Run <code>gripper.close()</code> and <code>gripper.open()</code> separately. Each returns the finger gap in meters. Multiply by 1,000 for millimeters.</li>
-  <li>Return to the starting pose in the final cell. Read <code>arm.tcp.position</code> again and compare it with the saved position.</li>
+  <li>
+    Run <code>gripper.close()</code> and <code>gripper.open()</code> separately. Each returns the finger gap
+    in meters. Multiply by 1,000 for millimeters.
+  </li>
+  <li>
+    Return to the starting pose in the final cell. Read <code>arm.tcp.position</code> again and compare it
+    with the saved position.
+  </li>
 </ol>
 
 <h2 data-interactive><i data-icon="Cube"></i>Give the agent something to grasp</h2>
@@ -27,6 +43,9 @@
 
 <a class="guide-card" href="#chat">
   <i data-icon="Box"></i>
-  <span>Add a 3 cm wide block in simulation. Update the notebook to lift and replace it. Record the empty and loaded finger gaps and photograph the result.</span>
+  <span
+    >Add a 3 cm wide block in simulation. Update the notebook to lift and replace it. Record the empty and
+    loaded finger gaps and photograph the result.</span
+  >
   <i data-icon="Right"></i>
 </a>

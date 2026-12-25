@@ -1,5 +1,6 @@
 import { msg } from '../../../locales/index.js';
 import { sampleRate } from './speech-data.js';
+import { soundBlob } from './store.js';
 
 export function createSpeechPlayback(onError) {
   const player = new Audio();
@@ -19,14 +20,15 @@ export function createSpeechPlayback(onError) {
     url = track = previous = undefined;
   }
   function cue(nextTrack, action, time) {
-    if (!action?.sound) {
+    const bytes = action?.mix ?? action?.audio;
+    if (!bytes) {
       if (track) release();
       return;
     }
     if (track !== nextTrack) {
       release();
       track = nextTrack;
-      url = URL.createObjectURL(action.sound);
+      url = URL.createObjectURL(soundBlob(bytes));
       player.src = url;
     }
     revision++;
@@ -47,7 +49,7 @@ export function createSpeechPlayback(onError) {
       return wanted && state.track === track ? player.currentTime : state.time;
     },
     sync(state, action) {
-      if (!action?.sound || !state.track) {
+      if (!state.track || !(action?.mix ?? action?.audio)) {
         if (track) release();
         return;
       }

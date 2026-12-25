@@ -1,6 +1,6 @@
 import { song, note, stack } from 'walzerjs';
 
-const hall = (part, send) => part.room(send, 4.8).roomfade(2.65).roomlp(6900).roompredelay(0.024);
+const hall = (part, send) => part.room(send, 3.9).roomfade(1.84).roomlp(6900).roompredelay(0.024);
 
 const trumpet = hall(
   note(`<
@@ -14,7 +14,8 @@ const trumpet = hall(
     [d5@3 ~@5]
   >`)
     .sound('gm_trumpet')
-    .gain(0.39)
+    .gain(0.33)
+    .hpf(120)
     .velocity('<.73 .77 .87 .82 .89 .91 .98 1>')
     .accent('1 .85 .91 .79 .96 .86 .88 .81')
     .gate('<.91 .92 .89 .9 .94 .92 .96 .92>')
@@ -38,7 +39,8 @@ const secondTrumpet = hall(
     [a4@3 ~@5]
   >`)
     .sound('gm_trumpet')
-    .gain(0.205)
+    .gain(0.175)
+    .hpf(140)
     .velocity('<.6 .6 .76 .72 .82 .84 .93 .98>')
     .gate(0.89)
     .attack(0.021)
@@ -104,7 +106,8 @@ const violins = hall(
     [[d5,f#5]@3 ~@5]
   >`)
     .sound('gm_violin')
-    .gain(0.235)
+    .gain(0.245)
+    .hpf(150)
     .velocity('<.61 .67 .78 .75 .8 .85 .94 1>')
     .accent('1 .7 .86 .73 .94 .72 .85 .76')
     .gate('<.54 .57 .53 .55 .63 .6 .68 .93>')
@@ -200,7 +203,8 @@ const broadStrings = hall(
     [[d3,a3,d4,f#4]@3 ~@5]
   >`)
     .sound('gm_string_ensemble_1')
-    .gain(0.158)
+    .gain(0.136)
+    .hpf(110)
     .velocity('<.47 .54 .68 .64 .82 .85 .96 1>')
     .gate(0.96)
     .attack(0.065)
@@ -222,7 +226,8 @@ const highStrings = hall(
     [[d5,a5]@3 ~@5]
   >`)
     .sound('gm_string_ensemble_1')
-    .gain(0.179)
+    .gain(0.15)
+    .hpf(220)
     .velocity('<.5 .51 .66 .61 .78 .83 .94 .99>')
     .gate(0.94)
     .attack(0.043)
@@ -245,7 +250,8 @@ const woodwind = hall(
     [f#5@3 ~@5]
   >`)
     .sound('gm_flute')
-    .gain(0.143)
+    .gain(0.18)
+    .hpf(210)
     .velocity('<.5 .64 .5 .67 .73 .78 .86 .92>')
     .gate(0.91)
     .attack(0.023)
@@ -269,7 +275,8 @@ const timpani = hall(
       [d2@3 ~@5]
     >`)
       .sound('timpani')
-      .gain(0.49)
+      .gain(0.43)
+      .hpf(28)
       .velocity('<.68 .62 .91 .73 .89 .81 .98 1>')
       .accent('1 .74 .74 .72 .89 .76 .81 .68')
       .gate(0.91)
@@ -342,11 +349,11 @@ export default song(
     tail: 0,
     polyphony: 128,
     master: {
-      gain: 0.94,
+      gain: 1.55,
       ceiling: -1.2,
       compressor: {
         threshold: -15,
-        ratio: 2.1,
+        ratio: 1.65,
         attack: 0.025,
         release: 0.19,
       },

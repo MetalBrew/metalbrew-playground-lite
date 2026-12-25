@@ -66,7 +66,7 @@ export function deviceRoutes(permissionFor, active) {
         if (current())
           port.postMessage(
             { type: 'remote-result', request: data.request, result },
-            result?.jpeg ? [result.jpeg.buffer] : [],
+            result?.jpeg && !data.args.preview ? [result.jpeg.buffer] : [],
           );
       } catch (error) {
         if (current())

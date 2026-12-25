@@ -6,6 +6,9 @@ import Check from '@icon-park/svg/es/icons/Check';
 import Edit from '@icon-park/svg/es/icons/Edit';
 import Close from '@icon-park/svg/es/icons/Close';
 import Refresh from '@icon-park/svg/es/icons/Refresh';
+import Scan from '@icon-park/svg/es/icons/Scan';
+import Left from '@icon-park/svg/es/icons/Left';
+import { captureReferences } from './references.js';
 import { renderGlyph } from '../ui/lite-icons.js';
 import { copyText } from '../ui/scene-controls.js';
 import { imageBytes, mediaThrough } from './media.js';
@@ -73,7 +76,11 @@ export function createChat() {
     following = false;
   });
   function follow(conversation) {
-    if (chat === conversation && following && !messages.querySelector('.rua-execution[open] .agent-action[open]'))
+    if (
+      chat === conversation &&
+      following &&
+      !messages.querySelector('.rua-execution[open] .agent-action[open]')
+    )
       messages.scrollTop = messages.scrollHeight;
   }
   messages.addEventListener(
@@ -91,8 +98,22 @@ export function createChat() {
   const form = template.content.firstElementChild;
   const input = draftField(form.querySelector('.agent-field'), (message) => runtime()?.ui.toast(message));
   const picker = form.querySelector('.studio-media');
+  const upload = picker.cloneNode();
+  upload.className = 'agent-upload';
+  picker.after(upload);
+  picker.accept = 'image/png,image/jpeg,image/webp,image/gif,video/*';
   const actions = form.querySelector('.studio-compose-row');
   actions.before(input.host);
+  const plus = actions.querySelector('[data-studio=attach]');
+  const shot = button(locale === 'zh' ? '截图标注' : 'Capture & mark', Scan, () => attach([]));
+  shot.classList.add('rua-shot');
+  shot.setAttribute('aria-haspopup', 'dialog');
+  plus.after(shot);
+  plus.onclick = event => {
+    if (!chat.binding) return;
+    event.preventDefault();
+    picker.click();
+  };
   let attachments = [],
     uploading;
   const empty = () => !!uploading || (!input.value.trim() && !isGiftCode(input.value) && !attachments.length);
@@ -157,7 +178,7 @@ export function createChat() {
       const next = await compactHistory(item, await composer.withReasoning(config), !chat.binding);
       if (!next || item.messages !== history || chat.at(-1) !== item || task) return;
       item.debug?.record('context.compacted', { manual: true, before: history.length, after: next.length });
-      (item.contexts ??= []).push(history);
+      if (item.debug && item.debug.recording !== 'off') (item.contexts ??= []).push(history);
       item.messages = next;
       if (item.usage) delete item.usage.totalTokens;
       composer.refreshUsage();
@@ -168,26 +189,47 @@ export function createChat() {
       compacting = false;
     }
   }
-  async function attach(files) {
-    if (task || uploading || !files.length) return;
+  const isVideo = file => file.type.startsWith('video/') || /\.(mp4|mov|webm|m4v|ogv)$/i.test(file.name);
+  async function attach(files, editIndex, field) {
+    if (task || uploading) return;
     uploading = new AbortController();
     const { signal } = uploading;
     const batch = [...files];
     controls();
     try {
-      if (chat.binding) {
-        for (const file of batch) {
+      let projectFiles = [];
+      if (field === upload) projectFiles = batch;
+      else if (!field && !chat.binding && editIndex == null) {
+        projectFiles = batch.filter(file => !isVideo(file) && !/^image\/(png|jpeg|webp|gif)$/.test(file.type) && !/\.(png|jpe?g|gif|webp)$/i.test(file.name));
+      }
+      const paths = projectFiles.length ? await importAttachments(await boundProject(), projectFiles, signal) : [];
+      if (!batch.length) batch.push(null);
+      let next = 0;
+      for (const source of batch) {
+        signal.throwIfAborted();
+        if (source === projectFiles[next]) {
+          selectFile(paths[next++]);
+          continue;
+        }
+        const video = source && isVideo(source);
+        const captures = !source || video || editIndex != null
+          ? await captureReferences({
+              live: runtime(), binding: chat.binding, file: source, isVideo: video, signal,
+              previous: attachments[editIndex]?.frame.reference,
+              history: [...messages.querySelectorAll('.notebook-output-image img')].filter(img => img.naturalWidth).reverse(),
+            })
+          : [{ file: source, reference: { kind: 'photo', name: source.name } }];
+        signal.throwIfAborted();
+        for (const { file, reference, original } of captures) {
           const frame = imageBytes({ data: new Uint8Array(await file.arrayBuffer()) });
+          frame.reference = reference;
           const { image } = await viewImage(frame.data, 720);
           signal.throwIfAborted();
-          attachments.push({ id: file.name + '-' + randomUUID(), file, frame, preview: image });
+          const item = { id: file.name + '-' + randomUUID(), file, frame, preview: image, original: original ?? file };
+          if (editIndex == null) attachments.push(item);
+          else attachments[editIndex] = item;
         }
-        return;
       }
-      const workspace = await boundProject();
-      signal.throwIfAborted();
-      const paths = await importAttachments(workspace, batch, signal);
-      if (!signal.aborted) for (const path of paths) selectFile(path);
     } catch (error) {
       if (!signal.aborted) runtime()?.ui.toast(error.message);
     } finally {
@@ -205,14 +247,14 @@ export function createChat() {
       controls();
     }
   };
-  picker.onchange = () => {
-    attach(picker.files);
-    picker.value = '';
+  for (const field of [picker, upload]) field.onchange = () => {
+    if (field.files.length) attach(field.files, undefined, field);
+    field.value = '';
   };
   input.host.addEventListener(
     'paste',
     (event) => {
-      if (!task && event.clipboardData.files.length && !event.clipboardData.types.includes('text/html')) {
+      if (!task && event.clipboardData.files.length) {
         event.stopImmediatePropagation();
         event.preventDefault();
         attach(event.clipboardData.files);
@@ -232,7 +274,7 @@ export function createChat() {
     if (!event.dataTransfer.types.includes('Files')) return;
     event.preventDefault();
     node.classList.remove('is-dropping');
-    attach(event.dataTransfer.files);
+    if (event.dataTransfer.files.length) attach(event.dataTransfer.files);
   };
   let cancelEdit;
   function edit(item, user, trigger) {
@@ -350,6 +392,7 @@ export function createChat() {
       rua.classList.toggle('is-idle', !active);
       rua.title = locale === 'zh' ? (active ? '控制中' : '空闲') : active ? 'In control' : 'Idle';
     }
+    if (task) updateSend();
     updateBadges(badges, chat, runtime()?.status().backend, node);
     menus.updateHistory();
   }
@@ -428,29 +471,67 @@ export function createChat() {
     updateTitle();
     composer.refreshUsage();
     input.placeholder = chat.binding ? msg.createMode.ruaPrompt(chat.binding.id) : msg.createMode.placeholder;
-    picker.accept = chat.binding ? 'image/png,image/jpeg,image/webp,image/gif' : '';
+    shot.disabled = !!task || !!uploading;
+    plus.title = chat.binding ? msg.studio.attach : msg.createMode.attach;
+    plus.setAttribute('aria-label', plus.title);
     renderAttachments(form, attachments, !!task || !!uploading);
+    let imageNumber = 0;
     form.querySelectorAll('[data-remove-media]').forEach((button, i) => {
       const attachment = attachments[i];
       if (!attachment.preview) return;
       const thumbnail = element('img', '');
       thumbnail.src = attachment.preview;
       thumbnail.alt = attachment.file.name;
-      button.firstElementChild.replaceWith(thumbnail);
+      const number = ++imageNumber;
+      if (!attachment.frame) return button.firstElementChild.replaceWith(thumbnail);
+      const group = element('div', 'rua-reference');
+      button.before(group);
+      button.firstElementChild.remove();
+      const { reference } = attachment.frame;
+      const label = reference.seconds == null ? attachment.file.name : `${reference.name} · ${reference.seconds.toFixed(3)} s`;
+      const mark = element('button', '');
+      mark.type = 'button';
+      mark.disabled = button.disabled;
+      mark.title = `${number} · ${label}`;
+      mark.setAttribute('aria-label', (locale === 'zh' ? '标注图片 ' : 'Mark image ') + number);
+      mark.append(element('b', '', number), thumbnail);
+      if (reference.seconds != null) mark.append(element('small', '', reference.seconds.toFixed(2) + ' s'));
+      mark.onclick = () => attach([attachment.original], i);
+      if (i) {
+        const earlier = element('button', '');
+        earlier.type = 'button';
+        earlier.disabled = button.disabled;
+        earlier.title = locale === 'zh' ? '向前移动' : 'Move earlier';
+        earlier.setAttribute('aria-label', earlier.title);
+        earlier.innerHTML = renderGlyph(Left, 14);
+        earlier.onclick = () => {
+          attachments.splice(i - 1, 0, ...attachments.splice(i, 1));
+          controls();
+        };
+        group.append(earlier);
+      }
+      group.append(mark, button);
     });
     form.querySelectorAll('.studio-send').forEach((button) => button.remove());
     if (task) {
       actions.insertAdjacentHTML('beforeend', sendButton(true));
       form.querySelector('.studio-stop').onclick = () => stop();
     }
-    actions.insertAdjacentHTML(
-      'beforeend',
-      sendButton(false, task && !chat.binding ? msg.createMode.steer : msg.studio.send),
-    );
+    actions.insertAdjacentHTML('beforeend', sendButton(false));
     updateSend();
+  }
+  function interruptsTask() {
+    return task && !task.wake && (chat.binding || chat.robots?.values().next().value?.backend === 'real');
   }
   function updateSend() {
     const send = form.querySelector('.studio-send[type=submit]');
+    let label = msg.studio.send;
+    if (interruptsTask()) label = msg.createMode.interruptAndSend;
+    else if (task && !chat.binding) label = msg.createMode.steer;
+    if (send.title !== label) {
+      send.title = label;
+      send.setAttribute('aria-label', label);
+    }
     send.hidden = !!task && !input.value.trim();
     send.disabled = empty();
   }
@@ -653,7 +734,7 @@ export function createChat() {
     if (!task) return submit(draft);
     const text = draft.trim();
     if (!text) return;
-    if (chat.binding && !task.wake) {
+    if (interruptsTask()) {
       stop();
       return submit(text);
     }
@@ -795,7 +876,7 @@ export function createChat() {
     if (conversation.binding) {
       item.executions = [];
       item.skills = conversation.at(-1)?.skills;
-      item.solver = conversation.keyik ? 'keyik' : 'ik';
+      item.keyik = !!conversation.keyik;
     }
     item.model = config.model;
     item.debug = startDebug(conversation);
@@ -929,12 +1010,13 @@ export function createChat() {
         signal.throwIfAborted();
       }
       if (pending.length) {
-        if (conversation.binding) item.photos = pending;
+        if (pending.some(a => a.frame)) item.photos = pending;
         item.attachments = pending.map(({ id, folder, path, frame, file }) => ({
           id,
           name: file?.name ?? path,
           data: frame?.data ?? workspaces.get(folder).files.get(path),
           mediaType: frame?.mediaType ?? file?.type,
+          reference: frame?.reference,
         }));
       }
       const images = photo
@@ -952,7 +1034,7 @@ export function createChat() {
         }),
       );
       signal.throwIfAborted();
-      item.paths = pending.map((a) => a.id);
+      item.paths = pending.map(a => a.frame ? a.file.name : a.id);
       showFiles(view.bubble, item);
       const [{ runAgent }, settings] = await Promise.all([
         agent,

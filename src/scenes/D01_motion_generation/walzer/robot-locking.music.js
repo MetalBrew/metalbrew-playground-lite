@@ -69,7 +69,8 @@ const hats = sound(`<
   .swing(0.115, 8)
   .nudge(0.004)
   .gate(0.59)
-  .hpf(4200)
+  .cut(1)
+  .hpf(2700)
   .pan(0.615);
 
 const openHat = sound(`<
@@ -85,7 +86,8 @@ const openHat = sound(`<
   .velocity(0.78)
   .gate(0.87)
   .adsr(0.001, 0.095, 0.18, 0.053)
-  .hpf(3550)
+  .cut(1)
+  .hpf(2500)
   .swing(0.1, 8)
   .nudge(0.006)
   .pan(0.63)
@@ -145,7 +147,7 @@ const guitar = note(`<
   .swing(0.094, 8)
   .nudge(0.008)
   .gate(0.38)
-  .adsr(0.001, 0.048, 0.12, 0.022)
+  .adsr(0.001, 0.069, 0.21, 0.039)
   .hpf(245)
   .lpf(5300)
   .pan(0.27)
@@ -211,7 +213,7 @@ const hornPhrasing = (part) =>
     .humanize(0.038)
     .swing(0.065, 8)
     .gate('<.6 .56 .57 .63 .56 .57 .69>')
-    .adsr(0.003, 0.083, 0.61, 0.047)
+    .adsr(0.009, 0.09, 0.78, 0.071)
     .room(0.12, 1.45);
 
 const trumpet = hornPhrasing(note(hornTop).sound('gm_trumpet'))
@@ -254,8 +256,8 @@ const keys = note(`<
   .gate(0.68)
   .adsr(0.005, 0.125, 0.33, 0.09)
   .hpf(235)
-  .lpf(3350)
-  .pan(0.74)
+  .lpf(5200)
+  .pan(0.67)
   .room(0.1, 1.45);
 
 const pocket = stack(
@@ -305,7 +307,7 @@ export default song(
       ceiling: -1.2,
       compressor: {
         threshold: -15,
-        ratio: 2.15,
+        ratio: 1.8,
         knee: 5,
         attack: 0.019,
         release: 0.135,

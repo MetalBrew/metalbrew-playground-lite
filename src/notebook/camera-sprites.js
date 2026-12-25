@@ -7,7 +7,6 @@ import { setPressed } from '../ui/choice-state.js';
 import Camera from '@icon-park/svg/es/icons/Camera';
 import { motion } from '../ui/lite-motion.js';
 
-// Unit-height image plane, scaled to the lens's vertical FOV and the 4:3 sensor.
 function frustum(stage) {
   const root = new Group(),
     frame = new Group();

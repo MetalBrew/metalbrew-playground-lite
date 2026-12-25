@@ -8,7 +8,7 @@ const silk = (pattern, level, position) =>
     .humanize(0.085)
     .gate(0.91)
     .release(0.42)
-    .room(0.23, 3.4);
+    .room(0.17, 3.4);
 
 const folds = stack(
   silk('[eb5 ~ ~ bb4 f5 ~] ~ [~ g5 ~ f5 ~ ~] ~', 0.235, 0.39).accent('1 .78 .91 .72').during('0-1'),
@@ -54,22 +54,22 @@ const breath = (pattern, level) =>
     .sound('gm_flute')
     .gain(level)
     .pan(0.535)
-    .attack(0.065)
+    .attack(0.024)
     .release(0.24)
     .gate(0.94)
     .humanize(0.045)
-    .vib(4.7, 0.055)
+    .vib(4.7, '<0 .035 0 .027 .048>')
     .hpf(240)
     .lpf(7200)
-    .room(0.32, 3.4);
+    .room(0.21, 3.4);
 
 const flute = stack(
   breath('~ ~ ~ [~ bb4]', 0.142).nudge(0.031).during('0-1'),
   breath('eb5@3 [g5 f5] bb4@2 ~ ~', 0.207).accent('1 .94 .82 .66').nudge(0.018).during('1-2'),
-  breath('~ [~ bb4] [c5 eb5] g5', 0.196).accent('.61 .72 .88 1').attack(0.053).nudge(0.026).during('2-3'),
+  breath('~ [~ bb4] [c5 eb5] g5', 0.196).accent('.61 .72 .88 1').attack(0.014).nudge(0.026).during('2-3'),
   breath('bb5@3 [g5 f5] eb5@2 [~ g5] [bb5 c6]', 0.226)
     .accent('1 .91 .79 .96')
-    .attack(0.047)
+    .attack(0.018)
     .gate(0.97)
     .nudge(0.012)
     .during('3-4'),
@@ -83,6 +83,7 @@ const air = stack(
   sound('pink@3 ~').gain(0.039).attack(0.33).release(0.65).gate(0.82).during('3-4'),
   sound('pink ~ ~ ~').gain(0.028).attack(0.045).release(0.82).gate(0.55).during('4-5'),
 )
+  .postgain(0.38)
   .hpf(2800)
   .lpf(8100)
   .pan(0.55)
@@ -99,6 +100,7 @@ const paper = stack(
 )
   .adsr(0.004, 0.038, 0.025, 0.047)
   .gate(0.32)
+  .postgain(0.46)
   .hpf(4100)
   .lpf(9300)
   .humanize(0.19)
@@ -106,8 +108,8 @@ const paper = stack(
 
 const glint = (pattern, level, position) =>
   note(pattern)
-    .sound('sine')
-    .partials([1, 0.18, 0.055, 0.021])
+    .sound('vibraphone')
+    .hpf(950)
     .gain(level)
     .pan(position)
     .adsr(0.012, 0.38, 0.09, 0.77)
@@ -137,8 +139,9 @@ export default song(
     loop: false,
     tail: 0,
     polyphony: 64,
+    each: (track) => track.roomfade(1.55).roompredelay(0.025).roomlp(7200),
     master: {
-      gain: 1.08,
+      gain: 2.05,
       ceiling: -1.2,
       compressor: {
         threshold: -16,

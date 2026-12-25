@@ -4,15 +4,16 @@ import json
 import math
 from contextlib import nullcontext
 from functools import lru_cache
+from itertools import product
 
 import numpy as np
 from metalbrew_bridge import bridge
 
-from .arm import CLOSED, IKError, JAW_SPEED, jaw_angle, target_pose
+from .arm import CLOSED, jaw_angle, target_pose
 from .browser import SelfCollision, wait
 from .camera import CameraFrame
 from .geometry import Pose, rotation_error, rotation_vector
-from .robot import Robot, joint_vector
+from .robot import KeyIKError, Robot, joint_vector
 from .rua_hand import HandModel
 
 
@@ -70,6 +71,8 @@ def robot_state(robot, hands=False):
         arm = getattr(robot, side)
         result["chains"][side] = [backend.metadata["joints"][i] for i in arm.chain]
         row = {"tool": backend.tool(side)}
+        if backend.environment == "real" and row["tool"] in ("gripper", "wuji_hand2"):
+            row["online"] = backend.tool(side, online=True) is not None
         if side + "_tcp" in backend.metadata.get("sites", {}):
             if arm.kinematic_angles(q, required=False) is None:
                 row["why"] = f"Missing waist or {side} arm feedback"
@@ -145,7 +148,7 @@ def dispatch(op, *, instance, side="right", **args):
         if backend.environment == "real":
             return wait(backend.transport.rawViews, False).to_py()
         origin, rotation = backend.base()
-        packets = wait(backend.transport.rawViews, args["depth"]).to_py()
+        packets = wait(backend.transport.rawViews, args["depth"], args["raw"]).to_py()
         for packet in packets.values():
             packet["origin"] = origin.tolist()
             packet["base"] = rotation.tolist()
@@ -199,23 +202,37 @@ def dispatch(op, *, instance, side="right", **args):
     arm = getattr(robot, side)
     if op == "hand_pose":
         return HandModel(arm).pose(**args)
-    if op in ("hand_geometry", "hand_ik"):
+    if op == "hand_geometry":
         return HandModel(arm).geometry(**args)
     if op == "hand":
         return arm.hand.feedback()
-    opening = args.get("opening", args.get("grip"))
     if op == "gripper":
-        return arm.gripper.drive(jaw_goal(opening))
+        return arm.gripper.drive(jaw_goal(args["opening"]))
     if op not in ("goto", "arc"):
         raise ValueError("Unknown robot operation")
-    solver = args["solver"]
-    if solver not in ("keyik", "key_ik", "ik"):
-        raise ValueError("Expected solver='keyik' or 'ik'")
-    keyik = solver != "ik"
-    waist = args.get("waist", False)
-    axes = robot.body_axes if keyik else arm.chain if waist else arm.axes
-    if args.get("other") is not None and not keyik:
-        raise ValueError("Two TCP targets require KeyIK")
+    start = robot.angles(side=side, required=False) if args["dry_run"] else None
+    if op == "goto" and args["dry_run"]:
+        yaw, pitch, roll = args["angles"]
+        if isinstance(yaw, list) or isinstance(pitch, list):
+            rejected = []
+            for y, p in product(
+                yaw if isinstance(yaw, list) else (yaw,),
+                pitch if isinstance(pitch, list) else (pitch,),
+            ):
+                args["angles"] = [y, p, roll]
+                result = move(arm, op, args, start)
+                if result["ok"]:
+                    result.update(yaw=y, pitch=p)
+                    break
+                rejected.append({"yaw": y, "pitch": p, "why": result["why"]})
+            return dict(result, rejected=rejected)
+    return move(arm, op, args, start)
+
+
+def move(arm, op, args, start):
+    robot, side = arm.robot, arm.name
+    axes = robot.body_axes
+    opening = args.get("grip")
     jaw = None if opening is None else jaw_goal(opening)
     gripper = robot.connect().tool(side) == "gripper"
     if jaw is not None and not gripper:
@@ -251,9 +268,14 @@ def dispatch(op, *, instance, side="right", **args):
             hands=tuple(frame),
         ) as state
     ):
-        start = robot.angles(side=side, required=not preview)
-        if start is None:
-            return {"ok": False, "solver": solver, "why": "Incomplete joint feedback"}
+        if not preview:
+            start = robot.angles(side=side)
+        if start is None or not np.isfinite(start[axes]).all():
+            return {
+                "ok": False,
+                "submitted": False,
+                "why": "KeyIK requires waist and both arm positions",
+            }
         current = arm.pose_at(start)
         arc = None
         if op == "arc":
@@ -298,54 +320,39 @@ def dispatch(op, *, instance, side="right", **args):
                 if not math.isfinite(opening):
                     raise ValueError("Missing starting gripper angle")
                 grip = jaw, opening
-            path, duration = arm.plan(
+            path, duration, ramp = arm.plan(
                 start,
                 current,
                 goal,
                 args["speed"],
                 args["linear"],
-                axes,
                 arc=arc,
                 anchor_path=anchor_path,
                 jaw=grip,
-                keyik=keyik,
+                hands=frame,
                 other_goal=other,
             )
-            robot.backend.check_path(
-                start,
-                axes,
-                path,
-                frames=[frame] if frame else (),
-                jaw=(arm.index, jaw, JAW_SPEED, duration) if jaw is not None else None,
-            )
+        except KeyIKError as exc:
+            return {"ok": False, "submitted": False, **exc.result}
         except (ValueError, RuntimeError) as exc:
-            result = {"ok": False, "submitted": False, "solver": solver, "why": str(exc)}
-            if isinstance(exc, IKError):
-                result.update(
-                    ik_error={side: {"error_m": exc.error_m, "err_deg": exc.err_deg}},
-                    segment=exc.segment,
-                    segments=exc.segments,
-                )
-            return result
+            return {"ok": False, "submitted": False, "why": str(exc)}
+        q = start.copy()
+        q[axes] = path[-1]
+        predicted = arm.pose_at(q)
+        residual = {side: pose_error(predicted, goal)}
+        if other is not None:
+            residual["left"] = pose_error(robot.left.pose_at(q), other)
         if preview:
             names = robot.backend.metadata["joints"]
-            q = start.copy()
-            q[axes] = path[-1]
-            predicted = arm.pose_at(q)
             result = {
                 "ok": True,
-                "solver": solver,
                 "target": pack_pose(goal),
-                "ik_error": {side: pose_error(predicted, goal)},
+                "ik_error": residual,
                 "joints": {
                     names[i]: float(v) for i, v in zip(axes, path[-1], strict=True)
                 },
                 "duration": duration,
             }
-            if waist and not keyik:
-                opposite = robot.left if arm.index else robot.right
-                if opposite.kinematic_angles(q, required=False) is not None:
-                    result["opposite_wrist"] = pack_pose(opposite.pose_at(q, wrist=True))
             if anchor is not None:
                 result["anchor_target"] = target_point.tolist()
                 point = predicted.position + predicted.rotation @ end_offset
@@ -354,26 +361,33 @@ def dispatch(op, *, instance, side="right", **args):
                 )
             if other is not None:
                 result["targets"] = {"left": pack_pose(other), "right": pack_pose(goal)}
-                result["ik_error"]["left"] = pose_error(robot.left.pose_at(q), other)
             if not np.isfinite(start).all():
                 result["warning"] = (
                     "Partial joint feedback. Only measured links checked."
                 )
             return result
         robot.rua_command = {}
+        if gripper and jaw is None:
+            before = arm.gripper.feedback()
         actual = arm.follow(
             state,
             path,
             duration,
-            axes,
+            ramp,
             grip,
             [hand.interpolate(values) for hand, values in shapes.items()],
         )
+        if jaw is not None:
+            feedback = arm.gripper.settle(state, jaw)
+            state.sample()
+            q = arm.kinematic_angles(state.q, required=False)
+            actual = arm.pose_at(q) if q is not None else None
         robot.rua_command = {state.names[i]: state.applied[:, i].tolist() for i in axes}
         result = {
             "ok": True,
             "submitted": True,
-            "solver": solver,
+            "ik_error": residual,
+            "time": robot.backend.transport.sampleTime,
             "at": None,
             "tcp": None,
         }
@@ -388,8 +402,13 @@ def dispatch(op, *, instance, side="right", **args):
                 "left": pack_pose(robot.left.pose_at(state.q)),
                 "right": result["tcp"],
             }
-        if gripper:
+        if jaw is not None:
+            result.update(feedback)
+        elif gripper:
             result.update(arm.gripper.feedback())
+            for key in ("width_m", "effort"):
+                if before[key] is not None and result[key] is not None:
+                    result["delta_" + key] = result[key] - before[key]
         if args.get("hands") is not None:
             result["hands"] = {h.side: h.angles for h in shapes}
         if args["hand"] is not None or anchor is not None:

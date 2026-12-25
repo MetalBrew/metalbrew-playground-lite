@@ -1,5 +1,4 @@
 import inspect
-import json
 import math
 from contextlib import ExitStack, contextmanager
 from functools import cached_property
@@ -30,12 +29,15 @@ def real_joints(backend):
     }
 
 
-def joint_vector(names, rows, column=0):
+class KeyIKError(ValueError):
+    def __init__(self, result):
+        super().__init__(result["why"])
+        self.result = result
+
+
+def joint_vector(names, rows):
     return np.array(
-        [
-            row[column] if len(row := rows.get(name, ())) > column else np.nan
-            for name in names
-        ],
+        [rows[name][0] if name in rows else np.nan for name in names],
         dtype=float,
     )
 
@@ -462,57 +464,28 @@ class Robot:
                 q[names.index(name.removesuffix("_joint") + "_joint")] = value
         return getattr(self, side).pose_at(q, wrist=True)
 
-    def pose(self, *, left=None, right=None, solver="keyik", lift_height=None):
+    def pose(self, *, left=None, right=None, lift_height=None):
         """Solve for wrist angles without commanding either arm."""
         if left is None and right is None:
             raise ValueError("Supply a left or right wrist target")
         backend = self.connect()
-        if solver not in ("keyik", "supersonic_lite"):
-            raise ValueError(f"Unknown solver: {solver}")
         if lift_height is not None:
             lift = backend.metadata.get("lift")
-            if (
-                solver == "supersonic_lite"
-                or not lift
-                or not lift["range"][0] <= lift_height <= lift["range"][1]
-            ):
-                raise ValueError("Invalid lift height for this model or solver")
-        rows = self.read()
-        names = backend.metadata["joints"]
-        q = joint_vector(names, rows)
-        arms = ((self.left, left), (self.right, right))
-        for arm, goal in arms:
-            if goal is not None:
-                arm.kinematic_angles(q)
-        if solver == "keyik" and not np.isfinite(q[self.body_axes]).all():
+            if not lift or not lift["range"][0] <= lift_height <= lift["range"][1]:
+                raise ValueError("Invalid lift height")
+        q = joint_vector(backend.metadata["joints"], self.read())
+        if not np.isfinite(q[self.body_axes]).all():
             raise RuntimeError("KeyIK requires waist and both arm positions")
         goals = []
-        for arm, goal in arms:
+        for arm, goal in ((self.left, left), (self.right, right)):
             current = arm.pose_at(q, wrist=True)
             target = current if goal is None else target_pose(goal, current)
             if goal is not None and lift_height is not None:
                 target = Pose(target.position - [0, 0, lift_height], target.quaternion)
             goals.append(target)
-        if solver == "keyik":
-            targets = [np.c_[p.rotation, p.position].tolist() for p in goals]
-            angles = self.keyik_path(q, [targets])[0]
-            return dict(zip(self.body_names, angles.tolist(), strict=True))
-        velocity = joint_vector(names, rows, 1)
-        if not np.isfinite([q, velocity]).all():
-            raise RuntimeError(
-                "SuperSonicLite requires full joint positions and velocities"
-            )
-        payload = {
-            "angles": dict(zip(names, q.tolist(), strict=True)),
-            "wrists": [np.r_[p.position, p.quaternion].tolist() for p in goals],
-            "velocity": velocity.tolist(),
-        }
-        result = wait(
-            backend.transport.solve, solver, json.dumps(payload, allow_nan=False)
-        ).to_py()
-        return {
-            name: result[name] for name in self.body_names if name != "waist_yaw_joint"
-        }
+        targets = np.stack([np.c_[p.rotation, p.position] for p in goals])
+        angles = self.keyik_path(q, targets)[0]
+        return dict(zip(self.body_names, angles.tolist(), strict=True))
 
     @property
     def body_axes(self):
@@ -526,21 +499,19 @@ class Robot:
 
     def keyik_path(self, start, targets):
         names = self.body_names
-        payload = {
-            "angles": dict(zip(names, start[self.body_axes].tolist(), strict=True)),
-            "targets": targets,
-        }
-        result = wait(
-            self.backend.transport.solve, "keyik", json.dumps(payload, allow_nan=False)
-        ).to_py()
-        return np.asarray(result["frames"])[
-            :, [result["joints"].index(name) for name in names]
-        ]
+        angles = dict(zip(names, start[self.body_axes].tolist(), strict=True))
+        result = wait(self.backend.transport.solve, angles, targets.ravel()).to_py()
+        if "why" in result:
+            raise KeyIKError(result)
+        frames = np.asarray(result["frames"]).reshape(-1, len(names))
+        return frames[:, [result["joints"].index(name) for name in names]]
 
     def motion(self):
         backend = self.connect()
         hands = [
-            i for i, side in enumerate(SIDES) if backend.tool(side) == "wuji_hand2"
+            i
+            for i, side in enumerate(SIDES)
+            if backend.tool(side, online=True) == "wuji_hand2"
         ]
         return self.control_session(
             gripper=True, hands=hands if "gripper" not in backend.capabilities else None
@@ -921,7 +892,7 @@ class Robot:
             command[3].fill(0)
         if not np.isfinite(command[4]).all():
             raise ValueError("Nonfinite MIT torque")
-        control.backend.control_mit(*command)
+        control.backend.transport.control(command)
         if self.observe is not None:
             self.observe(control.feedback, command, command[4])
 

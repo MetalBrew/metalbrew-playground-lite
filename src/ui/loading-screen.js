@@ -1,3 +1,4 @@
+import { canTeleop } from './device.js';
 import { msg } from '../locales/index.js';
 import { loadingStepRows, updateLoadingSteps } from './loading-step.js';
 import { loadingProgress, loadingProgressMarkup } from './loading-progress.js';
@@ -5,7 +6,7 @@ import { motion } from './lite-motion.js';
 
 const exits = new WeakMap();
 
-export function loadingPlan(entry, { workspace, stage, teleop, readOnly, observer, workerStarted }) {
+export function loadingPlan(entry, { workspace, stage, teleop, observer, workerStarted }) {
   const t = msg.loading;
   const steps = [];
   const add = (id, label = t[id]) => steps.push({ id, label, resources: [] });
@@ -14,17 +15,15 @@ export function loadingPlan(entry, { workspace, stage, teleop, readOnly, observe
   if (teleop) add('teleop');
   add('scene', t.interface);
   if (entry.preview) add('model');
-  if (!readOnly) {
-    if (entry.lab === 'video') {
-      add('simulation', t.motion);
-      add('video');
-    } else {
-      if (entry.studio || !observer || !workerStarted) add('worker', entry.studio ? t.generator : t.worker);
-      add('simulation');
-      if (entry.teleop) add('ik', t.keyik);
-      if (entry.engines?.includes('Jolt')) add('particles');
-      else if (observer && entry.config.resources?.length) add('resources');
-    }
+  if (entry.lab === 'video') {
+    add('simulation', t.motion);
+    add('video');
+  } else {
+    if (entry.studio || !observer || !workerStarted) add('worker', entry.studio ? t.generator : t.worker);
+    add('simulation');
+    if (observer ? entry.teleop : canTeleop(entry)) add('ik', t.keyik);
+    if (entry.engines?.includes('Jolt')) add('particles');
+    else if (observer && entry.config.resources?.length) add('resources');
   }
   add('ready', t.firstFrame);
   return steps;

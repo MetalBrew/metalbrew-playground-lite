@@ -15,6 +15,7 @@ import { renderEnvironment } from './environment-view.js';
 import { agentTasks } from './tasks.js';
 import { robotChip, robotTrack } from '../create/occupancy.js';
 import { createPermission } from '../create/permission.js';
+import { canTeleop } from '../ui/device.js';
 import { createTopbar } from '../ui/topbar.js';
 import { createSidebar } from '../create/sidebar.js';
 import { createForceInput } from '../teleop/force-input.js';
@@ -65,6 +66,7 @@ const button = (action, text, symbol, cls = '') =>
   `<button type="button" class="${cls}" data-nb="${action}" aria-label="${text}" title="${text}">${glyph(symbol, action === 'run-cell' ? 19 : 18)}<span>${text}</span></button>`;
 
 const widgetStateMime = 'application/vnd.jupyter.widget-state+json';
+let preferReal = false;
 
 const environmentSource = `import os
 
@@ -101,7 +103,7 @@ export function createNotebook({
   let initialRender,
     sceneLoaded = true;
   const info = page.notebook?.metadata.metalbrew ?? { title: entry.title };
-  let home, teleop, guide, homeSource, homeStyle;
+  let home, guide, homeSource, homeStyle;
   const books = new Map();
   function readBook(path) {
     if (!path) return { metadata: {}, cells: [] };
@@ -211,8 +213,9 @@ export function createNotebook({
       else [...track.children].find((chip) => chip.dataset.id === robot)?.remove();
     }
   }
-  function releaseSession(session) {
+  function releaseSession(session, retain = false) {
     for (const route of routes.values()) if (route.lease?.session === session) releaseRemote(route);
+    if (retain) return;
     for (const [robot, owner] of owners) if (owner === session) ownership({ session, robot, active: false });
   }
   function interruptControl(session, reason, event) {
@@ -268,6 +271,7 @@ export function createNotebook({
     finishReset({ error: 'Backend changed' });
     create?.leaveTeleop();
     switching = next;
+    preferReal = next === 'real';
     forceInput?.cancel();
     resetting = false;
     execution.finish(false, 'Backend changed to ' + next);
@@ -666,14 +670,14 @@ export function createNotebook({
             )
             .finally(() => data.port.close());
         } else if (data.type === 'camera') {
-          const photo = data.cameras
-            ? stage.captureCamera.jpeg(data.cameras)
+          const photo = data.jpeg
+            ? stage.captureCamera.jpeg(data.jpeg)
             : data.views
               ? stage.captureCamera.batch(data.views)
               : stage.captureCamera(data.camera);
           photo.then(
             (frame) => {
-              const buffers = data.cameras
+              const buffers = data.jpeg
                 ? [frame.buffer]
                 : (data.views ? frame : [frame]).flatMap(frameBuffers);
               send('camera-result', { id: data.id, request: data.request, frame }, buffers);
@@ -936,7 +940,6 @@ export function createNotebook({
         const result = config && (await sendLab({ action: 'apply', ...config }));
         if (!current()) return;
         refreshHome(settings);
-        if (entry.teleop) control({ type: 'backend', value: elements.ui.solver() });
         const file = settings.visual;
         if (file && current()) {
           const { bodies } = result ?? (await sendLab({ action: 'inspect' }));
@@ -1097,11 +1100,8 @@ export function createNotebook({
       );
       onError(error.message);
     }
-    interaction.hidden = !entry.teleop;
-    if (entry.teleop) {
-      teleop = interaction;
-      ui.setupTeleop(entry.config);
-    }
+    const teleop = canTeleop(entry) ? interaction : null;
+    interaction.hidden = !teleop;
     topbar = createTopbar({
       interaction,
       resetScene,
@@ -1609,9 +1609,11 @@ export function createNotebook({
     control,
     resetScene,
     reselect,
-    enableInputs() {
+    async enableInputs() {
       updateInputs();
-      return startScene();
+      const result = await startScene();
+      if (preferReal && sim2real) await setBackend('real');
+      return result;
     },
     attach(model) {
       visual = model;

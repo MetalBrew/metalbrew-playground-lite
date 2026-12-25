@@ -10,7 +10,7 @@ class DMGripper:
         self.closed = False
         self.side = int(side == "right")
         self.backend = BrowserBackend(instance=instance)
-        if self.backend.tool(side) != "gripper":
+        if self.backend.tool(side, online=True) != "gripper":
             raise ValueError(f"No gripper on {side}")
 
     def control_pos(self, position, *, gain=1.0):

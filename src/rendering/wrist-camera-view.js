@@ -4,14 +4,14 @@ import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { createCameraOutput } from './camera-output.js';
 import { emissionLayer } from './render-state.js';
 
-const width = 336,
-  height = 224;
+const preview = [336, 224];
+
 
 export function createWristCameraView(stage, reportError) {
   const { renderer, invalidate } = stage;
-  const camera = new PerspectiveCamera(100, width / height, 0.005, 100);
+  const camera = new PerspectiveCamera(100, preview[0] / preview[1], 0.005, 100);
   camera.layers.enable(emissionLayer);
-  const pipeline = createCameraOutput(stage, camera, width, height);
+  const pipelines = new Map();
   const matrix = new Matrix4(),
     upright = new Matrix4();
   const localPosition = new Vector3(),
@@ -52,11 +52,21 @@ export function createWristCameraView(stage, reportError) {
       }
     }
     camera.near = mount.near ?? 0.005;
-    camera.fov = fov;
-    camera.updateProjectionMatrix();
-    const output = pipeline.render();
+    const [width, height] = mount.resolution ?? preview;
+    if (!mount.fisheye) {
+      camera.aspect = width / height;
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    const key = width * 65536 + height;
+    let pipeline = pipelines.get(key);
+    if (!pipeline) {
+      pipeline = createCameraOutput(stage, camera, width, height);
+      pipelines.set(key, pipeline);
+    }
+    const output = pipeline.render(mount.fisheye);
     let buffer = buffers.get(canvas);
-    if (!buffer) {
+    if (!buffer || canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
       const context = canvas.getContext('2d', { alpha: false });
@@ -130,7 +140,7 @@ export function createWristCameraView(stage, reportError) {
     },
     dispose() {
       disposed = true;
-      pipeline.dispose();
+      for (const pipeline of pipelines.values()) pipeline.dispose();
     },
   };
 }

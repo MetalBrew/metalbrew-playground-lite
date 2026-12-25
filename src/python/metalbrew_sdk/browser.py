@@ -103,7 +103,7 @@ class BrowserBackend:
                 None
                 if item is jsnull or item is None
                 else np.asarray(item, dtype=float)
-                if isinstance(item, list)
+                if isinstance(item, (list, memoryview))
                 else item
             )
             for key, item in value.items()
@@ -112,16 +112,15 @@ class BrowserBackend:
     def cycle(self, fast):
         wait(self.transport.cycle, fast)
 
-    def control_mit(self, *command):
-        self.transport.control(*(np.asarray(row).tolist() for row in command))
-
     def hand(self, side, value):
         self.transport.hand(
             side, value.tolist() if isinstance(value, np.ndarray) else value
         )
 
-    def tool(self, side):
+    def tool(self, side, *, online=False):
         if self.environment == "real":
+            if online and side not in self.metadata["onlineTools"]:
+                return None
             return self.metadata["tools"][side]
         return self.metadata.get("end_effector")
 
@@ -148,10 +147,12 @@ class BrowserBackend:
     def bias(self, qpos, qvel, mode, command):
         return np.asarray(
             self.transport.bias(
-                None if qpos is None else np.asarray(qpos).tolist(),
-                None if qvel is None else np.asarray(qvel).tolist(),
+                None if qpos is None else np.asarray(qpos, dtype=float),
+                None if qvel is None else np.asarray(qvel, dtype=float),
                 mode,
-                None if command is None else np.asarray(command)[2:4].tolist(),
+                None
+                if command is None
+                else np.ascontiguousarray(command[2:4], dtype=float),
             ).to_py()
         )
 
@@ -190,29 +191,34 @@ class BrowserBackend:
                     else:
                         poses[step, column] = target
         if jaw is not None:
-            side, target, speed, duration = jaw
+            side, target, speed, duration, ramp = jaw
             column = offsets[side]
             delta = target - values[column]
             if np.isfinite(delta) and delta:
                 travel = abs(delta) / speed
-                end = travel / max(duration, travel)
-                u = np.linspace(0, 1, count)
-                t = np.linspace(0, end, 17)
-                progress = np.union1d(u, t * t * (3 - 2 * t))
+                t = np.linspace(0, min(duration, travel), 17)
+                edge = np.minimum(t, duration - t)
+                u = np.where(edge < ramp, edge**2 / (2 * ramp), edge - ramp / 2) / (
+                    duration - ramp
+                )
+                progress = np.union1d(
+                    np.linspace(0, 1, count), np.where(t > duration / 2, 1 - u, u)
+                )
                 index = progress * (count - 1)
                 base = np.minimum(index.astype(int), count - 2)
                 poses = (
                     poses[base] + np.diff(poses, axis=0)[base] * (index - base)[:, None]
                 )
-                t = 0.5 - np.sin(np.arcsin(1 - 2 * progress) / 3)
-                poses[:, column] = values[column] + delta * np.clip(t / end, 0, 1)
-                poses[0, column] = values[column]
-        error = self.transport.selfCollision(addresses, poses.tolist(), self.rua)
+                d = np.minimum(progress, 1 - progress) * (duration - ramp)
+                edge = np.where(d < ramp / 2, np.sqrt(2 * ramp * d), d + ramp / 2)
+                t = np.where(progress > 0.5, duration - edge, edge)
+                poses[:, column] = values[column] + delta * np.minimum(t / travel, 1)
+        error = self.transport.selfCollision(addresses, poses, self.rua)
         if error:
             raise SelfCollision(error)
 
-    def pose(self, site, q, *, jacobian=False):
-        return np.asarray(self.transport.pose(site, q.tolist(), jacobian).to_py())
+    def pose(self, site, q):
+        return np.asarray(self.transport.pose(site, q).to_py())
 
     def capture(self, name, *, depth=True, resolution=None, ev=0):
         return wait(self.transport.camera, name, depth, resolution, ev).to_py()
@@ -226,6 +232,6 @@ class BrowserBackend:
             return None
         return int(frame.sequence), bytes(frame.jpeg.to_py())
 
-    def camera_jpeg(self, names, timeout):
-        jpeg = wait(self.transport.cameraJpeg, list(names), timeout)
+    def camera_jpeg(self, name, timeout):
+        jpeg = wait(self.transport.cameraJpeg, name, timeout)
         return None if jpeg is None or jpeg is jsnull else bytes(jpeg.to_py())

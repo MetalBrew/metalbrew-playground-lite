@@ -6,7 +6,8 @@ const kick = sound('<[bd ~ ~ ~ bd bd ~ ~] [bd ~ ~ bd bd ~ ~ ~] [bd ~ ~ ~ bd ~ ~ 
     '<[1 .8 .8 .8 .96 .76 .8 .8] [1 .8 .8 .78 .98 .8 .8 .8] [1 .8 .8 .8 .94 .8 .8 .79] [1 .8 .8 .8 .92 .8 1 .8]>',
   )
   .humanize(0.035)
-  .lpf(6200)
+  .hpf(30)
+  .lpf(7800)
   .pan(0.5)
   .room(0.035, 1.4);
 
@@ -18,7 +19,7 @@ const snare = sound('<[~ ~ sd ~ ~ ~ sd ~] [~ ~ sd ~ ~ ~ sd sd] [~ ~ sd ~ ~ ~ sd 
   .humanize(0.045)
   .nudge(rand.range(0.002, 0.006))
   .hpf(95)
-  .lpf(10500)
+  .lpf(12500)
   .pan(0.485)
   .room(0.13, 1.4);
 
@@ -44,7 +45,7 @@ const ghosts = stack(
 
 const hats = stack(
   sound('<[hh hh ~ hh hh hh ~ ~] [hh hh ~ hh hh hh ~ ~] [hh hh ~ hh hh hh ~ hh] [hh hh ~ hh ~ ~ hh ~]>')
-    .gain(0.295)
+    .gain(0.245)
     .accent(
       '<[1 .61 .7 .73 .91 .58 .7 .72] [.96 .62 .7 .76 1 .58 .7 .7] [1 .59 .7 .74 .94 .63 .7 .81] [.94 .62 .7 .8 .7 .7 1 .7]>',
     )
@@ -54,7 +55,8 @@ const hats = stack(
   sound('~ ~ ~ ~ ~ ~ ~ oh').during('0-1').gain(0.205).gate(0.75).release(0.065),
 )
   .hpf(420)
-  .lpf(10800)
+  .cut(1)
+  .lpf(13800)
   .pan(0.365)
   .room(0.065, 1.4);
 
@@ -80,7 +82,7 @@ const cymbals = stack(
   sound('~ ~ ~ ~ ~ ~ cr ~').during('3-4').gain(0.32).pan(0.57).release(0.65),
 )
   .hpf(350)
-  .lpf(9600)
+  .lpf(14800)
   .room(0.17, 1.4);
 
 export default song(
@@ -91,13 +93,14 @@ export default song(
     loop: true,
     seed: 2716,
     polyphony: 32,
+    each: (track) => track.roomfade(0.58).roompredelay(0.012).roomlp(7200),
     master: {
       gain: 1,
       ceiling: -1.2,
       compressor: {
         threshold: -14,
         ratio: 2,
-        attack: 0.022,
+        attack: 0.032,
         release: 0.13,
       },
     },

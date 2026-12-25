@@ -21,7 +21,6 @@ export async function cameraInputs() {
   return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
 }
 
-// The browser already applies the device orientation. Only add the user's offset.
 export function drawCamera({ video, rotation }, context) {
   const { videoWidth: w, videoHeight: h } = video;
   const { canvas } = context;

@@ -2,7 +2,6 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomUUID }
 
 const options = { cacheControl: 'no-store' };
 
-// Serialize contenders in this isolate before acquiring the shared Blob marker.
 const pending = new Map();
 async function exclusive(store, id, run) {
   const previous = pending.get(id) ?? Promise.resolve();

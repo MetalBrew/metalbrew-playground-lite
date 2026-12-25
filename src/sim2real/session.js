@@ -12,8 +12,14 @@ export function openDevice() {
     connectionId: {},
     async acquire(op, args, current) {
       if (item.info.controlAllowed === false) throw Error(msg.robot.wifi);
-      if (item.lease || item.acquiring) throw Error(msg.robot.active);
-      const attempt = (item.acquiring = {});
+      const previous = item.acquiring;
+      if (item.lease || previous?.current()) throw Error(msg.robot.active);
+      if (previous?.request) {
+        await Promise.allSettled([previous.request]);
+        if (item.stopping || !current()) throw Error(msg.robot.ended);
+        if (item.lease || item.acquiring) throw Error(msg.robot.active);
+      }
+      const attempt = (item.acquiring = { current });
       pool.listener?.refresh();
       try {
         if (item.stopping) await item.stopping;
@@ -23,6 +29,10 @@ export function openDevice() {
         if (item.acquiring !== attempt) throw Error(msg.robot.ended);
         item.running = true;
         item.lease = result.lease;
+        if (!current()) {
+          item.release(result.lease);
+          throw Error(msg.robot.ended);
+        }
         return result;
       } finally {
         if (item.acquiring === attempt) {

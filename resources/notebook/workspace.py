@@ -38,7 +38,6 @@ def package_model(tree, name, model, scene=None):
             geom.set("conaffinity", str(model.geom_conaffinity[i]))
 
     if scene is None:
-        # Templates contain only the freely placeable mechanism. Control is provided by the worker.
         for node in list(tree):
             if node.tag not in (
                 "worldbody",
@@ -75,7 +74,7 @@ def package_model(tree, name, model, scene=None):
 
 
 def environment(tree, directory, scene):
-    # Keep environment constraints and task mounts, never a second robot definition.
+
     world = tree.find("worldbody")
     robot = world.find("body[@name='base_link']")
     names = {node.get("name") for node in robot.iter() if node.get("name")}

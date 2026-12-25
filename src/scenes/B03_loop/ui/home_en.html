@@ -1,16 +1,26 @@
 <h1>Control loops</h1>
 
-<p>Give the elbow one second to move toward a target, then switch to a second angle. You set two targets while the controller reads feedback and updates commands many times. That repetition is the <strong>control loop</strong>.</p>
+<p>
+  Give the elbow one second to move toward a target, then switch to a second angle. You set two targets while
+  the controller reads feedback and updates commands many times. That repetition is the
+  <strong>control loop</strong>.
+</p>
 
 <a class="guide-card" href="#file/notebook.ipynb">
   <i data-icon="Notebook"></i>
-  <span><strong>Open notebook</strong><small>Read the control period and follow two seconds of elbow motion</small></span>
+  <span
+    ><strong>Open notebook</strong
+    ><small>Read the control period and follow two seconds of elbow motion</small></span
+  >
   <i data-icon="Right"></i>
 </a>
 
 <h2><i data-icon="Time"></i>How many updates fit in a second?</h2>
 
-<p>Run <code>robot.prepare().dt</code> to get the duration of one control cycle in seconds. Divide one by that value to estimate the update rate. A 0.01 second cycle gives about 100 updates per second.</p>
+<p>
+  Run <code>robot.prepare().dt</code> to get the duration of one control cycle in seconds. Divide one by that
+  value to estimate the update rate. A 0.01 second cycle gives about 100 updates per second.
+</p>
 
 <div class="guide-row" data-interactive>
   <span class="guide-caption">Current control rate</span>
@@ -22,21 +32,33 @@
   <div class="guide-stat"><strong>Second second</strong>Target 0.8 rad</div>
 </div>
 
-<p>Both calls to <code>loop</code> share a single <code>session</code>, so the controller can change targets without restarting. Watch for the reversal and run <code>elbow.angle</code> to check the final angle.</p>
+<p>
+  Both calls to <code>loop</code> share a single <code>session</code>, so the controller can change targets
+  without restarting. Watch for the reversal and run <code>elbow.angle</code> to check the final angle.
+</p>
 
 <h2><i data-icon="Experiment"></i>Switch targets sooner</h2>
 
-<p>Change only the first loop’s <code>duration</code> to 0.3. Does the elbow reach the first target in time? The final reading alone can’t tell you. Record the path to find out.</p>
+<p>
+  Change only the first loop’s <code>duration</code> to 0.3. Does the elbow reach the first target in time?
+  The final reading alone can’t tell you. Record the path to find out.
+</p>
 
 <nav class="guide-stack" data-interactive>
   <a class="guide-card" href="#chat">
     <i data-icon="ChartLine"></i>
-    <span>Compare switches at 1 and 0.3 seconds in SIM. Plot targets and measured angles together and mark where the elbow reverses.</span>
+    <span
+      >Compare switches at 1 and 0.3 seconds in SIM. Plot targets and measured angles together and mark where
+      the elbow reverses.</span
+    >
     <i data-icon="Right"></i>
   </a>
   <a class="guide-card" href="#chat">
     <i data-icon="Edit"></i>
-    <span>Extend the notebook to three bends in one control session and return to the initial angle at the end.</span>
+    <span
+      >Extend the notebook to three bends in one control session and return to the initial angle at the
+      end.</span
+    >
     <i data-icon="Right"></i>
   </a>
 </nav>

@@ -21,7 +21,6 @@ function wheelWidth(elapsed) {
   return 1 + 0.14 * (1 - ease(clamp((elapsed - openingTime) / recoilTime)));
 }
 
-// Rebound is visual only. The measured percentage never overshoots or rolls back.
 function rebound(age, smoothing) {
   const turn = overshoot / settleSpeed;
   const ramp = (t) => blendedRamp(t, smoothing);
@@ -105,7 +104,7 @@ class ProgressRoll {
     for (const wheel of this.wheels) {
       const { place, element, strip, smoothing } = wheel;
       const level = Math.floor(whole / place);
-      // Higher digits only turn while the units wheel crosses a carry.
+
       const offset = (whole + 1) % place === 0 ? this.value - whole : 0;
       const position = level + offset;
       if (snap) {

@@ -22,6 +22,7 @@ import {
   previewResource,
   previewZoom,
 } from './scenes/resources.js';
+import { canTeleop } from './ui/device.js';
 import { notebookResources } from './notebook/environment.js';
 import { idleRobots } from './sim2real/session.js';
 import { loadingPlan } from './ui/loading-screen.js';
@@ -29,6 +30,7 @@ import {
   canOpenOnDevice,
   mobileDevice,
   mobileWorkspace,
+  mobileHome,
   sideBySide,
   sheetPlayback,
 } from './ui/mobile-layout.js';
@@ -37,7 +39,6 @@ const canvas = document.querySelector('#scene');
 const sceneView = document.querySelector('#scene-view');
 sceneView.style.setProperty('--scene-transition-duration', `${motion.scene.duration}ms`);
 let stage,
-  loadModel,
   wristCameraView,
   wristCamerasDirty = false;
 const idle = new Proxy({}, { get: (_, key) => (key === 'scale' ? 1 : () => {}) });
@@ -67,12 +68,17 @@ async function ensureStage() {
     import('./rendering/wrist-camera-view.js'),
   ]);
   if (stage || !workspaceActive) return;
-  stage = scene.createStage(canvas, { afterRender: drawWristCameras, onResize: syncViewInsets });
+  const next = scene.createStage(canvas, { afterRender: drawWristCameras, onResize: syncViewInsets });
+  try {
+    next.captureCamera = createCameraCapture(next);
+    wristCameraView = createWristCameraView(next, ui.toast);
+  } catch (error) {
+    next.captureCamera?.dispose();
+    next.dispose();
+    throw error;
+  }
+  stage = next;
   syncViewInsets();
-  loadModel = (key, downloads, progress, project, sceneId) =>
-    scene.loadModel(key, downloads, progress, stage.invalidate, project, sceneId);
-  stage.captureCamera = createCameraCapture(stage);
-  wristCameraView = createWristCameraView(stage, ui.toast);
 }
 async function ensureTeleop() {
   const [{ createXR }, { createPhone }, { createGestureDesktop }] = await Promise.all([
@@ -81,9 +87,16 @@ async function ensureTeleop() {
     import('./gesture/desktop.js'),
   ]);
   if (xr !== idle || !workspaceActive) return;
-  xr = createXR(xrOptions);
-  phone = createPhone(phoneOptions);
-  gesture = createGestureDesktop(gestureOptions);
+  const nextGesture = createGestureDesktop(gestureOptions);
+  const nextPhone = createPhone(phoneOptions);
+  try {
+    xr = createXR(xrOptions);
+  } catch (error) {
+    nextPhone.dispose();
+    throw error;
+  }
+  phone = nextPhone;
+  gesture = nextGesture;
 }
 const preview = document.querySelector('#scene-preview');
 const fadeCanvas = document.querySelector('#scene-fade');
@@ -385,15 +398,11 @@ function syncViewInsets() {
     const topbar = !demo && workspaceRoot.querySelector('.cr-topbar:not([inert])');
     const pendingSidebar =
       !demo && document.body.matches('.is-loading.is-notebook') && !panel.classList.contains('cr-sidebar');
-    // The notebook toolbar is mounted after the first model frame. Its SIM/REAL
-    // switch uses a second row on narrow desktops.
+
     let sceneTop = topbar ? topbar.offsetTop + topbar.offsetHeight : 48;
     if (pendingSidebar && !topbar && !document.body.classList.contains('is-studio')) {
-      const catalog = workspaceRoot.querySelector('.mobile-catalog-open');
-      sceneTop =
-        catalog.offsetTop +
-        catalog.offsetHeight +
-        (readOnlyDevice || observer ? 0 : catalog.offsetHeight + 4);
+      const home = mobileHome();
+      sceneTop = home.offsetTop + home.offsetHeight + (mobileDevice ? 0 : home.offsetHeight + 4);
     }
     const aspect = demo ? 1 : (sceneEntry(current)?.mobileMinViewAspect ?? 1);
     const frameHeight = height * Math.max(0.85, aspect * 0.76);
@@ -469,9 +478,12 @@ function select(name, options = {}) {
     return notebookSession.reselect();
   return loadSelection(name, options);
 }
+function workspaceEnvironment(entry) {
+  return { ...projectEnvironment(entry.config), teleop: canTeleop(entry) };
+}
 function startNotebook(module, page, generation, name) {
   const runtime = module.createNotebookRuntime({
-    ...projectEnvironment(page.entry.config),
+    ...workspaceEnvironment(page.entry),
     physics: page.physics,
   });
   const client = module.createNotebook({
@@ -536,8 +548,7 @@ async function loadSelection(
     demoAssets?.dispose();
     return;
   }
-  const readOnlyTeleop = readOnlyDevice && entry.teleop;
-  if (entry.workspace && !demo && !observer && !readOnlyTeleop) {
+  if (entry.workspace && !demo && !observer) {
     const state = projects.get(name);
     const source = state?.changes.get('playground.json') ?? state?.base?.get('playground.json');
     if (source != null) {
@@ -565,11 +576,7 @@ async function loadSelection(
   ui.setReady(false);
   ui.setGrippers(grippers);
   const notebookEntry =
-    entry.workspace &&
-    !demo &&
-    !readOnlyTeleop &&
-    !(observer && entry.teleop) &&
-    projectEnvironment(entry.config);
+    entry.workspace && !demo && !(observer && entry.teleop) && workspaceEnvironment(entry);
   notebookRuntime?.dispose();
   notebookRuntime = null;
   const key = demo?.model ?? entry.studio?.scene ?? entry.preview;
@@ -629,7 +636,7 @@ async function loadSelection(
       fadeCanvas.style.opacity = '';
       ui.showLoading();
       document.body.classList.remove('is-switching');
-      ui.prepareSceneLayout(name, !!notebookEntry, entry);
+      ui.prepareSceneLayout(entry, !!notebookEntry);
       syncViewInsets();
       void placeholder.then(showPreview);
     };
@@ -665,7 +672,7 @@ async function loadSelection(
   clearPreview();
   if (immediateLoading) {
     document.body.classList.add('workspace-entry');
-    ui.prepareSceneLayout(name, !!notebookEntry, entry);
+    ui.prepareSceneLayout(entry, !!notebookEntry);
     if (scenes[key] && !retainedVisual && !(notebookEntry && projects.get(name)?.imported))
       void preparePreview(key, generation).then(showPreview);
   }
@@ -692,7 +699,7 @@ async function loadSelection(
     discardVisual();
   }
   async function prepareVisual(key, source) {
-    const model = retainedVisual || (await loadModel(key, downloads, modelProgress, source, name));
+    const model = retainedVisual || (await stage.loadModel(key, downloads, modelProgress, source, name));
     if (failed || generation !== id) {
       if (!retainedVisual) model.dispose();
       throw new DOMException(msg.loading.changed, 'AbortError');
@@ -708,7 +715,6 @@ async function loadSelection(
       workspace: startup,
       stage: needsStage,
       teleop: needsTeleop,
-      readOnly: readOnlyTeleop,
       observer,
       workerStarted: worker && workerStarted,
     });
@@ -718,7 +724,7 @@ async function loadSelection(
       resources.simulation = simulation.filter((key) => key !== 'jolt');
       if (ik) resources.ik = ik;
       if (simulation.includes('jolt')) resources.particles = ['jolt'];
-    } else if (!readOnlyTeleop) {
+    } else {
       resources.simulation = ['mujoco', ...scenePhysicsFiles(key)];
       resources.ik = runtimeResources.filter((name) => name !== 'mujoco');
       for (const group of scenePhysicsGroups(key, name)) resources[group.id] = group.resources;
@@ -759,6 +765,17 @@ async function loadSelection(
       () => {},
     );
   }
+  function discardSelection() {
+    cancelPreparation();
+    prepared?.client.dispose();
+    prepared?.runtime.dispose();
+    demoAssets?.dispose();
+    if (notebookEntry && !prepared)
+      void sceneModule.then(
+        (page) => page.disposeModules(),
+        () => {},
+      );
+  }
   if (needsStage || needsTeleop) {
     try {
       await Promise.all([
@@ -766,18 +783,11 @@ async function loadSelection(
         needsTeleop && ensureTeleop().then(() => progress('teleop')),
       ]);
     } catch (error) {
-      prepared?.client.dispose();
-      prepared?.runtime.dispose();
-      demoAssets?.dispose();
+      discardSelection();
       if (request === selectionRequest) failScene(error);
       return;
     }
-    if (request !== selectionRequest) {
-      prepared?.client.dispose();
-      prepared?.runtime.dispose();
-      demoAssets?.dispose();
-      return;
-    }
+    if (request !== selectionRequest) return discardSelection();
   }
   if (!demo) prepareView(key);
   setWorkspaceURL(name, Boolean(demo));
@@ -814,13 +824,11 @@ async function loadSelection(
   if (entry.studio || notebookEntry) {
     worker?.postMessage({ type: 'stop', id });
     const studio = entry.studio;
+    let client;
     async function startClient() {
       const [module, page] = await Promise.all([authoringModule, sceneModule]);
-      if (failed || generation !== id) {
-        page.disposeModules?.();
-        return;
-      }
-      let client;
+      if (failed) return;
+      if (generation !== id) return discardSelection();
       if (studio) {
         client = module.createStudio({
           page,
@@ -840,7 +848,7 @@ async function loadSelection(
       notebookSession = client;
       const display = async () => prepareVisual(key, await (await bundle).visualInputs(page, downloads));
       const [, model] = await Promise.all([client.ready, !studio && display()]);
-      return { client, page, model };
+      return { page, model };
     }
     try {
       const [session, studioModel, commitPanel] = await Promise.all([
@@ -849,18 +857,12 @@ async function loadSelection(
         panel,
       ]);
       if (!session) return;
-      const { client, page } = session;
+      const { page } = session;
       const nextVisual = studioModel || session.model;
-      if (generation !== id) {
-        client.dispose();
-        return;
-      }
+      if (generation !== id) return;
       progress('ready', 0.4);
       if (!studio) await nextVisual.prepareRobots(page.physics.robots);
-      if (generation !== id) {
-        client.dispose();
-        return;
-      }
+      if (generation !== id) return;
       const mountPanel = () => commitPanel(() => client.mount(ui.authoringPanels()));
       if (!enterScene(nextVisual, key, mountPanel, () => client.attach(nextVisual))) return;
       pendingVisual = null;
@@ -868,26 +870,16 @@ async function loadSelection(
       if (!studio) ui.setReady(true);
       return await client.enableInputs?.();
     } catch (error) {
-      cancelPreparation();
+      if (client) cancelPreparation();
+      else discardSelection();
       if (generation === id) {
         notebookSession?.dispose();
         notebookSession = null;
+        notebookRuntime?.dispose();
+        notebookRuntime = null;
         failScene(error);
       }
       if (prepared) throw error;
-    }
-    return;
-  }
-  if (readOnlyTeleop) {
-    worker?.terminate();
-    worker = null;
-    try {
-      const [nextVisual, commitPanel] = await Promise.all([prepareVisual(key), panel]);
-      if (!enterScene(nextVisual, key, commitPanel, () => nextVisual.reset())) return;
-      pendingVisual = null;
-    } catch (error) {
-      cancelPreparation();
-      if (generation === id) failScene(error);
     }
     return;
   }
@@ -915,7 +907,6 @@ async function loadSelection(
     updateHandles();
     stage?.setTick(draw);
     worker.postMessage({ type: 'activate', id });
-    worker.postMessage({ type: 'backend', id, value: ui.state.backend });
   } catch (error) {
     if (generation === id) stage?.setModel(null);
     cancelPreparation();
@@ -1158,8 +1149,9 @@ async function startDemo(name) {
     if (demoPlayer) page = null;
   } catch (error) {
     request.abort();
-    if (generation === id) {
+    if (demoRequest === request && generation === id) {
       await ui.endDemo(true);
+      if (demoRequest !== request || generation !== id) return;
       if (error.name !== 'AbortError') {
         ui.toast(error.message);
         if (!visual) void select(name);

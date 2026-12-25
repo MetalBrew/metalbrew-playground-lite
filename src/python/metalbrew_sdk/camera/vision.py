@@ -203,6 +203,25 @@ class Vision:
         ).to_py()
         return f, np.asarray(mask, bool).reshape(f.rgb.shape[:2])
 
+    def on_plane(self, pixels, landmarks, uv):
+        """Map image pixels to base XY from four or more corresponding planar landmarks."""
+        cv = opencv()
+        pixels, points = np.asarray(pixels, float), np.asarray(landmarks, float)
+        if (
+            pixels.shape != points.shape
+            or pixels.ndim != 2
+            or pixels.shape[1] != 2
+            or len(pixels) < 4
+        ):
+            raise ValueError("Supply at least four pixel and plane XY pairs")
+        H, _ = cv.findHomography(points, pixels, cv.RANSAC)
+        if H is None:
+            raise ValueError("Degenerate plane landmarks")
+        p = np.atleast_2d(uv)
+        rays = np.linalg.solve(H, np.c_[p, np.ones(len(p))].T).T
+        result = rays[:, :2] / rays[:, 2:]
+        return result[0] if np.ndim(uv) == 1 else result
+
     def triangulate(self, *views):
         """Each view is a (frame, (x,y)) observation of one stationary point."""
         if len(views) < 2 or any(
@@ -217,7 +236,7 @@ class Vision:
         return result[1]
 
     def match(self, first, second, *, mask=None, other_mask=None, max_error=np.inf):
-        """Mutual SIFT matches ranked by reprojection residual, optionally capped in pixels."""
+        """Match RGB features, adding 3D only for distinct calibrated viewpoints."""
         cv = opencv()
         detector = cv.SIFT_create(nfeatures=1600)
 
@@ -233,6 +252,28 @@ class Vision:
         b, y = features(second, other_mask)
         if x is None or y is None:
             return []
+        spatial = (
+            first.rotation is not None
+            and second.rotation is not None
+            and first.focal is not None
+            and second.focal is not None
+            and not np.allclose(first.position, second.position)
+        )
+        if not spatial:
+            if len(y) < 2:
+                return []
+            hits = [
+                hit
+                for hit, other in cv.BFMatcher().knnMatch(x, y, k=2)
+                if hit.distance < 0.75 * other.distance
+            ]
+            return [
+                {
+                    "pixels": (a[hit.queryIdx].pt, b[hit.trainIdx].pt),
+                    "distance": hit.distance,
+                }
+                for hit in sorted(hits, key=lambda hit: hit.distance)
+            ]
         hits = cv.BFMatcher(crossCheck=True).match(x, y)
         if not hits:
             return []

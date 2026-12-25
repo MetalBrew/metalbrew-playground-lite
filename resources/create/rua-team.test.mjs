@@ -229,7 +229,10 @@ test('Only opted-in direct mail carries the original task, never a supplied repl
   cyan.request({ ...message, op: 'broadcast', delegate: true });
   assert.equal((await reply).userTask, prompt);
   const mail = amber.receive();
-  assert.deepEqual(mail.data.latest.map((m) => m.userTask), [undefined, prompt, undefined]);
+  assert.deepEqual(
+    mail.data.latest.map((m) => m.userTask),
+    [undefined, prompt, undefined],
+  );
   assert.equal(connect('Violet').receive().data.latest[0].userTask, undefined);
   mail.acknowledge();
   assert.equal(connect('Amber').receive(), undefined);

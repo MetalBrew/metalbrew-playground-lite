@@ -1,6 +1,5 @@
 import { protocol } from '../authoring/reasoning.js';
 
-// Edited conversations share earlier turns. Diagnostics never enter the model history.
 const pools = new WeakMap();
 export function createTrace(chat, active, apiActive = active) {
   const events = [];
@@ -29,7 +28,16 @@ export function createTrace(chat, active, apiActive = active) {
   function vision({ op, id, width, height, params }) {
     record('rua.vision', { op, model: id, width, height, params });
   }
-  return { events, record, model, ruaReply, vision, get recording() { return recording; } };
+  return {
+    events,
+    record,
+    model,
+    ruaReply,
+    vision,
+    get recording() {
+      return recording;
+    },
+  };
 }
 
 export const privateField =
@@ -51,7 +59,7 @@ function requestBody(body, strings, key) {
       )
         return undefined;
       if (typeof value !== 'string') return value;
-      // Repeated history can carry the same camera frames in dozens of consecutive requests.
+
       if (value.length > 1024 && strings.has(value)) return strings.get(value);
       const clean = redact(value, key);
       if (value.length > 1024 && clean === value) strings.set(value, clean);
@@ -62,7 +70,6 @@ function requestBody(body, strings, key) {
   }
 }
 
-// One adapter per independent caller. Title generation can overlap the main stream.
 function modelTrace({ record, strings, active }, config, purpose) {
   let request, first;
   return {

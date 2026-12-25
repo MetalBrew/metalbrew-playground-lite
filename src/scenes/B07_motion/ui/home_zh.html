@@ -1,6 +1,9 @@
 <h1>末端移动与夹爪</h1>
 
-<p>想象手里夹着一支笔。要把笔尖停在纸面上，知道手腕的位置还不够。这次我们把夹爪两指之间的位置当作工具中心点，在 SDK 里它叫 <strong>TCP</strong>。</p>
+<p>
+  想象手里夹着一支笔。要把笔尖停在纸面上，知道手腕的位置还不够。这次我们把夹爪两指之间的位置当作工具中心点，在
+  SDK 里它叫 <strong>TCP</strong>。
+</p>
 
 <a class="guide-card" href="#file/notebook.ipynb">
   <i data-icon="Notebook"></i>
@@ -10,14 +13,21 @@
 
 <h2><i data-icon="Aiming"></i>先记下起点</h2>
 
-<p><code>start = arm.tcp</code> 会记住夹爪当前的位置和朝向。先看 <code>start.position</code> 的第三个数，再运行移动指令。手臂会调整多个关节，让夹爪中心向上移动 <strong>3 厘米</strong>。</p>
+<p>
+  <code>start = arm.tcp</code> 会记住夹爪当前的位置和朝向。先看
+  <code>start.position</code> 的第三个数，再运行移动指令。手臂会调整多个关节，让夹爪中心向上移动
+  <strong>3 厘米</strong>。
+</p>
 
 <pre><code>arm.move(start.offset(z=0.03))</code></pre>
 
 <h2><i data-icon="Hands"></i>夹爪移动和手指开合</h2>
 
 <ol class="guide-steps">
-  <li>分别运行 <code>gripper.close()</code> 和 <code>gripper.open()</code>。两格返回的都是指间距离，乘以 1000 就能换成毫米。</li>
+  <li>
+    分别运行 <code>gripper.close()</code> 和 <code>gripper.open()</code>。两格返回的都是指间距离，乘以 1000
+    就能换成毫米。
+  </li>
   <li>运行最后一格回到起点，重新读取 <code>arm.tcp.position</code>，与之前保存的位置对照。</li>
 </ol>
 
@@ -27,6 +37,9 @@
 
 <a class="guide-card" href="#chat">
   <i data-icon="Box"></i>
-  <span>在仿真中加一块宽 3 厘米的积木，改写 Notebook，让夹爪把它提起再放下。记录空抓和夹住积木时的开度，拍照确认结果。</span>
+  <span
+    >在仿真中加一块宽 3 厘米的积木，改写
+    Notebook，让夹爪把它提起再放下。记录空抓和夹住积木时的开度，拍照确认结果。</span
+  >
   <i data-icon="Right"></i>
 </a>

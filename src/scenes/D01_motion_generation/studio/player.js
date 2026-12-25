@@ -112,7 +112,7 @@ export function createMotionPlayer(sidebar) {
       root.dispatchEvent(new CustomEvent('sheetrequest', { detail: 'collapsed' }));
     panel.innerHTML = `<header class="studio-player-title"><span class="studio-motion-label" title="${msg.studio.motion}">${glyph(Motion, 16)}</span><h2 title="${title}" translate="${clip.readonly ? 'yes' : 'no'}">${title}</h2>${motionBadges(clip, undefined, true)}${media}${button('close-player', msg.studio.closePlayer, Close, 'studio-icon')}</header>
       ${playbackControls(clip.report.metrics.duration, playlist ? msg.studio.playlist : msg.studio.motion, { step: 0.01 })}
-      <div class="studio-player-media">${clip.music ? scoreView(clip.music) : ''}${clip.metadata.speech ? `<section class="studio-captions"><div class="studio-speech-voice"></div><div class="studio-speech-lines" tabindex="0" dir="auto" translate="no" role="region" aria-label="${msg.studio.dialogue}"></div></section>` : ''}</div>`;
+      <div class="studio-player-media">${clip.music ? '<section class="studio-score" role="img"></section>' : ''}${clip.metadata.speech ? `<section class="studio-captions"><div class="studio-speech-voice"></div><div class="studio-speech-lines" tabindex="0" dir="auto" translate="no" role="region" aria-label="${msg.studio.dialogue}"></div></section>` : ''}</div>`;
     if (media) {
       const toggle = panel.querySelector('.studio-media-toggle');
       toggle.setAttribute('aria-expanded', 'false');
@@ -122,6 +122,7 @@ export function createMotionPlayer(sidebar) {
     if (clip.metadata.speech)
       captions = bindCaptions(panel.querySelector('.studio-captions'), clip.metadata.speech);
     if (clip.music) {
+      scoreView(panel.querySelector('.studio-score'), clip.music.timeline);
       beat = panel.querySelector('.studio-beat');
       loopTime = clip.music.timeline.seconds;
       clipLoops = clip.music.timeline.loop;

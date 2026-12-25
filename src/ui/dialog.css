@@ -1,43 +1,118 @@
 dialog.lite-dialog {
-  border:0; border-radius:24px; margin:auto; color:var(--ink); background:var(--surface-solid);
-  box-shadow:0 24px 90px #0004; max-height:90dvh;
+  border: 0;
+  border-radius: 24px;
+  margin: auto;
+  color: var(--ink);
+  background: var(--surface-solid);
+  box-shadow: 0 24px 90px #0004;
+  max-height: 90dvh;
 }
-dialog.lite-dialog::backdrop { background:#11121659; backdrop-filter:blur(10px) }
-.performance-mode dialog.lite-dialog::backdrop { backdrop-filter:none; background:#11121670 }
-@media(prefers-reduced-motion:no-preference) {
-  .lite-dialog[open] { transition: transform var(--motion-panel) var(--ease), opacity var(--motion-panel) var(--ease) }
-  .lite-dialog[open]::backdrop { transition: opacity var(--motion-panel) var(--ease) }
-  .lite-dialog[open].is-closing { opacity: 0; transform: translateY(7px) scale(.975); transition-duration: var(--motion-feedback); transition-timing-function: ease-in-out }
-  .lite-dialog[open].is-closing::backdrop { opacity: 0; transition-duration: var(--motion-feedback); transition-timing-function: ease-in-out }
+dialog.lite-dialog::backdrop {
+  background: #11121659;
+  backdrop-filter: blur(10px);
+}
+.performance-mode dialog.lite-dialog::backdrop {
+  backdrop-filter: none;
+  background: #11121670;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lite-dialog[open] {
+    transition:
+      transform var(--motion-panel) var(--ease),
+      opacity var(--motion-panel) var(--ease);
+  }
+  .lite-dialog[open]::backdrop {
+    transition: opacity var(--motion-panel) var(--ease);
+  }
+  .lite-dialog[open].is-closing {
+    opacity: 0;
+    transform: translateY(7px) scale(0.975);
+    transition-duration: var(--motion-feedback);
+    transition-timing-function: ease-in-out;
+  }
+  .lite-dialog[open].is-closing::backdrop {
+    opacity: 0;
+    transition-duration: var(--motion-feedback);
+    transition-timing-function: ease-in-out;
+  }
   @starting-style {
-    .lite-dialog[open] { opacity: 0; transform: translateY(9px) scale(.97) }
-    .lite-dialog[open]::backdrop { opacity: 0 }
+    .lite-dialog[open] {
+      opacity: 0;
+      transform: translateY(9px) scale(0.97);
+    }
+    .lite-dialog[open]::backdrop {
+      opacity: 0;
+    }
   }
 }
 
-@media(max-width:1052px) {
+@media (max-width: 1052px) {
   body dialog.lite-dialog[open] {
-    inset:var(--keyboard-top,0px) 0 auto; margin:0;
-    width:100%; max-width:none; height:var(--keyboard-height,100dvh); max-height:none;
-    border:0; border-radius:0; box-shadow:none;
-    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    inset: var(--keyboard-top, 0px) 0 auto;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    height: var(--keyboard-height, 100dvh);
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
   }
-  body dialog.lite-dialog[open]:is(.ws-modal,.cr-dialog) {
-    padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
-    gap:12px;
+  body dialog.lite-dialog[open]:is(.ws-modal, .cr-dialog) {
+    padding: calc(10px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+      max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    gap: 12px;
   }
-  .lite-dialog.ws-modal > header { flex:none; flex-wrap:nowrap }
-  .lite-dialog.ws-modal > header h2 { min-width:0; font-size:18px }
-  .lite-dialog.ws-modal > header .cr-button { width:44px; flex:none }
-  .lite-dialog.ws-modal .cr-button, .lite-dialog.cr-dialog footer button { min-height:44px }
-  .lite-dialog.cr-dialog form { min-height:100%; display:flex; flex-direction:column; justify-content:center }
-  .lite-dialog.cr-dialog footer button { flex:1 }
-  .lite-dialog input:not([type=checkbox]), .lite-dialog textarea, .lite-dialog select { font-size:16px }
-  .lite-dialog .ws-comments { max-height:none }
-  .lite-dialog.settings-dialog .settings-choices button { min-height:44px }
-  .settings-scroll > section { max-width:620px; margin-inline:auto }
-  @media(prefers-reduced-motion:no-preference) {
-    dialog.lite-dialog[open].is-closing { transform:translateY(36px) }
-    @starting-style { dialog.lite-dialog[open] { transform:translateY(44px) } }
+  .lite-dialog.ws-modal > header {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+  .lite-dialog.ws-modal > header h2 {
+    min-width: 0;
+    font-size: 18px;
+  }
+  .lite-dialog.ws-modal > header .cr-button {
+    width: 44px;
+    flex: none;
+  }
+  .lite-dialog.ws-modal .cr-button,
+  .lite-dialog.cr-dialog footer button {
+    min-height: 44px;
+  }
+  .lite-dialog.cr-dialog form {
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .lite-dialog.cr-dialog footer button {
+    flex: 1;
+  }
+  .lite-dialog input:not([type='checkbox']),
+  .lite-dialog textarea,
+  .lite-dialog select {
+    font-size: 16px;
+  }
+  .lite-dialog .ws-comments {
+    max-height: none;
+  }
+  .lite-dialog.settings-dialog .settings-choices button {
+    min-height: 44px;
+  }
+  .settings-scroll > section {
+    max-width: 620px;
+    margin-inline: auto;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog.lite-dialog[open].is-closing {
+      transform: translateY(36px);
+    }
+    @starting-style {
+      dialog.lite-dialog[open] {
+        transform: translateY(44px);
+      }
+    }
   }
 }

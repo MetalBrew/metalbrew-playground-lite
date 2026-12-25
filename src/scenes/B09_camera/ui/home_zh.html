@@ -1,6 +1,8 @@
 <h1>头部与腕部相机</h1>
 
-<p>从头部看，桌上的东西一目了然。把视角移到手腕，夹爪附近的细节放大了，远处的物体却可能被手臂挡住。假如要抓起一件东西，你会在哪一步换相机？</p>
+<p>
+  从头部看，桌上的东西一目了然。把视角移到手腕，夹爪附近的细节放大了，远处的物体却可能被手臂挡住。假如要抓起一件东西，你会在哪一步换相机？
+</p>
 
 <a class="guide-card" href="#file/notebook.ipynb">
   <i data-icon="Notebook"></i>
@@ -12,17 +14,26 @@
 
 <ol class="guide-steps">
   <li>用 <code>robot.head.capture()</code> 拍第一张照片，选一个容易辨认的物体，记住它在画面中的位置。</li>
-  <li>拍一张左腕照片。如果右腕相机在线，也可以把 <code>left</code> 改成 <code>right</code>。比较两张腕部照片，哪一张能看到物体与桌面接触的地方？</li>
+  <li>
+    拍一张左腕照片。如果右腕相机在线，也可以把 <code>left</code> 改成
+    <code>right</code>。比较两张腕部照片，哪一张能看到物体与桌面接触的地方？
+  </li>
 </ol>
 
 <h2><i data-icon="Aiming"></i>从一个像素找到空间位置</h2>
 
-<p>最后一格仍然用第一张头部照片。<code>photo.center</code> 给出中心像素的列和行，读颜色数组时要把顺序倒过来，先取行，再取列。</p>
+<p>
+  最后一格仍然用第一张头部照片。<code>photo.center</code>
+  给出中心像素的列和行，读颜色数组时要把顺序倒过来，先取行，再取列。
+</p>
 
 <pre><code>x, y = photo.center
 photo.rgb[y, x]</code></pre>
 
-<p>相机返回深度时，<code>deproject</code> 可以把像素还原为相对机器人底座的三维坐标。只有彩色图像时，这一格会保留颜色读数并提示缺少深度。</p>
+<p>
+  相机返回深度时，<code>deproject</code>
+  可以把像素还原为相对机器人底座的三维坐标。只有彩色图像时，这一格会保留颜色读数并提示缺少深度。
+</p>
 
 <h2 data-interactive><i data-icon="Camera"></i>让 Agent 做一次多视角拍摄</h2>
 

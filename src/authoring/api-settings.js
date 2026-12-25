@@ -315,7 +315,7 @@ export function createModelSettings({ capability } = {}) {
         const selected = read().model;
         models = result;
         const ids = [...models.keys()].sort();
-        // Some catalogs are paginated or omit private deployments.
+
         if (selected && !models.has(selected)) ids.unshift(selected);
         if (!selected) {
           verified = false;

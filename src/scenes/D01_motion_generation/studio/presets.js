@@ -1,5 +1,4 @@
 import { locale, msg } from '../../../locales/index.js';
-import { soundBlob } from './store.js';
 import { packageVersion } from './package-format.js';
 
 export function presetRow(example) {
@@ -58,7 +57,7 @@ export function createPresetLoader(scene, robot, runtime) {
       Object.assign(item, { resolve, reject });
       worker.postMessage({ id, key: `scenes/${scene}/presets/${id}.zip`, joints: robot.joint_names });
     })
-      .then(async ({ speech, mix, revalidate, ...result }) => {
+      .then(async ({ speech, revalidate, ...result }) => {
         if (revalidate && runtime) {
           const task = validations.then(() => runtime.call('compile', { source: result.source }));
           validations = task.catch(() => {});
@@ -76,8 +75,7 @@ export function createPresetLoader(scene, robot, runtime) {
           scripts: exampleScripts(example),
           effects: example.effects,
         });
-        Object.assign(action, result, { mix, sound: soundBlob(mix ?? result.audio) });
-        return action;
+        return Object.assign(action, result);
       })
       .finally(() => pending.delete(id));
     pending.set(id, item);

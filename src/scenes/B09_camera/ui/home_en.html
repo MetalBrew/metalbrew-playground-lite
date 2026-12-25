@@ -1,33 +1,54 @@
 <h1>Head and wrist cameras</h1>
 
-<p>The head camera shows the layout of the table. A wrist camera brings the gripper closer, but an arm can hide distant objects. At what point in a grasp would you switch views?</p>
+<p>
+  The head camera shows the layout of the table. A wrist camera brings the gripper closer, but an arm can hide
+  distant objects. At what point in a grasp would you switch views?
+</p>
 
 <a class="guide-card" href="#file/notebook.ipynb">
   <i data-icon="Notebook"></i>
-  <span><strong>Open notebook</strong><small>Capture head and wrist views, then inspect one pixel in depth</small></span>
+  <span
+    ><strong>Open notebook</strong
+    ><small>Capture head and wrist views, then inspect one pixel in depth</small></span
+  >
   <i data-icon="Right"></i>
 </a>
 
 <h2><i data-icon="Camera"></i>Compare views of one scene</h2>
 
 <ol class="guide-steps">
-  <li>Take a photo with <code>robot.head.capture()</code>. Pick a distinctive object and remember its location in the frame.</li>
-  <li>Capture the left wrist view. If the right camera is available, change <code>left</code> to <code>right</code>. Which view shows where the object meets the table?</li>
+  <li>
+    Take a photo with <code>robot.head.capture()</code>. Pick a distinctive object and remember its location
+    in the frame.
+  </li>
+  <li>
+    Capture the left wrist view. If the right camera is available, change <code>left</code> to
+    <code>right</code>. Which view shows where the object meets the table?
+  </li>
 </ol>
 
 <h2><i data-icon="Aiming"></i>Locate a pixel in space</h2>
 
-<p>The last cell uses the original head photo. Its <code>photo.center</code> gives a column and a row. Reverse that order when indexing the color array, which takes the row first.</p>
+<p>
+  The last cell uses the original head photo. Its <code>photo.center</code> gives a column and a row. Reverse
+  that order when indexing the color array, which takes the row first.
+</p>
 
 <pre><code>x, y = photo.center
 photo.rgb[y, x]</code></pre>
 
-<p>With depth, <code>deproject</code> converts the pixel to a 3D point relative to the robot base. With an RGB-only camera, the cell still reports the color and tells you that depth is missing.</p>
+<p>
+  With depth, <code>deproject</code> converts the pixel to a 3D point relative to the robot base. With an
+  RGB-only camera, the cell still reports the color and tells you that depth is missing.
+</p>
 
 <h2 data-interactive><i data-icon="Camera"></i>Run a camera comparison in Chat</h2>
 
 <a class="guide-card" href="#chat">
   <i data-icon="Cube"></i>
-  <span>Add a red block to the simulated table. Show head and both wrist images side by side, marking the center of the block wherever it is visible.</span>
+  <span
+    >Add a red block to the simulated table. Show head and both wrist images side by side, marking the center
+    of the block wherever it is visible.</span
+  >
   <i data-icon="Right"></i>
 </a>

@@ -10,8 +10,6 @@ export function projectEnvironment(config) {
     packages: ['numpy'],
     robot: { dynamics: 'semi_lv1_lift', workcell: 'semi_lv1' }[config.mode],
     teleop: config.teleop,
-    poseIK: config.teleop,
-    stereo: !!config.stereo,
     engines: config.engines,
   };
 }
@@ -35,8 +33,6 @@ export function configuredEntry(base, source) {
     throw Error(
       'playground.json · dynamics requires teleop=false. Teleoperation needs a workcell model with IK targets.',
     );
-  if (config.solver && !['KeyIK', 'DAQP', 'SuperSonicLite'].includes(config.solver))
-    throw Error('Invalid solver');
   layout(config);
   cameraLayout(config);
   return describeEntry(base, config);
@@ -59,18 +55,7 @@ export function describeEntry(base, config) {
   };
 }
 
-const runtimeKeys = [
-  'scene',
-  'model',
-  'mode',
-  'teleop',
-  'real',
-  'solver',
-  'engines',
-  'stereo',
-  'demo',
-  'title',
-];
+const runtimeKeys = ['scene', 'model', 'mode', 'teleop', 'real', 'engines', 'demo', 'title'];
 
 export function sameConfig(a, b) {
   if (a === b) return true;

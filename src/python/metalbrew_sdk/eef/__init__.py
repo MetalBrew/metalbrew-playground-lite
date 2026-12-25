@@ -39,7 +39,9 @@ class EndEffector:
     def __init__(self, backend, spec, *, robot, hands=None):
         if hands is not None and spec.type != "wuji_hand2":
             raise ValueError("Hand configuration requires Wuji Hand 2")
-        available = {side for side in SIDES if backend.tool(side) == spec.type}
+        available = {
+            side for side in SIDES if backend.tool(side, online=True) == spec.type
+        }
         if not available:
             raise ValueError("End effector does not match this robot")
         self.options = {}

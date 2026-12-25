@@ -17,7 +17,7 @@ const stride = note(`<
   .gate(0.46)
   .humanize(0.055)
   .nudge(0.003)
-  .release(0.105)
+  .release(0.16)
   .pan(0.425)
   .room(0.035);
 
@@ -59,7 +59,7 @@ const hook = note(`<
   .swing(0.075, 4)
   .humanize(0.045)
   .nudge(0.004)
-  .release(0.115)
+  .release(0.17)
   .pan(0.565)
   .room(0.042);
 
@@ -104,7 +104,7 @@ const chuckle = note(`<
   .humanize(0.065)
   .nudge(0.013)
   .attack(0.009)
-  .release(0.065)
+  .release(0.097)
   .hpf(185)
   .lpf(6800)
   .pan(0.655)
@@ -130,7 +130,7 @@ const wink = note(`<
   .nudge(0.001)
   .attack(0.001)
   .release(0.072)
-  .hpf(480)
+  .hpf(265)
   .pan(0.335)
   .room(0.028);
 
@@ -169,7 +169,7 @@ const punctuation = note(`<
   .gain(0.225)
   .velocity(0.9)
   .gate(0.41)
-  .release(0.145)
+  .release(0.26)
   .pan(0.475)
   .room(0.035);
 
@@ -182,9 +182,9 @@ export default song(
     loop: false,
     tail: 0,
     polyphony: 48,
-    each: (track) => track.roomsize(0.62).roomfade(0.32).roomlp(5800).roompredelay(0.006),
+    each: (track) => track.roomsize(1.25).roomfade(0.64).roomlp(6800).roompredelay(0.013),
     master: {
-      gain: 1,
+      gain: 1.42,
       ceiling: -1.2,
       compressor: {
         threshold: -15,

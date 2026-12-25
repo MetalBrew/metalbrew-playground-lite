@@ -315,7 +315,6 @@ class RobotScene:
         mujoco.mj_resetData(self.model, self.data)
         self.data.qpos[:] = self.home
         self.target[:] = self.home[self.controlled_q]
-        self.ik.home[:] = self.target
         if self.ik.gmr is not None:
             self.ik.gmr.reset()
         self.ik.data.qpos[:] = self.target

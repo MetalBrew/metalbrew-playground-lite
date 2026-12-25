@@ -5,7 +5,7 @@ import { instanceMetadata, transferJoints } from './instances.js';
 import { createSceneWorld, updateStatus } from '../simulation/world.js';
 import { loadSceneModule } from '../workspace/modules.js';
 import { loadIdle } from '../simulation/idle.js';
-import { createRobot, servoPower } from '../simulation/robot.js';
+import { createRobot, jawLinkage, servoPower } from '../simulation/robot.js';
 import { registerCad } from '../vision/cad-pose.js';
 import {
   inspect,
@@ -79,16 +79,21 @@ const controlling = () => {
   for (const slot of simulations.values()) if (slot.running) return true;
   return false;
 };
-function slotFor(id, metadata, device, context = { model, data, query, buffers }) {
+function slotFor(id, metadata, context) {
   const model = context.model;
   const bodies = new Set([metadata.base]);
   for (let b = metadata.base + 1; b < model.nbody; b++) if (bodies.has(model.body_parentid[b])) bodies.add(b);
+  const width = metadata.home.length;
+  const command = new Float64Array(5 * width);
   const slot = {
     id,
     context,
     identity: randomUUID(),
     meta: metadata,
-    remote: device,
+    remote: null,
+    jaws: metadata.hand_a
+      .filter((ids) => ids.length === 1)
+      .map(([id]) => jawLinkage(mj, model, model.actuator_trnid[2 * id])),
     bodies,
     serial: ++instanceSerial,
     position: metadata.home.slice(),
@@ -96,7 +101,8 @@ function slotFor(id, metadata, device, context = { model, data, query, buffers }
     running: false,
     period: 0.01,
     owner: null,
-    commands: Array.from({ length: 5 }, () => Array(metadata.home.length).fill(0)),
+    command,
+    commands: Array.from({ length: 5 }, (_, i) => command.subarray(i * width, (i + 1) * width)),
   };
   return slot;
 }
@@ -150,8 +156,6 @@ function contextFor(model) {
     data: new mj.MjData(model),
     query: new mj.MjData(model),
     buffers: {
-      jp: new mj.DoubleBuffer(3 * model.nv),
-      jr: new mj.DoubleBuffer(3 * model.nv),
       force: new mj.DoubleBuffer(model.nv),
     },
   };
@@ -174,6 +178,7 @@ function describe(model, spec, source) {
     const camera = info.cameras[name];
     if (camera) info.headMounts[name] = { ...cameraMount(model, info, camera.id), near: 0.05 };
   }
+  if (info.headMounts.head_camera) info.cameraMounts[2] = info.headMounts.head_camera;
   return info;
 }
 function describeInstances(model, robots, physics) {
@@ -223,7 +228,7 @@ async function switchModel(input, preserve = false, startup = false, request) {
     app?.reset();
     const slots = new Map();
     for (const info of instances) {
-      const slot = slotFor(info.id, info, null, next);
+      const slot = slotFor(info.id, info, next);
       slot.motors = info.joints.map((name, i) => {
         const id = mj.mj_name2id(compiled, mj.mjtObj.mjOBJ_ACTUATOR.value, info.id + '/' + name);
         compiled.actuator_forcelimited[id] = 1;
@@ -259,7 +264,6 @@ async function switchModel(input, preserve = false, startup = false, request) {
     states.clear();
     drag?.dispose();
     application?.dispose();
-    for (const old of simulations.values()) old.policy?.dispose();
     simulations.clear();
     for (const [id, slot] of slots) simulations.set(id, slot);
     ({ model, data, query, buffers } = next);
@@ -392,28 +396,28 @@ function requestCamera(owner, meta, names, depth, jpeg = false, timeout, resolut
   });
   snapshot();
   mj.mj_camlight(model, data);
-  const poses = cameras.map(({ id, name, fov }) => ({
+  const poses = cameras.map(({ id, name, fov, fisheye, resolution: native }) => ({
     name,
     fov,
-    depth,
+    fisheye,
+    depth: depth && !fisheye,
     time: data.time,
     ev,
-    resolution: resolution ?? (environment.stereo && !jpeg ? [1152, 1152] : undefined),
+    resolution: resolution ?? native,
     position: Array.from(data.cam_xpos.slice(id * 3, id * 3 + 3)),
     rotation: Array.from(data.cam_xmat.slice(id * 9, id * 9 + 9)),
-    ...(jpeg && /^head_(left|right)_camera$/.test(name) ? { profile: headCamera } : {}),
   }));
   const request = ++captureSerial;
   send('camera', {
     request,
-    ...(jpeg ? { cameras: poses } : typeof names === 'string' ? { camera: poses[0] } : { views: poses }),
+    ...(jpeg ? { jpeg: poses[0] } : typeof names === 'string' ? { camera: poses[0] } : { views: poses }),
   });
   return new Promise((resolve, reject) => {
     const timer =
       timeout == null
         ? setTimeout(
             () => finishCapture(request, msg.kernel.cameraTimeout),
-            environment.stereo ? 15000 : 5000,
+            15000,
           )
         : setTimeout(() => finishCapture(request, null, null), timeout * 1000);
     captures.set(request, { owner, resolve, reject, timer });
@@ -511,7 +515,7 @@ function disturbance() {
   return output;
 }
 function stopSlot(slot, retain, keepGrip = false) {
-  if (!retain || slot.remote?.active) slot.remote?.stop();
+  if (!retain || slot.remote?.active || slot.client?.interrupted) slot.remote?.stop();
   if (!retain) {
     if (slot.client) {
       slot.robot?.release(slot.client.app);
@@ -626,7 +630,7 @@ function updateTeleop(slot) {
   slot.solving = true;
   const q = slot.meta.qadr.slice(0, 17).map((i) => data.qpos[i]);
   app
-    .solveTeleop(poses, q, yaw, slot, data)
+    .solveTeleop(poses, q, yaw)
     .then((result) => {
       if (simulations.get(selected) !== slot || slot.robot.task !== 'teleop' || slot.targets !== poses)
         return;
@@ -742,6 +746,7 @@ async function yieldControl(owner) {
 async function acquireSimulation(slot, owner) {
   reserve(slot, owner);
   try {
+    if (owner.target) clock.start();
     await enterSimulation(slot, owner);
   } catch (error) {
     if (slot.client === owner) stopSlot(slot, false);
@@ -788,7 +793,7 @@ function createTransport(slot, owner) {
       const key = 'observation.images.' + (side === 'head' ? 'global' : side + '_wrist');
       if (Object.hasOwn(remote.info.cameras, key)) channels[side] = key;
     } else {
-      const suffix = side === 'head' ? 'head_left_camera' : side + '_wrist_camera';
+      const suffix = side === 'head' ? 'head_camera' : side + '_wrist_camera';
       const name = Object.keys(meta.cameras).find((key) => key.split('/').at(-1) === suffix);
       if (name) channels[side] = name;
     }
@@ -819,10 +824,6 @@ function createTransport(slot, owner) {
   }
   function forward(q, side, fingers) {
     query.qpos.set(data.qpos);
-    if (remote && meta.lift) {
-      const height = remote.status().lift?.height;
-      if (Number.isFinite(height)) query.qpos[meta.lift.qadr] = height;
-    }
     if (q) {
       for (let i = 0; i < meta.qadr.length; i++) {
         if (!remote || Number.isFinite(q[i])) query.qpos[meta.qadr[i]] = q[i];
@@ -844,10 +845,11 @@ function createTransport(slot, owner) {
     get cameraInfo() {
       const info = {};
       for (const [side, key] of Object.entries(channels)) {
+        const camera = remote ? null : meta.cameras[key];
         info[side] = {
-          depth: !remote,
-          calibrated: true,
-          resolution: remote ? remote.info.cameras[key] : environment.stereo ? [1152, 1152] : [320, 240],
+          depth: !remote && !camera.fisheye,
+          calibrated: remote ? side !== 'head' : !camera.fisheye,
+          resolution: remote ? remote.info.cameras[key] : camera.resolution,
           configurable: !remote,
         };
       }
@@ -883,7 +885,7 @@ function createTransport(slot, owner) {
         try {
           await remote.start(endEffector, JSON.parse(options), body, JSON.parse(joints));
         } catch (error) {
-          if (!remote.active && slot.client === owner) stopSlot(slot, false);
+          if (!remote.active && slot.client === owner && !owner.interrupted) stopSlot(slot, false);
           throw error;
         }
       } else {
@@ -891,7 +893,7 @@ function createTransport(slot, owner) {
         slot.positionMode = positionControl;
         owner.deadline = data.time;
         slot.running = true;
-        slot.commands.forEach((row) => row.fill(0));
+        slot.command.fill(0);
         meta.qadr.forEach((q, i) => {
           [slot.commands[0][i], slot.commands[1][i]] = meta.gains[i];
           slot.commands[2][i] = data.qpos[q];
@@ -904,6 +906,7 @@ function createTransport(slot, owner) {
       return slot.owner;
     },
     stop(session, release) {
+      if (remote && owner.stopped) return;
       if (slot.client !== owner || session !== slot.owner) throw new Error(msg.kernel.expired);
       stopSlot(slot, release, true);
       snapshot();
@@ -919,8 +922,8 @@ function createTransport(slot, owner) {
       if (remote) return remote.read(data);
       return {
         time: data.time,
-        qpos: Array.from(data.qpos),
-        qvel: Array.from(data.qvel),
+        qpos: data.qpos,
+        qvel: data.qvel,
         torque: meta.dofs.map(jointTorque),
       };
     },
@@ -931,18 +934,21 @@ function createTransport(slot, owner) {
         qvel ??= sample.qvel;
       }
       query.qpos.set(qpos == null ? data.qpos : vector(qpos, model.nq));
-      if (mode === 'q') query.qvel.fill(0);
-      else if (qvel == null && qpos != null) query.qvel.fill(0);
+      if (mode === 'q' || (qvel == null && qpos != null)) query.qvel.fill(0);
       else query.qvel.set(qvel == null ? data.qvel : vector(qvel, model.nv));
       if (command != null) {
-        const [position, velocity] = toArray(command);
-        meta.qadr.forEach((address, i) => {
-          query.qpos[address] = position[i];
-        });
-        if (mode === 'qd')
-          meta.dofs.forEach((address, i) => {
-            query.qvel[address] = velocity[i];
-          });
+        const buffer = command.getBuffer();
+        try {
+          const q = query.qpos,
+            v = query.qvel,
+            n = meta.qadr.length;
+          for (let i = 0; i < n; i++) {
+            q[meta.qadr[i]] = buffer.data[i];
+            if (mode === 'qd') v[meta.dofs[i]] = buffer.data[n + i];
+          }
+        } finally {
+          buffer.release();
+        }
       }
       if (model.ntendon) {
         mj.mj_forward(model, query);
@@ -978,14 +984,10 @@ function createTransport(slot, owner) {
         return [query.site_xpos[i], query.site_xpos[i + 1], query.site_xpos[i + 2]];
       });
     },
-    handKinematics(side, fingers, jacobian) {
+    handKinematics(side, fingers) {
       const tips = this.fingerTips(side, null, fingers);
       const palm = sitePose(meta, query, meta.sites[side ? 'right_tcp' : 'left_tcp']);
-      if (!jacobian) return [palm, tips];
-      const joints = meta.hand_a[side].map((id) => model.actuator_trnid[2 * id]);
-      const vectors = (values) =>
-        joints.flatMap((j) => [values[3 * j], values[3 * j + 1], values[3 * j + 2]]);
-      return [palm, tips, vectors(query.xanchor), vectors(query.xaxis)];
+      return [palm, tips];
     },
     handFeedback(side) {
       if (remote) return remote.handFeedback(side);
@@ -1025,12 +1027,14 @@ function createTransport(slot, owner) {
     camera(name, depth, resolution, ev) {
       return requestCamera(owner, meta, name, depth, false, undefined, resolution && toArray(resolution), ev);
     },
-    cameraJpeg(names, timeout) {
-      return requestCamera(owner, meta, toArray(names), false, true, timeout);
+    cameraJpeg(name, timeout) {
+      return requestCamera(owner, meta, name, false, true, timeout);
     },
     observation,
-    async rawViews(depth) {
-      const names = Object.values(channels);
+    async rawViews(depth, raw) {
+      const names = Object.entries(channels).map(([side, name]) =>
+        !remote && side === 'head' && !raw ? 'head_left_camera' : name,
+      );
       const frames = remote
         ? await Promise.all(
             names.map((name) => observation(name).catch((error) => ({ error: error.message }))),
@@ -1073,14 +1077,16 @@ function createTransport(slot, owner) {
     deviceSnapshot() {
       return remote.status();
     },
-    control(kp, kd, position, velocity, feedforward) {
+    control(command) {
       checkOwner(slot, owner);
-      const command = [kp, kd, position, velocity, feedforward].map(toArray);
-      if (remote) Object.assign(handTargets, remote.write(command));
-      else {
-        if (!slot.running) throw new Error(msg.kernel.dynamicsRequired);
-        slot.commands = command;
+      if (!remote && !slot.running) throw new Error(msg.kernel.dynamicsRequired);
+      const buffer = command.getBuffer();
+      try {
+        slot.command.set(buffer.data);
+      } finally {
+        buffer.release();
       }
+      if (remote) Object.assign(handTargets, remote.write(slot.commands));
       owner.commandSent = true;
     },
     async cycle(fast) {
@@ -1107,48 +1113,17 @@ function createTransport(slot, owner) {
       await new Promise((resolve, reject) => waits.set(owner, { resolve, reject, time: owner.deadline }));
       if (owner.stopped) throw new Error(msg.kernel.stopped);
     },
-    async solve(solver, payload) {
-      const { solveKeyIK, solvePolicy } = await import('../simulation/physics.js');
-      const { targets, wrists, angles, velocity } = JSON.parse(payload);
-      if (solver === 'keyik')
-        return solveKeyIK(mj, targets, angles, () => {
-          if (performance.now() - lastYield > 8) return yieldControl(owner);
-        });
-      if (solver !== 'supersonic_lite') throw Error('Unknown pose solver');
-      const qpos = meta.joints.map((name) => angles[name]);
-      forward(qpos);
-      const prefix = meta.id + '/';
-      const head = mj.mj_name2id(model, 1, prefix + 'head_pitch_link');
-      const shoulders = ['left', 'right'].map((side) =>
-        mj.mj_name2id(model, 3, prefix + side + '_shoulder_pitch_joint'),
-      );
-      if (head < 0 || shoulders.includes(-1)) throw Error('Incomplete SuperSonicLite model');
-      const point = (values, index) => Array.from(values.subarray(index * 3, index * 3 + 3));
-      const rotation = (i) => Array.from(query.xquat.subarray(i * 4, i * 4 + 4));
-      return solvePolicy(
-        slot,
-        wrists,
-        { qpos, qvel: velocity },
-        {
-          origin: point(query.xpos, meta.base),
-          base: rotation(meta.base),
-          head: point(query.xpos, head),
-          rotation: rotation(head),
-          shoulders: shoulders.map((i) => point(query.xanchor, i)),
-        },
-      );
+    async solve(positions, path) {
+      const angles = positions.toJs({ dict_converter: Object.fromEntries });
+      const targets = path.toJs();
+      const { solveKeyIK } = await import('../simulation/physics.js');
+      return solveKeyIK(mj, targets, angles, () => {
+        if (performance.now() - lastYield > 8) return yieldControl(owner);
+      });
     },
-    pose(site, q, jacobian) {
+    pose(site, q) {
       forward(toArray(q));
-      const pose = sitePose(meta, query, site);
-      if (!jacobian) return pose;
-      mj.mj_comPos(model, query);
-      if (site < 0) mj.mj_jacBody(model, query, buffers.jp, buffers.jr, meta.wrists[-site - 1]);
-      else mj.mj_jacSite(model, query, buffers.jp, buffers.jr, site);
-      for (const J of [buffers.jp.GetView(), buffers.jr.GetView()]) {
-        for (let row = 0; row < 3; row++) for (const dof of meta.dofs) pose.push(J[row * model.nv + dof]);
-      }
-      return pose;
+      return sitePose(meta, query, site);
     },
     base() {
       const i = meta.base;
@@ -1166,7 +1141,6 @@ function updateDevices(added, removed, focus) {
   for (const id of removed) {
     const slot = devices.get(id);
     if (!slot) continue;
-    slot.policy?.dispose();
     stopSlot(slot, false);
     slot.port.close();
     devices.delete(id);
@@ -1175,17 +1149,34 @@ function updateDevices(added, removed, focus) {
   for (const { port, info, state, model: source } of added) {
     const [deviceModel] = loadModels(mj, source, 'Invalid device model');
     const metadata = instanceMetadata(mj, deviceModel, profile, source.spec);
-    metadata.tools = source.spec.tools;
-    const target = createRemote(
+    metadata.onlineTools = [...info.grippers, ...info.wuji_hand2];
+    const slot = slotFor(info.id, metadata, contextFor(deviceModel));
+    const tools = ['left', 'right']
+      .map((side, i) => ({
+        side,
+        axes: metadata.hand_q[i],
+        jaw: metadata.tools[side] === 'gripper',
+      }))
+      .filter(({ axes }) => axes.length);
+    slot.remote = createRemote(
       (type, payload) => port.postMessage({ type, ...payload, session: slot.client?.id }),
       info,
       metadata,
+      (state) => {
+        const q = slot.context.data.qpos;
+        if (metadata.lift && Number.isFinite(state.lift?.height)) q[metadata.lift.qadr] = state.lift.height;
+        for (const { side, axes, jaw } of tools) {
+          const values = jaw ? state.grippers?.[side] : state.hands?.[side]?.[0];
+          if (!values) continue;
+          for (let i = 0; i < axes.length; i++) if (Number.isFinite(values[i])) q[axes[i]] = values[i];
+        }
+        for (const update of slot.jaws) update(q);
+      },
     );
-    const slot = slotFor(info.id, metadata, target, contextFor(deviceModel));
     slot.port = port;
     devices.set(info.id, slot);
-    if (state) target.receive(state);
-    port.onmessage = ({ data }) => updateRemote(target, data);
+    if (state) slot.remote.receive(state);
+    port.onmessage = ({ data }) => updateRemote(slot.remote, data);
   }
   realSelection = focus;
 }
@@ -1499,15 +1490,11 @@ async function execute(owner, message) {
   if (fast) {
     accelerated = true;
     clock.stop();
-  } else if (!physical) clock.start();
+  } else if (!physical && !owner.target) clock.start();
   let success = true,
     reply;
   try {
-    if (owner.target) {
-      const slot = activeSlots().get(owner.target);
-      if (physical) reserve(slot, owner);
-      else if (slot?.client !== owner) await acquireSimulation(slot, owner);
-    }
+    if (owner.target && physical) reserve(activeSlots().get(owner.target), owner);
     if (!owner.py) await (owner.preparing ?? startKernel(owner, owner === workspace ? seed : message.files));
     if (owner.stopped) return;
     const { kernel, filesystem } = owner;
@@ -1615,7 +1602,7 @@ self.onmessage = async ({ data: message }) => {
       if (!spec) return;
       const slot = activeSlots().get(owner.target);
       const emit = (value) => send('rua-sample', { session, key, value, revision: message.revision });
-      if (!slot || slot.client !== owner) return emit({ error: 'Sensor unavailable for this session' });
+      if (!slot || (physical && slot.client !== owner)) return emit({ error: 'Sensor unavailable for this session' });
       sensors.set(key, sampleSensor(spec, transport(slot, owner), emit));
       return;
     }

@@ -125,7 +125,7 @@ const sub = stack(
     .gate(0.91)
     .velocity('.96 .78 .91 .84')
     .humanize(0.035)
-    .gain(0.44)
+    .gain(0.39)
     .duck(0.36, 0.135)
     .pan(0.5),
   note('f#1@3 ~ ~ ~ ~ ~')
@@ -168,7 +168,7 @@ const hook = stack(
     .sound('pulse')
     .pw(0.37, 0.72, 0.12)
     .unison(3)
-    .detune(0.105)
+    .detune(0.055)
     .spread(0.48)
     .adsr(0.008, 0.155, 0.42, 0.105)
     .gate(0.84)
@@ -217,11 +217,11 @@ const answer = stack(
     .delay(0.27, 0.3, 0.37),
   note('~ ~ ~ ~ ~ ~ ~ [c#6 a5]')
     .during('3-4 6-7')
-    .sound('bell')
-    .adsr(0.003, 0.115, 0.04, 0.17)
+    .sound('vibraphone')
+    .adsr(0.002, 0.19, 0.28, 0.31)
     .gain(0.066)
     .pan(0.29)
-    .hpf(1500)
+    .hpf(760)
     .room(0.35, 3.2)
     .delay(0.3, 0.3, 0.37),
 );
@@ -312,7 +312,6 @@ const scratch = stack(
     .lpf(3900, 3.4, 1.3)
     .lpdecay(0.041)
     .hpf(600)
-    .crush(8)
     .velocity('.76 .51 .8 .62')
     .gain(0.085)
     .pan('<.29 .65 .33 .72 .41 .61 .27 .68 .4 .5>')
@@ -339,7 +338,6 @@ const grains = stack(
     .gate(0.61)
     .velocity('.74 .53 .61 .39')
     .humanize(0.16)
-    .crush(7)
     .hpf(760)
     .lpf(4200)
     .gain(0.056)
@@ -365,7 +363,7 @@ const vacuum = stack(
     .lpf(6500)
     .gain(0.048)
     .pan(0.44)
-    .room(0.48, 3.2),
+    .room(0.31, 3.2),
   sound('white')
     .during('4-5')
     .adsr(1.15, 0.16, 0.04, 0.085)
@@ -471,7 +469,7 @@ export default song(
       ceiling: -1.2,
       compressor: {
         threshold: -15,
-        ratio: 2.15,
+        ratio: 1.85,
         attack: 0.018,
         release: 0.14,
       },

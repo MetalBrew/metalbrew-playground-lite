@@ -1,9 +1,10 @@
 import { visitSelfContacts } from '../../simulation/self-contact.js';
+import { Projection } from '../../simulation/qp.js';
 import { msg } from '../../locales/index.js';
 const clearance = 0.0015;
 const nearDistance = 0.006;
 
-export function createCollisionFit(mj, model, data, meta, qp, constraints) {
+export function createCollisionFit(mj, model, data, meta, constraints) {
   const { controlled_q: addresses, driven_v: dofs, robot } = meta;
   const size = addresses.length,
     bodies = model.geom_bodyid;
@@ -22,16 +23,12 @@ export function createCollisionFit(mj, model, data, meta, qp, constraints) {
   const point = new Float64Array(3);
   const firstJac = new mj.DoubleBuffer(3 * model.nv),
     secondJac = new mj.DoubleBuffer(3 * model.nv);
-  const linear = new Float64Array(size),
-    hessian = new Float64Array(size * size);
-  const identity = Array.from({ length: size }, (_, i) =>
-    Array.from({ length: size }, (_, j) => Number(i === j)),
-  );
   const weights = addresses.map((_, i) => {
     const name = robot.joint_names[i];
     return name.startsWith('waist_') ? 5 : name.includes('/') ? 0.7 : name.includes('_wrist_') ? 1.2 : 2;
   });
-  for (let i = 0; i < size; i++) hessian[i * size + i] = weights[i];
+  const projection = new Projection(mj, size, weights, constraints.coupled);
+  const desired = new Float64Array(size);
   const read = () => addresses.map((address) => data.qpos[address]);
   function set(values) {
     const qpos = data.qpos;
@@ -44,7 +41,7 @@ export function createCollisionFit(mj, model, data, meta, qp, constraints) {
     constraints.coupled.every(({ row, lower, upper }) => within(valueAt(row, values), lower, upper));
 
   const belongs = (g) => meta.collision_meta.robot[g];
-  // The wrist housing and its own hand adapter overlap by design, including at home.
+
   const mounts = new Map();
   const body = (name) => mj.mj_name2id(model, mj.mjtObj.mjOBJ_BODY.value, name);
   for (const side of ['left', 'right']) {
@@ -74,21 +71,19 @@ export function createCollisionFit(mj, model, data, meta, qp, constraints) {
 
   function project(at, target, previous) {
     set(at);
-    const rows = identity.slice();
-    const lower = [],
-      upper = [];
+    let count = size;
+    const { lower, upper } = projection;
     for (let i = 0; i < size; i++) {
       const value = at[i];
-      linear[i] = weights[i] * (value - target[i]);
-      lower.push(Math.max(constraints.lower[i] - value, previous[i] - value - constraints.maxStep[i], -0.18));
-      upper.push(Math.min(constraints.upper[i] - value, previous[i] - value + constraints.maxStep[i], 0.18));
+      desired[i] = target[i] - value;
+      lower[i] = Math.max(constraints.lower[i] - value, previous[i] - value - constraints.maxStep[i], -0.18);
+      upper[i] = Math.min(constraints.upper[i] - value, previous[i] - value + constraints.maxStep[i], 0.18);
       if (lower[i] > upper[i]) return null;
     }
     for (const constraint of constraints.coupled) {
       const value = valueAt(constraint.row, at);
-      rows.push(constraint.row);
-      lower.push(constraint.lower - value);
-      upper.push(constraint.upper - value);
+      lower[count] = constraint.lower - value;
+      upper[count++] = constraint.upper - value;
     }
     let hasJacobian = false;
     contacts(nearDistance, (contact) => {
@@ -103,34 +98,22 @@ export function createCollisionFit(mj, model, data, meta, qp, constraints) {
       const a = firstJac.GetView(),
         b = secondJac.GetView(),
         n = model.nv;
-      const row = dofs.map(
-        (j) =>
+      projection.reserve(count + 1);
+      const limit = clearance + 0.0003 - contact.dist;
+      let minimum = 0;
+      for (let i = 0; i < size; i++) {
+        const j = dofs[i];
+        const v =
           normal[0] * (b[j] - a[j]) +
           normal[1] * (b[n + j] - a[n + j]) +
-          normal[2] * (b[2 * n + j] - a[2 * n + j]),
-      );
-      const limit = clearance + 0.0003 - contact.dist;
-      if (row.reduce((sum, v, i) => sum + v * (v < 0 ? upper[i] : lower[i]), 0) >= limit) return;
-      rows.push(row);
-      lower.push(limit);
-      upper.push(Infinity);
+          normal[2] * (b[2 * n + j] - a[2 * n + j]);
+        projection.matrix[count * size + i] = v;
+        minimum += v * (v < 0 ? upper[i] : lower[i]);
+      }
+      if (minimum < limit) projection.lower[count++] = limit;
     });
-    let update;
-    try {
-      update = qp.solve(
-        hessian,
-        linear,
-        rows.flat(),
-        upper,
-        lower,
-        new Int32Array(lower.length),
-        msg.imitation.collision,
-      );
-    } catch (error) {
-      if (!/DAQP status -[1-6]\b/.test(error.message)) throw error;
-      return null;
-    }
-    return at.map((value, i) => value + update[i]);
+    const update = projection.solve(desired, count);
+    return update && at.map((value, i) => value + update[i]);
   }
 
   function fit(previous) {
@@ -163,6 +146,7 @@ export function createCollisionFit(mj, model, data, meta, qp, constraints) {
   const home = read();
   const validHome = feasible(home);
   if (!validHome || !clear()) {
+    projection.dispose();
     firstJac.delete();
     secondJac.delete();
     throw new Error(validHome ? msg.imitation.initialCollision : msg.imitation.initialLimits);
@@ -179,6 +163,7 @@ export function createCollisionFit(mj, model, data, meta, qp, constraints) {
     set,
     correct,
     dispose() {
+      projection.dispose();
       firstJac.delete();
       secondJac.delete();
     },

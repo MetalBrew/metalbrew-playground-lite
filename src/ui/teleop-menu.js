@@ -24,16 +24,8 @@ export function mountTeleopMenu(menu, trigger, { ui, start }, onActive) {
   demo.dataset.action = 'demo';
   demo.innerHTML = `${glyph(Announcement, 18)}<span>${msg.ui.watchDemo}</span>${icon('arrow', 18)}`;
   demo.onclick = () => menu.hidePopover();
-  const solvers = element('label', 'teleop-solver', msg.ui.ik);
-  const select = element('select', '');
-  select.id = 'solver';
-  select.setAttribute('aria-label', msg.ui.ik);
-  for (const key of ['KeyIK', 'SuperSonicLite', 'DAQP']) select.add(new Option(key, key));
-  select.value = ui.solver();
-  solvers.append(select);
-  ui.enhanceSelect(select);
   const choices = element('div', 'teleop-choices');
-  choices.append(grid, solvers);
+  choices.append(grid);
   const setup = element('div', 'teleop-setup');
   const back = element('button', 'teleop-back');
   back.type = 'button';

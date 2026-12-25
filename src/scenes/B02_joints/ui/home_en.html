@@ -1,6 +1,9 @@
 <h1>Moving joints</h1>
 
-<p>Last time the elbow gave you an angle. Now give it a target. Start by bending the right elbow to <strong>one radian</strong>, about 57°, then bring the other arm into the movement.</p>
+<p>
+  Last time the elbow gave you an angle. Now give it a target. Start by bending the right elbow to
+  <strong>one radian</strong>, about 57°, then bring the other arm into the movement.
+</p>
 
 <a class="guide-card" href="#file/notebook.ipynb">
   <i data-icon="Notebook"></i>
@@ -10,17 +13,28 @@
 
 <h2><i data-icon="Aiming"></i>How close did it get?</h2>
 
-<p>The first cell names the right elbow <code>elbow</code>. Run the next cell and compare the arm with the measured angle returned below the code. Change the target to 0.8. How far does the wrist travel for a difference of 0.2 radians?</p>
+<p>
+  The first cell names the right elbow <code>elbow</code>. Run the next cell and compare the arm with the
+  measured angle returned below the code. Change the target to 0.8. How far does the wrist travel for a
+  difference of 0.2 radians?
+</p>
 
 <pre><code>elbow.move(1.0)</code></pre>
 
 <h2><i data-icon="Hands"></i>Move both elbows together</h2>
 
-<p>Return the right elbow to 1.0 before running the last cell. A single <code>robot.write</code> sets the right target to 0.8 and the left to 1.0. If you left the right elbow at 0.8, only the left side may appear to move.</p>
+<p>
+  Return the right elbow to 1.0 before running the last cell. A single <code>robot.write</code> sets the right
+  target to 0.8 and the left to 1.0. If you left the right elbow at 0.8, only the left side may appear to
+  move.
+</p>
 
 <aside class="guide-note">
   <i data-icon="Tips"></i>
-  <p>Open System status on the robot display and find both elbows in the joint list. Check the units before comparing angles. The SDK returns radians.</p>
+  <p>
+    Open System status on the robot display and find both elbows in the joint list. Check the units before
+    comparing angles. The SDK returns radians.
+  </p>
 </aside>
 
 <h2 data-interactive><i data-icon="Experiment"></i>Add a comparison in Chat</h2>
@@ -28,12 +42,18 @@
 <nav class="guide-stack" data-interactive>
   <a class="guide-card" href="#chat">
     <i data-icon="Cycle"></i>
-    <span>Swap the two elbow targets in simulation and return to the starting pose. Record the measured angles after each move.</span>
+    <span
+      >Swap the two elbow targets in simulation and return to the starting pose. Record the measured angles
+      after each move.</span
+    >
     <i data-icon="Right"></i>
   </a>
   <a class="guide-card" href="#chat">
     <i data-icon="ChartLine"></i>
-    <span>Add a notebook cell that repeats the same elbow move over one and two seconds. Plot both speed curves.</span>
+    <span
+      >Add a notebook cell that repeats the same elbow move over one and two seconds. Plot both speed
+      curves.</span
+    >
     <i data-icon="Right"></i>
   </a>
 </nav>

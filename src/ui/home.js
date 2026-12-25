@@ -1,3 +1,4 @@
+import { canTeleop } from './device.js';
 import { mountIcons } from './icon-park.js';
 import DOMPurify from 'dompurify';
 import { sceneIntroduction, updateIntroduction } from './scene-controls.js';
@@ -43,7 +44,7 @@ export function renderHome(home, entry, source, asset, css) {
   const article = home.querySelector('article');
   article.querySelector('.description-text').append(content);
   updateIntroduction(article);
-  if (!entry.teleop)
+  if (!canTeleop(entry))
     article.querySelectorAll('a[href="#teleop"],a[href^="#teleop/"]').forEach((link) => link.remove());
   if (!entry.config.demo) article.querySelectorAll('a[href="#demo"]').forEach((link) => link.remove());
   mountIcons(article);

@@ -148,7 +148,6 @@ function frameStrip(box, animate = false) {
       list.scrollLeft = list.scrollWidth;
       if (!animate || motion.reduced()) return;
 
-      // Anchor incoming frames at their final X. Only the previous frames slide away.
       const shift = list.scrollLeft - before;
       if (shift > 0) {
         for (let image = first.previousElementSibling; image; image = image.previousElementSibling) {
@@ -357,10 +356,12 @@ export function timeline(turn, item, userMessage, binding, follow) {
 export function showFiles(user, item) {
   if (!item.paths.length) return;
   const files = element('div', 'agent-files');
+  let imageNumber = 0;
   for (const [i, path] of item.paths.entries()) {
     if (item.previews?.[i]) {
       const photo = renderOutputImage(item.previews[i]);
       photo.title = path;
+      if (item.photos) photo.dataset.reference = ++imageNumber;
       photo.querySelector('img').alt = path.split('/').pop();
       files.append(photo);
     } else {

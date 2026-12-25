@@ -259,8 +259,6 @@ export function checkWorkspaceModel(files, mode, physics, camera) {
   }
 }
 
-// The recorded scene includes its fixed robot. Live workcells load only the
-// environment, station base and attachments, then instance the requested robots.
 function environmentBuffers(doc) {
   const buffers = new Set();
   for (const node of doc.nodes) {

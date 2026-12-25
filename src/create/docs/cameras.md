@@ -1,6 +1,6 @@
 # 相机
 
-启用 cameras 组，用 camera_node 的 list 获取当前模式的本体和环境相机，read 按 id 抓图。SIM 支持 add，edit 可改备注和视场角，access 用 robot 与 enabled 调整环境相机可见性。REAL 配对使用设备提供的四位字母数字码。专用 RUA 的 `observe()` 和 `robot.look("all")` 一次读取本体、额外头部镜头和所有已对该机器人开放的环境镜头，包含 REAL 已配对的外部相机。通过 `views["external/Top"]` 读取环境镜头 Top 的原帧。`observe(None)` 不采图。
+启用 cameras 组，用 camera_node 的 list 获取当前模式的本体和环境相机，read 按 id 抓图。SIM 支持 add，edit 可改备注和视场角，access 用 robot 与 enabled 调整环境相机可见性。REAL 配对使用设备提供的四位字母数字码。专用 RUA 的 `observe()` 和 `robot.look("all")` 一次读取头部、左右腕和所有已对该机器人开放的环境镜头，包含 REAL 已配对的外部相机。通过 `views["external/Top"]` 读取环境镜头 Top 的原帧。`observe(None)` 不采图。
 
 ## 摄像机节点
 
@@ -17,10 +17,14 @@
 
 坐标单位为米，Z 向上。position 为镜头位置，target 为注视点。fov 为垂直视场角，取值 1 到 179 度，默认 60。ID 以英文字母开头，后续可用英文字母、数字、下划线和连字符。可通过相机面板、例程 JSON 或普通 Agent 的 `camera_node` 增删和编辑 SIM 相机。面板内的滑块和数值输入同步调整视场角。拖动时吸附到默认角度，普通相机为 60°，内置 Top 为 84°。方向键和数值输入保留微调。已打开的浮窗及视场线框实时预览，保存后写入例程。REAL 的配对镜头仅在当前页面连接期间存在，不写入例程。接入步骤见连接面板。
 
+## SIM 头部广角
+
+浮窗默认的 `head_camera` 和 `robot.head.capture(raw=True)` 使用 1920 × 1080、水平 210° 等距鱼眼，光轴左右各 105°，像圈外为黑色。原帧只有 RGB，可用 `frame.calibrated(yaw=65)` 查看右侧。默认 `robot.head.capture()` 仍取独立双目的左目，供 RGB-D 定位使用。210° 是仿真设定，不是真机标定值。
+
 ## REAL 相机标定
 
 RUA 自动观察并行请求头部和左右腕的可用画面，分别记录帧序号，不假定曝光同步。单路请求失败时报告缺失视角并保留其余画面。
-`robot.image()` 直接读取最新 JPEG。`raw=True` 返回未校正的 RGB，`sync` 为 `raw`，保留收图时可用的位姿估计。三路相机均按网关提供的完整分辨率读取。
+`robot.image()` 读取本体相机更新的 JPEG。`raw=True` 返回未校正的 RGB，`sync` 为 `raw`，保留收图时可用的位姿估计。三路相机均按网关提供的完整分辨率读取。
 `frame.calibrated()` 复用完整原帧及其序号，无需重拍。校正后重新选点，裁剪放在校正之后。
 原始 `Cameras` 返回 JPEG。只有头部使用名义等距鱼眼模型校正 RGB。
 焦距取 OS 的 LV1 模型头部设计值（宽 640 px 时约 174.62 px，随宽度缩放），主点取画面中心。无需上传标定。该值未经实机测量，不能据此保证定位精度。
@@ -30,8 +34,16 @@ RUA 自动观察并行请求头部和左右腕的可用画面，分别记录帧�
 连接时仅列出在线相机。外参由真机关节反馈和共享 MJCF 的头、腕相机光学位姿计算，夹爪和 Hand 2 各用对应的安装位置，参考系为本机 base_link。
 RUA 可使用当前工作区 models 目录中登记的几何，位姿由真机图像估计。
 
-- 网关 v1 的 JPEG 只有序号，没有曝光时间或深度。标定相机只读一次最新 JPEG，用收到图像时可用的关节反馈估计外参，`frame.sync` 为 `current-state-estimate`。
+- 网关 v1 的 JPEG 只有序号，没有曝光时间或深度。本体预览、跟踪与观察按镜头共用在途请求。首次取图或空闲超过 2 秒后先读取基准序号，再等待该路更新。停更时预览显示不可用，RUA 报告缺失视角，恢复供帧后继续。标定相机用收到图像时可用的关节反馈估计外参，`frame.sync` 为 `current-state-estimate`。
   运动中也会给出估计，但反馈与曝光不同步，画面延迟会影响定位。
   缺少反馈（`missing-state`）或相机连杆（`missing-link`）时仍返回 RGB，`position` 和 `rotation` 为 `None`。
   REAL 的 `time` 和 `depth` 均为 `None`。
   需要较新帧时用 `Cameras.next_frame(name, after_sequence=序号, timeout=秒数)` 显式请求。
+
+## 无标签与多路 RGB
+
+- 用 `observe("external/Cam1")` 或 `observe("onboard/head_right_camera")` 单独刷新。全景观察时额外相机单独拼图，原帧仍按名称保存在 `views`。用原帧坐标选点。各路曝光时间可能不同。
+- `f.rotated(2)` 将倒置图转正，每一格顺时针 90°，同步旋转主点、深度和已有外参。比较同一机位、同一尺度和区域的 `f.crop(box).sharpness`，优先选清晰帧。失焦严重时换视角。
+- 头部原帧用 `f.calibrated(yaw=65)` 查看右侧鱼眼边缘，负值看左侧。pitch 向下为正。其他镜头可传像素焦距 `focal`、光心 `principal=(cx,cy)` 和 OpenCV 畸变系数 `distortion`。等距鱼眼用 `fisheye=True` 和四个系数，缺省系数为零。先校正，再旋转、裁剪和缩放。
+- 无标签用颜色、轮廓、分割或纹理匹配。未知视场角时，在畸变可忽略的同一平面，用四个以上分散的已知点和 `robot.on_plane(pixels, base_xy, uv)` 换算目标 XY。桌面映射只适用于桌面上的点。
+- 已知内参时，`g = f.registered(base_xyz, pixels)` 用至少四个对应点估计外参。优先选分散且不共面的点，用独立点的 `g.project(xyz)` 核对。多个已定位视角可以三角化同一静止特征。镜头移动后重新估计外参。

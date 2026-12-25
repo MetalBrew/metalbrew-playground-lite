@@ -13,8 +13,11 @@ import { locale, msg } from '../locales/index.js';
 import { layout, newIdentity, robotModels } from '../workspace/layout.js';
 
 const text = (zh, en) => (locale === 'zh' ? zh : en);
-const actuator = (key) =>
-  key === 'none' ? text('空腕', 'No tool') : key === 'hand' ? 'WUJI Hand 2' : msg.ui.gripper;
+function actuator(key) {
+  if (!key || key === 'none') return text('空腕', 'No tool');
+  if (key === 'paddle') return text('球拍', 'Paddle');
+  return key === 'gripper' ? msg.ui.gripper : 'WUJI Hand 2';
+}
 
 export function connectButton(popup, add) {
   const connect = button(msg.robot.connectRobot, Connect, () => add(popup, connect), msg.robot.connectRobot);
@@ -94,7 +97,7 @@ export function editRobots(
           robot.effector === 'mixed'
             ? ['left', 'right']
                 .map((side) => {
-                  const name = robot.tools[side] === 'gripper' ? msg.ui.gripper : 'Hand 2';
+                  const name = actuator(robot.tools[side]);
                   return (locale === 'zh' ? msg.common[side] : side === 'left' ? 'L ' : 'R ') + name;
                 })
                 .join('  /  ')

@@ -16,13 +16,10 @@ class Result(dict):
 
 
 class RUA(Vision):
-    def __init__(self, *, instance=None, solver="ik", call=None, display=None):
-        """Use numerical IK by default. Select solver='keyik' to coordinate waist and arms."""
-        self.solver = solver
+    def __init__(self, *, instance=None, call=None, display=None):
         if call is None:
             from metalbrew_bridge import bridge
 
-            from .browser import wait
             from .rua_device import dispatch
 
             if instance is None:
@@ -33,21 +30,7 @@ class RUA(Vision):
             def call(op, **kwargs):
                 if bridge.generation != generation:
                     raise RuntimeError("RUA robot changed")
-                device = bridge.resolve(instance, serial)
-                if bridge.environment == "sim" and (
-                    op
-                    in (
-                        "state",
-                        "camera",
-                        "tags",
-                        "hand",
-                        "hand_geometry",
-                        "hand_ik",
-                        "raw_views",
-                    )
-                    or kwargs.get("dry_run")
-                ):
-                    wait(device.acquireSimulation)
+                bridge.resolve(instance, serial)
                 result = dispatch(op, instance=instance, **kwargs)
                 if (
                     op in ("goto", "arc")
@@ -91,7 +74,7 @@ class RUA(Vision):
     def camera(
         self, cam="head", *, resolution=None, ev=0, crop=None, depth=True, raw=False
     ):
-        """Capture head, left or right. REAL raw=True reads the latest uncalibrated RGB."""
+        """Capture head, left or right. raw=True selects the original head fisheye RGB."""
         return self.request(
             "camera",
             cam=cam,
@@ -120,6 +103,31 @@ class RUA(Vision):
         height = max(1, min(576, int(2304 / sum(ratios)), *(h for _, h in sizes)))
         return [max(1, round(height * ratio)) for ratio in ratios], height
 
+    def _tile(self, frames):
+        from PIL import Image, ImageDraw
+
+        widths, height = self._tile_layout(
+            [f.rgb.shape[1::-1] for f in frames.values()]
+        )
+        sheet = Image.new("RGB", (sum(widths), height))
+        draw = ImageDraw.Draw(sheet)
+        x = 0
+        for (key, frame), width in zip(frames.items(), widths, strict=True):
+            image = Image.fromarray(frame.rgb)
+            if image.size != (width, height):
+                image = image.resize((width, height), Image.Resampling.LANCZOS)
+            sheet.paste(image, (x, 0))
+            draw.text(
+                (x + 9, 7),
+                key,
+                font_size=max(10, height // 19),
+                fill="white",
+                stroke_width=2,
+                stroke_fill="black",
+            )
+            x += width
+        self.display(sheet)
+
     def look(
         self, cam="head", *, grid=False, marks=(), crop=None, tile=False, **settings
     ):
@@ -136,7 +144,9 @@ class RUA(Vision):
 
             packets = None
             if self.cameras and settings.keys() <= {"raw", "depth"}:
-                packets = self.request("raw_views", depth=settings.get("depth", True))
+                packets = self.request(
+                    "raw_views", depth=settings.get("depth", True), raw=settings.get("raw", False)
+                )
             frames = {}
             for key in self.cameras:
                 try:
@@ -164,27 +174,7 @@ class RUA(Vision):
             if not frames:
                 raise ValueError("No camera available")
             if tile:
-                widths, height = self._tile_layout(
-                    [f.rgb.shape[1::-1] for f in frames.values()]
-                )
-                images = [Image.fromarray(f.rgb) for f in frames.values()]
-                sheet = Image.new("RGB", (sum(widths), height))
-                draw = ImageDraw.Draw(sheet)
-                x = 0
-                for key, image, width in zip(frames, images, widths, strict=True):
-                    if image.size != (width, height):
-                        image = image.resize((width, height), Image.Resampling.LANCZOS)
-                    sheet.paste(image, (x, 0))
-                    draw.text(
-                        (x + 9, 7),
-                        key,
-                        font_size=max(10, height // 19),
-                        fill="white",
-                        stroke_width=2,
-                        stroke_fill="black",
-                    )
-                    x += width
-                self.display(sheet)
+                self._tile(frames)
             else:
                 for f in frames.values():
                     self.look(f, grid=grid, marks=marks, crop=crop)
@@ -243,6 +233,15 @@ class RUA(Vision):
         points = self.frame(cam).project(xyz)
         return points[0] if np.ndim(xyz) == 1 else points
 
+    def tag_pixels(self, cam, family="36h11"):
+        """Return AprilTag pixel corners without requiring camera geometry."""
+        from .browser import ensure_package
+
+        ensure_package("cv2")
+        from .camera.tags import pixels
+
+        return pixels(self.frame(cam), family)
+
     def tags(self, cam="head", size=0.024, family="36h11"):
         if isinstance(cam, str):
             poses = self.request("tags", cam=cam, size=size, family=family)
@@ -257,10 +256,19 @@ class RUA(Vision):
     def find(
         self, cam, *, at=None, box=None, mask=None, tolerance=0.008, horizontal=False
     ):
-        """Select a depth-connected surface at a pixel, or pixels inside a box / boolean mask."""
+        """Select a surface by depth or an RGB object by point, box or mask."""
         f = self.frame(cam)
         if f.depth is None:
-            raise ValueError("Depth required")
+            if horizontal:
+                raise ValueError("Horizontal surface selection requires depth")
+            if mask is None:
+                return self.segment(f, at=at, box=box)
+            keep = np.asarray(mask, bool)
+            if keep.shape != f.rgb.shape[:2]:
+                raise ValueError("Mask must match frame")
+            if at is not None or box is not None:
+                keep = keep & self.segment(f, at=at, box=box)[1]
+            return f, keep
         keep = np.isfinite(f.depth) & (f.depth > 0)
         if mask is not None:
             keep &= np.asarray(mask, bool)
@@ -347,9 +355,7 @@ class RUA(Vision):
         side="right",
         speed=0.15,
         linear=True,
-        waist=False,
         dry_run=False,
-        solver=None,
     ):
         """Move TCP or a hand anchor in base metres. Use hand=pose or hands={side: pose}."""
         angles = [yaw, pitch, roll]
@@ -391,23 +397,16 @@ class RUA(Vision):
             hand=hand,
             speed=speed,
             linear=linear,
-            waist=waist,
             dry_run=dry_run,
-            solver=self.solver if solver is None else solver,
         )
-        if np.ndim(pitch) == 0:
-            return Result(self.request("goto", angles=angles, **options))
-        if not dry_run or np.ndim(pitch) != 1 or not len(pitch):
-            raise ValueError("Pitch candidates require dry_run=True and a nonempty list")
-        rejected = []
-        for angle in map(float, pitch):
-            result = Result(self.request("goto", angles=[yaw, angle, roll], **options))
-            if result.ok:
-                result["pitch"] = angle
-                break
-            rejected.append({"pitch": angle, "why": result.why})
-        result["rejected"] = rejected
-        return result
+        for i in (0, 1):
+            if np.ndim(angles[i]):
+                if not dry_run or np.ndim(angles[i]) != 1 or not len(angles[i]):
+                    raise ValueError(
+                        "Angle candidates require dry_run=True and nonempty lists"
+                    )
+                angles[i] = list(map(float, angles[i]))
+        return Result(self.request("goto", angles=angles, **options))
 
     def arc(
         self,
@@ -420,7 +419,6 @@ class RUA(Vision):
         grip=None,
         hand=None,
         dry_run=False,
-        solver=None,
     ):
         """Rotate TCP and orientation around a base-frame line. Right-hand degrees."""
         if isinstance(axis, str):
@@ -439,7 +437,6 @@ class RUA(Vision):
                 grip=grip,
                 hand=hand,
                 dry_run=dry_run,
-                solver=self.solver if solver is None else solver,
                 linear=True,
             )
         )
@@ -491,14 +488,6 @@ class RUA(Vision):
     def hand_geometry(self, side="right", pose=None):
         """Predict tips in base and palm metres, palm orientation and thumb gaps without moving."""
         return self._hand_result(self.request("hand_geometry", side=side, pose=pose))
-
-    def hand_ik(self, *, tips, side="right", frame="palm", seed=None):
-        """Solve named fingertip targets without moving. Inspect .angles, .error_m and .residuals."""
-        if not tips:
-            raise ValueError("Supply fingertip targets")
-        return self._hand_result(
-            self.request("hand_ik", side=side, pose=seed, tips=tips, frame=frame)
-        )
 
     def hand(self, side="right"):
         """Read 5 × 4 joint angles and efforts, limits and five base-frame fingertip positions."""

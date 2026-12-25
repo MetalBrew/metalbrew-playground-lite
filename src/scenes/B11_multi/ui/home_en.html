@@ -1,19 +1,41 @@
 <h1>Multiple robots</h1>
-<p>Make two robots wave together, then let one follow half a beat later. Look for the cyan cover on <strong>Cyan</strong> and the orange cover on <strong>Amber</strong>. Select a name above a head or open the robot menu in the toolbar and select a robot from the Robots list to switch cameras and joint readings.</p>
+<p>
+  Make two robots wave together, then let one follow half a beat later. Look for the cyan cover on
+  <strong>Cyan</strong> and the orange cover on <strong>Amber</strong>. Select a name above a head or open the
+  robot menu in the toolbar and select a robot from the Robots list to switch cameras and joint readings.
+</p>
 <a class="guide-card" href="#file/notebook.ipynb">
   <i data-icon="Notebook"></i>
   <span><strong>Wave together</strong><small>Run the cells in SIM to compare both timings.</small></span>
   <i data-icon="Right"></i>
 </a>
 <h2><i data-icon="CodeComputer"></i>Which arm moves?</h2>
-<p><code>Robot(instance="Cyan")</code> binds by ID. Switch to Amber in the toolbar and your code still controls Cyan. Print both right elbow angles to see when they start to differ.</p>
-<p>In SIM, both robots share a clock. Each frame, <code>scene.run</code> reads both states and waits for both targets before advancing the simulation once. Change <code>lag</code> from 0.5 to 1 second in the last cell to make the two arms alternate.</p>
-<p>In REAL, pair two devices and check their IDs (such as <code>R1</code> and <code>R2</code>) in the first cell. The same Notebook runs the waves in sequence with a pause of <code>lag</code> seconds between them.</p>
+<p>
+  <code>Robot(instance="Cyan")</code> binds by ID. Switch to Amber in the toolbar and your code still controls
+  Cyan. Print both right elbow angles to see when they start to differ.
+</p>
+<p>
+  In SIM, both robots share a clock. Each frame, <code>scene.run</code> reads both states and waits for both
+  targets before advancing the simulation once. Change <code>lag</code> from 0.5 to 1 second in the last cell
+  to make the two arms alternate.
+</p>
+<p>
+  In REAL, pair two devices and check their IDs (such as <code>R1</code> and <code>R2</code>) in the first
+  cell. The same Notebook runs the waves in sequence with a pause of <code>lag</code> seconds between them.
+</p>
 <h2><i data-icon="Comments"></i>Compare two points of view</h2>
-<p>Open Cyan’s RUA chat and ask it to post what it sees on the public board. Switch to Amber and ask it to read Cyan’s post, check the scene from its own side and send Cyan a private reply. Open the chat list in either RUA header to see the public board and that robot’s direct messages. Idle robots read new messages on their next turn.</p>
+<p>
+  Open Cyan’s RUA chat and ask it to post what it sees on the public board. Switch to Amber and ask it to read
+  Cyan’s post, check the scene from its own side and send Cyan a private reply. Open the chat list in either
+  RUA header to see the public board and that robot’s direct messages. Idle robots read new messages on their
+  next turn.
+</p>
 <h2><i data-icon="Robot"></i>Add a third robot</h2>
 <a class="guide-card" href="#chat">
   <i data-icon="Plus"></i>
-  <span>Add a purple robot named Violet in SIM and reframe the camera to show all three. Add a Notebook cell to wave from left to right at 0.4 second intervals.</span>
+  <span
+    >Add a purple robot named Violet in SIM and reframe the camera to show all three. Add a Notebook cell to
+    wave from left to right at 0.4 second intervals.</span
+  >
   <i data-icon="Right"></i>
 </a>

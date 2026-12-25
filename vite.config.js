@@ -199,7 +199,6 @@ function resourceManifest(files, worker = false) {
         );
       };
       for (const [key, path] of files) {
-        // Workspace meshes, renders and recordings are loaded on the main thread.
         if (worker && (/\/(?:assets|teleop)\//.test(key) || /\.(?:gltf|webp)$/.test(key))) continue;
         add(key, path, `import.meta.env.BASE_URL+${JSON.stringify(key)}`);
         if (key.endsWith('/scene.json')) scenes[key.slice(7, -11)] = JSON.parse(readFileSync(path, 'utf8'));

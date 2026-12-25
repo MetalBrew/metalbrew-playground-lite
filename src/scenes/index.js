@@ -22,7 +22,6 @@ function groupItems(letter) {
         model: root + 'mjb',
         metadata: root + 'json',
         packages: ['numpy'],
-        poseIK: false,
       };
       entry.loadStudio = studios['./' + id + '/studio/index.js'] ?? entry.load;
       return entry;

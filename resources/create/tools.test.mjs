@@ -233,7 +233,7 @@ test('RUA guidance follows the bound tools, including mixed and bare wrists', as
   for (const robot of state.robots) {
     const guide = skillText('rua', runtime, robot);
     for (const [tool, names] of [
-      [hand, ['hand_pose', 'hand_geometry', 'hand_ik', 'hands', 'watch_hand']],
+      [hand, ['hand_pose', 'hand_geometry', 'hands', 'watch_hand']],
       [grip, ['gripper', 'watch_grip']],
     ])
       for (const name of names)

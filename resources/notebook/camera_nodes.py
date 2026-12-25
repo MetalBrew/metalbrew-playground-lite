@@ -25,7 +25,9 @@ def check_reorder(page):
 
 
 def camera_layout(page):
-    return page.locator(".camera-group").evaluate_all("""groups => groups
+    return page.locator(
+        ".camera-group"
+    ).evaluate_all("""groups => groups
       .sort((a,b)=>a.style.zIndex-b.style.zIndex)
       .map(g=>[g.style.translate,g.style.width,Array.from(g.querySelectorAll('figure'),p=>
         [p.dataset.cameraId,p.classList.contains('selected'),p.querySelector('.camera-picture').style.objectFit])])""")
@@ -33,9 +35,13 @@ def camera_layout(page):
 
 def check_color(browser, origin):
     page = browser.new_page()
-    page.route(origin + "/camera-test", lambda route: route.fulfill(
-        content_type="text/html", body='<canvas style="width:320px;height:240px"></canvas>'
-    ))
+    page.route(
+        origin + "/camera-test",
+        lambda route: route.fulfill(
+            content_type="text/html",
+            body='<canvas style="width:320px;height:240px"></canvas>',
+        ),
+    )
     page.goto(origin + "/camera-test")
     page.evaluate("""async () => {
       const {createStage} = await import('/src/rendering/stage.js');
@@ -111,7 +117,9 @@ def exercise(browser):
     errors = []
 
     def visit(path, width):
-        page = browser.new_page(viewport={"width": width, "height": 910}, device_scale_factor=0.6)
+        page = browser.new_page(
+            viewport={"width": width, "height": 910}, device_scale_factor=0.6
+        )
         page.route_web_socket("**/*", lambda ws: None)
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.set_default_timeout(90000)
@@ -283,7 +291,9 @@ def exercise(browser):
     badge = page.locator(".cr-heading .camera-count")
     count = int(badge.inner_text())
     assert count == 3
-    page.wait_for_function("document.querySelectorAll('body > .focus-backdrop:not([hidden])').length === 1")
+    page.wait_for_function(
+        "document.querySelectorAll('body > .focus-backdrop:not([hidden])').length === 1"
+    )
     page.locator(".rua-cameras input:enabled").first.click()
     assert int(badge.inner_text()) == count + 1
     page.keyboard.press("Escape")
@@ -319,7 +329,7 @@ def exercise(browser):
     lenses = node.locator(".camera-picker input[type=checkbox]")
     lenses.first.wait_for()
     assert lenses.count() == 3 and lenses.first.is_checked()
-    # The middle synthetic source does not produce WebRTC video frames.
+
     node.locator(".camera-hub output b").wait_for()
     assert node.get_by_placeholder(note).first.is_visible()
     for width, height in [(844, 390), (390, 910)]:
@@ -388,19 +398,28 @@ def exercise(browser):
       if(await nodes.agent({action:'read',id:'Top'}).then(()=>true,()=>false))throw Error('SIM leaked into REAL');
     }""")
     assert page.locator(".cr-robot .empty path[stroke-dasharray]").count() == 1
-    for button in [menu.locator(".sim2real-row button"), menu.locator(".nb-robot-row .disconnect-button").first]:
+    for button in [
+        menu.locator(".sim2real-row button"),
+        menu.locator(".nb-robot-row .disconnect-button").first,
+    ]:
         assert button.inner_text() == "断开" and button.locator("svg").count() == 1
     real_layout = camera_layout(page)
     assert len(real_layout) == 1 and len(real_layout[0][2]) == 2
     for backend, expected in [("sim", sim_layout), ("real", real_layout)]:
         page.locator(f".notebook-environment [data-mode={backend}]").click()
-        page.wait_for_function("mode => rt.status().backend===mode && !rt.status().switching", arg=backend)
+        page.wait_for_function(
+            "mode => rt.status().backend===mode && !rt.status().switching", arg=backend
+        )
         assert camera_layout(page) == expected, (backend, expected, camera_layout(page))
     cam.click()
     menu.locator(".nb-connect").click()
     node.locator("[data-rotate]").first.click()
-    page.wait_for_function("""async()=>{const image=await nodes.agent({action:'read',id:nodes.visible('R1')[0].id}); return image.width < image.height}""")
-    page.wait_for_function("[...document.querySelectorAll('.camera-picture')].some(c=>c.height>c.width)")
+    page.wait_for_function(
+        """async()=>{const image=await nodes.agent({action:'read',id:nodes.visible('R1')[0].id}); return image.width < image.height}"""
+    )
+    page.wait_for_function(
+        "[...document.querySelectorAll('.camera-picture')].some(c=>c.height>c.width)"
+    )
     node.locator("video").last.evaluate(
         "v => v.srcObject.getVideoTracks()[0].dispatchEvent(new Event('ended'))"
     )
@@ -412,13 +431,18 @@ def exercise(browser):
     }""")
     menu.locator(".sim2real-row button").click()
     node.locator(".camera-hub output b").wait_for()
-    assert node.locator("[data-stop]").is_hidden() and node.locator("[data-start]").is_hidden()
+    assert (
+        node.locator("[data-stop]").is_hidden()
+        and node.locator("[data-start]").is_hidden()
+    )
     assert node.locator(".camera-picker input:checked").count() == 1
     assert node.locator(".camera-note input:visible").input_value() == "桌子前方"
     assert node.locator(".camera-note input:visible").is_enabled()
     page.wait_for_function("rt.status().backend==='sim'&&!rt.status().switching")
     assert camera_layout(page) == sim_layout
-    page.locator("#sim2real-code").fill(node.locator(".camera-hub output b").text_content())
+    page.locator("#sim2real-code").fill(
+        node.locator(".camera-hub output b").text_content()
+    )
     page.locator(".sim2real-submit").click()
     node.locator("[data-stop]").wait_for()
     page.wait_for_function("rt.status().backend==='real'&&!rt.status().switching")
@@ -438,7 +462,9 @@ def exercise(browser):
       const frame=await nodes.rua({op:'read',id},'R1');return frame.rgb.length>0}""")
     menu.locator(".nb-robot-row[data-backend=real] [data-camera]").click()
     page.wait_for_function("!document.querySelector('.camera-picture')")
-    page.evaluate("nodes.edit({action:'edit',id:nodes.visible('R1')[0].id,note:'本机相机'})")
+    page.evaluate(
+        "nodes.edit({action:'edit',id:nodes.visible('R1')[0].id,note:'本机相机'})"
+    )
     assert not page.locator(".camera-picture").count()
     menu.locator(".sim2real-row button").click()
     page.wait_for_function("rt.status().backend==='sim'&&!rt.status().switching")

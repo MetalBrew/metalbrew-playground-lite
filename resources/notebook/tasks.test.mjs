@@ -120,7 +120,7 @@ test('Agent handoffs use REAL permission for the named device', async () => {
 });
 
 test('a dedicated RUA turn holds no workspace subscription', () => {
-  const {start, robots, listeners} = runtime();
+  const { start, robots, listeners } = runtime();
   const rua = start(robots[0]);
   assert.equal(listeners.size, 0);
   rua.end();

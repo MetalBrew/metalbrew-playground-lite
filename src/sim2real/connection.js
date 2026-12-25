@@ -1,6 +1,9 @@
 import { locale, msg } from '../locales/index.js';
 import { gatherICE } from '../phone/signal.js';
 
+const imageChunk = 16 * 1024 - 16;
+const imageIdleMs = 2000;
+
 export async function exchange(url, payload, signal, token, local = false) {
   const response = await fetch(url, {
     method: 'POST',
@@ -90,7 +93,7 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
       state.onmessage = ({ data }) => {
         if (inSync && typeof data === 'string' && data.length < 24000) onState(JSON.parse(data));
       };
-      const camera = pc.createDataChannel('camera');
+      const camera = pc.createDataChannel('camera', { ordered: false });
       camera.binaryType = 'arraybuffer';
       camera.onmessage = receiveImage;
       channels.push(camera);
@@ -98,7 +101,7 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
     for (const channel of channels) channel.onclose = () => close(new Error(msg.robot.disconnected));
   }
 
-  function request(op, args = {}) {
+  function sendRequest(op, args = {}) {
     if (op === 'release' || op === 'exit') {
       pendingCommand = undefined;
       if (op === 'release' && !args.rows && lastCommand?.lease === args.lease) args = lastCommand;
@@ -109,12 +112,31 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
     return new Promise((resolve, reject) => {
       control.send(JSON.stringify({ ...args, id, op }));
       const finish = (error, result) => {
+        if (task.timer != null) clearTimeout(task.timer);
         requests.delete(id);
         if (error) reject(error);
         else resolve(result);
       };
-      requests.set(id, { finish, camera: op === 'camera' });
+      const task = { finish, camera: op === 'camera' };
+      requests.set(id, task);
+      if (task.camera && args.timeout != null) {
+        const wait = Math.min(2147483647, args.timeout * 1000 + imageIdleMs);
+        task.timer = setTimeout(() => finish(null, null), wait);
+      }
     });
+  }
+
+  async function nextImage(name, stream) {
+    const capture = (after) => sendRequest('camera', { name, after, timeout: 2, preview: true });
+    if (stream.sequence == null || performance.now() > stream.expires) {
+      stream.sequence = (await capture())?.sequence;
+      if (stream.sequence == null) return null;
+    }
+    const frame = await capture(stream.sequence);
+    stream.expires = performance.now() + imageIdleMs;
+    if (!frame || frame.sequence === stream.sequence) return null;
+    stream.sequence = frame.sequence;
+    return frame;
   }
 
   async function disconnect() {
@@ -153,22 +175,36 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
       length = header.getUint32(12);
     const task = requests.get(id);
     if (!task?.camera) return;
+    const size = data.byteLength - 16;
+    const index = offset / imageChunk;
     if (
-      data.byteLength === 16 ||
+      !size ||
       length > 8 * 1024 * 1024 ||
-      offset + data.byteLength - 16 > length ||
-      offset !== (task.received ?? 0) ||
-      (offset && (task.image.length !== length || task.sequence !== sequence))
+      !Number.isInteger(index) ||
+      size !== Math.min(imageChunk, length - offset) ||
+      (task.image && (task.image.length !== length || task.sequence !== sequence))
     ) {
       task.finish(new Error(msg.robot.incomplete));
       return;
     }
-    if (!offset) {
+    if (!task.image) {
       task.image = new Uint8Array(length);
+      task.parts = new Uint8Array(Math.ceil(length / imageChunk));
+      task.received = 0;
       task.sequence = sequence;
+      clearTimeout(task.timer);
+      function expire() {
+        const remaining = task.deadline - performance.now();
+        if (remaining > 0) task.timer = setTimeout(expire, remaining);
+        else task.finish(null, null);
+      }
+      task.timer = setTimeout(expire, imageIdleMs);
     }
+    if (task.parts[index]) return;
+    task.parts[index] = 1;
+    task.deadline = performance.now() + imageIdleMs;
     task.image.set(new Uint8Array(data, 16), offset);
-    task.received = offset + data.byteLength - 16;
+    task.received += size;
     if (task.received === length) task.finish(null, { sequence, jpeg: task.image });
   }
 
@@ -234,7 +270,7 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
           for (const channel of channels) channel.onopen = check;
           check();
         });
-        info = await request('hello', { verify: proof });
+        info = await sendRequest('hello', { verify: proof });
         if (cameraNode && info.cameraNode) {
           await pc.setRemoteDescription({ type: 'offer', sdp: info.sdp });
           await pc.setLocalDescription(await pc.createAnswer());
@@ -242,7 +278,7 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
           for (const camera of info.cameras) {
             camera.track = pc.getTransceivers().find((t) => t.mid === camera.mid).receiver.track;
           }
-          await request('answer', { sdp: pc.localDescription.sdp });
+          await sendRequest('answer', { sdp: pc.localDescription.sdp });
         }
       } finally {
         signal.onabort = null;
@@ -263,19 +299,16 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
   return {
     connect,
     disconnect,
-    request,
     close,
-    preview(name, after) {
-      const pending = previews.get(name);
-      if (pending) {
-        if (pending.after === after) return pending.frame;
-        return pending.frame.then(() => this.preview(name, after));
-      }
-      const frame = request('camera', { name, after, timeout: 2, preview: true }).finally(() =>
-        previews.delete(name),
-      );
-      previews.set(name, { after, frame });
-      return frame;
+    request(op, args) {
+      if (op !== 'camera' || !args.preview) return sendRequest(op, args);
+      const { name } = args;
+      if (!previews.has(name)) previews.set(name, {});
+      const stream = previews.get(name);
+      stream.pending ??= nextImage(name, stream).finally(() => {
+        stream.pending = null;
+      });
+      return stream.pending;
     },
     command(value) {
       if (state.readyState !== 'open') return close(Error(msg.robot.disconnected));

@@ -1,42 +1,174 @@
-.rua-trigger-slot { flex:none; anchor-name:--rua-trigger }
-.cr-heading > button:popover-open {
-  position:fixed; position-anchor:--rua-trigger; inset:auto; right:anchor(right); top:anchor(top);
-  margin:0; border:0; overflow:visible
+.rua-trigger-slot {
+  flex: none;
+  anchor-name: --rua-trigger;
 }
-.chat-top .cr-heading > button[aria-haspopup][aria-expanded=true]:hover {
-  background:color-mix(in srgb,var(--robot-color) 28%,transparent); color:var(--ink)
+.cr-heading > button:popover-open {
+  position: fixed;
+  position-anchor: --rua-trigger;
+  inset: auto;
+  right: anchor(right);
+  top: anchor(top);
+  margin: 0;
+  border: 0;
+  overflow: visible;
+}
+.chat-top .cr-heading > button[aria-haspopup][aria-expanded='true']:hover {
+  background: color-mix(in srgb, var(--robot-color) 28%, transparent);
+  color: var(--ink);
 }
 .cr-popover.rua-team {
-  width:min(350px,100vw - 20px); grid-template-rows:auto auto minmax(0,1fr);
-  height:min(408px,60dvh); padding:12px; overflow:clip; white-space:normal
+  width: min(350px, 100vw - 20px);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  height: min(408px, 60dvh);
+  padding: 12px;
+  overflow: clip;
+  white-space: normal;
 }
-.rua-team-bar, .rua-channels { display:flex; align-items:center; gap:6px }
-.rua-team-bar { justify-content:space-between; padding-left:4px }
-.rua-team-bar strong, .rua-post bdi { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-weight:600 }
-.rua-channels { width:max-content }
-.rua-channels .cr-button { padding:7px 10px; border-radius:10px; background:var(--card); color:var(--ink) }
-.rua-team-list { --edge-bottom:var(--edge-tail,0px) }
-.rua-team-list > div { overflow:auto; overscroll-behavior:contain; scrollbar-width:none }
-.rua-post { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:3px 7px; align-items:center; padding:9px 6px }
-.rua-task-quote { grid-column:2/-1; margin-top:4px; color:var(--text); font-size:var(--text-compact); white-space:pre-wrap; overflow-wrap:anywhere }
-.rua-task-quote > summary { gap:3px; cursor:pointer; color:var(--accent-ink); font-size:var(--text-caption) }
-.rua-task-quote > div { margin-top:4px; border-inline-start:2px solid var(--border-soft); padding-inline-start:8px }
-.rua-post + article { border-top:1px solid var(--border-soft) }
-.rua-post p { grid-column:2/-1; white-space:pre-wrap; margin:0; line-height:1.55; overflow-wrap:anywhere }
-.rua-post .robot-avatar { width:24px; height:24px }
-.rua-post time { color:var(--muted); font-size:var(--text-caption); line-height:1.5 }
+.rua-team-bar,
+.rua-channels {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rua-team-bar {
+  justify-content: space-between;
+  padding-left: 4px;
+}
+.rua-team-bar strong,
+.rua-post bdi {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.rua-channels {
+  width: max-content;
+}
+.rua-channels .cr-button {
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+}
+.rua-team-list {
+  --edge-bottom: var(--edge-tail, 0px);
+}
+.rua-team-list > div {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.rua-post {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 3px 7px;
+  align-items: center;
+  padding: 9px 6px;
+}
+.rua-task-quote {
+  grid-column: 2/-1;
+  margin-top: 4px;
+  color: var(--text);
+  font-size: var(--text-compact);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rua-task-quote > summary {
+  gap: 3px;
+  cursor: pointer;
+  color: var(--accent-ink);
+  font-size: var(--text-caption);
+}
+.rua-task-quote > div {
+  margin-top: 4px;
+  border-inline-start: 2px solid var(--border-soft);
+  padding-inline-start: 8px;
+}
+.rua-post + article {
+  border-top: 1px solid var(--border-soft);
+}
+.rua-post p {
+  grid-column: 2/-1;
+  white-space: pre-wrap;
+  margin: 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.rua-post .robot-avatar {
+  width: 24px;
+  height: 24px;
+}
+.rua-post time {
+  color: var(--muted);
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}
 .rua-team-empty {
-  display:grid; justify-items:center; align-content:center; gap:12px; min-height:100%;
-  margin:0; color:var(--muted); font-size:var(--text-compact)
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  min-height: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-compact);
 }
-.rua-team-empty svg { color:color-mix(in srgb,var(--accent-ink) 45%,var(--muted)); opacity:.72 }
-.mobile-workspace .rua-team .cr-button { min-height:42px; min-width:42px }
-.rua-post .notebook-output-image { grid-column:2/-1; justify-self:start; max-width:100% }
-.rua-post .notebook-output-image img { max-width:100%; max-height:152px; object-fit:contain }
-.cr-popover.rua-cameras { width:min(340px,100vw - 20px); grid-template-rows:auto minmax(0,1fr); padding:12px; max-height:65dvh; overflow:clip }
-.rua-cameras .notebook-input { display:grid; grid-template-columns:32px minmax(0,1fr) auto; gap:10px; align-items:center; height:60px; padding:8px 5px; border-bottom:1px solid var(--border-soft); border-radius:0 }
-.rua-cameras .notebook-input:last-child { border-bottom:none }
-.rua-cameras .notebook-input span { min-width:0; overflow-wrap:anywhere; white-space:normal }
-.rua-cameras .robot-avatar { display:flex; width:32px; height:32px; color:var(--accent-ink) }
-.rua-cameras .notebook-input :is(strong,small) { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
-.rua-cameras .notebook-input small { display:block; margin-top:3px }
+.rua-team-empty svg {
+  color: color-mix(in srgb, var(--accent-ink) 45%, var(--muted));
+  opacity: 0.72;
+}
+.mobile-workspace .rua-team .cr-button {
+  min-height: 42px;
+  min-width: 42px;
+}
+.rua-post .notebook-output-image {
+  grid-column: 2/-1;
+  justify-self: start;
+  max-width: 100%;
+}
+.rua-post .notebook-output-image img {
+  max-width: 100%;
+  max-height: 152px;
+  object-fit: contain;
+}
+.cr-popover.rua-cameras {
+  width: min(340px, 100vw - 20px);
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: 12px;
+  max-height: 65dvh;
+  overflow: clip;
+}
+.rua-cameras .notebook-input {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  height: 60px;
+  padding: 8px 5px;
+  border-bottom: 1px solid var(--border-soft);
+  border-radius: 0;
+}
+.rua-cameras .notebook-input:last-child {
+  border-bottom: none;
+}
+.rua-cameras .notebook-input span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.rua-cameras .robot-avatar {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  color: var(--accent-ink);
+}
+.rua-cameras .notebook-input :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rua-cameras .notebook-input small {
+  display: block;
+  margin-top: 3px;
+}

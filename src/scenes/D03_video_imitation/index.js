@@ -460,8 +460,9 @@ export function createStudio({ stage, environment, generation, resource, progres
       visual.setEnvironmentGhosted(real);
       stage.invalidate();
     },
-    send(type, { pose, real, target }) {
+    send(type, { pose, real, target, dynamics }) {
       if (pose) {
+        robot.bias.configure(dynamics);
         robot.setPose(pose);
         sendMotion(false, true);
       }
@@ -578,11 +579,7 @@ export function createStudio({ stage, environment, generation, resource, progres
   function refresh() {
     if (!selection?.ready) return;
     player.classList.toggle('is-playing', selection.playing);
-    playback.state(
-      msg.video.title,
-      selection.playing,
-      media.ended || media.currentTime >= media.duration,
-    );
+    playback.state(msg.video.title, selection.playing, media.ended || media.currentTime >= media.duration);
     draw();
   }
   function refreshVolume() {

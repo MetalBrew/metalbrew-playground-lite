@@ -22,7 +22,7 @@ export function protocol(config) {
     : [];
   const offers = (pattern) => endpoints.some((value) => pattern.test(value));
   const gpt = /^(gpt-|o[134]\b)/i.test(config.model?.split('/').at(-1));
-  // A generic "openai" declaration can cover both Responses and Chat.
+
   if (offers(/^(openai)?responses?$/) || (gpt && offers(/^openai$/))) return 'responses';
   const interactions = offers(/^(google|gemini)?interactions$/);
   if (interactions && config.storeResponses) return 'interactions';

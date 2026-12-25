@@ -8,8 +8,6 @@ function ramp(from, to, top) {
   return 'data:image/svg+xml,' + encodeURIComponent(svg);
 }
 
-// A backdrop blur over transparent text leaves the sharp glyph underneath.
-// Interpolate the source and its blur with complementary weights before the viewport fades.
 function filterFor(viewport, layers, id) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('width', 0);

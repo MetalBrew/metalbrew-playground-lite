@@ -1,18 +1,12 @@
-import { jawLinkage } from '../simulation/robot.js';
 import { visitSelfContacts } from '../simulation/self-contact.js';
 
-const maxStep = 0.025; // radians per sample
-const tolerance = 0.001; // metres of overlap in the collision meshes
+const maxStep = 0.025;
+const tolerance = 0.001;
 
 export function checkPath(mj, slot, addresses, path, rua) {
   const { model, query, data } = slot.context;
   const pose = query.qpos;
   pose.set(data.qpos);
-  if (slot.remote && slot.meta.lift) {
-    const height = slot.remote.status().lift?.height;
-    if (Number.isFinite(height)) pose[slot.meta.lift.qadr] = height;
-  }
-  // Missing feedback invalidates just the links downstream of that joint.
   const missing = new Set();
   for (let i = 0; i < addresses.length; i++) {
     if (Number.isFinite(path[0][i])) pose[addresses[i]] = path[0][i];
@@ -26,16 +20,10 @@ export function checkPath(mj, slot, addresses, path, rua) {
   }
   const bodies = model.geom_bodyid;
   const belongs = (g) => slot.bodies.has(bodies[g]) && !unknown.has(bodies[g]);
-  const jaws = rua
-    ? slot.meta.hand_a
-        .filter((ids) => ids.length === 1)
-        .map(([id]) => jawLinkage(mj, model, model.actuator_trnid[2 * id]))
-    : [];
   const contacts = (visit) => {
-    for (const update of jaws) update(pose);
+    if (rua && slot.jaws) for (const update of slot.jaws) update(pose);
     return visitSelfContacts(mj, model, query, belongs, rua ? -tolerance : 0, visit);
   };
-  // Permit withdrawing from an existing overlap, but never deepening or re-entering it.
   let initial = new Map();
   const key = (a, b) => Math.min(a, b) * model.ngeom + Math.max(a, b);
   if (rua)

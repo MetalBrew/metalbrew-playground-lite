@@ -125,9 +125,21 @@ export function createWristCameraPanels(root, left, right, redraw) {
       group.y = from.y + 64;
     } else {
       const rows = Math.max(1, Math.floor((box.h + 58) / (size / aspect + 58)));
-      const index = groups.size;
-      group.y += (index % rows) * (size / aspect + 58);
-      group.x += Math.floor(index / rows) * (size + 18);
+      const occupied = [...groups.values()];
+      for (let index = 0; index <= occupied.length; index++) {
+        group.y = box.y + (index % rows) * (size / aspect + 58);
+        group.x = box.x + Math.floor(index / rows) * (size + 18);
+        if (
+          !occupied.some(
+            ({ x, y, width, height }) =>
+              group.x < x + width &&
+              group.x + size > x &&
+              group.y < y + height &&
+              group.y + size / aspect > y,
+          )
+        )
+          break;
+      }
     }
     groups.set(node, group);
     grid.append(panel);
@@ -185,7 +197,7 @@ export function createWristCameraPanels(root, left, right, redraw) {
     const { cols, actual, grid } = group;
     const strideX = actual + gap,
       strideY = actual / aspect + gap;
-    // Hit-test the stationary slots, never the images animating between them.
+
     if (inside(group, event)) {
       const col = Math.floor((event.clientX - group.x + gap / 2) / strideX);
       const row = Math.floor((event.clientY - group.y + gap / 2) / strideY);
@@ -425,7 +437,6 @@ export function createWristCameraPanels(root, left, right, redraw) {
     const affected = [...new Set(panels.map(owner))];
     const first = affected[0];
     rearrange(affected, () => {
-      // Preserve unrelated tiles if a requested lens was already in a mixed group.
       const group = [...first.grid.children].every((p) => panels.includes(p))
         ? first
         : create(panels[0], first);
@@ -436,7 +447,7 @@ export function createWristCameraPanels(root, left, right, redraw) {
     });
     onchange?.();
   }
-  // Keep only geometry and settings for the inactive backend. Its streams are released.
+
   function snapshot() {
     return {
       preferences,
@@ -445,7 +456,9 @@ export function createWristCameraPanels(root, left, right, redraw) {
         .sort((a, b) => a.node.style.zIndex - b.node.style.zIndex)
         .map(({ grid, x, y, size }) => ({
           ids: [...grid.children].map((panel) => panel.cameraId),
-          x, y, size,
+          x,
+          y,
+          size,
         })),
     };
   }

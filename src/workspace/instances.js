@@ -151,26 +151,42 @@ export async function assemble(xml, robots, additions) {
     }
     const body = scoped(source.root);
     let links = source.links;
-    if (device) {
-      deviceJoints(doc, section, body, robot);
+    if (device) deviceJoints(doc, section, body, robot);
+    if (device && template.effector === 'gripper') {
       for (const [side, tool] of Object.entries(device)) {
-        if (template.effector === 'hand') continue;
+        if (tool === 'gripper') continue;
         const wrist = side + '_wrist_pitch_link';
         const mount = body.querySelector('body[name="' + robot.id + '/' + wrist + '"]');
-        if (tool === 'gripper') {
-          mount.querySelector(':scope > inertial').remove();
-          continue;
-        }
         const belongs = ([, node]) =>
           [...node.attributes].some((a) => refs.test(a.name) && a.value.startsWith(side + '/'));
         links = links.filter((row) => !belongs(row));
-        if (!tool) {
-          mount.querySelector('body[name^="' + robot.id + '/' + side + '/"]')?.remove();
+        if (tool === 'wuji_hand2') {
+          const hand = await load({ ...template, effector: 'hand' });
+          mount.replaceWith(scoped(hand.root.querySelector('body[name="' + wrist + '"]'), hand.names));
+          for (const [tag, node] of hand.links.filter(belongs)) section(tag).append(scoped(node, hand.names));
           continue;
         }
-        const hand = await load({ ...template, effector: 'hand' });
-        mount.replaceWith(scoped(hand.root.querySelector('body[name="' + wrist + '"]'), hand.names));
-        for (const [tag, node] of hand.links.filter(belongs)) section(tag).append(scoped(node, hand.names));
+        const prefix = robot.id + '/' + side;
+        mount.querySelector('body[name^="' + prefix + '/"]').remove();
+        if (!tool) {
+          const inertia = mount.querySelector(':scope > inertial');
+          inertia.setAttribute('mass', '1e-15');
+          inertia.setAttribute('diaginertia', '1e-14 1e-14 1e-14');
+          continue;
+        }
+        const xml = await robotTemplate({ effector: tool });
+        const paddle = parser.parseFromString(xml, 'application/xml');
+        const blade = paddle.querySelector('body');
+        if (!assets.querySelector('mesh[name="dm4310_paddle_blade"]'))
+          assets.append(paddle.querySelector('mesh'));
+        blade.setAttribute('name', prefix + '_paddle');
+        if (side === 'right') blade.setAttribute('quat', '0 1 0 0');
+        blade.querySelector('site').setAttribute('name', prefix + '_tcp');
+        mount.append(blade);
+        const exclude = doc.createElement('exclude');
+        exclude.setAttribute('body1', prefix + '_paddle');
+        exclude.setAttribute('body2', prefix + '_wrist_roll_link');
+        section('contact').append(exclude);
       }
     }
     place(body, robot);
@@ -200,6 +216,11 @@ export async function assemble(xml, robots, additions) {
       }
     }
     for (const node of additions.constraints) section(node.tagName).append(...node.children);
+  }
+  if (robots.some((robot) => robot.tools)) {
+    const used = new Set([...doc.querySelectorAll('[mesh]')].map((node) => node.getAttribute('mesh')));
+    for (const mesh of assets.querySelectorAll('mesh[name]'))
+      if (!used.has(mesh.getAttribute('name'))) mesh.remove();
   }
   return new XMLSerializer().serializeToString(doc);
 }

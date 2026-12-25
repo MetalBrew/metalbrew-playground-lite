@@ -269,7 +269,7 @@ async function request(message) {
     const [loaded, motion] = await Promise.all([createMotionBackend(message.scene, token), loadIdle()]);
     backend = loaded;
     bias?.dispose();
-    bias = createStudioBias(backend.mj, runtime());
+    bias = createStudioBias(backend.mj, runtime().meta.robot.joint_names);
     disableHandContacts(backend.mj, runtime().model);
     configureValidation(backend.mj, runtime().collision);
     ({ robot, measurePose } = studioRobot(backend.mj, runtime()));
@@ -318,6 +318,7 @@ async function request(message) {
     idle = null;
     motionSequence = message.real ? message.sequence : null;
     if (message.pose) {
+      bias.configure(message.dynamics);
       runtime().target.set(message.pose);
       applyTarget();
       sendMotion(false, true);

@@ -1,3 +1,4 @@
+import { BoxQP } from './qp.js';
 import { msg } from '../locales/index.js';
 import * as ort from 'onnxruntime-web/wasm';
 import { Quaternion, Vector3 } from 'three';
@@ -31,12 +32,17 @@ export async function loadKeyIK(downloads, key) {
 }
 
 export class KeyIKHands {
-  constructor(mj, ik, session) {
+  constructor(mj, model, meta, session) {
     this.mj = mj;
-    this.ik = ik;
+    this.model = model;
+    this.meta = meta;
+    this.data = new mj.MjData(model);
+    this.jp = new mj.DoubleBuffer(3 * model.nv);
+    this.jr = new mj.DoubleBuffer(3 * model.nv);
+    this.quat = new mj.DoubleBuffer(4);
+    this.targetRotation = Array(9).fill(0);
     this.session = session;
-    const { meta, model } = ik,
-      n = model.nv;
+    const n = model.nv;
     this.poses = new Float32Array(14);
     this.feeds = { poses: new ort.Tensor('float32', this.poses, [1, 2, 7]) };
     this.targets = new Float64Array(meta.frames.length * 7);
@@ -57,17 +63,19 @@ export class KeyIKHands {
     this.local = new mj.DoubleBuffer(3);
     this.world = new mj.DoubleBuffer(3);
     this.error = new Float64Array(6);
-    this.H = new Float64Array(n * n);
-    this.gradient = new Float64Array(n);
-    this.lower = new Float64Array(n);
-    this.upper = new Float64Array(n);
+    this.qp = new BoxQP(mj, n);
   }
 
-  async solve(targets, joints, yaw) {
-    const { mj, ik, poses, position, inverse, anchor, base, shoulder } = this;
-    const { model, data, meta } = ik,
+  setJoints(joints) {
+    const { data, meta } = this;
+    for (const j of meta.joints) data.qpos[j] = Math.max(meta.lower[j], Math.min(meta.upper[j], joints[j]));
+  }
+
+  async solve(targets, joints, { yaw, planned = false } = {}) {
+    const { mj, poses, position, inverse, anchor, base, shoulder } = this;
+    const { model, data, meta } = this,
       q = meta.yaw_q;
-    ik.setJoints(joints);
+    this.setJoints(joints);
     yaw = Number.isFinite(yaw) ? Math.max(meta.lower[q], Math.min(meta.upper[q], yaw)) : data.qpos[q];
     data.qpos[q] = model.qpos0[q];
     mj.mj_kinematics(model, data);
@@ -77,16 +85,22 @@ export class KeyIKHands {
     for (let side = 0; side < 2; side++) {
       const target = targets[side],
         i = side * 7;
-      position.set(target[0][3], target[1][3], target[2][3]).sub(anchor).applyQuaternion(inverse).add(anchor);
+      position.set(target[0][3], target[1][3], target[2][3]);
+      if (planned) position.toArray(this.targets, i);
+      position.sub(anchor).applyQuaternion(inverse).add(anchor);
       shoulder.fromArray(data.xanchor, meta.shoulders[side] * 3);
       position.sub(shoulder).clampLength(0, meta.reach[side]).add(shoulder).sub(base).toArray(poses, i);
-      ik.setTargetRotation(target);
-      const quat = ik.quat.GetView();
+      if (!planned) position.add(base).toArray(this.targets, i);
+      for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) this.targetRotation[j * 3 + k] = target[j][k];
+      mj.mju_mat2Quat(this.quat, this.targetRotation);
+      const quat = this.quat.GetView();
+      if (planned) this.targets.set(quat, i + 3);
       const r = this.quaternion.set(quat[1], quat[2], quat[3], quat[0]).premultiply(inverse).normalize();
       poses[i + 3] = r.w;
       poses[i + 4] = r.x;
       poses[i + 5] = r.y;
       poses[i + 6] = r.z;
+      if (!planned) this.targets.set(poses.subarray(i + 3, i + 7), i + 3);
     }
     if (!poses.every(Number.isFinite)) throw new Error(msg.keyik.invalid);
     const { angles } = await this.session.run(this.feeds);
@@ -94,47 +108,49 @@ export class KeyIKHands {
       if (angles.data.length !== model.nq + 2) throw new Error(msg.keyik.interface);
       if (!angles.data.every(Number.isFinite)) throw new Error(msg.keyik.invalid);
       data.qpos.set(angles.data.subarray(0, model.nq));
+      data.qpos[q] = planned ? yaw : model.qpos0[q];
     } finally {
       angles.dispose();
     }
     mj.mj_kinematics(model, data);
-    this.targets.set(poses);
     const { xpos, xquat } = data;
-    for (const { body, offset } of this.frames) {
-      if (offset < poses.length) {
-        this.targets[offset] += base.x;
-        this.targets[offset + 1] += base.y;
-        this.targets[offset + 2] += base.z;
-      } else {
-        for (let k = 0; k < 3; k++) this.targets[offset + k] = xpos[body * 3 + k];
-        for (let k = 0; k < 4; k++) this.targets[offset + 3 + k] = xquat[body * 4 + k];
-      }
+    for (let i = 2; i < this.frames.length; i++) {
+      const { body, offset } = this.frames[i];
+      for (let k = 0; k < 3; k++) this.targets[offset + k] = xpos[body * 3 + k];
+      for (let k = 0; k < 4; k++) this.targets[offset + 3 + k] = xquat[body * 4 + k];
     }
-    ik.setJoints(joints);
-    data.qpos[q] = model.qpos0[q];
-    this.refine(2);
-    this.refine(8);
-    data.qpos[q] = yaw;
+    this.setJoints(joints);
+    if (planned) {
+      for (let i = 0; i < 16; i++) {
+        if (!this.refine(i ? 32 : 8, true)) break;
+      }
+    } else {
+      data.qpos[q] = model.qpos0[q];
+      this.refine(2);
+      this.refine(8);
+      data.qpos[q] = yaw;
+    }
     return data.qpos;
   }
 
-  refine(priority) {
-    const { mj, ik, H, gradient, lower, upper, targets, error } = this;
-    const { model, data, meta } = ik,
-      n = model.nv;
-    ik.update();
+  refine(priority, planned = false) {
+    const { mj, model, data, meta, targets, error } = this;
+    const { H, g, lower, upper } = this.qp;
+    const n = model.nv;
+    mj.mj_kinematics(model, data);
+    mj.mj_comPos(model, data);
     const { xpos, xquat, qpos } = data;
     H.fill(0);
-    gradient.fill(0);
+    g.fill(0);
     let cost = 0;
     for (let i = 0; i < this.frames.length; i++) {
       const { body, position, rotation, offset, quat } = this.frames[i];
       const current = xquat.subarray(body * 4, body * 4 + 4);
       mj.mju_subQuat(this.local, quat, current);
       mj.mju_rotVecQuat(this.world, this.local.GetView(), current);
-      mj.mj_jacBody(model, data, ik.jp, ik.jr, body);
-      const jp = ik.jp.GetView(),
-        jr = ik.jr.GetView(),
+      mj.mj_jacBody(model, data, this.jp, this.jr, body);
+      const jp = this.jp.GetView(),
+        jr = this.jr.GetView(),
         world = this.world.GetView();
       let norm = 0;
       for (let k = 0; k < 3; k++) {
@@ -144,22 +160,23 @@ export class KeyIKHands {
       }
       const scale = i < 2 ? (priority * priority) / (1 + 3 * norm) : 1;
       cost += scale * norm;
+      if (planned && i === 1 && cost < (0.004 * priority) ** 2) return false;
       for (let row = position ? 0 : 3; row < 6; row++) {
         const J = row < 3 ? jp : jr,
           weight = row < 3 ? position : rotation,
           start = (row % 3) * n;
+        if (!planned) J[start + meta.yaw_q] = 0;
         for (let j = 0; j < n; j++) {
           const value = J[start + j] * weight * scale;
           if (!value) continue;
-          gradient[j] -= value * error[row];
+          g[j] -= value * error[row];
           for (let k = 0; k <= j; k++) H[j * n + k] += value * weight * J[start + k];
         }
       }
     }
     if (!Number.isFinite(cost)) throw new Error(msg.keyik.invalid);
     for (let j = 0; j < n; j++) {
-      for (let k = 0; k < j; k++) H[k * n + j] = H[j * n + k];
-      H[j * n + j] += 0.01 + 0.4 * cost;
+      H[j * n + j] += (planned ? 4 : 0.01) + 0.4 * cost;
       lower[j] = Math.max(-0.2, meta.lower[j] - qpos[j]);
       upper[j] = Math.min(0.2, meta.upper[j] - qpos[j]);
     }
@@ -167,11 +184,12 @@ export class KeyIKHands {
       const gap = 0.08 - side * qpos[j];
       if (gap > 0) {
         H[j * n + j] += 6;
-        gradient[j] -= side * 6 * gap;
+        g[j] -= side * 6 * gap;
       }
     }
-    lower[meta.yaw_q] = upper[meta.yaw_q] = 0;
-    const delta = ik.qp.solve(H, gradient, ik.identity, upper, lower, ik.sense, msg.physics.ik);
+    const delta = this.qp.solve();
+    if (!delta) throw new Error(msg.keyik.invalid);
     for (let i = 0; i < n; i++) qpos[i] += delta[i];
+    return planned && delta.some((v) => Math.abs(v) > 1e-5);
   }
 }

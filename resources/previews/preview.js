@@ -1,5 +1,5 @@
 import { Matrix4, Vector3 } from 'three';
-import { createStage, loadModel } from '../../src/rendering/stage.js';
+import { createStage } from '../../src/rendering/stage.js';
 import { setHolidayDecorations } from '../../src/ui/theme.js';
 import { Downloads } from '../../src/scenes/downloads.js';
 import { createNotebookRuntime } from '../../src/notebook/runtime.js';
@@ -36,7 +36,6 @@ window.previewTargets = (gallery) =>
     ? [...galleryScenes.keys()]
     : [...new Set([...Object.keys(scenes).filter((key) => scenes[key].preview), ...workspaces.keys()])];
 
-// Loading images are shared by users with and without seasonal decorations.
 setHolidayDecorations(false);
 const stage = createStage(document.querySelector('canvas'));
 const defaultFov = stage.camera.fov;
@@ -100,7 +99,7 @@ async function workspaceModel(entry) {
       );
     });
     const [source, { meta, render, frame }] = await Promise.all([visualInputs(page, downloads), state]);
-    const model = await loadModel(key, downloads, undefined, stage.invalidate, source, entry.id);
+    const model = await stage.loadModel(key, downloads, undefined, source, entry.id);
     await model.prepareRobots(page.physics.robots);
     model.applyLayout(meta);
     const environment = renderEnvironment(model, render);
@@ -129,7 +128,7 @@ window.captureScene = async (name, theme, gallery = false) => {
     visual?.dispose();
     visual = workspaces.has(name)
       ? await workspaceModel(workspaces.get(name))
-      : await loadModel(name, downloads);
+      : await stage.loadModel(name, downloads);
     stage.setModel(visual.scene, { frameCamera: false, studio: !!entry?.studio });
     current = name;
   }

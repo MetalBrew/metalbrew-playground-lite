@@ -1,6 +1,5 @@
 import { motion } from '../ui/lite-motion.js';
 
-// Keep the live canvases attached while their grid cells change.
 export function rearrange(groups, change, lifted) {
   if (motion.reduced()) return change();
   const images = groups

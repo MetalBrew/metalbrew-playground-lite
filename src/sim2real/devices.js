@@ -10,16 +10,11 @@ export function prepareDevice(info) {
     const jaw = info.grippers.includes(side),
       hand = info.wuji_hand2.includes(side);
     if (jaw && hand) throw Error('Conflicting end effectors on ' + side);
-    tools[side] = jaw ? 'gripper' : hand ? 'wuji_hand2' : null;
+    const tool = info.tools?.[side] ?? (jaw ? 'gripper' : hand ? 'wuji_hand2' : 'none');
+    tools[side] = tool === 'none' ? null : tool;
   }
-  const mixed = info.wuji_hand2.length && info.grippers.length;
-  const effector = mixed
-    ? 'mixed'
-    : info.wuji_hand2.length
-      ? 'hand'
-      : info.grippers.length
-        ? 'gripper'
-        : 'none';
+  const effector =
+    tools.left !== tools.right ? 'mixed' : tools.left === 'wuji_hand2' ? 'hand' : (tools.left ?? 'none');
   const id = 'R' + ++sequence;
   const spec = { id, model: info.model, effector, tools };
   return { id, effector, model: { spec, assets: [] } };

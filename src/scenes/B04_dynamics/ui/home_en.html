@@ -1,25 +1,43 @@
 <h1>Velocity, torque and gravity</h1>
 
-<p>Which takes more effort, holding your arm out or letting it hang? A robot also works against gravity. Use the right elbow to see how a joint corrects a position error and how much torque it needs to hold still.</p>
+<p>
+  Which takes more effort, holding your arm out or letting it hang? A robot also works against gravity. Use
+  the right elbow to see how a joint corrects a position error and how much torque it needs to hold still.
+</p>
 
 <a class="guide-card" href="#file/notebook.ipynb">
   <i data-icon="Notebook"></i>
-  <span><strong>Open notebook</strong><small>Adjust stiffness and read gravity compensation in SIM</small></span>
+  <span
+    ><strong>Open notebook</strong><small>Adjust stiffness and read gravity compensation in SIM</small></span
+  >
   <i data-icon="Right"></i>
 </a>
 
 <h2><i data-icon="Speed"></i>Change the stiffness</h2>
 
-<p>Picture a spring pulling the joint toward its target. At the same error, higher stiffness <code>kp</code> produces a larger restoring torque. The command also includes a desired angular velocity <code>dq</code>, in radians per second.</p>
+<p>
+  Picture a spring pulling the joint toward its target. At the same error, higher stiffness
+  <code>kp</code> produces a larger restoring torque. The command also includes a desired angular velocity
+  <code>dq</code>, in radians per second.
+</p>
 
 <ol class="guide-steps">
-  <li>Keep the 0.8 radian target and <code>dq=0.2</code>. Run the cell with stiffness 40 and note the measured angle.</li>
-  <li>Repeat from the same pose with only <code>kp</code> changed to 80. Compare the final error and watch for oscillation.</li>
+  <li>
+    Keep the 0.8 radian target and <code>dq=0.2</code>. Run the cell with stiffness 40 and note the measured
+    angle.
+  </li>
+  <li>
+    Repeat from the same pose with only <code>kp</code> changed to 80. Compare the final error and watch for
+    oscillation.
+  </li>
 </ol>
 
 <h2><i data-icon="Balance"></i>Isolate gravity</h2>
 
-<p>The final cell uses <code>elbow.gravity</code> to estimate the torque needed to balance gravity in the current pose, in newton meters. Try a different elbow angle and read it again.</p>
+<p>
+  The final cell uses <code>elbow.gravity</code> to estimate the torque needed to balance gravity in the
+  current pose, in newton meters. Try a different elbow angle and read it again.
+</p>
 
 <aside class="guide-note">
   <i data-icon="Tips"></i>
@@ -28,6 +46,9 @@
 
 <a class="guide-card" href="#chat">
   <i data-icon="ChartLine"></i>
-  <span>Sample gravity compensation at three elbow angles in simulation. Plot torque against angle and add the code to the notebook.</span>
+  <span
+    >Sample gravity compensation at three elbow angles in simulation. Plot torque against angle and add the
+    code to the notebook.</span
+  >
   <i data-icon="Right"></i>
 </a>

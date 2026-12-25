@@ -40,7 +40,7 @@ export function handCurve({ fingers, window_s, drop_m, error_rad }) {
     if (!Number.isFinite(time) || time <= history.at(-1)?.time) return;
     const point = { time, gaps_m: {}, error_rad: {}, effort: {} };
     const warnings = [];
-    // Every gap is measured against the thumb, even when only a finger is selected.
+
     const commands = target && !selected.includes('thumb') ? target.slice(0, 4) : [];
     for (const finger of selected) {
       const index = digits.indexOf(finger);
@@ -54,7 +54,7 @@ export function handCurve({ fingers, window_s, drop_m, error_rad }) {
       if (tips && index)
         point.gaps_m[finger] = Math.hypot(...tips.slice(3 * index, 3 * index + 3).map((v, i) => v - tips[i]));
     }
-    // Compare only samples from one uninterrupted hold, after command tracking has settled.
+
     if (
       !angles ||
       !tips ||

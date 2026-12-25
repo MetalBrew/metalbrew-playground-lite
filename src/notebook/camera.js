@@ -8,13 +8,9 @@ import {
   NoBlending,
   NoToneMapping,
   Color,
-  DepthTexture,
-  HalfFloatType,
 } from 'three';
 import { createCameraOutput } from '../rendering/camera-output.js';
 import { emissionLayer } from '../rendering/render-state.js';
-import { createSensor } from './head-camera.js';
-
 export function createCameraCapture(stage) {
   const width = 320,
     height = 240,
@@ -34,34 +30,21 @@ export function createCameraCapture(stage) {
     };
   }
   const depthMaterial = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, blending: NoBlending });
-  let queue = Promise.resolve(),
-    sensor,
-    opticalTarget,
-    sensorTarget,
-    canvas;
+  let queue = Promise.resolve(), canvas;
   const standard = createSource(width, height, 0);
-  let inspection, depthTarget;
+  let inspection, wide, depthTarget;
   const capture = (pose) => run(() => read(() => renderFrame(pose)));
   capture.batch = (poses) => run(() => Promise.all(poses.map((pose, i) => read(() => renderFrame(pose, i)))));
   async function renderFrame(pose, index = 0) {
-    if (pose.resolution) {
-      const [w, h] = pose.resolution;
-      if (![w, h].every((x) => Number.isInteger(x) && x >= 1 && x <= 4096) || w * h > 8388608)
-        throw Error('Invalid camera dimensions');
-      if (inspection?.width !== w || inspection.height !== h) {
-        inspection?.pipeline.dispose();
-        inspection = createSource(w, h, 4);
-      }
-    }
+    const source = sourceFor(pose);
     if (!Number.isFinite(pose.ev ?? 0)) throw Error('Invalid exposure compensation');
-    const source = pose.resolution ? inspection : standard;
     const { width, height, pipeline } = source;
     const pixels = (source.pixels[index] ??= new Uint8Array(width * height * 4));
     const packed = pose.depth && (source.packed[index] ??= new Uint8Array(pixels.length));
-    const clip = pose.name.startsWith('head_') ? 0.05 : near;
+    const clip = pose.fisheye || pose.name.startsWith('head_') ? 0.05 : near;
     project(pose, width, height, clip, far);
     const { renderer, scene } = stage;
-    const target = pipeline.render();
+    const target = pipeline.render(pose.fisheye);
     const reads = [renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height, pixels)];
     const gain = 2 ** (pose.ev ?? 0);
     const rgb = new Uint8ClampedArray(width * height * 3);
@@ -108,9 +91,8 @@ export function createCameraCapture(stage) {
     camera.aspect = w / h;
     camera.near = n;
     camera.far = f;
-    camera.fov = pose.profile
-      ? (2 * Math.atan((h * pose.profile.pixelPitch) / (2 * pose.profile.focalLength)) * 180) / Math.PI
-      : pose.fov;
+    if (pose.fisheye) return;
+    camera.fov = pose.fov;
     camera.updateProjectionMatrix();
   }
 
@@ -136,78 +118,44 @@ export function createCameraCapture(stage) {
     }
   }
 
-  capture.jpeg = async (poses) => {
-    const { profile, w, h, images } = await run(() =>
-      read(async () => {
-        const { renderer, scene } = stage;
-        const profile = poses[0].profile;
-        const { width: w, height: h, near: n, far: f } = profile ?? { width, height, near, far };
-        if (profile) {
-          sensor ??= createSensor();
-          opticalTarget ??= new WebGLRenderTarget(w, h, {
-            type: HalfFloatType,
-            depthTexture: new DepthTexture(w, h),
-          });
-          sensorTarget ??= new WebGLRenderTarget(w, h, { depthBuffer: false });
-          renderer.toneMapping = NoToneMapping;
-          sensor.begin(performance.now() / 1000);
-        }
-        const frames = poses.map((pose, i) => {
-          project(pose, w, h, n, f);
-          let output;
-          if (profile) {
-            renderer.setRenderTarget(opticalTarget);
-            renderer.render(scene, camera);
-            sensor.render(renderer, opticalTarget, sensorTarget, pose.profile, i);
-            output = sensorTarget;
-          } else output = standard.pipeline.render();
-          const pixels = new Uint8Array(w * h * 4);
-          return renderer.readRenderTargetPixelsAsync(output, 0, 0, w, h, pixels).then(() => pixels);
-        });
-        return { profile, w, h, images: await Promise.all(frames) };
-      }),
-    );
+  function sourceFor(pose) {
+    if (!pose.resolution) return standard;
+    const [w, h] = pose.resolution;
+    if (![w, h].every((x) => Number.isInteger(x) && x >= 1 && x <= 4096) || w * h > 8388608)
+      throw Error('Invalid camera dimensions');
+    const source = pose.fisheye ? wide : inspection;
+    if (source?.width === w && source.height === h) return source;
+    source?.pipeline.dispose();
+    return pose.fisheye ? (wide = createSource(w, h, 0)) : (inspection = createSource(w, h, 4));
+  }
+
+  capture.jpeg = (pose) => run(async () => {
+    const source = sourceFor(pose);
+    const { width: w, height: h, pipeline } = source;
+    const pixels = (source.pixels[0] ??= new Uint8Array(w * h * 4));
+    await read(() => {
+      project(pose, w, h, pose.fisheye ? 0.05 : near, far);
+      return stage.renderer.readRenderTargetPixelsAsync(pipeline.render(pose.fisheye), 0, 0, w, h, pixels);
+    });
     canvas ??= document.createElement('canvas');
-    if (canvas.width !== w * poses.length) canvas.width = w * poses.length;
+    if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
     const context = canvas.getContext('2d', { alpha: false });
-    const eye = context.createImageData(w, h),
-      rowSize = w * 4;
-    let luminance = 0,
-      samples = 0;
-    for (const [i, raw] of images.entries()) {
-      for (let y = 0; y < h; y++) {
-        const start = (h - 1 - y) * rowSize;
-        eye.data.set(raw.subarray(start, start + rowSize), y * rowSize);
-      }
-      if (profile)
-        for (let y = h * 0.25; y < h * 0.75; y += 32)
-          for (let x = w * 0.2; x < w * 0.8; x += 32) {
-            const index = (Math.floor(y) * w + Math.floor(x)) * 4;
-            luminance += 0.2126 * raw[index] + 0.7152 * raw[index + 1] + 0.0722 * raw[index + 2];
-            samples++;
-          }
-      context.putImageData(eye, i * w, 0);
-    }
-    if (profile && samples) sensor.meter(luminance / (255 * samples));
-    const image = await new Promise((resolve, reject) =>
-      canvas.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new Error(msg.notebook.encodingFailed))),
-        'image/jpeg',
-        0.91,
-      ),
-    );
-    return new Uint8Array(await image.arrayBuffer());
-  };
+    const image = (source.image ??= context.createImageData(w, h));
+    const stride = w * 4;
+    for (let y = 0; y < h; y++)
+      image.data.set(pixels.subarray((h - 1 - y) * stride, (h - y) * stride), y * stride);
+    context.putImageData(image, 0, 0);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.91));
+    if (!blob) throw new Error(msg.notebook.encodingFailed);
+    return new Uint8Array(await blob.arrayBuffer());
+  });
   capture.dispose = () => {
     standard.pipeline.dispose();
+    wide?.pipeline.dispose();
     inspection?.pipeline.dispose();
     depthTarget?.dispose();
     depthMaterial.dispose();
-    opticalTarget?.depthTexture.dispose();
-    opticalTarget?.dispose();
-    sensorTarget?.dispose();
-    sensor?.dispose();
   };
   return capture;
 }

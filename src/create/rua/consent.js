@@ -27,7 +27,5 @@ export async function confirmRealRua(signal) {
   accepted = true;
   try {
     localStorage.setItem(key, 'yes');
-  } catch {
-    // Private browsing can restrict persistence. Keep this page's acknowledgement.
-  }
+  } catch {}
 }

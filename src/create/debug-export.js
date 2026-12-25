@@ -1,9 +1,9 @@
 import { pack } from '../../resources/workshop/archive.mjs';
-import { toBase64 } from '../authoring/base64.js';
+import { fromBase64, toBase64 } from '../authoring/base64.js';
 import { privateField, redact } from './debug.js';
 
 const fields =
-  'prompt sender userTask photo sent directory paths previews attachments scene backend model answer final finalAt reason outcome elapsed error notes skills solver undone'.split(
+  'prompt sender userTask photo sent directory paths previews attachments scene backend model answer final finalAt reason outcome elapsed error notes skills keyik undone'.split(
     ' ',
   );
 
@@ -36,11 +36,8 @@ export function debugFile(chat, id, apiKey) {
       const ext = /^(?:image|audio|video)\/(\w+)$/.exec(mime)?.[1] ?? 'bin';
       const name = 'media/attachment-' + media.size + '.' + ext;
       try {
-        bytes ??= Uint8Array.fromBase64
-          ? Uint8Array.fromBase64(base64)
-          : Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+        bytes ??= fromBase64(base64);
       } catch {
-        // A failed tool call can contain incomplete image data.
         return redact((prefix ?? '') + base64, apiKey);
       }
       media.set(base64, name);
@@ -89,7 +86,7 @@ export function debugFile(chat, id, apiKey) {
           messages: phase.messages.map((message) => ({ ...message, photo: message.photo })),
         })),
       );
-    const changes = running ? chat.task.diff : item.changes ?? item.diff;
+    const changes = running ? chat.task.diff : (item.changes ?? item.diff);
     if (changes?.size) save('workspace/changes', Object.fromEntries(changes));
     for (const [group, entries] of Map.groupBy(events, (event) => category(event.type))) save(group, entries);
     return {

@@ -1,42 +1,120 @@
-import { msg } from '../locales/index.js';
-const flat = (a) => (Array.isArray(a[0]) ? a.flat() : a);
+export class BoxQP {
+  constructor(mj, n) {
+    this.mj = mj;
+    this.x = new mj.DoubleBuffer(n);
+    this.work = new mj.DoubleBuffer(n * (n + 7));
+    this.H = new Float64Array(n * n);
+    this.g = new Float64Array(n);
+    this.lower = new Float64Array(n);
+    this.upper = new Float64Array(n).fill(Infinity);
+  }
 
-export async function initQP(downloads) {
-  await downloads.load(['physics/daqp.mjs', 'physics/daqp.wasm']);
-  const load = (await downloads.module('physics/daqp.mjs')).default;
-  const mod = await load({
-    wasmBinary: downloads.bytes('physics/daqp.wasm'),
-    locateFile: () => new URL('physics/daqp.wasm', self.location.origin + import.meta.env.BASE_URL).href,
-  });
-  return createQP(mod);
+  solve() {
+    const { mj, x, work, H, g, lower, upper } = this;
+    x.GetView().fill(0);
+    if (mj.mju_boxQP(x, work, null, H, g, lower, upper) < 0) return null;
+    const result = x.GetView();
+    return result.every(Number.isFinite) ? result : null;
+  }
+
+  dispose() {
+    this.x.delete();
+    this.work.delete();
+  }
 }
 
-export function createQP(mod) {
-  const nmax = 80;
-  let mmax = 64 + nmax;
-  const capacities = [nmax * nmax, nmax, nmax * mmax, mmax, mmax, mmax, nmax];
-  const pointers = capacities.map((n, i) => mod._malloc(n * (i === 5 ? 4 : 8)));
-  const solve = (H, f, A, upper, lower, sense, context = msg.qp.title) => {
-    if (f.length > nmax) throw new RangeError(msg.qp.workspace);
-    if (upper.length > mmax) {
-      mmax = Math.max(upper.length, mmax * 2);
-      for (let i = 2; i < 6; i++) {
-        mod._free(pointers[i]);
-        pointers[i] = mod._malloc(mmax * (i === 2 ? nmax : 1) * (i === 5 ? 4 : 8));
-      }
+export class Projection {
+  constructor(mj, size, weights, coupled = []) {
+    this.mj = mj;
+    this.inverse = Float64Array.from({ length: size }, (_, i) => (weights ? 1 / weights[i] : 1));
+    this.result = new Float64Array(size);
+    this.reserve(size + coupled.length + 16);
+    for (let i = 0; i < size; i++) this.matrix[i * size + i] = 1;
+    coupled.forEach(({ row }, i) => this.matrix.set(row, (size + i) * size));
+    this.allocate(4);
+  }
+
+  reserve(count) {
+    if (this.lower && count <= this.lower.length) return;
+    const capacity = Math.max(count, (this.lower?.length ?? 0) * 2);
+    const matrix = new Float64Array(capacity * this.result.length);
+    const lower = new Float64Array(capacity);
+    const upper = new Float64Array(capacity).fill(Infinity);
+    if (this.lower) {
+      matrix.set(this.matrix);
+      lower.set(this.lower);
+      upper.set(this.upper);
     }
-    mod.HEAPF64.set(flat(H), pointers[0] / 8);
-    mod.HEAPF64.set(f, pointers[1] / 8);
-    mod.HEAPF64.set(flat(A), pointers[2] / 8);
-    mod.HEAPF64.set(upper, pointers[3] / 8);
-    mod.HEAPF64.set(lower, pointers[4] / 8);
-    mod.HEAP32.set(sense, pointers[5] / 4);
-    mod.HEAPF64.fill(0, pointers[6] / 8, pointers[6] / 8 + f.length);
-    const status = mod._solve_qp(f.length, upper.length, ...pointers);
-    if (status !== 1) throw new Error(`${context} · DAQP status ${status}`);
-    const result = mod.HEAPF64.subarray(pointers[6] / 8, pointers[6] / 8 + f.length);
-    if (!result.every(Number.isFinite)) throw new Error(msg.qp.invalid);
-    return result;
-  };
-  return { solve, mod, dispose: () => pointers.forEach((p) => mod._free(p)) };
+    this.matrix = matrix;
+    this.lower = lower;
+    this.upper = upper;
+  }
+
+  allocate(n) {
+    this.qp?.dispose();
+    this.qp = new BoxQP(this.mj, n);
+    this.active = new Int32Array(n);
+    this.scale = new Float64Array(n);
+  }
+
+  solve(target, count) {
+    const { inverse, result, matrix, lower, upper, active, scale } = this;
+    const { H, g } = this.qp;
+    const n = inverse.length;
+    const width = g.length;
+    result.set(target);
+    H.fill(0);
+    g.fill(0);
+    for (let i = 0; i < width; i++) H[i * width + i] = 1 + 1e-12;
+    for (let k = 0; ; k++) {
+      let worst = 1e-8,
+        row = -1,
+        sign;
+      for (let i = 0; i < count; i++) {
+        let value = i < n ? result[i] : 0;
+        if (i >= n) for (let j = 0; j < n; j++) value += matrix[i * n + j] * result[j];
+        const gap = Math.max(lower[i] - value, value - upper[i]);
+        if (gap > worst) {
+          worst = gap;
+          row = i;
+          sign = value < lower[i] ? 1 : -1;
+        }
+      }
+      if (row < 0) return result;
+      if (k === width) {
+        this.allocate(width * 2);
+        return this.solve(target, count);
+      }
+      const start = row * n;
+      let norm = 0,
+        offset = -(sign > 0 ? lower[row] : upper[row]);
+      for (let j = 0; j < n; j++) {
+        const a = matrix[start + j];
+        norm += a * a * inverse[j];
+        offset += a * target[j];
+      }
+      if (!norm) return null;
+      active[k] = start;
+      scale[k] = sign / Math.sqrt(norm);
+      g[k] = offset * scale[k];
+      for (let i = 0; i < k; i++) {
+        if (active[i] === start && scale[i] === scale[k]) return null;
+        let dot = 0;
+        for (let j = 0; j < n; j++) dot += matrix[start + j] * matrix[active[i] + j] * inverse[j];
+        H[k * width + i] = dot * scale[i] * scale[k];
+      }
+      const dual = this.qp.solve();
+      if (!dual) return null;
+      result.set(target);
+      for (let i = 0; i <= k; i++) {
+        const factor = dual[i] * scale[i];
+        for (let j = 0; j < n; j++) result[j] += factor * matrix[active[i] + j] * inverse[j];
+      }
+      if (!result.every(Number.isFinite)) return null;
+    }
+  }
+
+  dispose() {
+    this.qp.dispose();
+  }
 }

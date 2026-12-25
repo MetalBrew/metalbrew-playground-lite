@@ -7,6 +7,19 @@ import { musicProgram } from './music-program.js';
 const sampleRate = 48000;
 let module;
 
+function smoothLoop(channels, rate, loop) {
+  const start = Math.round(loop[0] * rate),
+    end = Math.min(channels[0].length, Math.round(loop[1] * rate)),
+    fade = Math.min(start, end - start, Math.round(rate * 0.006));
+  for (let i = 0; i < fade; i++) {
+    const mix = 0.5 - 0.5 * Math.cos((Math.PI * (i + 1)) / fade);
+    for (const channel of channels) {
+      const at = end - fade + i;
+      channel[at] += mix * (channel[start - fade + i] - channel[at]);
+    }
+  }
+}
+
 async function recordings(compiled, downloads, decode) {
   const banks = new Map(),
     samples = {};
@@ -29,6 +42,8 @@ async function recordings(compiled, downloads, decode) {
         samples[id] = await decode(bank[file], compiled.sources[id].sampleRate ?? 44100);
         const { left, right, rate } = samples[id];
         const channels = right ? [left, right] : [left];
+        const source = compiled.sources[id];
+        if (source.format === 'webaudiofont' && source.loop) smoothLoop(channels, rate, source.loop);
         let peak = 1;
         for (const channel of channels) {
           for (let i = 0; i < channel.length; i++) peak = Math.max(peak, Math.abs(channel[i]));
@@ -52,11 +67,23 @@ async function recordings(compiled, downloads, decode) {
     if (speed !== undefined) (item.p ??= {}).speed = speed * seconds;
     if (loop) item.src.loop = loop.map((x) => x * seconds);
   }
-  for (const { src } of compiled.score.events) {
+  for (const event of compiled.score.events) {
+    const { src } = event;
+    if (src.sample?.startsWith('gm/') && event.p?.release == null) {
+      const bowed = /^gm\/(violin|cello|string_ensemble_1)\//.test(src.sample);
+      const wind = /^gm\/(flute|clarinet|alto_sax|trumpet)\//.test(src.sample);
+      if (bowed || wind) {
+        const p = (event.p ??= {});
+        p.attack = Math.min(event.d * 0.15, bowed ? 0.024 : 0.009);
+        p.decay = 0.001;
+        p.sustain = 1;
+        p.release = Math.min(event.d * 0.55, bowed ? 0.19 : 0.095);
+      }
+    }
     if (!src.loop) continue;
     const { rate, left } = samples[src.sample];
-    const end = Math.min(left.length / rate, src.loop[1]);
-    src.loop = [Math.min(src.loop[0], end - 0.01), end];
+    const end = left.length / rate;
+    if (src.loop[1] > end) src.loop = [Math.max(0, Math.min(src.loop[0], end - 0.01)), end];
   }
   return samples;
 }

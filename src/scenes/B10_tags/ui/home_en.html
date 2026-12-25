@@ -1,6 +1,9 @@
 <h1>AprilTag localization</h1>
 
-<p>The head camera sees two black and white squares. These are <strong>AprilTags</strong>. Each pattern encodes an ID, so the robot can tell the cylinder and coaster apart even if they swap places.</p>
+<p>
+  The head camera sees two black and white squares. These are <strong>AprilTags</strong>. Each pattern encodes
+  an ID, so the robot can tell the cylinder and coaster apart even if they swap places.
+</p>
 
 <div class="guide-grid">
   <div class="guide-stat"><strong>Tag 1</strong>Top of cylinder</div>
@@ -9,19 +12,31 @@
 
 <a class="guide-card" href="#file/notebook.ipynb">
   <i data-icon="Notebook"></i>
-  <span><strong>Open notebook</strong><small>Detect both tags in SIM and measure their separation</small></span>
+  <span
+    ><strong>Open notebook</strong><small>Detect both tags in SIM and measure their separation</small></span
+  >
   <i data-icon="Right"></i>
 </a>
 
 <h2><i data-icon="Ruler"></i>Across the table or through space?</h2>
 
-<p>Run <code>robot.head.tags()</code> to get two sets of coordinates. Each gives a tag center relative to the robot base in meters. The final cell uses <code>math.dist</code> to measure the straight line between them.</p>
+<p>
+  Run <code>robot.head.tags()</code> to get two sets of coordinates. Each gives a tag center relative to the
+  robot base in meters. The final cell uses <code>math.dist</code> to measure the straight line between them.
+</p>
 
-<p>The cylinder top sits above the coaster. Use just the first two coordinates to measure horizontal distance. Bring the cylinder closer, take a fresh image and recalculate. Did the difference between the two measurements grow or shrink?</p>
+<p>
+  The cylinder top sits above the coaster. Use just the first two coordinates to measure horizontal distance.
+  Bring the cylinder closer, take a fresh image and recalculate. Did the difference between the two
+  measurements grow or shrink?
+</p>
 
 <aside class="guide-note">
   <i data-icon="Camera"></i>
-  <p>The last cell reuses old positions. After moving an object, keep both tags visible and refresh <code>tags</code> first.</p>
+  <p>
+    The last cell reuses old positions. After moving an object, keep both tags visible and refresh
+    <code>tags</code> first.
+  </p>
 </aside>
 
 <h2 data-interactive><i data-icon="Experiment"></i>Put the measurements to work</h2>
@@ -29,12 +44,18 @@
 <nav class="guide-stack" data-interactive>
   <a class="guide-card" href="#chat">
     <i data-icon="ChartLine"></i>
-    <span>Add a top view of the tag centers to the notebook and show horizontal and 3D distances side by side.</span>
+    <span
+      >Add a top view of the tag centers to the notebook and show horizontal and 3D distances side by
+      side.</span
+    >
     <i data-icon="Right"></i>
   </a>
   <a class="guide-card" href="#chat">
     <i data-icon="Ruler"></i>
-    <span>Draw a physical tabletop setup from the scene. Include tag sizes, placement and the camera parameters to calibrate on a real robot.</span>
+    <span
+      >Draw a physical tabletop setup from the scene. Include tag sizes, placement and the camera parameters
+      to calibrate on a real robot.</span
+    >
     <i data-icon="Right"></i>
   </a>
 </nav>

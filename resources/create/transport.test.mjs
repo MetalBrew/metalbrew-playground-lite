@@ -268,7 +268,7 @@ test('the settings connection test uses the same incremental transport as the ag
   });
   const result = await probeModel(config, new AbortController().signal);
   assert.equal(result.image, true);
-  assert.equal(result.continuation, false); // A gateway that ignored the ID only returned OK.
+  assert.equal(result.continuation, false);
   assert.equal(requests.length, 2);
   assert.equal(requests[1].previous_response_id, 'resp_1');
   assert.deepEqual(

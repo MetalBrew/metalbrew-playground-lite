@@ -8,6 +8,7 @@ import { packPreset } from './preset.js';
 import { evaluationAgent } from './evaluation-agent.js';
 import { commitMotion, studioState as state } from '../studio/store.js';
 import { sceneEntry } from '../../../scenes/index.js';
+import { strFromU8 } from 'fflate';
 
 export async function evaluate(config, notify = () => {}, prepare = false) {
   const entry = sceneEntry('D01_motion_generation'),
@@ -555,7 +556,7 @@ export async function evaluate(config, notify = () => {}, prepare = false) {
     const mix = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(restored.mix.slice().buffer);
     check(
       'package:walzer-roundtrip',
-      action.sound.type === 'audio/flac' &&
+      strFromU8(action.mix.subarray(0, 4)) === 'fLaC' &&
         !action.music.samples &&
         restored.music.timeline.events.length === 3 &&
         restored.metadata.scripts.length === 3 &&

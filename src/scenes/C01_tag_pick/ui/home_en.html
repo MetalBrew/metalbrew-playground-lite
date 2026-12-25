@@ -1,6 +1,9 @@
 <h1>Place a cylinder on a coaster</h1>
 
-<p>In SIM, face both tags up, open the notebook and select <strong>Run all</strong>. Resetting the scene varies the layout. The robot locates the cylinder before grasping and the coaster again after lifting.</p>
+<p>
+  In SIM, face both tags up, open the notebook and select <strong>Run all</strong>. Resetting the scene varies
+  the layout. The robot locates the cylinder before grasping and the coaster again after lifting.
+</p>
 
 <a class="guide-card" href="#file/notebook.ipynb">
   <i data-icon="Notebook"></i>
@@ -10,7 +13,10 @@
 
 <h2><i data-icon="Ruler"></i>Why subtract here and add there?</h2>
 
-<p>The cylinder is 6 cm tall. Grip 1.6 cm below tag 1 so the housing clears the top. When the cylinder rests on the coaster, the same grip point is 4.4 cm above tag 2.</p>
+<p>
+  The cylinder is 6 cm tall. Grip 1.6 cm below tag 1 so the housing clears the top. When the cylinder rests on
+  the coaster, the same grip point is 4.4 cm above tag 2.
+</p>
 
 <div class="guide-grid">
   <div class="guide-stat"><strong>−1.6 cm</strong>Below tag 1 to grip</div>
@@ -19,11 +25,19 @@
 
 <h2><i data-icon="Robot"></i>Follow the gripper</h2>
 
-<p><code>arm.pick_place(pick, locate_pad)</code> lifts the cylinder <strong>5.5 cm</strong> and checks the jaw opening after taking a new picture of tag 2. The transfer stops before moving across if the opening is unavailable or smaller than the cylinder radius, or if tag 2 is missing. The returned <code>error_m</code> measures the gripper's position error at release, not the cylinder's final offset.</p>
+<p>
+  <code>arm.pick_place(pick, locate_pad)</code> lifts the cylinder <strong>5.5 cm</strong> and checks the jaw
+  opening after taking a new picture of tag 2. The transfer stops before moving across if the opening is
+  unavailable or smaller than the cylinder radius, or if tag 2 is missing. The returned
+  <code>error_m</code> measures the gripper's position error at release, not the cylinder's final offset.
+</p>
 
 <aside class="guide-note">
   <i data-icon="Tips"></i>
-  <p>Once the fingers open and retreat, check that the cylinder stands upright at the center. Move it off tag 2 and take a fresh image before the next run.</p>
+  <p>
+    Once the fingers open and retreat, check that the cylinder stands upright at the center. Move it off tag 2
+    and take a fresh image before the next run.
+  </p>
 </aside>
 
 <h2 data-interactive><i data-icon="Experiment"></i>Test different starting points in Chat</h2>
@@ -31,12 +45,18 @@
 <nav class="guide-stack" data-interactive>
   <a class="guide-card" href="#chat">
     <i data-icon="Camera"></i>
-    <span>Run the current notebook in SIM to place the cylinder on the coaster. Report the grip width and placement error.</span>
+    <span
+      >Run the current notebook in SIM to place the cylinder on the coaster. Report the grip width and
+      placement error.</span
+    >
     <i data-icon="Right"></i>
   </a>
   <a class="guide-card" href="#chat">
     <i data-icon="ChartLine"></i>
-    <span>Repeat from three starting positions. Localize each time and record the horizontal distance from the landing point to the coaster center.</span>
+    <span
+      >Repeat from three starting positions. Localize each time and record the horizontal distance from the
+      landing point to the coaster center.</span
+    >
     <i data-icon="Right"></i>
   </a>
 </nav>

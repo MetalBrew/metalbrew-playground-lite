@@ -14,61 +14,228 @@
   grid-template-columns: minmax(0, 1fr);
 }
 #example-page .description-text > *,
-#example-page :is(.guide-stack,.guide-grid,.guide-row,[data-panel]) > * { margin: 0; min-width: 0 }
-#example-page .description-text > * + * { margin-top: var(--guide-paragraph-gap) }
-#example-page .description-text > * + :is(h2,h3) { margin-top: var(--guide-section-gap) }
-#example-page .description-text > :is(h2,h3) + * { margin-top: var(--guide-heading-gap) }
-#example-page .description-text > :is(h2,h3) {
-  display: flex; gap: 8px; align-items: center; line-height: var(--guide-heading-line); text-wrap: pretty;
+#example-page :is(.guide-stack, .guide-grid, .guide-row, [data-panel]) > * {
+  margin: 0;
+  min-width: 0;
+}
+#example-page .description-text > * + * {
+  margin-top: var(--guide-paragraph-gap);
+}
+#example-page .description-text > * + :is(h2, h3) {
+  margin-top: var(--guide-section-gap);
+}
+#example-page .description-text > :is(h2, h3) + * {
+  margin-top: var(--guide-heading-gap);
+}
+#example-page .description-text > :is(h2, h3) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  line-height: var(--guide-heading-line);
+  text-wrap: pretty;
 }
 :where(#example-page) i[data-icon] {
-  background: currentColor; display: inline-block; flex: none; font-size: 20px; color: var(--guide-accent); width: 1em; height: 1em;
+  background: currentColor;
+  display: inline-block;
+  flex: none;
+  font-size: 20px;
+  color: var(--guide-accent);
+  width: 1em;
+  height: 1em;
 }
 #example-page .guide-card {
-  display: flex; align-items: center; gap: var(--guide-gap);
-  padding: 12px var(--guide-pad); border-radius: var(--guide-radius);
-  background: var(--card); color: var(--ink); text-decoration: none;
-  transition: background var(--motion-feedback), color var(--motion-feedback);
+  display: flex;
+  align-items: center;
+  gap: var(--guide-gap);
+  padding: 12px var(--guide-pad);
+  border-radius: var(--guide-radius);
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+  transition:
+    background var(--motion-feedback),
+    color var(--motion-feedback);
 }
-#example-page .description-text > :is(.guide-card, nav) + .guide-card { margin-top: var(--guide-card-gap) }
-#example-page .guide-card > i:first-child { font-size: 23px }
-#example-page .guide-card > i:last-child { font-size: 16px; margin-left: auto }
-#example-page .guide-card > span { flex: 1; min-width: 0; line-height: var(--guide-card-line); font-size: var(--text-compact); color: var(--ink) }
-#example-page .guide-card > span strong { display: block; font-size: var(--text-body); line-height: var(--guide-heading-line); color: var(--ink) }
-#example-page .guide-card > span small { display: block; margin-top: 3px; font: inherit; color: var(--text) }
-#example-page .guide-inline { color: var(--guide-accent); font-weight: var(--weight-control); text-underline-offset: .22em }
-#example-page .guide-inline > i { vertical-align: middle; margin-inline-end: 4px }
-#example-page .guide-card:hover, #example-page button[data-run]:enabled:hover { background: var(--card-hover) }
-#example-page .guide-card:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px }
-#example-page :is(.guide-box,.guide-note,.guide-stat) { background: var(--guide-bg); padding: var(--guide-pad); border-radius: var(--guide-radius) }
-#example-page .guide-note { display: flex; gap: 10px; align-items: flex-start; font-size: var(--text-compact); line-height: 1.6 }
-#example-page .guide-note > i { margin-top: 1px }
-#example-page .guide-note > p, #example-page .guide-box > :last-child { margin-bottom: 0 }
-#example-page .guide-box > :first-child { margin-top: 0 }
-#example-page :is(.guide-stack,.guide-grid,[data-panel]) { display: grid; gap: var(--guide-gap); grid-template-columns: minmax(0, 1fr) }
-#example-page .guide-stack { gap: var(--guide-card-gap) }
-#example-page .guide-grid { grid-template-columns: repeat(auto-fit, minmax(min(136px, 100%), 1fr)) }
-#example-page nav.guide-grid { grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap: var(--guide-card-gap) }
-#example-page nav.guide-grid .guide-card { gap: 8px; padding-inline: 11px }
-#example-page .guide-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px }
-#example-page .guide-stat { display: grid; gap: 4px; font-size: var(--text-compact) }
-#example-page .guide-stat :is(strong,output) { font-size: var(--text-section); color: var(--guide-accent); font-weight: var(--weight-heading); font-variant-numeric: tabular-nums }
-#example-page .guide-tag { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 99px; font-size: var(--text-caption); font-weight: var(--weight-control); color: var(--guide-accent); background: var(--guide-tint) }
-#example-page .guide-steps { list-style: none; padding: 0; counter-reset: step; display: grid; gap: var(--guide-step-gap) }
-#example-page .guide-steps > li { display: block; margin: 0; padding-left: 32px; position: relative; counter-increment: step }
+#example-page .description-text > :is(.guide-card, nav) + .guide-card {
+  margin-top: var(--guide-card-gap);
+}
+#example-page .guide-card > i:first-child {
+  font-size: 23px;
+}
+#example-page .guide-card > i:last-child {
+  font-size: 16px;
+  margin-left: auto;
+}
+#example-page .guide-card > span {
+  flex: 1;
+  min-width: 0;
+  line-height: var(--guide-card-line);
+  font-size: var(--text-compact);
+  color: var(--ink);
+}
+#example-page .guide-card > span strong {
+  display: block;
+  font-size: var(--text-body);
+  line-height: var(--guide-heading-line);
+  color: var(--ink);
+}
+#example-page .guide-card > span small {
+  display: block;
+  margin-top: 3px;
+  font: inherit;
+  color: var(--text);
+}
+#example-page .guide-inline {
+  color: var(--guide-accent);
+  font-weight: var(--weight-control);
+  text-underline-offset: 0.22em;
+}
+#example-page .guide-inline > i {
+  vertical-align: middle;
+  margin-inline-end: 4px;
+}
+#example-page .guide-card:hover,
+#example-page button[data-run]:enabled:hover {
+  background: var(--card-hover);
+}
+#example-page .guide-card:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+#example-page :is(.guide-box, .guide-note, .guide-stat) {
+  background: var(--guide-bg);
+  padding: var(--guide-pad);
+  border-radius: var(--guide-radius);
+}
+#example-page .guide-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: var(--text-compact);
+  line-height: 1.6;
+}
+#example-page .guide-note > i {
+  margin-top: 1px;
+}
+#example-page .guide-note > p,
+#example-page .guide-box > :last-child {
+  margin-bottom: 0;
+}
+#example-page .guide-box > :first-child {
+  margin-top: 0;
+}
+#example-page :is(.guide-stack, .guide-grid, [data-panel]) {
+  display: grid;
+  gap: var(--guide-gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+#example-page .guide-stack {
+  gap: var(--guide-card-gap);
+}
+#example-page .guide-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(136px, 100%), 1fr));
+}
+#example-page nav.guide-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  gap: var(--guide-card-gap);
+}
+#example-page nav.guide-grid .guide-card {
+  gap: 8px;
+  padding-inline: 11px;
+}
+#example-page .guide-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#example-page .guide-stat {
+  display: grid;
+  gap: 4px;
+  font-size: var(--text-compact);
+}
+#example-page .guide-stat :is(strong, output) {
+  font-size: var(--text-section);
+  color: var(--guide-accent);
+  font-weight: var(--weight-heading);
+  font-variant-numeric: tabular-nums;
+}
+#example-page .guide-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 99px;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-control);
+  color: var(--guide-accent);
+  background: var(--guide-tint);
+}
+#example-page .guide-steps {
+  list-style: none;
+  padding: 0;
+  counter-reset: step;
+  display: grid;
+  gap: var(--guide-step-gap);
+}
+#example-page .guide-steps > li {
+  display: block;
+  margin: 0;
+  padding-left: 32px;
+  position: relative;
+  counter-increment: step;
+}
 #example-page .guide-steps > li::before {
-  content: counter(step); display: grid; place-items: center; position: absolute; left: 0; top: 1px;
-  width: 22px; height: 22px; border-radius: 50%; font-size: var(--text-caption); font-weight: var(--weight-heading);
-  background: var(--guide-tint); color: var(--guide-accent);
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  position: absolute;
+  left: 0;
+  top: 1px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-heading);
+  background: var(--guide-tint);
+  color: var(--guide-accent);
 }
-#example-page .description-text :is(figcaption,.guide-caption) { font-size: var(--text-compact); line-height: 1.5; color: var(--text) }
-#example-page .description-text summary { font-weight: var(--weight-heading); cursor: pointer }
-#example-page .description-text details[open] > summary { margin-bottom: 8px }
-#example-page .description-text > :is(video,canvas) { max-width: 100%; height: auto; border-radius: var(--guide-radius) }
-#example-page button[data-run] { background: var(--guide-tint); color: var(--guide-accent); padding: 9px var(--guide-pad); border-radius: var(--guide-radius) }
-#example-page [data-panel]:empty { display: none }
+#example-page .description-text :is(figcaption, .guide-caption) {
+  font-size: var(--text-compact);
+  line-height: 1.5;
+  color: var(--text);
+}
+#example-page .description-text summary {
+  font-weight: var(--weight-heading);
+  cursor: pointer;
+}
+#example-page .description-text details[open] > summary {
+  margin-bottom: 8px;
+}
+#example-page .description-text > :is(video, canvas) {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--guide-radius);
+}
+#example-page button[data-run] {
+  background: var(--guide-tint);
+  color: var(--guide-accent);
+  padding: 9px var(--guide-pad);
+  border-radius: var(--guide-radius);
+}
+#example-page [data-panel]:empty {
+  display: none;
+}
 @container (max-width: 300px) {
-  #example-page pre { white-space: pre-wrap; overflow-wrap: anywhere }
-  #example-page pre code { overflow-wrap: inherit }
-  #example-page :is(.guide-card,.guide-note,.guide-grid,.guide-box) { --guide-pad: 10px }
+  #example-page pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  #example-page pre code {
+    overflow-wrap: inherit;
+  }
+  #example-page :is(.guide-card, .guide-note, .guide-grid, .guide-box) {
+    --guide-pad: 10px;
+  }
 }

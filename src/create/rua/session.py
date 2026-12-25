@@ -3,6 +3,7 @@
 import ast
 import base64
 import builtins
+import contextlib
 import functools
 import inspect
 import io
@@ -11,6 +12,7 @@ import math
 import symtable
 import traceback
 from collections import deque
+from types import SimpleNamespace
 
 import numpy as np
 from metalbrew_sdk.browser import ensure_package
@@ -21,13 +23,23 @@ from rua_session import activity, invoke, publish, reserve
 
 moved = False
 launching = False
+keyik_enabled = False
 MOTIONS = ("goto", "arc", "hands", "gripper", "write", "lift")
+
+
+class Rejected(ValueError):
+    def __init__(self, op, why):
+        super().__init__(f"{op} rejected before motion: {why}")
+
+
+def check_motion(op):
+    if op in ("goto", "arc") and not keyik_enabled:
+        raise ValueError(f"{op} requires KeyIK")
 
 
 def call(op, *, channel=None, **args):
     global moved
-    if "solver" in args and args["solver"] != active_solver:
-        raise ValueError("Use the solver selected in RUA")
+    check_motion(op)
     payload = json.dumps(
         dict(op=op, **args), allow_nan=False, default=lambda x: x.tolist()
     )
@@ -39,7 +51,7 @@ def call(op, *, channel=None, **args):
     if "error" in result:
         if motion:
             if result.get("submitted") is False:
-                raise RuntimeError(f"{op} rejected before motion. {result['error']}")
+                raise Rejected(op, result["error"])
             moved = True
             raise RuntimeError(
                 f"{op} outcome unknown. Inspect feedback. {result['error']}"
@@ -51,7 +63,7 @@ def call(op, *, channel=None, **args):
         value = json.loads(result["json"])
         if motion:
             if isinstance(value, dict) and value.get("submitted") is False:
-                raise ValueError(f"{op} rejected before motion: {value['why']}")
+                raise Rejected(op, value["why"])
             moved = True
             if op in ("goto", "arc", "gripper"):
                 side = "both" if args.get("other") is not None else args["side"]
@@ -146,6 +158,8 @@ def arguments(signature, args, kwargs):
     for key, value in bound.items():
         if key == "self":
             continue
+        elif key in ("yaw", "pitch") and np.ndim(value) == 1:
+            params[key] = list(map(float, value))
         elif key == "frames" and isinstance(value, (tuple, list)):
             params["count"] = len(value)
         elif (
@@ -156,7 +170,14 @@ def arguments(signature, args, kwargs):
             params[key] = "5×4"
         elif key in ("left", "right") and isinstance(value, (list, tuple, np.ndarray)):
             params[key] = compact(value[:3])
-        elif key in ("hand", "left", "right", "hands", "tips", "fingers") and isinstance(value, dict):
+        elif key in (
+            "hand",
+            "left",
+            "right",
+            "hands",
+            "tips",
+            "fingers",
+        ) and isinstance(value, dict):
             params[key] = ", ".join(value)
         elif key == "joints" and isinstance(value, dict):
             params["count"] = len(value)
@@ -180,11 +201,11 @@ def feedback(value):
         return {"camera": value.camera, "resolution": value.rgb.shape[1::-1]}
     if isinstance(value, dict):
         result = {}
-        keys = "ok solver pitch duration segment segments at width_m effort position center extent error_m anchor_at anchor_error_m err_deg warning error"
+        keys = "ok yaw pitch time duration segment segments at jaw_state width_m effort delta_width_m delta_effort position center extent error_m anchor_at anchor_error_m err_deg warning error"
         for key in keys.split():
             if (item := compact(value.get(key))) is not None:
                 result[key] = item
-        for key in ("tcps", "ik_error", "opposite_wrist"):
+        for key in ("tcps", "ik_error"):
             if key in value:
                 result[key] = value[key]
         return result or None
@@ -251,7 +272,12 @@ class SessionRobot(RUA):
                 return
             if crop is not None and not (tile and cam == "all"):
                 x, y, w, h = crop
-                if min(x, y) < 0 or min(w, h) <= 0 or x + w > size[0] or y + h > size[1]:
+                if (
+                    min(x, y) < 0
+                    or min(w, h) <= 0
+                    or x + w > size[0]
+                    or y + h > size[1]
+                ):
                     return
                 size = w, h
             sizes.append(tuple(map(int, size)))
@@ -277,14 +303,22 @@ class SessionRobot(RUA):
                 frames = {}
             finally:
                 reserve([])
-            options = {k: settings[k] for k in ("grid", "marks", "crop") if k in settings}
+            options = {
+                k: settings[k] for k in ("grid", "marks", "crop") if k in settings
+            }
+            extra = {}
             for key, packet in call("views", channel="environment").items():
                 if "error" in packet:
                     print(key, "unavailable:", packet["error"])
                     continue
-                frames[key] = camera_frame(packet)
-                self.look(frames[key], **options)
-            return frames
+                extra[key] = camera_frame(packet)
+            if settings.get("tile") and extra:
+                ensure_package("PIL")
+                self._tile(extra)
+            else:
+                for frame in extra.values():
+                    self.look(frame, **options)
+            return frames | extra
         if isinstance(cam, CameraFrame):
             crop = settings.get("crop")
             size = cam.rgb.shape[1::-1] if crop is None else crop[2:]
@@ -292,14 +326,26 @@ class SessionRobot(RUA):
                 reserve([tuple(map(int, size))], True)
         return super().look(cam, **settings)
 
+    def camera(self, cam="head", **settings):
+        if cam.startswith("external/"):
+            return self.external(cam.split("/", 1)[1], crop=settings.get("crop"))
+        if cam.startswith("onboard/"):
+            return call(
+                "onboard",
+                channel="environment",
+                id=cam.split("/", 1)[1],
+                crop=settings.get("crop"),
+            )
+        return super().camera(cam, **settings)
+
     def onboard(self, name):
         return call("onboard", channel="environment", id=name)
 
     def external_cameras(self):
         return call("list", channel="environment")
 
-    def external(self, id):
-        return call("read", channel="environment", id=id)
+    def external(self, id, *, crop=None):
+        return call("read", channel="environment", id=id, crop=crop)
 
     def watch_joints(self, names=None):
         names = list(dict.fromkeys(names or ()))
@@ -368,6 +414,7 @@ class SessionRobot(RUA):
 
     def launch(self, action, *args, **kwargs):
         global launching, moved
+        check_motion(action)
         if action not in MOTIONS or kwargs.get("dry_run"):
             raise ValueError("Expected goto, arc, gripper, hands, write or lift")
         launching = True
@@ -385,7 +432,7 @@ class SessionRobot(RUA):
         if op == "join" and result.motion != "completed":
             if result.motion == "rejected":
                 why = result.get("error") or result.result["why"]
-                raise ValueError(f"Action rejected before motion: {why}")
+                raise Rejected("Action", why)
             raise RuntimeError(f"Motion {result.motion}: {result.error}")
         return result
 
@@ -451,7 +498,18 @@ for cls in (SessionRobot, Team):
 display = traced(display)
 
 
+streams = {
+    "io": SimpleNamespace(StringIO=io.StringIO, BytesIO=io.BytesIO),
+    "contextlib": SimpleNamespace(
+        redirect_stdout=contextlib.redirect_stdout,
+        redirect_stderr=contextlib.redirect_stderr,
+    ),
+}
+
+
 def load(name, globals=None, locals=None, fromlist=(), level=0):
+    if not level and name in streams:
+        return streams[name]
     if name.startswith("numpy.") and not level:
         return __import__(name, fromlist=fromlist)
     if level or name not in (
@@ -523,7 +581,16 @@ def observe(cam="all", crop=None):
     if not previous or state.cameras != previous.cameras:
         print(state.capabilities, state.cameras)
     if "lift" in state:
-        print("lift (m)", brief(state.lift))
+        height = state.lift["height"]
+        lift = dict(state.lift)
+        if height is not None:
+            low, high = lift["range"]
+            lift["travel_down"] = height - low
+            lift["travel_up"] = high - height
+            prior = previous.get("lift", {}).get("height") if previous else None
+            if prior is not None and prior != height:
+                lift["stationary_target_dz"] = prior - height
+        print("lift (m)", brief(lift))
     print(brief(state.arms))
     if not previous:
         print("waist+arm order", state.chains)
@@ -536,10 +603,10 @@ def observe(cam="all", crop=None):
             if cam == "all":
                 if crop is not None:
                     raise ValueError("Select a camera for crop")
-                views = robot.look("all", tile=True, raw=state.backend == "real")
+                views = robot.look("all", tile=True, raw=True)
             else:
                 robot._plan_views(cam, crop=crop)
-                frame = robot.camera(cam)
+                frame = robot.camera(cam, raw=cam == "head")
                 views = {cam: frame}
                 robot.look(frame, crop=crop)
                 if crop is not None:
@@ -589,6 +656,8 @@ def observe(cam="all", crop=None):
                 summary["angles"] = hand.angles.round(3).tolist()
             else:
                 delta = np.abs(hand.angles - prior.angles).max(axis=1)
+                if delta.max() < 0.001 and np.array_equal(hand.effort, prior.effort):
+                    continue
                 summary["max_delta_rad"] = delta.round(3).tolist()
             summary["peak_effort"] = (
                 None
@@ -622,9 +691,9 @@ prefix = ""
 last_value = None
 
 
-def execute(code, partial=False, solver="ik"):
-    global prefix, last_value, active_solver
-    active_solver = scope["robot"].solver = solver
+def execute(code, partial=False, keyik=False):
+    global prefix, last_value, keyik_enabled
+    keyik_enabled = keyik
     try:
         if prefix is None:
             return None
@@ -742,7 +811,11 @@ def execute(code, partial=False, solver="ik"):
         return json.dumps(skills) if skills else ""
     except Exception as exc:
         prefix = None
-        print("".join(traceback.format_exception(exc, limit=-4)))
+        print(
+            exc
+            if isinstance(exc, Rejected)
+            else "".join(traceback.format_exception(exc, limit=-4))
+        )
         return None
     finally:
         if not partial:

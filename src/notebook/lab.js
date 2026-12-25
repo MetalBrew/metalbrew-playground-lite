@@ -1,3 +1,5 @@
+import { cameraOptics } from '../simulation/wrist-camera-mounts.js';
+
 const slice = (array, i, n) => Array.from(array.subarray(i * n, (i + 1) * n));
 const name = (mj, model, type, id) => mj.mj_id2name(model, type, id);
 export function inspect(mj, model, data, full = true) {
@@ -54,7 +56,7 @@ export function cameraPose(mj, model, data, camera, selected) {
   return {
     name: camera,
     time: data.time,
-    fov: model.cam_fovy[id],
+    ...cameraOptics(model, id),
     position: slice(data.cam_xpos, id, 3),
     rotation: slice(data.cam_xmat, id, 9),
   };

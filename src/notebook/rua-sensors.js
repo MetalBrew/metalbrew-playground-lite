@@ -1,7 +1,6 @@
 import { jawGeometry } from '../simulation/robot.js';
 import { frameBuffers } from './frame-buffers.js';
 
-// One in-flight frame per camera. Keep decoding and template matching off the control worker.
 export function sampleSensor(spec, transport, emit) {
   const tracking = spec.kind === 'track';
   let last, timer, closed, worker;
@@ -36,10 +35,9 @@ export function sampleSensor(spec, transport, emit) {
           : null;
         next({ time, width_m: width, effort: Number.isFinite(effort) ? effort : null });
       } else {
-        const frame = await transport.trackFrame(spec.cam, last);
+        const frame = await transport.trackFrame(spec.cam);
         if (closed) return;
         if (!frame) throw Error('Camera unavailable');
-        last = frame.sequence;
         if (!worker) {
           worker = new Worker(new URL('../vision/roi-worker.js', import.meta.url), { type: 'module' });
           worker.onmessage = ({ data }) => next(data.error ? { error: data.error } : data.value);

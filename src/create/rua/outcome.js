@@ -1,15 +1,8 @@
-const markers = [
-  ['completed', 'request fulfilled and verified, or question answered'],
-  ['stopped', 'stopped before completion'],
-  ['blocked', 'cannot continue without input or a missing prerequisite'],
-].map(([state, meaning]) => ({ state, meaning, tag: '[rua:' + state + ']' }));
+const markers = ['completed', 'blocked', 'stopped'].map((state) => ({ state, tag: '[rua:' + state + ']' }));
 
 export const outcomeGuide =
-  'Start only your final reply with one status marker, then give the user a concise answer. ' +
-  markers.map(({ tag, meaning }) => tag + ' ' + meaning).join(', ') +
-  '.';
+  'Start your final reply with [rua:completed] for a verified result or answered question, or [rua:blocked] only when further progress requires outside help. State what is needed.';
 
-// Keep the provider history intact for continuation. Buffer only a possible leading marker.
 export function ruaReply(write) {
   let prefix = '',
     marker;

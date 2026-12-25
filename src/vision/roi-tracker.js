@@ -1,5 +1,3 @@
-// Fixed reference prevents a patch from gradually drifting onto the background.
-// Work in a small image but report raw, full-resolution pixels.
 export function roiTracker(box, threshold) {
   let pattern, previous, shape, last;
   return async function update(frame) {

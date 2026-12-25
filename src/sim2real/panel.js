@@ -16,7 +16,16 @@ import { mobileWorkspace } from '../ui/mobile-layout.js';
 import { disconnectButton, setDisconnectAction } from '../ui/disconnect.js';
 import { pairingQR } from '../phone/pairing.js';
 import { cameraInfo } from '../ui/camera-info.js';
-import { addLocalCamera, hasLocalCamera, cameraEvents, cameraSession, realCameras } from './camera-nodes.js';
+import {
+  addLocalCamera,
+  localCamera,
+  localCameraName,
+  renameLocalCamera,
+  removeCamera,
+  cameraEvents,
+  cameraSession,
+  realCameras,
+} from './camera-nodes.js';
 import { element } from '../ui/controls.js';
 import { openDevice, pool } from './session.js';
 import { prepareDevice } from './devices.js';
@@ -68,53 +77,97 @@ function localCameras(signal, activate) {
   const hint = element('small', '');
   hint.role = 'status';
   body.append(rows, hint);
-  let busy = false;
-  function action(label, run) {
-    const button = element('button', '', label);
+  const opening = new Set();
+  let revision = 0;
+  function sync() {
+    for (const row of rows.children) {
+      const id = row.dataset.device;
+      const camera = localCamera(id);
+      const button = row.lastChild;
+      button.disabled = opening.has(id);
+      button.classList.toggle('is-connected', !!camera);
+      const action = camera ? msg.robot.disconnect : zh ? '添加' : 'Add';
+      button.textContent = button.disabled ? msg.camera.opening : id ? action : row.title;
+      if (!id) continue;
+      const input = row.firstChild.lastChild;
+      if (camera && input !== document.activeElement) input.value = camera.note;
+      button.setAttribute('aria-label', action + ' ' + (input.value || row.title));
+    }
+  }
+  function lens(id, label) {
+    const row = element('div', 'local-lens');
+    row.dataset.device = id;
+    row.title = label;
+    if (id) {
+      const field = element('label', '');
+      const input = element('input', '');
+      input.placeholder = zh ? '输入名称，如：俯视' : 'Name, e.g. Overhead';
+      input.setAttribute('aria-label', (zh ? '镜头名称 ' : 'Camera name ') + label);
+      input.autocomplete = 'off';
+      input.value = localCameraName(id);
+      input.onfocus = () => input.select();
+      input.onkeydown = (event) => {
+        if (event.isComposing || !['Enter', 'Escape'].includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.key === 'Escape') input.value = localCamera(id)?.note ?? localCameraName(id);
+        input.blur();
+      };
+      input.onblur = () => {
+        input.value = input.value.trim();
+        if (input.value !== (localCamera(id)?.note ?? localCameraName(id)))
+          renameLocalCamera(id, input.value);
+      };
+      field.append(element('bdi', '', label), input);
+      row.append(field);
+    }
+    const button = element('button', '');
     button.type = 'button';
     button.onclick = async () => {
-      if (busy) return;
-      busy = rows.inert = true;
-      hint.textContent = msg.camera.opening;
+      const camera = localCamera(id);
+      if (camera) return removeCamera(camera.id);
+      opening.add(id);
+      sync();
+      hint.textContent = '';
       let temporary;
       try {
-        temporary = await run();
-        await refresh();
+        if (id) {
+          await addLocalCamera(id, signal);
+          if (!signal.aborted && localCamera(id)) activate();
+        } else {
+          temporary = await openCamera();
+          await refresh();
+        }
       } catch (error) {
-        hint.textContent = cameraError(error);
+        hint.textContent = label + ' · ' + cameraError(error);
       } finally {
         stopStream(temporary);
-        busy = rows.inert = false;
+        opening.delete(id);
+        sync();
       }
     };
-    rows.append(button);
-    return button;
+    row.append(button);
+    rows.append(row);
   }
   async function refresh() {
     if (signal.aborted || card.querySelector('.sim2real-section').inert) return;
+    const current = ++revision;
     try {
       const inputs = await cameraInputs();
+      if (signal.aborted || current !== revision) return;
       rows.replaceChildren();
       hint.textContent = '';
-      if (!inputs.some((device) => device.deviceId && device.label)) {
-        action(zh ? '允许访问摄像头' : 'Allow camera access', () => openCamera());
-        return;
+      if (!inputs.some((device) => device.deviceId && device.label))
+        lens('', zh ? '允许访问摄像头' : 'Allow camera access');
+      else {
+        for (const { deviceId, label } of inputs) if (deviceId) lens(deviceId, label || title);
       }
-      for (const { deviceId, label } of inputs) {
-        if (!deviceId) continue;
-        const added = hasLocalCamera(deviceId);
-        const button = action(label || title, async () => {
-          await addLocalCamera(deviceId, signal);
-          if (!signal.aborted) activate();
-        });
-        button.disabled = added;
-        button.append(element('span', '', added ? (zh ? '已添加' : 'Added') : zh ? '添加' : 'Add'));
-      }
+      sync();
     } catch (error) {
-      hint.textContent = cameraError(error);
+      if (current === revision) hint.textContent = cameraError(error);
     }
   }
-  cameraEvents.addEventListener('change', refresh, { signal });
+  cameraEvents.addEventListener('change', sync, { signal });
   navigator.mediaDevices?.addEventListener('devicechange', refresh, { signal });
   return card;
 }
@@ -156,9 +209,7 @@ function cameraPairLink() {
       const { origin } = await res.json();
       const site = new URL(origin);
       if (site.protocol === 'https:' && site.port === location.port) show(site.origin);
-    } catch {
-      /* The current site remains available for a local camera. */
-    }
+    } catch {}
   });
 }
 

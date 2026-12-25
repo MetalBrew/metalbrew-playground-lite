@@ -5,7 +5,6 @@
   "teleop": true,
   "real": false,
   "robots": [{"id": "Cyan", "pos": [-0.14, 0, 0.72]}],
-  "solver": "KeyIK",
   "mode": "workcell",
   "engines": [
     "Jolt"

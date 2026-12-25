@@ -13,7 +13,7 @@ const guides = import.meta.glob(
   [
     '../scenes/D01_motion_generation/{robot,motion-design}.md',
     '../scenes/D01_motion_generation/studio/{speech-guide,minimax-guide}.md',
-    '../scenes/D01_motion_generation/walzer/{guide.md,dahoam-fable.music.js,melange-astra.music.js,kanal-neon.music.js}',
+    '../scenes/D01_motion_generation/walzer/{guide.md,dahoam-fable.music.js,melange-astra.music.js,kanal-neon.music.js,ridge-wind.music.js}',
   ],
   { query: '?raw', import: 'default', eager: true },
 );

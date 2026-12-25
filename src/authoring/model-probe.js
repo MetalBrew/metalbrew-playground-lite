@@ -11,7 +11,7 @@ export async function probeModel(config, abortSignal) {
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, 64, 64);
   const image = { type: 'file', mediaType: 'image/png', data: canvas.toDataURL().split(',')[1] };
-  // A gateway may accept the previous ID but silently discard it.
+
   const code = crypto.getRandomValues(new Uint32Array(1))[0].toString(16);
   const tools = {
     check_connection: tool({ inputSchema: z.object({ color: z.string() }), execute: ({ color }) => color }),

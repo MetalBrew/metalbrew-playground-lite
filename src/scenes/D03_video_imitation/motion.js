@@ -1,7 +1,6 @@
 import { msg } from '../../locales/index.js';
 import { loadModels, initMujoco } from '../../simulation/engine.js';
 import { createStudioBias } from '../../simulation/studio-bias.js';
-import { initQP } from '../../simulation/qp.js';
 import { smoothVideoTrajectory } from './trajectory.js';
 import { createCollisionFit } from './collision-fit.js';
 import { clamp, difference, unit } from './direction-fit.js';
@@ -32,7 +31,7 @@ function headDirection({ xy, xyz, aspect }, offset) {
   return [Math.cos(yaw), Math.sin(yaw), -Math.tan(clamp(pitch, -0.85, 0.85))];
 }
 
-function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivisions } = {}) {
+function createRobotMotion(mj, model, data, meta, { jointMargin = 0, subdivisions } = {}) {
   const { controlled_q: addresses, robot } = meta;
   const init = Float64Array.from(meta.initial.qpos.flat());
   const poses = Float32Array.from(meta.render_initial ?? new Float32Array(model.nbody * 7));
@@ -49,7 +48,7 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
   const addConstraint = (terms, lower, upper) => {
     const row = new Float64Array(addresses.length);
     for (const [address, coefficient] of terms) row[addresses.indexOf(address)] = coefficient;
-    handConstraints.push({ row: Array.from(row), lower, upper });
+    handConstraints.push({ row, lower, upper });
   };
   const {
     hands: handGeometry,
@@ -67,14 +66,14 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
     upper[i] = max;
     maxStep[i] = robot.joint_names[i].includes('/') ? 0.42 : 0.29;
   }
-  const collision = createCollisionFit(mj, model, data, meta, qp, {
+  const collision = createCollisionFit(mj, model, data, meta, {
     lower,
     upper,
     maxStep,
     coupled: handConstraints,
     subdivisions,
   });
-  const bias = createStudioBias(mj, { model, data, meta });
+  const bias = createStudioBias(mj, robot.joint_names);
   const positions = collision.home.slice();
   let lastPose = collision.home,
     retargeted = false;
@@ -160,38 +159,31 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
     dispose() {
       bias.dispose();
       collision.dispose();
-      qp.dispose();
       data.delete();
       model.delete();
     },
   };
 }
 
-export function loadRobotMotion(mj, bytes, meta, qp, options) {
+export function loadRobotMotion(mj, bytes, meta, options) {
   let model, data;
   try {
     [model] = loadModels(mj, bytes, msg.video.modelFailed);
     data = new mj.MjData(model);
-    return createRobotMotion(mj, model, data, meta, qp, options);
+    return createRobotMotion(mj, model, data, meta, options);
   } catch (error) {
     data?.delete();
     model?.delete();
-    qp.dispose();
     throw error;
   }
 }
 
 export async function prepareRobotMotion(downloads, scene) {
   const files = [`scenes/${scene}/physics.mjb`, `scenes/${scene}/physics.json`];
-  const resources = [...files, 'physics/daqp.mjs', 'physics/daqp.wasm'];
   try {
-    const [mj, [bytes], qp] = await Promise.all([
-      initMujoco(downloads),
-      downloads.load(files),
-      initQP(downloads),
-    ]);
-    return loadRobotMotion(mj, bytes, downloads.json(files[1]), qp);
+    const [mj, [bytes]] = await Promise.all([initMujoco(downloads), downloads.load(files)]);
+    return loadRobotMotion(mj, bytes, downloads.json(files[1]));
   } finally {
-    downloads.release(['mujoco', ...resources]);
+    downloads.release(['mujoco', ...files]);
   }
 }
