@@ -51,7 +51,7 @@ Agent 在开工前和完成后各对照一次。本例记事本保存产品目�
 
 ## 3. 选交互与后端
 
-按 [工作区规范](workspace-runtime-plan.md) 配置模式、执行器和能力。使用动力学控制。仅遥操首页展示求解器选择，支持 KeyIK、SuperSonicLite 和 DAQP。
+按 [工作区规范](workspace-runtime-plan.md) 配置模式、执行器和能力。使用动力学控制。遥操统一使用 ONNX KeyIK。
 真机控制受设备和 SDK 支持范围约束。粒子、液体等特殊行为由项目扩展提供。
 
 ## 4. 实现目录和右侧栏

@@ -103,6 +103,7 @@ class Arm:
         arc=None,
         anchor_path=None,
         jaw=None,
+        hands=None,
         other_goal=None,
         acceleration=0.8,
     ):
@@ -137,9 +138,13 @@ class Arm:
             second_rot = rotation_error(second.rotation, other_goal.rotation)
             distance = max(distance, np.linalg.norm(second_delta))
             angle = max(angle, np.linalg.norm(second_rot))
+        radius = np.linalg.norm(offset)
+        if other_goal is not None:
+            radius = max(radius, np.linalg.norm(shift))
+        travel = distance + angle * radius
         targets = []
         n = (
-            max(1, math.ceil(max(distance / POSITION_STEP, angle / ANGLE_STEP)))
+            max(1, math.ceil(max(travel / POSITION_STEP, angle / ANGLE_STEP)))
             if linear
             else 1
         )
@@ -166,26 +171,38 @@ class Arm:
             targets.append([fixed, moving] if self.index else [moving, fixed])
         path[1:] = robot.keyik_path(start, targets)
         max_step = np.max(abs(np.diff(path, axis=0)))
-        if backend.environment == "sim" and not backend.rua:
-            backend.check_path(start, axes, path)
-        duration = max(
-            1.5 * distance / speed,
-            math.sqrt(6 * distance / acceleration),
-            angle,
-            max_step * n,
+        dt = robot.control.dt if robot.active else 1 / robot.control_hz
+        cruise = max(
+            distance / speed,
+            math.sqrt(distance / acceleration),
+            angle / 1.5,
+            max_step * n / 1.5,
+            dt,
         )
+        ramp = max(distance / (acceleration * cruise), min(cruise / 2, 0.1))
+        duration = cruise + ramp
         if jaw is not None:
             target, opening = jaw
             duration = max(duration, abs(target - opening) / JAW_SPEED)
-        dt = robot.control.dt if robot.active else 1 / robot.control_hz
-        return path, max(1, math.ceil(duration / dt)) * dt
+        duration = math.ceil(duration / dt) * dt
+        if backend.rua or backend.environment == "sim":
+            backend.check_path(
+                start,
+                axes,
+                path,
+                frames=[hands] if hands else (),
+                jaw=(self.index, target, JAW_SPEED, duration, ramp)
+                if jaw is not None
+                else None,
+            )
+        return path, duration, ramp
 
     def move(self, target, *, speed=0.15, acceleration=0.8, linear=True):
         axes = self.robot.body_axes
         with self.robot.control_session(axes=axes) as state:
             start = self.robot.angles(side=self.name)
             initial = self.pose_at(start)
-            path, duration = self.plan(
+            path, duration, ramp = self.plan(
                 start,
                 initial,
                 target_pose(target, initial),
@@ -193,7 +210,7 @@ class Arm:
                 linear,
                 acceleration=acceleration,
             )
-            return self.follow(state, path, duration, axes)
+            return self.follow(state, path, duration, ramp)
 
     def pick_place(self, pick, place, *, clearance=0.055):
         """Grip at base XYZ. Supply a place XYZ or locate it after lifting."""
@@ -246,7 +263,8 @@ class Arm:
                 else None,
             }
 
-    def follow(self, state, path, duration, axes, jaw=None, hands=()):
+    def follow(self, state, path, duration, ramp, jaw=None, hands=()):
+        axes = self.robot.body_axes
         n = len(path) - 1
         delta = np.diff(path, axis=0)
         sample = np.empty_like(path[0])
@@ -255,8 +273,12 @@ class Arm:
             elapsed = control.elapsed + control.dt
             if jaw is not None:
                 self.gripper.command(*jaw, elapsed)
-            u = min(elapsed / duration, 1.0)
-            u = u * u * (3 - 2 * u)
+            t = min(elapsed, duration)
+            edge = min(t, duration - t)
+            progress = edge * edge / (2 * ramp) if edge < ramp else edge - ramp / 2
+            u = progress / (duration - ramp)
+            if t > duration / 2:
+                u = 1 - u
             for move in hands:
                 move(u)
             t = n * u

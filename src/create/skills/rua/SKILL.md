@@ -10,9 +10,8 @@ SIM enters its working pose on first use. REAL reads do not acquire control.
 - robot.goto(xyz, speed=.15) keeps orientation. Add by=delta, relative to current TCP if xyz omitted.
   Set quaternion=wxyz or yaw,pitch,roll in degrees (Z-Y-X, positive pitch down).
   robot.arc(center, angle, axis='z') rotates TCP and orientation, right-hand degrees up to 180.
-  Use the selected solver without overriding it.
-  With numerical IK, preview goto(...,waist=True,dry_run=True) for distant targets before relaxing grasp angles. This solves the waist and selected arm together. Inspect .joints and .get("opposite_wrist") in base xyz+wxyz. The opposite arm follows the torso. Keep waist=True for execution only when that motion is suitable.
-  With KeyIK enabled, one target holds the opposite wrist in base coordinates.
+  ONNX KeyIK coordinates the waist and both arms. One target holds the opposite wrist in base coordinates.
+  Combine clear travel at default speed. Slow near contact. Avoid a preview per move or a fixed sleep per action.
   Dual targets accept xyz or xyz+wxyz per side and return both measured poses in .tcps.
   Preview uncertain routes with dry_run=True on goto, arc, write or write_chain before committing. Read .ok and .get('why') for the plan and .get('warning') separately.
   When pitch is flexible, preview once with pitch=[90,75,60,45], dry_run=True in task preference order. Check .ok and use the returned scalar .pitch only if it suits the grasp. Keep required angles fixed. A failed intermediate step does not prove the endpoint unreachable. Recheck localization and preview a different approach.
@@ -21,12 +20,13 @@ SIM enters its working pose on first use. REAL reads do not acquire control.
   Partial feedback limits the check to measured links.
   Previews do not predict prop contact.
 - Motion returns .at, .tcp and, when measurable, .get("error_m") and .get("err_deg"). A rejected plan raises ValueError before motion. Try changed candidates locally.
-  Small residuals are feedback, not failures. .ok means command completion only.
+  .ik_error is the planned residual. .at and .error_m are sampled at command completion and may lag. Compare fresh state times after .time before correcting a moving arm. .ok means command completion only.
   Use observations relevant to the goal to report success.
   Reobserve after contact, occlusion, drift or a pose reset. Replan from measured joints and current views.
   For tagged transfers, detect both IDs in the live view. Use geometry for offsets, never for initial XYZ.
   Check grasp width and effort after lifting, relocalize the support, then transfer. If a tag is hidden, change view or use verified visible geometry; never substitute an old pose.
-  After release and retreat, use successive views to check stability, orientation and full footprint containment, not just center alignment.
+  Before opening, measure the held object relative to its support in one view, using a different camera if occluded. Account for the actual grip offset. For circles, center separation plus object radius and localization uncertainty must fit within the support radius. Correct while held.
+  After release and retreat, use successive views to check stability, orientation and full footprint containment, not just center alignment. If placement is off, regrasp and recenter from an accessible side. Avoid pushing toward an edge.
 - When s.lift is present, read s.lift["height"] and s.lift["range"] in metres. robot.lift(height) accepts only the absolute stroke in metres and returns the measured height. The lift sets its own speed. The base rises with the lift. For a stationary object, subtract the measured lift increase from its previous base z and reobserve. Repeating the same base xyz after a lift change does not extend reach.
 - robot.write({joint_name:radians},duration=1.) synchronizes exact joint names. For a joint move use robot.write_chain(angles,side=side,duration=1.) in s.chains[side] order (waist first). s.joints[name][0] is the measured angle.
   s.time is the state sample time in seconds. Check s.error_rad (target minus measurement) only for measured axes.

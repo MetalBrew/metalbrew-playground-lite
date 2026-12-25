@@ -30,12 +30,15 @@ def real_joints(backend):
     }
 
 
-def joint_vector(names, rows, column=0):
+class KeyIKError(ValueError):
+    def __init__(self, result):
+        super().__init__(result["why"])
+        self.result = result
+
+
+def joint_vector(names, rows):
     return np.array(
-        [
-            row[column] if len(row := rows.get(name, ())) > column else np.nan
-            for name in names
-        ],
+        [rows[name][0] if name in rows else np.nan for name in names],
         dtype=float,
     )
 
@@ -504,6 +507,8 @@ class Robot:
         result = wait(
             self.backend.transport.solve, json.dumps(payload, allow_nan=False)
         ).to_py()
+        if "why" in result:
+            raise KeyIKError(result)
         return np.asarray(result["frames"])[
             :, [result["joints"].index(name) for name in names]
         ]

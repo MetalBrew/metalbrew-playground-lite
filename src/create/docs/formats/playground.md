@@ -37,7 +37,7 @@ scene/
   重载后重新创建 [SDK 句柄](../sdk.md#在同一场景中控制多台机器人)。
 - `mode` 为升降机器人 `dynamics` 或带场景控制器的 `workcell`。两者均由 MuJoCo 推进，并支持工作区内的 `scene/scripts/physics.js`。
   升降版须关闭 `teleop`。重载时先在候选 Worker 验证初始化和首帧，失败时保留当前场景。`teleop` 和 `real` 独立声明。
-  遥操要求工作站模型与匹配的 IK，`solver` 选 KeyIK、DAQP 或 SuperSonicLite。
+  遥操要求工作站模型与匹配的 ONNX KeyIK。
   工作区从 `robots[].effector` 读取每个实例的末端，默认为 `gripper`。两种末端共用同一工位。起始姿态存在差异时，`poses.json` 按末端提供关节初值和 IK 目标。
 - `engines` 可声明 Jolt。工位附加的 JSON 放入 `resources` 文件名列表，对应 `runtime.resources` 中去掉后缀的键。
   `assets` 是安装时额外复制到私有目录的站点资源键。`recording` 声明独立演示的录制能力，例程可提供 scripts/recording.js 校验帧。

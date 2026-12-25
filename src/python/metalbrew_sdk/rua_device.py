@@ -8,11 +8,11 @@ from functools import lru_cache
 import numpy as np
 from metalbrew_bridge import bridge
 
-from .arm import CLOSED, JAW_SPEED, jaw_angle, target_pose
+from .arm import CLOSED, jaw_angle, target_pose
 from .browser import SelfCollision, wait
 from .camera import CameraFrame
 from .geometry import Pose, rotation_error, rotation_vector
-from .robot import Robot, joint_vector
+from .robot import KeyIKError, Robot, joint_vector
 from .rua_hand import HandModel
 
 
@@ -246,7 +246,11 @@ def dispatch(op, *, instance, side="right", **args):
     ):
         start = robot.angles(side=side, required=not preview)
         if start is None or not np.isfinite(start[axes]).all():
-            return {"ok": False, "submitted": False, "why": "KeyIK requires waist and both arm positions"}
+            return {
+                "ok": False,
+                "submitted": False,
+                "why": "KeyIK requires waist and both arm positions",
+            }
         current = arm.pose_at(start)
         arc = None
         if op == "arc":
@@ -291,7 +295,7 @@ def dispatch(op, *, instance, side="right", **args):
                 if not math.isfinite(opening):
                     raise ValueError("Missing starting gripper angle")
                 grip = jaw, opening
-            path, duration = arm.plan(
+            path, duration, ramp = arm.plan(
                 start,
                 current,
                 goal,
@@ -300,26 +304,25 @@ def dispatch(op, *, instance, side="right", **args):
                 arc=arc,
                 anchor_path=anchor_path,
                 jaw=grip,
+                hands=frame,
                 other_goal=other,
             )
-            robot.backend.check_path(
-                start,
-                axes,
-                path,
-                frames=[frame] if frame else (),
-                jaw=(arm.index, jaw, JAW_SPEED, duration) if jaw is not None else None,
-            )
+        except KeyIKError as exc:
+            return {"ok": False, "submitted": False, **exc.result}
         except (ValueError, RuntimeError) as exc:
             return {"ok": False, "submitted": False, "why": str(exc)}
+        q = start.copy()
+        q[axes] = path[-1]
+        predicted = arm.pose_at(q)
+        residual = {side: pose_error(predicted, goal)}
+        if other is not None:
+            residual["left"] = pose_error(robot.left.pose_at(q), other)
         if preview:
             names = robot.backend.metadata["joints"]
-            q = start.copy()
-            q[axes] = path[-1]
-            predicted = arm.pose_at(q)
             result = {
                 "ok": True,
                 "target": pack_pose(goal),
-                "ik_error": {side: pose_error(predicted, goal)},
+                "ik_error": residual,
                 "joints": {
                     names[i]: float(v) for i, v in zip(axes, path[-1], strict=True)
                 },
@@ -333,7 +336,6 @@ def dispatch(op, *, instance, side="right", **args):
                 )
             if other is not None:
                 result["targets"] = {"left": pack_pose(other), "right": pack_pose(goal)}
-                result["ik_error"]["left"] = pose_error(robot.left.pose_at(q), other)
             if not np.isfinite(start).all():
                 result["warning"] = (
                     "Partial joint feedback. Only measured links checked."
@@ -344,7 +346,7 @@ def dispatch(op, *, instance, side="right", **args):
             state,
             path,
             duration,
-            axes,
+            ramp,
             grip,
             [hand.interpolate(values) for hand, values in shapes.items()],
         )
@@ -352,6 +354,8 @@ def dispatch(op, *, instance, side="right", **args):
         result = {
             "ok": True,
             "submitted": True,
+            "ik_error": residual,
+            "time": robot.backend.transport.sampleTime,
             "at": None,
             "tcp": None,
         }

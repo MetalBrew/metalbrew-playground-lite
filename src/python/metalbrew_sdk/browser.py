@@ -190,23 +190,28 @@ class BrowserBackend:
                     else:
                         poses[step, column] = target
         if jaw is not None:
-            side, target, speed, duration = jaw
+            side, target, speed, duration, ramp = jaw
             column = offsets[side]
             delta = target - values[column]
             if np.isfinite(delta) and delta:
                 travel = abs(delta) / speed
-                end = travel / max(duration, travel)
-                u = np.linspace(0, 1, count)
-                t = np.linspace(0, end, 17)
-                progress = np.union1d(u, t * t * (3 - 2 * t))
+                t = np.linspace(0, min(duration, travel), 17)
+                edge = np.minimum(t, duration - t)
+                u = np.where(edge < ramp, edge**2 / (2 * ramp), edge - ramp / 2) / (
+                    duration - ramp
+                )
+                progress = np.union1d(
+                    np.linspace(0, 1, count), np.where(t > duration / 2, 1 - u, u)
+                )
                 index = progress * (count - 1)
                 base = np.minimum(index.astype(int), count - 2)
                 poses = (
                     poses[base] + np.diff(poses, axis=0)[base] * (index - base)[:, None]
                 )
-                t = 0.5 - np.sin(np.arcsin(1 - 2 * progress) / 3)
-                poses[:, column] = values[column] + delta * np.clip(t / end, 0, 1)
-                poses[0, column] = values[column]
+                d = np.minimum(progress, 1 - progress) * (duration - ramp)
+                edge = np.where(d < ramp / 2, np.sqrt(2 * ramp * d), d + ramp / 2)
+                t = np.where(progress > 0.5, duration - edge, edge)
+                poses[:, column] = values[column] + delta * np.minimum(t / travel, 1)
         error = self.transport.selfCollision(addresses, poses.tolist(), self.rua)
         if error:
             raise SelfCollision(error)

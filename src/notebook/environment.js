@@ -51,15 +51,14 @@ export function notebookResources(environment) {
   const simulation = ['mujoco'];
   if (!environment.workspace) simulation.push(environment.model, environment.metadata);
   if (environment.mode === 'workcell') {
-    simulation.push('physics/daqp.mjs', 'physics/daqp.wasm');
     if (environment.engines?.includes('Jolt')) simulation.push('jolt');
     if (!environment.workspace)
       simulation.push(...scenePhysicsGroups(environment.scene).flatMap((group) => group.resources));
   }
   return {
     ...(environment.mode === 'python' ? {} : { simulation }),
-    ...(environment.mode === 'workcell' && environment.poseIK !== false
-      ? { ik: [...ikResources, ...(environment.teleop ? [keyikWeights, 'ort'] : [])] }
+    ...(environment.mode === 'workcell' && environment.teleop
+      ? { ik: [...ikResources, keyikWeights, 'ort'] }
       : {}),
     python: pythonCore,
     ...groups,

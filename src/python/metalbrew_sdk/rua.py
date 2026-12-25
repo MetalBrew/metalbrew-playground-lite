@@ -391,7 +391,9 @@ class RUA(Vision):
         if np.ndim(pitch) == 0:
             return Result(self.request("goto", angles=angles, **options))
         if not dry_run or np.ndim(pitch) != 1 or not len(pitch):
-            raise ValueError("Pitch candidates require dry_run=True and a nonempty list")
+            raise ValueError(
+                "Pitch candidates require dry_run=True and a nonempty list"
+            )
         rejected = []
         for angle in map(float, pitch):
             result = Result(self.request("goto", angles=[yaw, angle, roll], **options))

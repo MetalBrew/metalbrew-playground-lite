@@ -109,8 +109,12 @@ class HandModel:
         return q
 
     def local(self, q):
-        palm, tips = self.transport.handKinematics(self.arm.index, q.ravel().tolist()).to_py()
-        return (np.asarray(tips).reshape(5, 3) - palm[:3]) @ np.asarray(palm[3:]).reshape(3, 3)
+        palm, tips = self.transport.handKinematics(
+            self.arm.index, q.ravel().tolist()
+        ).to_py()
+        return (np.asarray(tips).reshape(5, 3) - palm[:3]) @ np.asarray(
+            palm[3:]
+        ).reshape(3, 3)
 
     def pose(self, name, amount, spread, gap_m, fingers):
         def shape(u):

@@ -188,7 +188,6 @@ def run_simulation(scene, args, automatic_factory=None):
                             automatic.reset()
                         if relative is not None:
                             relative.space = None
-                        scene.target[:] = scene.data.qpos[scene.controlled_q]
                     elif code == scene.start_key and automatic_factory is not None:
                         commands[code]()
                         active_automatic = automatic_runner(automatic_factory)

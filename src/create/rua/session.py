@@ -3,6 +3,7 @@
 import ast
 import base64
 import builtins
+import contextlib
 import functools
 import inspect
 import io
@@ -11,6 +12,7 @@ import math
 import symtable
 import traceback
 from collections import deque
+from types import SimpleNamespace
 
 import numpy as np
 from metalbrew_sdk.browser import ensure_package
@@ -144,6 +146,8 @@ def arguments(signature, args, kwargs):
     for key, value in bound.items():
         if key == "self":
             continue
+        elif key == "pitch" and np.ndim(value) == 1:
+            params[key] = list(map(float, value))
         elif key == "frames" and isinstance(value, (tuple, list)):
             params["count"] = len(value)
         elif (
@@ -154,7 +158,14 @@ def arguments(signature, args, kwargs):
             params[key] = "5×4"
         elif key in ("left", "right") and isinstance(value, (list, tuple, np.ndarray)):
             params[key] = compact(value[:3])
-        elif key in ("hand", "left", "right", "hands", "tips", "fingers") and isinstance(value, dict):
+        elif key in (
+            "hand",
+            "left",
+            "right",
+            "hands",
+            "tips",
+            "fingers",
+        ) and isinstance(value, dict):
             params[key] = ", ".join(value)
         elif key == "joints" and isinstance(value, dict):
             params["count"] = len(value)
@@ -178,7 +189,7 @@ def feedback(value):
         return {"camera": value.camera, "resolution": value.rgb.shape[1::-1]}
     if isinstance(value, dict):
         result = {}
-        keys = "ok pitch duration segment segments at width_m effort position center extent error_m anchor_at anchor_error_m err_deg warning error"
+        keys = "ok pitch time duration segment segments at width_m effort position center extent error_m anchor_at anchor_error_m err_deg warning error"
         for key in keys.split():
             if (item := compact(value.get(key))) is not None:
                 result[key] = item
@@ -249,7 +260,12 @@ class SessionRobot(RUA):
                 return
             if crop is not None and not (tile and cam == "all"):
                 x, y, w, h = crop
-                if min(x, y) < 0 or min(w, h) <= 0 or x + w > size[0] or y + h > size[1]:
+                if (
+                    min(x, y) < 0
+                    or min(w, h) <= 0
+                    or x + w > size[0]
+                    or y + h > size[1]
+                ):
                     return
                 size = w, h
             sizes.append(tuple(map(int, size)))
@@ -275,7 +291,9 @@ class SessionRobot(RUA):
                 frames = {}
             finally:
                 reserve([])
-            options = {k: settings[k] for k in ("grid", "marks", "crop") if k in settings}
+            options = {
+                k: settings[k] for k in ("grid", "marks", "crop") if k in settings
+            }
             for key, packet in call("views", channel="environment").items():
                 if "error" in packet:
                     print(key, "unavailable:", packet["error"])
@@ -449,7 +467,18 @@ for cls in (SessionRobot, Team):
 display = traced(display)
 
 
+streams = {
+    "io": SimpleNamespace(StringIO=io.StringIO, BytesIO=io.BytesIO),
+    "contextlib": SimpleNamespace(
+        redirect_stdout=contextlib.redirect_stdout,
+        redirect_stderr=contextlib.redirect_stderr,
+    ),
+}
+
+
 def load(name, globals=None, locals=None, fromlist=(), level=0):
+    if not level and name in streams:
+        return streams[name]
     if name.startswith("numpy.") and not level:
         return __import__(name, fromlist=fromlist)
     if level or name not in (
@@ -587,6 +616,8 @@ def observe(cam="all", crop=None):
                 summary["angles"] = hand.angles.round(3).tolist()
             else:
                 delta = np.abs(hand.angles - prior.angles).max(axis=1)
+                if delta.max() < 0.001 and np.array_equal(hand.effort, prior.effort):
+                    continue
                 summary["max_delta_rad"] = delta.round(3).tolist()
             summary["peak_effort"] = (
                 None

@@ -40,7 +40,7 @@
 | 场景身份、预览、包与加载清单 | [scenes/index.js](../../src/scenes/index.js)、[scenes/resources.js](../../src/scenes/resources.js)、[vite.config.js](../../vite.config.js) 中的 `virtual:scene-resources`。按真实资源身份比较和复用，按目录注册场景专属额外资源。 |
 | 工作台环境详情 | [workspace-information.js](../../src/ui/workspace-information.js) 用统一的面板呈现场景运行配置、仿真状态、当前工作区已加载的 Python 环境和包版本，以及构建详情。公开构建信息由 [Vite 配置](../../vite.config.js) 注入。 |
 | 渲染、相机、姿态与材质 | [rendering/stage.js](../../src/rendering/stage.js) 和 [rendering/](../../src/rendering/)。遥操和夹爪 Notebook 共用[相机面板](../../src/teleop/wrist-camera-panels.js)及[仿真相机渲染](../../src/rendering/wrist-camera-view.js)。Notebook 的[真机预览](../../src/sim2real/camera-preview.js)使用现有设备连接。 |
-| MuJoCo、动力学控制、DAQP 和姿态推理 | [engine.js](../../src/simulation/engine.js)、[physics.js](../../src/simulation/physics.js)、[worker.js](../../src/simulation/worker.js)、[qp.js](../../src/simulation/qp.js)、[robot-inference.js](../../src/simulation/robot-inference.js)、[supersonic-lite.js](../../src/simulation/supersonic-lite.js)。 |
+| MuJoCo、动力学控制、DAQP 和姿态推理 | [engine.js](../../src/simulation/engine.js)、[physics.js](../../src/simulation/physics.js)、[worker.js](../../src/simulation/worker.js)、[qp.js](../../src/simulation/qp.js)、[robot-inference.js](../../src/simulation/robot-inference.js)。 |
 | Notebook、Pyodide 和 SDK | [notebook/environment.js](../../src/notebook/environment.js)、[notebook/runtime.js](../../src/notebook/runtime.js)、[python/runtime.js](../../src/python/runtime.js)、[python/session.js](../../src/python/session.js)。教学和模块归属见 [Notebook 与 SDK 开发指南](notebook-sdk.md)。 |
 | 真机连接、面板和动作会话 | [sim2real/](../../src/sim2real/)。传输语义和设备分工见 [设备与录制开发](devices.md)。 |
 
@@ -58,7 +58,7 @@
 | 机器人视觉网格、各物理后端与 SDK 环境 | [public/models/](../../public/models/)、[public/physics/](../../public/physics/)、[public/notebook/](../../public/notebook/)、[public/python/](../../public/python/)。共享场景环境见 [src/scenes/shared/runtime/](../../src/scenes/shared/runtime/)，包括 `position`、`lift`。 |
 | 机器人升降台与末端 | B01–B07 使用[可动升降台和夹爪](../../resources/notebook/model.py)。固定高度场景通过 [mount_lift](../../resources/models/lift.py) 保持原基座高度和关节索引。每个 SIM 机器人节点选择一种双腕[末端](../../src/scenes/shared/build/robot/end_effectors.py)，检查占位块是否已移除。 |
 | 教学场景分配 | A01、B08 共用 [shared/tabletop](../../src/scenes/shared/build/tabletop/)，B08 在机器人节点上指定 `"effector": "hand"`。B09、B10 和 C01 共用 [shared/tags](../../src/scenes/shared/build/tags/scene.py) 的圆柱、杯垫和相机配置。注册入口见 [catalog](../../src/scenes/index.js)。 |
-| 原生模型导出、打包和压缩 | [resources/native.py](../../resources/native.py)、[export.py](../../resources/models/export.py)、[pack.py](../../resources/models/pack.py)、[compress-models.mjs](../../resources/models/compress-models.mjs)。需要更新 KeyIK Hands 时显式使用 `--weights`，按 [实际脚本](../../resources/models/supersonic_lite.py) 生成 SuperSonicLite。 |
+| 原生模型导出、打包和压缩 | [resources/native.py](../../resources/native.py)、[export.py](../../resources/models/export.py)、[pack.py](../../resources/models/pack.py)、[compress-models.mjs](../../resources/models/compress-models.mjs)。需要更新 KeyIK Hands 时显式使用 `--weights`。 |
 | 工作区封面与投稿 | scene/ui/preview.webp 随包导入导出。见 [创作与发布](../../src/create/docs/workshop.md) 和 [工作区拍摄](../../src/workshop/cover.js)。 |
 | 场景封面和加载预览 | [capture.mjs](../../resources/previews/capture.mjs)、[convert.py](../../resources/previews/convert.py)、[preview.js](../../resources/previews/preview.js)。构图和交付规则见 [新例程工作流](new-scene.md#缩略图和加载占位)。 |
 | XR 录制和产品内播放 | [resources/recorder/](../../resources/recorder/) 采集和整合，[src/demos/](../../src/demos/) 运行产品内播放。录制需与模型版本、物体顺序和形变布局匹配。见 [设备与录制开发](devices.md#xr-录制)。 |

@@ -121,7 +121,7 @@ SDK 的位置以机器人基座为原点，x 向前、y 向左、z 向上，单�
 | `Pose(position, quaternion=(1, 0, 0, 0))`、`Pose.from_rotation(position, rotation)` | 从位置和四元数或 3 × 3 旋转矩阵构造位姿。属性为 `position`、`quaternion`、`rotation`。 |
 | `pose.offset(*, x=0, y=0, z=0)` | 沿基座轴平移，返回新位姿。例如 `wrist.offset(z=0.02)` 将目标抬高 0.02 m。 |
 | `robot.fk(side, joints=None)` | 用当前关节角计算左腕或右腕的 `Pose`。传 `"left"` 或 `"right"`，可用关节名字典覆盖部分角度。 |
-| `robot.pose(*, left=None, right=None, solver="keyik", lift_height=None)` | 求一侧或双侧腕部逆解，不执行运动。传入 Pose、xyz 或 xyz+wxyz，KeyIK 需要腰和双臂的完整位置反馈，返回腰部三轴和双臂共 17 轴关节角字典（rad）。升降型号可指定求解高度。`supersonic_lite` 需要完整关节位置和速度，返回单步预测。 |
+| `robot.pose(*, left=None, right=None, lift_height=None)` | 求一侧或双侧腕部逆解，不执行运动。传入 Pose、xyz 或 xyz+wxyz，KeyIK 需要腰和双臂的完整位置反馈，返回腰部三轴和双臂共 17 轴关节角字典（rad）。升降型号可指定求解高度。 |
 
 需要底层旋转计算时，从 `metalbrew_sdk.geometry` 导入 `rotation_error(current, target)` 求两个旋转矩阵之间的旋转向量，或用 `rotation_vector(vector)` 把旋转向量转成矩阵。
 
@@ -136,7 +136,7 @@ SDK 的位置以机器人基座为原点，x 向前、y 向左、z 向上，单�
 | `arm.gripper`、`arm.gripper.open()`、`arm.gripper.close()` | 选择平行夹爪，张开或合拢，两个动作均返回开度估计值（m）。`width` 是开度，`effort` 是驱动关节力矩（N·m）。 |
 | `with robot.motion() as state` | 多步移动和开合共用一次控制会话，搬运时保持夹紧指令。单步调用自动管理会话。 |
 
-[末端移动](../../python/metalbrew_sdk/arm.py)默认沿直线插点求解。`linear=False` 只求终点逆解，再做关节插值。
+[末端移动](../../python/metalbrew_sdk/arm.py)默认沿直线插点求解。分段计入工具偏心旋转的路程，采用梯形速度曲线，短行程可退化为三角形。`linear=False` 只求终点逆解，再做关节插值。
 普通 Notebook 的 SIM 检查关节限位和路径自碰撞，REAL 直接传递目标，机端负责执行限制。RUA 的两种后端都在下发动作前检查自碰撞。IK 仍使用模型的关节范围，路径规划不自动绕开外部障碍。动作结束不等待误差收敛，不自动补发修正动作。
 
 ### 相机与 AprilTag
@@ -208,16 +208,16 @@ f = robot.look("head", grid=True)
 - `robot.remember("cup-A",id,r)` 把结果追加到 `robot.objects["cup-A"]`。按实例自行命名，记录模型、位姿、帧号和收敛状态。历史观测不会自动跟随物体运动。
   记录仅属于当前 RUA 对象，RUA 会话每轮重新创建。
 - `s = robot.state()` 的 `s.targets` 是最近一次完成的本体动作目标角，`s.error_rad` 为目标减实测角。REAL 的 `s.joints[name]` 只返回实测角 `[q]`（rad），不提供 `s.command`。SIM 保留实测 `[q,dq,tau]` 和末帧指令 `s.command[name] = [kp,kd,q,dq,tau]`。
-- `RUA(instance=id, solver="ik")` 默认使用普通逆解。显式指定 `solver="keyik"` 联合求解腰和双臂。单目标保持对侧腕部在基座坐标系的位姿。
-  `goto(left=xyz, right=xyz)` 同步移动两个 TCP，两侧均可传 xyz 或 xyz+wxyz，返回 `tcps`。使用 `solver="ik"` 可指定单臂独立运动。
+- `RUA(instance=id)` 使用 ONNX KeyIK 联合求解腰和双臂。单目标保持对侧腕部在基座坐标系的位姿。
+  `goto(left=xyz, right=xyz)` 同步移动两个 TCP，两侧均可传 xyz 或 xyz+wxyz，返回 `tcps`。
 - `robot.goto(xyz, by=delta, side="right")` 的 `by` 用米，省略 xyz 时相对当前 TCP。
   `robot.arc(center, angle, axis="z")` 绕轴转动位置和姿态。弧角及 yaw、pitch、roll 用度，关节用弧度，四元数顺序 wxyz。
   可选 `dry_run=True` 只规划路径，读 `.ok` 和失败时的 `.why`。预演不预测道具接触。
-  数值 IK 默认固定腰部。`goto(..., waist=True, dry_run=True)` 联合求解腰部和本侧手臂，对侧手臂随躯干运动。预演的 `joints` 含腰部目标角，对侧反馈完整时 `opposite_wrist` 给出其预计腕部位姿。执行时同样传 `waist=True`。升降柱上升 Δh 后，静止物体在基座系的 z 减少 Δh，应重新观测。
-  允许调整俯仰角时，`goto(..., pitch=[90,75,60,45], dry_run=True)` 按顺序预演，首个通过的角度在 `.pitch`，此前失败原因在 `.rejected`。实际移动只接受单个角度。数值 IK 未收敛时，`segment/segments` 标出失败路径步，`ik_error` 为该步残差。
-  REAL 单臂 IK 预演需要腰部和本侧关节角，KeyIK 需要腰部和双臂。其他关节反馈缺失时跳过受影响的下游连杆，仍检查可测部分，预演返回 `warning`。
+  升降柱上升 Δh 后，静止物体在基座系的 z 减少 Δh，应重新观测。
+  允许调整俯仰角时，`goto(..., pitch=[90,75,60,45], dry_run=True)` 按顺序预演，首个通过的角度在 `.pitch`，此前失败原因在 `.rejected`。实际移动只接受单个角度。KeyIK 未收敛时，`segment/segments` 标出失败路径步，`ik_error` 为该步残差。
+  KeyIK 需要腰部和双臂的实测关节角。其他关节反馈缺失时跳过受影响的下游连杆，仍检查可测部分，预演返回 `warning`。
   RUA 在 SIM 和 REAL 按关节路径采样估计本机自碰撞，按最大关节变化 0.025 弧度细分，不另加间隙。模型穿透超过 1 毫米会拒绝动作，允许从已有接触中退出。预演返回 `.ok=False` 和 `.why`，实际调用在该动作下发前抛错，需调整目标或增加途经点。检查不涵盖环境、其他机器人或采样点间的连续碰撞。
-  成功预演还返回 `joints` 和 `duration`。实际执行时规划失败抛出异常，不下发轨迹。已下发后中断则需读取最新反馈。
+  成功预演还返回 `joints` 和 `duration`。执行结果的 `ik_error` 为规划残差，`time`、`at` 和 `error_m` 为指令结束时的反馈。纠偏前应比较更新的实测状态。实际执行时规划失败抛出异常，不下发轨迹。已下发后中断则需读取最新反馈。
 - 两种后端的 `ok` 均只表示指令完成。实测 `at`、`tcp` 在反馈不全时为 `None`，有测量时返回 `error_m`、`err_deg`。
   夹爪只报告 `width_m`、`effort`，不推断受阻或夹持。
   `robot.hand(side)` 返回与 `arm.hand.feedback()` 相同的数据，支持 `.angles`、`.effort`、`.limits`、`.tips`、`.error`。
@@ -262,7 +262,6 @@ print(predicted.gaps["index"], measured.gaps["index"])
 - `hand_pose` 返回 5×4 弧度矩阵，依次是拇指、食指、中指、无名指、小指。可选 `open`、`relax`、`pinch`、`tripod`、`lateral`、`wrap`、`sphere`、`hook`、`point` 和 `fist`。用 `amount` 从零位插值到完整手形，范围 0 到 1，默认 1。也可用 `gap_m` 在该手形路径上搜索拇指到食指的目标距离，找不到时抛错。标记间距与指腹净空有差异，重力和接触也会影响实测值。
 - `robot.hand_pose("wrap", amount=.7, spread=.1, index=dict(bend=.15, curl=0), thumb=dict(oppose=.8, curl=.4))` 将食指伸出，其余手指保持包握。整体 `spread` 控制四指张开，单指 `spread` 控制侧摆，范围 −1 到 1。四指负侧摆朝拇指。屈曲、卷曲、拇指对掌均用 0 到 1。单指给标量时按该指的包握姿态缩放。精确角度仍可传给 `hands`，例如 `right={"index": [None, None, .4, .2]}`，此处的单指标量是末两轴的弧度。
 - `g=robot.hand_geometry(side, pose)` 省略 pose 时使用当前手指反馈。读 `g.local_tips`、`g.tips`、`g.gaps`、`g.palm`、`g.palm_normal` 和 `g.finger_direction`。掌坐标与灵巧手 TCP 一致，+X 指向拇指，−Z 沿伸直的四指，右手掌心朝 +Y，左手朝 −Y。缺少腰臂反馈时，基座系几何为 None。没有手指反馈仍可传完整候选手形预演。
-- `r=robot.hand_ik(side="right", tips={"index":[.025,.04,-.12]}, frame="palm", seed=p)` 在固定掌姿下按模型限位求解一根或多根手指，也可用 `frame="base"`。默认从实测角开始。读 `r.angles`、各指残差 `r.residuals` 和最大误差 `r.error_m`（米）。不可达目标也返回近似解。几何计算不下发动作，不预测接触。
 - 单臂 `goto(xyz, side=side, anchor="index_tip", hand=p)` 可用 `palm`（默认 TCP）、任一 `<finger>_tip`、`pinch_center` 或 `tripod_center`。后两者取前两指或前三指的标记均值。省略 xyz 时 `by` 从当前参考点起算。默认 `linear=True` 按参考点走直线，每个规划点按当前插值手形和朝向反推掌心位置，需要起始手指角度。`linear=False` 只换算终点。预演另返 `anchor_target`、`anchor_ik_error_m`，执行后反馈可用时另返 `anchor_at`、`anchor_error_m`。
 - `robot.hands(frames=[dict(left=L, right=R, duration=.4), dict(left=L2, duration=.3)])` 支持双手同步关键帧。`goto(..., hands={"left": L, "right": R})` 可在手臂运动期间同时改变两手手形，支持 KeyIK 双臂目标。与 `hand=`、`grip=` 互斥。
 - RUA 聊天中，`observe()` 首次显示手指角度，此后给出各指最大角度变化、峰值 effort、指距和捏合中心。用 `hands[side]` 读取完整反馈。也可用 `robot.state(hands=True).hands` 一次获取双手和本体状态。`robot.watch_hand("right", fingers=["thumb","index"], window_s=.8, drop_m=.003, error_rad=.12)` 订阅保持期间的反馈，传 `enabled=False` 取消。用 `robot.monitor(history=True)["sensors"]["hand.right"]` 查看各指与拇指距离、角度偏差和 effort。连续保持目标 150 毫秒后统计三个以上样本。持续偏差提示可能接触，偏差回落提示接触消失，间距持续或突然缩小提示闭合，伴随接触线索时提示可能滑落。无目标时只报告可测变化。effort 不等于指尖接触力。事件只供模型判断，不自动中断或收紧。

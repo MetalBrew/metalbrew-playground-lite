@@ -25,37 +25,6 @@ import {
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const keyikInterval = 0.01;
 
-class Kinematics {
-  constructor(model, meta, session, qp) {
-    this.model = model;
-    this.meta = meta;
-    this.qp = qp;
-    this.data = new mj.MjData(model);
-    this.jp = new mj.DoubleBuffer(3 * model.nv);
-    this.jr = new mj.DoubleBuffer(3 * model.nv);
-    this.quat = new mj.DoubleBuffer(4);
-    this.targetRotation = Array(9).fill(0);
-    const n = meta.joints.length;
-    this.identity = new Float64Array(n * n);
-    for (let i = 0; i < n; i++) this.identity[i * n + i] = 1;
-    this.sense = new Int32Array(n);
-    this.keyik = new KeyIKHands(mj, this, session);
-  }
-  setTargetRotation(target) {
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) this.targetRotation[i * 3 + j] = target[i][j];
-    mj.mju_mat2Quat(this.quat, this.targetRotation);
-  }
-  setJoints(joints) {
-    const { data, meta } = this;
-    data.qpos.set(joints);
-    for (const j of meta.joints) data.qpos[j] = clamp(data.qpos[j], meta.lower[j], meta.upper[j]);
-  }
-  update() {
-    mj.mj_kinematics(this.model, this.data);
-    mj.mj_comPos(this.model, this.data);
-  }
-}
-
 class Collision {
   constructor(model, meta, qp) {
     this.model = model;
@@ -248,13 +217,13 @@ class Collision {
 
 const retainedResources = new Set();
 let loadTask = Promise.resolve();
-let initialization, engineReady, solverReady;
+let initialization, engineReady, collisionReady;
 let active;
 let selected;
 let token = 0;
 let running = false;
 let ikTask;
-let qp, ik;
+let ik;
 const matrix = new Matrix4(),
   inverse = new Matrix4();
 const p = new Vector3(),
@@ -265,16 +234,13 @@ const progress = (step, status, id = token) => {
   if (id === token) self.postMessage({ type: 'progress', id, step, status });
 };
 
-async function initialize(id, teleop = true) {
+async function initialize(id, teleop = true, collision = true) {
   engineReady ??= initMujoco(downloads).then((engine) => {
     self.mj = engine;
   });
-  solverReady ??= initQP(downloads).then((solver) => {
-    qp = solver;
-    return solver;
-  });
+  if (collision) collisionReady ??= initQP(downloads);
   if (!teleop) {
-    await Promise.all([engineReady, solverReady]);
+    await Promise.all([engineReady, collisionReady]);
     return;
   }
   progress('ik', 'active', id);
@@ -284,7 +250,7 @@ async function initialize(id, teleop = true) {
     const [model] = loadModels(mj, bytes, msg.physics.keyikFailed);
     return { model, meta };
   });
-  const tasks = [solverReady, sessionTask, modelTask];
+  const tasks = [collisionReady, sessionTask, modelTask];
   const results = await Promise.allSettled(
     tasks.map((task) =>
       task.catch((error) => {
@@ -301,10 +267,11 @@ async function initialize(id, teleop = true) {
     throw failed.reason;
   }
   const { model, meta } = results[2].value;
-  ik = new Kinematics(model, meta, results[1].value, qp);
+  ik = new KeyIKHands(mj, model, meta, results[1].value);
 }
 
 async function prepare(name, id, extension, groups, idle) {
+  const qp = await collisionReady;
   const bytes = downloads.bytes(`scenes/${name}/physics.mjb`),
     meta = downloads.json(`scenes/${name}/physics.json`);
   const [model, collisionModel] = loadModels(mj, bytes, msg.physics.loadFailed(name), 2);
@@ -587,18 +554,16 @@ export function solveKeyIK(engine, path, angles, step) {
 }
 
 function prepareKeyIK(engine) {
-  self.mj ??= engine;
   return sdkIK ??= (async () => {
-    const [session, [bytes], solver] = await Promise.all([
-      ik?.keyik?.session ?? loadKeyIK(downloads, keyikWeights),
+    const [session, [bytes]] = await Promise.all([
+      ik?.session ?? loadKeyIK(downloads, keyikWeights),
       downloads.load(ikResources),
-      qp ?? initQP(downloads),
     ]);
     const [model] = loadModels(engine, bytes, msg.physics.keyikFailed);
-    const solverIK = new Kinematics(model, downloads.json(ikResources[1]), session, solver);
+    const solver = new KeyIKHands(engine, model, downloads.json(ikResources[1]), session);
     downloads.release(ikResources);
     const joints = Array.from({ length: model.njnt }, (_, j) => engine.mj_id2name(model, 3, j));
-    return { solver: solverIK, joints };
+    return { solver, joints };
   })();
 }
 
@@ -608,13 +573,11 @@ async function solveWrists(engine, path, angles, step) {
   const q = joints.map((name) => angles[name]);
   if (!q.every(Number.isFinite)) throw Error(msg.physics.incompleteMap);
   const offset = model.body_pos.subarray(meta.base * 3, meta.base * 3 + 3);
-  for (const targets of path)
-    for (const target of targets)
-      for (let i = 0; i < 3; i++) target[i][3] += offset[i];
   const frames = [];
   let previous = q;
   for (const targets of path) {
-    const frame = Array.from(await solver.keyik.solve(targets, previous));
+    for (const target of targets) for (let i = 0; i < 3; i++) target[i][3] += offset[i];
+    const frame = Array.from(await solver.solve(targets, previous, { planned: true }));
     engine.mj_kinematics(model, solver.data);
     const { xpos, xmat } = solver.data;
     for (let side = 0; side < 2; side++) {
@@ -626,7 +589,16 @@ async function solveWrists(engine, path, angles, step) {
       }
       if (distance > 0.008 ** 2 || trace < 1 + 2 * Math.cos(0.06)) {
         const angle = Math.acos(clamp((trace - 1) / 2, -1, 1));
-        throw Error(`KeyIK ${side ? 'right' : 'left'} wrist step ${frames.length + 1}/${path.length}: ${(Math.sqrt(distance) * 1000).toFixed(1)} mm, ${(angle * 180 / Math.PI).toFixed(2)} deg`);
+        const name = side ? 'right' : 'left';
+        const segment = frames.length + 1;
+        const error_m = Math.sqrt(distance);
+        const err_deg = (angle * 180) / Math.PI;
+        return {
+          why: `KeyIK ${name} wrist step ${segment}/${path.length}: ${(error_m * 1000).toFixed(1)} mm, ${err_deg.toFixed(2)} deg`,
+          segment,
+          segments: path.length,
+          ik_error: { [name]: { error_m, err_deg } },
+        };
       }
     }
     frames.push(frame);
@@ -656,7 +628,7 @@ function solveTargets() {
   const { targets, target, bodyYaw } = current;
   current.lastSolve = current.data.time;
   current.dirty = false;
-  ikTask = ik.keyik.solve(targets, target, bodyYaw)
+  ikTask = ik.solve(targets, target, { yaw: bodyYaw })
     .then((result) => {
       if (isCurrent()) {
         current.dirty ||= result.some((q, i) => Math.abs(q - target[i]) > 1e-4);
@@ -786,7 +758,6 @@ export async function handlePhysicsMessage({ data: message }) {
             sceneTask,
             ...extensionTasks,
             engineReady,
-            solverReady,
             idle,
           ]);
           if (id !== token) return;
@@ -943,7 +914,7 @@ function bindSkins(runtime, meta) {
 export async function workspaceEngine(id, environment) {
   token = id;
   await Promise.all([
-    initialize(id, environment.teleop),
+    initialize(id, !!environment.teleop, false),
     environment.engines?.includes('Jolt') &&
       downloads.load(['jolt']).then(() => progress('particles', 'done', id)),
   ]);
@@ -977,7 +948,7 @@ export async function createWorld(environment, model, data, instances, extension
     },
     async solveTeleop(targets, joints, yaw) {
       if (!teleop) throw Error(msg.physics.noTools);
-      return Array.from(await ik.keyik.solve(targets, joints, yaw));
+      return Array.from(await ik.solve(targets, joints, { yaw }));
     },
   };
 }

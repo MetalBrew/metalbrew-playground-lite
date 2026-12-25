@@ -6,7 +6,6 @@
   Instead of amount, gap_m=.035 solves thumb-index tip distance along the chosen shape. This is site spacing, not object clearance.
   Adjust fan spread=0.2 or override individual fingers, e.g. index=dict(bend=.6,curl=.3,spread=-.1), thumb=dict(oppose=.8,curl=.4). Bend/curl/oppose 0–1, spread −1 to 1 (negative finger spread toward thumb).
 - g=robot.hand_geometry(side,p) predicts .tips (base), .local_tips (palm), .palm, .palm_normal, .finger_direction and .gaps["index"] etc in metres. Omit p for measured angles.
-  r=robot.hand_ik(side=side,tips={"index":[.025,.04,-.12]},frame="palm",seed=p) solves one or more fingertips with fixed wrist. Also frame="base". Inspect .error_m and .residuals before using r.angles. No motion or contact simulation.
 - robot.hands(right=p,duration=.35) or left= or both. Use frames=[dict(right=p,duration=.3),dict(left=L,right=R,duration=.4)] for a timed sequence.
   Exact partial poses work too: right={"index":.5,"thumb":[None,-.3,.25,.1]}. Scalar sets last two joints. None and omitted joints stay unchanged.
   Shape during travel with hand=p on goto or arc. To synchronize both hands with a move use goto(...,hands={"left":L,"right":R}) instead. In mixed installations send gripper and hand actions separately.

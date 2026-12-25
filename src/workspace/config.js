@@ -10,7 +10,6 @@ export function projectEnvironment(config) {
     packages: ['numpy'],
     robot: { dynamics: 'semi_lv1_lift', workcell: 'semi_lv1' }[config.mode],
     teleop: config.teleop,
-    poseIK: config.teleop,
     stereo: !!config.stereo,
     engines: config.engines,
   };
