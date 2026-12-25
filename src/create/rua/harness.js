@@ -131,6 +131,7 @@ export function createHarness(live, signal, binding, item) {
       message.skills = skills;
       skills = '';
     }
+    message.solver = item.solver ?? 'ik';
     worker.postMessage(message);
   }
   function stream(code, progress) {

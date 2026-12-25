@@ -33,6 +33,8 @@ class Rejected(ValueError):
 
 def call(op, *, channel=None, **args):
     global moved
+    if "solver" in args and args["solver"] != active_solver:
+        raise ValueError("Use the solver selected in RUA")
     payload = json.dumps(
         dict(op=op, **args), allow_nan=False, default=lambda x: x.tolist()
     )
@@ -194,11 +196,11 @@ def feedback(value):
         return {"camera": value.camera, "resolution": value.rgb.shape[1::-1]}
     if isinstance(value, dict):
         result = {}
-        keys = "ok yaw pitch time duration segment segments at jaw_state width_m effort delta_width_m delta_effort position center extent error_m anchor_at anchor_error_m err_deg warning error"
+        keys = "ok solver yaw pitch time duration segment segments at jaw_state width_m effort delta_width_m delta_effort position center extent error_m anchor_at anchor_error_m err_deg warning error"
         for key in keys.split():
             if (item := compact(value.get(key))) is not None:
                 result[key] = item
-        for key in ("tcps", "ik_error"):
+        for key in ("tcps", "ik_error", "opposite_wrist"):
             if key in value:
                 result[key] = value[key]
         return result or None
@@ -573,7 +575,16 @@ def observe(cam="all", crop=None):
     if not previous or state.cameras != previous.cameras:
         print(state.capabilities, state.cameras)
     if "lift" in state:
-        print("lift (m)", brief(state.lift))
+        height = state.lift["height"]
+        lift = dict(state.lift)
+        if height is not None:
+            low, high = lift["range"]
+            lift["travel_down"] = height - low
+            lift["travel_up"] = high - height
+            prior = previous.get("lift", {}).get("height") if previous else None
+            if prior is not None and prior != height:
+                lift["stationary_target_dz"] = prior - height
+        print("lift (m)", brief(lift))
     print(brief(state.arms))
     if not previous:
         print("waist+arm order", state.chains)
@@ -674,8 +685,9 @@ prefix = ""
 last_value = None
 
 
-def execute(code, partial=False):
-    global prefix, last_value
+def execute(code, partial=False, solver="ik"):
+    global prefix, last_value, active_solver
+    active_solver = scope["robot"].solver = solver
     try:
         if prefix is None:
             return None

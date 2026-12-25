@@ -215,15 +215,15 @@ f = robot.look("head", grid=True)
 - `robot.remember("cup-A",id,r)` 把结果追加到 `robot.objects["cup-A"]`。按实例自行命名，记录模型、位姿、帧号和收敛状态。历史观测不会自动跟随物体运动。
   记录仅属于当前 RUA 对象，RUA 会话每轮重新创建。
 - `s = robot.state()` 的 `s.targets` 是最近一次完成的本体动作目标角，`s.error_rad` 为目标减实测角。REAL 的 `s.joints[name]` 只返回实测角 `[q]`（rad），不提供 `s.command`。SIM 保留实测 `[q,dq,tau]` 和末帧指令 `s.command[name] = [kp,kd,q,dq,tau]`。
-- `RUA(instance=id)` 使用 ONNX KeyIK 联合求解腰和双臂。单目标保持对侧腕部在基座坐标系的位姿。
-  `goto(left=xyz, right=xyz)` 同步移动两个 TCP，两侧均可传 xyz 或 xyz+wxyz，返回 `tcps`。
+- RUA 聊天中的 KeyIK 开关默认关闭，每轮发送时确定本轮求解器。关闭时使用数值 IK（`solver="ik"`），单臂默认固定腰部。`goto(..., waist=True)` 联合求解腰部和本侧手臂，对侧手臂随躯干运动。对侧反馈完整时，预演的 `opposite_wrist` 给出其预计腕部位姿。
+  开启时使用 ONNX KeyIK（`solver="keyik"`）联合求解腰和双臂。单目标保持对侧腕部在基座坐标系的位姿。`goto(left=xyz, right=xyz)` 同步移动两个 TCP，两侧均可传 xyz 或 xyz+wxyz，返回 `tcps`。
 - `robot.goto(xyz, by=delta, side="right")` 的 `by` 用米，省略 xyz 时相对当前 TCP。
   `robot.arc(center, angle, axis="z")` 绕轴转动位置和姿态。弧角及 yaw、pitch、roll 用度，关节用弧度，四元数顺序 wxyz。
   可选 `dry_run=True` 只规划路径，读 `.ok` 和失败时的 `.why`。预演不预测道具接触。
   升降柱上升 Δh 后，静止物体在基座系的 z 减少 Δh，应重新观测。
   真机单独移动手臂后读取新反馈，关节接近目标或短时稳定即返回，最多约 0.6 秒。指令完成仍需结合实测误差判断。
-  姿态可调时，`goto(..., yaw=[0,-15,-30], pitch=[10,5], dry_run=True)` 一次请求按偏航角顺序逐组预演俯仰角。可只给一个轴传列表。首个可行组合在 `.yaw`、`.pitch`，此前失败原因在 `.rejected`。实际移动只接受单个角度。KeyIK 未收敛时，`segment/segments` 标出失败路径步，`ik_error` 为该步残差。
-  KeyIK 需要腰部和双臂的实测关节角。其他关节反馈缺失时跳过受影响的下游连杆，仍检查可测部分，预演返回 `warning`。
+  姿态可调时，`goto(..., yaw=[0,-15,-30], pitch=[10,5], dry_run=True)` 一次请求按偏航角顺序逐组预演俯仰角。可只给一个轴传列表。首个可行组合在 `.yaw`、`.pitch`，此前失败原因在 `.rejected`。实际移动只接受单个角度。逆解未收敛时，`segment/segments` 标出失败路径步，`ik_error` 为该步残差。
+  数值 IK 单臂运动需要腰部和本侧手臂的实测关节角，KeyIK 需要腰部和双臂。其他关节反馈缺失时跳过受影响的下游连杆，仍检查可测部分，预演返回 `warning`。
   RUA 在 SIM 和 REAL 按关节路径采样估计本机自碰撞，按最大关节变化 0.025 弧度细分，不另加间隙。模型穿透超过 1 毫米会拒绝动作，允许从已有接触中退出。预演返回 `.ok=False` 和 `.why`，实际调用在该动作下发前抛错，需调整目标或增加途经点。检查不涵盖环境、其他机器人或采样点间的连续碰撞。
   成功预演还返回 `joints` 和 `duration`。执行结果的 `ik_error` 为规划残差，`time`、`at` 和 `error_m` 为指令结束时的反馈。纠偏前应比较更新的实测状态。实际执行时规划失败抛出异常，不下发轨迹。已下发后中断则需读取最新反馈。
 - 两种后端的 `ok` 均只表示指令完成。实测 `at`、`tcp` 在反馈不全时为 `None`，有测量时返回 `error_m`、`err_deg`。

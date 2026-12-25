@@ -12,7 +12,7 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
-import { createStage, loadModel } from '../rendering/stage.js';
+import { createStage } from '../rendering/stage.js';
 import { entries as catalogEntries } from '../scenes/index.js';
 import { Downloads } from '../scenes/downloads.js';
 import { loadProject, projectFor, visualInputs } from '../workspace/bundle.js';
@@ -260,13 +260,12 @@ async function select(name) {
     const load = async () => {
       const inputs = await visualInputs(page, downloads);
       if (id !== generation || failure) return;
-      const next = await loadModel(
+      const next = await stage.loadModel(
         entry.preview,
         downloads,
         (value) => {
           if (id === generation) steps.set('model', value);
         },
-        undefined,
         inputs,
         name,
       );

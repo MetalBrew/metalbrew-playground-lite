@@ -874,6 +874,9 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     invalidate();
   });
   return {
+    loadModel(key, downloads, progress, project, sceneId) {
+      return loadModel(key, downloads, progress, invalidate, project, sceneId);
+    },
     setModel,
     setCamera,
     transitionCamera,
@@ -1028,7 +1031,7 @@ async function simplifyRobot(originals) {
   return geometries;
 }
 
-export async function loadModel(key, downloads, progress = () => {}, invalidate, project, sceneId = key) {
+async function loadModel(key, downloads, progress = () => {}, invalidate, project, sceneId = key) {
   const keys = project ? [] : modelResources(key);
   const bytes = await downloads.load(keys);
   progress('active');

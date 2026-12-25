@@ -4,7 +4,6 @@ import { loadSpeechKey } from '../../../authoring/api-config.js';
 import { studioState as state } from './store.js';
 import { motionPath } from './workspace.js';
 import { speechTiming } from './speech-data.js';
-import { musicBrief } from './music-variety.js';
 import { synthesizeMinimax } from './minimax.js';
 
 const path = z.string().min(1);
@@ -58,7 +57,6 @@ export function motionTools({ action, active, access, signal, media, text, edita
       robot: 'robot.json',
       design: base + 'motion-design.md',
       music: base + 'walzer/guide.md',
-      inspiration: musicBrief(),
     }),
   );
   tool(

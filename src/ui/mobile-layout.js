@@ -9,6 +9,9 @@ export const mobileWorkspace = matchMedia('(max-width: 1052px)');
 export const sideBySide = matchMedia('(min-width: 560px) and (orientation: landscape)');
 export const touchInput = matchMedia('(any-pointer: coarse)');
 export { mobileDevice };
+export const mobileHome = () =>
+  document.querySelector(mobileDevice ? '.mobile-explore-back' : '.mobile-catalog-open');
+
 export function canOpenOnDevice(name) {
   const entry = sceneEntry(name);
   if (!entry || !mobileDevice) return !!entry;

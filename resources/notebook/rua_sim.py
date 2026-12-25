@@ -41,7 +41,7 @@ def exercise(page):
         chat.robots = new Map();
         const signal = new AbortController().signal;
         const scoped = await host.readyRuntime(rt.project.id, signal, chat);
-        window.h = (await import('/src/create/rua/harness.js')).createHarness(scoped, signal, chat.binding, {});
+        window.h = (await import('/src/create/rua/harness.js')).createHarness(scoped, signal, chat.binding, window.options = {keyik:true});
         window.endTask = () => { h.close(); rt.endAgentTask(signal); };
     }""",
         [tower, scene],
@@ -198,6 +198,17 @@ except ValueError:
     ], activity
     assert shape == [480, 120] and activity[-1]["failed"], (shape, activity)
 
+    page.evaluate("delete options.keyik")
+    run("""joint = 'right_shoulder_roll_joint'
+preview = robot.write({joint: robot.state().joints[joint][0]}, dry_run=True)
+assert preview.ok and joint in preview.joints, preview""")
+    for code in (
+        "robot.goto(by=[0,0,.01], dry_run=True)",
+        "robot.arc([0,0,0], 5, dry_run=True)",
+    ):
+        error = run(code, success=False)
+        assert "KeyIK" in error, error
+    page.evaluate("options.keyik=true")
     error = run("robot.write({'left_shoulder_roll_joint':-1.0})", success=False)
     assert "Self-collision" in error and "rejected before motion" in error, error
     run("""s = robot.state()

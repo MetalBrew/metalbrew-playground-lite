@@ -381,6 +381,7 @@ export function createUI(actions, { standalone = true } = {}) {
     rightPanels.inert = false;
     loadingShown = false;
     cancelAnimationFrame(progressFrame);
+    progressFrame = 0;
     document.body.classList.remove('is-loading', 'is-switching', 'is-finishing-load', 'workspace-entry');
     actions.loading(false);
     setReady(false);
@@ -894,12 +895,8 @@ export function createUI(actions, { standalone = true } = {}) {
     if (method === 'gesture') updateGestureKeys(actions.gestureSide());
     if (method === 'mouse') updateTeleopGrips(interaction, state.grips, true, ready);
   }
-  function prepareSceneLayout(
-    id,
-    workspace = sceneEntry(id)?.workspace && !readOnly,
-    entry = sceneEntry(id),
-  ) {
-    const studio = !!entry?.studio;
+  function prepareSceneLayout(entry, workspace) {
+    const studio = !!entry.studio;
     const notebook = !!(workspace || studio);
     document.body.classList.toggle('is-notebook', notebook);
     document.body.classList.toggle('is-studio', studio);
@@ -907,7 +904,7 @@ export function createUI(actions, { standalone = true } = {}) {
     const layout = notebook ? 'authoring' : 'default';
     if (layout !== sidebarLayout) sidebar.reset();
     sidebarLayout = layout;
-    if (entry) information.render(entry);
+    information.render(entry);
   }
   let pendingHome;
   function previewHome(entry) {
@@ -966,7 +963,7 @@ export function createUI(actions, { standalone = true } = {}) {
       if (generation !== selection) return;
       overlays.close();
       sceneCleanups.splice(0).forEach((release) => release());
-      prepareSceneLayout(entry.id, workspace, entry);
+      prepareSceneLayout(entry, workspace);
       detail.hidden = false;
       interaction.classList.remove('studio-intro');
       detail.classList.remove('notebook-window', 'is-running');
@@ -1209,6 +1206,7 @@ export function createUI(actions, { standalone = true } = {}) {
         clearPressed,
         startTeleop,
         endTeleop,
+        enhanceSelect: overlays.enhanceSelect,
         configureTeleop,
         hasDemo: () => !!demoFor(current.id),
         progress,

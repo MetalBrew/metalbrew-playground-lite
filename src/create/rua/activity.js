@@ -113,8 +113,9 @@ export function describeAction({ method, args = {} }, locale) {
     const name = en
       ? (preview ? 'Preview ' + hand + ' arm motion' : 'Move ' + hand + ' arm') + (arc ? ' in an arc' : '')
       : (preview ? '预演' : '') + (arc ? '沿圆弧移动' : '移动') + hand + '臂';
+    const waist = args.waist && (en ? 'With waist' : '腰臂联动');
     const grip = args.grip == null ? args.hand : jaw(args.grip, en, '');
-    return [name, arc ? 'rotation' : 'move', [movement(args, en), grip].filter(Boolean).join(' · ')];
+    return [name, arc ? 'rotation' : 'move', [waist, movement(args, en), grip].filter(Boolean).join(' · ')];
   }
   if (method === 'gripper') {
     const hint = opening !== 0 && Number.isFinite(opening) ? round(opening * 1000) + ' mm' : '';

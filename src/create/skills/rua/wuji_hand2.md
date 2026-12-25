@@ -9,7 +9,7 @@
 - robot.hands(right=p,duration=.35) or left= or both. Use frames=[dict(right=p,duration=.3),dict(left=L,right=R,duration=.4)] for a timed sequence.
   Exact partial poses work too: right={"index":.5,"thumb":[None,-.3,.25,.1]}. Scalar sets last two joints. None and omitted joints stay unchanged.
   Shape during travel with hand=p on goto or arc. To synchronize both hands with a move use goto(...,hands={"left":L,"right":R}) instead. In mixed installations send gripper and hand actions separately.
-  Single-arm goto(xyz,side=side,hand=p,anchor="index_tip") plans a straight fingertip path as the wrist turns or fingers bend. Use linear=False for endpoint only. Also any <finger>_tip, pinch_center or tripod_center. by= offsets the current anchor. Compare .anchor_ik_error_m in previews. Read .get("anchor_at") and .get("anchor_error_m") separately from TCP feedback.
+  Single-arm goto(xyz,side=side,hand=p,anchor="index_tip") plans a straight fingertip path as the wrist turns or fingers bend. Use linear=False for endpoint only. Also any <finger>_tip, pinch_center or tripod_center. by= offsets the current anchor. .anchor_ik_error_m is the planned residual. Read .get("anchor_at") and .get("anchor_error_m") separately from TCP feedback.
 - h=robot.hand(side) gives .angles, .effort (5×4 or None), .limits (5×4×2), .tips (5×3 base metres or None), .error if unavailable.
   Thumb, index, middle, ring, little. Bend, spread, proximal and distal curl. Thumb CMC flexion/abduction, MCP and IP.
   Predicted geometry can differ from the measured pose under load or gravity. For precise spacing measure again and adjust gap_m by the observed error.

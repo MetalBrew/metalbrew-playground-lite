@@ -95,7 +95,7 @@ def exercise(page):
       if (rt.status().selected !== 'R1') throw Error(JSON.stringify(rt.status()));
       const signal=window.signal=new AbortController().signal;
       const ctx=await host.readyRuntime(rt.project.id, signal, Object.assign([],{binding,robots:new Map()}));
-      window.h=(await import('/src/create/rua/harness.js')).createHarness(ctx, signal, binding, {});
+      window.h=(await import('/src/create/rua/harness.js')).createHarness(ctx, signal, binding, {keyik:true});
     }""")
 
     def check(code):

@@ -205,9 +205,13 @@ export function createRemote(send, info, meta, onState) {
         timer = setTimeout(wake, deadline - now);
       });
     },
+    async preview(name) {
+      const frame = await request('camera', { name, preview: true });
+      if (!frame) throw Error(name + ': no new camera frame');
+      return frame;
+    },
     async observation(name) {
-      const frame = await this.camera(name, null, 2);
-      if (!frame) throw Error('Camera unavailable');
+      const frame = await this.preview(name);
       const joints = sample && status().joints;
       const q = joints && sources.map((i) => joints[i]?.[0]);
       const group = name.endsWith('.global') ? 'head' : name.split('.').at(-1).replace('_wrist', '_arm');

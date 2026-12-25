@@ -23,6 +23,7 @@ import {
   canOpenOnDevice,
   mobileDevice,
   mobileWorkspace,
+  mobileHome,
   sideBySide,
   touchInput,
 } from './ui/mobile-layout.js';
@@ -264,10 +265,7 @@ async function render(scene, demo = false, trigger) {
     else document.body.classList.add('is-loading', 'workspace-entry');
   } else if (loadWorkspace) resetWorkspaceLoading();
   switchView('workspace', !initial);
-  if (moveFocus) {
-    const home = mobileDevice ? back : document.querySelector('.mobile-catalog-open');
-    (mobileWorkspace.matches ? home : brandLink)?.focus({ preventScroll: true });
-  }
+  if (moveFocus) (mobileWorkspace.matches ? mobileHome() : brandLink)?.focus({ preventScroll: true });
   try {
     const app = await workspaceModule();
     const controls = document.querySelector('#playground');
