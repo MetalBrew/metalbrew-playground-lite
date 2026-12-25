@@ -148,7 +148,7 @@ def dispatch(op, *, instance, side="right", **args):
         if backend.environment == "real":
             return wait(backend.transport.rawViews, False).to_py()
         origin, rotation = backend.base()
-        packets = wait(backend.transport.rawViews, args["depth"]).to_py()
+        packets = wait(backend.transport.rawViews, args["depth"], args["raw"]).to_py()
         for packet in packets.values():
             packet["origin"] = origin.tolist()
             packet["base"] = rotation.tolist()

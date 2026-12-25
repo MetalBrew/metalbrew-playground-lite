@@ -92,7 +92,7 @@
                             <geom name="right/dm_right_gripper_base_collision" pos="-4.44089e-16 1.14492e-16 -7.11237e-17" quat="1 0 0 0" type="mesh" contype="64" conaffinity="385" condim="4" group="3" solref="0.006" density="1000" mesh="right/dm_right_gripper_base" />
                             <site name="right/dm_right_gripper_tcp" size="0.001" pos="0.13069 -0.0230011 0" rgba="0 0 0 0" />
                             <site name="right_tcp" size="0.001" pos="0.13069 -0.0230011 0" rgba="0 0 0 0" />
-                            <camera name="right/right_wrist_camera" quat="0.579228 0.40558 -0.40558 -0.579228" resolution="640 480" pos="0.103431 -0.0230011 0.0389283" fovy="100" />
+                            <camera name="right/right_wrist_camera" quat="0.579228 0.40558 -0.40558 -0.579228" resolution="1920 1080" pos="0.103431 -0.0230011 0.0389283" fovy="100" />
                             <body name="right/dm_right_gripper_drive" pos="0.0879042 -0.0230011 3.80713e-10">
                               <inertial pos="0.00346619 -9.31337e-08 -8.29957e-08" quat="0.807693 0.589603 6.65877e-06 -1.13207e-05" mass="0.00536882" diaginertia="1.04832e-06 7.88695e-07 3.86522e-07" />
                               <joint name="right/dm_right_gripper_drive_joint" range="0 2.52901" armature="0.000270848" damping="0.006027" frictionloss="0.05139" axis="-1 0 0" />
@@ -179,7 +179,7 @@
                             <geom name="left/dm_left_gripper_base_collision" pos="-4.16334e-16 -1.07553e-16 -6.59195e-17" quat="1 0 0 0" type="mesh" contype="64" conaffinity="385" condim="4" group="3" solref="0.006" density="1000" mesh="left/dm_left_gripper_base" />
                             <site name="left/dm_left_gripper_tcp" size="0.001" pos="0.13069 0.0230011 0" rgba="0 0 0 0" />
                             <site name="left_tcp" size="0.001" pos="0.13069 0.0230011 0" rgba="0 0 0 0" />
-                            <camera name="left/left_wrist_camera" quat="0.579228 0.40558 -0.40558 -0.579228" resolution="640 480" pos="0.103431 0.0230011 0.0389283" fovy="100" />
+                            <camera name="left/left_wrist_camera" quat="0.579228 0.40558 -0.40558 -0.579228" resolution="1920 1080" pos="0.103431 0.0230011 0.0389283" fovy="100" />
                             <body name="left/dm_left_gripper_drive" pos="0.0879042 0.0230011 3.80713e-10">
                               <inertial pos="0.00346619 9.31337e-08 -8.29957e-08" quat="0.589603 0.807693 1.13207e-05 -6.65877e-06" mass="0.00536882" diaginertia="1.04832e-06 7.88695e-07 3.86522e-07" />
                               <joint name="left/dm_left_gripper_drive_joint" range="0 2.52901" armature="0.000270848" damping="0.006027" frictionloss="0.05139" axis="1 0 0" />
@@ -236,13 +236,13 @@
                 <geom pos="4.68375e-17 9.71445e-17 -2.91434e-16" quat="1 0 0 0" type="mesh" contype="32" conaffinity="474" condim="4" mesh="head_pitch_link" />
                 <geom pos="-1.52656e-16 7.97973e-17 -2.77556e-16" quat="1 0 0 0" type="mesh" contype="32" conaffinity="474" condim="4" rgba="0 0 0 1" mesh="head_brows_eyes" />
                 <body name="head_camera_link" pos="0.0483626 0.0247 0.119842">
-                  <camera name="head_camera" quat="-0.5 -0.5 0.5 0.5" resolution="640 480" fovy="107.923" />
+                  <camera name="head_camera" quat="-0.5 -0.5 0.5 0.5" resolution="1920 1080" projection="fisheye" sensorsize="0.0064 0.0036" focalpixel="523.8471269767526 523.8471269767526" />
                 </body>
                 <body name="head_left_camera_link" pos="0.0446962 0.0005 0.0895" quat="0.965926 0 0.258819 0">
-                  <camera name="head_left_camera" quat="-0.5 -0.5 0.5 0.5" resolution="640 480" fovy="125" />
+                  <camera name="head_left_camera" quat="-0.5 -0.5 0.5 0.5" resolution="1920 1080" fovy="125" />
                 </body>
                 <body name="head_right_camera_link" pos="0.0446962 -0.0465 0.0895" quat="0.965926 0 0.258819 0">
-                  <camera name="head_right_camera" quat="-0.5 -0.5 0.5 0.5" resolution="640 480" fovy="125" />
+                  <camera name="head_right_camera" quat="-0.5 -0.5 0.5 0.5" resolution="1920 1080" fovy="125" />
                 </body>
               </body>
             </body>

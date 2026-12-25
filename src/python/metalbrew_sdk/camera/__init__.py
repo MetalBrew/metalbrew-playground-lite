@@ -31,12 +31,13 @@ class Camera:
                 backend.observation(key), name, backend.instance
             )
             return (frame if raw else frame.calibrated()).crop(crop)
+        lens = "head_camera" if raw and self.name.startswith("head") else self.name
         name = next(
-            (n for n in backend.metadata["cameras"] if n.split("/")[-1] == self.name),
+            (n for n in backend.metadata["cameras"] if n.split("/")[-1] == lens),
             None,
         )
         if name is None:
-            raise ValueError(f"Unavailable camera: {self.name}")
+            raise ValueError(f"Unavailable camera: {lens}")
         origin, R = backend.base()
         value = backend.capture(name, depth=depth, resolution=resolution, ev=ev)
         return CameraFrame.from_sim(value, backend.instance, origin, R).crop(crop)

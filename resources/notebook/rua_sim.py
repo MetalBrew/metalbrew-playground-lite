@@ -57,9 +57,6 @@ def exercise(page):
         )
         if ok != success:
             raise AssertionError(output)
-        if ok:
-            state = page.evaluate("host.runtime().status().simulation.robot")
-            assert state["state"] == "RUN" and state["task"] == "rua", state
         return output
 
     run("from js import fetch", success=False)
@@ -163,6 +160,13 @@ observe(None)""")
         print(f"Hanoi passed. Maximum offset {max(errors) * 1000:.2f} mm")
         return
 
+    run('''observe()
+assert set(views) == {"head", "left", "right"}
+assert all(c["resolution"] == [1920, 1080] for c in s.cameras.values())
+assert all(f.rgb.shape == (1080, 1920, 3) for f in views.values())
+assert views["head"].sync == "raw"''')
+    state = page.evaluate("host.runtime().status().simulation.robot")
+    assert state["state"] == "IDLE" and state["task"] is None, state
     activity, shape = page.evaluate(
         """async code => {
         const events = [];

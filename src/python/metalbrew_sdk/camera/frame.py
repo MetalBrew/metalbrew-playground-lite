@@ -86,6 +86,7 @@ class CameraFrame:
     @classmethod
     def from_sim(cls, value, instance, origin, R):
         size = value["height"], value["width"]
+        angle = value.get("fisheye")
         return cls(
             np.asarray(value["rgb"], np.uint8).reshape(*size, 3),
             np.asarray(value["depth"], np.float32).reshape(size)
@@ -93,11 +94,13 @@ class CameraFrame:
             else None,
             R.T @ (value["position"] - origin),
             R.T @ np.asarray(value["rotation"]).reshape(3, 3) * [1, -1, -1],
-            size[0] / (2 * np.tan(np.deg2rad(value["fov"]) / 2)),
+            None if angle else size[0] / (2 * np.tan(np.deg2rad(value["fov"]) / 2)),
             value["time"],
             camera=value["name"].split("/")[-1],
             instance=instance,
             ev=value["ev"],
+            sync="raw" if angle else "simulation",
+            calibration=("simulation", None, None, angle) if angle else None,
         )
 
     @classmethod
@@ -110,7 +113,7 @@ class CameraFrame:
             instance=instance,
             sequence=packet["sequence"],
             sync="raw",
-            calibration=(packet["sync"], packet.get("link"), packet.get("fov")),
+            calibration=(packet["sync"], packet.get("link"), packet.get("fov"), None),
         )
 
     def calibrated(
@@ -132,7 +135,7 @@ class CameraFrame:
         if raw:
             if self.calibration is None:
                 raise ValueError("Calibrate the full frame before cropping or resizing")
-            frame.sync, link, fov = self.calibration
+            frame.sync, link, fov, angle = self.calibration
             frame.calibration = None
             if link is not None:
                 origin, base, point, axes = np.split(np.asarray(link), [3, 12, 15])
@@ -140,7 +143,7 @@ class CameraFrame:
                 frame.position = R @ (point - origin)
                 frame.rotation = R @ axes.reshape(3, 3) * [1, -1, -1]
             if head:
-                frame.focal = 174.6157089922509 * w / 640
+                frame.focal = w / angle if angle else 174.6157089922509 * w / 640
             elif fov:
                 frame.focal = h / (2 * np.tan(np.deg2rad(fov) / 2))
         if focal is not None:

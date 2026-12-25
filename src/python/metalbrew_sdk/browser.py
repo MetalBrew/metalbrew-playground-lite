@@ -232,6 +232,6 @@ class BrowserBackend:
             return None
         return int(frame.sequence), bytes(frame.jpeg.to_py())
 
-    def camera_jpeg(self, names, timeout):
-        jpeg = wait(self.transport.cameraJpeg, list(names), timeout)
+    def camera_jpeg(self, name, timeout):
+        jpeg = wait(self.transport.cameraJpeg, name, timeout)
         return None if jpeg is None or jpeg is jsnull else bytes(jpeg.to_py())

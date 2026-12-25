@@ -1107,6 +1107,7 @@ export default {
     undelivered: 'No motion delivered. Temporary files cleared. You can refine your request.',
     stopped: 'Stopped. Undelivered work cleared.',
     motions: 'Motions',
+    groups: { basics: 'Load & breathing', gestures: 'Everyday gestures', movement: 'Movement & joint checks', shows: 'Creative acts' },
     loop: 'Loop motion',
     playlist: 'Playlist',
     playlistHint: 'Select motions, then press play to loop them in selection order.',

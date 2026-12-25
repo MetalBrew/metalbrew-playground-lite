@@ -192,82 +192,96 @@ export function createStudio({ page, stage, environment, generation, resource, p
       }
     },
   };
+  const expanded = new Set();
+  function renderRow(action, previous) {
+    if (action.group) {
+      const { group, items } = action;
+      const button = previous ?? document.createElement('button');
+      button.type = 'button';
+      button.className = 'catalog-item studio-group';
+      button.dataset.group = group;
+      const open = expanded.has(group);
+      button.setAttribute('aria-expanded', String(open));
+      const count = inPlaylist() ? items.filter((item) => state.playlist.includes(item.id)).length : 0;
+      const total = count ? `${count} / ${items.length}` : items.length;
+      button.innerHTML = `${icon(open ? 'down' : 'right', 16)}${msg.studio.groups[group]}<span>${total}</span>`;
+      return button;
+    }
+    const row = previous ?? document.createElement('div');
+    const order = state.playlist.indexOf(action.id);
+    const active = inPlaylist() ? order >= 0 : state.selected === action.id;
+    const number = inPlaylist()
+      ? `<span class="studio-playlist-index">${order < 0 ? '' : order + 1}</span>`
+      : '';
+    if (!previous) {
+      row.className = 'studio-action-row';
+      row.innerHTML = `<button type="button" class="studio-play">${icon('play', 19)}</button><button type="button" class="catalog-item studio-action"></button>`;
+    }
+    const [play, item] = row.children;
+    const loading = !!action.loading;
+    play.hidden = inPlaylist();
+    play.disabled = loading;
+    const label = msg.playback.play(action.metadata.name);
+    if (play.title !== label) {
+      play.title = label;
+      play.setAttribute('aria-label', label);
+    }
+    const badges = loading
+      ? `<span class="studio-import-status" role="status">${msg.studio.importing}</span>`
+      : motionBadges(action);
+    const content = `${number}<span class="catalog-label" translate="${action.readonly ? 'yes' : 'no'}">${escape(action.metadata.name)}</span>${badges}`;
+    if (item.content !== content) item.innerHTML = item.content = content;
+    if (inPlaylist() || action.readonly || loading) {
+      while (item.nextElementSibling) item.nextElementSibling.remove();
+    }
+    if (loading) {
+      item.disabled = true;
+      item.setAttribute('aria-busy', 'true');
+      return row;
+    }
+    if (item.disabled) {
+      item.disabled = false;
+      item.removeAttribute('aria-busy');
+      if (!motion.reduced()) item.animate([{ opacity: 0.65 }, { opacity: 1 }], motion.panel);
+    }
+    if (!item.dataset.motion) item.dataset.motion = action.id;
+    item.classList.toggle('active', active);
+    if (inPlaylist() && order === queueIndex) item.setAttribute('aria-current', 'true');
+    else item.removeAttribute('aria-current');
+    setPressed(item, active);
+    if (!inPlaylist() && !action.readonly) {
+      if (!item.nextElementSibling) {
+        item.insertAdjacentHTML(
+          'afterend',
+          `<button type="button" class="studio-icon studio-danger">${glyph(Delete, 15)}</button><button type="button" class="studio-share">${glyph(Share, 17)}</button>`,
+        );
+      }
+      const [, , remove, save] = row.children;
+      remove.dataset.deleteMotion = action.id;
+      save.dataset.exportMotion = action.id;
+      remove.title = msg.common.delete(action.metadata.name);
+      save.title = msg.studio.export + ' · ' + action.metadata.name;
+      for (const control of [remove, save]) {
+        control.setAttribute('aria-label', control.title);
+        control.disabled = busy;
+      }
+    }
+    return row;
+  }
+  function refreshRow(action) {
+    const row = actionRows.get(action?.id);
+    if (row) renderRow(action, row);
+  }
   function renderList() {
     if (!elements) return;
     elements.updateDraft?.();
     const list = elements.library.querySelector('.studio-actions');
-    const rows = importing.length ? [...importing].reverse().concat(state.actions) : state.actions;
-    updateKeyedList(
-      list,
-      actionRows,
-      rows,
-      ({ id }) => id,
-      (action, previous) => {
-        const row = previous ?? document.createElement('div');
-        const order = state.playlist.indexOf(action.id);
-        const active = inPlaylist() ? order >= 0 : state.selected === action.id;
-        const number = inPlaylist()
-          ? `<span class="studio-playlist-index">${order < 0 ? '' : order + 1}</span>`
-          : '';
-        if (!previous) {
-          row.className = 'studio-action-row';
-          row.innerHTML = `<button type="button" class="studio-play">${icon('play', 19)}</button><button type="button" class="catalog-item studio-action"></button>`;
-        }
-        const [play, item] = row.children;
-        const loading = !!action.loading;
-        play.hidden = inPlaylist();
-        play.disabled = loading;
-        const label = msg.playback.play(action.metadata.name);
-        if (play.title !== label) {
-          play.title = label;
-          play.setAttribute('aria-label', label);
-        }
-        const badges = loading
-          ? `<span class="studio-import-status" role="status">${msg.studio.importing}</span>`
-          : motionBadges(action);
-        const content = `${number}<span class="catalog-label" translate="${action.readonly ? 'yes' : 'no'}">${escape(action.metadata.name)}</span>${badges}`;
-        if (item.dataset.content !== content) {
-          item.innerHTML = content;
-          item.dataset.content = content;
-        }
-        if (inPlaylist() || action.readonly || loading) {
-          while (item.nextElementSibling) item.nextElementSibling.remove();
-        }
-        if (loading) {
-          item.disabled = true;
-          item.setAttribute('aria-busy', 'true');
-          return row;
-        }
-        if (item.disabled) {
-          item.disabled = false;
-          item.removeAttribute('aria-busy');
-          if (!motion.reduced()) item.animate([{ opacity: 0.65 }, { opacity: 1 }], motion.panel);
-        }
-        if (!item.dataset.motion) item.dataset.motion = action.id;
-        item.classList.toggle('active', active);
-        if (inPlaylist() && order === queueIndex) item.setAttribute('aria-current', 'true');
-        else item.removeAttribute('aria-current');
-        setPressed(item, active);
-        if (!inPlaylist() && !action.readonly) {
-          if (!item.nextElementSibling) {
-            item.insertAdjacentHTML(
-              'afterend',
-              `<button type="button" class="studio-icon studio-danger">${glyph(Delete, 15)}</button><button type="button" class="studio-share">${glyph(Share, 17)}</button>`,
-            );
-          }
-          const [, , remove, save] = row.children;
-          remove.dataset.deleteMotion = action.id;
-          save.dataset.exportMotion = action.id;
-          remove.title = msg.common.delete(action.metadata.name);
-          save.title = msg.studio.export + ' · ' + action.metadata.name;
-          for (const control of [remove, save]) {
-            control.setAttribute('aria-label', control.title);
-            control.disabled = busy;
-          }
-        }
-        return row;
-      },
-    );
+    const rows = importing.slice().reverse();
+    for (const [group, items] of Map.groupBy(state.actions, (action) => action.example?.group)) {
+      if (group) rows.push({ group, items });
+      if (!group || expanded.has(group)) rows.push(...items);
+    }
+    updateKeyedList(list, actionRows, rows, (row) => row.group ?? row.id, renderRow);
     elements.library.querySelector('.studio-library-buttons').hidden = inPlaylist();
     const playlist = elements.library.querySelector('[data-studio="playlist"]');
     setPressed(playlist, inPlaylist());
@@ -332,8 +346,10 @@ export function createStudio({ page, stage, environment, generation, resource, p
   }
   function advancePlaylist() {
     if (!playbackAvailable() || !state.playlist.length || !inPlaylist()) return;
+    const previous = currentMotion();
     queueIndex = (queueIndex + 1) % state.playlist.length;
-    renderList();
+    refreshRow(previous);
+    refreshRow(currentMotion());
     renderPlayer();
     playMotion(state.playlist[queueIndex], true);
   }
@@ -364,7 +380,7 @@ export function createStudio({ page, stage, environment, generation, resource, p
       return true;
     }
     action.loading = true;
-    renderList();
+    refreshRow(action);
     try {
       if (action.example) {
         await presets.load(action);
@@ -381,7 +397,7 @@ export function createStudio({ page, stage, environment, generation, resource, p
       return false;
     } finally {
       delete action.loading;
-      if (!disposed) renderList();
+      if (!disposed) refreshRow(state.actions.find((item) => item.id === action.id));
     }
   }
   async function openAction(id, autoplay = false) {
@@ -391,9 +407,18 @@ export function createStudio({ page, stage, environment, generation, resource, p
     if (activeClip && playback.playing && activeClip.id !== id) stopPlayback();
     const action = state.actions.find((a) => a.id === id);
     if (!action || !(await ensureReady(action)) || ticket !== selection) return;
+    const previous = selected();
     state.selected = id;
     if (autoplay && epoch === motionEpoch) playMotion(id, true);
-    renderList();
+    const group = action.example?.group;
+    if (group && !expanded.has(group)) {
+      expanded.add(group);
+      renderList();
+    } else {
+      refreshRow(previous);
+      refreshRow(selected());
+      elements.updateDraft();
+    }
     renderPlayer();
   }
   const matchesPlayback = (clip, playlist = inPlaylist()) =>
@@ -507,7 +532,8 @@ export function createStudio({ page, stage, environment, generation, resource, p
       apply.disabled = busy;
     }
     elements.updateDraft = updateDraft;
-    const unsubscribe = project.subscribe((changes) => {
+    const unsubscribe = project.subscribe((changes, origin) => {
+      if (origin === 'runtime') return updateDraft();
       const affected = new Set();
       for (const path of changes.keys()) {
         const id = /^actions\/([^/]+)\/(?:motion|metadata)\.json$/.exec(path)?.[1];
@@ -557,6 +583,13 @@ export function createStudio({ page, stage, environment, generation, resource, p
         const id = deletion.dataset.deleteMotion;
         if (state.actions.find((a) => a.id === id)?.readonly) return;
         if (project.occupied('actions/' + id)) project.move('actions/' + id);
+        return;
+      }
+      const group = event.target.closest('.studio-group')?.dataset.group;
+      if (group) {
+        if (expanded.has(group)) expanded.delete(group);
+        else expanded.add(group);
+        renderList();
         return;
       }
       const play = event.target.closest('.studio-play');

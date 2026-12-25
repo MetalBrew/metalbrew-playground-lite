@@ -586,10 +586,10 @@ def observe(cam="all", crop=None):
             if cam == "all":
                 if crop is not None:
                     raise ValueError("Select a camera for crop")
-                views = robot.look("all", tile=True, raw=state.backend == "real")
+                views = robot.look("all", tile=True, raw=True)
             else:
                 robot._plan_views(cam, crop=crop)
-                frame = robot.camera(cam)
+                frame = robot.camera(cam, raw=cam == "head")
                 views = {cam: frame}
                 robot.look(frame, crop=crop)
                 if crop is not None:

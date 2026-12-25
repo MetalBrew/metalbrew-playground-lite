@@ -16,7 +16,7 @@ async function prepareSound(input, runtime) {
   if (!music) return input;
   const duration = result.report.metrics.duration;
   if (music === previous?.music && speech === undefined && duration === previous.report.metrics.duration) {
-    return { ...input, result: { ...result, sound: previous.sound } };
+    return { ...input, result: { ...result, mix: previous.mix } };
   }
   const audio = speech === undefined ? previous?.audio : speech?.audio;
   const track =
@@ -70,6 +70,7 @@ export function commitMotion({
     npz: result.npz,
     loop: result.loop,
     audio: dialogue?.audio ?? null,
+    mix: result.mix,
     report: result.report,
     metadata: {
       id,
@@ -89,14 +90,12 @@ export function commitMotion({
     action.music = music;
     action.metadata.music = music.meta;
   }
-  action.mix = result.mix ?? (result.sound ? previous?.mix : undefined);
-  action.sound = result.sound ?? soundBlob(result.mix ?? action.audio);
   const history = scripts ?? result.metadata?.scripts ?? previous?.metadata.scripts ?? [];
   if (history.length) action.metadata.scripts = history;
   const effects = result.metadata?.effects ?? previous?.metadata.effects;
   if (!dialogue && !music && effects) {
     action.metadata.effects = effects;
-    action.sound ??= previous?.sound;
+    action.mix ??= previous?.mix;
   }
   if (previous) studioState.actions.splice(studioState.actions.indexOf(previous), 1, action);
   else studioState.actions.unshift(action);

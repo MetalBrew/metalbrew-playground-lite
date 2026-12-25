@@ -20,7 +20,6 @@ class RUA(Vision):
         if call is None:
             from metalbrew_bridge import bridge
 
-            from .browser import wait
             from .rua_device import dispatch
 
             if instance is None:
@@ -31,20 +30,7 @@ class RUA(Vision):
             def call(op, **kwargs):
                 if bridge.generation != generation:
                     raise RuntimeError("RUA robot changed")
-                device = bridge.resolve(instance, serial)
-                if bridge.environment == "sim" and (
-                    op
-                    in (
-                        "state",
-                        "camera",
-                        "tags",
-                        "hand",
-                        "hand_geometry",
-                        "raw_views",
-                    )
-                    or kwargs.get("dry_run")
-                ):
-                    wait(device.acquireSimulation)
+                bridge.resolve(instance, serial)
                 result = dispatch(op, instance=instance, **kwargs)
                 if (
                     op in ("goto", "arc")
@@ -88,7 +74,7 @@ class RUA(Vision):
     def camera(
         self, cam="head", *, resolution=None, ev=0, crop=None, depth=True, raw=False
     ):
-        """Capture head, left or right. REAL raw=True reads the latest uncalibrated RGB."""
+        """Capture head, left or right. raw=True selects the original head fisheye RGB."""
         return self.request(
             "camera",
             cam=cam,
@@ -158,7 +144,9 @@ class RUA(Vision):
 
             packets = None
             if self.cameras and settings.keys() <= {"raw", "depth"}:
-                packets = self.request("raw_views", depth=settings.get("depth", True))
+                packets = self.request(
+                    "raw_views", depth=settings.get("depth", True), raw=settings.get("raw", False)
+                )
             frames = {}
             for key in self.cameras:
                 try:

@@ -1,10 +1,17 @@
+export function cameraOptics(model, id) {
+  const resolution = Array.from(model.cam_resolution.subarray(2 * id, 2 * id + 2));
+  return model.cam_projection[id] === 2
+    ? { resolution, fisheye: model.cam_sensorsize[2 * id] / model.cam_intrinsic[4 * id] }
+    : { resolution, fov: model.cam_fovy[id] };
+}
+
 export function cameraMount(model, meta, camera) {
   const body = model.cam_bodyid[camera];
   return {
     body: meta.render_bodies?.[body] ?? body,
     position: Array.from(model.cam_pos.subarray(camera * 3, camera * 3 + 3)),
     quaternion: Array.from(model.cam_quat.subarray(camera * 4, camera * 4 + 4)),
-    fov: model.cam_fovy[camera],
+    ...cameraOptics(model, camera),
   };
 }
 

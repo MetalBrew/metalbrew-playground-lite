@@ -668,14 +668,14 @@ export function createNotebook({
             )
             .finally(() => data.port.close());
         } else if (data.type === 'camera') {
-          const photo = data.cameras
-            ? stage.captureCamera.jpeg(data.cameras)
+          const photo = data.jpeg
+            ? stage.captureCamera.jpeg(data.jpeg)
             : data.views
               ? stage.captureCamera.batch(data.views)
               : stage.captureCamera(data.camera);
           photo.then(
             (frame) => {
-              const buffers = data.cameras
+              const buffers = data.jpeg
                 ? [frame.buffer]
                 : (data.views ? frame : [frame]).flatMap(frameBuffers);
               send('camera-result', { id: data.id, request: data.request, frame }, buffers);

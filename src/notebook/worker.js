@@ -178,6 +178,7 @@ function describe(model, spec, source) {
     const camera = info.cameras[name];
     if (camera) info.headMounts[name] = { ...cameraMount(model, info, camera.id), near: 0.05 };
   }
+  if (info.headMounts.head_camera) info.cameraMounts[2] = info.headMounts.head_camera;
   return info;
 }
 function describeInstances(model, robots, physics) {
@@ -395,28 +396,28 @@ function requestCamera(owner, meta, names, depth, jpeg = false, timeout, resolut
   });
   snapshot();
   mj.mj_camlight(model, data);
-  const poses = cameras.map(({ id, name, fov }) => ({
+  const poses = cameras.map(({ id, name, fov, fisheye, resolution: native }) => ({
     name,
     fov,
-    depth,
+    fisheye,
+    depth: depth && !fisheye,
     time: data.time,
     ev,
-    resolution: resolution ?? (environment.stereo && !jpeg ? [1152, 1152] : undefined),
+    resolution: resolution ?? native,
     position: Array.from(data.cam_xpos.slice(id * 3, id * 3 + 3)),
     rotation: Array.from(data.cam_xmat.slice(id * 9, id * 9 + 9)),
-    ...(jpeg && /^head_(left|right)_camera$/.test(name) ? { profile: headCamera } : {}),
   }));
   const request = ++captureSerial;
   send('camera', {
     request,
-    ...(jpeg ? { cameras: poses } : typeof names === 'string' ? { camera: poses[0] } : { views: poses }),
+    ...(jpeg ? { jpeg: poses[0] } : typeof names === 'string' ? { camera: poses[0] } : { views: poses }),
   });
   return new Promise((resolve, reject) => {
     const timer =
       timeout == null
         ? setTimeout(
             () => finishCapture(request, msg.kernel.cameraTimeout),
-            environment.stereo ? 15000 : 5000,
+            15000,
           )
         : setTimeout(() => finishCapture(request, null, null), timeout * 1000);
     captures.set(request, { owner, resolve, reject, timer });
@@ -745,6 +746,7 @@ async function yieldControl(owner) {
 async function acquireSimulation(slot, owner) {
   reserve(slot, owner);
   try {
+    if (owner.target) clock.start();
     await enterSimulation(slot, owner);
   } catch (error) {
     if (slot.client === owner) stopSlot(slot, false);
@@ -791,7 +793,7 @@ function createTransport(slot, owner) {
       const key = 'observation.images.' + (side === 'head' ? 'global' : side + '_wrist');
       if (Object.hasOwn(remote.info.cameras, key)) channels[side] = key;
     } else {
-      const suffix = side === 'head' ? 'head_left_camera' : side + '_wrist_camera';
+      const suffix = side === 'head' ? 'head_camera' : side + '_wrist_camera';
       const name = Object.keys(meta.cameras).find((key) => key.split('/').at(-1) === suffix);
       if (name) channels[side] = name;
     }
@@ -843,10 +845,11 @@ function createTransport(slot, owner) {
     get cameraInfo() {
       const info = {};
       for (const [side, key] of Object.entries(channels)) {
+        const camera = remote ? null : meta.cameras[key];
         info[side] = {
-          depth: !remote,
-          calibrated: true,
-          resolution: remote ? remote.info.cameras[key] : environment.stereo ? [1152, 1152] : [320, 240],
+          depth: !remote && !camera.fisheye,
+          calibrated: remote ? side !== 'head' : !camera.fisheye,
+          resolution: remote ? remote.info.cameras[key] : camera.resolution,
           configurable: !remote,
         };
       }
@@ -1023,12 +1026,14 @@ function createTransport(slot, owner) {
     camera(name, depth, resolution, ev) {
       return requestCamera(owner, meta, name, depth, false, undefined, resolution && toArray(resolution), ev);
     },
-    cameraJpeg(names, timeout) {
-      return requestCamera(owner, meta, toArray(names), false, true, timeout);
+    cameraJpeg(name, timeout) {
+      return requestCamera(owner, meta, name, false, true, timeout);
     },
     observation,
-    async rawViews(depth) {
-      const names = Object.values(channels);
+    async rawViews(depth, raw) {
+      const names = Object.entries(channels).map(([side, name]) =>
+        !remote && side === 'head' && !raw ? 'head_left_camera' : name,
+      );
       const frames = remote
         ? await Promise.all(
             names.map((name) => observation(name).catch((error) => ({ error: error.message }))),
@@ -1484,15 +1489,11 @@ async function execute(owner, message) {
   if (fast) {
     accelerated = true;
     clock.stop();
-  } else if (!physical) clock.start();
+  } else if (!physical && !owner.target) clock.start();
   let success = true,
     reply;
   try {
-    if (owner.target) {
-      const slot = activeSlots().get(owner.target);
-      if (physical) reserve(slot, owner);
-      else if (slot?.client !== owner) await acquireSimulation(slot, owner);
-    }
+    if (owner.target && physical) reserve(activeSlots().get(owner.target), owner);
     if (!owner.py) await (owner.preparing ?? startKernel(owner, owner === workspace ? seed : message.files));
     if (owner.stopped) return;
     const { kernel, filesystem } = owner;
@@ -1600,7 +1601,7 @@ self.onmessage = async ({ data: message }) => {
       if (!spec) return;
       const slot = activeSlots().get(owner.target);
       const emit = (value) => send('rua-sample', { session, key, value, revision: message.revision });
-      if (!slot || slot.client !== owner) return emit({ error: 'Sensor unavailable for this session' });
+      if (!slot || (physical && slot.client !== owner)) return emit({ error: 'Sensor unavailable for this session' });
       sensors.set(key, sampleSensor(spec, transport(slot, owner), emit));
       return;
     }

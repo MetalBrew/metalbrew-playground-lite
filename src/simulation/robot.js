@@ -136,7 +136,8 @@ export function createRobot(meta, data) {
       if (!name) return false;
       if (task === name) return true;
       if (state !== 'IDLE') return false;
-      enter('BUSY', name, 'enter_app');
+      if (name === 'rua') enter('RUN', name);
+      else enter('BUSY', name, 'enter_app');
       return true;
     },
     release(name) {

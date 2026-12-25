@@ -1,4 +1,5 @@
 import tools from './templates/tools.json';
+import { cameraOptics } from '../simulation/wrist-camera-mounts.js';
 
 export function instanceMetadata(mj, model, profile, spec, source) {
   const prefix = spec.id + '/';
@@ -34,7 +35,7 @@ export function instanceMetadata(mj, model, profile, spec, source) {
     list.map((id) => Array.from(model.actuator_ctrlrange.slice(2 * id, 2 * id + 2))),
   );
   const cameras = Object.fromEntries(
-    Object.entries(names(7, model.ncam)).map(([name, id]) => [name, { id, fov: model.cam_fovy[id] }]),
+    Object.entries(names(7, model.ncam)).map(([name, id]) => [name, { id, ...cameraOptics(model, id) }]),
   );
   const station = !lift && source?.controlled_q;
   const addresses = new Set(hand_q.flat());

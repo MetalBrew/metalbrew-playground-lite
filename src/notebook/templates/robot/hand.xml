@@ -374,7 +374,7 @@
                             </body>
                             <body name="right/wrist_camera_link" pos="-0.040265 0.0627981 -0.0331453" quat="0.689225 -0.321904 0.612359 0.215319">
                               <geom name="right/wrist_camera_lens" size="0.005 0.003" pos="-0.003 0 0" quat="0.707107 0 0.707107 0" type="cylinder" contype="0" conaffinity="0" condim="3" group="1" rgba="0.06 0.08 0.1 1" />
-                              <camera name="right/right_wrist_camera" quat="-0.5 -0.5 0.5 0.5" resolution="640 480" fovy="100" />
+                              <camera name="right/right_wrist_camera" quat="-0.5 -0.5 0.5 0.5" resolution="1920 1080" fovy="100" />
                             </body>
                           </body>
                         </body>
@@ -690,7 +690,7 @@
                             </body>
                             <body name="left/wrist_camera_link" pos="-0.040265 -0.0627981 -0.0331453" quat="0.689225 0.321904 0.612359 -0.215319">
                               <geom name="left/wrist_camera_lens" size="0.005 0.003" pos="-0.003 0 0" quat="0.707107 0 0.707107 0" type="cylinder" contype="0" conaffinity="0" condim="3" group="1" rgba="0.06 0.08 0.1 1" />
-                              <camera name="left/left_wrist_camera" quat="-0.5 -0.5 0.5 0.5" resolution="640 480" fovy="100" />
+                              <camera name="left/left_wrist_camera" quat="-0.5 -0.5 0.5 0.5" resolution="1920 1080" fovy="100" />
                             </body>
                           </body>
                         </body>
@@ -708,13 +708,13 @@
                 <geom pos="4.68375e-17 9.71445e-17 -2.91434e-16" quat="1 0 0 0" type="mesh" contype="32" conaffinity="474" condim="4" mesh="head_pitch_link" />
                 <geom pos="-1.52656e-16 7.97973e-17 -2.77556e-16" quat="1 0 0 0" type="mesh" contype="32" conaffinity="474" condim="4" rgba="0 0 0 1" mesh="head_brows_eyes" />
                 <body name="head_camera_link" pos="0.0483626 0.0247 0.119842">
-                  <camera name="head_camera" quat="-0.5 -0.5 0.5 0.5" resolution="640 480" fovy="107.923" />
+                  <camera name="head_camera" quat="-0.5 -0.5 0.5 0.5" resolution="1920 1080" projection="fisheye" sensorsize="0.0064 0.0036" focalpixel="523.8471269767526 523.8471269767526" />
                 </body>
                 <body name="head_left_camera_link" pos="0.0446962 0.0005 0.0895" quat="0.965926 0 0.258819 0">
-                  <camera name="head_left_camera" quat="-0.5 -0.5 0.5 0.5" resolution="640 480" fovy="125" />
+                  <camera name="head_left_camera" quat="-0.5 -0.5 0.5 0.5" resolution="1920 1080" fovy="125" />
                 </body>
                 <body name="head_right_camera_link" pos="0.0446962 -0.0465 0.0895" quat="0.965926 0 0.258819 0">
-                  <camera name="head_right_camera" quat="-0.5 -0.5 0.5 0.5" resolution="640 480" fovy="125" />
+                  <camera name="head_right_camera" quat="-0.5 -0.5 0.5 0.5" resolution="1920 1080" fovy="125" />
                 </body>
               </body>
             </body>

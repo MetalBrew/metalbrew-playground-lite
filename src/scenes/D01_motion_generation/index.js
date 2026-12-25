@@ -5,9 +5,7 @@ import { performances } from './performances.js';
 import { theatre } from './theatre.js';
 
 export const intro = { zh: zhIntro, en: enIntro };
-export const examples = [
-  ...performances,
-  ...theatre,
+const basics = [
   {
     id: 'demo-load-shoulders',
     get name() {
@@ -44,6 +42,8 @@ export const examples = [
       return msg.motions.desk;
     },
   },
+];
+const gestures = [
   {
     id: 'demo-cheer',
     get name() {
@@ -144,6 +144,8 @@ export const examples = [
       return msg.motions.waveLeft;
     },
   },
+];
+const movement = [
   {
     id: 'demo-sway',
     get name() {
@@ -204,6 +206,8 @@ export const examples = [
       return msg.motions.checkLeft;
     },
   },
+];
+const shows = [
   {
     id: 'demo-meteor-catch',
     get name() {
@@ -466,3 +470,11 @@ export const examples = [
     ],
   },
 ];
+
+export const examples = [...performances, ...theatre];
+for (const [group, items] of Object.entries({ basics, gestures, movement, shows })) {
+  for (const item of items) {
+    item.group = group;
+    examples.push(item);
+  }
+}

@@ -171,8 +171,10 @@ export function cameraPanel({
         for (const camera of sensors) {
           const { side, id, lens } = camera;
           const mount = robot.headMounts?.[lens] ?? robot.cameraMounts?.[side];
-          if (!item.inert)
-            source(id, { label: lensName(lens), device: robot.id, robot, side, fov: mount?.fov }, mount);
+          if (!item.inert) {
+            const fov = backend === 'sim' && mount?.fisheye ? (mount.fisheye * 180) / Math.PI : mount?.fov;
+            source(id, { label: lensName(lens), device: robot.id, robot, side, fov }, mount);
+          }
           if (sides.has(side)) continue;
           sides.add(side);
           defaults.push(id);

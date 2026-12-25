@@ -203,7 +203,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
       const pose = body
         ? await lab({ action: 'camera', camera: body.robot + '/' + body.name })
         : virtualCamera(preview && draft?.id === id ? draft : node);
-      frame = await stage.captureCamera({ ...pose, resolution: preview ? undefined : [640, 480] });
+      frame = await stage.captureCamera(pose.resolution || preview ? pose : { ...pose, resolution: [640, 480] });
       if (crop) {
         const { width, height, rgb } = frame;
         const view = region(width, height, crop);
@@ -217,16 +217,12 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     } else frame = await readReal(body || node, crop);
     if (backend() !== mode || (!preview && revision !== version)) throw Error('Camera changed');
     const { rgb, width, height, sequence, principal, fullHeight } = frame;
-    return { rgb, width, height, sequence, principal, fullHeight, fov: node?.fov ?? frame.fov };
+    return { rgb, width, height, sequence, principal, fullHeight, fov: node?.fov ?? frame.fov, fisheye: frame.fisheye };
   }
   async function rua({ op, id, crop }, robot) {
     if (op === 'list') return { json: JSON.stringify(visible(robot)) };
     if (op === 'views') {
-      const mode = backend();
-      const primary = mode === 'real' ? 'head_camera' : 'head_left_camera';
-      const sources = previews(mode)
-        .filter((c) => c.robot === robot && c.key === 'head' && c.lens !== primary)
-        .map((c) => ['onboard/' + c.lens, c.id, 'onboard']);
+      const sources = [];
       for (const node of visible(robot)) sources.push(['external/' + node.id, node.id, 'external']);
       const entries = await Promise.all(
         sources.map(async ([key, source, sync]) => {
@@ -248,19 +244,20 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     return cameraFrame(id, robot, op === 'onboard' ? 'onboard' : 'external', crop);
   }
   async function cameraFrame(id, robot, sync, crop) {
-    const { width, height, rgb, sequence, fov, principal, fullHeight } = await read(id, robot, false, crop);
+    const { width, height, rgb, sequence, fov, principal, fullHeight, fisheye } = await read(id, robot, false, crop);
     const focal = fov ? (fullHeight ?? height) / (2 * Math.tan((fov * Math.PI) / 360)) : null;
     return {
       rgb,
       frame: JSON.stringify({
-        camera: id,
+        camera: fisheye ? 'head_camera' : id,
         principal,
         shape: [height, width, 3],
         position: null,
         rotation: null,
         focal,
         sequence,
-        sync,
+        sync: fisheye ? 'raw' : sync,
+        calibration: fisheye && !crop ? [sync, null, null, fisheye] : null,
       }),
     };
   }
@@ -279,6 +276,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
         width: frame.width,
         height: frame.height,
         fov: frame.fov,
+        horizontalFov: frame.fisheye && (frame.fisheye * 180) / Math.PI,
       };
     }
     if (input.action !== 'list') edit(input, 'agent');

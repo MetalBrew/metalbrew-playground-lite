@@ -6,9 +6,9 @@ import numpy as np
 from ..browser import BrowserBackend
 
 CAMERA_NAMES = {
-    "observation.images.global": ("head_left_camera", "head_right_camera"),
-    "observation.images.left_wrist": ("left_wrist_camera",),
-    "observation.images.right_wrist": ("right_wrist_camera",),
+    "observation.images.global": "head_camera",
+    "observation.images.left_wrist": "left_wrist_camera",
+    "observation.images.right_wrist": "right_wrist_camera",
 }
 
 
@@ -44,16 +44,11 @@ class Cameras:
                 for camera in self.backend.metadata["cameras"]
             }
             self.cameras = {
-                name: tuple(
-                    available[camera] for camera in candidates if camera in available
-                )
-                for name, candidates in CAMERA_NAMES.items()
-                if name in self.names
+                name: available[camera]
+                for name, camera in CAMERA_NAMES.items()
+                if name in self.names and camera in available
             }
-            if self.names != self.cameras.keys() or any(
-                len(cameras) != len(CAMERA_NAMES[name])
-                for name, cameras in self.cameras.items()
-            ):
+            if self.names != self.cameras.keys():
                 raise ValueError("Requested camera is unavailable in this environment")
             self.sequence = dict.fromkeys(self.names, 0)
         self.frames = {}

@@ -10,7 +10,6 @@ export function projectEnvironment(config) {
     packages: ['numpy'],
     robot: { dynamics: 'semi_lv1_lift', workcell: 'semi_lv1' }[config.mode],
     teleop: config.teleop,
-    stereo: !!config.stereo,
     engines: config.engines,
   };
 }
@@ -56,7 +55,7 @@ export function describeEntry(base, config) {
   };
 }
 
-const runtimeKeys = ['scene', 'model', 'mode', 'teleop', 'real', 'engines', 'stereo', 'demo', 'title'];
+const runtimeKeys = ['scene', 'model', 'mode', 'teleop', 'real', 'engines', 'demo', 'title'];
 
 export function sameConfig(a, b) {
   if (a === b) return true;

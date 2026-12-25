@@ -104,6 +104,8 @@ test('both arms follow OS interpolation from the measured pose, including an int
   assert.equal(robot.state, 'IDLE');
   assert.deepEqual([...robot.update().position], data.qpos);
   assert.ok(robot.acquire('rua'));
+  assert.equal(robot.state, 'RUN');
+  assert.deepEqual([...robot.hold], data.qpos);
   data.time += 5;
   assert.equal(robot.update(), null);
   assert.equal(robot.state, 'RUN');

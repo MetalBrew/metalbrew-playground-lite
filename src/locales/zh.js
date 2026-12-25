@@ -1093,6 +1093,7 @@ export default {
     undelivered: '本轮未交付动作，临时文件已清理。可以继续描述或调整要求。',
     stopped: '已停止，未交付内容已清理。',
     motions: '动作列表',
+    groups: { basics: '负载与呼吸', gestures: '日常互动', movement: '身体运动与关节巡检', shows: '创意表演' },
     loop: '循环播放',
     playlist: '自选循环',
     playlistHint: '点选动作，再按播放键按选择顺序循环。',

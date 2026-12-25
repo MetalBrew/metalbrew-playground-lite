@@ -99,7 +99,7 @@
                           <joint class="wrist_motor" name="right_wrist_pitch_joint" type="hinge" range="-1.309 1.309" axis="0 1 0" armature="0.0021100000000000003" />
                           <inertial mass="1e-15" pos="0 0 0" quat="1 0 0 0" diaginertia="1e-14 1e-14 1e-14" />
                           <body name="right_wrist_camera_link" pos="0.05109323048499997 0.03883022306999984 -0.04334037626000019" quat="0.9203605118879231 -0.3812348348161544 -0.033352458075787 -0.08052417289486739">
-                            <camera name="right_wrist_camera" xyaxes="0 -1 0 0 0 1" resolution="640 480" fovy="100" />
+                            <camera name="right_wrist_camera" xyaxes="0 -1 0 0 0 1" resolution="1920 1080" fovy="100" />
                             <geom name="right_wrist_camera_lens" type="cylinder" fromto="0 0 0 -0.006 0 0" size="0.005" rgba="0.06 0.08 0.10 1" density="0" contype="0" conaffinity="0" group="0" />
                           </body>
                         </body>
@@ -139,7 +139,7 @@
                           <joint class="wrist_motor" name="left_wrist_pitch_joint" type="hinge" range="-1.309 1.309" axis="0 1 0" armature="0.0021100000000000003" />
                           <inertial mass="1e-15" pos="0 0 0" quat="1 0 0 0" diaginertia="1e-14 1e-14 1e-14" />
                           <body name="left_wrist_camera_link" pos="0.05109323048499996 -0.03883022306999987 -0.0433403762600002" quat="0.9203605118879231 0.3812348348161544 -0.03335245807578707 0.08052417289486723">
-                            <camera name="left_wrist_camera" xyaxes="0 -1 0 0 0 1" resolution="640 480" fovy="100" />
+                            <camera name="left_wrist_camera" xyaxes="0 -1 0 0 0 1" resolution="1920 1080" fovy="100" />
                             <geom name="left_wrist_camera_lens" type="cylinder" fromto="0 0 0 -0.006 0 0" size="0.005" rgba="0.06 0.08 0.10 1" density="0" contype="0" conaffinity="0" group="0" />
                           </body>
                         </body>
@@ -159,13 +159,13 @@
                 <geom type="mesh" mesh="head_pitch_link" quat="1 -4.336808689941967e-17 0 3.816391647138137e-17" contype="32" conaffinity="26" group="0" />
                 <geom type="mesh" mesh="head_brows_eyes" quat="1 -4.336808689941967e-17 0 3.816391647138137e-17" contype="32" conaffinity="26" group="0" rgba="0 0 0 1" />
                 <body name="head_camera_link" pos="0.04836261551 0.02469999999000002 0.1198424402800001" quat="1 -4.336808689941967e-17 0 3.816391647138137e-17">
-                  <camera name="head_camera" xyaxes="0 -1 0 0 0 1" resolution="640 480" fovy="107.92331667743319" />
+                  <camera name="head_camera" xyaxes="0 -1 0 0 0 1" resolution="1920 1080" projection="fisheye" sensorsize="0.0064 0.0036" focalpixel="523.8471269767526 523.8471269767526" />
                 </body>
                 <body name="head_left_camera_link" pos="0.04469615242009869 0.0004999999993535915 0.08949999999076193" quat="0.9659258260432629 0 0.2588190460198791 0">
-                  <camera name="head_left_camera" xyaxes="0 -1 0 0 0 1" fovy="125" resolution="640 480" />
+                  <camera name="head_left_camera" xyaxes="0 -1 0 0 0 1" fovy="125" resolution="1920 1080" />
                 </body>
                 <body name="head_right_camera_link" pos="0.04469615242009131 -0.04650000000064641 0.08949999999076194" quat="0.9659258260432629 0 0.2588190460198791 0">
-                  <camera name="head_right_camera" xyaxes="0 -1 0 0 0 1" fovy="125" resolution="640 480" />
+                  <camera name="head_right_camera" xyaxes="0 -1 0 0 0 1" fovy="125" resolution="1920 1080" />
                 </body>
               </body>
             </body>

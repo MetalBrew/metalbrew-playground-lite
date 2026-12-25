@@ -1,6 +1,6 @@
 # 相机
 
-启用 cameras 组，用 camera_node 的 list 获取当前模式的本体和环境相机，read 按 id 抓图。SIM 支持 add，edit 可改备注和视场角，access 用 robot 与 enabled 调整环境相机可见性。REAL 配对使用设备提供的四位字母数字码。专用 RUA 的 `observe()` 和 `robot.look("all")` 一次读取本体、额外头部镜头和所有已对该机器人开放的环境镜头，包含 REAL 已配对的外部相机。通过 `views["external/Top"]` 读取环境镜头 Top 的原帧。`observe(None)` 不采图。
+启用 cameras 组，用 camera_node 的 list 获取当前模式的本体和环境相机，read 按 id 抓图。SIM 支持 add，edit 可改备注和视场角，access 用 robot 与 enabled 调整环境相机可见性。REAL 配对使用设备提供的四位字母数字码。专用 RUA 的 `observe()` 和 `robot.look("all")` 一次读取头部、左右腕和所有已对该机器人开放的环境镜头，包含 REAL 已配对的外部相机。通过 `views["external/Top"]` 读取环境镜头 Top 的原帧。`observe(None)` 不采图。
 
 ## 摄像机节点
 
@@ -16,6 +16,10 @@
 ```
 
 坐标单位为米，Z 向上。position 为镜头位置，target 为注视点。fov 为垂直视场角，取值 1 到 179 度，默认 60。ID 以英文字母开头，后续可用英文字母、数字、下划线和连字符。可通过相机面板、例程 JSON 或普通 Agent 的 `camera_node` 增删和编辑 SIM 相机。面板内的滑块和数值输入同步调整视场角。拖动时吸附到默认角度，普通相机为 60°，内置 Top 为 84°。方向键和数值输入保留微调。已打开的浮窗及视场线框实时预览，保存后写入例程。REAL 的配对镜头仅在当前页面连接期间存在，不写入例程。接入步骤见连接面板。
+
+## SIM 头部广角
+
+浮窗默认的 `head_camera` 和 `robot.head.capture(raw=True)` 使用 1920 × 1080、水平 210° 等距鱼眼，光轴左右各 105°，像圈外为黑色。原帧只有 RGB，可用 `frame.calibrated(yaw=65)` 查看右侧。默认 `robot.head.capture()` 仍取独立双目的左目，供 RGB-D 定位使用。210° 是仿真设定，不是真机标定值。
 
 ## REAL 相机标定
 
