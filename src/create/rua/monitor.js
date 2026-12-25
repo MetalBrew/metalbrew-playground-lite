@@ -1,0 +1,260 @@
+export function gripCurve({ window_s, drop_m, closed_m }) {
+  const history = [];
+  let prior;
+  function sample({ time, width_m, effort }) {
+    if (!Number.isFinite(time) || time <= history.at(-1)?.time) return;
+    history.push({ time, width_m, effort });
+    while (history[0].time < time - window_s || history.length > 512) history.shift();
+    const valid = history.slice(history.findLastIndex((p) => p.width_m == null) + 1);
+    const drop = valid.length ? valid[0].width_m - width_m : null;
+    let event;
+    if (width_m == null) event = 'feedback_missing';
+    else if (width_m <= closed_m) event = 'closed';
+    else if (drop >= drop_m && valid.length >= 3) {
+      const falling = valid.filter((p, i) => i && p.width_m < valid[i - 1].width_m).length;
+      if (falling >= Math.ceil((valid.length - 1) * 0.6)) event = 'closing_trend';
+    }
+    const changed = prior !== event;
+    prior = event;
+    return {
+      value: { time, width_m, effort, drop_m: drop, warning: event ?? null },
+      alert: changed && event,
+    };
+  }
+  return { history, sample };
+}
+
+const digits = ['thumb', 'index', 'middle', 'ring', 'little'];
+
+export function handCurve({ fingers, window_s, drop_m, error_rad }) {
+  if (!Array.isArray(fingers) || !fingers.length || !fingers.every((f) => digits.includes(f)))
+    throw Error('Expected a selection of thumb, index, middle, ring, little');
+  const selected = [...new Set(fingers)];
+  const peak = (values) => Math.max(...values.map(Math.abs));
+  const history = [];
+  let since,
+    previous,
+    contacts = [],
+    prior;
+  function sample({ time, angles, effort, target, tips }) {
+    if (!Number.isFinite(time) || time <= history.at(-1)?.time) return;
+    const point = { time, gaps_m: {}, error_rad: {}, effort: {} };
+    const warnings = [];
+    // Every gap is measured against the thumb, even when only a finger is selected.
+    const commands = target && !selected.includes('thumb') ? target.slice(0, 4) : [];
+    for (const finger of selected) {
+      const index = digits.indexOf(finger);
+      const start = index * 4;
+      if (angles && target) {
+        const goal = target.slice(start, start + 4);
+        commands.push(...goal);
+        point.error_rad[finger] = peak(goal.map((q, i) => q - angles[start + i]));
+      }
+      if (effort) point.effort[finger] = peak(effort.slice(start, start + 4));
+      if (tips && index)
+        point.gaps_m[finger] = Math.hypot(...tips.slice(3 * index, 3 * index + 3).map((v, i) => v - tips[i]));
+    }
+    // Compare only samples from one uninterrupted hold, after command tracking has settled.
+    if (
+      !angles ||
+      !tips ||
+      !previous ||
+      commands.length !== previous.length ||
+      commands.some((v, i) => Math.abs(v - previous[i]) > 0.001) ||
+      time - history.at(-1)?.time > window_s
+    ) {
+      since = time;
+      previous = angles && tips ? commands : null;
+      contacts = [];
+    }
+    history.push(point);
+    while (history[0].time < time - window_s || history.length > 512) history.shift();
+    const held = history.filter((p) => p.time >= since + 0.15);
+    const drop = {};
+    if (!angles || !tips) warnings.push('feedback_missing');
+    else if (held.length >= 3) {
+      const last = held.slice(-3);
+      const next = selected.filter(
+        (f) =>
+          last.every((p) => p.error_rad[f] >= error_rad) ||
+          (contacts.includes(f) && last.some((p) => p.error_rad[f] > error_rad * 0.65)),
+      );
+      const lost = contacts.some((f) => !next.includes(f));
+      let closing = false;
+      for (const [f, gap] of Object.entries(point.gaps_m)) {
+        drop[f] = held[0].gaps_m[f] - gap;
+        if (drop[f] < drop_m) continue;
+        const falling = held.filter((p, i) => i && p.gaps_m[f] < held[i - 1].gaps_m[f]).length;
+        if (falling >= (held.length - 1) * 0.6 || held.at(-3).gaps_m[f] - gap >= drop_m) closing = true;
+      }
+      if (closing && (contacts.length || next.length)) warnings.push('possible_slip');
+      if (lost) warnings.push('contact_lost');
+      if (closing) warnings.push('closing_trend');
+      if (next.some((f) => !contacts.includes(f))) warnings.push('contact_candidate');
+      contacts = next;
+    }
+    const alert = warnings.find((event) => !prior?.includes(event));
+    prior = warnings;
+    return { value: { ...point, drop_m: drop, contact_candidates: contacts, warnings }, alert };
+  }
+  return { history, sample };
+}
+
+export function monitor(live, binding, debug, signal) {
+  const sensors = new Map(),
+    alerts = [];
+  let revision = 0,
+    motion,
+    wake;
+  function notify(event) {
+    if (signal.aborted) return;
+    debug?.record('rua.event', { event });
+    alerts.push(event);
+    if (alerts.length > 32) alerts.shift();
+    wake?.();
+  }
+  function sample({ key, revision, value }) {
+    const sensor = sensors.get(key);
+    if (!sensor || sensor.revision !== revision || signal.aborted) return;
+    const old = sensor.latest;
+    let alert;
+    if (value.error) {
+      if (old?.error !== value.error) alert = 'unavailable';
+    } else if (sensor.curve) {
+      const point = sensor.curve.sample(value);
+      if (!point) return;
+      ({ value, alert } = point);
+    } else if (value.lost !== (old?.lost ?? false)) alert = value.lost ? 'lost' : 'reacquired';
+    sensor.latest = value;
+    sensor.at = performance.now();
+    if (alert) notify({ key, alert, ...value });
+  }
+  function snapshot(history = false) {
+    const rows = {};
+    for (const [key, s] of sensors)
+      rows[key] = {
+        ...s.latest,
+        age_ms: s.at == null ? null : Math.round(performance.now() - s.at),
+        history: history ? s.curve?.history : undefined,
+      };
+    return { motion: motion?.status ?? 'idle', sensors: rows, events: alerts.slice() };
+  }
+  function configure(spec) {
+    const { kind, side, cam } = spec;
+    if (!['grip', 'hand', 'track', 'joints'].includes(kind)) throw Error('Invalid sensor type');
+    const key = kind === 'joints' ? kind : kind + '.' + (kind === 'track' ? cam : side);
+    if (spec.enabled) {
+      if (kind === 'joints') {
+        if (!Array.isArray(spec.names) || !spec.names.length) throw Error('Expected joint names');
+      } else if (kind === 'grip' || kind === 'hand') {
+        if (!['left', 'right'].includes(side)) throw Error('Invalid sensor');
+        const valid = kind === 'grip' ? spec.closed_m >= 0 : spec.error_rad > 0;
+        if (!(spec.drop_m > 0 && valid && spec.window_s > 0 && spec.window_s <= 20))
+          throw Error('Invalid grip thresholds or window (0–20 s)');
+      } else if (
+        !['head', 'left', 'right'].includes(cam) ||
+        !Array.isArray(spec.box) ||
+        spec.box.length !== 4 ||
+        !spec.box.every(Number.isFinite) ||
+        !(spec.threshold > 0 && spec.threshold <= 1)
+      )
+        throw Error('Expected a raw pixel box xywh and threshold in (0,1]');
+      sensors.set(key, {
+        revision: ++revision,
+        curve: kind === 'grip' ? gripCurve(spec) : kind === 'hand' ? handCurve(spec) : null,
+      });
+    } else sensors.delete(key);
+    live.ruaSensor(key, spec.enabled ? spec : null, revision, sample);
+    return { key, enabled: spec.enabled };
+  }
+  function launch(payload) {
+    if (motion) throw Error('Join the previous action first');
+    const action = (motion = { status: 'running' });
+    action.done = live
+      .rua(payload, binding)
+      .then((reply) => {
+        const result = JSON.parse(reply.json);
+        action.status = result?.submitted === false ? 'rejected' : 'completed';
+        action.result = result;
+      })
+      .catch((error) => {
+        action.status = action.interrupted
+          ? 'interrupted'
+          : error.submitted === false
+            ? 'rejected'
+            : 'unknown';
+        action.error = error.message;
+      })
+      .then(() => {
+        action.event = { motion: action.status, error: action.error, result: action.result };
+        notify(action.event);
+      });
+    return { motion: 'running' };
+  }
+  // The cell and the agent's idle wait are serialized. Either can wake on a sensor event.
+  function untilEvent(timeout) {
+    if (alerts.length || signal.aborted) return;
+    return new Promise((resolve) => {
+      const timer = timeout && setTimeout(done, Math.min(60, timeout) * 1000);
+      function done() {
+        clearTimeout(timer);
+        wake = undefined;
+        signal.removeEventListener('abort', done);
+        resolve();
+      }
+      signal.addEventListener('abort', done, { once: true });
+      wake = done;
+    });
+  }
+  async function request(input) {
+    if (input.op === 'watch') return configure(input);
+    if (input.op === 'monitor') {
+      if (input.timeout > 0 && (!motion || motion.status === 'running')) await untilEvent(input.timeout);
+      const result = snapshot(input.history);
+      alerts.length = 0;
+      return result;
+    }
+    if (!motion || !['join', 'interrupt'].includes(input.op)) throw Error('No pending action');
+    if (input.op === 'interrupt' && motion.status === 'running' && live.execution.owner === 'rua') {
+      motion.interrupted = true;
+      live.interruptRua();
+    }
+    await motion.done;
+    const { status, error, result, event } = motion;
+    const index = alerts.indexOf(event);
+    if (index >= 0) alerts.splice(index, 1);
+    motion = undefined;
+    return { motion: status, error, result };
+  }
+  function receive() {
+    if (!alerts.length) return;
+    const last = alerts.at(-1);
+    return {
+      data: snapshot(),
+      acknowledge() {
+        const i = alerts.indexOf(last);
+        if (i >= 0) alerts.splice(0, i + 1);
+      },
+    };
+  }
+  signal.addEventListener(
+    'abort',
+    () => {
+      for (const key of sensors.keys()) live.ruaSensor(key, null, revision);
+      sensors.clear();
+    },
+    { once: true },
+  );
+  return {
+    launch,
+    request,
+    receive,
+    get pending() {
+      return !!motion;
+    },
+    get running() {
+      return motion?.status === 'running';
+    },
+    settle: () => (motion?.status === 'running' ? untilEvent() : undefined),
+  };
+}

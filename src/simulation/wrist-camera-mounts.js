@@ -1,4 +1,4 @@
-function cameraMount(model, meta, camera) {
+export function cameraMount(model, meta, camera) {
   const body = model.cam_bodyid[camera];
   return {
     body: meta.render_bodies?.[body] ?? body,

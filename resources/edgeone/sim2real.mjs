@@ -11,6 +11,7 @@ const lifetime = 5 * 60_000;
 const negotiation = 25_000;
 const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const tokenPattern = /^[a-f0-9]{48}$/;
+const roomExpiry = (room) => Number(room.split('-')[0]);
 const roomPattern = /^\d{13}-[a-f0-9]{48}$/;
 const token = () =>
   [...crypto.getRandomValues(new Uint8Array(24))].map((n) => n.toString(16).padStart(2, '0')).join('');
@@ -39,13 +40,23 @@ async function reap(store, prefix, expired) {
   );
 }
 
-export async function robotSignal({ request, env, clientId, storeFactory = defaultStore }) {
+export async function robotSignal({
+  request,
+  env,
+  clientId,
+  storeFactory = defaultStore,
+  makeCode = pairingCode,
+}) {
   const errors = requestMessages(request);
   const url = new URL(request.url);
   const publicHost = request.headers.get('eo-pages-host');
   if (publicHost) url.href = `https://${publicHost}${url.pathname}`;
-  const route = url.pathname.slice(robotPrefix.length + 1);
+  const action = url.pathname.slice(robotPrefix.length + 1);
+  const browser = action.startsWith('camera-');
+  const route = browser ? action.slice(7) : action;
+  if (browser && !nativeRoutes.has(route)) return json({ error: errors.phoneRoute }, 404);
   const native = robotNativeRoute(url.pathname);
+  const publisher = native || browser;
   if (!sameOrigin(request, url.origin) || (native && request.headers.has('origin')))
     return json({ error: errors.crossSite }, 403);
   if (!native && !(await authorized(request, env, url.host))) return json({ error: errors.auth }, 401);
@@ -64,7 +75,7 @@ export async function robotSignal({ request, env, clientId, storeFactory = defau
     const write = (key, value) => store.setJSON(key, value, options);
     if (route === 'register' || route === 'paths' || route === 'join') {
       if (
-        route === 'register' &&
+        native &&
         env?.PLAYGROUND_SIM2REAL_DEVICE_KEY &&
         request.headers.get('authorization') !== `Bearer ${env.PLAYGROUND_SIM2REAL_DEVICE_KEY}`
       )
@@ -73,7 +84,8 @@ export async function robotSignal({ request, env, clientId, storeFactory = defau
       const source = (await digest(clientId || 'unknown')).slice(0, 24);
       const prefix = `attempt/${bucket}/${route}/${source}/`;
       const limit = route === 'register' ? 30 : 12;
-      const roomForCode = async (code, period) => {
+      const roomForCode = async (code) => {
+        const period = Math.floor(Date.now() / lifetime);
         const [current, previous] = await Promise.all([
           read(`code/${period}/${code}`),
           read(`code/${period - 1}/${code}`),
@@ -104,19 +116,31 @@ export async function robotSignal({ request, env, clientId, storeFactory = defau
         const device = token(),
           room = `${expiry}-${token()}`;
         const registration = async () => {
-          const meta = write(`room/${room}/meta`, { expiry, device: await digest(device), paths });
+          const meta = { expiry, device: await digest(device), paths, browser };
           for (let i = 0; i < 6; i++) {
-            const code = pairingCode(),
-              key = `code/${period}/${code}`;
-            const [previous] = await Promise.all([roomForCode(code, period), meta]);
-            if (previous?.expiry > Date.now()) continue;
-            await write(key, { room, expiry });
-            if ((await read(key))?.room === room) return json({ code, device, room, expiry }, 201);
+            const code = makeCode();
+            // Blob has no conditional put. Reserve an independent key before checking
+            // competitors, then publish the mapping before releasing our reservation.
+            const prefix = `reserve/${code}/`;
+            const key = prefix + room;
+            await write(key, true);
+            try {
+              const { blobs } = await store.list({ prefix, consistency: 'strong' });
+              const live = blobs.filter(({ key }) => roomExpiry(key.slice(prefix.length)) > now);
+              if (live.length !== 1 || live[0].key !== key) continue;
+              const existing = await roomForCode(code);
+              if (existing?.expiry > Date.now() || expiry <= Date.now()) continue;
+              await write(`room/${room}/meta`, meta);
+              await write(`code/${period}/${code}`, { room, expiry });
+              return json({ code, device, room, expiry }, 201);
+            } finally {
+              await store.delete(key);
+            }
           }
           return json({ error: errors.regenerate }, 409);
         };
         const cleanup = Promise.all([
-          reap(store, 'room/', (value) => Number(value.split('-')[0]) + negotiation <= now),
+          reap(store, 'room/', (value) => roomExpiry(value) + negotiation <= now),
           reap(store, 'attempt/', (value) => Number(value) < bucket),
           reap(store, 'code/', (value) => Number(value) < period - 1),
         ]).catch((error) => console.error('Sim2Real cleanup:', error.message));
@@ -125,13 +149,15 @@ export async function robotSignal({ request, env, clientId, storeFactory = defau
       }
       const code = typeof body.code === 'string' ? body.code.toUpperCase() : '';
       if (!/^[A-Z0-9]{4}$/.test(code)) return json({ error: errors.pairingCode }, 400);
-      const [attempts, active] = await Promise.all([count(), roomForCode(code, bucket)]);
+      const [attempts, active] = await Promise.all([count(), roomForCode(code)]);
       if (attempts > limit) return json({ error: errors.pairingRate }, 429);
       if (!active || active.expiry <= Date.now()) return json({ error: errors.codeInvalid }, 410);
       const roomPrefix = `room/${active.room}/`;
       const [meta, closed] = await Promise.all([read(roomPrefix + 'meta'), read(roomPrefix + 'closed')]);
       if (closed) return json({ error: closed.claim ? errors.codeUsed : errors.codeInvalid }, 410);
       if (!meta || meta.expiry <= Date.now()) return json({ error: errors.pairingExpired }, 410);
+      if (body.cameraNode !== 'auto' && !!meta.browser !== !!body.cameraNode)
+        return json({ error: errors.codeInvalid }, 410);
       const paths = meta.paths ?? [];
       let address = body.address;
       if (route === 'paths' && !paths.some((path) => path.address === address)) {
@@ -150,7 +176,10 @@ export async function robotSignal({ request, env, clientId, storeFactory = defau
         peer: await digest(peer),
         ...(address ? { address } : {}),
       });
-      return json({ room: active.room, claim, peer, address, expiry: active.expiry }, 201);
+      return json(
+        { room: active.room, claim, peer, address, expiry: active.expiry, cameraNode: meta.browser },
+        201,
+      );
     }
 
     const { room, claim } = body;
@@ -160,7 +189,8 @@ export async function robotSignal({ request, env, clientId, storeFactory = defau
     const prefix = `room/${room}/`;
     const [meta, hash] = await Promise.all([read(prefix + 'meta'), digest(credential)]);
     if (!meta || meta.expiry + negotiation <= Date.now()) return json({ error: errors.pairingExpired }, 410);
-    if (native && meta.device !== hash) return json({ error: errors.sessionUnauthorized }, 401);
+    if (publisher && (!!meta.browser !== browser || meta.device !== hash))
+      return json({ error: errors.sessionUnauthorized }, 401);
     if (route === 'close') {
       if (!(await read(prefix + 'closed'))) await write(prefix + 'closed', true);
       return json({ ok: true });
@@ -191,7 +221,8 @@ export async function robotSignal({ request, env, clientId, storeFactory = defau
     }
     if (!tokenPattern.test(claim)) return json({ error: errors.pairingRequestInvalid }, 400);
     const [offer, closed] = await Promise.all([read(prefix + 'offers/' + claim), read(prefix + 'closed')]);
-    if (!offer || (!native && offer.peer !== hash)) return json({ error: errors.requestUnauthorized }, 401);
+    if (!offer || (!publisher && offer.peer !== hash))
+      return json({ error: errors.requestUnauthorized }, 401);
     if (route === 'answer') {
       if (typeof body.sdp !== 'string' || !body.sdp.startsWith('v=0'))
         return json({ error: errors.sdpInvalid }, 400);

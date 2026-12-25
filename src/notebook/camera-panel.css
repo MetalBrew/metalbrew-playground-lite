@@ -1,0 +1,81 @@
+.cr-instruments .cr-popover.cr-camera-menu {
+  --robot-radius:20px; --robot-height:calc(100dvh - 94px); width:min(408px,100vw - 16px);
+  max-height:var(--robot-height); padding:0; border:0; background:transparent; box-shadow:none;
+  overflow:visible; overscroll-behavior:contain; scrollbar-width:none
+}
+.cr-camera-menu .nb-layout { container-type:inline-size; width:100%; gap:6px }
+@media (max-height:820px) { .cr-instruments .cr-popover.cr-camera-menu { overflow:auto } }
+.cr-camera-menu .nb-robot-row[inert] { opacity:.48 }
+.cr-camera-menu .nb-robot-row[data-backend=sim] { --row-accent:var(--sim-ink) }
+.camera-label {
+  --robot-color:var(--action-bg); --robot-ink:var(--action-ink); --label-radius:10px;
+  position:absolute; translate:-50% -50%; font-size:var(--text-caption)
+}
+.camera-label .scene-badge { display:flex; align-items:center; gap:6px; padding-inline:9px 11px }
+.camera-label .scene-badge span { overflow:hidden; text-overflow:ellipsis }
+.camera-label .scene-badge svg { width:16px; height:16px; flex:none }
+@media (prefers-reduced-motion:no-preference) {
+  .camera-label .scene-badge svg { transition:rotate .24s var(--ease) }
+  .camera-label .scene-badge:hover svg { rotate:-8deg }
+}
+.cr-camera-menu .nb-robot-list { max-height:min(45dvh,420px) }
+.cr-camera-menu div.nb-robot-row { height:56px; min-width:0 }
+.cr-camera-menu .nb-robot-list h3 { display:flex; gap:7px; align-items:baseline; margin:6px 7px 3px }
+.camera-empty { font-size:var(--text-caption); color:var(--muted); padding:6px 8px }
+.nb-layout form.nb-robot-row.camera-editor {
+  --tool-size:36px; display:grid; grid-template-columns:auto minmax(0,1fr) repeat(2,var(--tool-size));
+  gap:8px; padding:10px; min-width:0
+}
+@media (pointer:coarse) { .nb-layout form.nb-robot-row.camera-editor { --tool-size:44px } }
+.camera-editor .nb-identity { display:contents }
+.camera-editor .nb-identity label:first-child { grid-row:1; grid-column:1; position:absolute; clip-path:inset(50%) }
+.camera-editor > .robot-avatar { grid-row:1; grid-column:1 }
+@media (max-width:355px), (pointer:coarse) {
+  .camera-editor .nb-identity label:first-child { position:static; clip-path:none }
+  .cr-camera-menu form.camera-editor > .robot-avatar { display:none }
+}
+.camera-editor .nb-identity > input:first-of-type { grid-column:2; grid-row:1 }
+.camera-editor .nb-identity > input:not(:first-of-type), .camera-editor .camera-angle { grid-column:2/-1 }
+.camera-angle { display:grid; grid-template-columns:subgrid; align-items:center; position:relative }
+.camera-angle input[type=range] { padding:0 8px; background:transparent }
+.camera-angle input[type=number] { grid-column:2/-1; text-align:right; padding-right:22px; font-variant-numeric:tabular-nums; appearance:textfield }
+.camera-angle input::-webkit-inner-spin-button { appearance:none }
+.camera-angle span { position:absolute; right:10px; color:var(--muted); pointer-events:none }
+.camera-editor label:has(+ .camera-angle:focus-within) { color:var(--accent-ink) }
+.camera-editor .camera-angle input:focus-visible { box-shadow:inset 0 0 0 1px var(--accent) }
+.camera-editor .nb-identity input::placeholder { color:var(--muted); font-size:var(--text-caption) }
+.camera-editor > button { grid-row:1 }
+.camera-editor > button[type=submit] { grid-column:4 }
+.camera-editor > button[type=button] { grid-column:3 }
+.camera-editor .nb-identity label { text-align:center }
+.cr-camera-menu .nb-robot-row .robot-avatar { display:block; width:36px; height:36px; flex:none; color:var(--row-accent) }
+.cr-camera-menu .camera-robot { padding:6px 8px; gap:4px }
+
+.camera-robot .cr-button > svg { width:16px; height:16px }
+.cr-camera-menu .camera-robot .cr-button { min-width:32px; min-height:32px; padding:5px 7px; gap:3px; background:var(--surface-solid); font-weight:600; font-size:var(--text-compact) }
+.cr-camera-menu .camera-robot > [aria-pressed=true],
+.camera-head:has(> [aria-pressed=true]) { background:color-mix(in srgb,var(--row-accent) 15%,transparent); color:var(--row-accent); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--row-accent) 28%,transparent) }
+.cr-camera-menu .camera-identity small { display:flex; align-items:center; gap:7px }
+.cr-camera-menu .camera-identity small bdi { font:inherit; color:inherit }
+.cr-camera-menu .camera-identity strong bdi { font-size:var(--text-body) }
+.cr-camera-menu .camera-fov { padding:0; font-size:var(--text-caption); line-height:1.4; background:none }
+.cr-camera-menu .camera-identity small bdi { padding-inline-start:7px; border-inline-start:1px solid var(--border) }
+.camera-head { display:flex; align-items:stretch; flex:none; border-radius:10px; background:var(--surface-solid); transition:background var(--motion-feedback),box-shadow var(--motion-feedback) }
+.cr-camera-menu .camera-head > .cr-button { background:transparent; color:inherit }
+.camera-head:has(> [aria-pressed=true]) > .cr-button:nth-child(2)::before { background:currentColor; opacity:.32 }
+.cr-camera-menu .camera-head .cr-button { border-start-end-radius:0; border-end-end-radius:0; padding-inline-end:5px }
+
+.cr-camera-menu .camera-robot .cr-button:first-child:not([data-wrist-camera-side]) { padding:0; gap:5px; background:none; min-width:0 }
+.cr-camera-menu .camera-robot [data-wrist-camera-side] { min-height:36px; min-width:clamp(42px,15cqw,62px); padding-inline:7px; gap:5px }
+.cr-camera-menu .camera-head [data-wrist-camera-side] { min-width:clamp(56px,17cqw,72px) }
+.cr-camera-menu .camera-head > .cr-button:nth-child(2) { padding:4px; min-width:26px; border-radius:0 10px 10px 0; position:relative }
+.camera-head > .cr-button:nth-child(2)::before { content:''; position:absolute; left:0; width:1px; height:48%; background:var(--border) }
+.camera-head > .cr-button[aria-expanded=true] svg { rotate:180deg }
+.camera-head > .cr-button svg { transition:rotate .22s var(--ease) }
+.cr-instruments .cr-camera-menu .camera-lenses { width:172px; margin:0; padding:6px; border-radius:16px }
+.camera-lenses .toggle-field { padding:7px 10px; border-radius:11px; min-height:38px; font-size:var(--text-compact) }
+.camera-lenses .toggle-field-mark { scale:.8 }
+@container (width < 344px) {
+  .cr-camera-menu .camera-robot strong { flex-direction:column; align-items:flex-start }
+  .cr-camera-menu .camera-robot .sim-badge,.cr-camera-menu .camera-robot .real-badge { margin:1px 0 0 }
+}

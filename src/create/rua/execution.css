@@ -1,0 +1,178 @@
+.is-rua .agent-stream { container-type:size; --rua-header:var(--edge-overlap) }
+.is-rua .studio-messages { overflow-anchor:none }
+.rua-execution {
+  --edge-overlap:0px; --edge-gap:0px; --edge-space:0px;
+  container:execution / inline-size;
+  --inset:12px; border-radius:calc(var(--inset) + 9px); margin-block:4px 10px; overflow:clip;
+  color:var(--ink); font-size:var(--text-compact); font-variant-numeric:tabular-nums;
+  background:var(--surface-low); box-shadow:inset 0 0 0 1px var(--border-soft);
+}
+.rua-execution[open] {
+  background:linear-gradient(color-mix(in srgb,var(--robot-color) 6%,transparent),transparent 128px),var(--surface-low);
+}
+.rua-execution > summary {
+  padding:var(--inset); gap:10px clamp(6px,2.4cqi,12px); color:var(--muted);
+  outline-offset:-3px; border-radius:inherit; line-height:18px; overflow:clip; align-content:flex-start;
+}
+.rua-execution > summary[aria-disabled] { cursor:default; block-size:calc(2 * var(--inset) + 18px) }
+.rua-execution > .rua-summary { flex-wrap:wrap }
+.rua-execution > .rua-summary:hover { background:var(--surface-hover) }
+.rua-execution > summary > strong {
+  flex:1; color:var(--ink); font-weight:var(--weight-control); white-space:nowrap;
+  display:flex; align-items:center; gap:6px; min-width:0; font-size:var(--text-compact)
+}
+.rua-execution > summary > strong > :last-child { overflow:hidden; text-overflow:ellipsis }
+.rua-execution > summary > strong .icon { color:var(--accent-ink) }
+.rua-execution > .rua-summary > strong:not([data-state=completed]) .icon { color:var(--muted) }
+.rua-execution > summary > strong[data-state=completed] { color:var(--accent-ink) }
+.rua-execution.interrupted > summary > strong, .rua-execution.interrupted > summary > strong .icon { color:var(--error-ink) }
+.rua-execution[open] > summary > .icon:last-child, .rua-log [open] > summary > .icon:last-child { transform:rotate(90deg) }
+.rua-metric:not([hidden]) { display:inline-flex; flex:none; align-items:center; gap:4px; font-size:var(--text-caption) }
+.rua-primary { display:flex; gap:inherit; white-space:nowrap }
+.rua-primary small { display:none; font:inherit }
+.rua-primary .rua-value { color:var(--ink); font-weight:550 }
+.rua-summary .rua-primary {
+  order:1; flex:1 0 100%; display:grid; grid-template-columns:1fr 1fr; gap:0
+}
+.rua-summary .rua-primary .rua-metric { gap:5px }
+.rua-summary .rua-primary .rua-metric + .rua-metric {
+  padding-inline-start:clamp(10px,5cqi,24px); border-inline-start:1px solid var(--border-soft)
+}
+.rua-summary .rua-primary small { display:inline }
+.rua-summary .rua-primary .rua-value {
+  margin-inline-start:3px; font-size:var(--text-panel-title); font-weight:var(--weight-control); line-height:1.25
+}
+.rua-metric.rua-errors { color:var(--error-ink) }
+.rua-run-body { padding-bottom:4px; display:flex; flex-direction:column;
+  max-height:max(440px,100cqb - var(--rua-header,0px) - 72px) }
+.rua-run-body:has(.agent-action[open]) { max-height:max(570px,100cqb - var(--rua-header,0px) + 84px) }
+.rua-run-body:has(.agent-action[open]) .rua-mosaic { flex:none; height:var(--mosaic-height) }
+.rua-run-body > .edge-viewport { min-width:0 }
+.rua-run-body > :has(> div > :not(:empty)) ~ .rua-scroll:not(.rua-mosaic) {
+  --divider:1px; padding-top:var(--divider);
+  background:linear-gradient(var(--border-soft) 0 0) center top / calc(100% - 2 * var(--inset)) 1px no-repeat
+}
+.rua-scroll:has(~ .rua-scroll > div > :not(:empty)) { --edge-bottom:var(--edge-tail,0px) }
+.agent-turn .rua-run-body > .edge-horizontal { flex:none; margin-inline:var(--inset); z-index:1; --strip-padding:0px; --edge-bottom:0px }
+.rua-run-body > :has(> div > :empty) { display:none }
+.rua-lenses { display:flex; gap:5px; width:max-content; padding:2px 0 4px }
+.rua-lenses .cr-button {
+  height:30px; gap:5px; padding:4px 10px; background:var(--surface-soft); border-radius:20px;
+  color:var(--text); outline-offset:-2px
+}
+.rua-lenses .cr-button svg { flex:none; width:15px; height:15px }
+.rua-lenses .cr-button span { white-space:nowrap; max-width:52cqi; overflow:hidden; text-overflow:ellipsis }
+.rua-lenses .cr-button:not(:disabled):hover { color:var(--ink); background:var(--surface-hover) }
+.rua-lenses .cr-button[aria-pressed=true], .rua-lenses .cr-button[aria-pressed=true]:hover {
+  color:var(--accent-ink); background:var(--surface-active);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--robot-color) 65%,transparent)
+}
+.rua-scroll {
+  mask-origin:border-box,content-box,content-box; mask-clip:border-box,content-box,content-box
+}
+.rua-scroll > div { padding-inline:var(--inset); overflow:auto; overflow-anchor:none; max-height:var(--limit); scrollbar-width:none }
+.rua-scroll > div::before, .rua-scroll > div::after { content:none }
+.rua-scroll:not(.rua-mosaic) > :is(.edge-top,.edge-bottom) { visibility:hidden }
+body:not(.performance-mode) .rua-scroll > div { filter:var(--text-blur,none) }
+.rua-scroll > .edge-top { top:var(--divider,0px) }
+.rua-scroll > :is(.edge-top,.edge-bottom) > span {
+  mask-image:var(--blur-mask),linear-gradient(to right,transparent,#000 var(--inset),#000 calc(100% - var(--inset)),transparent)
+}
+.rua-run-body > .edge-horizontal:has(.rua-lenses:not(:empty)) + .rua-mosaic {
+  --edge-overlap:14px; margin-top:calc(-1 * var(--edge-overlap))
+}
+.rua-mosaic { --limit:clamp(200px,35dvh,390px) }
+.rua-log { --limit:clamp(225px,34dvh,350px); --row:36px }
+.rua-log:has(.agent-action[open]) { --limit:clamp(330px,52dvh,520px) }
+.rua-mosaic > div > div { display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px; padding:calc(var(--edge-overlap) + 5px) 0 10px }
+.cr-chat .rua-mosaic .agent-image {
+  flex:0 0 min(100%,var(--ratio) * min((100% - 8px) / 3,112px)); aspect-ratio:var(--ratio);
+  min-width:0; padding:0; background:var(--surface-soft); border-radius:7px; outline-offset:-3px
+}
+.rua-mosaic .developing, .rua-mosaic .developing img, .rua-mosaic .agent-image[inert] img { opacity:0 }
+.cr-chat .rua-mosaic .agent-image :is(img,.notebook-output-image-placeholder) {
+  display:block; width:100%; height:100%; object-fit:contain; border-radius:inherit
+}
+.rua-log > div { scroll-padding-top:32px }
+.rua-log .agent-steps { margin:0; padding:6px 0; overflow:clip }
+.rua-action-block:not(:last-child):not(:has([open])) {
+  content-visibility:auto; contain-intrinsic-block-size:auto calc(16 * var(--row)); overflow-clip-margin:12px
+}
+.rua-log .agent-action {
+  --node:var(--text); --next-node:var(--text);
+  --tint:color-mix(in srgb,var(--node) 8%,transparent);
+  margin:0; position:relative
+}
+.rua-log .agent-action.robot-motion { --node:var(--accent-ink); --tint:var(--surface-active) }
+.rua-action-block:has(+ .rua-action-block > .robot-motion:first-child) > .agent-action:last-child,
+.rua-log .agent-action:has(+ .robot-motion) { --next-node:var(--accent-ink) }
+.rua-log .agent-action summary {
+  padding:4px 6px 4px 2px; min-height:var(--row); border-radius:9px; outline-offset:-2px; gap:6px; color:var(--node);
+}
+.rua-log .agent-action summary:hover, .rua-log .agent-action[open] > summary { background:var(--surface-hover) }
+.rua-log .rua-marker {
+  flex:none; display:grid; place-items:center; width:25px; height:25px; border-radius:50%;
+  margin-inline-end:3px; background:var(--tint)
+}
+.rua-action-block:not(:last-child) > .agent-action:last-child::before,
+.rua-log .agent-action:not(:last-child)::before {
+  content:''; position:absolute; left:14px; top:calc(var(--row) / 2 + 12px); bottom:calc(12px - var(--row) / 2);
+  width:1px; background:linear-gradient(var(--node),var(--next-node)); opacity:.19; pointer-events:none
+}
+.rua-log .agent-action.source .rua-action-name {
+  display:flex; justify-content:flex-end; font:var(--text-caption) var(--font-mono); text-overflow:clip; white-space:pre
+}
+.rua-log summary small:empty { display:none }
+.rua-log .agent-action summary b {
+  flex:none; line-height:1.45; padding:1px 6px; border-radius:9px; font-weight:600;
+  font-size:var(--text-caption); background:var(--tint)
+}
+.rua-log .agent-action summary b:empty { display:none }
+.rua-log .agent-action .rua-result { margin-inline-start:auto; flex:none; display:flex; opacity:.78; font-size:var(--text-caption) }
+.rua-log .agent-action.failed .rua-result { color:var(--error-ink) }
+.rua-log .pending .rua-result, .rua-log .failed .rua-result { opacity:1 }
+.rua-log .agent-action summary > .icon { flex:none; opacity:.64; margin-left:-3px }
+.rua-log .agent-action pre { max-height:none; overflow:visible; white-space:pre-wrap; overflow-wrap:anywhere; margin:4px 0 8px 34px; font-size:var(--text-caption) }
+.rua-posts { flex-shrink:0; --limit:clamp(110px,20dvh,175px) }
+.rua-post bdi span { display:inline-flex; align-items:center; gap:4px; margin-left:5px; font-weight:400; color:var(--muted) }
+.rua-post bdi span svg { align-self:center }
+.rua-posts .rua-post p { color:var(--text) }
+@container execution (width < 380px) {
+  .rua-execution > summary[aria-disabled] .rua-extra:last-child, .rua-execution > summary[aria-disabled]:has(.rua-errors:not([hidden])) .rua-extra { display:none }
+}
+@container execution (width < 330px) {
+  .rua-execution > summary { column-gap:6px }
+  .rua-execution > summary[aria-disabled] .rua-extra { display:none }
+  .rua-summary .rua-primary .rua-metric { display:grid; grid-template-columns:auto 1fr; row-gap:2px }
+  .rua-summary .rua-primary .rua-value { grid-column:1 / -1; margin-inline-start:0 }
+}
+@container execution (width < 265px) {
+  .rua-execution > summary { column-gap:5px }
+  .rua-log .agent-action summary small { display:none }
+  .rua-execution > summary > strong { font-size:var(--text-caption) }
+  .rua-summary .rua-extra { display:none }
+  .rua-execution > summary[aria-disabled] .rua-primary .icon { display:none }
+}
+.mobile-workspace .rua-lenses .cr-button { min-height:42px }
+.mobile-workspace .rua-log { --row:44px }
+@media (prefers-reduced-motion:no-preference) {
+  .rua-execution [data-state=thinking] .icon { animation:rua-glow 1.9s ease-in-out infinite }
+  @keyframes rua-glow { 50% { opacity:.55 } }
+  .rua-execution [data-state=executing] .icon path:last-child { animation:rua-cursor 1s ease-in-out infinite }
+  .rua-execution [data-state=waiting] .icon { animation:rua-hourglass 3s var(--ease) infinite }
+  @keyframes rua-cursor { 45%,55% { opacity:.1 } }
+  @keyframes rua-hourglass { 0%,72% { transform:rotate(0) } 100% { transform:rotate(180deg) } }
+  .rua-execution, .rua-execution .rua-post {
+    animation:agent-arrive var(--motion-panel) var(--ease) backwards
+  }
+  .rua-execution summary > .icon { transition:transform var(--motion-panel) var(--ease) }
+  .rua-execution > summary { transition:background var(--motion-feedback),block-size var(--motion-panel) var(--ease) }
+  .rua-summary .rua-primary { animation:agent-arrive var(--motion-panel) var(--ease) backwards }
+  .rua-run-body { transition:max-height var(--motion-panel) var(--ease) }
+  .rua-log > div { transition:max-height var(--motion-panel) var(--ease) }
+  .rua-execution > summary > strong, .rua-execution .rua-scroll, .rua-execution .rua-metric:not([hidden]) { animation:agent-enter var(--motion-feedback) var(--ease) backwards }
+  .rua-log .agent-action:not(.source) .rua-action-name, .rua-log .rua-result .icon { animation:agent-arrive var(--motion-feedback) var(--ease) backwards }
+  .rua-log .rua-marker .icon { animation:agent-arrive var(--motion-feedback) var(--ease) backwards }
+  .rua-log .rua-marker { transition:background var(--motion-feedback) }
+  .rua-log .agent-action summary { transition:background var(--motion-feedback),color var(--motion-panel) }
+}

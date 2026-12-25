@@ -1,7 +1,7 @@
 import { locale, msg } from '../locales/index.js';
 import { gatherICE } from '../phone/signal.js';
 
-async function exchange(url, payload, signal, token, local = false) {
+export async function exchange(url, payload, signal, token, local = false) {
   const response = await fetch(url, {
     method: 'POST',
     cache: 'no-store',
@@ -50,27 +50,25 @@ async function confirmation(offer, answer) {
     .toUpperCase();
 }
 
-export function openRobot({ onState, onControl, onClose, motion = false }) {
+export function openRobot({ onState, onControl, onClose, motion = false, cameraNode: cameraOnly = false }) {
   const pc = new RTCPeerConnection({ iceServers: [] });
   const control = pc.createDataChannel('session');
-  const state = pc.createDataChannel(motion ? 'motion' : 'state', { ordered: false, maxRetransmits: 0 });
   const version = 1;
-  const camera = motion ? null : pc.createDataChannel('camera');
-  const channels = camera ? [control, camera, state] : [control, state];
+  const channels = [control];
+  let state,
+    cameraNode = false;
   const abort = new AbortController();
   const requests = new Map(),
     previews = new Map();
   let serial = 0,
     closed = false,
     inSync = false;
-  if (camera) camera.binaryType = 'arraybuffer';
 
   let pendingCommand;
   function flushCommand() {
     if (pendingCommand && state.readyState === 'open') state.send(pendingCommand);
     pendingCommand = undefined;
   }
-  state.onbufferedamountlow = flushCommand;
 
   function close(error) {
     if (closed) return;
@@ -84,11 +82,24 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
   pc.onconnectionstatechange = () => {
     if (['failed', 'closed'].includes(pc.connectionState)) close(new Error(msg.robot.disconnected));
   };
-  for (const channel of channels) channel.onclose = () => close(new Error(msg.robot.disconnected));
-  if (!motion)
-    state.onmessage = ({ data }) => {
-      if (inSync && typeof data === 'string' && data.length < 24000) onState(JSON.parse(data));
-    };
+  function openChannels() {
+    // One SCTP transport carries all channels. Choose them once signaling identifies the room.
+    if (!cameraNode) {
+      state = pc.createDataChannel(motion ? 'motion' : 'state', { ordered: false, maxRetransmits: 0 });
+      state.onbufferedamountlow = flushCommand;
+      channels.push(state);
+      if (!motion) {
+        state.onmessage = ({ data }) => {
+          if (inSync && typeof data === 'string' && data.length < 24000) onState(JSON.parse(data));
+        };
+        const camera = pc.createDataChannel('camera');
+        camera.binaryType = 'arraybuffer';
+        camera.onmessage = receiveImage;
+        channels.push(camera);
+      }
+    }
+    for (const channel of channels) channel.onclose = () => close(new Error(msg.robot.disconnected));
+  }
 
   function request(op, args = {}) {
     if (op === 'release') flushCommand();
@@ -106,7 +117,7 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
 
   async function disconnect() {
     try {
-      if (motion && inSync && control.readyState === 'open')
+      if ((motion || cameraNode) && inSync && control.readyState === 'open')
         control.send(JSON.stringify({ id: ++serial, op: 'disconnect' }));
     } finally {
       close();
@@ -119,6 +130,7 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
       return;
     }
     if (
+      (cameraNode && ['camera-ended', 'camera-rotation'].includes(message.event)) ||
       message.event === 'standby' ||
       message.event === 'control-error' ||
       message.event === 'command-rejected'
@@ -130,36 +142,35 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
     requests.get(message.id)?.finish(message.error ? new Error(message.error) : null, message.result);
   };
 
-  if (camera)
-    camera.onmessage = ({ data }) => {
-      if (!(data instanceof ArrayBuffer) || data.byteLength < 16) return;
-      const header = new DataView(data),
-        id = header.getUint32(0),
-        sequence = header.getUint32(4),
-        offset = header.getUint32(8),
-        length = header.getUint32(12);
-      const task = requests.get(id);
-      if (!task?.camera) return;
-      if (
-        data.byteLength === 16 ||
-        length > 8 * 1024 * 1024 ||
-        offset + data.byteLength - 16 > length ||
-        offset !== (task.received ?? 0) ||
-        (offset && (task.image.length !== length || task.sequence !== sequence))
-      ) {
-        task.finish(new Error(msg.robot.incomplete));
-        return;
-      }
-      if (!offset) {
-        task.image = new Uint8Array(length);
-        task.sequence = sequence;
-      }
-      task.image.set(new Uint8Array(data, 16), offset);
-      task.received = offset + data.byteLength - 16;
-      if (task.received === length) task.finish(null, { sequence, jpeg: task.image });
-    };
+  function receiveImage({ data }) {
+    if (!(data instanceof ArrayBuffer) || data.byteLength < 16) return;
+    const header = new DataView(data),
+      id = header.getUint32(0),
+      sequence = header.getUint32(4),
+      offset = header.getUint32(8),
+      length = header.getUint32(12);
+    const task = requests.get(id);
+    if (!task?.camera) return;
+    if (
+      data.byteLength === 16 ||
+      length > 8 * 1024 * 1024 ||
+      offset + data.byteLength - 16 > length ||
+      offset !== (task.received ?? 0) ||
+      (offset && (task.image.length !== length || task.sequence !== sequence))
+    ) {
+      task.finish(new Error(msg.robot.incomplete));
+      return;
+    }
+    if (!offset) {
+      task.image = new Uint8Array(length);
+      task.sequence = sequence;
+    }
+    task.image.set(new Uint8Array(data, 16), offset);
+    task.received = offset + data.byteLength - 16;
+    if (task.received === length) task.finish(null, { sequence, jpeg: task.image });
+  }
 
-  async function connect({ ip, code, verify, selectPath, preferredAddress }) {
+  async function connect({ ip, code, verify, selectPath, preferredAddress, cameras }) {
     let address;
     try {
       await pc.setLocalDescription(await pc.createOffer());
@@ -182,7 +193,7 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
         const join = (route, address) =>
           exchange(
             new URL(route, base),
-            { code, sdp, address },
+            { code, sdp, address, cameraNode: cameraOnly || (cameras ? 'auto' : false) },
             AbortSignal.any([abort.signal, AbortSignal.timeout(10000)]),
           );
         let result = await join('paths', preferredAddress);
@@ -193,12 +204,16 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
           abort.signal.throwIfAborted();
           result = await join('join', selected);
         }
+        cameraNode = !!result.cameraNode;
         address = result.address;
         const { room, claim, peer } = result;
         const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(25000)]);
         while (!answer)
           ({ sdp: answer } = await exchange(new URL('result', base), { room, claim }, signal, peer));
       }
+      abort.signal.throwIfAborted();
+      if (cameraNode) ({ onControl, onClose } = cameras);
+      openChannels();
       await pc.setRemoteDescription({ type: 'answer', sdp: answer });
       abort.signal.throwIfAborted();
       const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(10000)]);
@@ -218,12 +233,24 @@ export function openRobot({ onState, onControl, onClose, motion = false }) {
           check();
         });
         info = await request('hello', { version, verify: proof, ...(motion ? { mode: 'motion' } : {}) });
+        if (cameraNode && info.cameraNode) {
+          // Only the publisher knows the lens count when the pairing code is claimed.
+          await pc.setRemoteDescription({ type: 'offer', sdp: info.sdp });
+          await pc.setLocalDescription(await pc.createAnswer());
+          await gatherICE(pc);
+          for (const camera of info.cameras) {
+            camera.track = pc.getTransceivers().find((t) => t.mid === camera.mid).receiver.track;
+          }
+          await request('answer', { sdp: pc.localDescription.sdp });
+        }
       } finally {
         signal.onabort = null;
         for (const channel of channels) channel.onopen = null;
       }
-      if (info.version !== version || (motion && info.mode !== 'motion')) throw new Error(msg.robot.protocol);
+      if (!!info.cameraNode !== cameraNode || info.version !== version || (motion && info.mode !== 'motion'))
+        throw new Error(msg.robot.protocol);
       if (address && address !== info.link?.address) throw new Error(msg.robot.addressMismatch);
+      if (cameraNode) cameras.attach(info);
       inSync = true;
       return info;
     } catch (error) {

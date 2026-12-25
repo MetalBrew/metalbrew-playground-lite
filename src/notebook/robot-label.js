@@ -1,15 +1,16 @@
+import { labelEditor } from './placement.js';
 import { Color } from 'three';
 import { msg } from '../locales/index.js';
 import { element } from '../ui/controls.js';
 
-export function robotLabel(id, color, choose) {
+export function robotLabel(id, color, choose, place) {
   const root = element('div', 'nb-robot-label');
   root.style.setProperty('--robot-color', color);
   const { r, g, b } = new Color(color);
   const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
   root.style.setProperty('--robot-ink', luminance > 0.179 ? '#000' : '#fff');
 
-  const badge = element(choose ? 'button' : 'span', 'nb-robot-badge', id);
+  const badge = element(choose ? 'button' : 'span', 'scene-badge nb-robot-badge', id);
   if (choose) {
     badge.type = 'button';
     badge.onclick = () => choose(id);
@@ -17,6 +18,7 @@ export function robotLabel(id, color, choose) {
   const stack = element('div', 'nb-robot-messages');
   stack.setAttribute('aria-hidden', 'true');
   root.append(badge, stack);
+  labelEditor(root, () => place(id));
   document.querySelector('#scene-sprites').append(root);
 
   function post({ to, text }) {

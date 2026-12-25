@@ -8,17 +8,19 @@ from functools import lru_cache
 import numpy as np
 from metalbrew_bridge import bridge
 
-from .arm import CLOSED, jaw_angle, target_pose
+from .arm import CLOSED, JAW_SPEED, jaw_angle, target_pose
+from .browser import SelfCollision, wait
 from .camera import CameraFrame
 from .geometry import Pose, rotation_error, rotation_vector
 from .robot import Robot, joint_vector
+from .rua_hand import HandModel
 
 
 def pack_pose(p):
     return np.r_[p.position, p.quaternion].tolist()
 
 
-def robot_state(robot):
+def robot_state(robot, hands=False):
     backend = robot.connect()
     result = {
         "backend": backend.environment,
@@ -36,10 +38,13 @@ def robot_state(robot):
         "capabilities": sorted(backend.capabilities),
         "cameras": backend.transport.cameraInfo.to_py(),
         "arms": {},
+        "chains": {},
     }
     q = joint_vector(backend.metadata["joints"], result["joints"])
     for side in ("right", "left"):
         arm = getattr(robot, side)
+        chain = backend.metadata["groups"]["waist"] + arm.axes
+        result["chains"][side] = [backend.metadata["joints"][i] for i in chain]
         row = {"tool": backend.tool(side)}
         if side + "_tcp" in backend.metadata.get("sites", {}):
             if arm.kinematic_angles(q, required=False) is None:
@@ -48,6 +53,12 @@ def robot_state(robot):
                 row["tcp"] = pack_pose(arm.pose_at(q))
         if row["tool"] == "gripper":
             row.update(arm.gripper.feedback())
+        elif hands and row["tool"] == "wuji_hand2":
+            try:
+                value = arm.hand._feedback(q if "tcp" in row else None)
+            except (RuntimeError, ValueError) as exc:
+                value = {"angles": None, "error": str(exc)}
+            result.setdefault("hands", {})[side] = value
         result["arms"][side] = row
     return result
 
@@ -84,7 +95,9 @@ def orient(goal, angles):
 
 @lru_cache(maxsize=32)
 def bound_robot(generation, task, instance, serial):
-    return Robot(backend=bridge.environment, instance=instance)
+    robot = Robot(backend=bridge.environment, instance=instance)
+    robot.backend.rua = True
+    return robot
 
 
 def dispatch(op, *, instance, side="right", **args):
@@ -103,8 +116,6 @@ def dispatch(op, *, instance, side="right", **args):
             return {i: pack_pose(p) for i, p in cam.tags(**args).items()}
         return cam.capture(**args)
     if op == "raw_views":
-        from .browser import wait
-
         backend = robot.connect()
         if backend.environment == "real":
             return wait(backend.transport.rawViews, False).to_py()
@@ -115,7 +126,9 @@ def dispatch(op, *, instance, side="right", **args):
             packet["base"] = rotation.tolist()
         return packets
     if op == "state":
-        return robot_state(robot)
+        return robot_state(robot, **args)
+    if op == "lift":
+        return robot.lift.move(**args)
     if op == "write":
         joints = args["joints"]
         if not joints or not set(joints) <= set(robot.available_joints()):
@@ -128,21 +141,21 @@ def dispatch(op, *, instance, side="right", **args):
             for side, q in robot.hands(**args).items()
         }
     arm = getattr(robot, side)
+    if op == "hand_pose":
+        return HandModel(arm).pose(**args)
+    if op in ("hand_geometry", "hand_ik"):
+        return HandModel(arm).geometry(**args)
     if op == "hand":
         return arm.hand.feedback()
     opening = args.get("opening", args.get("grip"))
     if op == "gripper":
         return arm.gripper.drive(jaw_goal(opening))
-    if op not in ("goto", "arc", "pick_place"):
+    if op not in ("goto", "arc"):
         raise ValueError("Unknown robot operation")
     solver = args["solver"]
     if solver not in ("keyik", "key_ik", "ik"):
         raise ValueError("Expected solver='keyik' or 'ik'")
     keyik = solver != "ik"
-    if op == "pick_place":
-        return arm.pick_place(
-            args["pick"], args["place"], clearance=args["clearance"], keyik=keyik
-        )
     if args.get("other") is not None and not keyik:
         raise ValueError("Two TCP targets require KeyIK")
     jaw = None if opening is None else jaw_goal(opening)
@@ -150,21 +163,38 @@ def dispatch(op, *, instance, side="right", **args):
     if jaw is not None and not gripper:
         raise ValueError(f"No gripper on {side}")
     preview = args["dry_run"]
-    shape = arm.hand.shape(args["hand"]) if args["hand"] is not None else None
-    hands = (arm.hand.index,) if shape else None
+    poses = args.get("hands")
+    if poses is not None:
+        if not poses or not isinstance(poses, dict) or poses.keys() - {"left", "right"}:
+            raise ValueError("Expected hands keyed by left or right")
+        if args["hand"] is not None or jaw is not None:
+            raise ValueError("Use only one of hands, hand or grip")
+    else:
+        poses = {side: args["hand"]} if args["hand"] is not None else {}
+    shapes = {}
+    for name, pose in poses.items():
+        hand = getattr(robot, name).hand
+        shapes[hand] = hand.shape(pose)
+    frame = {hand.index: values for hand, values in shapes.items()}
+    anchor = args.get("anchor")
+    if anchor is not None:
+        if args.get("other") is not None:
+            raise ValueError("Use one hand target at a time with anchor")
+        model = HandModel(arm)
+        if anchor == "palm":
+            anchor = None
     with (
         nullcontext()
         if preview
         else robot.control_session(
             gripper=jaw is not None,
             axes=robot.body_axes if keyik else arm.axes,
-            hands=hands,
+            hands=tuple(frame),
         ) as state
     ):
         start = robot.angles(side=side, required=not preview)
         if start is None:
             return {"ok": False, "solver": solver, "why": "Incomplete joint feedback"}
-        warnings = [] if preview and np.isfinite(start).all() else None
         current = arm.pose_at(start)
         arc = None
         if op == "arc":
@@ -179,6 +209,18 @@ def dispatch(op, *, instance, side="right", **args):
             goal = orient(target_pose(args["target"], current), args["angles"])
             if args["relative"]:
                 goal.position += current.position
+            if anchor is not None:
+                measured = arm.hand.angles
+                if args["relative"]:
+                    if measured is None:
+                        raise ValueError(
+                            "Relative fingertip targets require finger feedback"
+                        )
+                    goal.position += current.rotation @ model.anchor(anchor, measured)
+                target_point = goal.position.copy()
+                goal.position -= goal.rotation @ model.anchor(
+                    anchor, model.angles(shapes.get(arm.hand), measured)
+                )
         other = None
         if args.get("other") is not None:
             other = target_pose(args["other"], robot.left.pose_at(start))
@@ -192,22 +234,33 @@ def dispatch(op, *, instance, side="right", **args):
                 arc=arc,
                 keyik=keyik,
                 other_goal=other,
-                preview_warnings=warnings,
+            )
+            robot.backend.check_path(
+                start,
+                axes,
+                path,
+                frames=[frame] if frame else (),
+                jaw=(arm.index, jaw, JAW_SPEED, duration) if jaw is not None else None,
             )
         except (ValueError, RuntimeError) as exc:
-            if not preview:
-                raise
-            return {"ok": False, "solver": solver, "why": str(exc)}
+            return {"ok": False, "submitted": False, "solver": solver, "why": str(exc)}
         if preview:
-            result = {"ok": True, "solver": solver, "target": pack_pose(goal)}
+            names = robot.backend.metadata["joints"]
+            result = {
+                "ok": True,
+                "solver": solver,
+                "target": pack_pose(goal),
+                "joints": {
+                    names[i]: float(v) for i, v in zip(axes, path[-1], strict=True)
+                },
+                "duration": duration,
+            }
+            if anchor is not None:
+                result["anchor_target"] = target_point.tolist()
             if other is not None:
                 result["targets"] = {"left": pack_pose(other), "right": pack_pose(goal)}
-            if warnings is None:
-                result["warning"] = (
-                    "Partial joint feedback. Self-collision was not evaluated."
-                )
-            elif warnings:
-                result["warning"] = warnings[0]
+            if not np.isfinite(start).all():
+                result["warning"] = "Partial joint feedback. Only measured links checked."
             return result
         actual = arm.follow(
             state,
@@ -215,9 +268,15 @@ def dispatch(op, *, instance, side="right", **args):
             duration,
             axes,
             jaw,
-            arm.hand.interpolate(shape) if shape else None,
+            [hand.interpolate(values) for hand, values in shapes.items()],
         )
-        result = {"ok": True, "solver": solver, "at": None, "tcp": None}
+        result = {
+            "ok": True,
+            "submitted": True,
+            "solver": solver,
+            "at": None,
+            "tcp": None,
+        }
         if actual is not None:
             result.update(
                 at=actual.position.tolist(),
@@ -234,15 +293,26 @@ def dispatch(op, *, instance, side="right", **args):
             }
         if gripper:
             result.update(arm.gripper.feedback())
-        if shape:
+        if args.get("hands") is not None:
+            result["hands"] = {h.side: h.angles for h in shapes}
+        if args["hand"] is not None or anchor is not None:
             angles = arm.hand.angles
             result["angles"] = None if angles is None else angles.tolist()
+            if anchor is not None and actual is not None and angles is not None:
+                point = actual.position + actual.rotation @ model.anchor(anchor, angles)
+                result.update(
+                    anchor_at=point.tolist(),
+                    anchor_error_m=float(np.linalg.norm(point - target_point)),
+                )
         return result
 
 
 def request(payload, instance):
     args = json.loads(payload)
-    result = dispatch(instance=instance, **args)
+    try:
+        result = dispatch(instance=instance, **args)
+    except SelfCollision as exc:
+        result = {"ok": False, "submitted": False, "why": str(exc)}
     if args["op"] == "raw_views":
         for packet in result.values():
             for key, dtype in (

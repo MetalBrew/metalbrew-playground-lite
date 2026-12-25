@@ -67,9 +67,9 @@ Export the project ZIP on request.
   Check all referenced names after editing constraints. Use scene preview, then apply.
   Apply records the file path in playground.json. Revert clears the active addition.
   Check contacts and settling.
-- The full world, robot.json, scene.gltf, camera.json and optional hand/ variant must agree on model indices.
-  Edit the complete world when changing original physics. Keep visual changes in sync.
-  Use playground with effector to switch an available tool.
+- Keep a single environment in world.xml. Lite assembles shared robots from playground.json.
+  Set robots[].effector to gripper (default) or hand for each LV1. LV1 Lift uses grippers.
+  Use playground with effector to switch the selected SIM robot. Keep robot.json bindings and scene.gltf in sync with environment edits.
   Use scene reload for full model, config or script changes. Reload waits for the current SIM to restart.
   Check the tool result, then inspect and continue. Recreate Python objects after a full restart.
 - Read /docs/scene-home.md and /docs/home.css for the shared HTML classes and search /assets/icons/index.txt

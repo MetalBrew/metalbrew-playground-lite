@@ -158,9 +158,12 @@ body.is-notebook #playground > .cr-sidebar > #detail, body.is-notebook #playgrou
 .cr-model span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .cr-model small { white-space: nowrap; color: var(--muted); font-size: inherit }
 .cr-chat .studio-send { margin-left: 4px }
+.cr-popover:not(.cr-camera-menu,.cr-robot-console), .cr-menu {
+  background: var(--menu-bg); backdrop-filter: var(--glass-filter);
+}
 .cr-popover {
   position: fixed; inset: auto; margin: 0; padding: 14px; width: min(300px, 100vw - 20px);
-  max-height: calc(100dvh - 32px); background: var(--surface-solid); color: var(--ink); font-size: var(--text-compact);
+  max-height: calc(100dvh - 32px); color: var(--ink); font-size: var(--text-compact);
   border-radius: 18px; border: 1px solid var(--border-soft); box-shadow: var(--menu-shadow);
 }
 .cr-popover:popover-open, .cr-instruments .cr-popover { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px }
@@ -221,7 +224,7 @@ body.is-notebook #playground > .cr-sidebar > #detail, body.is-notebook #playgrou
 .cr-sidebar .notebook-toolbar>.cr-button { height: 32px; padding-inline: 10px; background: var(--card) }
 .cr-sidebar .cell-heading { min-width: 0; overflow: hidden }
 .cr-tab button:first-child { padding-left: 14px; display: block; max-width: 215px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-.cr-menu { position: fixed; inset: auto; margin: 0; padding: 5px; max-height: calc(100dvh - 24px); width: max-content; min-width: 166px; background: var(--surface-solid); border-radius: 12px; border: 1px solid var(--border-soft); box-shadow: var(--menu-shadow); color: var(--ink) }
+.cr-menu { position: fixed; inset: auto; margin: 0; padding: 5px; max-height: calc(100dvh - 24px); width: max-content; min-width: 166px; border-radius: 12px; border: 1px solid var(--border-soft); box-shadow: var(--menu-shadow); color: var(--ink) }
 .cr-menu:popover-open { display: grid }
 .cr-menu .cr-button { width: 100%; white-space: nowrap; color: var(--ink); justify-content: start; font-size: var(--text-compact); padding: 9px 12px; gap: 10px }
 :is(.cr-path,.cr-cell-tools) .cr-menu .cr-button:last-child:not(:only-child) { color: var(--danger) }
@@ -411,7 +414,7 @@ body.mobile-workspace.is-notebook #playground > .cr-sidebar > [role=tabpanel],
 .robot-chip {
   display:inline-block; flex:none; max-width:15ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
   border-radius:999px; padding:2px 8px; font-size:var(--text-caption); font-weight:600; line-height:16px;
-  color:color-mix(in srgb,var(--robot-color) 44%,var(--ink));
+  color:color-mix(in srgb,var(--robot-color) var(--robot-text-mix),var(--ink));
   border:1px solid color-mix(in srgb,var(--robot-color) 72%,transparent);
   background:color-mix(in srgb,var(--robot-color) 15%,transparent);
 }

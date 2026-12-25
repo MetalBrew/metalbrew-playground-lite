@@ -20,13 +20,13 @@ const folder = join(root, 'src/scenes', recording.scene);
 const config = JSON.parse(await readFile(join(folder, 'playground.json'), 'utf8'));
 const script = join(folder, 'scripts/recording.js');
 const hooks = existsSync(script) ? (await import(script)).default : {};
-const spec = config.teleop && config.recording && { models: [config.model], ...config.recording, ...hooks };
+const spec = config.teleop && config.recording && { model: config.model, ...config.recording, ...hooks };
 const data = validateRecording(recording, spec);
 const expected = process.argv.indexOf('--scene');
 if (expected !== -1 && data.scene !== process.argv[expected + 1])
   throw new Error('录制文件与指定场景不一致。');
-const [owner, ...variant] = data.model.split('/');
-const modelDir = join(root, 'src/scenes', owner, 'runtime', ...variant);
+const [owner, ...parts] = data.model.split('/');
+const modelDir = join(root, 'src/scenes', owner, 'runtime', ...parts);
 const assetVersion = (asset) => createHash('sha256').update(asset).digest('hex').slice(0, 16);
 const model = await readFile(join(modelDir, 'scene.gltf'));
 const version = assetVersion(model);

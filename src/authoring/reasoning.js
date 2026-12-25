@@ -12,18 +12,26 @@ export function nativeProvider(baseUrl) {
 
 export function protocol(config) {
   if (config.protocol) return config.protocol;
-  if (config.endpoints?.some?.((type) => /^(openai[-_])?responses$/i.test(type))) return 'responses';
   const native = nativeProvider(config.baseUrl);
-  if (native) return native;
-  let host;
-  try {
-    host = new URL(config.baseUrl).hostname;
-  } catch {
-    return 'chat';
-  }
-  return ['api.openai.com', 'nowcoding.ai'].includes(host) && /^(gpt-|o[134]\b)/i.test(config.model)
-    ? 'responses'
-    : 'chat';
+  const endpoints = Array.isArray(config.endpoints)
+    ? config.endpoints.map((value) =>
+        String(value)
+          .toLowerCase()
+          .replace(/[ _/:.-]/g, ''),
+      )
+    : [];
+  const offers = (pattern) => endpoints.some((value) => pattern.test(value));
+  const gpt = /^(gpt-|o[134]\b)/i.test(config.model?.split('/').at(-1));
+  // A generic "openai" declaration can cover both Responses and Chat.
+  if (offers(/^(openai)?responses?$/) || (gpt && offers(/^openai$/))) return 'responses';
+  const interactions = offers(/^(google|gemini)?interactions$/);
+  if (interactions && config.storeResponses) return 'interactions';
+  if (native === 'anthropic' || offers(/^(anthropic|claude)(messages)?$|^messages$/)) return 'anthropic';
+  if (native === 'google' || offers(/^(google|gemini)(generatecontent)?$|^generatecontent$/))
+    return config.storeResponses ? 'interactions' : 'google';
+  if (offers(/^openai$|^(openai)?chat(completions)?$|^completions$/)) return 'chat';
+  if (interactions) return 'interactions';
+  return gpt ? 'responses' : 'chat';
 }
 
 export function tokenCount(value) {
@@ -106,7 +114,8 @@ export async function reasoningProfile(config, item = {}) {
   const native = protocol(config);
   const router = /\/\/openrouter\.ai\//.test(config.baseUrl);
   let levels = advertised(item),
-    mode = ['anthropic', 'google'].includes(native) ? native : 'compatible';
+    mode =
+      native === 'anthropic' ? native : ['google', 'interactions'].includes(native) ? 'google' : 'compatible';
   if (/^deepseek-v4/.test(id)) mode = 'deepseek';
   if (levels == null) {
     if (/^(gpt-|o[134]\b)/.test(id)) {

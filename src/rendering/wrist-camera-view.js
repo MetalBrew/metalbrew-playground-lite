@@ -1,26 +1,17 @@
 import { motion } from '../ui/lite-motion.js';
 import { msg } from '../locales/index.js';
-import {
-  HalfFloatType,
-  Matrix4,
-  PerspectiveCamera,
-  Quaternion,
-  UnsignedByteType,
-  Vector3,
-  WebGLRenderTarget,
-} from 'three';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { createAmbientOcclusion, emissionLayer } from './render-state.js';
-import { performanceMode } from '../ui/performance-mode.js';
-import { currentTheme } from '../ui/theme.js';
+import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
+import { createCameraOutput } from './camera-output.js';
+import { emissionLayer } from './render-state.js';
 
 const width = 336,
   height = 224;
 
-export function createWristCameraView({ renderer, scene, invalidate }, reportError) {
+export function createWristCameraView(stage, reportError) {
+  const { renderer, invalidate } = stage;
   const camera = new PerspectiveCamera(100, width / height, 0.005, 100);
   camera.layers.enable(emissionLayer);
-  let occlusion;
+  const pipeline = createCameraOutput(stage, camera, width, height);
   const matrix = new Matrix4(),
     upright = new Matrix4();
   const localPosition = new Vector3(),
@@ -29,16 +20,10 @@ export function createWristCameraView({ renderer, scene, invalidate }, reportErr
   const forward = new Vector3(),
     lookAt = new Vector3(),
     worldUp = new Vector3(0, 1, 0);
-  const type = renderer.extensions.has('EXT_color_buffer_float') ? HalfFloatType : UnsignedByteType;
-  const color = new WebGLRenderTarget(width, height, { type });
-  const output = new WebGLRenderTarget(width, height, { depthBuffer: false });
-  const outputPass = new OutputPass();
   const buffers = new WeakMap();
   let lastFrame = -Infinity,
-    lastTheme,
     lastRevision = -1,
-    failed = false,
-    cameraRevision = 0;
+    failed = false;
   let pending = false,
     refresh = false,
     disposed = false;
@@ -48,7 +33,7 @@ export function createWristCameraView({ renderer, scene, invalidate }, reportErr
     correctionTime = 0,
     lastCorrectionFrame = 0;
 
-  function capture(visual, view, revision) {
+  function capture(visual, view) {
     const { mount, canvas } = view;
     const body = visual.added?.get(mount.body) ?? visual.bodies[mount.body];
     if (!body) throw new Error(msg.wrist.mount);
@@ -57,22 +42,19 @@ export function createWristCameraView({ renderer, scene, invalidate }, reportErr
     localRotation.set(quaternion[1], quaternion[2], quaternion[3], quaternion[0]);
     matrix.makeRotationFromQuaternion(localRotation).setPosition(localPosition).premultiply(body.matrixWorld);
     matrix.decompose(camera.position, camera.quaternion, camera.scale);
-    if (correction) {
+    const amount = view.level ?? correction;
+    if (amount) {
       forward.set(0, 0, -1).applyQuaternion(camera.quaternion);
       if (Math.abs(forward.dot(worldUp)) < 0.999) {
         lookAt.copy(camera.position).add(forward);
         uprightRotation.setFromRotationMatrix(upright.lookAt(camera.position, lookAt, worldUp));
-        camera.quaternion.slerp(uprightRotation, correction);
+        camera.quaternion.slerp(uprightRotation, Number(amount));
       }
     }
     camera.near = mount.near ?? 0.005;
     camera.fov = fov;
     camera.updateProjectionMatrix();
-    renderer.setRenderTarget(color);
-    if (occlusion)
-      occlusion.render({ scene: revision.scene, camera: ++cameraRevision, overlays: revision.overlays });
-    else renderer.render(scene, camera);
-    outputPass.render(renderer, output, color);
+    const output = pipeline.render();
     let buffer = buffers.get(canvas);
     if (!buffer) {
       canvas.width = width;
@@ -92,14 +74,14 @@ export function createWristCameraView({ renderer, scene, invalidate }, reportErr
       for (let y = 0; y < height; y++)
         image.data.set(pixels.subarray((height - 1 - y) * row, (height - y) * row), y * row);
       context.putImageData(image, 0, 0);
+      view.painted?.();
     });
   }
 
   return {
     update(visual, views, level, revision, force) {
       if (disposed) return;
-      const now = performance.now(),
-        theme = currentTheme();
+      const now = performance.now();
       const target = Number(level);
       if (!views.length || motion.reduced()) {
         correction = from = to = target;
@@ -117,11 +99,7 @@ export function createWristCameraView({ renderer, scene, invalidate }, reportErr
       refresh ||= force;
       if (pending) return;
       const changing = correction !== to;
-      if (
-        !refresh &&
-        theme === lastTheme &&
-        (failed || (!changing && (revision.scene === lastRevision || now - lastFrame < 50)))
-      )
+      if (!refresh && (failed || (!changing && (revision.scene === lastRevision || now - lastFrame < 50))))
         return;
       if (changing) {
         correctionTime += Math.min(45, now - lastCorrectionFrame);
@@ -129,25 +107,17 @@ export function createWristCameraView({ renderer, scene, invalidate }, reportErr
         const progress = Math.min(1, correctionTime / 180);
         correction = to + (from - to) * (1 - progress) ** 3;
       }
-      const previousTarget = renderer.getRenderTarget();
       const tasks = [];
       refresh = false;
       pending = true;
       lastFrame = now;
-      lastTheme = theme;
       lastRevision = revision.scene;
       try {
-        if (performanceMode) {
-          occlusion?.dispose();
-          occlusion = null;
-        } else occlusion ??= createAmbientOcclusion(renderer, scene, camera);
-        occlusion?.resize(width, height);
-        occlusion?.setTheme(theme);
-        for (const view of views) tasks.push(capture(visual, view, revision));
+        stage.withCameraScene(() => {
+          for (const view of views) tasks.push(capture(visual, view));
+        });
       } catch (error) {
         tasks.push(Promise.reject(error));
-      } finally {
-        renderer.setRenderTarget(previousTarget);
       }
       void Promise.allSettled(tasks).then((results) => {
         pending = false;
@@ -160,10 +130,7 @@ export function createWristCameraView({ renderer, scene, invalidate }, reportErr
     },
     dispose() {
       disposed = true;
-      color.dispose();
-      output.dispose();
-      outputPass.dispose();
-      occlusion?.dispose();
+      pipeline.dispose();
     },
   };
 }

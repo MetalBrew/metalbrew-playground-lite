@@ -32,7 +32,7 @@ const elements = new Set([
   'exclude',
   'pair',
 ]);
-export async function prepareScene(project, path, model, physics) {
+export async function prepareScene(project, path, physics) {
   const source = project.files.get(normalizePath(path));
   if (typeof source !== 'string') throw Error('Expected project MJCF file');
   const xml = new DOMParser().parseFromString(source, 'application/xml');
@@ -93,19 +93,9 @@ export async function prepareScene(project, path, model, physics) {
   if (!world) throw Error('Expected worldbody');
   const parts = world.tagName === 'worldbody' ? [...world.children] : [world];
   const robots = layout(JSON.parse(project.files.get(sceneManifest)));
-  const base = physics ?? (await modelInputs(project, model));
-  const alternateKey = model.endsWith('/hand') ? model.slice(0, -5) : model + '/hand';
-  const alternateTool = model.endsWith('/hand') ? 'gripper' : 'hand';
-  const variant =
-    robots.some((r) => r.model === 'semi_lv1' && r.effector === alternateTool) &&
-    project.files.has(modelFolder(alternateKey) + 'world.xml')
-      ? await modelInputs(project, alternateKey)
-      : null;
-  if (variant)
-    for (const [name, value] of variant.assets) if (!base.assets.has(name)) base.assets.set(name, value);
+  const base = physics ?? (await modelInputs(project));
   const template = await assemble(base.xml, robots, {
-    alternate: variant?.xml,
-    alternateTool,
+    mounts: project.files.get(modelFolder + 'mounts.xml'),
     assets: [...(root.querySelector(':scope > asset')?.children ?? [])],
     bodies: parts,
     constraints: root.querySelectorAll(':scope > equality,:scope > contact'),
@@ -133,7 +123,7 @@ export async function scene(ctx, input, signal) {
     const empty = '<mujoco><worldbody/></mujoco>';
     const files = new Map(ctx.project.files);
     files.set(settings.objects, empty);
-    const config = await prepareScene({ files }, settings.objects, ctx.entry.preview);
+    const config = await prepareScene({ files }, settings.objects);
     const result = await ctx.lab({ action: 'apply', ...config });
     signal.throwIfAborted();
     ctx.setLayer(null);
@@ -175,10 +165,9 @@ export async function scene(ctx, input, signal) {
       ctx.stage.invalidate();
     }
   }
-  const type = ctx.entry.preview;
   const manifest = JSON.stringify({ ...settings, objects: path, visual: undefined }, null, 2);
   if (action === 'apply') ctx.project.validate(new Map([[sceneManifest, manifest]]));
-  const config = await prepareScene(ctx.project, path, type);
+  const config = await prepareScene(ctx.project, path);
   signal.throwIfAborted();
   const value = await ctx.lab({ action, ...config });
   signal.throwIfAborted();

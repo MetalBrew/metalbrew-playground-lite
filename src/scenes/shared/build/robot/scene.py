@@ -173,9 +173,8 @@ class RobotScene:
         mount_lift(spec)
         self.configure_spec(spec)
         spec.option.timestep = 0.002 if grippers else 0.001
-        if grippers:
-            spec.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
-            spec.option.impratio = 5
+        spec.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
+        spec.option.impratio = 5
         spec.option.integrator = (
             mujoco.mjtIntegrator.mjINT_DISCRETE
             if grippers or spec.flexes
@@ -311,6 +310,9 @@ class RobotScene:
             controller_frame[:3, :3] = ((c, 0, -c), (0, 1, 0), (c, 0, c))
             self.wrist_offsets["hands"][side] = hand_frame @ inverse_mount
             self.wrist_offsets["controllers"][side] = controller_frame @ inverse_mount
+
+    def configure_mounts(self, mounts):
+        """Add environment-specific attachment rules for browser assembly."""
 
     def reset(self):
         mujoco.mj_resetData(self.model, self.data)

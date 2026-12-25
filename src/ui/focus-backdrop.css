@@ -39,4 +39,11 @@
 .focus-backdrop-blur-middle { --blur-radius: 9px; --blur-extent: .73 }
 .focus-backdrop-blur-center { --blur-radius: 16px; --blur-extent: .49 }
 
-body > .focus-backdrop { position:fixed; z-index:12 }
+body > .focus-backdrop { position:fixed }
+.workspace-information:has(> .focus-backdrop:not([hidden])) { position:relative }
+
+/* Keep the active panel and its blur together above floating camera windows. */
+body > .focus-backdrop,
+:is(.cr-topbar,.workspace-information,.example-browser):has(> .focus-backdrop:not([hidden])) {
+  z-index:40;
+}

@@ -12,4 +12,5 @@
 .cr-dialog footer button[type=button]:hover { background:var(--card-hover) }
 .cr-warning form>.icon { width:44px; height:44px; margin-bottom:14px; background:var(--ws-wash); color:var(--ws-orange); border-radius:15px }
 .cr-warning footer .ws-primary { color:var(--ws-ink); background:var(--ws-fill) }
-.cr-warning footer .ws-primary:hover { background:color-mix(in srgb,var(--ws-fill) 92%,var(--ink)) }
+.cr-warning footer .ws-primary:disabled { opacity:.55; cursor:default }
+.cr-warning footer .ws-primary:enabled:hover { background:color-mix(in srgb,var(--ws-fill) 92%,var(--ink)) }

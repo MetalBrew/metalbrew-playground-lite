@@ -1,22 +1,43 @@
-import { modelSource } from './assets.js';
+import { robotTemplate } from './assets.js';
 
-const tabletop = import.meta.glob('../scenes/shared/models/tabletop/**/world.xml', {
-  query: '?raw',
-  import: 'default',
-});
-async function template(robot) {
-  const lift = robot.model === 'semi_lv1_lift';
-  const world = lift
-    ? '<include file="/assets/models/lift.xml" />'
-    : await tabletop[
-        '../scenes/shared/models/tabletop/' + (robot.effector === 'hand' ? 'hand/' : '') + 'world.xml'
-      ]();
-  const files = new Map([
-    ['playground.json', '{"scene":"scene/models/world.xml"}'],
-    ['scene/models/world.xml', world],
-    ['scene/models/meshes.xml', ''],
-  ]);
-  return new DOMParser().parseFromString(await modelSource({ files }, ''), 'application/xml');
+function mount(doc, mounts, robot) {
+  const base = doc.querySelector('body[name="base_link"]');
+  for (const rule of mounts.children) {
+    const tool = rule.getAttribute('effector');
+    if (tool && tool !== robot.effector) continue;
+    if (rule.tagName === 'equality' || rule.tagName === 'contact') {
+      const group =
+        doc.querySelector(rule.tagName) ?? doc.documentElement.appendChild(doc.createElement(rule.tagName));
+      group.append(...rule.cloneNode(true).children);
+      continue;
+    }
+    const tag = rule.hasAttribute('geom') ? 'geom' : 'body';
+    const name = rule.getAttribute(tag);
+    const node =
+      !name || name === 'base_link' ? base : base.querySelector(tag + '[name="' + CSS.escape(name) + '"]');
+    if (!node) continue;
+    if (rule.tagName === 'attach') {
+      const child = rule.firstElementChild.cloneNode(true);
+      if (rule.getAttribute('exclude') === 'siblings') {
+        for (const sibling of node.querySelectorAll('body[name]')) {
+          const exclude = doc.createElement('exclude');
+          exclude.setAttribute('body1', sibling.getAttribute('name'));
+          exclude.setAttribute('body2', child.getAttribute('name'));
+          doc.querySelector('contact').append(exclude);
+        }
+      }
+      node.append(child);
+    } else if (rule.tagName === 'set') {
+      for (const key of ['pos', 'quat', 'size'])
+        if (rule.hasAttribute(key)) node.setAttribute(key, rule.getAttribute(key));
+    } else if (rule.tagName === 'contact-mask') {
+      for (const geom of node.querySelectorAll('geom:not([contype="0"])'))
+        geom.setAttribute(
+          'conaffinity',
+          (geom.getAttribute('conaffinity') ?? 1) | Number(rule.getAttribute('bits')),
+        );
+    } else throw Error('Unknown mount rule: ' + rule.tagName);
+  }
 }
 
 const refs = /^(?:name|joint[12]?|body[12]?|site[12]?|geom[12]?|target|tendon|actuator|objname|refname)$/;
@@ -29,31 +50,11 @@ function extract(doc) {
   const root = doc.querySelector('worldbody > body[name="lift_mast"], worldbody > body[name="base_link"]');
   if (!root) return;
   const names = new Set([root, ...root.querySelectorAll('[name]')].map((n) => n.getAttribute('name')));
-  const links = [];
-  for (const node of doc.querySelectorAll(sections)) {
-    if (
-      ![node, ...node.querySelectorAll('*')].some((child) =>
-        [...child.attributes].some((a) => a.name !== 'name' && refs.test(a.name) && names.has(a.value)),
-      )
-    )
-      continue;
-    const name = node.getAttribute('name');
-    if (name) names.add(name);
-    const joint = node.getAttribute('joint');
-    if (
-      !name?.startsWith('motion/') &&
-      !(node.parentNode.tagName === 'actuator' && joint && !joint.includes('/') && joint !== 'lift_joint')
-    ) {
-      links.push([node.parentNode.tagName, node]);
-    }
-    node.remove();
-  }
-  root.remove();
-  const key =
-    root.getAttribute('name') === 'lift_mast'
-      ? 'semi_lv1_lift/gripper'
-      : 'semi_lv1/' + (names.has('left/dm_left_gripper_drive_joint') ? 'gripper' : 'hand');
-  return { root, names, links, key };
+  const links = [...doc.querySelectorAll(sections)].map((node) => {
+    if (node.hasAttribute('name')) names.add(node.getAttribute('name'));
+    return [node.parentNode.tagName, node];
+  });
+  return { root, names, links };
 }
 
 function deviceJoints(doc, section, root, { id, model }) {
@@ -76,7 +77,8 @@ function deviceJoints(doc, section, root, { id, model }) {
 }
 
 export async function assemble(xml, robots, additions) {
-  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xml, 'application/xml');
   const world = doc.querySelector('worldbody');
   if (!world || doc.querySelector('parsererror')) throw Error('Invalid world.xml');
   function section(tag) {
@@ -86,15 +88,20 @@ export async function assemble(xml, robots, additions) {
   }
   const assets = section('asset');
   const cache = new Map();
-  const local = extract(doc);
-  if (local) cache.set(local.key, local);
+  const mounts =
+    additions?.mounts && parser.parseFromString(additions.mounts, 'application/xml').documentElement;
+  if (mounts && mounts.tagName !== 'mounts') throw Error('Invalid mounts.xml');
+  if (additions && robots.some((r) => r.model === 'semi_lv1')) {
+    const options = section('option');
+    const defaults = { integrator: 'discrete', cone: 'elliptic', impratio: '5' };
+    for (const [key, value] of Object.entries(defaults))
+      if (!options.hasAttribute(key)) options.setAttribute(key, value);
+  }
   async function load(robot) {
     const key = robot.model + '/' + robot.effector;
     if (!cache.has(key)) {
-      const source =
-        robot.model === 'semi_lv1' && additions?.alternate && robot.effector === additions.alternateTool
-          ? new DOMParser().parseFromString(additions.alternate, 'application/xml')
-          : await template(robot);
+      const source = parser.parseFromString(await robotTemplate(robot), 'application/xml');
+      if (mounts && robot.model === 'semi_lv1') mount(source, mounts, robot);
       for (const node of source.querySelectorAll('[class], [childclass]')) {
         for (const attr of ['class', 'childclass'])
           if (node.hasAttribute(attr)) {
@@ -114,7 +121,7 @@ export async function assemble(xml, robots, additions) {
         }
       }
       const other = extract(source);
-      if (other?.key !== key) throw Error('Missing robot template for ' + key);
+      if (!other) throw Error('Missing robot template for ' + key);
       cache.set(key, other);
     }
     return cache.get(key);

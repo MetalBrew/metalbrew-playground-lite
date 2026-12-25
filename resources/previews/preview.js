@@ -1,7 +1,12 @@
 import { Matrix4, Vector3 } from 'three';
 import { createStage, loadModel } from '../../src/rendering/stage.js';
+import { setHolidayDecorations } from '../../src/ui/theme.js';
 import { Downloads } from '../../src/scenes/downloads.js';
-import { scenes } from '../../src/scenes/resources.js';
+import { createNotebookRuntime } from '../../src/notebook/runtime.js';
+import { renderEnvironment } from '../../src/notebook/environment-view.js';
+import { projectEnvironment } from '../../src/workspace/config.js';
+import { loadProject, projectFor, visualInputs } from '../../src/workspace/bundle.js';
+import { scenes, previewZoom } from '../../src/scenes/resources.js';
 import { catalog, sceneEntry } from '../../src/scenes/index.js';
 
 const galleryCameras = {
@@ -15,19 +20,27 @@ const galleryCameras = {
   simulation: { fov: 28, fill: 0.72 },
 };
 const galleryScenes = new Map();
+const workspaces = new Map();
 for (const group of catalog) {
   for (const entry of group.items) {
-    const name = entry.preview;
+    const name = entry.workspace && (entry.config.camera || entry.config.robots) ? entry.id : entry.preview;
+    if (entry.workspace) {
+      if (!workspaces.has(name)) workspaces.set(name, entry);
+    }
     const preset = entry.galleryCamera || group.galleryCamera;
     if (!galleryScenes.has(name) || preset) galleryScenes.set(name, galleryCameras[preset]);
   }
 }
-window.galleryTargets = () => [...galleryScenes.keys()];
+window.previewTargets = (gallery) =>
+  gallery
+    ? [...galleryScenes.keys()]
+    : [...new Set([...Object.keys(scenes).filter((key) => scenes[key].preview), ...workspaces.keys()])];
 
+// Loading images are shared by users with and without seasonal decorations.
+setHolidayDecorations(false);
 const stage = createStage(document.querySelector('canvas'));
 const defaultFov = stage.camera.fov;
 const downloads = new Downloads(() => {});
-const worker = new Worker(new URL('../../src/simulation/worker.js', import.meta.url), { type: 'module' });
 
 function frameGalleryModel(model, { frameArticulation, fill = 0.83 } = {}) {
   const { camera, controls } = stage;
@@ -65,41 +78,67 @@ function frameGalleryModel(model, { frameArticulation, fill = 0.83 } = {}) {
   stage.setCamera({ position: position.toArray(), target: target.toArray() });
 }
 
-let visual,
-  generation = 0;
+async function workspaceModel(entry) {
+  const project = await projectFor(entry);
+  const page = await loadProject(entry, undefined, { current: project });
+  const runtime = createNotebookRuntime({ ...projectEnvironment(page.entry.config), physics: page.physics });
+  try {
+    const key = page.entry.preview;
+    const state = new Promise((resolve, reject) => {
+      let world;
+      runtime.connect(
+        1,
+        {
+          error: reject,
+          message(data) {
+            if (data.type === 'loaded') world = data;
+            if (data.type === 'snapshot') resolve({ ...world, frame: data });
+            if (data.type === 'error') reject(Error(data.message));
+          },
+        },
+        project.files,
+      );
+    });
+    const [source, { meta, render, frame }] = await Promise.all([visualInputs(page, downloads), state]);
+    const model = await loadModel(key, downloads, undefined, stage.invalidate, source, entry.id);
+    await model.prepareRobots(page.physics.robots);
+    model.applyLayout(meta);
+    const environment = renderEnvironment(model, render);
+    model.update(frame, false, meta.visualBodies);
+    environment.update(frame.poses);
+    return {
+      scene: model.scene,
+      camera: page.camera.camera,
+      dispose() {
+        environment.dispose();
+        model.dispose();
+        page.disposeModules();
+      },
+    };
+  } finally {
+    runtime.dispose();
+  }
+}
+
+let visual, current;
 window.captureScene = async (name, theme, gallery = false) => {
   window.dispatchEvent(new StorageEvent('storage', { key: 'metalbrew-theme', newValue: theme }));
-  stage.setModel(null);
-  visual?.dispose();
-  const galleryCamera = gallery ? galleryScenes.get(name) : null;
-  stage.camera.fov = galleryCamera?.fov ?? defaultFov;
+  const entry = sceneEntry(name.split('/')[0]);
+  if (current !== name) {
+    stage.setModel(null);
+    visual?.dispose();
+    visual = workspaces.has(name)
+      ? await workspaceModel(workspaces.get(name))
+      : await loadModel(name, downloads);
+    stage.setModel(visual.scene, { frameCamera: false, studio: !!entry?.studio });
+    current = name;
+  }
+  const preset = gallery && galleryScenes.get(name);
+  stage.camera.fov = preset?.fov ?? defaultFov;
+  stage.camera.zoom = gallery ? 1 : previewZoom;
   stage.camera.updateProjectionMatrix();
-  stage.setCamera(galleryCamera?.position ? galleryCamera : scenes[name].camera);
-  const id = ++generation;
-  const entry = sceneEntry(name);
-  const physical =
-    name.startsWith('shared/') || entry?.studio
-      ? Promise.resolve(null)
-      : new Promise((resolve, reject) => {
-          worker.onmessage = ({ data }) => {
-            if (data.id !== id) return;
-            if (data.type === 'loaded') resolve(data);
-            if (data.type === 'error') reject(new Error(data.message));
-          };
-          worker.onerror = (event) => reject(new Error(event.message));
-          worker.postMessage({ type: 'load', id, name });
-        });
-  const [model, snapshot] = await Promise.all([loadModel(name, downloads), physical]);
-  visual = model;
-  if (snapshot) visual.update(snapshot);
-  const capture = () => {
-    stage.renderer.shadowMap.needsUpdate = true;
-    stage.renderFrame();
-    return stage.renderer.domElement.toDataURL('image/png');
-  };
-  const background = gallery ? null : capture();
-  stage.setModel(visual.scene, { frameCamera: false });
-  if (gallery && !galleryCamera?.position) frameGalleryModel(visual.scene, galleryCamera);
-  const full = capture();
-  return gallery ? { full } : { background, full };
+  stage.setCamera(preset?.position ? preset : (visual.camera ?? scenes[name].camera));
+  if (gallery && !preset?.position) frameGalleryModel(visual.scene, preset);
+  stage.renderFrame();
+  return stage.renderer.domElement.toDataURL('image/png');
 };

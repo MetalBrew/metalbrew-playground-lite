@@ -1,0 +1,4 @@
+<mounts>
+  <set body="head_yaw_link" quat="0.973666 0 0 -0.227978" />
+  <set body="head_pitch_link" quat="0.956305 0 0.292372 0" />
+</mounts>

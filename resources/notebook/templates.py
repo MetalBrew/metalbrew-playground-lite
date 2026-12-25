@@ -1,5 +1,6 @@
 """Export the same compact robot spec used by the browser, without visual assets."""
 
+import json
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,7 +21,7 @@ target = root / "src/notebook/templates"
 target.mkdir(exist_ok=True)
 
 
-def split_meshes(tree, target, name):
+def split_meshes(tree, target, environment):
     """Store each robot, tool and scene mesh set once, shared by name."""
     asset = tree.find("asset")
     if asset is None:
@@ -31,15 +32,16 @@ def split_meshes(tree, target, name):
         if key.startswith(("left/", "right/")):
             group = "gripper" if "/dm_" in key else "hand"
         elif key.startswith(("objects/", "held/")):
-            group = name.removesuffix("/hand")
+            group = environment
         else:
             group = "body"
-        groups.setdefault(group, []).append(mesh)
         asset.remove(mesh)
+        if environment is None or group == environment:
+            groups.setdefault(group, []).append(mesh)
     for group, rows in groups.items():
         node = ET.Element("mujocoinclude")
         node.extend(sorted(rows, key=lambda mesh: mesh.get("name")))
-        if group == name.removesuffix("/hand"):
+        if group == environment:
             for mesh in rows:
                 if mesh.get("file"):
                     mesh.set("file", "assets/" + mesh.get("file"))
@@ -64,7 +66,7 @@ def template(model, name, scene=None):
         for mesh in tree.findall("./asset/mesh[@file]"):
             mesh.set("file", Path(mesh.get("file")).name)
         xml = ET.tostring(tree, encoding="unicode")
-        owner, _, key = name.removesuffix("/hand").partition("/")
+        owner, _, key = name.partition("/")
         assets = {
             mesh.get("file"): (
                 root
@@ -88,22 +90,38 @@ def template(model, name, scene=None):
                 )
         else:
             model = compiled
-        split_meshes(tree, target, name)
-        package_model(tree, name, model)
+        split_meshes(tree, target, name if scene else None)
+        package_model(tree, name, model, scene)
+        if scene:
+            path = model_dir(name) / "poses.json"
+            if hasattr(scene, "poses"):
+                models.save("poses", scene.poses, target=path.parent)
+            else:
+                path.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
     mujoco.MjSpec.compile = models.capture_spec
     if not sys.argv[1:]:
         template(lift.create_model()[0], "lift")
+        tools = {}
         for tool in ("gripper", "hand"):
             reference = models.robot_reference(tool == "gripper")
-            with TemporaryDirectory() as temp:
-                _, spec = models.compact(reference, Path(temp) / "reference.mjb")
-                body = ET.fromstring(spec.to_xml()).find(
-                    "worldbody/body[@name='base_link']"
+            template(reference, tool)
+            key = models.REFERENCE_MODEL if tool == "gripper" else models.HAND_MODEL
+            robot = models.build_scene(key)
+            try:
+                tools[tool] = models.clean(
+                    {
+                        "wrist_offsets": models.wrist_offsets(robot),
+                        "speed": robot.joint_speed[: len(robot.controlled_q)],
+                    }
                 )
-                write_xml(target / "robot" / f"{tool}.xml", body)
+            finally:
+                robot.close()
+        (target / "tools.json").write_text(
+            json.dumps(tools, separators=(",", ":")) + "\n"
+        )
     for name in sys.argv[1:] or models.workspace_models():
         scene = models.build_scene(name)
         try:

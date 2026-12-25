@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import loadMujoco from '@mujoco/mujoco';
-import { bindModel, resolveReferences } from '../../src/simulation/references.js';
+import { bindModel, bindWorld, resolveReferences } from '../../src/simulation/references.js';
 
 const root = new URL('../../src/scenes/', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -40,48 +40,31 @@ test('published bindings resolve for each tool without changing controller indic
   }
 });
 
-test('a new object ahead of the robot shifts addresses without moving references or collision masks', () => {
+test('environment references follow inserted objects without any robot present', () => {
   const folder = 'A08_shipping_label/';
   const meta = JSON.parse(read(folder + 'runtime/physics.json'));
   const xml = read(folder + 'models/world.xml')
-    .replace(/<include file="([^"]+)" \/>/g, (_, file) => {
-      const [path, body] = file.split('#');
-      const source = read(
-        path.startsWith('/assets/models/')
-          ? path.replace('/assets/models/', '../notebook/templates/')
-          : folder + 'models/' + path,
-      );
-      if (!body) return source.replace(/<\/?mujocoinclude>/g, '');
-      const start = source.indexOf('<body name="' + body + '"');
-      assert.ok(start >= 0, file);
-      const indent = source.slice(source.lastIndexOf('\n', start), start);
-      return source.slice(start, source.indexOf(indent + '</body>', start)) + '</body>';
-    })
-    .replace('<actuator>', '<actuator><motor name="extra-motor" joint="objects/scissor-hinge"/>')
+    .replace(/<include file="([^"]+)" \/>/g, (_, file) =>
+      read(folder + 'models/' + file).replace(/<\/?mujocoinclude>/g, ''),
+    )
     .replace(
       '<worldbody>',
       '<worldbody><body name="extra"><freejoint/><geom name="ball" size=".01" mass=".1"/></body>',
     );
   const model = load('model.xml', new TextEncoder().encode(xml));
   try {
-    const old = structuredClone(meta);
-    bindModel(mj, model, meta);
-    const { shipping } = meta;
+    const world = bindWorld(mj, model, { meta }, [], {
+      bind({ bindings }) {
+        Object.assign(bindings.shipping, { fingers: [], scissorPads: [], scissorSeats: [] });
+      },
+    });
+    const { shipping } = world;
     assert.equal(mj.mj_id2name(model, 1, shipping.scissors), 'objects/scissors');
     assert.equal(mj.mj_id2name(model, 5, shipping.paperSupport[0]), 'objects/tabletop');
-    assert.equal(mj.mj_id2name(model, 17, shipping.scissorSeats[0]), 'scissor-seat-left');
     assert.equal(shipping.hinge, model.jnt_qposadr[mj.mj_name2id(model, 3, 'objects/scissor-hinge')]);
-    assert.deepEqual(
-      meta.hand_a,
-      old.hand_a.map((row) => row.map((i) => i + 1)),
-    );
-    assert.equal(meta.initial.qpos.length, model.nq);
-    assert.deepEqual(
-      meta.controlled_q,
-      old.controlled_q.map((i) => i + 7),
-    );
-    assert.equal(meta.collision_masks.geom_contype.length, model.ngeom);
-    assert.equal(meta.render_bodies[shipping.scissors], old.layout.bodies.indexOf('objects/scissors'));
+    assert.equal(world.initial.qpos.length, model.nq);
+    assert.equal(world.visualBodies[meta.layout.bodies.indexOf('objects/scissors')], shipping.scissors);
+    assert.ok(world.collision_meta.robot.every((value) => !value));
     assert.throws(() => resolveReferences(mj, model, { $mj: 'geom', name: 'missing-pad' }), /missing-pad/);
   } finally {
     model.delete();
@@ -97,7 +80,7 @@ test('all LV1 applications use the same tool frames and on-board cameras, includ
   for (const path of paths) {
     const model = load('model.mjb', readFileSync(new URL(path, root)));
     try {
-      const hand = path.includes('/hand/');
+      const hand = mj.mj_name2id(model, 1, 'left/l_wrist') >= 0;
       function compare(name, type, body, pos, quat, extra = []) {
         const id = mj.mj_name2id(model, type, name);
         assert.ok(id >= 0, path + ' missing ' + name);
@@ -113,10 +96,7 @@ test('all LV1 applications use the same tool frames and on-board cameras, includ
       }
       for (const side of ['left', 'right']) {
         compare(side + '_tcp', 6, model.site_bodyid, model.site_pos, model.site_quat);
-        for (const camera of [
-          'head_' + side + '_camera',
-          (hand ? '' : side + '/') + side + '_wrist_camera',
-        ]) {
+        for (const camera of [`head_${side}_camera`, `${side}/${side}_wrist_camera`]) {
           compare(camera, 7, model.cam_bodyid, model.cam_pos, model.cam_quat, model.cam_fovy);
         }
       }

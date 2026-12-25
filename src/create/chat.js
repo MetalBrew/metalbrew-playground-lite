@@ -11,7 +11,6 @@ import { copyText } from '../ui/scene-controls.js';
 import { imageBytes, mediaThrough } from './media.js';
 import { viewImage } from '../workspace/observation.js';
 import { edgeViewport, observeScrollEdges } from '../ui/list.js';
-import { switchInput } from '../ui/toggle-field.js';
 import { motion } from '../ui/lite-motion.js';
 import { welcome } from './welcome.js';
 import { createImagePreview } from '../notebook/image-preview.js';
@@ -71,10 +70,14 @@ export function createChat() {
   createImagePreview(messages, () => {
     following = false;
   });
+  function follow(conversation) {
+    if (chat === conversation && following && !messages.querySelector('.rua-execution[open] .agent-action[open]'))
+      messages.scrollTop = messages.scrollHeight;
+  }
   messages.addEventListener(
     'load',
-    () => {
-      if (following) messages.scrollTop = messages.scrollHeight;
+    (event) => {
+      if (!event.target.closest('.rua-mosaic')) follow(chat);
     },
     true,
   );
@@ -149,7 +152,7 @@ export function createChat() {
       compacting = true;
       ctx.ui.toast(msg.createMode.compacting);
       const { compactHistory } = await import('./engine.js');
-      const next = await compactHistory(item, config, !chat.binding);
+      const next = await compactHistory(item, await composer.withReasoning(config), !chat.binding);
       if (!next || item.messages !== history || chat.at(-1) !== item || task) return;
       item.debug?.record('context.compacted', { manual: true, before: history.length, after: next.length });
       item.messages = next;
@@ -344,18 +347,9 @@ export function createChat() {
     exportDebug.setAttribute('aria-label', exportDebug.title);
   }
   window.addEventListener('agent-debug-change', updateExport);
-  const keyik = element('label', 'rua-keyik');
-  keyik.innerHTML = 'KeyIK' + switchInput('keyik', false);
-  const toggle = keyik.querySelector('input');
-  toggle.onchange = () => {
-    chat.keyik = toggle.checked;
-  };
-  header.append(heading, keyik, badges, exportDebug);
+  header.append(heading, badges, exportDebug);
   function indicators() {
-    rua.hidden = keyik.hidden = !chat.binding;
-    toggle.checked = !!chat.keyik;
-    toggle.disabled = !!chat.task;
-    keyik.title = locale === 'zh' ? '腰和双臂联合逆解' : 'Solve waist and both arms together';
+    rua.hidden = !chat.binding;
     if (chat.binding) {
       const active = chat.robots?.has(chat.binding.id);
       rua.classList.toggle('is-idle', !active);
@@ -413,6 +407,7 @@ export function createChat() {
       )
         resetChat(previousId);
       chat = turns();
+      composer.refresh();
       task = chat.task;
       input.value = chat.draft ?? '';
       attachments = chat.attachments ?? [];
@@ -559,7 +554,13 @@ export function createChat() {
         call.result = error || msg.createMode.interrupted;
         turn.updates.get(call)?.();
       }
-    item.debug?.record('turn.end', { cancelled: turn.cancelled, reason: item.reason, error });
+    if (conversation.binding && error) item.outcome = turn.cancelled ? 'stopped' : 'interrupted';
+    item.debug?.record('turn.end', {
+      cancelled: turn.cancelled,
+      reason: item.reason,
+      outcome: item.outcome,
+      error,
+    });
     item.error = error;
     item.elapsed = Math.round((Date.now() - item.sent) / 1000);
     view.finish();
@@ -624,7 +625,7 @@ export function createChat() {
     if (isGiftCode(code)) {
       const owner = chat,
         editor = cancelEdit;
-      const redeemed = await redeemGift(code, composer.config(!!chat.binding), runtime().ui.toast);
+      const redeemed = await redeemGift(code, loadAPI(), runtime().ui.toast);
       if (owner !== chat) {
         if (redeemed && !editing && owner.draft === draft) delete owner.draft;
         return;
@@ -696,6 +697,7 @@ export function createChat() {
           sender: item.sender ?? 'user',
           prompt: item.prompt,
           answer: item.answer,
+          outcome: item.outcome,
           error: item.error,
           notes: item.notes.map((n) => ({ sender: n.sender ?? 'user', text: n.text })),
         })),
@@ -705,7 +707,7 @@ export function createChat() {
       return { robot, status: status(target) };
     }
     if (action !== 'send' || !text?.trim()) throw Error('Expected a message');
-    const config = composer.config(true);
+    const config = composer.config(target);
     if (!modelConfigured(config)) throw Error('Configure a model first');
     if (target.task) enqueue(target.task, { text, sender, photo });
     else void launch(target, text, config, [], { sender, photo });
@@ -726,7 +728,7 @@ export function createChat() {
         return runtime().ui.toast(msg.createMode.ruaUnavailable);
     }
     const prompt = draft.trim() || msg.createMode.attachmentPrompt,
-      config = composer.config(!!chat.binding);
+      config = composer.config(chat);
     if (!modelConfigured(config)) {
       configure();
       return;
@@ -740,7 +742,11 @@ export function createChat() {
           return { id, folder, path: parts.join('/') };
         });
       const branch = chat.slice(0, chat.indexOf(editing));
-      if (chat.binding) branch.binding = chat.binding;
+      branch.modelChoice = chat.modelChoice;
+      if (chat.binding) {
+        branch.binding = chat.binding;
+        branch.keyik = chat.keyik;
+      }
       branch.media = mediaThrough(chat.media, branch.length);
       const id = chat.binding ? activeId : randomUUID();
       conversations.set(id, branch);
@@ -857,6 +863,16 @@ export function createChat() {
       doneCall.source = (code) => {
         call.code = code.slice(0, 2500);
       };
+      doneCall.source = (code) => {
+        call.code = code;
+        schedule();
+      };
+      function schedule() {
+        frame ??= requestAnimationFrame(() => {
+          update();
+          follow(conversation);
+        });
+      }
       doneCall.progress = (value) => {
         if (conversation.task !== turn) return;
         if (conversation.binding) {
@@ -895,7 +911,10 @@ export function createChat() {
       signal.throwIfAborted();
       item.paths = pending.map((a) => a.id);
       showFiles(view.bubble, item);
-      const { runAgent } = await agent;
+      const [{ runAgent }, settings] = await Promise.all([
+        agent,
+        composer.withReasoning(config, !!conversation.binding),
+      ]);
       signal.throwIfAborted();
       function usage({ totalTokens, inputTokens, outputTokens }) {
         item.usage = {
@@ -909,7 +928,7 @@ export function createChat() {
       }
       await runAgent(
         { item, chat: conversation, images, usage, selected: selectedSkills(prompt) },
-        config,
+        settings,
         signal,
         report,
         (delta) => {
@@ -932,7 +951,7 @@ export function createChat() {
             ? msg.createMode.filtered
             : item.reason !== 'stop'
               ? msg.createMode.interrupted
-              : item.final?.trim()
+              : item.final?.trim() || item.outcome
                 ? null
                 : msg.createMode.noReply,
       );

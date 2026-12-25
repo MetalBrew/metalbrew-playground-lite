@@ -3,7 +3,17 @@ const stopTime = 5,
 const cubic = (t) => t * t * (3 - 2 * t);
 const stopping = (t) => (1 - t) ** 4 * (1 + t * (4 + t * (10 + 20 * t)));
 
-function jawLinkage(mj, model, joint) {
+export function jawGeometry(drive) {
+  const angle = drive + 0.309662353589851;
+  const rod = Math.asin((0.012947250003 - 0.02752 * Math.sin(angle)) / 0.037815);
+  const travel = Math.max(
+    0,
+    Math.min(0.0525, 0.06375 - 0.02752 * Math.cos(angle) - 0.037815 * Math.cos(rod)),
+  );
+  return { rod, travel };
+}
+
+export function jawLinkage(mj, model, joint) {
   const prefix = mj.mj_id2name(model, 3, joint).slice(0, -'drive_joint'.length);
   const address = (suffix) => model.jnt_qposadr[mj.mj_name2id(model, 3, prefix + suffix + '_joint')];
   const left = address('left_finger'), right = address('right_finger');
@@ -11,20 +21,9 @@ function jawLinkage(mj, model, joint) {
   const sign = model.jnt_range[2 * mj.mj_name2id(model, 3, prefix + 'left_finger_joint')] < 0 ? -1 : 1;
   const motor = model.jnt_qposadr[joint];
   return (qpos, drive = qpos[motor]) => {
-    const angle = drive + 0.309662353589851;
-    const rod = Math.asin((0.012947250003 - 0.02752 * Math.sin(angle)) / 0.037815);
-    const travel = 0.06375 - 0.02752 * Math.cos(angle) - 0.037815 * Math.cos(rod);
-    qpos[left] = qpos[right] = sign * Math.max(0, Math.min(0.0525, travel));
+    const { rod, travel } = jawGeometry(drive);
+    qpos[left] = qpos[right] = sign * travel;
     qpos[rodLeft] = qpos[rodRight] = sign * (rod - drive - 0.120904845217784);
-  };
-}
-
-export function motionLinkage(mj, model, meta) {
-  const jaws = meta.robot.joint_names.flatMap((name, i) =>
-    name.startsWith('dm_') ? [jawLinkage(mj, model, model.dof_jntid[meta.driven_v[i]])] : [],
-  );
-  return (qpos) => {
-    for (const update of jaws) update(qpos);
   };
 }
 

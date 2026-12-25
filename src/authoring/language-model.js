@@ -1,4 +1,3 @@
-import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { protocol, reasoningParams } from './reasoning.js';
 import { endpoint } from './endpoint.js';
 
@@ -42,14 +41,22 @@ export async function languageModel(config, transport = fetch) {
           : undefined,
       };
     }
+    case 'interactions':
     case 'google': {
       const { createGoogleGenerativeAI } = await import('@ai-sdk/google');
+      const provider = createGoogleGenerativeAI(options);
+      if (protocol(config) === 'interactions')
+        return {
+          model: provider.interactions(model),
+          providerOptions: { google: { store: false, thinkingLevel: effort || undefined } },
+        };
       return {
-        model: createGoogleGenerativeAI(options)(model),
+        model: provider(model),
         providerOptions: effort ? { google: { thinkingConfig: { thinkingLevel: effort } } } : undefined,
       };
     }
     default: {
+      const { createOpenAICompatible } = await import('@ai-sdk/openai-compatible');
       const params = reasoningParams(config.effortMode, effort);
       const provider = createOpenAICompatible({
         ...options,
@@ -59,51 +66,4 @@ export async function languageModel(config, transport = fetch) {
       return { model: provider(model) };
     }
   }
-}
-
-export async function probeModel(config, abortSignal) {
-  const { streamText, tool, isStepCount } = await import('ai');
-  const { z } = await import('zod');
-  const start = performance.now();
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 64;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = 'red';
-  ctx.fillRect(0, 0, 64, 64);
-  const result = streamText({
-    ...(await languageModel(config)),
-    abortSignal,
-    maxRetries: 0,
-    stopWhen: isStepCount(2),
-    messages: [
-      {
-        role: 'user',
-        content: [
-          {
-            type: 'text',
-            text: 'Call check_connection once with the image color in English. After the tool returns reply OK.',
-          },
-          { type: 'file', mediaType: 'image/png', data: canvas.toDataURL().split(',')[1] },
-        ],
-      },
-    ],
-    tools: {
-      check_connection: tool({ inputSchema: z.object({ color: z.string() }), execute: ({ color }) => color }),
-    },
-    onError() {},
-  });
-  for await (const part of result.fullStream) if (part.type === 'error') throw part.error;
-  const steps = await result.steps;
-  const last = steps.at(-1);
-  if (!steps[0]?.toolResults.length || last.finishReason !== 'stop' || !last.text) return;
-  return {
-    protocol: protocol(config),
-    model: last.response.modelId,
-    stream: true,
-    tools: true,
-    image: /red/i.test(steps[0].toolResults[0].output),
-    cached: last.usage.inputTokenDetails?.cacheReadTokens,
-    ms: Math.round(performance.now() - start),
-    request: last.response.headers?.['x-request-id'],
-  };
 }

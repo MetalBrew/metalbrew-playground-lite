@@ -4,7 +4,7 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { disposeScene } from '../rendering/stage.js';
 import { overlayLayer } from '../rendering/render-state.js';
-import { observeTheme } from '../ui/theme.js';
+import { observeTheme, themeColor } from '../ui/theme.js';
 export { loadControllers } from '../teleop/xr-models.js';
 
 export function createDemoView(
@@ -18,15 +18,14 @@ export function createDemoView(
   playback,
   workspaceCamera,
 ) {
-  let renderer,
-    lightTheme = false;
+  let renderer;
   function prepareRenderer() {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-    renderer.setClearColor(lightTheme ? '#e1e8e4' : '#252525');
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
   }
   const scene = new THREE.Scene();
+  scene.background = new THREE.Color();
   const actors = new THREE.Group();
   actors.name = 'demo-xr-actors';
   stage.scene.add(actors);
@@ -446,8 +445,8 @@ export function createDemoView(
   observer.observe(canvas);
   stage.controls.addEventListener('change', invalidate);
   const unobserveTheme = observeTheme((theme) => {
-    lightTheme = theme === 'light';
-    renderer?.setClearColor(lightTheme ? '#e1e8e4' : '#252525');
+    const lightTheme = theme === 'light';
+    scene.background.set(themeColor('--demo-render-bg'));
     room.material.uniforms.dark.value.set(lightTheme ? '#dce4df' : '#282828');
     room.material.uniforms.light.value.set(lightTheme ? '#e5ece8' : '#303030');
     invalidate();

@@ -23,7 +23,7 @@ from playground_lite.resources.models.gains import sim_gains
 from playground_lite.src.scenes.shared.build.references import bindings
 from playground_lite.src.scenes.shared.build.robot.scene import RobotScene
 
-from .pack import PUBLIC, ROOT, SCENES, pack_scenes, runtime
+from .pack import HAND_MODEL, PUBLIC, ROOT, SCENES, pack_scenes, runtime
 from .robot_visuals import REFERENCE_MODEL, share_robot_visuals, validate_robot
 
 AXES = np.array(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
@@ -536,7 +536,7 @@ def skin_metadata(model):
     return result
 
 
-def align_wrist_home(scene, offset):
+def align_wrist_home(scene, offset, *, grippers):
     model, data = scene.model, scene.data
     for side in ("left", "right"):
         joints = np.array(
@@ -551,7 +551,7 @@ def align_wrist_home(scene, offset):
         body = model.body(f"{side}_wrist_pitch_link").id
         position = data.xpos[body] + offset
         rotation = data.xmat[body].reshape(3, 3).copy()
-        if scene.grippers:
+        if grippers:
             gripper = model.body(f"{side}/dm_{side}_gripper_base").id
             mount = np.zeros(9)
             mujoco.mju_quat2Mat(mount, model.body_quat[gripper])
@@ -574,7 +574,7 @@ def align_wrist_home(scene, offset):
 
         arguments = (q, body, position, rotation, initial)
         candidates = []
-        for roll in (-2.5, 2.5) if scene.grippers else (initial[4],):
+        for roll in (-2.5, 2.5) if grippers else (initial[4],):
             seed = initial.copy()
             seed[4] = roll
             result = least_squares(
@@ -620,15 +620,20 @@ def collision_metadata(collision, model, speed):
     }
 
 
-def export_runtime(scene, asset):
-    name = asset.removesuffix("/hand")
-    model, data, collision = scene.model, scene.data, scene.collision
-    mujoco.mj_forward(model, data)
+def wrist_offsets(scene):
+    model = scene.model
     if scene.grippers:
         for side, label in enumerate(("left", "right")):
             gripper = model.body(f"{label}/dm_{label}_gripper_base").id
             for offsets in scene.wrist_offsets.values():
                 offsets[side, :3, 3] = -offsets[side, :3, :3] @ model.body_pos[gripper]
+    return scene.wrist_offsets
+
+
+def export_runtime(scene, asset):
+    name = asset
+    model, data, collision = scene.model, scene.data, scene.collision
+    mujoco.mj_forward(model, data)
     controlled = [
         int(np.flatnonzero(model.jnt_qposadr == address)[0])
         for address in scene.controlled_q
@@ -662,7 +667,7 @@ def export_runtime(scene, asset):
         "object_q": scene.object_q,
         "object_v": scene.object_v,
         "head_position": scene.head_position,
-        "wrist_offsets": scene.wrist_offsets,
+        "wrist_offsets": wrist_offsets(scene),
         "skin": skin_metadata(model),
         "collision_meta": collision_metadata(collision, model, scene.joint_speed),
         "collision_masks": {
@@ -812,23 +817,33 @@ def validate_workcell(model, grippers, *, lift=False):
 
 
 def build_scene(name):
-    model = name.removesuffix("/hand")
-    owner, _, subdir = model.partition("/")
+    owner, _, subdir = (REFERENCE_MODEL if name == HAND_MODEL else name).partition("/")
     module = ".".join(
         filter(None, ("playground_lite.src.scenes", owner, "build", subdir, "scene"))
     )
-    scene = import_module(module).create_scene(grippers=name == model)
+    scene = import_module(module).create_scene(grippers=name != HAND_MODEL)
     try:
         offset = getattr(scene, "wrist_home_offset", None)
         if scene.grippers:
+            hand = getattr(scene, "hand_home_offset", offset)
             offset = getattr(scene, "gripper_home_offset", offset or (0, 0, 0))
-        else:
-            offset = getattr(scene, "hand_home_offset", offset)
-        if offset is not None:
-            align_wrist_home(scene, offset)
+            if hand != offset and (hand is not None or any(offset)):
+                # Solve the other wrist placement against the same arm kinematics.
+                initial = scene.home.copy()
+                if hand is not None:
+                    align_wrist_home(scene, hand, grippers=False)
+                scene.poses = {
+                    "hand": {
+                        "home": scene.home[scene.controlled_q].copy(),
+                        "targets": scene.ik_targets.copy(),
+                    }
+                }
+                scene.home[:] = initial
+                RobotScene.reset(scene)
+            align_wrist_home(scene, offset, grippers=True)
         if hasattr(scene, "prepare_export"):
             scene.prepare_export()
-        validate_workcell(scene.model, name == model)
+        validate_workcell(scene.model, scene.grippers)
         return scene
     except Exception:
         scene.close()
@@ -841,16 +856,14 @@ def workspace_models():
         config = json.loads(path.read_text())
         if config.get("mode") != "workcell":
             continue
-        for effector in config.get("effectors", ["gripper"]):
-            name = config["model"] + ("/hand" if effector == "hand" else "")
-            models.setdefault(name, set()).update(config.get("resources", []))
+        models.setdefault(config["model"], set()).update(config.get("resources", []))
     return models
 
 
 def main():
     PHYSICS.mkdir(parents=True, exist_ok=True)
     RESULTS.mkdir(parents=True, exist_ok=True)
-    models = {REFERENCE_MODEL: set(), **workspace_models()}
+    models = {REFERENCE_MODEL: set(), HAND_MODEL: set(), **workspace_models()}
     parser = argparse.ArgumentParser()
     parser.add_argument("scene", nargs="?", choices=models)
     parser.add_argument(
@@ -888,7 +901,11 @@ def main():
     mujoco.MjSpec.compile = capture_spec
     scene = build_scene(name)
     try:
-        result = export_runtime(scene, name)
+        result = (
+            export_scene(scene, name)
+            if name == HAND_MODEL
+            else export_runtime(scene, name)
+        )
     finally:
         scene.close()
         mujoco.MjSpec.compile = COMPILE
@@ -901,6 +918,8 @@ def main():
 
 
 def publish_physics(name, resources):
+    if name == HAND_MODEL:
+        return
     source, target = RESULTS / name, runtime(name)
     for file in ("physics.mjb", "physics.json", *resources):
         copyfile(source / file, target / file)

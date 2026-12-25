@@ -25,7 +25,6 @@ import { fingertips, handEdges, sampleHand } from './hand-skeleton.js';
 import { videoWorkspace } from './workspace.js';
 import { mountWorkspace } from '../../authoring/workspace.js';
 import { createStudioRuntime } from '../D01_motion_generation/studio/runtime.js';
-import { mountEffectors } from '../../authoring/effectors.js';
 import { createTopbar } from '../../ui/topbar.js';
 import { edgeViewport, horizontalWheel, observeScrollEdges } from '../../ui/list.js';
 import '../../notebook/style.css';
@@ -289,16 +288,7 @@ function videoCard(film, play, remove) {
   return card;
 }
 
-export function createStudio({
-  stage,
-  environment,
-  generation,
-  resource,
-  progress,
-  onError,
-  changeVariant,
-  resumeMotion,
-}) {
+export function createStudio({ stage, environment, generation, resource, progress, onError }) {
   const model = environment.scene;
   const downloads = new Downloads(resource);
   let visual, sidebar, topbar, runtime, releaseEdges;
@@ -428,7 +418,7 @@ export function createStudio({
     moveTo(idle && !motionStream.tracking ? idle(0, target) : robot.initialPositions);
   }
   function updateClock() {
-    topbar.frame({ time: selection?.ready ? media.currentTime : 0 }, media.playbackRate);
+    topbar.frame({ time: selection?.ready ? media.currentTime : null }, media.playbackRate);
   }
   function setEnvironment(real) {
     sidebar?.backend();
@@ -873,7 +863,6 @@ export function createStudio({
       visual = view;
       visual.reset();
       motionStream.mount(elements.interaction, topbar);
-      if (resumeMotion) void bridge.select(resumeMotion);
       stage.setTick(renderFrame);
     },
     suspendMotion: motionStream.suspend,
@@ -903,12 +892,6 @@ export function createStudio({
         }
       };
       topbar = createTopbar({ interaction, resetScene: bridge.reset });
-      mountEffectors(
-        topbar,
-        environment,
-        (variant) => changeVariant(variant, selection?.film.id),
-        () => upload || motionStream.connected,
-      );
       const status = () => ({
         backend: motionStream.tracking ? 'real' : 'sim',
         ready: !!robot && !disposed,

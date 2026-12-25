@@ -78,7 +78,7 @@ class CameraFrame:
             instance=instance,
             sequence=packet["sequence"],
             sync="raw",
-            calibration=(packet["sync"], packet.get("link")),
+            calibration=(packet["sync"], packet.get("link"), packet.get("fov")),
         )
 
     def calibrated(self):
@@ -87,21 +87,27 @@ class CameraFrame:
             return self
         if self.calibration is None:
             raise ValueError("Calibrate the full frame before cropping")
-        from ..browser import ensure_package
-
-        ensure_package("cv2")
-        import cv2
-
-        sync, link = self.calibration
+        sync, link, fov = self.calibration
         position = rotation = None
         if link is not None:
             origin, base, point, axes = np.split(np.asarray(link), [3, 12, 15])
             R = base.reshape(3, 3).T
             position = R @ (point - origin)
             rotation = R @ axes.reshape(3, 3) * [1, -1, -1]
-        focal, maps = calibration_maps(*self.rgb.shape[1::-1])
+        rgb = self.rgb
+        if self.camera == "head_camera":
+            from ..browser import ensure_package
+
+            ensure_package("cv2")
+            import cv2
+
+            focal, maps = calibration_maps(*rgb.shape[1::-1])
+            rgb = cv2.remap(rgb, *maps, cv2.INTER_LINEAR)
+        else:
+            # Wrist streams are already rectilinear. Use the mount's nominal vertical FOV.
+            focal = rgb.shape[0] / (2 * np.tan(np.deg2rad(fov) / 2)) if fov else None
         return CameraFrame(
-            cv2.remap(self.rgb, *maps, cv2.INTER_LINEAR),
+            rgb,
             position=position,
             rotation=rotation,
             focal=focal,

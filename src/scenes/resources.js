@@ -3,8 +3,11 @@ import { msg } from '../locales/index.js';
 import manifest, { scenes } from 'virtual:scene-resources';
 
 export { scenes };
-export const previewResource = (name, theme) => {
-  const key = scenes[name].preview;
+// Capture extra room around the initial projection for sidebars and mobile sheets.
+export const previewZoom = 0.25;
+export const previewResource = (name, theme, id) => {
+  const custom = `scenes/${id}/preview.webp`;
+  const key = manifest[custom] && !scenes[id] ? custom : scenes[name].preview;
   const themed = theme === 'light' ? key?.replace(/\.webp$/, '-light.webp') : key;
   return manifest[themed] ? themed : key;
 };
@@ -20,7 +23,6 @@ export const runtimeResources = [
   ...ikResources,
   keyikWeights,
 ];
-export const modelRoot = (model) => model.replace(/\/hand$/, '');
 export function sceneAsset(id, name) {
   const publicFile = manifests.get(id)?.assets?.find((file) => file.split('/').at(-1) === name);
   const file = publicFile ?? 'scenes/' + id + '/' + name;
@@ -31,7 +33,7 @@ export const scenePhysicsFiles = (modelId) => [
   `scenes/${modelId}/physics.mjb`,
   `scenes/${modelId}/physics.json`,
 ];
-export function scenePhysicsGroups(modelId, id = modelRoot(modelId)) {
+export function scenePhysicsGroups(modelId, id = modelId) {
   const config = manifests.get(id);
   const resources = (config?.resources ?? []).map((file) => 'scenes/' + modelId + '/' + file);
   if (config?.engines?.includes('Jolt')) {

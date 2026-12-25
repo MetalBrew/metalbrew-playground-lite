@@ -4,6 +4,7 @@ import { robotLabel } from './robot-label.js';
 import { headCover } from '../rendering/materials.js';
 import {
   Vector3,
+  Quaternion,
   Group,
   Mesh,
   MeshStandardMaterial,
@@ -142,15 +143,32 @@ export function renderEnvironment(visual, { geoms, lights, robots }) {
     } = stage;
     const width = domElement.clientWidth,
       height = domElement.clientHeight;
+    const { left = 0, right = 0, top = 0, bottom = 0 } = stage.viewInsets;
+    const minY = Math.max(top, 74) + 38;
     for (const { head, root: anchor, position } of labels.values()) {
       head.localToWorld(point.set(0, 0, holidayDecorations ? 0.34 : 0.19)).project(camera);
+      let y = ((1 - point.y) * height) / 2;
+      if (y < minY) {
+        head.localToWorld(point.set(0, 0, -0.35)).project(camera);
+        if (point.y <= 1) y = minY;
+      }
+      const x = ((1 + point.x) * width) / 2;
       const visible =
         root.visible &&
         head.visible &&
-        Math.max(Math.abs(point.z), Math.abs(point.x), Math.abs(point.y)) <= 1;
+        Math.abs(point.z) <= 1 &&
+        x >= 0 &&
+        x <= width &&
+        y >= 0 &&
+        y <= height - bottom;
       anchor.style.visibility = visible ? '' : 'hidden';
-      if (visible)
-        position(Math.round(((1 + point.x) * width) / 2), Math.round(((1 - point.y) * height) / 2));
+      if (visible) {
+        // Keep the name and its edit control clear of the sidebars and the tab rail.
+        const radius = anchor.offsetWidth / 2;
+        const inset = right ? 108 : 46;
+        const at = Math.max(left + radius + 8, Math.min(width - right - inset - radius, x));
+        position(Math.round(at), Math.round(y));
+      }
     }
   }
   visual.scene.add(root);
@@ -160,16 +178,17 @@ export function renderEnvironment(visual, { geoms, lights, robots }) {
       for (const label of labels.values()) label.root.inert = !visible;
       positionLabels();
     },
-    labels(view, choose) {
+    labels(view, choose, place) {
       stage = view;
       for (const { spec, bodies: indices } of robots) {
         const head = bodies.get(indices.head_pitch_link);
         if (!head) continue;
         const id = spec.id;
-        labels.set(id, { head, ...robotLabel(id, spec.color, choose) });
+        labels.set(id, { head, ...robotLabel(id, spec.color, choose, place) });
       }
       teams.sim.events.addEventListener('change', onMessage);
       stage.controls.addEventListener('change', positionLabels);
+      stage.camera.addEventListener('projectionchange', positionLabels);
     },
     select(id) {
       for (const [key, { badge }] of labels) {
@@ -178,6 +197,35 @@ export function renderEnvironment(visual, { geoms, lights, robots }) {
     },
     highlight(id) {
       for (const [key, { badge }] of labels) badge.classList.toggle('highlight', id === key);
+    },
+    placement(id, poses) {
+      const { bodies: indices } = robots.find((robot) => robot.spec.id === id);
+      const i = (indices.lift_mast ?? indices.base_link) * 7;
+      const origin = new Vector3().fromArray(poses, i);
+      const initial = new Quaternion(poses[i + 4], poses[i + 5], poses[i + 6], poses[i + 3]);
+      const position = origin.clone(),
+        quaternion = initial.clone();
+      const pivot = new Group();
+      root.add(pivot);
+      for (const index of Object.values(indices)) {
+        const part = bodies.get(index);
+        if (part) pivot.add(part);
+      }
+      const inverse = initial.invert();
+      return {
+        position,
+        quaternion,
+        change() {
+          pivot.quaternion.multiplyQuaternions(quaternion, inverse);
+          pivot.position.copy(origin).applyQuaternion(pivot.quaternion).negate().add(position);
+          positionLabels();
+        },
+        dispose() {
+          root.add(...pivot.children);
+          pivot.removeFromParent();
+          positionLabels();
+        },
+      };
     },
     update(poses) {
       for (const [id, group] of bodies) {
@@ -189,6 +237,7 @@ export function renderEnvironment(visual, { geoms, lights, robots }) {
     },
     dispose() {
       stage?.controls.removeEventListener('change', positionLabels);
+      stage?.camera.removeEventListener('projectionchange', positionLabels);
       teams.sim.events.removeEventListener('change', onMessage);
       labels.forEach((label) => label.root.remove());
       root.removeFromParent();

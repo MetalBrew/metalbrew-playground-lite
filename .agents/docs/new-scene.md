@@ -46,7 +46,7 @@ Agent 在开工前和完成后各对照一次。本例记事本保存产品目�
 使用 `XNN_snake_case`，组字母大写，短名用有含义的英文名。展示序号由 catalog 在组内从 01 连续生成。
 下架时将专属建模源文件移至仓库外归档。调整展示顺序无需改动资源 ID。新增前检查在架例程，避免 ID 冲突。
 
-把同一个 ID 用于 catalog、`?scene=`、页面入口、独有原生和公共部署资源、Notebook 场景元数据与相关录制。夹爪与灵巧手变体通过目录配置映射，灵巧手资源用 `hand/`。
+把同一个 ID 用于 catalog、`?scene=`、页面入口、独有原生和公共部署资源、Notebook 场景元数据与相关录制。每个工位只维护一份环境。执行器由 `playground.json` 中的 `robots[].effector` 指定。
 共享模型和预览放 `shared/` 并按身份引用。重命名同步调用方、导出工具、资源与录制元数据，删除旧路径和 URL 别名。录制需要校验新模型身份以及数组布局，保留仍匹配的帧和时间数据。
 
 ## 3. 选交互与后端
@@ -68,23 +68,24 @@ D 系列在同一目录放置 playground.json、index.js 和ui/home_zh.html、ui
 
 ### 工位构建
 
-1. 为 `mode: "workcell"` 指定 `model` 与 `effectors`。复用已有工位只需引用模型键。
+1. 为 `mode: "workcell"` 指定工位键 `model`。复用已有工位只需引用模型键。
    新增私有模型在本例程的 `build/scene.py` 实现 `create_scene(grippers)`，共享工位由 `shared/build/<工位>/scene.py` 提供同一入口。
-   夹爪使用基础键，灵巧手使用 `/hand` 后缀。导出器会扫描配置，无需添加注册项。
+   导出器按工位键去重。LV1 支持 `gripper`（默认）或 `hand`，升降版只支持夹爪。多个机器人可共用环境并各自选择执行器。
 2. 从 [RobotScene](../../src/scenes/shared/build/robot/scene.py) 组合机器人、环境和物体。
    用 `camera` 设置取景，需要时在 `prepare_export()` 中完成腕位对齐后的布置。
    通过 `export_metadata()` 提供扩展数据，模型引用使用[具名绑定](workspace-runtime-plan.md#模型引用)。
    额外 JSON 由 `export_resources()` 返回，文件名列入配置的 `resources`。
    专属渲染和物理处理留在场景侧，可参考[爆米花](../../src/scenes/A05_popcorn/build/scene.py)。
 3. LV1 本体、关节和相机以公共模型为准。[末端装配](../../src/scenes/shared/build/robot/end_effectors.py)统一提供左右 TCP 和腕部相机。
-   摆放工位用 base_x、base_z，调整初始关节用 arm_home、head_home（偏航和俯仰，弧度）。额外相机放在环境中并使用独立名称。工具附件、接触对和任务约束可在工位中定义。
+   在 `robots[].pos` 配置基座位置，与离线取景使用的 base_x、base_z 保持一致。调整初始关节用 arm_home、head_home（偏航和俯仰，弧度）。额外相机放在环境中并使用独立名称。工具附件、接触对和任务约束可在工位中定义。
    导出器逐项比对本体坐标、关节、末端传动、TCP、光学安装和视场。
    公共 MJCF 由独立的空环境 RobotScene 生成，修改机器人定义后运行不带参数的 resources.notebook.templates，更新两种末端的公共模板及全部工位。
-4. 从仓库根目录验证模型。以下命令只生成临时产物。确认后为导出命令追加 `--publish` 更新指定变体，再执行 `resources.notebook.templates` 生成对应 MJCF。
+4. 从仓库根目录验证模型。以下命令只生成临时产物。确认后为导出命令追加 `--publish` 更新指定工位，再执行 `resources.notebook.templates` 生成对应 MJCF。
+   `world.xml` 只定义环境。任务附件和约束经 `configure_mounts` 补充并写入 `mounts.xml`。若末端需要不同的腕部起点，导出器使用同一运动链计算差异并写入 `poses.json`。
    每种支持的末端都要验证。检查共享工位的所有使用者和相关录制。
 
 ```bash
-uv run --project ../metalbrew_os_beta --no-sync --with mujoco==4.2.0 python resources/native.py resources.models.export shared/tabletop/hand
+uv run --project ../metalbrew_os_beta --no-sync --with mujoco==4.2.0 python resources/native.py resources.models.export shared/tabletop
 ```
 
 ### 简介写法
@@ -95,11 +96,11 @@ uv run --project ../metalbrew_os_beta --no-sync --with mujoco==4.2.0 python reso
 ### 缩略图和加载占位
 
 - 先查 `entry.preview` 与现有布景。共享机器和构图可继续引用现有预览。场景需要独有构图时，在 playground.json 配置 `gallery.galleryCamera` 或沿用适用的分组相机。
-- 加载占位使用深浅色 `preview.webp` / `preview-light.webp`，保留透明度，与实际画面相机及侧栏留白对齐。
+- 加载占位使用深浅色 `preview.webp` / `preview-light.webp`，包含完整背景、地面与阴影，与实际初始相机及侧栏留白对齐。
   探索页单独制作深浅色 `gallery.webp` / `gallery-light.webp`，规格 720 × 480，生成 `.tiny.webp` 模糊占位。
   精选卡按现有规则用 `highlight.webp` 或探索图。
-- 在仓库根目录运行 `node resources/previews/capture.mjs <模型ID>`，探索图另外加 `--gallery`。
-  再用 [convert.py](../../resources/previews/convert.py) 转码，按同一组模型 ID 及 `--gallery` 模式传参。
+- 在仓库根目录运行 `node resources/previews/capture.mjs <模型ID>`，省略模型 ID 时生成全部加载占位图。探索图单独加 `--gallery`。
+  脚本使用支持 WebGL 的 Chromium（可用 `BROWSER_BIN` 指定路径），自动调用 [convert.py](../../resources/previews/convert.py) 转码。常规构建直接使用已生成的 WebP。
   离线捕获和打包入口见 [资源索引](shared-resources.md#模型预览和录制)。确认生成文件被当前清单发现，再提交需要部署的产物。
 
 ## 5. 手机布局和能力

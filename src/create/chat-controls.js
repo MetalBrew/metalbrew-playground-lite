@@ -1,3 +1,4 @@
+import { cameraAccessPanel } from './rua/camera-panel.js';
 import Shield from '@icon-park/svg/es/icons/Shield';
 import { teamPanel } from './rua/team-panel.js';
 import { chatNavigation } from './chat-navigation.js';
@@ -5,6 +6,7 @@ import { locale, msg } from '../locales/index.js';
 import { randomUUID } from '../authoring/uuid.js';
 import { element, button, attachPopover } from '../ui/controls.js';
 import { ask } from '../ui/prompt.js';
+import { toggleField } from '../ui/toggle-field.js';
 import { runtime } from './host.js';
 import { conversations, activeId, chooseChat, resetChat, ruaId, syncRua, turns } from './storage.js';
 
@@ -64,12 +66,21 @@ export function chatControls(header, actions, change) {
       activate(next ?? randomUUID());
     } else navigation.update();
   }
+  const refreshCameras = cameraAccessPanel(header);
   const refreshTeam = teamPanel(header);
   const navigation = chatNavigation(header, activate, newChat, removeChat);
   const modes = { read: 'accessRead', ask: 'accessAsk', full: 'accessFull' };
   const access = button(t().access, Shield);
   const panel = element('div', 'cr-popover agent-menu agent-permissions');
   panel.setAttribute('role', 'dialog');
+  actions.insertAdjacentHTML('beforeend', toggleField('keyik', t().useKeyIK));
+  const keyik = actions.lastElementChild;
+  keyik.classList.add('rua-keyik');
+  keyik.title = t().keyIKHint;
+  const toggle = keyik.querySelector('input');
+  toggle.onchange = () => {
+    turns().keyik = toggle.checked;
+  };
   actions.append(access, panel);
   attachPopover(access, panel, () => {
     const ctx = runtime();
@@ -91,8 +102,11 @@ export function chatControls(header, actions, change) {
   const label = element('span', '');
   access.append(label);
   function refresh() {
+    refreshCameras();
     refreshTeam();
-    const { binding } = turns();
+    const { binding, keyik: enabled } = turns();
+    keyik.hidden = !binding;
+    toggle.checked = !!enabled;
     access.disabled = !!binding;
     access.hidden = access.disabled && binding.backend !== 'real';
     if ((access.disabled || access.hidden) && panel.matches(':popover-open')) panel.hidePopover();

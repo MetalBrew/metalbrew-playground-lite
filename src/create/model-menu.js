@@ -50,7 +50,7 @@ export function modelMenu(panel, choose) {
       ...ids.map((id) => {
         const row = button(id, null, () => {
           switchView(false);
-          if (id !== active) choose(id);
+          choose(id);
         });
         row.setAttribute('role', 'option');
         row.setAttribute('aria-selected', String(id === active));

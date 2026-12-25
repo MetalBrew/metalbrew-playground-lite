@@ -55,7 +55,7 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
     observe,
     fitFingers,
     bounds: handBounds,
-  } = createHandMotion(mj, model, data, limits, init, kinematics, addConstraint, robot);
+  } = createHandMotion(mj, model, data, limits, init, kinematics, addConstraint);
   const upperBody = createUpperBodyMotion(mj, model, data, limits, kinematics, handGeometry);
   const lower = robot.lower.map((value) => value + jointMargin),
     upper = robot.upper.map((value) => value - jointMargin);
@@ -64,7 +64,7 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
     const i = addresses.indexOf(address);
     lower[i] = min;
     upper[i] = max;
-    maxStep[i] = robot.joint_names[i].includes('/') || robot.joint_names[i].startsWith('dm_') ? 0.42 : 0.29;
+    maxStep[i] = robot.joint_names[i].includes('/') ? 0.42 : 0.29;
   }
   const collision = createCollisionFit(mj, model, data, meta, qp, {
     lower,

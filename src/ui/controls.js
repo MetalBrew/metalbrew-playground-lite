@@ -7,6 +7,16 @@ export function element(tag, className, text) {
   return node;
 }
 
+export function rangeDetent(input, initial, tolerance) {
+  const ratio = (initial - input.min) / (input.max - input.min);
+  input.classList.add('range-detents');
+  input.style.setProperty('--range-default', `calc(16px + (100% - 32px) * ${ratio})`);
+  return () => {
+    if (Math.abs(input.valueAsNumber - initial) < tolerance) input.valueAsNumber = initial;
+    return input.valueAsNumber;
+  };
+}
+
 export function button(title, icon, action, label = '') {
   const node = element('button', 'cr-button');
   node.type = 'button';

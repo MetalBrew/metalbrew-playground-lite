@@ -25,7 +25,7 @@
 .studio-stop>span:not(.icon){display:none}
 .studio-settings{display:grid;gap:13px;padding-top:8px}
 .studio-settings label{display:grid;gap:6px;font-size:var(--text-compact);font-weight:var(--weight-control)}
-.studio-settings input,.studio-settings select{min-width:0;width:100%;border:0;border-radius:11px;padding:8px 10px;color:var(--ink);background:var(--surface-inset);font-size:var(--text-caption);font-weight:var(--weight-body);box-sizing:border-box}
+.studio-settings input:not([role=switch]),.studio-settings select{min-width:0;width:100%;border:0;border-radius:11px;padding:8px 10px;color:var(--ink);background:var(--surface-inset);font-size:var(--text-caption);font-weight:var(--weight-body);box-sizing:border-box}
 .studio-settings select{padding:7px;outline-offset:2px}
 .studio-settings select option{padding:4px 7px;border-radius:6px;overflow:hidden;text-overflow:ellipsis}
 .studio-settings-actions{justify-content:flex-end;gap:9px}
@@ -68,8 +68,8 @@
   padding:0 16px 15px;pointer-events:none;border-radius:0 0 var(--panel-radius) var(--panel-radius)
 }
 .studio-library-buttons>button{position:relative;z-index:1;pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;padding-inline:18px;white-space:nowrap;font-weight:var(--weight-control);border-radius:24px;transition:background .2s,transform .24s var(--ease),box-shadow .24s;box-shadow:0 5px 15px #0003,0 2px 5px #0002,inset 0 0 0 1px #ffffff35}
-.studio-library-buttons>.studio-import-button{background:var(--surface-solid);--button-hover-background:color-mix(in srgb,var(--surface-solid),white 18%)}
-.studio-library-buttons>.primary{--button-hover-background:color-mix(in srgb,var(--action-bg),#00ce9c 12%)}
+.studio-library-buttons>.studio-import-button{background:var(--surface-solid);--button-hover-background:color-mix(in srgb,var(--surface-solid),var(--ink) 9%)}
+.studio-library-buttons>.primary{--button-hover-background:var(--action-hover)}
 .studio-library-buttons .icon svg{width:19px;height:19px}
 @media(hover:hover){
   .studio-library-buttons>button:hover:not(:disabled){box-shadow:0 7px 20px #0004,0 2px 6px #0002,inset 0 0 0 1px #ffffff50}

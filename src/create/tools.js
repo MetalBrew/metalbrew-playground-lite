@@ -79,7 +79,16 @@ export function skillText(id, ctx, binding) {
   const skill = skills.find((skill) => skill.id === id);
   if (id === 'rua') {
     const robots = (ctx.status().robots ?? []).filter((r) => !binding || r.id === binding.id);
-    return skill.render(new Set(robots.flatMap((r) => Object.values(r.tools))));
+    const mounted = new Set(robots.flatMap((r) => Object.values(r.tools)));
+    if (binding) {
+      for (const type of ['gripper', 'wuji_hand2'])
+        if (mounted.has(type)) mounted.add(type + '_session');
+    }
+    const guide = skill.render(mounted);
+    return binding
+      ? guide
+      : 'Use run with from metalbrew_sdk.rua import RUA and robot = RUA(instance="ID"). Bind one robot from inspect_environment().robots for the task.\n' +
+          guide;
   }
   if (id !== 'motion' || !ctx.motion) return skill?.text;
   if (ctx.motion.video) return skill.render(new Set(['video']));
@@ -120,14 +129,14 @@ export async function createTools(register, signal, media, config, folder = dire
     signal.throwIfAborted();
     if (ctx !== runtime(signal)) throw Error('Scene changed');
   }
-  function active(input) {
+  function active(input, allowBusy = false) {
     guard();
     if ((input.runtime ?? folder) !== ctx.project.id)
       throw Error(
         'Chat directory differs from live scene. To use the live runtime explicitly pass runtime=' +
           ctx.project.id,
       );
-    if (ctx.status().busy || !ctx.status().ready) throw Error('Runtime busy');
+    if ((!allowBusy && ctx.status().busy) || !ctx.status().ready) throw Error('Runtime busy');
     return ctx;
   }
   async function file(path) {
@@ -546,6 +555,27 @@ export async function createTools(register, signal, media, config, folder = dire
           const { check, publish } = await import('../workshop/publish.js');
           return input.action === 'publish' ? publish(ctx, signal, true) : check(ctx);
         },
+      ),
+      action(
+        'camera_node',
+        'List or read active SIM/REAL cameras by id (including mounted). Add SIM with id, position, target in metres Z up. Edit note, vertical fov (degrees), SIM pose or name. Remove by id. Set access for a robot with enabled. Pair REAL using a four-character code containing letters and digits.',
+        {
+          action: z.enum(['list', 'read', 'add', 'edit', 'remove', 'access', 'pair']),
+          id: path.optional(),
+          name: path.optional(),
+          position: point.optional(),
+          target: point.optional(),
+          fov: z.number().min(1).max(179).optional(),
+          note: source.optional(),
+          robot: path.optional(),
+          enabled: z.boolean().optional(),
+          code: z
+            .string()
+            .regex(/^[A-Za-z0-9]{4}$/)
+            .optional(),
+          ...access,
+        },
+        (input) => active(input, true).cameraNodes.agent(input, signal),
       ),
       action(
         'rua_session',

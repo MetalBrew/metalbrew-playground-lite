@@ -38,11 +38,11 @@ body:not(.is-workshop) .site-tabs [data-explore-link] { color:var(--accent-ink) 
 .ws-footer .cr-button:first-child:hover:not(:disabled), .cr-sidebar .notebook-toolbar .ws-publish.cr-button:hover:not(:disabled) { background:var(--button-hover-background); color:var(--ws-orange) }
 .ws-local .cr-button { color:var(--muted); padding:7px; background:transparent }
 .ws-local .cr-button:hover { color:var(--danger-action-bg) }
-#workshop-page { position:absolute; inset:0; z-index:20; background:var(--explore-background); padding:116px var(--explore-gutter) 36px; overflow:auto; font-size:15px }
+#workshop-page { position:absolute; inset:0; z-index:20; background:var(--page-bg); padding:116px var(--explore-gutter) 36px; overflow:auto; font-size:15px }
 #workshop-page :is(h1,h2,p), :is(.ws-modal,.ws-approval) :is(h2,h3,p) { margin:0; line-height:1.55 }
 .ws-row { justify-content:space-between; flex-wrap:wrap }
 .ws-stack, .ws-body { display:flex; flex-direction:column; gap:14px }
-.ws-hero { position:relative; overflow:hidden; display:flex; align-items:center; border-radius:30px; padding:clamp(30px,4vw,68px); background:radial-gradient(ellipse at 85% 110%,#f9843930,transparent 65%),linear-gradient(105deg,var(--explore-surface),transparent),radial-gradient(circle,var(--border) 1px,transparent 1.4px) 0 0 / 18px 18px,var(--explore-surface) }
+.ws-hero { position:relative; overflow:hidden; display:flex; align-items:center; border-radius:30px; padding:clamp(30px,4vw,68px); background:radial-gradient(ellipse at 85% 110%,#f9843930,transparent 65%),linear-gradient(105deg,var(--surface-solid),transparent),radial-gradient(circle,var(--border) 1px,transparent 1.4px) 0 0 / 18px 18px,var(--surface-solid) }
 .ws-copy { max-width:64%; z-index:1 }
 .ws-copy small { color:var(--ws-orange); font-weight:650; font-size:16px }
 #workshop-page .ws-copy h1 { font-size:clamp(34px,4.2vw,72px); line-height:1.08; letter-spacing:-.05em; margin:10px 0 16px; text-wrap:balance }
@@ -55,7 +55,7 @@ body:not(.is-workshop) .site-tabs [data-explore-link] { color:var(--accent-ink) 
 .ws-search input { border:none; background:transparent; color:var(--ink); width:13em; outline:none }
 .ws-search:focus-within { outline:2px solid var(--ws-orange) }
 .ws-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr)); gap:var(--explore-gap) }
-.ws-card { display:flex; flex-direction:column; gap:9px; background:var(--explore-surface); text-align:left; padding:0 0 20px; border-radius:21px; overflow:hidden; transition:translate .2s; box-shadow:var(--panel-shadow) }
+.ws-card { display:flex; flex-direction:column; gap:9px; background:var(--surface-solid); text-align:left; padding:0 0 20px; border-radius:21px; overflow:hidden; transition:translate .2s; box-shadow:var(--panel-shadow) }
 .ws-card:hover { translate:0 -3px }
 .ws-card>:not(.ws-preview) { margin-inline:18px!important; overflow-wrap:anywhere }
 .ws-card strong { font-size:19px; padding-top:7px }
@@ -88,7 +88,7 @@ body:not(.is-workshop) .site-tabs [data-explore-link] { color:var(--accent-ink) 
 .ws-comment { background:var(--surface-soft); padding:12px; border-radius:14px }
 .ws-comment .ws-row { justify-content:space-between; gap:6px }
 .ws-comment p { margin:6px 0 0; overflow-wrap:anywhere }
-.ws-review { padding:20px; background:var(--explore-surface); overflow-wrap:anywhere }
+.ws-review { padding:20px; background:var(--surface-solid); overflow-wrap:anywhere }
 #workshop-page nav { margin-block:20px; justify-content:start }
 @media(max-width:1200px) {
   .site-tabs { left:55%; top:31px }
@@ -267,4 +267,4 @@ body:not(.is-workshop) .site-tabs [data-explore-link] { color:var(--accent-ink) 
 }
 .ws-modal .ws-decisions { flex:none }
 .ws-modal .ws-decisions .cr-button { padding-inline:12px }
-#workshop-page .ws-card:hover:not(:disabled) { background:var(--explore-surface); filter:none }
+#workshop-page .ws-card:hover:not(:disabled) { background:var(--surface-solid); filter:none }

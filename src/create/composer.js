@@ -3,9 +3,9 @@ import { modelLabel, modelMenu } from './model-menu.js';
 import { contextBudget, reasoningProfile } from '../authoring/reasoning.js';
 import { msg } from '../locales/index.js';
 import { listModels } from '../authoring/api.js';
-import { loadAPI, modelConfigured, saveAPI, observeAPI } from '../authoring/api-config.js';
+import { loadAPI, modelConfigured, observeAPI } from '../authoring/api-config.js';
 import { attachPopover, button, element } from '../ui/controls.js';
-import { turns } from './storage.js';
+import { conversationModel, turns } from './storage.js';
 
 export function createComposerControls({ actions, configure }) {
   let catalog, request, provider;
@@ -25,9 +25,10 @@ export function createComposerControls({ actions, configure }) {
   options.setAttribute('aria-label', msg.createMode.modelSettings);
   actions.append(meter, select, context, options);
 
-  const models = modelMenu(options, (model) =>
-    saveAPI({ ...loadAPI(), model, context: undefined, threshold: undefined, protocol: '' }),
-  );
+  const models = modelMenu(options, (model) => {
+    turns().modelChoice = { baseUrl: loadAPI().baseUrl, model };
+    refresh();
+  });
   const display = element('strong', 'agent-effort');
   const settings = button(msg.createMode.modelSettings, Setting, () => {
     options.hidePopover();
@@ -44,18 +45,17 @@ export function createComposerControls({ actions, configure }) {
   models.overview.append(display, models.current, track, settings);
   let levels = [''],
     effort = '',
-    effortMode,
     revision = 0;
   const preferences = new Map();
   const label = (level) =>
     !level
-      ? msg.createMode.auto
+      ? msg.api.fallback
       : ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'enabled'].includes(level)
         ? msg.createMode[level]
         : level;
   slider.oninput = () => {
     effort = levels[slider.valueAsNumber];
-    preferences.set(loadAPI().model, effort);
+    preferences.set(config().model, effort);
     refreshEffort();
   };
   attachPopover(select, options, fetchModels, { above: true });
@@ -97,41 +97,50 @@ export function createComposerControls({ actions, configure }) {
     refresh(event?.detail);
     void fetchModels();
   });
+  function config(chat = turns()) {
+    return conversationModel(chat, loadAPI(), catalog);
+  }
+  async function reasoning(settings, rua) {
+    const preferred = preferences.get(settings.model);
+    const { levels, mode } = await reasoningProfile(settings, settings.metadata);
+    const automatic = rua && ['minimal', 'low'].find((level) => levels.includes(level));
+    return { levels, effortMode: mode, effort: levels.includes(preferred) ? preferred : automatic || '' };
+  }
   function refresh(updatedModels) {
-    const config = loadAPI();
-    if (updatedModels || provider?.apiKey !== config.apiKey || provider?.baseUrl !== config.baseUrl) {
+    const defaults = loadAPI();
+    const changed = provider?.apiKey !== defaults.apiKey || provider?.baseUrl !== defaults.baseUrl;
+    if (changed) preferences.clear();
+    if (changed || updatedModels) {
       request?.abort();
       request = null;
       catalog = updatedModels;
-      provider = config;
+      provider = defaults;
     }
-    const ids = catalog ? [...catalog.keys()].sort() : [];
-    if (config.model && !ids.includes(config.model)) ids.unshift(config.model);
-    models.update(ids, config.model);
-    name.textContent = modelLabel(config.model) || msg.common.model;
+    const settings = conversationModel(turns(), defaults, catalog);
+    const ids = new Set(catalog?.keys());
+    if (defaults.model) ids.add(defaults.model);
+    if (settings.model) ids.add(settings.model);
+    models.update([...ids].sort(), settings.model);
+    name.textContent = modelLabel(settings.model) || msg.common.model;
     const version = ++revision;
     select.title = msg.createMode.modelSettings;
     levels = [''];
     effort = '';
-    effortMode = undefined;
-    reasoningProfile(config, catalog?.get(config.model)).then((profile) => {
+    reasoning(settings, false).then((profile) => {
       if (version !== revision) return;
       levels = ['', ...profile.levels];
-      effortMode = profile.mode;
-      const previous = preferences.get(config.model);
-      effort = levels.includes(previous) ? previous : '';
+      effort = profile.effort;
       refreshEffort();
     });
     refreshEffort();
     refreshUsage();
   }
   function usage() {
-    const config = loadAPI();
-    const { baseUrl, model: id } = config;
+    const settings = config();
+    const { baseUrl, model: id } = settings;
     const last = turns().at(-1)?.usage;
     const used = last && last.model === id && last.baseUrl === baseUrl ? last.totalTokens : undefined;
-    const meta = catalog?.get(id);
-    const { context: capacity } = contextBudget(config, meta);
+    const { context: capacity } = contextBudget(settings, settings.metadata);
     const fraction = capacity > 0 && Number.isFinite(used) ? used / capacity : null;
     return { used, capacity, fraction };
   }
@@ -164,17 +173,10 @@ export function createComposerControls({ actions, configure }) {
       unobserve();
       request?.abort();
     },
-    config(rua = false) {
-      const config = loadAPI(),
-        meta = catalog?.get(config.model);
-      const automatic = rua && ['minimal', 'low'].find((level) => levels.includes(level));
-      return {
-        ...config,
-        effort: effort || automatic || '',
-        effortMode,
-        endpoints: meta?.supported_endpoint_types,
-        metadata: meta,
-      };
+    config,
+    async withReasoning(settings, rua = false) {
+      const { effortMode, effort } = await reasoning(settings, rua);
+      return { ...settings, effortMode, effort };
     },
   };
 }

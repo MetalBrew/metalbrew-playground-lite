@@ -47,19 +47,21 @@ assert abs(robot.right_elbow.move(.32) - .32) < .01
 """
 
 
-def exercise(page):
+def open_scene(page, scene):
     port = int(os.getenv("VITE_PORT", "5173"))
-    page.route_web_socket("**/*", lambda ws: None)
-    page.add_init_script("performance.setResourceTimingBufferSize(5000)")
-    page.goto(
-        f"http://127.0.0.1:{port}/?scene=B01_feedback", wait_until="domcontentloaded"
-    )
+    page.goto(f"http://127.0.0.1:{port}/?scene={scene}", wait_until="domcontentloaded")
     page.wait_for_selector(".cr-nav", timeout=150000)
     page.evaluate("""async () => {
         const module = performance.getEntriesByType('resource').find(e => e.name.includes('/src/create/host.js'));
         window.host = await import(module.name);
     }""")
     page.wait_for_function("() => !!host.runtime()?.status().ready", timeout=150000)
+
+
+def exercise(page):
+    page.route_web_socket("**/*", lambda ws: None)
+    page.add_init_script("performance.setResourceTimingBufferSize(5000)")
+    open_scene(page, "B01_feedback")
     page.evaluate(
         """async ([code, after]) => {
         const runtime = host.runtime();
@@ -88,6 +90,42 @@ def exercise(page):
     }""",
         [PROGRAM, AFTER_RELOAD],
     )
+
+    open_scene(page, "B08_hand")
+    page.evaluate("""async () => {
+        const manifest = 'playground.json';
+        const app = host.runtime();
+        if (app.status().robots[0].effector !== 'hand') throw Error('Expected a hand on B08');
+        const settings = JSON.parse(app.project.files.get(manifest));
+        const { prepareScene } = await import('/src/workspace/scene.js');
+        async function checkContacts(project) {
+            const { xml } = await prepareScene(project, settings.objects);
+            const options = new DOMParser().parseFromString(xml, 'application/xml').querySelector('option');
+            if (options.getAttribute('cone') !== 'elliptic' || options.getAttribute('impratio') !== '5')
+                throw Error('Unexpected contact settings after assembling B08');
+        }
+        await checkContacts(app.project);
+        settings.robots.push({id:'Amber', effector:'gripper', pos:[0,1.6,.72]});
+        app.project.write(manifest, JSON.stringify(settings), 'agent');
+        const reload = await app.resetScene();
+        if (reload.error) throw Error(reload.error);
+
+        const current = host.runtime();
+        const ids = current.status().robots.map(robot => robot.identity);
+        for (const tool of ['gripper', 'hand']) {
+            await current.changeEffector(tool);
+            await checkContacts(current.project);
+            const [cyan, amber] = current.status().robots;
+            if (cyan.identity !== ids[0] || amber.identity !== ids[1] ||
+                cyan.effector !== tool || amber.effector !== 'gripper')
+                throw Error('Switching tools changed the wrong robot');
+        }
+        const { pack } = await import('/resources/workshop/archive.mjs');
+        const { readArchive } = await import('/src/workspace/archive.js');
+        const files = await readArchive(pack(current.project.files));
+        const tools = JSON.parse(files.get(manifest)).robots.map(robot => robot.effector);
+        if (tools.join() !== 'hand,gripper') throw Error('Tool layout lost in ZIP');
+    }""")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import loadMujoco from '@mujoco/mujoco';
+import { msg } from '../../../locales/index.js';
+import { loadRobotMotion } from '../motion.js';
 import { decodeTrack, encodeTrack } from '../track.js';
 
 const root = new URL('../runtime/', import.meta.url);
@@ -27,4 +30,24 @@ test('video motion requires a readable archive, finite samples and matching join
   const track = decodeTrack(bytes, robot);
   track.angles[0] = NaN;
   assert.throws(() => decodeTrack(encodeTrack(track, robot), robot));
+});
+
+test('the hand mounts clear home, but a shoulder driven into the torso is rejected', async () => {
+  const model = new URL('../../D01_motion_generation/runtime/', import.meta.url);
+  const meta = JSON.parse(readFileSync(new URL('physics.json', model)));
+  const bytes = readFileSync(new URL('physics.mjb', model));
+  const mj = await loadMujoco();
+  const qp = { dispose() {} };
+  const motion = loadRobotMotion(mj, bytes, meta, qp);
+  try {
+    assert.equal(motion.count, 59);
+    assert.deepEqual(motion.initialPositions, robot.home);
+    motion.applyPose(motion.initialPositions);
+    assert.ok(motion.snapshot().every(Number.isFinite));
+  } finally {
+    motion.dispose();
+  }
+  const shoulder = robot.joint_names.indexOf('right_shoulder_roll_joint');
+  meta.initial.qpos[meta.controlled_q[shoulder]] = 0.35;
+  assert.throws(() => loadRobotMotion(mj, bytes, meta, qp), { message: msg.imitation.initialCollision });
 });

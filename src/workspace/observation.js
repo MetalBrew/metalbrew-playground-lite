@@ -1,13 +1,16 @@
 import { sans } from '../ui/typography.js';
 import { Matrix4, Vector3 } from 'three';
 
-export function virtualCamera({ position = [1.05, -0.88, 1.36], target = [0.32, 0, 0.76], fov = 52 } = {}) {
+export function cameraOrientation(position, target) {
   const eye = new Vector3(...position),
     center = new Vector3(...target);
   if (eye.distanceTo(center) < 0.001) throw Error('Camera and target must be distinct');
   const up =
     position[0] === target[0] && position[1] === target[1] ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1);
-  const m = new Matrix4().lookAt(eye, center, up).elements;
+  return new Matrix4().lookAt(eye, center, up);
+}
+export function virtualCamera({ position = [1.05, -0.88, 1.36], target = [0.32, 0, 0.76], fov = 52 } = {}) {
+  const m = cameraOrientation(position, target).elements;
   return { name: 'agent', fov, position, rotation: [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]] };
 }
 function canvas(width, height) {

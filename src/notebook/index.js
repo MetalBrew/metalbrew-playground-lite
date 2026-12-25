@@ -1,3 +1,4 @@
+import { cameraPlacement, robotPlacement, editPlacement } from './placement.js';
 import { deviceRoutes } from '../sim2real/routes.js';
 import { frameBuffers } from './frame-buffers.js';
 import { prepareDevice, realRobot } from '../sim2real/devices.js';
@@ -32,7 +33,9 @@ import { searchKeymap } from '@codemirror/search';
 import { keymap } from '@codemirror/view';
 import { locale, msg } from '../locales/index.js';
 import { Compartment, Prec } from '@codemirror/state';
-import { remoteCameraMounts } from '../sim2real/camera-preview.js';
+import { createCameraNodes } from './camera-nodes.js';
+import { cameraPanel } from './camera-panel.js';
+import { realCameras } from '../sim2real/camera-nodes.js';
 import { createRobotPanel } from '../sim2real/panel.js';
 import './style.css';
 import { createPythonEditor, codeFoldButton, updateCodeFold } from '../python/editor.js';
@@ -126,13 +129,13 @@ export function createNotebook({
   let workerRoute = 0;
   let switched;
   const roster = (connections = false) => ({
-    sim: latestMeta.robots.map(({ id, identity, color, model, effector, cameras }) => ({
+    sim: latestMeta.robots.map(({ id, identity, color, model, effector, end_effector, cameras }) => ({
       id,
       identity,
       color,
       model,
       effector,
-      tools: { left: effector, right: effector },
+      tools: { left: end_effector, right: end_effector },
       cameras,
     })),
     real: paired.map((device) => {
@@ -140,6 +143,25 @@ export function createNotebook({
       if (connections) robot.connection = device.connectionId;
       return robot;
     }),
+  });
+  let cameraUI, cancelPlacement;
+  const hasCamera = () => !!sim2real && !!realCameras().length;
+  const cameraNodes = createCameraNodes({
+    project,
+    entry,
+    stage,
+    lab,
+    state: () => ({
+      mode: backend,
+      real: !!sim2real,
+      switching,
+      robots: latestMeta.robots,
+      devices: paired,
+    }),
+    changed() {
+      cameraUI?.refresh();
+      if (!remote && !hasCamera() && (switching || backend) === 'real') void setBackend('sim', true);
+    },
   });
   const confirm = (device, source, request, signal) =>
     ask(
@@ -200,22 +222,19 @@ export function createNotebook({
   function updateEnvironment() {
     if (!elements || !sim2real) return;
     const { detail } = elements,
-      real = backend === 'real' && !!remote;
+      real = backend === 'real';
     detail.classList.toggle('is-real', real);
     visual?.setEnvironmentGhosted(real, [visual.scene, layer?.root]);
     custom?.showLabels(!real);
     const notice = detail.querySelector('.notebook-real-notice');
-    robotPanel?.updateMode(remote && { real, switching });
-    notice.classList.toggle('is-visible', real && remoteNotice);
-    notice.inert = !(real && remoteNotice);
+    robotPanel?.updateMode(remote || real ? { real, switching, cameraOnly: !remote } : null);
+    notice.classList.toggle('is-visible', real && !!remote && remoteNotice);
+    notice.inert = !(real && !!remote && remoteNotice);
     notice.querySelector('[data-real-id]').textContent = remote?.id || '';
     topbar.environment(real);
-    topbar.instances(real ? paired.map(realRobot) : latestMeta.robots, real ? remote.id : selected, real);
+    topbar.instances(real ? paired.map(realRobot) : latestMeta.robots, real ? remote?.id : selected, real);
     topbar.refreshLayout();
-    wristCameras.setScene(
-      real ? remoteCameraMounts(remote, elements.ui.toast) : (focused()?.cameraMounts ?? null),
-      topbar.cameraMenu,
-    );
+    cameraUI?.refresh();
     updateReset();
     updateInputs();
   }
@@ -223,7 +242,7 @@ export function createNotebook({
     if (switching || disposed) throw Error(msg.studio.busy);
     if (next === 'real') {
       const device = id == null ? remote : paired.find((d) => d.id === id);
-      if (!device) throw Error(msg.robot.offline);
+      if (!device && (id != null || !hasCamera())) throw Error(msg.robot.offline);
       if (device !== remote) robotPanel.select(device, null, false);
     } else if (id != null) {
       if (!latestMeta.robots.some((r) => r.id === id)) throw Error('Unknown robot: ' + id);
@@ -234,10 +253,15 @@ export function createNotebook({
       await setBackend(next, false, signal);
       if (disposed || backend !== next) throw Error('Environment changed');
     }
-    return { backend, selected: backend === 'real' ? remote.id : selected };
+    return { backend, selected: backend === 'real' ? remote?.id : selected };
   }
   function setBackend(next, force = false, signal, disconnect) {
-    if (disposed || (!force && (next === (switching || backend) || (next === 'real' && !remote)))) return;
+    if (
+      disposed ||
+      (!force && (next === (switching || backend) || (next === 'real' && !remote && !hasCamera())))
+    )
+      return;
+    cancelPlacement?.();
     switched?.();
     switched = null;
     permission.end();
@@ -272,7 +296,7 @@ export function createNotebook({
     });
     send(
       'backend',
-      { devices, selected: next === 'real' ? remote.id : selected, route: workerRoute },
+      { backend: next, devices, selected: next === 'real' ? remote?.id : selected, route: workerRoute },
       devices.map((d) => d.port),
     );
     return done;
@@ -282,10 +306,10 @@ export function createNotebook({
     paired = devices;
     remote = value;
     const disconnected = reason?.message || 'Robot disconnected';
-    if (!value && (switching || backend) === 'real')
+    if (!value && !hasCamera() && (switching || backend) === 'real')
       return setBackend('sim', true, undefined, disconnected + ' (switched to SIM)');
-    if (value && switching === 'real') return setBackend('real', true);
-    if (value && backend === 'real' && !switching) {
+    if (switching === 'real') return setBackend('real', true);
+    if (backend === 'real' && !switching) {
       const removed = [];
       for (const [device, route] of routes)
         if (!paired.includes(device)) {
@@ -298,7 +322,7 @@ export function createNotebook({
       const added = paired.filter((d) => !routes.has(d)).map(connectRoute);
       send(
         'devices',
-        { added, removed, selected: value.id },
+        { added, removed, selected: value?.id },
         added.map((d) => d.port),
       );
     } else if (value && activate && !switching) return setBackend('real');
@@ -489,11 +513,13 @@ export function createNotebook({
     onError(message);
   }
   function mountWorld(render) {
+    cancelPlacement?.();
     if (!switching) create?.backend();
     visual.applyLayout(latestMeta);
     custom?.dispose();
     custom = renderEnvironment(visual, render);
-    if (render.robots.length > 1) custom.labels(stage, focusRobot);
+    custom.labels(stage, focusRobot, place);
+    custom.showLabels(backend === 'sim');
     visual.added = new Map(custom.bodies.map((body) => [Number(body.name.slice(5)), body]));
     if (topbar && backend === 'sim') focusRobot(selected);
   }
@@ -615,6 +641,7 @@ export function createNotebook({
         } else if (data.type === 'layout-applied') {
           project.write(sceneManifest, data.source, data.session === 'workspace' ? 'user' : 'agent');
           entry.config = JSON.parse(data.source);
+          cameraNodes.refresh();
         } else if (data.type === 'geometry') {
           geometrySource(project, data.path, data.bytes)
             .then(
@@ -802,26 +829,46 @@ export function createNotebook({
     if (active) elements.ui.toast(msg.createMode.teleopEnded(selected));
   }
   function focusRobot(id) {
-    if (id !== selected) leaveRobot();
+    if (id !== selected) {
+      cancelPlacement?.();
+      leaveRobot();
+    }
     selected = id;
     custom?.select(id);
     if (id) control({ type: 'select-robot', id });
     const info = focused();
     frameMeta = info && { ...latestMeta, ...info, grippers: info.end_effector === 'gripper' };
     topbar.instances(latestMeta.robots, selected);
-    const tool = info?.end_effector === 'wuji_hand2' ? 'hand' : 'gripper';
-    setEffector(tool);
-    wristCameras.setScene(info?.cameraMounts ?? null, topbar.cameraMenu);
+    setEffector(info?.effector ?? 'gripper');
+    cameraUI?.refresh();
   }
   function locked(id) {
     return owners.has(id) || !canChangeEffector(latestFrame?.status.robots?.[id]);
+  }
+  function place(id, camera) {
+    if (!canControl()) return elements.ui.toast(msg.studio.busy);
+    cancelPlacement?.();
+    create?.leaveTeleop();
+    forceInput?.cancel();
+    const pose = camera
+      ? cameraPlacement(camera, cameraUI.previewPose, cameraNodes.edit)
+      : robotPlacement(custom.placement(id, latestFrame.poses), id, applyEdit);
+    cancelPlacement = editPlacement(
+      stage,
+      pose,
+      () => {
+        cancelPlacement = null;
+        updateInputs();
+      },
+      elements.ui.toast,
+    );
+    updateInputs();
   }
   async function applyEdit(edit) {
     const robot = latestMeta.robots.find((r) => r.id === edit.id);
     const changing =
       robot &&
-      ((edit.model && edit.model !== robot.model) ||
-        (edit.effector && edit.effector !== (robot.end_effector === 'gripper' ? 'gripper' : 'hand')));
+      ((edit.model && edit.model !== robot.model) || (edit.effector && edit.effector !== robot.effector));
     if (changing && locked(edit.id)) throw Error(msg.kernel.controlActive);
     if (!canControl()) throw Error(msg.studio.busy);
     const { config, source } = await prepareEdit(edit);
@@ -829,7 +876,7 @@ export function createNotebook({
       edit.action === 'add'
         ? config.robots.at(-1).id
         : edit.action === 'edit' && selected === edit.id
-          ? edit.name
+          ? (edit.name ?? selected)
           : selected;
     if (!canControl() || (changing && locked(edit.id))) throw Error(msg.studio.busy);
     leaveRobot();
@@ -838,6 +885,7 @@ export function createNotebook({
       await sendLab({ action: 'apply', ...config, preserve: true });
       project.write(sceneManifest, source);
       entry.config = JSON.parse(source);
+      cameraNodes.refresh();
       if (id && latestMeta.robots.some((r) => r.id === id)) focusRobot(id);
     } finally {
       resetting = false;
@@ -852,7 +900,7 @@ export function createNotebook({
     const source = JSON.stringify(settings, null, 2);
     project.validate(new Map([[sceneManifest, source]]));
     files.set(sceneManifest, source);
-    const config = await prepareScene({ files }, settings.objects, entry.preview);
+    const config = await prepareScene({ files }, settings.objects);
     return { source, config };
   }
   async function startScene() {
@@ -866,7 +914,7 @@ export function createNotebook({
       setBusy(false);
       try {
         const { config: settings } = configuredEntry(page.entry, manifest);
-        const config = sceneLoaded ? null : await prepareScene(project, settings.objects, entry.preview);
+        const config = sceneLoaded ? null : await prepareScene(project, settings.objects);
         sceneLoaded = false;
         if (!current()) return;
         const result = config && (await sendLab({ action: 'apply', ...config }));
@@ -1046,6 +1094,7 @@ export function createNotebook({
       teleop: teleop && {
         ui,
         start(method) {
+          cancelPlacement?.();
           const robot = focused();
           if (
             !robot ||
@@ -1099,6 +1148,7 @@ export function createNotebook({
           applyEdit,
           ui,
           (id) => custom?.highlight(id),
+          (id) => place(id),
           robotPanel && {
             add: robotPanel.addDevice,
             disconnect(id) {
@@ -1112,12 +1162,25 @@ export function createNotebook({
           .then(() => topbar.refreshLayout())
           .catch((error) => ui.toast(error.message));
       },
-      cameras: wristCameras.notebookControls,
+      cameras: true,
       onDrag(enabled, strength) {
         dragEnabled = enabled;
         forceStrength = strength;
         updateInputs();
       },
+    });
+    cameraUI = cameraPanel({
+      menu: topbar.cameraMenu,
+      placeCamera: (node) => place(node.id, node),
+      nodes: cameraNodes,
+      stage,
+      wristCameras,
+      ui,
+      mode: () => backend,
+      selected: () => (backend === 'real' ? remote?.id : selected),
+      robots: (mode) => (mode === 'real' ? paired.map(realRobot) : latestMeta.robots),
+      count: topbar.cameraCount,
+      connect: sim2real ? (popup, trigger) => robotPanel.addDevice(popup, trigger) : null,
     });
     focusRobot(selected);
     wristCameras.setReady(true);
@@ -1341,6 +1404,7 @@ export function createNotebook({
         host: topbar,
         change: syncRemote,
         state: remoteState,
+        hasCamera,
         switchMode: (real) => setBackend(real ? 'real' : 'sim'),
         prepareDevice,
         control(event, device) {
@@ -1380,6 +1444,7 @@ export function createNotebook({
         return reloadWorkspace(project.id, reload);
       },
       roster: () => roster(true),
+      cameraNodes,
       openConnection: robotPanel?.open,
       workspaceSettings({ drag, strength, horizon, camera, visible = true } = {}) {
         if (drag != null || strength != null) {
@@ -1442,8 +1507,8 @@ export function createNotebook({
     await validateScripts(project.files);
     const next = await loadProject(entry, resource, { current: project });
     try {
-      const { preview, config } = next.entry;
-      checkWorkspaceModel(project.files, preview, config.mode, next.physics, next.camera);
+      const { config } = next.entry;
+      checkWorkspaceModel(project.files, config.mode, next.physics, next.camera);
       const current = () =>
         canControl() &&
         !next.needsReload(true) &&
@@ -1458,7 +1523,7 @@ export function createNotebook({
   async function changeEffector(name) {
     if (focused()?.model !== 'semi_lv1') throw Error('Unavailable end effector');
     if (page.needsReload()) throw Error(msg.createMode.reloadRequired);
-    await applyEdit({ action: 'place', id: selected, effector: name });
+    await applyEdit({ action: 'edit', id: selected, effector: name });
     return { effector: name };
   }
   function updateReset() {
@@ -1468,6 +1533,7 @@ export function createNotebook({
     return !disposed && loaded && !busy && !tasks.busy && !switching && !resetting && backend === 'sim';
   }
   function resetScene() {
+    cancelPlacement?.();
     return reloadWorkspace(project.id, applyReset);
   }
   function reselect() {
@@ -1487,6 +1553,7 @@ export function createNotebook({
         return await prepareReload();
       }
       entry.config = settings;
+      cameraNodes.refresh();
       resetting = true;
       setBusy(false);
       create?.leaveTeleop();
@@ -1506,7 +1573,13 @@ export function createNotebook({
   function updateInputs() {
     if (!forceInput) return;
     forceInput.enabled =
-      dragEnabled && backend === 'sim' && loaded && !switching && !resetting && !resetPending;
+      !cancelPlacement &&
+      dragEnabled &&
+      backend === 'sim' &&
+      loaded &&
+      !switching &&
+      !resetting &&
+      !resetPending;
     forceInput.strength = forceStrength;
   }
   function control(message) {
@@ -1531,6 +1604,7 @@ export function createNotebook({
       visual.setEnvironmentGhosted(backend === 'real', [visual.scene, layer?.root]);
     },
     dispose({ preserveUI = false } = {}) {
+      cancelPlacement?.();
       window.removeEventListener('languagechange', changeLanguage);
       unsubscribe?.();
       page.disposeModules();
@@ -1558,6 +1632,8 @@ export function createNotebook({
       disposed = true;
       closeRoutes();
       document.removeEventListener('visibilitychange', visibility);
+      cameraUI?.dispose();
+      cameraNodes.dispose();
       robotPanel?.dispose();
       readyReject(new DOMException(msg.loading.changed, 'AbortError'));
       runtime.disconnect(generation);

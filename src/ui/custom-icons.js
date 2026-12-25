@@ -18,13 +18,18 @@ export function Mujoco({ size = 24 } = {}) {
 Mujoco.keywords = '仿真 MuJoCo simulation';
 
 let serial = 0;
-export function RobotAvatar({ size = 24, real = false } = {}) {
+const robotHead = 'M8 17Q8 11 16 9L35 6Q40 5 44 8L54 14Q58 17 58 23V42Q58 49 51 51L32 55Q26 56 22 53L12 47Q8 45 8 39Z';
+export function RobotAvatar({ size = 24, real = false, empty = false } = {}) {
+  if (empty)
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+      <path d="${robotHead}" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="6 7"/>
+    </svg>`;
   const gradient = real && 'robot-cover-' + ++serial;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
     ${gradient ? `<defs><linearGradient id="${gradient}" x2="90%" y2="80%"><stop stop-color="#37e3de"/><stop offset=".38" stop-color="#529aff"/><stop offset=".67" stop-color="#a069ff"/><stop offset="1" stop-color="#ff8498"/></linearGradient></defs>` : ''}
     <path fill="#47535b" d="M23 42h20v11q-10 7-20 0z"/>
     <path fill="#30383f" d="M23 45h20v6q-10 7-20 0z"/>
-    <path fill="#e5e5e2" stroke="#15252f" stroke-opacity=".1" d="M8 17Q8 11 16 9L35 6Q40 5 44 8L54 14Q58 17 58 23V42Q58 49 51 51L32 55Q26 56 22 53L12 47Q8 45 8 39Z"/>
+    <path fill="#e5e5e2" stroke="#15252f" stroke-opacity=".1" d="${robotHead}"/>
     <path fill="${gradient ? `url(#${gradient})` : 'currentColor'}" d="M8 17Q8 11 16 9L35 6Q40 5 44 8L48 10.5L24 15Q17 16 17 23V42L8 37Z"/>
     <path fill="#182b36" fill-opacity=".12" d="M8 16L22 24V53L12 47Q8 45 8 39Z"/>
     <path fill="#fff" fill-opacity=".32" d="M10 13Q12 10 16 9L35 6Q40 5 44 8L49 11L21 17Z"/>
@@ -84,3 +89,28 @@ export const HmiTeleop = panelIcon(
   '遥操 gamepad',
   '<path d="M84 54h88a48 48 0 0 1 0 96h-66l-35 41a27 27 0 0 1-47-22l12-75a48 48 0 0 1 48-40Zm136 40 12 75a27 27 0 0 1-47 22l-35-41M62 106h30m-15-15v30m58-15h22"/>',
 );
+
+export function CameraAvatar({ size = 24 } = {}) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+    <path fill="#9ea9b1" d="M6 21q0-4 4-5l31-8q3-1 6 1l10 6q3 2 3 6v22q0 5-5 6l-30 8q-3 1-6-1L9 50q-3-2-3-6Z"/>
+    <path fill="#f8fafb" d="m8 17 33-9q3-1 6 1l11 7-37 9Z"/>
+    <g transform="translate(18 24) skewY(-15)">
+      <rect width="42" height="35" rx="8" fill="#dce3e8"/>
+      <rect x="3" y="3" width="36" height="29" rx="6" fill="#25313e"/>
+      <circle cx="20" cy="17.5" r="10" stroke="#718191" stroke-width="2" fill="#0e1824"/>
+      <circle cx="20" cy="17.5" r="5" fill="#41668a"/>
+      <circle cx="18" cy="15" r="2.5" fill="#ddf6ff"/>
+      <circle cx="34" cy="8" r="1.8" fill="#6ce7bc"/>
+    </g></svg>`;
+}
+CameraAvatar.keywords = '相机 摄像机 Camera';
+
+export function PositionHandle({ size = 24 } = {}) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#4695f8" d="M12 13V2m-3 3 3-3 3 3"/>
+    <path stroke="#ed6161" d="m12 13 9.5 5.5-4 1.2m4-1.2-1-4"/>
+    <path stroke="#10b982" d="M12 13 2.5 18.5l4 1.2m-4-1.2 1-4"/>
+    <circle cx="12" cy="13" r="2.3" fill="var(--surface-solid)" stroke="currentColor" stroke-width="1.6"/>
+  </svg>`;
+}
+PositionHandle.keywords = '编辑位置 Edit position';

@@ -39,8 +39,8 @@ async function init() {
         self.postMessage({ payload, type });
       });
     },
-    publish(bytes, shared, width, height) {
-      frames.push({ data: bytes.toJs(), shared, width, height });
+    publish(bytes, shared, width, height, preview) {
+      frames.push({ data: bytes.toJs(), shared, width, height, preview: preview?.toJs() });
     },
   });
   py.setStdout({ batched: print });
@@ -59,29 +59,20 @@ self.onmessage = ({ data }) => {
     return;
   }
   queue = queue.then(async () => {
-    if (!frames) {
-      output = '';
-      frames = [];
-    }
     const execute = await ready;
     if (!execute) return;
-    if (data.skills && (await execute.callPromising(data.skills, false, data.solver)) == null) throw Error(output);
-    running = true;
+    if (data.skills && (await execute.callPromising(data.skills, false, data.solver)) == null)
+      throw Error(output);
     if (data.partial) prefix += data.code;
-    const saved = await execute.callPromising(
-      data.partial ? prefix : data.code,
-      !!data.partial,
-      data.solver,
-    );
-    running = false;
+    const code = data.partial ? prefix : data.code;
+    sourceEnd = code.length;
+    const saved = await execute.callPromising(code, !!data.partial, data.solver);
+    sourceEnd = 0;
     if (data.partial) return;
     prefix = '';
-    const result = { success: saved != null, output, framesForChat: frames };
-    self.postMessage(
-      { result, skills: saved && JSON.parse(saved) },
-      frames.map((f) => f.data.buffer),
-    );
-    frames = null;
+    planned = [];
+    self.postMessage({ result: { success: saved != null, output }, skills: saved && JSON.parse(saved) });
+    output = '';
   });
   queue.catch((error) => self.postMessage({ error: error.message }));
 };

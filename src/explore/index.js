@@ -33,7 +33,7 @@ function featuredCard(entry, index, sceneURL) {
 
 function galleryCard(entry, group, sceneURL) {
   return `<div class="explore-card-slot"><a class="explore-card" href="${sceneURL(entry.id)}" data-open-scene="${entry.id}">
-    <span class="explore-card-visual"><span class="explore-card-image preview-placeholder"><img class="explore-thumbnail" data-model="${entry.preview}" alt="" width="720" height="480" loading="lazy" decoding="async"></span></span>
+    <span class="explore-card-visual"><span class="explore-card-image preview-placeholder"><img class="explore-thumbnail" data-model="${sceneAsset(entry.id, 'gallery.webp') ? entry.id : entry.preview}" alt="" width="720" height="480" loading="lazy" decoding="async"></span></span>
     <div class="explore-card-copy"><span class="explore-card-category">${group.title} ${entry.number}</span><h3>${entry.title}</h3><p>${entry.summary}</p>${featureTags(entry)}</div>
   </a></div>`;
 }

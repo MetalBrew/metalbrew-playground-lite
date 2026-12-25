@@ -22,7 +22,9 @@
       if (/\/phone\/?$/.test(location.pathname)) {
         document.title = msg.site.phoneTitle;
         document.body.insertAdjacentHTML('afterbegin', '<main id="phone-app"></main>');
-        if (new URLSearchParams(location.search).get('mode') === 'camera') import('./src/gesture/mobile.js');
+        const mode = new URLSearchParams(location.search).get('mode');
+        if (mode === 'node') import('./src/phone/camera-node.js');
+        else if (mode === 'camera') import('./src/gesture/mobile.js');
         else import('./src/phone/mobile.js');
       } else if (new URLSearchParams(location.search).has('admin')) {
         import('./src/admin/index.js');

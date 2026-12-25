@@ -2,8 +2,8 @@ dialog.lite-dialog {
   border:0; border-radius:24px; margin:auto; color:var(--ink); background:var(--surface-solid);
   box-shadow:0 24px 90px #0004; max-height:90dvh;
 }
-dialog.lite-dialog::backdrop { background:#06090866; backdrop-filter:blur(10px) }
-.performance-mode dialog.lite-dialog::backdrop { backdrop-filter:none; background:#101c2570 }
+dialog.lite-dialog::backdrop { background:#11121659; backdrop-filter:blur(10px) }
+.performance-mode dialog.lite-dialog::backdrop { backdrop-filter:none; background:#11121670 }
 @media(prefers-reduced-motion:no-preference) {
   .lite-dialog[open] { transition: transform var(--motion-panel) var(--ease), opacity var(--motion-panel) var(--ease) }
   .lite-dialog[open]::backdrop { transition: opacity var(--motion-panel) var(--ease) }

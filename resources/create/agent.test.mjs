@@ -3,6 +3,8 @@ import test from 'node:test';
 import { unpack } from '../workshop/archive.mjs';
 import { tool } from 'ai';
 import { z } from 'zod';
+import { conversationModel } from '../../src/create/storage.js';
+import { ruaReply } from '../../src/create/rua/outcome.js';
 import { runLoop, compact } from '../../src/create/engine.js';
 import { imageBytes, collectImages, mediaThrough } from '../../src/create/media.js';
 import { contextBudget, protocol } from '../../src/authoring/reasoning.js';
@@ -360,17 +362,18 @@ test('A completed step is reused across turns, explicit protocol switch strips i
   assert.equal(previous.messages[1].content.length, 2);
 });
 
-test('Responses is stateless and an endpoint error does not switch protocols', async (t) => {
+test('Auto falls back to Chat on an unavailable endpoint while pinned Responses stays stateless', async (t) => {
   const auto = { ...config, baseUrl: 'https://nowcoding.ai/v1', model: 'gpt-6.3-astra', effort: 'low' };
   let attempts = 0;
   const state = setup(t, (body) => {
     attempts++;
-    assert.equal(body.messages, undefined);
+    if (body.messages) return stream('fallback');
     assert.equal(body.store, false);
     assert(body.include.includes('reasoning.encrypted_content'));
     return Response.json({ error: { message: 'Unknown endpoint' } }, { status: 404 });
   });
-  await assert.rejects(runLoop({ ...state.options, config: auto }), /Unknown endpoint/);
+  await runLoop({ ...state.options, config: auto });
+  assert.equal(state.item.answer, 'fallback');
   await assert.rejects(
     runLoop({
       ...state.options,
@@ -379,7 +382,66 @@ test('Responses is stateless and an endpoint error does not switch protocols', a
     }),
     /Unknown endpoint/,
   );
-  assert.equal(attempts, 2);
+  assert.equal(attempts, 3);
+});
+
+test('RUA only accepts a leading outcome on a complete final reply, keeping provider history intact', async (t) => {
+  for (const [chunks, expected, answer] of [
+    [['  [ru', 'a:completed]', '  ', '检查完成'], 'completed', '检查完成'],
+    [['[rua:stopped]'], 'stopped', ''],
+    [['[rua:blocked] 缺少目标位置'], 'blocked', '缺少目标位置'],
+    [['[result](url) [rua:completed]'], 'ended', '[result](url) [rua:completed]'],
+    [['[rua:comp'], 'ended', '[rua:comp'],
+  ]) {
+    const { item, options } = setup(
+      t,
+      () =>
+        new Response(
+          chunks.map((content) => line({ content })).join('') + line({}, 'stop') + 'data: [DONE]\n\n',
+          {
+            headers,
+          },
+        ),
+    );
+    await runLoop({ ...options, tools: python, reply: ruaReply });
+    assert.equal(item.answer, answer);
+    assert.equal(item.final, answer);
+    assert.equal(item.outcome, expected);
+    assert.equal(item.messages.at(-1).content[0].text, chunks.join(''));
+  }
+});
+
+test('RUA ignores intermediate and truncated outcomes and ordinary chats preserve status-like text', async (t) => {
+  let n = 0;
+  const { item, options } = setup(t, () =>
+    stream(n++ ? '[rua:blocked] need input' : '[rua:completed] ready'),
+  );
+  await runLoop({
+    ...options,
+    tools: python,
+    reply: ruaReply,
+    settle() {
+      if (n === 1)
+        item.notes.push({
+          text: 'continue',
+          state: 'queued',
+          update(s) {
+            this.state = s;
+          },
+        });
+    },
+  });
+  assert.equal(item.outcome, 'blocked');
+  assert.equal(item.answer, 'ready\n\nneed input');
+  assert.equal(item.final, 'need input');
+  const partial = setup(t, () => stream('[rua:completed] text', 'length'));
+  await runLoop({ ...partial.options, tools: python, reply: ruaReply });
+  assert.equal(partial.item.outcome, undefined);
+  assert.equal(partial.item.reason, 'length');
+  const ordinary = setup(t, () => stream('[rua:completed] example'));
+  await runLoop(ordinary.options);
+  assert.equal(ordinary.item.answer, '[rua:completed] example');
+  assert.equal(ordinary.item.outcome, undefined);
 });
 
 test('RUA executes whole Python inputs in order while the model streams and records each once', async (t) => {
@@ -672,7 +734,7 @@ test('Debugging preserves model requests and tool execution, including streaming
   const { options, effects } = setup(t, (body) => {
     requests.push(body);
     return body.messages.some((message) => message.role === 'tool')
-      ? stream('done')
+      ? stream('[rua:completed] done')
       : stream([call(1, 'python', JSON.stringify({ code: 'print(1)' }))], 'tool_calls');
   });
   const turns = [];
@@ -687,6 +749,7 @@ test('Debugging preserves model requests and tool execution, including streaming
       ...options,
       item,
       config: { ...config, apiKey: 'local-secret' },
+      reply: ruaReply,
       tools: python,
     });
     item.debug?.record('turn.end');
@@ -699,12 +762,17 @@ test('Debugging preserves model requests and tool execution, including streaming
   const [off, on] = json(files, 'conversation/turns.json');
   assert.equal(off.recording, 'off');
   assert.equal(on.recording, 'on');
+  assert.equal(on.outcome, 'completed');
+  assert.equal(on.final, 'done');
   for (const path of on.records) assert(files[path]);
   assert.deepEqual(
     json(files, 'api/requests/0002.json').map((e) => e.body),
     requests.slice(2),
   );
-  assert.equal(json(files, 'api/responses/0002.json').findLast((e) => e.type === 'api.response').text, 'done');
+  assert.equal(
+    json(files, 'api/responses/0002.json').findLast((e) => e.type === 'api.response').text,
+    '[rua:completed] done',
+  );
   assert(json(files, 'api/stream/0002.json').length);
 });
 
@@ -734,7 +802,9 @@ test('Debug export shares camera frames and drops private model data and runtime
     calls: [],
   });
   const files = unpack(debugFile(chat, 'id', 'key-of-stub'));
-  assert(!Object.values(files).some((data) => /key-of-stub|opaque|ignored/.test(Buffer.from(data).toString())));
+  assert(
+    !Object.values(files).some((data) => /key-of-stub|opaque|ignored/.test(Buffer.from(data).toString())),
+  );
   const [turn] = json(files, 'conversation/turns.json');
   assert.equal(turn.recording, 'partial');
   assert.deepEqual(json(files, 'session.json').media, ['media/one.png']);
@@ -743,4 +813,20 @@ test('Debug export shares camera frames and drops private model data and runtime
   assert.equal(turn.photo.$media, 'media/one.png');
   assert.equal(json(files, 'tools/events/0001.json')[0].output, '[key]');
   assert.equal(json(files, 'rua/events/0001.json')[0].type, 'rua.reply');
+});
+
+test('Explicit conversation models override only the matching provider and survive a missing catalog', () => {
+  const defaults = { ...config, context: 40000, threshold: 35000 };
+  const chat = { modelChoice: { baseUrl: config.baseUrl, model: 'other' } };
+  const meta = { supported_endpoint_types: ['anthropic'], context_length: 90000 };
+  const catalog = new Map([['other', meta]]);
+  const selected = conversationModel(chat, defaults, catalog);
+  assert.equal(selected.model, 'other');
+  assert.equal(protocol(selected), 'anthropic');
+  assert.equal(contextBudget(selected, selected.metadata).context, 90000);
+  assert.equal(selected.threshold, undefined);
+  assert.equal(conversationModel([], defaults, catalog).model, config.model);
+  assert.equal(conversationModel(chat, { ...defaults, model: 'new' }).model, 'other');
+  assert.equal(conversationModel(chat, { ...defaults, baseUrl: 'https://else.example' }).model, config.model);
+  assert.equal(conversationModel(chat, { ...defaults, model: 'other' }).context, 40000);
 });

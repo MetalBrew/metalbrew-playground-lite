@@ -5,6 +5,7 @@ import { handSkill } from './teleop/hand-skills.js';
 import './ui/workspace.css';
 import { createUI } from './ui/workspace.js';
 import { projects } from './workspace/store.js';
+import { layout } from './workspace/layout.js';
 import { configuredEntry, projectEnvironment } from './workspace/config.js';
 import { workshop, sceneEntry, sceneCategory, firstScene } from './scenes/index.js';
 import { loadDemo, demoFor, controllerResources } from './demos/index.js';
@@ -19,6 +20,7 @@ import {
   modelResources,
   resourceIdentity,
   previewResource,
+  previewZoom,
 } from './scenes/resources.js';
 import { notebookResources } from './notebook/environment.js';
 import { loadingPlan } from './ui/loading-screen.js';
@@ -115,7 +117,7 @@ function releasePreview() {
 async function preparePreview(name, generation) {
   previewName = name;
   const request = ++previewRequest,
-    key = previewResource(name, currentTheme());
+    key = previewResource(name, currentTheme(), current);
   const state = projects.get(current);
   const local = state?.changes.has(coverPath)
     ? state.changes.get(coverPath)
@@ -134,6 +136,7 @@ async function preparePreview(name, generation) {
     }
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = url;
+    preview.style.setProperty('--preview-scale', local ? 1 : 1 / previewZoom);
     preview.src = url;
     await preview.decode();
     return generation === id && request === previewRequest;
@@ -365,17 +368,32 @@ const panels = document.querySelector('.right-panels');
 const navigation = document.querySelector('.left-panels');
 const workspaceRoot = panels.parentElement;
 let sheetPosition;
+function applyViewInsets(insets) {
+  stage?.setViewInsets(insets);
+  const { left = 0, right = 0, top = 0, bottom = 0, zoom = 1 } = insets ?? {};
+  sceneView.style.setProperty('--scene-preview-height', `${100 * zoom}%`);
+  sceneView.style.setProperty('--scene-offset-x', `${(left - right) / 2}px`);
+  sceneView.style.setProperty('--scene-offset-y', `${(top - bottom) / 2}px`);
+}
 function syncViewInsets() {
   if (narrowWorkspace()) {
-    sceneView.style.setProperty('--scene-offset-x', '0px');
-    sceneView.style.removeProperty('--scene-preview-height');
-    if (!stage) return;
     const { clientWidth: width, clientHeight: height } = canvas;
     const demo = document.body.classList.contains('is-demo');
     const panel = demo ? workspaceRoot.querySelector('.demo-panels') : panels;
     const playback = sheetPlayback(workspaceRoot);
     const topbar = !demo && workspaceRoot.querySelector('.cr-topbar:not([inert])');
-    const sceneTop = topbar ? topbar.offsetTop + topbar.offsetHeight : 48;
+    const pendingSidebar =
+      !demo && document.body.matches('.is-loading.is-notebook') && !panel.classList.contains('cr-sidebar');
+    // The notebook toolbar is mounted after the first model frame. Its SIM/REAL
+    // switch uses a second row on narrow desktops.
+    let sceneTop = topbar ? topbar.offsetTop + topbar.offsetHeight : 48;
+    if (pendingSidebar && !topbar && !document.body.classList.contains('is-studio')) {
+      const catalog = workspaceRoot.querySelector('.mobile-catalog-open');
+      sceneTop =
+        catalog.offsetTop +
+        catalog.offsetHeight +
+        (readOnlyDevice || observer ? 0 : catalog.offsetHeight + 4);
+    }
     const aspect = demo ? 1 : (sceneEntry(current)?.mobileMinViewAspect ?? 1);
     const frameHeight = height * Math.max(0.85, aspect * 0.76);
     if (sideBySide.matches) {
@@ -384,14 +402,14 @@ function syncViewInsets() {
       const top = Math.max(54, sceneTop);
       const vertical = (height - top - bottom) / frameHeight;
       const horizontal = (width - right) / (height * aspect);
-      stage.setViewInsets({ top, right, bottom, zoom: Math.max(0.2, Math.min(1, vertical, horizontal)) });
+      applyViewInsets({ top, right, bottom, zoom: Math.max(0.2, Math.min(1, vertical, horizontal)) });
       return;
     }
-    const panelTop = panel?.offsetTop ?? height * 0.46;
+    const panelTop = pendingSidebar ? Math.round(height * 0.45) : (panel?.offsetTop ?? height * 0.46);
     const visibleTop = playback?.offsetTop ?? panelTop;
     let top = visibleTop;
     let fraction = Math.min(1, Math.max(0, (visibleTop / Math.max(1, height) - 0.46) / 0.49));
-    if (sheetPosition) {
+    if (sheetPosition && !pendingSidebar) {
       const { half, collapsed } = sheetPosition;
       top = Math.max(visibleTop, half - (panelTop - visibleTop));
       fraction = Math.min(1, Math.max(0, (panelTop - half) / Math.max(1, collapsed - half)));
@@ -399,7 +417,7 @@ function syncViewInsets() {
     const bottom = Math.max(0, height - top);
     const requiredWidth = height * (0.82 - 0.28 * fraction) * aspect;
     const zoom = Math.min(1, width / requiredWidth, Math.max(0.2, (top - sceneTop) / frameHeight));
-    stage.setViewInsets({ top: sceneTop, bottom, zoom });
+    applyViewInsets({ top: sceneTop, bottom, zoom });
     return;
   }
   if (demoPlayer) return;
@@ -417,9 +435,7 @@ function syncViewInsets() {
     const availableWidth = Math.max(1, canvas.clientWidth - insets.left - insets.right);
     insets.zoom = Math.min(1, availableWidth / (canvas.clientHeight * minAspect));
   }
-  stage?.setViewInsets(insets);
-  sceneView.style.setProperty('--scene-preview-height', `${100 * (insets?.zoom ?? 1)}%`);
-  sceneView.style.setProperty('--scene-offset-x', `${insets ? (insets.left - insets.right) / 2 : 0}px`);
+  applyViewInsets(insets);
 }
 workspaceRoot.addEventListener('playbackresize', () => {
   if (narrowWorkspace() && sideBySide.matches) syncViewInsets();
@@ -504,7 +520,6 @@ async function loadSelection(
   name,
   {
     prepared,
-    resumeMotion,
     demo = null,
     demoAssets = null,
     playerModule = null,
@@ -544,7 +559,7 @@ async function loadSelection(
   const crossCategory = Boolean(current && id > 0 && sceneCategory(current) !== sceneCategory(name));
   const releaseUI = notebookSession?.dispose({ preserveUI: true });
   notebookSession = null;
-  grippers = entry.config.effector !== 'hand';
+  grippers = entry.workspace && layout(entry.config)[0]?.effector !== 'hand';
   ui.setReady(false);
   ui.setGrippers(grippers);
   const notebookEntry =
@@ -597,17 +612,14 @@ async function loadSelection(
   ui.cancelLoadingExit();
   function showPreview(available) {
     if (!available || generation !== id || !preparing) return;
+    syncViewInsets();
     preview.getBoundingClientRect();
     preview.classList.add('visible');
   }
   function prepareView(key) {
     const useCatalog = scenes[key] && !(notebookEntry && projects.get(name)?.imported);
     if (useCatalog) stage.setCamera(scenes[key].camera);
-    if (immediateLoading) {
-      ui.prepareSceneLayout(name, !!notebookEntry, entry);
-      syncViewInsets();
-      return;
-    }
+    if (immediateLoading) return;
     const placeholder =
       retainedVisual || !scenes[key] ? Promise.resolve(false) : preparePreview(key, generation);
     const showLoading = () => {
@@ -651,6 +663,7 @@ async function loadSelection(
   clearPreview();
   if (immediateLoading) {
     document.body.classList.add('workspace-entry');
+    ui.prepareSceneLayout(name, !!notebookEntry, entry);
     if (scenes[key] && !retainedVisual && !(notebookEntry && projects.get(name)?.imported))
       void preparePreview(key, generation).then(showPreview);
   }
@@ -708,10 +721,7 @@ async function loadSelection(
       resources.ik = runtimeResources.filter((name) => name !== 'mujoco');
       for (const group of scenePhysicsGroups(key, name)) resources[group.id] = group.resources;
     }
-    if (scenes[key] && !retainedVisual) {
-      const assets = modelResources(key);
-      resources.model = notebookEntry ? assets.filter((file) => file.startsWith('models/')) : assets;
-    }
+    if (scenes[key] && !retainedVisual && !notebookEntry) resources.model = modelResources(key);
     for (const step of steps) step.resources = resources[step.id] ?? [];
     ui.loading(steps, immediateLoading);
     if (startup) progress('workspace');
@@ -781,7 +791,7 @@ async function loadSelection(
       playerAssets = null;
     };
     try {
-      const source = await (await import('./workspace/bundle.js')).visualInputs(demo.page, key, downloads);
+      const source = await (await import('./workspace/bundle.js')).visualInputs(demo.page, downloads);
       const model = await prepareVisual(key, source);
       if (generation !== id) return;
       if (demo.frames[0].poses.length !== model.bodies.length * 7) throw Error(msg.loading.modelChanged);
@@ -818,11 +828,6 @@ async function loadSelection(
           progress,
           onError: ui.toast,
           environment: studio,
-          resumeMotion,
-          changeVariant(variant, resumeMotion) {
-            entry.setVariant(variant);
-            return loadSelection(name, { resumeMotion });
-          },
         });
       } else {
         stage.setCamera(page.camera.camera);
@@ -831,7 +836,7 @@ async function loadSelection(
         client = next.client;
       }
       notebookSession = client;
-      const display = async () => prepareVisual(key, await (await bundle).visualInputs(page, key, downloads));
+      const display = async () => prepareVisual(key, await (await bundle).visualInputs(page, downloads));
       const [, model] = await Promise.all([client.ready, !studio && display()]);
       return { client, page, model };
     }

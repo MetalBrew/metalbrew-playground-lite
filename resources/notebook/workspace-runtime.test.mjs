@@ -252,7 +252,7 @@ test('hand power leaves independent lift and scene servos alone and restores mod
   assert.deepEqual(model, initial);
 });
 
-test('all workspace scenes include both local home pages, model variants and working guide targets', () => {
+test('all workspace scenes include both local home pages, a single environment and working guide targets', () => {
   assert.ok(ids.length);
   for (const id of ids) {
     const config = JSON.parse(read(id + '/playground.json'));
@@ -295,25 +295,24 @@ test('all workspace scenes include both local home pages, model variants and wor
         id,
       );
     }
-    for (const tool of config.effectors ?? [null]) {
-      const model = config.model + (tool === 'hand' ? '/hand' : '');
-      const [owner, ...parts] = config.model.split('/');
-      const root = [owner, 'models', ...parts].join('/');
-      const xml = read(
-        config.mode === 'dynamics'
-          ? '../notebook/templates/lift.xml'
-          : root + (tool === 'hand' ? '/hand' : '') + '/world.xml',
-      );
-      for (const [, include] of xml.matchAll(/<include file="([^"#]+)/g)) {
-        const path = include.startsWith('/assets/models/')
-          ? include.replace('/assets/models/', '../notebook/templates/')
-          : root + '/' + include;
-        assert.ok(existsSync(new URL(path, scenes)), id + ' ' + path);
-      }
-      const folder = model.replace('/', '/runtime/').replace(/^([^/]+)$/, '$1/runtime') + '/';
-      for (const file of ['scene.gltf', ...(config.resources ?? [])])
-        assert.ok(JSON.parse(read(folder + file)), model);
+    assert.ok(!('effectors' in config || 'effector' in config), id);
+    const [owner, ...parts] = config.model.split('/');
+    const root = [owner, 'models', ...parts].join('/');
+    const xml = read(config.mode === 'dynamics' ? '../notebook/templates/lift.xml' : root + '/world.xml');
+    if (config.mode !== 'dynamics') {
+      assert.doesNotMatch(xml, /name="base_link"|\/robot\/|#base_link/, id);
+      assert.ok(!existsSync(new URL(root + '/hand', scenes)), id);
     }
+    for (const [, include] of xml.matchAll(/<include file="([^"#]+)/g)) {
+      const path = include.startsWith('/assets/models/')
+        ? include.replace('/assets/models/', '../notebook/templates/')
+        : root + '/' + include;
+      assert.ok(existsSync(new URL(path, scenes)), id + ' ' + path);
+    }
+    const folder = [owner, 'runtime', ...parts, ''].join('/');
+    assert.ok(!existsSync(new URL(folder + 'hand', scenes)), id);
+    for (const file of ['scene.gltf', ...(config.resources ?? [])])
+      assert.ok(JSON.parse(read(folder + file)), id);
   }
 });
 

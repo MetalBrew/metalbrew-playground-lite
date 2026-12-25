@@ -4,11 +4,7 @@
   "scene": "scene/models/world.xml",
   "teleop": true,
   "real": false,
-  "effectors": [
-    "gripper",
-    "hand"
-  ],
-  "effector": "gripper",
+  "robots": [{"id": "Cyan", "pos": [-0.14, 0, 0.72]}],
   "solver": "KeyIK",
   "mode": "workcell",
   "engines": [

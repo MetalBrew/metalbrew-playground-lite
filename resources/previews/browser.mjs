@@ -7,7 +7,11 @@ import WebSocket from 'ws';
 
 export async function withPreview({ root, directory, port, viewport, gpu }, run) {
   const host = '127.0.0.1';
-  const server = await createServer({ root, server: { host, port, strictPort: true } });
+  const server = await createServer({
+    root,
+    cacheDir: join(directory, 'vite'),
+    server: { host, port, strictPort: true, hmr: false },
+  });
   let browser,
     socket,
     sessionId,

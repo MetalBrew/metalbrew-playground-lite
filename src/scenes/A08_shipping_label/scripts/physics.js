@@ -217,6 +217,12 @@ export const supportsTool = (instance) => instance.robot === 'semi_lv1';
 
 export function bind(meta, indices, tools, scoped) {
   const refs = meta.bindings.shipping;
-  for (const key of ['fingers', 'scissorPads', 'scissorSeats'])
-    refs[key] = tools.flatMap((tool) => scoped(tool.profile.bindings.shipping[key], tool.id));
+  const { scissorPads, scissorSeats } = refs;
+  refs.fingers = tools.flatMap((tool) => tool.fingers(true));
+  refs.scissorPads = tools.flatMap((tool, i) =>
+    tool.end_effector === 'gripper'
+      ? scoped(scissorPads, tool.id)
+      : refs.fingers.slice(2 * i, 2 * i + 2).map((pair) => pair.map((ids) => ids.at(-1))),
+  );
+  refs.scissorSeats = tools.flatMap((tool) => scoped(scissorSeats, tool.id));
 }

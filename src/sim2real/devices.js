@@ -3,6 +3,7 @@ import { assemble } from '../workspace/instances.js';
 let sequence = 0;
 
 export async function prepareDevice(info) {
+  info.cameras ??= {};
   if (!['semi_lv1', 'semi_lv1_lift'].includes(info.model)) throw Error('Unsupported robot: ' + info.model);
   const tools = {};
   for (const side of ['left', 'right']) {
@@ -25,6 +26,10 @@ export async function prepareDevice(info) {
   return { id, effector, model: { spec, xml, assets: [] } };
 }
 
+export function realCameraKey(name) {
+  return name === 'observation.images.global' ? 'head_camera' : name.split('.').at(-1) + '_camera';
+}
+
 export function realRobot({ id, info, effector, model }) {
   return {
     id,
@@ -37,8 +42,6 @@ export function realRobot({ id, info, effector, model }) {
     address: info.link.address,
     ethernet: info.link.ethernet,
     controlAllowed: info.controlAllowed,
-    cameras: Object.keys(info.cameras).map((key) =>
-      key === 'observation.images.global' ? 'head_camera' : key.split('.').at(-1) + '_camera',
-    ),
+    cameras: Object.keys(info.cameras).map(realCameraKey),
   };
 }

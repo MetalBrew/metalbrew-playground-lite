@@ -6,8 +6,22 @@ const actions = {
   send: ['message', '发送私信', 'Send direct message'],
   history: ['read', '查看协作记录', 'Read team messages'],
   wait_for: ['time', '等待队友回复', 'Wait for a reply'],
+  watch_joints: ['robot', '监测关节', 'Watch joints'],
+  watch_hand: ['hand', '监测手指与抓持', 'Watch hand'],
+  hand_pose: ['hand', '生成手形', 'Shape fingers'],
+  hand_geometry: ['target', '预演指尖位置', 'Preview fingertips'],
+  hand_ik: ['target', '求解指尖目标', 'Solve fingertip targets'],
+  watch_grip: ['hand', '监测抓持', 'Watch grip'],
+  track: ['target', '跟踪目标', 'Track target'],
+  monitor: ['read', '读取实时反馈', 'Read live feedback'],
+  launch: ['move', '异步执行动作', 'Start async action'],
+  join: ['time', '等待动作结果', 'Await motion result'],
+  interrupt: ['move', '中断当前动作', 'Interrupt current action'],
   state: ['robot', '读取机器人状态', 'Read robot state'],
-  pick_place: ['move', '抓取并放置', 'Pick and place'],
+  write_chain: ['move', '腰臂联动', 'Move waist and arm'],
+  onboard: ['camera', '读取本体相机', 'Read onboard camera'],
+  external_cameras: ['camera', '查看环境相机', 'List external cameras'],
+  external: ['camera', '读取环境相机', 'Read external camera'],
   look: ['camera', '观察环境', 'Observe surroundings'],
   camera: ['camera', '拍摄图像', 'Capture frame'],
   image: ['camera', '读取彩色图像', 'Read color image'],
@@ -116,7 +130,8 @@ export function describeAction({ method, args = {} }, locale) {
   const [icon, zh, english] = actions[method];
   let hint = args.peer || args.name || args.model;
   if (method === 'broadcast') hint = args.text;
-  if (method === 'hand') hint = hand;
+  if (['hand', 'hand_geometry', 'hand_ik', 'watch_hand', 'watch_grip'].includes(method)) hint = hand;
+  if (method === 'hand_pose') hint = [hand, args.name].filter(Boolean).join(' ');
   if (method === 'hands')
     hint =
       count != null
@@ -159,4 +174,85 @@ export function finishActivity(call) {
   if (!last || !call.failed || last.failed) return;
   if (!last.done) last.failed = true;
   else call.steps.push({ method: 'python', failed: true });
+}
+
+function joinsBatch(row, call, step) {
+  if (!row) return false;
+  const first = row.entries[0];
+  if (step.concurrent && first.step.method === 'launch') return true;
+  if (first.call !== call) return false;
+  if (first.step.args?.dry_run && step.args?.dry_run) return true;
+  return (
+    step.sourceEnd != null &&
+    first.step.sourceEnd === step.sourceEnd &&
+    first.step.method === step.method &&
+    !!first.step.args?.dry_run === !!step.args?.dry_run &&
+    first.step.args?.opening === step.args?.opening &&
+    !!first.step.args?.left === !!step.args?.left &&
+    !!first.step.args?.right === !!step.args?.right &&
+    first.step.args?.side === step.args?.side &&
+    first.step.args?.cam === step.args?.cam
+  );
+}
+
+const waits = new Set(['sleep', 'wait_for', 'wait']);
+
+export function activityFlow(render) {
+  const totals = { count: 0, failed: 0 };
+  const pending = new Map();
+  let last, active;
+  return (call) => {
+    active = call;
+    let cursor = 0,
+      draft;
+    return () => {
+      const steps = call.steps?.length ? call.steps : call.result ? [call] : [];
+      for (; cursor < steps.length; cursor++) {
+        const step = steps[cursor];
+        if (joinsBatch(last, call, step)) {
+          draft?.remove();
+        } else {
+          last = draft ?? render();
+        }
+        draft = undefined;
+        const entry = { step, call };
+        last.entries.push(entry);
+        last.robot ||= drivesRobot(step);
+        if (!pending.has(last)) pending.set(last, new Set());
+        pending.get(last).add(entry);
+      }
+      let state;
+      for (const [row, entries] of pending) {
+        row.waiting = true;
+        for (const entry of entries) {
+          const { step, call } = entry;
+          if ((!step.done && !call.result) || step.motion === 'running') {
+            if (!waits.has(step.method)) row.waiting = false;
+            continue;
+          }
+          entries.delete(entry);
+          totals.count++;
+          row.count++;
+          if (step.failed) {
+            totals.failed++;
+            row.failed++;
+          }
+        }
+        row.paint();
+        if (!entries.size) pending.delete(row);
+        else if (!row.waiting) state = 'executing';
+        else state ??= 'waiting';
+      }
+      const offset = steps.length ? (steps.at(-1).sourceEnd ?? call.code?.length) : 0;
+      const source = !call.result && call.code?.slice(offset).trim();
+      if (source) {
+        draft ??= render();
+        draft.paint(source, call);
+      } else if (draft) {
+        draft.remove();
+        draft = undefined;
+      }
+      return { ...totals, state: state ?? (active.result ? 'thinking' : 'executing') };
+    };
+  };
 }

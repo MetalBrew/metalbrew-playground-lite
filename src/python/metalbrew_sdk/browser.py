@@ -27,7 +27,13 @@ def ensure_package(*modules):
         wait(loadImports, "import " + ", ".join(modules))
 
 
+class SelfCollision(ValueError):
+    pass
+
+
 class BrowserBackend:
+    rua = False
+
     def __init__(self, *, backend=None, instance=None, model=None):
         device = bridge.bind(backend, instance, model, can_run_sync())
         if hasattr(device, "then"):
@@ -158,8 +164,57 @@ class BrowserBackend:
         base = np.asarray(self.transport.base().to_py())
         return base[:3], base[3:].reshape(3, 3)
 
-    def self_collision(self, q):
-        return self.transport.selfCollision(np.asarray(q).tolist())
+    def check_path(self, start, axes=(), path=None, *, frames=(), jaw=None):
+        """Batch the waypoints into one MuJoCo query before submitting any targets."""
+        addresses = self.metadata["qadr"].copy()
+        values = list(start)
+        offsets = []
+        if self.rua:
+            for side, joints in enumerate(self.metadata["hand_q"]):
+                offsets.append(len(values))
+                if not joints:
+                    continue
+                kind = self.tool(("left", "right")[side])
+                positions = self.device_state(side, kind)[0]
+                addresses.extend(joints)
+                values.extend(
+                    positions if positions is not None else [np.nan] * len(joints)
+                )
+        count = len(path) if path is not None else len(frames) + 1
+        poses = np.tile(np.asarray(values, float), (count, 1))
+        if path is not None:
+            poses[:, axes] = path
+        for step, frame in enumerate(frames, 1):
+            if path is None:
+                poses[step] = poses[step - 1]
+            for side, changes in frame.items():
+                for index, target in changes:
+                    column = offsets[side] + index
+                    if path is not None:
+                        poses[:, column] = np.linspace(values[column], target, count)
+                    else:
+                        poses[step, column] = target
+        if jaw is not None:
+            side, target, speed, duration = jaw
+            column = offsets[side]
+            delta = target - values[column]
+            # Arm progress follows smoothstep. The jaw moves at constant speed.
+            if np.isfinite(delta) and delta:
+                travel = abs(delta) / speed
+                end = travel / max(duration, travel)
+                # Include the jaw's travel even for a two-point joint path.
+                u = np.linspace(0, 1, count)
+                t = np.linspace(0, end, 17)
+                progress = np.union1d(u, t * t * (3 - 2 * t))
+                index = progress * (count - 1)
+                base = np.minimum(index.astype(int), count - 2)
+                poses = poses[base] + np.diff(poses, axis=0)[base] * (index - base)[:, None]
+                t = 0.5 - np.sin(np.arcsin(1 - 2 * progress) / 3)
+                poses[:, column] = values[column] + delta * np.clip(t / end, 0, 1)
+                poses[0, column] = values[column]
+        error = self.transport.selfCollision(addresses, poses.tolist(), self.rua)
+        if error:
+            raise SelfCollision(error)
 
     def pose(self, site, q, *, jacobian=False):
         return np.asarray(self.transport.pose(site, q.tolist(), jacobian).to_py())

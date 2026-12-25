@@ -14,21 +14,16 @@ function groupItems(letter) {
       if (!config.lab) return entry;
       entry.lab = config.lab;
       entry.load = labs['./' + id + '/index.js'];
-      entry.setVariant = (variant) => {
-        const scene = config.model + (variant ? '/' + variant : '');
-        const root = 'scenes/' + scene + '/physics.';
-        entry.studio = {
-          mode: 'workcell',
-          robot: 'semi_lv1',
-          scene,
-          variant,
-          model: root + 'mjb',
-          metadata: root + 'json',
-          packages: ['numpy'],
-          poseIK: false,
-        };
+      const root = 'scenes/' + config.model + '/physics.';
+      entry.studio = {
+        mode: 'workcell',
+        robot: 'semi_lv1',
+        scene: config.model,
+        model: root + 'mjb',
+        metadata: root + 'json',
+        packages: ['numpy'],
+        poseIK: false,
       };
-      entry.setVariant('');
       entry.loadStudio = studios['./' + id + '/studio/index.js'] ?? entry.load;
       return entry;
     });

@@ -1,6 +1,6 @@
 <mujoco model="Semi_MetalBrew_LV1_S8_scene">
   <compiler angle="radian" />
-  <option impratio="5" tolerance="1e-10" integrator="discrete" cone="elliptic" jacobian="sparse" iterations="150" />
+  <option tolerance="1e-10" integrator="discrete" jacobian="sparse" iterations="150" />
   <statistic extent="1" center="0.15 0 0.3" />
   <visual>
     <global azimuth="140" elevation="-20" />
@@ -10,43 +10,16 @@
   </visual>
   <default>
     <geom condim="1" density="0" />
-    <default class="waist_motor">
-      <joint armature="0.163123" damping="0.51" frictionloss="1.21" />
-    </default>
-    <default class="closed_chain_waist_motor">
-      <joint armature="0.248832" damping="1.02" frictionloss="2.42" />
-    </default>
-    <default class="arm_motor">
-      <joint armature="0.0066048" damping="0.035" frictionloss="0.29" />
-    </default>
-    <default class="wrist_motor">
-      <joint armature="0.00211" damping="0.00769" frictionloss="0.0947" />
-    </default>
-    <default class="left/main">
-      <geom condim="3" density="1000" />
-    </default>
-    <default class="right/main">
-      <geom condim="3" density="1000" />
-    </default>
     <default class="objects/main">
       <geom condim="3" density="1000" />
     </default>
   </default>
   <asset>
-    <include file="/assets/models/meshes/body.xml" />
-    <include file="/assets/models/meshes/gripper.xml" />
     <include file="meshes.xml" />
   </asset>
   <worldbody>
     <geom name="floor" size="0 0 0.05" type="plane" contype="2" conaffinity="511" condim="4" priority="1" friction="0.8" />
     <light pos="0 0 2.5" type="directional" />
-    <include file="/assets/models/robot/gripper.xml" />
-    <body name="left_wrist_target" mocap="true">
-      <geom size="0.012" contype="0" conaffinity="0" group="4" rgba="0.2 0.8 0.4 0.5" />
-    </body>
-    <body name="right_wrist_target" mocap="true">
-      <geom size="0.012" contype="0" conaffinity="0" group="4" rgba="0.2 0.8 0.4 0.5" />
-    </body>
     <geom name="objects/parking" size="1.4 0.12 0.025" pos="3.4 2 -0.025" type="box" contype="256" conaffinity="511" condim="4" friction="0.7" rgba="0.4 0.4 0.4 1" density="1000" />
     <geom name="objects/conveyor_belt" size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
     <geom name="objects/conveyor_turntable" size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
@@ -518,76 +491,4 @@
       <bone body="objects/bag_05_2_2_1" bindpos="3.18494 2.05871 0.0511179" bindquat="1 0 0 0" vertid="393 394 395 396 397 398 399 400 401 402 403 404 407 408 411 412 414 429 430 431 432 433 434 435 436 437 438 439 440 443 444 447 448 450 465 466 467 468 469 470 471 472 473 474 475 476 479 480 483 484 486 501 502 503 504 505 506 507 508 509 510 511 512 515 516 519 520 522 537 538 539 540 541 542 543 544 545 546 547 548 551 552 555 556 558 573 574 575 576 577 578 579 580 581 582 583 584 587 588 591 592 594 609 610 611 612 613 614 615 616 617 618 619 620 623 624 627 628 630 645 646 647 648 649 650 651 652 653 654 655 656 671 672 673 674 675 676 677 678 679 680 681 682 697 698 699 700 701 702 703 704 705 706 707 708 716 717 718 719 720 721" vertweight="0.000149606 0.0194525 0.000891682 0.0383125 0.00292716 0.0558791 0.00727278 0.0711356 0.0159628 0.0820476 0.0458689 0.0717436 0.0525216 0.0705759 0.0577181 0.0668533 0.0625 0.000624749 0.0385794 0.0024087 0.0759996 0.0067233 0.110889 0.0155578 0.141259 0.0328925 0.163128 0.0917377 0.143487 0.105043 0.141152 0.115436 0.133707 0.125 0.00178179 0.0570245 0.00523561 0.112377 0.0123396 0.164079 0.0259632 0.209262 0.0518474 0.242184 0.137607 0.215231 0.157565 0.211728 0.173154 0.20056 0.1875 0.00405159 0.0743567 0.0102001 0.146617 0.0209263 0.214299 0.0398288 0.273805 0.0741074 0.317934 0.183476 0.286975 0.210086 0.282304 0.230872 0.267413 0.25 0.0080225 0.0899879 0.0184323 0.177589 0.0340539 0.259977 0.058984 0.333058 0.10142 0.388632 0.229344 0.358718 0.262608 0.352879 0.28859 0.334267 0.3125 0.0146475 0.102965 0.0317628 0.203462 0.0542659 0.298572 0.086392 0.384058 0.136615 0.451448 0.275213 0.430462 0.31513 0.423455 0.346309 0.40112 0.375 0.0260082 0.111206 0.0541906 0.220239 0.0871195 0.324524 0.128526 0.420332 0.185875 0.500198 0.321082 0.502205 0.367651 0.494031 0.404027 0.467973 0.4375 0.0611585 0.0956582 0.122317 0.191316 0.183475 0.286974 0.244634 0.382633 0.305793 0.478291 0.366951 0.573949 0.0700288 0.0941012 0.140058 0.188202 0.210086 0.282304 0.280115 0.376405 0.350144 0.470506 0.420173 0.564607 0.0769575 0.0891378 0.153915 0.178276 0.230872 0.267413 0.30783 0.356551 0.384787 0.445689 0.461745 0.534827 0.0833333 0.166667 0.25 0.333333 0.416667 0.5" />
     </skin>
   </deformable>
-  <contact>
-    <exclude body1="left/dm_left_gripper_base" body2="left/dm_left_gripper_drive" />
-    <exclude body1="left/dm_left_gripper_base" body2="left/dm_left_gripper_left_rod" />
-    <exclude body1="left/dm_left_gripper_left_rod" body2="left/dm_left_gripper_left_finger" />
-    <exclude body1="left/dm_left_gripper_base" body2="left/dm_left_gripper_left_finger" />
-    <exclude body1="left/dm_left_gripper_drive" body2="left/dm_left_gripper_left_finger" />
-    <exclude body1="left/dm_left_gripper_base" body2="left/dm_left_gripper_right_rod" />
-    <exclude body1="left/dm_left_gripper_right_rod" body2="left/dm_left_gripper_right_finger" />
-    <exclude body1="left/dm_left_gripper_base" body2="left/dm_left_gripper_right_finger" />
-    <exclude body1="left/dm_left_gripper_drive" body2="left/dm_left_gripper_right_finger" />
-    <exclude body1="left_wrist_roll_link" body2="left/dm_left_gripper_base" />
-    <exclude body1="right/dm_right_gripper_base" body2="right/dm_right_gripper_drive" />
-    <exclude body1="right/dm_right_gripper_base" body2="right/dm_right_gripper_left_rod" />
-    <exclude body1="right/dm_right_gripper_left_rod" body2="right/dm_right_gripper_left_finger" />
-    <exclude body1="right/dm_right_gripper_base" body2="right/dm_right_gripper_left_finger" />
-    <exclude body1="right/dm_right_gripper_drive" body2="right/dm_right_gripper_left_finger" />
-    <exclude body1="right/dm_right_gripper_base" body2="right/dm_right_gripper_right_rod" />
-    <exclude body1="right/dm_right_gripper_right_rod" body2="right/dm_right_gripper_right_finger" />
-    <exclude body1="right/dm_right_gripper_base" body2="right/dm_right_gripper_right_finger" />
-    <exclude body1="right/dm_right_gripper_drive" body2="right/dm_right_gripper_right_finger" />
-    <exclude body1="right_wrist_roll_link" body2="right/dm_right_gripper_base" />
-  </contact>
-  <equality>
-    <connect name="left/dm_left_gripper_left_follow" body1="left/dm_left_gripper_left_rod" body2="left/dm_left_gripper_left_finger" anchor="-6.95549e-11 -0.0375389 -0.00456089" solref="0.002" solimp="0.995 0.999 0.0002" />
-    <connect name="left/dm_left_gripper_right_follow" body1="left/dm_left_gripper_right_rod" body2="left/dm_left_gripper_right_finger" anchor="-6.95549e-11 0.0375389 0.00456089" solref="0.002" solimp="0.995 0.999 0.0002" />
-    <connect name="right/dm_right_gripper_left_follow" body1="right/dm_right_gripper_left_rod" body2="right/dm_right_gripper_left_finger" anchor="-6.95549e-11 0.0375389 -0.00456089" solref="0.002" solimp="0.995 0.999 0.0002" />
-    <connect name="right/dm_right_gripper_right_follow" body1="right/dm_right_gripper_right_rod" body2="right/dm_right_gripper_right_finger" anchor="-6.95549e-11 -0.0375389 0.00456089" solref="0.002" solimp="0.995 0.999 0.0002" />
-    <joint name="motion/waist_yaw_joint" joint1="waist_yaw_joint" active="false" solref="0.004" solimp="0.999 0.999" />
-    <joint name="motion/waist_roll_joint" joint1="waist_roll_joint" active="false" solref="0.004" solimp="0.999 0.999" />
-    <joint name="motion/waist_pitch_joint" joint1="waist_pitch_joint" active="false" solref="0.004" solimp="0.999 0.999" />
-    <joint name="motion/right_shoulder_pitch_joint" joint1="right_shoulder_pitch_joint" active="false" solref="0.004" solimp="0.999 0.999" />
-    <joint name="motion/right_shoulder_roll_joint" joint1="right_shoulder_roll_joint" active="false" solref="0.004" solimp="0.999 0.999" />
-    <joint name="motion/right_shoulder_yaw_joint" joint1="right_shoulder_yaw_joint" active="false" solref="0.004" solimp="0.999 0.999" />
-    <joint name="motion/right_elbow_joint" joint1="right_elbow_joint" active="false" solref="0.004" solimp="0.999 0.999" />
-    <joint name="motion/right_wrist_roll_joint" joint1="right_wrist_roll_joint" active="false" solref="0.004" solimp="0.999 0.999" />
-    <joint name="motion/right_wrist_yaw_joint" joint1="right_wrist_yaw_joint" active="false" solref="0.004" solimp="0.999 0.999" />
-    <joint name="motion/right_wrist_pitch_joint" joint1="right_wrist_pitch_joint" active="false" solref="0.004" solimp="0.999 0.999" />
-    <joint name="motion/left_shoulder_pitch_joint" joint1="left_shoulder_pitch_joint" active="false" solref="0.004" solimp="0.999 0.999" />
-    <joint name="motion/left_shoulder_roll_joint" joint1="left_shoulder_roll_joint" active="false" solref="0.004" solimp="0.999 0.999" />
-    <joint name="motion/left_shoulder_yaw_joint" joint1="left_shoulder_yaw_joint" active="false" solref="0.004" solimp="0.999 0.999" />
-    <joint name="motion/left_elbow_joint" joint1="left_elbow_joint" active="false" solref="0.004" solimp="0.999 0.999" />
-    <joint name="motion/left_wrist_roll_joint" joint1="left_wrist_roll_joint" active="false" solref="0.004" solimp="0.999 0.999" />
-    <joint name="motion/left_wrist_yaw_joint" joint1="left_wrist_yaw_joint" active="false" solref="0.004" solimp="0.999 0.999" />
-    <joint name="motion/left_wrist_pitch_joint" joint1="left_wrist_pitch_joint" active="false" solref="0.004" solimp="0.999 0.999" />
-  </equality>
-  <actuator>
-    <general name="waist_yaw_joint" joint="waist_yaw_joint" ctrlrange="-2.618 2.618" ctrllimited="false" forcerange="-97 97" input="pos" biastype="affine" gainprm="10303.8" biasprm="0 -10303.7532969 -301.575363684" />
-    <general name="waist_roll_joint" joint="waist_roll_joint" ctrlrange="-0.211 0.211" ctrllimited="false" forcerange="-194 194" input="pos" biastype="affine" gainprm="20607.5" biasprm="0 -20607.5065938 -511.073854388" />
-    <general name="waist_pitch_joint" joint="waist_pitch_joint" ctrlrange="-0.211 0.211" ctrllimited="false" forcerange="-194 194" input="pos" biastype="affine" gainprm="20607.5" biasprm="0 -20607.5065938 -541.468610552" />
-    <general name="right_shoulder_pitch_joint" joint="right_shoulder_pitch_joint" ctrlrange="-3.14 1.5708" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -60.3706657428" />
-    <general name="right_shoulder_roll_joint" joint="right_shoulder_roll_joint" ctrlrange="-2.2515 2.2515" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -56.8064366882" />
-    <general name="right_shoulder_yaw_joint" joint="right_shoulder_yaw_joint" ctrlrange="-2.618 2.618" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -24.6798519662" />
-    <general name="right_elbow_joint" joint="right_elbow_joint" ctrlrange="-1.0472 1.5708" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -31.7940517344" />
-    <general name="right_wrist_roll_joint" joint="right_wrist_roll_joint" ctrlrange="-2.67 2.67" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -6.52773321952" />
-    <general name="right_wrist_yaw_joint" joint="right_wrist_yaw_joint" ctrlrange="-0.7854 0.7854" ctrllimited="false" forcerange="-12.5 12.5" input="pos" biastype="affine" gainprm="299.878" biasprm="0 -299.878060123 -4.82059372385" />
-    <general name="right_wrist_pitch_joint" joint="right_wrist_pitch_joint" ctrlrange="-1.309 1.309" ctrllimited="false" forcerange="-12.5 12.5" input="pos" biastype="affine" gainprm="299.878" biasprm="0 -299.878060123 -4.73347392425" />
-    <general name="left_shoulder_pitch_joint" joint="left_shoulder_pitch_joint" ctrlrange="-3.14 1.5708" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -60.3706604837" />
-    <general name="left_shoulder_roll_joint" joint="left_shoulder_roll_joint" ctrlrange="-2.2515 2.2515" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -56.8064309743" />
-    <general name="left_shoulder_yaw_joint" joint="left_shoulder_yaw_joint" ctrlrange="-2.618 2.618" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -24.6798515994" />
-    <general name="left_elbow_joint" joint="left_elbow_joint" ctrlrange="-1.0472 1.5708" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -31.7940511475" />
-    <general name="left_wrist_roll_joint" joint="left_wrist_roll_joint" ctrlrange="-2.67 2.67" ctrllimited="false" forcerange="-45 45" input="pos" biastype="affine" gainprm="938.689" biasprm="0 -938.689389336 -6.52773328438" />
-    <general name="left_wrist_yaw_joint" joint="left_wrist_yaw_joint" ctrlrange="-0.7854 0.7854" ctrllimited="false" forcerange="-12.5 12.5" input="pos" biastype="affine" gainprm="299.878" biasprm="0 -299.878060123 -4.8205937193" />
-    <general name="left_wrist_pitch_joint" joint="left_wrist_pitch_joint" ctrlrange="-1.309 1.309" ctrllimited="false" forcerange="-12.5 12.5" input="pos" biastype="affine" gainprm="299.878" biasprm="0 -299.878060123 -4.73347391936" />
-    <general name="left/dm_left_gripper_drive_joint" joint="left/dm_left_gripper_drive_joint" ctrlrange="0 2.52901" forcerange="-3 3" input="pos" biastype="affine" gainprm="1.0692650056520827" biasprm="0 -1.0692650056520827 -0.06807152444988494" />
-    <general name="right/dm_right_gripper_drive_joint" joint="right/dm_right_gripper_drive_joint" ctrlrange="0 2.52901" forcerange="-3 3" input="pos" biastype="affine" gainprm="1.0692650056520827" biasprm="0 -1.0692650056520827 -0.06807152444988494" />
-  </actuator>
-  <custom>
-    <numeric name="right_hand_mount" size="3" data="0.11879 -0.029552 -1.2824e-05" />
-    <numeric name="left_hand_mount" size="3" data="0.11879 0.029552 -1.2824e-05" />
-    <numeric name="left_hand_mount_inertia" size="11" data="0.0643098 0.0235027 -0.0049926 -0.00539664 -0.22618 0.958624 -0.0258835 -0.170918 3.11534e-05 3.41114e-05 5.48477e-05" />
-    <numeric name="right_hand_mount_inertia" size="11" data="0.0643057 0.0235032 0.00496643 -0.00539705 0.224135 0.95866 0.03292 -0.172195 3.12017e-05 3.41388e-05 5.48605e-05" />
-  </custom>
 </mujoco>

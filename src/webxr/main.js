@@ -14,8 +14,12 @@ import {
 } from 'three';
 import { createStage, loadModel } from '../rendering/stage.js';
 import { entries as catalogEntries } from '../scenes/index.js';
-import { Downloads, manifest } from '../scenes/downloads.js';
-import { modelResources, sceneResources, scenes } from '../scenes/resources.js';
+import { Downloads } from '../scenes/downloads.js';
+import { loadProject, projectFor, visualInputs } from '../workspace/bundle.js';
+import { layout } from '../workspace/layout.js';
+import { projectEnvironment } from '../workspace/config.js';
+import { createNotebookRuntime } from '../notebook/runtime.js';
+import { renderEnvironment } from '../notebook/environment-view.js';
 import { controllerResource, loadControllerModels } from '../teleop/xr-models.js';
 import { createMapping } from './mapping.js';
 import { createPanels } from './panels.js';
@@ -40,12 +44,13 @@ document.body.insertAdjacentHTML(
     </main>`,
 );
 
-const entries = catalogEntries.filter((entry) => entry.teleop);
+const entries = catalogEntries.filter(
+  (entry) => entry.teleop && layout(entry.config)[0]?.model === 'semi_lv1',
+);
 const launcher = document.querySelector('#xr-launcher'),
   enter = document.querySelector('#xr-enter'),
   choice = document.querySelector('#xr-scene-choice');
 const endEffectorChoice = document.querySelector('#xr-eef-choice');
-endEffectorChoice.value = new URL(location.href).searchParams.get('eef') === 'hand' ? 'hand' : 'gripper';
 const status = document.querySelector('#xr-status'),
   progress = document.querySelector('#xr-progress');
 for (const entry of entries) choice.add(new Option(`${entry.id.slice(0, 3)} · ${entry.title}`, entry.id));
@@ -56,20 +61,16 @@ renderer.xr.setReferenceSpaceType('local');
 renderer.xr.setFoveation(1);
 const rig = new Group();
 scene.add(rig);
-const worker = new Worker(new URL('../simulation/worker.js', import.meta.url), {
-  type: 'module',
-  name: locale,
-});
+let runtime;
 const files = new Map(),
   steps = new Map();
 let generation = 0,
   current,
-  currentAsset,
+  currentTool,
   visual,
   metadata,
   snapshot,
   pendingLoad,
-  framePending = false,
   ready = false;
 let session,
   supported = false,
@@ -140,7 +141,7 @@ const controllers = [0, 1].map(() => {
 });
 
 function post(type, data = {}) {
-  worker.postMessage({ type, id: generation, ...data });
+  runtime?.send('control', { message: { type, ...data } });
 }
 function refresh() {
   lastUI = -Infinity;
@@ -186,13 +187,12 @@ function updateProgress() {
 }
 async function select(name) {
   const entry = entries.find((entry) => entry.id === name);
-  const asset = entry?.endEffectors[endEffectorChoice.value];
-  if (!asset || (current === name && currentAsset === asset && (ready || pendingLoad))) return;
+  const tool = endEffectorChoice.value;
+  if (!entry || (current === name && currentTool === tool && (ready || pendingLoad))) return;
   hold(msg.webxr.switching);
   ready = false;
   tracking = false;
   failure = '';
-  framePending = false;
   snapshot = null;
   resetPhase = '';
   resetHands();
@@ -201,14 +201,14 @@ async function select(name) {
   generation++;
   const id = generation;
   current = name;
-  currentAsset = asset;
+  currentTool = tool;
+  runtime?.dispose();
+  runtime = null;
   choice.value = name;
   downloads.cancel();
   files.clear();
   steps.clear();
   for (const step of ['model', 'simulation', 'ik']) steps.set(step, 'pending');
-  for (const key of new Set([...modelResources(asset), ...sceneResources(asset, name)]))
-    files.set(key, { key, size: manifest[key].size, loaded: 0, done: false });
   stage.setModel(null);
   visual?.dispose();
   visual = null;
@@ -218,102 +218,132 @@ async function select(name) {
   url.searchParams.set('scene', name);
   url.searchParams.set('eef', endEffectorChoice.value);
   history.replaceState(null, '', url);
-  let next,
-    cancelled = false;
+  let page, model, environment;
   try {
-    const physics = new Promise((resolve, reject) => {
-      pendingLoad = { id, resolve, reject };
+    const report = (file) => {
+      if (id === generation) reportDownload(file);
+    };
+    const source = await projectFor(entry, report);
+    if (id !== generation) return;
+    const robots = layout(entry.config);
+    robots[0].effector = tool;
+    const project = { ...source, files: new Map(source.files) };
+    project.files.set('playground.json', JSON.stringify({ ...entry.config, robots }));
+    page = await loadProject(entry, report, { current: project });
+    if (id !== generation) return;
+    runtime = createNotebookRuntime({ ...projectEnvironment(entry.config), physics: page.physics });
+    let world;
+    const firstFrame = new Promise((resolve, reject) => {
+      pendingLoad = { id, reject };
+      runtime.connect(id, {
+        error(error) {
+          if (id === generation) fail(error);
+        },
+        message(data) {
+          if (id !== generation) return;
+          if (data.type === 'download') report(data);
+          if (data.type === 'progress') steps.set(data.step, data.status);
+          if (data.type === 'loaded') world = data;
+          if (data.type === 'snapshot' && world) {
+            snapshot = data;
+            resolve(data);
+          }
+          if (data.type === 'scene-reset') {
+            resetHands();
+            resetPhase = '';
+            calibrationRequested = true;
+            if (session?.visibilityState === 'visible') resume();
+          }
+          if (data.type === 'error' || data.type === 'scene-reset-failed') fail(Error(data.message));
+        },
+      });
     });
-    post('load', { name: asset, sceneId: name });
-    const model = loadModel(
-      asset,
-      downloads,
-      (value) => {
-        if (id === generation) {
-          steps.set('model', value);
-          refresh();
-        }
-      },
-      undefined,
-      undefined,
-      name,
-    ).then((value) => {
-      if (cancelled || id !== generation) {
-        value.dispose();
-        throw new DOMException(msg.webxr.change, 'AbortError');
+    const load = async () => {
+      const inputs = await visualInputs(page, downloads);
+      if (id !== generation || failure) return;
+      const next = await loadModel(
+        entry.preview,
+        downloads,
+        (value) => {
+          if (id === generation) steps.set('model', value);
+        },
+        undefined,
+        inputs,
+        name,
+      );
+      try {
+        await next.prepareRobots(robots);
+        if (id !== generation || failure) next.dispose();
+        else model = next;
+      } catch (error) {
+        next.dispose();
+        throw error;
       }
-      next = value;
-      return value;
-    });
-    const [, first] = await Promise.all([model, physics]);
-    if (id !== generation) {
-      next?.dispose();
-      return;
-    }
-    next.update(first);
-    visual = next;
-    next = null;
-    metadata = first.metadata;
-    mapping.configure(metadata, visual);
+    };
+    const [first] = await Promise.all([firstFrame, load()]);
+    if (id !== generation || !model) return;
+    const { meta, render } = world;
+    model.applyLayout(meta);
+    environment = renderEnvironment(model, render);
+    const bodies = environment.bodies;
+    const robot = meta.robots[0];
+    metadata = { ...robot, grippers: robot.end_effector === 'gripper' };
+    const view = model,
+      layer = environment,
+      release = page.disposeModules;
+    visual = {
+      scene: view.scene,
+      update(frame) {
+        view.update(frame, false, meta.visualBodies);
+        layer.update(frame.poses);
+        view.scene.updateMatrixWorld(true);
+      },
+      setBodyVisibility(names, visible) {
+        for (const body of bodies)
+          if (names.some((name) => body.userData.name === robot.id + '/' + name)) body.visible = visible;
+      },
+      dispose() {
+        layer.dispose();
+        view.dispose();
+        release();
+      },
+    };
+    const camera = page.camera.camera;
+    model = environment = page = null;
+    visual.update(first);
+    mapping.configure(metadata, bodies);
     eye.copy(mapping.eye());
     visual.setBodyVisibility(['head_yaw_link', 'head_pitch_link'], !session);
     stage.setModel(visual.scene, { frameCamera: false });
-    if (!session) stage.setCamera(scenes[asset].camera);
-    snapshot = first;
+    if (!session) stage.setCamera(camera);
     ready = true;
+    post('backend', { value: backend });
     steps.set('model', 'done');
     steps.set('simulation', 'done');
     steps.set('ik', 'done');
     message = msg.webxr.ready;
-    if (session?.visibilityState === 'visible') post('activate');
+    if (session?.visibilityState === 'visible') resume();
     refresh();
   } catch (error) {
-    cancelled = true;
-    next?.dispose();
     if (id === generation && error.name !== 'AbortError') fail(error);
   } finally {
+    environment?.dispose();
+    model?.dispose();
+    page?.disposeModules();
     if (pendingLoad?.id === id) pendingLoad = null;
   }
 }
 function fail(error) {
+  pendingLoad?.reject(error);
   hold(msg.webxr.stopped);
   ready = false;
   failure = error.message || String(error);
   downloads.cancel();
-  post('stop');
-  framePending = false;
+  runtime?.dispose();
+  runtime = null;
   snapshot = null;
   refresh();
 }
-worker.onmessage = ({ data }) => {
-  if (data.id !== generation) return;
-  if (data.type === 'download') reportDownload(data);
-  else if (data.type === 'progress') {
-    steps.set(data.step, data.status);
-    refresh();
-  } else if (data.type === 'loaded') pendingLoad?.resolve(data);
-  else if (data.type === 'snapshot' || data.type === 'suspended') {
-    snapshot = data;
-    framePending = false;
-    if (data.type === 'suspended' && resetPhase === 'suspending') {
-      resetPhase = 'resetting';
-      post('reset');
-    } else if (data.type === 'snapshot' && resetPhase === 'resetting') {
-      resetHands();
-      resetPhase = '';
-      calibrationRequested = true;
-      if (session?.visibilityState === 'visible') resume();
-    }
-  } else if (data.type === 'error') {
-    if (pendingLoad) pendingLoad.reject(new Error(data.message));
-    else fail(new Error(data.message));
-  }
-};
-worker.onerror = (event) => {
-  if (pendingLoad) pendingLoad.reject(new Error(event.message));
-  else fail(new Error(event.message));
-};
-
 function action(id) {
   if (id.startsWith('scene:')) {
     void select(id.slice(6));
@@ -324,7 +354,7 @@ function action(id) {
     return;
   }
   if (id === 'retry') {
-    currentAsset = null;
+    currentTool = null;
     void select(choice.value);
     return;
   }
@@ -337,6 +367,7 @@ function action(id) {
   if (id === 'start') {
     if (!tracking || !mapping.calibrated || resetPhase || session?.visibilityState !== 'visible') return;
     inputs.clear();
+    post('teleop', { enabled: true });
     mapping.start();
     message = msg.webxr.active;
     refresh();
@@ -366,8 +397,8 @@ function action(id) {
   }
   if (id === 'reset' && !resetPhase) {
     hold(msg.webxr.resetting);
-    resetPhase = 'suspending';
-    post('suspend');
+    resetPhase = 'resetting';
+    runtime.send('reset-scene');
   }
 }
 let calibrationRequested = false;
@@ -586,7 +617,8 @@ function interact(frame, reference) {
   }
 }
 function sendInputs() {
-  if (ready && mapping.enabled && inputs.size) post('inputs', { inputs: [...inputs.values()] });
+  if (ready && mapping.enabled && inputs.size)
+    post('inputs', { robot: metadata.id, inputs: [...inputs.values()] });
   inputs.clear();
 }
 function applySnapshot() {
@@ -598,24 +630,6 @@ function applySnapshot() {
   stage.update();
   rate = frame.status.rate;
   simulationTime = frame.status.time;
-  if (session && !framePending && session.visibilityState === 'visible') {
-    framePending = true;
-    worker.postMessage(
-      {
-        type: 'tick',
-        id: generation,
-        poses: frame.poses,
-        skins: frame.skins,
-        field: frame.field,
-        sceneRevision: frame.sceneRevision,
-      },
-      [
-        frame.poses.buffer,
-        ...frame.skins.map((skin) => skin.buffer),
-        ...(frame.field ? [frame.field.values.buffer] : []),
-      ],
-    );
-  }
 }
 function render(time, frame) {
   const delta = lastTime ? Math.min(0.1, (time - lastTime) / 1000) : 0.016;
@@ -666,12 +680,7 @@ function render(time, frame) {
 renderer.setAnimationLoop(render);
 
 function resume() {
-  framePending = false;
-  if (ready) {
-    post('activate');
-    post('tick');
-    framePending = true;
-  }
+  if (ready) runtime.send('activate');
 }
 async function enterXR() {
   if (!supported || !ready || entering) return;
@@ -697,7 +706,7 @@ async function enterXR() {
     next.addEventListener('visibilitychange', () => {
       if (next !== session) return;
       if (next.visibilityState !== 'visible') hold(msg.webxr.paused);
-      if (next.visibilityState === 'hidden') post('suspend');
+      if (next.visibilityState === 'hidden') runtime?.send('suspend');
       else resume();
     });
     await renderer.xr.setSession(next);
@@ -720,11 +729,11 @@ async function enterXR() {
   }
 }
 function restoreDesktop() {
+  post('teleop', { enabled: false });
   hold(msg.webxr.exited);
   session = null;
   tracking = false;
-  post('suspend');
-  framePending = false;
+  runtime?.send('suspend');
   inputs.clear();
   panels.group.visible = false;
   controllers.forEach(({ root, ray }) => {
@@ -753,7 +762,8 @@ window.addEventListener(
   'pagehide',
   () => {
     mapping.stop();
-    worker.terminate();
+    runtime?.dispose();
+    visual?.dispose();
     downloads.cancel();
     renderer.setAnimationLoop(null);
     panels.dispose();
@@ -777,7 +787,12 @@ async function detectSupport() {
 }
 void detectSupport();
 const initialScene = new URL(location.href).searchParams.get('scene');
-void select(entries.find((entry) => entry.id === initialScene)?.id || entries[0].id);
+const initial = entries.find((entry) => entry.id === initialScene) ?? entries[0];
+const requestedTool = new URL(location.href).searchParams.get('eef');
+endEffectorChoice.value = ['hand', 'gripper'].includes(requestedTool)
+  ? requestedTool
+  : layout(initial.config)[0].effector;
+void select(initial.id);
 const controllerDownloads = new Downloads(() => {});
 void loadControllerModels(controllerDownloads, [controllerResource])
   .then(([asset]) => {

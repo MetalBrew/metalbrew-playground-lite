@@ -1,0 +1,126 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { cameraChannels, cameraLayout } from '../../src/workspace/cameras.js';
+import { robotSignal } from '../edgeone/sim2real.mjs';
+
+test('The SIM default is a private overhead camera. Explicit layouts override it.', () => {
+  const [camera] = cameraLayout({});
+  assert.equal(camera.id, 'Top');
+  assert.deepEqual(camera.robots, []);
+  assert.ok(camera.position[2] > camera.target[2]);
+  assert.deepEqual(cameraLayout({ cameras: [] }), []);
+  const [copy] = cameraLayout({ cameras: [{ ...camera, robots: ['Cyan', 'Cyan'] }] });
+  assert.deepEqual(copy.robots, ['Cyan']);
+  copy.position[0]++;
+  assert.notDeepEqual(copy.position, camera.position);
+  assert.throws(() => cameraLayout({ cameras: [camera, camera] }), /duplicate/);
+  for (const changes of [
+    { target: camera.position },
+    { position: [0, NaN, 0] },
+    { fov: 180 },
+    { id: 'A/lens' },
+  ])
+    assert.throws(() => cameraLayout({ cameras: [{ ...camera, ...changes }] }));
+});
+
+test('Onboard channels count the head once, preferring wide angle then the first available lens',()=>{
+  const lenses=['head_right_camera','head_left_camera'];
+  const channels=cameraChannels([...lenses,'head_camera','left/left_wrist_camera','right/right_wrist_camera','scene']);
+  assert.deepEqual(channels.map(c=>c.key),['right_wrist_camera','left_wrist_camera','head']);
+  assert.equal(channels[2].name,'head_camera');
+  assert.equal(cameraChannels(lenses)[0].name,'head_right_camera');
+  assert.deepEqual(cameraChannels([]),[]);
+});
+
+function signaling() {
+  const values = new Map();
+  const store = {
+    get: (key) => values.get(key),
+    setJSON: (key, value) => values.set(key, value),
+    list: ({ prefix }) => ({
+      blobs: [...values.keys()].filter((key) => key.startsWith(prefix)).map((key) => ({ key })),
+    }),
+    delete: (key) => values.delete(key),
+  };
+  async function post(route, body = {}, token, makeCode) {
+    const headers = token ? { authorization: 'Bearer ' + token } : {};
+    if (route.startsWith('camera-')) headers.origin = 'https://lite.local';
+    const request = new Request('https://lite.local/api/sim2real/' + route, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    });
+    return robotSignal({ request, storeFactory: () => store, env: {}, clientId: 'local', makeCode });
+  }
+  return { post, store, values };
+}
+
+test('Mixed pairing codes route to the right publisher without a device selector', async () => {
+  const { post } = signaling();
+  for (const cameraNode of [true, false]) {
+    const prefix = cameraNode ? 'camera-' : '';
+    const { code, room, device } = await (await post(prefix + 'register')).json();
+    assert.match(code, /^(?=.*[0-9])(?=.*[A-Z])[A-Z0-9]{4}$/);
+    assert.equal((await post('paths', { code, cameraNode: !cameraNode })).status, 410);
+    const result = await (
+      await post('paths', { cameraNode: 'auto', code: code.toLowerCase(), sdp: 'v=0 offer' })
+    ).json();
+    assert.equal(result.cameraNode, cameraNode);
+    assert.equal(result.room, room);
+    const { claim, peer } = result;
+    const { offer } = await (await post(prefix + 'poll', { room }, device)).json();
+    assert.equal(offer.claim, claim);
+    assert.equal((await post(prefix + 'answer', { room, claim, sdp: 'v=0 answer' }, device)).status, 200);
+    assert.deepEqual(await (await post('result', { room, claim }, peer)).json(), { sdp: 'v=0 answer' });
+    assert.equal((await post('paths', { code, cameraNode })).status, 410);
+  }
+});
+
+test('Simultaneous camera and robot draws cannot overwrite a live code', async () => {
+  const { post, store, values } = signaling();
+  const published = Promise.withResolvers(),
+    resume = Promise.withResolvers();
+  const write = store.setJSON;
+  store.setJSON = async (key, value) => {
+    if (key.startsWith('code/') && key.endsWith('/A1BC')) {
+      published.resolve();
+      await resume.promise;
+    }
+    return write(key, value);
+  };
+  const gateway = post('register', {}, null, () => 'A1BC');
+  await published.promise;
+  const draw = ['A1BC', 'A2BC'];
+  const camera = await (await post('camera-register', {}, null, () => draw.shift())).json();
+  resume.resolve();
+  const robot = await (await gateway).json();
+  assert.equal(robot.code, 'A1BC');
+  assert.equal(camera.code, 'A2BC');
+  assert.notEqual(robot.room, camera.room);
+  assert.equal((await post('camera-register', {}, null, () => robot.code)).status, 409);
+  assert.equal((await post('register', {}, null, () => camera.code)).status, 409);
+  for (const { code, room } of [camera, robot]) {
+    const result = await (await post('paths', { cameraNode: 'auto', code, sdp: 'v=0 offer' })).json();
+    assert.equal(result.room, room);
+  }
+  assert.equal(
+    [...values.keys()].some((key) => key.startsWith('reserve/')),
+    false,
+  );
+});
+
+test('An active code spans time buckets and is reusable only after expiry', async (t) => {
+  const { post } = signaling();
+  const now = 1800000000000;
+  const clock = t.mock.method(Date, 'now', () => now - 1);
+  const register = (route) => post(route, {}, null, () => '5ABC');
+  const original = await (await register('camera-register')).json();
+  clock.mock.mockImplementation(() => now + 1);
+  assert.equal((await register('register')).status, 409);
+  const result = await (await post('paths', { cameraNode: true, code: '5ABC', sdp: 'v=0 offer' })).json();
+  assert.equal(result.room, original.room);
+  clock.mock.mockImplementation(() => original.expiry);
+  const next = await (await register('register')).json();
+  assert.equal(next.code, original.code);
+  assert.notEqual(next.room, original.room);
+});

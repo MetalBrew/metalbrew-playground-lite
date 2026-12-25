@@ -14,6 +14,19 @@ export function chooseChat(id, scene) {
   activeId = id;
 }
 
+export function conversationModel(chat, defaults, catalog) {
+  const choice = chat.modelChoice;
+  const config = { ...defaults };
+  if (choice && choice.baseUrl === defaults.baseUrl && choice.model !== defaults.model) {
+    config.model = choice.model;
+    delete config.context;
+    delete config.threshold;
+  }
+  config.metadata = catalog?.get(config.model);
+  config.endpoints = config.metadata?.supported_endpoint_types;
+  return config;
+}
+
 export function resetChat(id) {
   const chat = conversations.get(id);
   chat.task?.stop();

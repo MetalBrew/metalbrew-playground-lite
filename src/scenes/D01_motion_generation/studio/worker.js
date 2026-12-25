@@ -1,4 +1,3 @@
-import { motionLinkage } from '../../../simulation/robot.js';
 import { loadIdle, idlePreview } from '../../../simulation/idle.js';
 import { disableHandContacts } from '../../../simulation/engine.js';
 import { msg } from '../../../locales/index.js';
@@ -6,7 +5,7 @@ import { createMotionBackend } from '../../../simulation/physics.js';
 import { advancePoseTransition, createPoseTransition } from '../../../simulation/pose-transition.js';
 import { studioRobot } from './hand-kinematics.js';
 
-let linkage, idle, idleStart, backend, robot, measurePose, token, playback, transition, validation, compiler;
+let idle, idleStart, backend, robot, measurePose, token, playback, transition, validation, compiler;
 let motionSequence, motionTimer;
 const send = (type, value = {}, transfer = []) => self.postMessage({ type, id: token, ...value }, transfer);
 const runtime = () => backend.runtime;
@@ -69,7 +68,6 @@ function snapshot() {
     idle((now - idleStart) / 1000, runtime().target);
     applyTarget();
   }
-  linkage(runtime().data.qpos);
   backend.snapshot(token, { idle: !!idle, animating: !!(idle || transition || playback?.playing) });
 }
 
@@ -202,7 +200,6 @@ async function validate(result, port) {
       reference[meta.controlled_q[j]] = q[j];
       referenceVelocity[meta.driven_v[j]] = (q[j] - previous[j]) / meta.dt;
     }
-    linkage(reference);
     previous.set(q);
     contacts(r.collision, referenceVelocity, Math.max(0, t), report.errors, 'reference');
     backend.step(r);
@@ -272,7 +269,6 @@ async function request(message) {
     send('progress', { step: 'worker', status: 'done' });
     const [loaded, motion] = await Promise.all([createMotionBackend(message.scene, token), loadIdle()]);
     backend = loaded;
-    linkage = motionLinkage(backend.mj, runtime().model, runtime().meta);
     disableHandContacts(backend.mj, runtime().model);
     configureValidation(backend.mj, runtime().collision);
     ({ robot, measurePose } = studioRobot(backend.mj, runtime()));

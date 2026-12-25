@@ -38,8 +38,8 @@
 .video-imitation-progress li.active{color:var(--ink)}
 .video-imitation-progress li>small{color:var(--accent-ink);font-size:.8em}
 .video-imitation-progress li>small:empty{display:none}
-.video-imitation-upload .video-imitation-cancel{grid-area:2/2;align-self:end;margin-bottom:calc((var(--upload-steps-row) - var(--cancel-height)) / 2);display:flex;align-items:center;justify-content:center;gap:4px;height:var(--cancel-height);min-width:78px;padding:0 12px;border-radius:999px;background:#fff;color:#414747;font-size:var(--text-compact);line-height:1;white-space:nowrap}
-.video-imitation-upload .video-imitation-cancel:hover:not(:disabled){background:#dfe7e5}
+.video-imitation-upload .video-imitation-cancel{grid-area:2/2;align-self:end;margin-bottom:calc((var(--upload-steps-row) - var(--cancel-height)) / 2);display:flex;align-items:center;justify-content:center;gap:4px;height:var(--cancel-height);min-width:78px;padding:0 12px;border-radius:999px;background:var(--selected);color:var(--selected-ink);font-size:var(--text-compact);line-height:1;white-space:nowrap}
+.video-imitation-upload .video-imitation-cancel:hover:not(:disabled){background:var(--selected-hover)}
 .video-imitation-cancel .icon path{stroke-width:4}
 .right-panels .video-imitation-error{grid-area:2/1;max-height:calc(var(--upload-steps-row) * 3);margin:0;overflow:auto;color:var(--warning);animation:video-imitation-enter .22s var(--ease) both}
 .video-imitation-upload.has-error :is(.video-imitation-percent,.video-imitation-progress,.video-imitation-upload-ring rect:last-child){opacity:0}

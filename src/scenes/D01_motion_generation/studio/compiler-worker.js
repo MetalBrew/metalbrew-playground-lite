@@ -5,6 +5,7 @@ import { loadPython, registerPackages } from '../../../python/runtime.js';
 import compiler from './motion.py?raw';
 import { compressWave, renderAudio } from './audio-render.js';
 import { checkSpeech, sampleRate, wave } from './speech-data.js';
+import { sourceModel } from '../../../authoring/motion-joints.js';
 import { adaptSource } from './direct.js';
 import { packageVersion } from './package-format.js';
 
@@ -113,17 +114,8 @@ async function motionPackage(method, value) {
         record.fps !== 100
       )
         throw new Error(msg.studio.mismatch);
-      let original = robot;
-      const same = (model) => JSON.stringify(record.names) === JSON.stringify(model.joint_names);
-      if (!same(robot)) {
-        const sides = ['left', 'right'].filter((side) => record.names.includes(`dm_${side}_gripper_drive_joint`));
-        const variant = sides.length === 2 ? 'gripper/' : sides.length ? sides[0] + '-gripper/' : '';
-        const key = 'scenes/D01_motion_generation/' + variant + 'physics.json';
-        await downloads.load([key]);
-        original = downloads.json(key).robot;
-        downloads.release([key]);
-        if (!same(original)) throw Error(msg.studio.mismatch);
-      }
+      const original = sourceModel(record.names, robot);
+      if (!original) throw Error(msg.studio.mismatch);
       let compiled = await pythonCall('compile_motion', { source: record.source, robot: original });
       const flat = record.positions,
         expected = compiled.positions;
@@ -134,9 +126,8 @@ async function motionPackage(method, value) {
         flat.some((q, i) => !Number.isFinite(q) || Math.abs(q - expected[i]) > 1e-9)
       )
         throw new Error(msg.studio.inconsistent(record.metadata.name));
-      const originalSource = original !== robot ? record.source : undefined;
       if (original !== robot) {
-        record.source = adaptSource(record.source, robot);
+        record.source = adaptSource(record.source);
         compiled = await pythonCall('compile_motion', { source: record.source, robot });
       }
       compiled = await validate(compiled);
@@ -160,7 +151,7 @@ async function motionPackage(method, value) {
       const music = record.metadata.music && (await musicTrack({ ...record.metadata.music, duration }));
       const mix = await mixTrack({ audio, music, duration, effects });
       if (music) delete music.samples;
-      imported.push({ music, originalSource, metadata: record.metadata, source: record.source, ...compiled, audio, mix });
+      imported.push({ music, metadata: record.metadata, source: record.source, ...compiled, audio, mix });
     }
     return imported;
   } finally {

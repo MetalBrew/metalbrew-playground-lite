@@ -3,16 +3,11 @@
   font-weight: 700;
   src: url('./fonts/BarlowCondensed-Bold.ttf') format('truetype');
 }
-.cr-robot strong[data-state] { color: #cedde9 }
-.cr-robot strong[data-state=RUN] { color: #75ceff }
-.cr-robot strong[data-state=IDLE] { color: #15ffbf }
-.cr-robot strong[data-state=BUSY] { color: #ffc563 }
-.cr-robot strong[data-state=FAULT] { color: #ff9195 }
-:root[data-theme=light] .cr-robot strong[data-state] { color: #485e74 }
-:root[data-theme=light] .cr-robot strong[data-state=RUN] { color: #0666a4 }
-:root[data-theme=light] .cr-robot strong[data-state=IDLE] { color: #006b53 }
-:root[data-theme=light] .cr-robot strong[data-state=BUSY] { color: #885100 }
-:root[data-theme=light] .cr-robot strong[data-state=FAULT] { color: #b92d38 }
+.cr-robot strong[data-state] { color: var(--text) }
+.cr-robot strong[data-state=RUN] { color: var(--info) }
+.cr-robot strong[data-state=IDLE] { color: var(--success) }
+.cr-robot strong[data-state=BUSY] { color: var(--warning) }
+.cr-robot strong[data-state=FAULT] { color: var(--error-ink) }
 
 .cr-instruments .cr-hmi {
   --wash: #43535e;

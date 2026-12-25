@@ -1,3 +1,5 @@
+import tools from './templates/tools.json';
+
 export function instanceMetadata(mj, model, profile, spec, source) {
   const prefix = spec.id + '/';
   function lookup(type, name) {
@@ -41,17 +43,12 @@ export function instanceMetadata(mj, model, profile, spec, source) {
     const q = model.jnt_qposadr[j];
     if (ids.includes(j) || addresses.has(q)) feedback.push({ name, q, slide: model.jnt_type[j] === 2 });
   }
-  const geoms = [];
-  if (source?.layout && spec.effector === (source.grippers ? 'gripper' : 'hand')) {
-    const local = names(5, model.ngeom);
-    source.layout.geoms.forEach((name, i) => {
-      if (typeof name === 'string' && Object.hasOwn(local, name)) geoms.push([i, local[name]]);
-    });
-  }
+  const tool = tools[spec.effector];
   return {
     id: spec.id,
+    effector: spec.effector,
     color: spec.color,
-    geoms,
+    wrist_offsets: tool?.wrist_offsets,
     feedback,
     mode: lift ? 'dynamics' : 'workcell',
     robot: spec.model,
@@ -74,11 +71,8 @@ export function instanceMetadata(mj, model, profile, spec, source) {
     torque_limits: station ? joints.map((name) => source.torque_limits[name]) : pick('torque_limits'),
     joint_targets: station ? source.joint_targets : pick('joint_targets'),
     home: station ? source.controlled_q.map((i) => source.initial.qpos[i]) : pick('home'),
-    speed: station ? source.collision_meta.speed : null,
-    handHome:
-      station && source.grippers === (spec.effector === 'gripper')
-        ? source.hand_commands.flat()
-        : hand_a.flat().map(() => 0),
+    speed: station ? tool.speed : null,
+    handHome: hand_a.flat().map(() => 0),
     lower: ids.map((id) => model.jnt_range[2 * id]),
     upper: ids.map((id) => model.jnt_range[2 * id + 1]),
     groups: Object.fromEntries(

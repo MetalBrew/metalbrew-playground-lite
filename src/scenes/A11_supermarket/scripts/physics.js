@@ -224,7 +224,7 @@ export function transfer({ orderPicking: before }, { orderPicking: after }) {
   }
 }
 
-export function bind(meta, indices, tools, scoped) {
+export function bind(meta, indices, tools) {
   const refs = meta.bindings.supermarket;
-  refs.fingers = tools.flatMap((tool) => scoped(tool.profile.bindings.supermarket.fingers, tool.id));
+  refs.fingers = tools.flatMap((tool) => tool.fingers(true));
 }

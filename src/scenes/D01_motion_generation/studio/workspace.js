@@ -69,14 +69,11 @@ export function restoreMotions(project, presets) {
   state.playlist = [];
 }
 
-export async function rebuild(action, project, runtime, signal, robot) {
+export async function rebuild(action, project, runtime, signal) {
   const { id, metadata } = action;
   const current = project.files.get(motionPath(id));
   if (typeof current !== 'string') throw Error(msg.direct.draft);
-  const originals = (project.state.view.motionSources ??= new Map());
-  const prior = originals.get(id);
-  const original = prior?.source === current ? prior.original : current;
-  const source = adaptSource(original, robot);
+  const source = adaptSource(current);
   const result = await runtime.call('compile', { source });
   if (!result.report.passed) throw Error(JSON.stringify(result.report.errors).slice(0, 500));
   const song = project.files.get(folder(id) + 'song.music.js');
@@ -96,8 +93,6 @@ export async function rebuild(action, project, runtime, signal, robot) {
   signal.throwIfAborted();
   if (current !== project.files.get(motionPath(id)) || !state.actions.includes(action))
     throw Error(msg.studio.updated);
-  if (source === original) originals.delete(id);
-  else originals.set(id, { source, original });
   return deliverMotion(
     { actionId: id, version: metadata.version, source, result, name: metadata.name, music },
     runtime,

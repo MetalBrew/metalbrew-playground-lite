@@ -15,7 +15,7 @@ async function request(config, path, signal, body) {
           'anthropic-version': '2023-06-01',
           'anthropic-dangerous-direct-browser-access': 'true',
         }
-      : native === 'google'
+      : ['google', 'interactions'].includes(native)
         ? { 'x-goog-api-key': config.apiKey }
         : { Authorization: 'Bearer ' + config.apiKey };
   if (body) headers['Content-Type'] = 'application/json';
@@ -43,7 +43,9 @@ export async function listModels(config, signal) {
   const data =
     json?.data ??
     json?.models
-      ?.filter((m) => m.supportedGenerationMethods?.includes('generateContent'))
+      ?.filter((m) =>
+        m.supportedGenerationMethods?.some((method) => ['generateContent', 'interactions'].includes(method)),
+      )
       .map((m) => ({ ...m, id: m.name.replace(/^models\//, '') }));
   if (!Array.isArray(data)) throw new Error(msg.api.invalidList);
   return new Map(data.filter((item) => typeof item.id === 'string').map((item) => [item.id, item]));
@@ -64,8 +66,6 @@ export async function responses(config, body, signal) {
 }
 
 export async function testModel(config, signal) {
-  const { probeModel } = await import('./language-model.js');
-  const result = await probeModel(config, signal);
-  if (!result) throw Error(msg.api.incompleteTool);
-  return result;
+  const { probeModel } = await import('./model-probe.js');
+  return probeModel(config, signal);
 }

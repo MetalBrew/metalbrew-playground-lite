@@ -63,6 +63,7 @@ export function createRemote(send, info, meta) {
   function sendCommand() {
     if (fault) throw fault;
     send('remote-command', { value: { lease, rows, jaws, hands } });
+    return hands;
   }
 
   function stop() {
@@ -119,14 +120,14 @@ export function createRemote(send, info, meta) {
         });
         if (activation !== attempt) throw new Error(msg.robot.ended);
         lease = result.lease;
-        this.receive(result.state);
+        if (result.state) this.receive(result.state);
         const feedback = status();
         commandRows = result.joints.map((name) => meta.joints.indexOf(name));
         if (commandRows.includes(-1)) throw new Error(msg.robot.mismatch);
         rows = new Array(commandRows.length);
         if (grippers)
           for (const side of info.grippers) {
-            const q = result.jaws[side] ?? feedback.grippers[side]?.[0];
+            const q = result.jaws?.[side] ?? feedback.grippers?.[side]?.[0];
             if (!Number.isFinite(q)) throw Error(msg.robot.incomplete);
             jaws[side] = q;
           }
@@ -145,7 +146,7 @@ export function createRemote(send, info, meta) {
         if (!Number.isFinite(q)) throw new Error(msg.robot.invalidCommand);
         rows[i] = q;
       }
-      sendCommand();
+      return sendCommand();
     },
     hand(side, value) {
       const key = sides[side];
@@ -156,9 +157,9 @@ export function createRemote(send, info, meta) {
         info.grippers.includes(key) &&
         value.length === 1 &&
         Number.isFinite(value[0])
-      ) {
+      )
         jaws[key] = value[0];
-      } else throw new Error(msg.robot.invalidTarget);
+      else throw new Error(msg.robot.invalidTarget);
     },
     jawTargets() {
       return sides.map((side) => jaws[side] ?? NaN);
@@ -176,7 +177,7 @@ export function createRemote(send, info, meta) {
     },
     sendTools() {
       if (body || !lease) throw Error(msg.robot.invalidCommand);
-      sendCommand();
+      return sendCommand();
     },
     cycle(dt) {
       const remaining = started + dt * 1000 - performance.now();

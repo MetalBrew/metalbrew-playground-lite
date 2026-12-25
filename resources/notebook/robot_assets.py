@@ -5,7 +5,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
 assets = set()
-for scene in ("shared/lift", "shared/tabletop", "shared/tabletop/hand"):
+for scene in ("shared/lift", "shared/tabletop", "shared/position", "shared/wuji"):
     doc = json.loads(
         (
             root

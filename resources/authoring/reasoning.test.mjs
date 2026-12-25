@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { generateText } from 'ai';
-import { reasoningProfile, reasoningParams } from '../../src/authoring/reasoning.js';
+import { reasoningProfile, reasoningParams, protocol } from '../../src/authoring/reasoning.js';
 import { listModels } from '../../src/authoring/api.js';
 import { languageModel } from '../../src/authoring/language-model.js';
 
@@ -50,7 +50,13 @@ test('Native model catalogs and actual AI SDK requests use the correct endpoints
     ],
     ['https://api.example/v1', 'gpt-5.4', '/chat/completions', 'high'],
   ]) {
-    const config = { model, baseUrl, effort, apiKey: 'mock' };
+    const config = {
+      model,
+      baseUrl,
+      effort,
+      apiKey: 'mock',
+      endpoints: model.startsWith('gpt') ? ['chat/completions'] : undefined,
+    };
     catalog = model.startsWith('gemini')
       ? { models: [{ name: 'models/' + model, supportedGenerationMethods: ['generateContent'] }] }
       : { data: [{ id: model }] };
@@ -63,4 +69,19 @@ test('Native model catalogs and actual AI SDK requests use the correct endpoints
     else if (model.startsWith('claude')) assert.equal(body.output_config.effort, effort);
     else assert.equal(body.reasoning_effort, effort);
   }
+});
+
+test('Auto uses model families for broad gateway declarations and respects explicit protocols', () => {
+  const gateway = {
+    model: 'vendor/gpt-6.3-astra',
+    baseUrl: 'https://vendor.example/v1',
+    endpoints: ['anthropic', 'openai'],
+  };
+  assert.equal(protocol(gateway), 'responses');
+  assert.equal(protocol({ ...gateway, protocol: 'chat' }), 'chat');
+  assert.equal(protocol({ ...gateway, model: 'claude-opus-4-6' }), 'anthropic');
+  assert.equal(protocol({ ...gateway, model: 'custom', endpoints: ['openai-responses'] }), 'responses');
+  assert.equal(protocol({ ...gateway, endpoints: ['openai-chat-completions'] }), 'chat');
+  assert.equal(protocol({ ...gateway, endpoints: ['generateContent'] }), 'google');
+  assert.equal(protocol({ ...gateway, endpoints: ['gemini'], storeResponses: true }), 'interactions');
 });

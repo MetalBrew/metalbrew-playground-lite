@@ -154,7 +154,7 @@ export function bindModel(mj, model, meta) {
   if (meta.layout) remapLayout(mj, model, meta);
 }
 
-export function bindWorld(mj, model, { meta: source, alternate }, instances, extension) {
+export function bindWorld(mj, model, { meta: source }, instances, extension) {
   const meta = structuredClone(source);
   if (!source.layout) {
     const range = (count) => Array.from({ length: count }, (_, i) => i);
@@ -165,8 +165,6 @@ export function bindWorld(mj, model, { meta: source, alternate }, instances, ext
       { body: range(model.nbody), geom: range(model.ngeom), q: range(model.nq), v: range(model.nv) },
       instances,
       extension,
-      source,
-      alternate,
     );
   }
   const indices = remapLayout(mj, model, meta, true);
@@ -186,16 +184,48 @@ export function bindWorld(mj, model, { meta: source, alternate }, instances, ext
   meta.render_bodies = Array.from({ length: model.nbody }, (_, i) => i);
   meta.renderCount = model.nbody;
   for (const skin of meta.skin) for (const bone of skin.bones) bone.body = indices.body[bone.body];
-  return bindTools(mj, model, meta, indices, instances, extension, source, alternate);
+  return bindTools(mj, model, meta, indices, instances, extension);
 }
 
-function bindTools(mj, model, meta, indices, instances, extension, source, alternate) {
+function fingerContacts(mj, model, instance, tips) {
+  const result = [
+    [[], []],
+    [[], []],
+  ];
+  const gripper = instance.end_effector === 'gripper';
+  const prefix = instance.id + '/';
+  for (let i = 0; i < model.ngeom; i++) {
+    if (!model.geom_contype[i]) continue;
+    const name = gripper ? mj.mj_id2name(model, 5, i) : mj.mj_id2name(model, 1, model.geom_bodyid[i]);
+    if (!name?.startsWith(prefix)) continue;
+    for (const [s, side] of ['left', 'right'].entries()) {
+      if (gripper) {
+        for (const [j, finger] of ['left', 'right'].entries()) {
+          const base = prefix + side + '/dm_' + side + '_gripper_' + finger + '_finger';
+          if (
+            name.startsWith(base) &&
+            (tips || name === base + '_collision' || name.startsWith(base + '_shank_'))
+          )
+            result[s][j].push(i);
+        }
+      } else if (!tips || name.endsWith('_tip_sensor_frame')) {
+        const base = prefix + side + '/' + side[0];
+        if (name.startsWith(base + '_thumb_')) result[s][0].push(i);
+        if (name.startsWith(base + '_index_finger_')) result[s][1].push(i);
+      }
+    }
+  }
+  return result;
+}
+
+function bindTools(mj, model, meta, indices, instances, extension) {
   const tools = instances.flatMap((instance) => {
-    const profile =
-      !source.layout || (instance.end_effector === 'gripper') === source.grippers ? source : alternate;
-    if (!profile || extension.supportsTool?.(instance) === false) return [];
-    return [{ ...instance, profile, body: (name) => mj.mj_name2id(model, 1, instance.id + '/' + name) }];
+    if (extension.supportsTool?.(instance) === false) return [];
+    const prefix = instance.id + '/';
+    const body = (name) => mj.mj_name2id(model, 1, prefix + name);
+    return [{ ...instance, body, fingers: (tips) => fingerContacts(mj, model, instance, tips) }];
   });
+  meta.dt = model.opt.timestep;
   meta.gripperSides = tools.flatMap((r) => r.wrists.map(() => r.end_effector === 'gripper'));
   meta.wrists = tools.flatMap((r) => r.wrists);
   meta.hand_a = tools.flatMap((r) => r.hand_a);

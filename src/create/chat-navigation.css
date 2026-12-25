@@ -20,7 +20,7 @@
 .chat-history .chat-start[aria-pressed=true],
 .chat-tabs .cr-button[aria-pressed=true] {
   color:var(--accent-ink); font-weight:600;
-  background:color-mix(in srgb,var(--tab-color,var(--accent)) 26%,var(--card));
+  background:color-mix(in srgb,var(--tab-color,var(--accent)) 18%,var(--card));
   box-shadow:inset 0 0 0 2px var(--tab-color,var(--accent))
 }
 .chat-tabs .chat-robot { --tab-color:color-mix(in srgb,var(--robot-color) 84%,var(--ink)) }
@@ -33,7 +33,7 @@
 .chat-row { display:flex; align-items:center; min-width:0; border-radius:12px }
 .chat-open { min-width:0; text-align:left }
 .chat-robot {
-  --accent-ink:color-mix(in srgb,var(--robot-color) 55%,var(--ink));
+  --accent-ink:color-mix(in srgb,var(--robot-color) var(--robot-text-mix),var(--ink));
   --surface-active:color-mix(in srgb,var(--robot-color) 16%,transparent)
 }
 .chat-row .robot-avatar { width:27px; height:27px; margin-left:-4px }

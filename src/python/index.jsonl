@@ -1,0 +1,300 @@
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 16, "signature": "jaw_width(drive)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 23, "signature": "jaw_angle(width)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 36, "signature": "target_pose(goal, current)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 47, "signature": "Arm", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 48, "signature": "Arm.__init__(self, robot, index)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 56, "signature": "Arm.elbow(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 60, "signature": "Arm.axes(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 63, "signature": "Arm.site(self, wrist)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 70, "signature": "Arm.kinematic_angles(self, q, *, required=True)", "doc": "Only the waist and this arm contribute to this wrist in base coordinates."}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 80, "signature": "Arm.tcp(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 83, "signature": "Arm.pose_at(self, q, wrist=False)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 89, "signature": "Arm.wrist_transform(self, start, tcp)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 94, "signature": "Arm.ik_frame(self, wrist=False)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 100, "signature": "Arm.solve(self, start, position, rotation, frame)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 136, "signature": "Arm.plan(self, start, initial, goal, speed, linear, *, arc=None, keyik=False, other_goal=None, acceleration=0.8)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 223, "signature": "Arm.move(self, target, *, speed=0.15, acceleration=0.8, linear=True, keyik=False)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 240, "signature": "Arm.pick_place(self, pick, place, *, clearance=0.055, keyik=False)", "doc": "Grip at base XYZ. Supply a place XYZ or locate it after lifting."}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 291, "signature": "Arm.follow(self, state, path, duration, axes, jaw=None, hands=())", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 319, "signature": "Hand", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 322, "signature": "Hand.__init__(self, robot, index)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 326, "signature": "Hand.device(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 333, "signature": "Hand.angles(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 337, "signature": "Hand.feedback(self)", "doc": "Joint angles, effort, limits and fingertip positions in base metres, thumb first."}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 341, "signature": "Hand._feedback(self, joints)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 359, "signature": "Hand.shape(self, pose)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 387, "signature": "Hand.interpolate(self, values)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 403, "signature": "Hand.bend(self, finger, angle, *, duration=0.8)", "doc": "Set the last two joints of one finger and return its four angles."}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 408, "signature": "Hand.move(self, angles, *, duration=0.8)", "doc": "Move named fingers or a 5 × 4 pose and return measured angles in radians."}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 413, "signature": "Gripper", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 414, "signature": "Gripper.__init__(self, robot, index)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 417, "signature": "Gripper.device(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 423, "signature": "Gripper.sample(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 427, "signature": "Gripper.width(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 431, "signature": "Gripper.effort(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 434, "signature": "Gripper.feedback(self)", "doc": "Measured opening in metres and drive effort."}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 442, "signature": "Gripper.open(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 445, "signature": "Gripper.close(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 448, "signature": "Gripper.start_angle(self, goal)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 461, "signature": "Gripper.command(self, goal, start, elapsed)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 465, "signature": "Gripper.drive(self, goal)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 10, "signature": "require_sync()", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 15, "signature": "wait(method, *args)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 23, "signature": "ensure_package(*modules)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 30, "signature": "SelfCollision", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 34, "signature": "BrowserBackend", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 37, "signature": "BrowserBackend.__init__(self, *, backend=None, instance=None, model=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 52, "signature": "BrowserBackend.check(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 65, "signature": "BrowserBackend.transport(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 69, "signature": "BrowserBackend.running(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 72, "signature": "BrowserBackend.start(self, dt, position_control, end_effector=None, options=None, *, body=True, joints=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 92, "signature": "BrowserBackend.stop(self, *, release=True)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 98, "signature": "BrowserBackend.read(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 111, "signature": "BrowserBackend.cycle(self, fast)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 114, "signature": "BrowserBackend.control_mit(self, *command)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 117, "signature": "BrowserBackend.hand(self, side, value)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 122, "signature": "BrowserBackend.tool(self, side)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 127, "signature": "BrowserBackend.device_state(self, side, kind=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 130, "signature": "BrowserBackend.device_info(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 135, "signature": "BrowserBackend.device_snapshot(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 138, "signature": "BrowserBackend.lift(self, height)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 143, "signature": "BrowserBackend.lift_status(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 147, "signature": "BrowserBackend.bias(self, qpos, qvel, mode, command)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 157, "signature": "BrowserBackend.base(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 161, "signature": "BrowserBackend.check_path(self, start, axes=(), path=None, *, frames=(), jaw=None)", "doc": "Batch the waypoints into one MuJoCo query before submitting any targets."}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 213, "signature": "BrowserBackend.pose(self, site, q, *, jacobian=False)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 216, "signature": "BrowserBackend.capture(self, name, *, depth=True, resolution=None, ev=0)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 219, "signature": "BrowserBackend.observation(self, name)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 222, "signature": "BrowserBackend.camera_frame(self, name, after, timeout)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/browser.py", "line": 228, "signature": "BrowserBackend.camera_jpeg(self, names, timeout)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/__init__.py", "line": 8, "signature": "Camera", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/__init__.py", "line": 9, "signature": "Camera.__init__(self, robot, name)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/__init__.py", "line": 12, "signature": "Camera.capture(self, *, depth=True, resolution=None, ev=0, crop=None, raw=False)", "doc": "SIM resolution (width, height), exposure compensation in stops, optional (x,y,w,h) ROI."}
+{"path": "/sdk/metalbrew_sdk/camera/__init__.py", "line": 44, "signature": "Camera.tags(self, *, size=0.024, family='36h11', samples=1, frame=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/camera.py", "line": 15, "signature": "jpeg_rgb(data)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/camera.py", "line": 26, "signature": "decode_jpeg(data: bytes)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/camera.py", "line": 30, "signature": "Cameras", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/camera.py", "line": 31, "signature": "Cameras.__init__(self, *names, address=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/camera.py", "line": 62, "signature": "Cameras.__enter__(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/camera.py", "line": 67, "signature": "Cameras.__exit__(self, *_)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/camera.py", "line": 70, "signature": "Cameras.snapshot(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/camera.py", "line": 74, "signature": "Cameras.next_frame(self, name, after_sequence=None, timeout=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/camera.py", "line": 95, "signature": "Cameras.close(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 10, "signature": "calibration_maps(width, height)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 21, "signature": "CameraFrame", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 22, "signature": "CameraFrame.__init__(self, rgb, depth=None, position=None, rotation=None, focal=None, time=None, *, camera=None, instance=None, sequence=None, ev=0, principal=None, frame_id=None, sync='simulation', calibration=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 55, "signature": "CameraFrame.from_sim(cls, value, instance, origin, R)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 72, "signature": "CameraFrame.from_packet(cls, packet, camera, instance)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 84, "signature": "CameraFrame.calibrated(self)", "doc": "Rectify the original REAL image using its saved pose estimate before cropping."}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 123, "signature": "CameraFrame.K(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 129, "signature": "CameraFrame.crop(self, roi)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 157, "signature": "CameraFrame.project(self, xyz)", "doc": "Project base-frame points into this (possibly cropped) frame."}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 166, "signature": "CameraFrame._repr_png_(self)", "doc": "Show a small color preview without resizing the captured arrays."}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 182, "signature": "CameraFrame.center(self)", "doc": "Pixel coordinates (x, y) at the center of this frame."}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 187, "signature": "CameraFrame.rays(self, uv)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 193, "signature": "CameraFrame.deproject(self, uv)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/tags.py", "line": 9, "signature": "detect(frame, size, family)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/tags.py", "line": 79, "signature": "edge_fit(img, corners)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 11, "signature": "opencv()", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 18, "signature": "mesh_arrays(mesh)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 35, "signature": "project_model(op, frame, model, pose)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 70, "signature": "intersections(views)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 101, "signature": "Vision", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 102, "signature": "Vision.models(self)", "doc": "Authorized model types, independent of observed instances."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 108, "signature": "Vision.model(self, name, *, scale=1.0)", "doc": "An ID returns a fit handle. Source paths are available in the Notebook kernel only."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 123, "signature": "Vision.resolve_model(self, model)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 126, "signature": "Vision.pose(self, cam, model, position, quaternion)", "doc": "Local Edge-ICP refinement in base metres. Validate in an independent view."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 144, "signature": "Vision.outline(self, cam, model, pose, *, mask=None, show=False)", "doc": "Compare projected silhouette with real edges or a supplied instance mask."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 179, "signature": "Vision.segment(self, cam, *, at=None, box=None, exclude=())", "doc": "SlimSAM prompts in original frame pixels. Returns (frame, boolean mask)."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 206, "signature": "Vision.triangulate(self, *views)", "doc": "Each view is a (frame, (x,y)) observation of one stationary point."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 219, "signature": "Vision.match(self, first, second, *, mask=None, other_mask=None, max_error=np.inf)", "doc": "Mutual SIFT matches ranked by reprojection residual, optionally capped in pixels."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 248, "signature": "Vision.locate(self, points, *views, initial=None)", "doc": "Fit one rigid pose to corresponding local landmarks in one or several frames."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 314, "signature": "Vision.remember(self, name, model, measurement)", "doc": "Record a measured instance in this kernel. No automatic association or tracking."}
+{"path": "/sdk/metalbrew_sdk/client.py", "line": 4, "signature": "available_devices(*, robot=None, instance=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/__init__.py", "line": 8, "signature": "jaw_names(side)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/__init__.py", "line": 12, "signature": "hand_names(side)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/__init__.py", "line": 21, "signature": "EEFSpec", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/__init__.py", "line": 28, "signature": "EEFSpec.dof(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/__init__.py", "line": 38, "signature": "EndEffector", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/__init__.py", "line": 39, "signature": "EndEffector.__init__(self, backend, spec, *, robot, hands=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/__init__.py", "line": 76, "signature": "EndEffector.start(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/__init__.py", "line": 85, "signature": "EndEffector.hand(self, side)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/__init__.py", "line": 92, "signature": "EndEffector.poll(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/__init__.py", "line": 98, "signature": "EndEffector.update(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/__init__.py", "line": 106, "signature": "EndEffector.close(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/gripper.py", "line": 6, "signature": "DMGripper", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/gripper.py", "line": 7, "signature": "DMGripper.__init__(self, side, config, *, instance=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/gripper.py", "line": 16, "signature": "DMGripper.control_pos(self, position, *, gain=1.0)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/gripper.py", "line": 23, "signature": "DMGripper.close(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/wuji_hand2.py", "line": 8, "signature": "available_hands(*, instance=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/wuji_hand2.py", "line": 15, "signature": "WujiHand", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/wuji_hand2.py", "line": 16, "signature": "WujiHand.__init__(self, side=None, serial_number=None, kp=None, kd=None, disabled_joint=None, control=True, *, end_effector=None, instance=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/wuji_hand2.py", "line": 60, "signature": "WujiHand.check(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/wuji_hand2.py", "line": 66, "signature": "WujiHand.feedback(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/wuji_hand2.py", "line": 70, "signature": "WujiHand.get_status(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/wuji_hand2.py", "line": 74, "signature": "WujiHand.get_feedback(self, position, effort)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/wuji_hand2.py", "line": 79, "signature": "WujiHand.control_pos(self, value)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/eef/wuji_hand2.py", "line": 89, "signature": "WujiHand.close(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/geometry.py", "line": 4, "signature": "Pose", "doc": "Metres and a unit quaternion in wxyz order."}
+{"path": "/sdk/metalbrew_sdk/geometry.py", "line": 7, "signature": "Pose.__init__(self, position, quaternion=(1, 0, 0, 0))", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/geometry.py", "line": 21, "signature": "Pose.rotation(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/geometry.py", "line": 32, "signature": "Pose.from_rotation(cls, position, rotation)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/geometry.py", "line": 37, "signature": "Pose.offset(self, *, x=0, y=0, z=0)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/geometry.py", "line": 40, "signature": "Pose.__repr__(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/geometry.py", "line": 44, "signature": "rotation_error(current, target)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/geometry.py", "line": 65, "signature": "rotation_vector(vector)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/lift/lift.py", "line": 8, "signature": "LiftControl", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/lift/lift.py", "line": 9, "signature": "LiftControl.__init__(self, can_interface='can2', *, instance=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/lift/lift.py", "line": 12, "signature": "LiftControl.bind(self, backend, interface)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/lift/lift.py", "line": 29, "signature": "LiftControl.height(self)", "doc": "Measured stroke in metres, or None when the device has no valid reading."}
+{"path": "/sdk/metalbrew_sdk/lift/lift.py", "line": 42, "signature": "LiftControl.status(self)", "doc": "Measured height, position validity, motor enable and faults on SIM or REAL."}
+{"path": "/sdk/metalbrew_sdk/lift/lift.py", "line": 48, "signature": "LiftControl.control_height(self, height_m)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/lift/lift.py", "line": 56, "signature": "LiftControl.enable(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/lift/lift.py", "line": 69, "signature": "LiftControl.disable(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/lift/lift.py", "line": 77, "signature": "LiftControl.close(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/lift/lift.py", "line": 83, "signature": "Lift", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/lift/lift.py", "line": 84, "signature": "Lift.__init__(self, robot)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/lift/lift.py", "line": 88, "signature": "Lift.move(self, height)", "doc": "Set the absolute stroke in metres and return the measured height."}
+{"path": "/sdk/metalbrew_sdk/motor/DM_CANFD.py", "line": 10, "signature": "DM_Motor_Type", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/motor/DM_CANFD.py", "line": 45, "signature": "Control_Type", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/motor/DM_CANFD.py", "line": 52, "signature": "Motor", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/motor/DM_CANFD.py", "line": 53, "signature": "Motor.__init__(self, motor_type: DM_Motor_Type, slave_id: int, master_id: int)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/motor/DM_CANFD.py", "line": 57, "signature": "Motor.get_status(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/motor/DM_CANFD.py", "line": 63, "signature": "MotorControl", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/motor/DM_CANFD.py", "line": 64, "signature": "MotorControl.__init__(self, can_interface='can0', motors=None, group='RightArm', *, instance=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/motor/DM_CANFD.py", "line": 75, "signature": "MotorControl.add_motor(self, motor)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/motor/DM_CANFD.py", "line": 82, "signature": "MotorControl.init(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/motor/DM_CANFD.py", "line": 112, "signature": "MotorControl.online(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/motor/DM_CANFD.py", "line": 115, "signature": "MotorControl.refresh_status(self, ids=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/motor/DM_CANFD.py", "line": 130, "signature": "MotorControl.close(self, *, disable=True)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 23, "signature": "real_joints(backend)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 33, "signature": "joint_vector(names, rows, column=0)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 43, "signature": "sim(model=None)", "doc": "Allocate a matching SIM instance, adding one if needed."}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 48, "signature": "real(ip=None, *, model=None)", "doc": "Select a paired device by address or ID."}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 53, "signature": "loop(robots, step, duration, torque_compensation=None, *, fast=False)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 114, "signature": "Compensation", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 115, "signature": "Compensation.__init__(self, backend)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 124, "signature": "Compensation.reset(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 128, "signature": "Compensation.tau(self, qpos=None, qvel=None, mode='qd', out=None, *, command=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 140, "signature": "RobotState", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 141, "signature": "RobotState.__init__(self, robot, backend, *, dt, mode, position_control, start_zero, gains, comp, source, body, joints)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 206, "signature": "RobotState.indices(self, names)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 209, "signature": "RobotState.read(self, group=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 232, "signature": "RobotState.q(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 243, "signature": "RobotState.hold(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 249, "signature": "RobotState.check_target(self, name, angle)", "doc": "Validate a joint target in radians without changing the command."}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 257, "signature": "RobotState.sample(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 263, "signature": "RobotState.command_velocity(self, position)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 278, "signature": "Joint", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 279, "signature": "Joint.__init__(self, robot, name)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 283, "signature": "Joint.angle(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 287, "signature": "Joint.target(self)", "doc": "Commanded angle in radians during a control session."}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 293, "signature": "Joint.target(self, angle)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 298, "signature": "Joint.state(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 307, "signature": "Joint.gravity(self)", "doc": "Torque in N·m needed to hold this joint against gravity."}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 313, "signature": "Joint.move(self, angle, *, duration=1.0)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 317, "signature": "Tool", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 318, "signature": "Tool.__init__(self, robot)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 321, "signature": "Tool.init(self, name, *, hands=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 332, "signature": "Tool.__getattr__(self, name)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 338, "signature": "Robot", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 339, "signature": "Robot.__init__(self, *, backend=None, ip=None, instance=None, model=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 371, "signature": "Robot.lift(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 374, "signature": "Robot.init(self, model=None, ip=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 387, "signature": "Robot.model(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 390, "signature": "Robot.__getattr__(self, name)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 399, "signature": "Robot.read(self, name=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 431, "signature": "Robot.simulation(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 439, "signature": "Robot.angles(self, *, required=True, side=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 452, "signature": "Robot.fk(self, side, joints=None)", "doc": "Wrist pose in the robot base frame, with optional angle overrides."}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 465, "signature": "Robot.pose(self, *, left=None, right=None, solver='keyik', lift_height=None)", "doc": "Solve for wrist angles without commanding either arm."}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 518, "signature": "Robot.body_axes(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 523, "signature": "Robot.body_names(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 527, "signature": "Robot.keyik_path(self, start, targets)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 540, "signature": "Robot.motion(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 550, "signature": "Robot.control_session(self, *, gripper=False, axes=None, tool_only=False, hands=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 577, "signature": "Robot.execute(self, duration, step=None, *, fast=False)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 595, "signature": "Robot.hands(self, *, left=None, right=None, duration=0.8, frames=None)", "doc": "Move one or both hands, optionally through timed frames, in one session."}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 645, "signature": "Robot.connect(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 649, "signature": "Robot.model_info(self, name=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 688, "signature": "Robot.available_joints(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 694, "signature": "Robot.prepare(self, args=None, *, robot=None, torque_actuator=None, gains=None, body=True, joints=None, **options)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 781, "signature": "Robot.session(self, *, observe=None, running=None, before_enable=None, initialize=None, position_filter=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 855, "signature": "Robot.request_shutdown(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 860, "signature": "Robot.stopped(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 863, "signature": "Robot.run(self, step=None, *, duration=None, torque_compensation=None, **session)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 867, "signature": "Robot.loop(self, step=None, *, duration=None, torque_compensation=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 874, "signature": "Robot.apply(self, control)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 922, "signature": "Robot.home(self, *, duration=1.0)", "doc": "Move body joints to the scene's starting pose without resetting props."}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 928, "signature": "Robot.write(self, *, kp=None, kd=None, dq=None, tau=None, duration=1.0, **joints)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/robot.py", "line": 970, "signature": "Robot.comp(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 11, "signature": "Result", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 12, "signature": "Result.__getattr__(self, name)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 18, "signature": "RUA", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 19, "signature": "RUA.__init__(self, *, instance=None, solver='ik', call=None, display=None)", "doc": "Use numerical IK by default. Select solver='keyik' to coordinate waist and arms."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 69, "signature": "RUA.state(self, side='right', *, hands=False)", "doc": "Read arm state. With hands=True include Wuji feedback in .hands by side."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 91, "signature": "RUA.camera(self, cam='head', *, resolution=None, ev=0, crop=None, depth=True, raw=False)", "doc": "Capture head, left or right. REAL raw=True reads the latest uncalibrated RGB."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 105, "signature": "RUA.frame(self, cam)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 108, "signature": "RUA.image(self, cam='head')", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 115, "signature": "RUA.depth(self, cam='head')", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 118, "signature": "RUA._tile_layout(self, sizes)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 123, "signature": "RUA.look(self, cam='head', *, grid=False, marks=(), crop=None, tile=False, **settings)", "doc": "Display RGB with optional pixel grid and marks, return the clean frame."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 225, "signature": "RUA.to_world(self, cam, xy, *, z=None, pair=None)", "doc": "Base xyz from depth, a known base z plane or (second frame, pixel)."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 242, "signature": "RUA.to_pixel(self, xyz, cam='head')", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 246, "signature": "RUA.tags(self, cam='head', size=0.024, family='36h11')", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 257, "signature": "RUA.find(self, cam, *, at=None, box=None, mask=None, tolerance=0.008, horizontal=False)", "doc": "Select a depth-connected surface at a pixel, or pixels inside a box / boolean mask."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 301, "signature": "RUA.measure(self, target, *others)", "doc": "Visible surface statistics in the base frame, not the hidden object centre."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 332, "signature": "RUA.goto(self, xyz=None, *, by=None, left=None, right=None, quaternion=None, pitch=None, yaw=None, roll=None, grip=None, hand=None, hands=None, anchor=None, side='right', speed=0.15, linear=True, dry_run=False, solver=None)", "doc": "Move TCP or a hand anchor in base metres. Use hand=pose or hands={side: pose}."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 401, "signature": "RUA.arc(self, center, angle, *, axis='z', side='right', speed=0.15, grip=None, hand=None, dry_run=False, solver=None)", "doc": "Rotate TCP and orientation around a base-frame line. Right-hand degrees."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 436, "signature": "RUA.gripper(self, opening, *, side='right')", "doc": "Desired parallel jaw width in metres, 'open' or 'close'."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 440, "signature": "RUA.home(self, duration=1.0)", "doc": "Return to the joint pose captured at the first state() of this episode."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 447, "signature": "RUA.lift(self, height)", "doc": "Move to an absolute lift height in metres and return measured height."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 451, "signature": "RUA.write(self, joints, duration=1.0, *, dry_run=False)", "doc": "Move named joints in radians or preview the path without commanding motion."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 458, "signature": "RUA.write_chain(self, angles, *, side='right', duration=1.0, dry_run=False)", "doc": "One synchronized target in state.chains[side] order, waist first."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 464, "signature": "RUA.hand_pose(self, name, *, side='right', amount=None, spread=0, gap_m=None, **fingers)", "doc": "Build a 5×4 Wuji posture without moving. Use amount or thumb-index gap_m."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 480, "signature": "RUA.hand_geometry(self, side='right', pose=None)", "doc": "Predict tips in base and palm metres, palm orientation and thumb gaps without moving."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 484, "signature": "RUA.hand_ik(self, *, tips, side='right', frame='palm', seed=None)", "doc": "Solve named fingertip targets without moving. Inspect .angles, .error_m and .residuals."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 492, "signature": "RUA.hand(self, side='right')", "doc": "Read 5 × 4 joint angles and efforts, limits and five base-frame fingertip positions."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 496, "signature": "RUA._hand_result(self, feedback)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 504, "signature": "RUA.hands(self, *, left=None, right=None, duration=0.8, frames=None)", "doc": "Send whole poses, named fingers or a timed sequence of two-hand poses."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 510, "signature": "RUA.wait(self, seconds)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_device.py", "line": 19, "signature": "pack_pose(p)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_device.py", "line": 23, "signature": "robot_state(robot, hands=False)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_device.py", "line": 79, "signature": "jaw_goal(opening)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_device.py", "line": 87, "signature": "orient(goal, angles)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_device.py", "line": 110, "signature": "bound_robot(generation, task, instance, serial)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_device.py", "line": 117, "signature": "dispatch(op, *, instance, side='right', **args)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_device.py", "line": 359, "signature": "request(payload, instance)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_hand.py", "line": 56, "signature": "_unit(value, low=0)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_hand.py", "line": 62, "signature": "_shape(name, amount, spread, fingers)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_hand.py", "line": 87, "signature": "HandModel", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_hand.py", "line": 88, "signature": "HandModel.__init__(self, arm)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_hand.py", "line": 96, "signature": "HandModel.angles(self, changes=None, current=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_hand.py", "line": 111, "signature": "HandModel.local(self, q, jacobian=False)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_hand.py", "line": 124, "signature": "HandModel.pose(self, name, amount, spread, gap_m, fingers)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_hand.py", "line": 152, "signature": "HandModel.anchor(self, name, q)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_hand.py", "line": 162, "signature": "HandModel.geometry(self, pose, tips=None, frame='palm')", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_hand.py", "line": 206, "signature": "HandModel.solve(self, q, indices, target)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/waist_encoder/waist_encoder.py", "line": 13, "signature": "EncoderStatus", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/waist_encoder/waist_encoder.py", "line": 24, "signature": "WaistEncoder", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/waist_encoder/waist_encoder.py", "line": 25, "signature": "WaistEncoder.__init__(self, *, instance=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/waist_encoder/waist_encoder.py", "line": 31, "signature": "WaistEncoder.read(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/waist_encoder/waist_encoder.py", "line": 45, "signature": "WaistEncoder.waist_roll(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/waist_encoder/waist_encoder.py", "line": 49, "signature": "WaistEncoder.waist_pitch(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/waist_encoder/waist_encoder.py", "line": 52, "signature": "WaistEncoder.calibrate(self, axis, position=0.0)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/waist_encoder/waist_encoder.py", "line": 55, "signature": "WaistEncoder.close(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/waist_encoder/waist_encoder.py", "line": 58, "signature": "WaistEncoder.__enter__(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/waist_encoder/waist_encoder.py", "line": 61, "signature": "WaistEncoder.__exit__(self, *_)", "doc": ""}
+{"path": "/sdk/metalbrew_playground/notebook/kernel.py", "line": 20, "signature": "binary(value)", "doc": ""}
+{"path": "/sdk/metalbrew_playground/notebook/kernel.py", "line": 26, "signature": "send(kind, content, metadata=None, buffers=None)", "doc": ""}
+{"path": "/sdk/metalbrew_playground/notebook/kernel.py", "line": 52, "signature": "stream(name, text)", "doc": ""}
+{"path": "/sdk/metalbrew_playground/notebook/kernel.py", "line": 57, "signature": "display(kind, data, metadata, transient=None)", "doc": ""}
+{"path": "/sdk/metalbrew_playground/notebook/kernel.py", "line": 64, "signature": "result(count, data, metadata)", "doc": ""}
+{"path": "/sdk/metalbrew_playground/notebook/kernel.py", "line": 71, "signature": "comm(kind, content, metadata, ident, buffers)", "doc": ""}
+{"path": "/sdk/metalbrew_playground/notebook/kernel.py", "line": 88, "signature": "reset(real=False)", "doc": ""}
+{"path": "/sdk/metalbrew_playground/notebook/kernel.py", "line": 94, "signature": "execution_count()", "doc": ""}
+{"path": "/sdk/metalbrew_playground/notebook/kernel.py", "line": 98, "signature": "execute(source, cell, request)", "doc": ""}
+{"path": "/sdk/metalbrew_playground/notebook/kernel.py", "line": 113, "signature": "receive(payload, cell, request)", "doc": ""}
+{"path": "/sdk/metalbrew_playground/scene.py", "line": 10, "signature": "run(robots, step, *, duration=None)", "doc": "Run a synchronized SIM control loop with one state per robot."}
+{"path": "/sdk/metalbrew_playground/scene.py", "line": 23, "signature": "world_pose(robot, pose)", "doc": "Transform a base-relative Pose into SIM world coordinates."}
+{"path": "/sdk/metalbrew_playground/scene.py", "line": 31, "signature": "local_pose(robot, pose)", "doc": "Transform a SIM world Pose into this robot's base coordinates."}

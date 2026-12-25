@@ -42,14 +42,14 @@ if (!document.documentElement.dataset.themeMode) {
 export const currentTheme = () =>
   document.documentElement.dataset.theme || (system.matches ? 'dark' : 'light');
 
+export const themeColor = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
 function apply() {
   const theme = mode === 'auto' ? (system.matches ? 'dark' : 'light') : mode;
   const root = document.documentElement;
   root.dataset.themeMode = mode;
   root.dataset.theme = theme;
-  document
-    .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', theme === 'light' ? '#ced7d8' : '#141414');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor('--page-bg'));
   for (const listener of listeners) listener(theme);
 }
 

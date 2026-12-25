@@ -1,5 +1,5 @@
 .cr-header-backdrop {
-  --header-tint: color-mix(in srgb, var(--page-bg) 88%, transparent);
+  --header-tint: color-mix(in srgb, var(--scene-sky,var(--page-bg)) 88%, transparent);
   height: calc(var(--create-top) + var(--workspace-control-size) + 62px);
 }
 .mobile-workspace .cr-header-backdrop { height: calc(var(--mobile-top) + 100px) }
@@ -25,7 +25,6 @@
   pointer-events: none;
 }
 .cr-topbar > * { pointer-events: auto }
-.cr-topbar:has(> .focus-backdrop:not([hidden])) { z-index: 12 }
 .cr-topbar > .focus-backdrop { position: fixed; z-index: -1; pointer-events: none }
 .cr-topbar [hidden] { display:none }
 .cr-topbar .sim2real-panel.panel {
@@ -49,8 +48,7 @@
 .cr-topbar .notebook-environment button[data-mode][aria-pressed=true] { color: var(--switch-ink); --button-hover-background: transparent }
 .cr-topbar .notebook-environment button:disabled { opacity: .8 }
 .cr-topbar .notebook-environment .is-live::before { display: none }
-.cr-topbar .notebook-environment button[data-mode=real][aria-pressed=true] { color:#181231 }
-:root[data-theme=light] .cr-topbar .notebook-environment button[data-mode=real][aria-pressed=true] { color:white; background:transparent }
+.cr-topbar .notebook-environment button[data-mode=real][aria-pressed=true] { color:var(--sim2real-ink) }
 .cr-topbar .sim2real-entry { line-height: 1.4; font-size: var(--text-compact); gap: 7px; min-height: var(--workspace-item-size); border-radius: var(--workspace-item-radius) }
 .cr-topbar .sim2real-entry > svg { flex: none; transition: transform var(--motion-feedback) var(--ease) }
 .cr-topbar .sim2real-entry[aria-expanded=true] > svg { transform: rotate(180deg) }
@@ -78,7 +76,7 @@
   width: auto; height: 100%; min-width: var(--workspace-item-size); border-radius: var(--workspace-item-radius); padding: 0 9px;
   color: var(--ink); font-size: var(--text-compact); gap: 6px; white-space: nowrap;
 }
-.cr-teleop-control > .cr-button[aria-expanded=true], :is(.cr-instruments,.cr-scene-tools) > .cr-button[aria-expanded=true], .cr-instruments:has([data-wrist-camera-side][aria-pressed=true]) .cr-camera {
+.cr-teleop-control > .cr-button[aria-expanded=true], :is(.cr-instruments,.cr-scene-tools) > .cr-button[aria-expanded=true], .cr-instruments:has(.cr-camera-menu [aria-pressed=true]) .cr-camera {
   color: var(--accent-ink); background: var(--surface-active);
 }
 .cr-instrument-divider { width:1px; height:21px; background:var(--border); margin:0 5px; flex:none }
@@ -140,16 +138,7 @@
 .teleop-setup .xr-buttons { grid-template-columns:1fr 1fr }
 .teleop-setup .apk-download { grid-column:1 / -1 }
 #interaction > .session-end { align-self:center; flex:none; margin:14px auto 0; min-height:42px; padding-inline:22px }
-.cr-instruments .cr-camera-menu { width: min(280px, 100vw - 16px) }
 .cr-camera-menu h3 { margin: 0 1px 12px; font-size: var(--text-body) }
-.cr-camera-menu .wrist-camera-settings { background: none; padding: 0 }
-.cr-camera-menu .wrist-camera-buttons { display: flex; gap: 5px }
-.cr-camera-menu .wrist-camera-buttons button { flex: 1; gap: 5px; border-radius: 11px; min-height: 42px; padding: 0 5px; flex-direction: row-reverse }
-.cr-camera-menu .wrist-camera-buttons button[aria-pressed=true] { background: var(--accent); color: var(--on-accent) }
-.cr-camera-menu .wrist-camera-buttons strong { font-size: var(--text-compact); white-space: nowrap }
-.cr-camera-menu .wrist-camera-buttons svg { width: 18px; height: 18px }
-.cr-camera-menu .wrist-camera-level:not([hidden]) { padding: 12px 1px 0; border-top: 1px solid var(--border-soft); font-size: var(--text-compact) }
-.cr-camera-menu .wrist-camera-level[hidden] { display: none }
 .cr-drag-menu .notebook-input { padding: 1px 2px 12px; border-bottom: 1px solid var(--border-soft); border-radius: 0 }
 .cr-drag-menu .notebook-force { padding: 0 2px 2px; font-size: var(--text-compact) }
 .cr-drag-menu .notebook-force:has(:disabled) { opacity: .5 }
@@ -175,14 +164,23 @@
   .cr-instruments .cr-robot-console { overflow:auto }
   .cr-robot-console .nb-layout { min-height:max-content }
 }
+/* The list and pairing card scroll independently while the actions stay visible. */
+.cr-instruments .cr-popover:is(.cr-camera-menu,.cr-robot-console):popover-open:has(> .sim2real-expanded) {
+  display:flex; flex-direction:column; overflow:visible;
+}
+.cr-instruments :is(.cr-camera-menu,.cr-robot-console):has(> .sim2real-expanded) > .nb-layout {
+  min-height:0; flex:none; max-height:clamp(120px,calc(var(--robot-height) * .48),440px);
+}
+.cr-instruments .nb-layout .nb-robot-list { min-height:0; overscroll-behavior:contain }
+.cr-instruments .nb-layout footer { flex:none }
 .cr-robot-console:has(> .sim2real-expanded) .cr-hmi, .cr-robot-console .cr-hmi[hidden] { display:none; opacity:0; translate:0 -10px; scale:.96; pointer-events:none }
-.cr-topbar .cr-instruments .cr-robot-console > .sim2real-expanded {
+.cr-topbar .cr-instruments :is(.cr-robot-console,.cr-camera-menu) > .sim2real-expanded {
   position:static; width:100%; margin:0; border-radius:var(--robot-radius);
+  display:block; flex:0 1 auto; align-self:stretch; overflow-y:auto; overscroll-behavior:contain;
   max-height:var(--robot-height); min-height:0; scrollbar-width:none;
 }
-.cr-robot-console > .sim2real-expanded > div { overflow:visible }
+.cr-topbar .sim2real-expanded:not([inert]) > div { overflow:visible }
 .cr-robot-console .select-menu { scrollbar-width:none }
-.performance-mode .cr-robot-console .select-menu { background:var(--surface-solid) }
 @media (prefers-reduced-motion:no-preference) {
   .cr-sim-controls { transition:grid-template-columns var(--motion-panel) var(--ease),opacity var(--motion-feedback) }
   .cr-instruments {
@@ -217,12 +215,11 @@
 #playground.cr-real {
   --accent-ink: var(--sim2real-accent);
   --accent: var(--sim2real-accent);
-  --on-accent: #151f42;
+  --on-accent: var(--sim2real-ink);
   --surface-active: color-mix(in srgb, var(--sim2real-accent) 15%, transparent);
   --link: var(--sim2real-accent);
   --focus: var(--sim2real-accent);
 }
-:root[data-theme=light] #playground.cr-real { --on-accent: #fff }
 .cr-real .cr-topbar .sim2real-entry .icon { color: var(--sim2real-accent) }
 .cr-real .cr-instruments { background: var(--sim2real-tint) }
 .cr-real .chat-top { background: linear-gradient(var(--sim2real-tint), transparent 80%) }
@@ -249,7 +246,6 @@
 .mobile-workspace .cr-teleop-control > .cr-button { min-width:44px; padding:0 5px; border-radius:20px }
 .mobile-workspace .cr-teleop-control > .cr-teleop > span,
 .mobile-workspace .cr-instruments > .cr-camera > span,
-.mobile-workspace .cr-instruments > .cr-camera > svg:last-child,
 .mobile-workspace .cr-reset span { display:none }
 .mobile-workspace .cr-clock { gap:4px; padding-inline:6px }
 .mobile-workspace .cr-topbar .sim2real-header { background:var(--workspace-control-bg); border-radius:20px; padding:0 4px }
@@ -293,3 +289,27 @@
   .mobile-workspace .cr-teleop-control.is-active .cr-end-teleop > span:last-child { display:none }
   .mobile-workspace .cr-instruments:has(.cr-teleop-control.is-active) .cr-robot-name { display:none }
 }
+.camera-count { display:inline-grid; place-items:center; min-width:22px; padding:0 6px; border-radius:99px; background:color-mix(in srgb,currentColor 10%,transparent); font:650 12px/18px var(--font-mono); font-variant-numeric:tabular-nums }
+
+@media (prefers-reduced-motion:no-preference) {
+  .cr-topbar > .sim2real-panel, .cr-instruments { animation:cr-menu-enter var(--motion-panel) var(--ease) }
+  .cr-topbar .cr-popover[popover] {
+    & :is(.nb-robot-row,.nb-layout header,.nb-layout footer,.nb-robot-list h3,.toggle-field,.notebook-input,.notebook-force,.cr-hmi,.teleop-setup > *,.cr-overflow > button) {
+      transition:opacity .16s ease,translate .24s var(--ease);
+      @starting-style { opacity:0; translate:0 -5px }
+    }
+    &:not(:popover-open) :is(.nb-layout,.toggle-field,.notebook-input,.notebook-force,.cr-hmi,.teleop-setup > *,.cr-overflow > button) {
+      opacity:0; translate:0 -5px;
+    }
+    &:popover-open :is(.nb-robot-row,.nb-layout header,.nb-layout footer,.nb-robot-list h3,.toggle-field,.notebook-input,.notebook-force,.teleop-setup > *,.cr-overflow > button) {
+      animation:teleop-choice-in var(--motion-panel) var(--ease) var(--delay,0ms) backwards;
+    }
+  }
+  .cr-topbar :is(.nb-robot-list,.cr-overflow,.camera-lenses,.teleop-setup) > :nth-child(2) { --delay:22ms }
+  .cr-topbar :is(.nb-robot-list,.cr-overflow,.camera-lenses,.teleop-setup) > :nth-child(n+3) { --delay:44ms }
+  .cr-topbar .nb-robot-list > :nth-child(n+4), .cr-topbar .nb-layout footer { --delay:66ms }
+}
+
+.cr-robot .robot-avatar.empty { color:var(--accent-ink) }
+.cr-robot .empty + .cr-robot-name { max-width:none }
+.cr-robot .empty ~ strong { display:none }

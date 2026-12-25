@@ -1,6 +1,6 @@
 import { msg } from '../../locales/index.js';
 import { fingerChains } from '../../gesture/landmarks.js';
-import { clamp, difference, dot, fitDirections } from './direction-fit.js';
+import { difference, dot, fitDirections } from './direction-fit.js';
 import {
   adjacentSpread,
   commonSpread,
@@ -18,30 +18,18 @@ const fingers = ['thumb', 'index_finger', 'middle_finger', 'ring_finger', 'pinky
 const thumbAxes = ['cmc_flex', 'cmc_abd', 'mcp', 'ip'];
 const fingerAxes = ['mcp_flex', 'mcp_abd', 'pip', 'dip'];
 
-export function createHandMotion(mj, model, data, limits, initial, kinematics, addConstraint, robot) {
+export function createHandMotion(mj, model, data, limits, initial, kinematics, addConstraint) {
   const lookup = (kind, name) => {
     const id = mj.mj_name2id(model, mj.mjtObj[`mjOBJ_${kind}`].value, name);
     if (id < 0) throw new Error(msg.imitation.missing(name));
     return id;
   };
   const hands = ['left', 'right'].map((side) => {
-    const drive = `dm_${side}_gripper_drive_joint`;
-    const jaw = robot.joint_names.includes(drive);
     const prefix = `${side}/${side[0]}_`,
-      body = lookup('BODY', jaw ? `${side}/dm_${side}_gripper_base` : `${prefix}wrist`);
+      body = lookup('BODY', `${prefix}wrist`);
     const basis = (matrices) =>
       [0, 1, 2].map((axis) => [0, 1, 2].map((row) => matrices[9 * body + row * 3 + axis]));
     const wrist = ['roll', 'yaw', 'pitch'].map((axis) => limits(`${side}_wrist_${axis}_joint`));
-    if (jaw) {
-      const tcp = 3 * lookup('SITE', side + '_tcp');
-      const geometry = (positions, anchors, matrices) => {
-        const [x, y, z] = basis(matrices);
-        const wrist = Array.from(positions.subarray(3 * body, 3 * body + 3));
-        const palm = Array.from(data.site_xpos.subarray(tcp, tcp + 3));
-        return { wrist, palm, axes: [z, y, x.map((value) => -value)] };
-      };
-      return { wrist, geometry, drive: limits(drive), digits: [] };
-    }
     const digits = fingers.map((name, i) => {
       const names = (i === 0 ? thumbAxes : fingerAxes).map((axis) => `${prefix}${name}_${axis}`);
       const bounds = names.map(limits);
@@ -146,20 +134,8 @@ export function createHandMotion(mj, model, data, limits, initial, kinematics, a
 
   function fitFingers(observations, previous) {
     const fingers = [];
-    hands.forEach(({ digits, drive }, side) => {
+    hands.forEach(({ digits }, side) => {
       const observation = observations[side];
-      if (drive) {
-        const [address, min, max] = drive;
-        let target = initial[address];
-        if (observation) {
-          const { points } = observation;
-          const gap = Math.hypot(...difference(points, 12, 24));
-          const span = Math.hypot(...difference(points, 15, 51));
-          target = min + (max - min) * clamp((1.25 - gap / span) / 1.1, 0, 1);
-        }
-        data.qpos[address] += (target - data.qpos[address]) * (observation ? 0.65 : 0.14);
-        return;
-      }
       if (!observation) {
         for (const { bounds } of digits)
           for (const [address] of bounds) {
@@ -199,8 +175,6 @@ export function createHandMotion(mj, model, data, limits, initial, kinematics, a
     hands,
     observe,
     fitFingers,
-    bounds: hands.flatMap(({ wrist, digits, drive }) =>
-      drive ? [...wrist, drive] : [...wrist, ...digits.flatMap(({ bounds }) => bounds)],
-    ),
+    bounds: hands.flatMap(({ wrist, digits }) => [...wrist, ...digits.flatMap(({ bounds }) => bounds)]),
   };
 }

@@ -6,6 +6,8 @@
 
 ## UI 和动画
 
+主站和手机连接页使用同一套控件和状态样式。新增入口先复用 [button](../../src/ui/controls.js)、[toggleField](../../src/ui/toggle-field.js)、[disconnectButton](../../src/ui/disconnect.js)、[sessionEndButton](../../src/teleop/controls.js) 和[手机连接页布局](../../src/phone/mobile-shell.js)。配对、等待和断开状态都要检查窄屏与横屏，字标遵循[统一规则](repository.md#lite-字标)。
+
 | 需要 | 入口与用法 |
 | --- | --- |
 | 基础样式与主题 | [lite-ui.css](../../src/ui/lite-ui.css)、[theme.css](../../src/ui/theme.css)、[theme.js](../../src/ui/theme.js) 管常见布局、控件和颜色。场景样式继承变量，只定义自身差异。 |
@@ -15,7 +17,9 @@
 | SIM 交互屏 | [面板](../../src/ui/hmi/screen.js)、[布局](../../src/ui/hmi/screen.css) 与 [状态机](../../src/simulation/robot.js)。参考 metalbrew_hmi 的 satellite/app_probe/ui.inc、status.inc、tasks.inc 和 assets/home.py。英文保留设备专用 Barlow Condensed，中文使用全站思源黑体。 |
 | 侧栏、切换和窄屏 | [workspace.js](../../src/ui/workspace.js)、[sidebar.js](../../src/ui/sidebar.js)、[mobile-layout.js](../../src/ui/mobile-layout.js) 管工作台两侧栏、响应式区域和进入退出。规则和设备边界见 [手机与窄屏 UI](mobile-ui.md)。创作区域共用 [authoring/panels.js](../../src/authoring/panels.js) 和 [create/sidebar.js](../../src/create/sidebar.js)。 |
 | 滚动边缘渐隐和模糊 | 所有滚动内容在窗口或面板上下截断处（包括设置、例程、动作列表、Agent 消息）统一使用 [list.js](../../src/ui/list.js) 的 `edgeViewport(className, content)` 与 [list.css](../../src/ui/list.css)。将唯一的滚动容器作为首个子元素，调用 `observeScrollEdges(滚动容器)`，销毁时调用返回的清理函数。滚动视口从面板顶部铺到底部。上下两边分别判断，只有固定控件或信息所在的边缘才加渐变模糊。标题固定叠在顶部渐变区内，内容从标题下方滑过。底部默认不加渐变，有输入栏等控件时设置 `--edge-bottom: var(--edge-tail, 0px)`。只有滚动内容参与透明度遮罩，模糊层采样面板本身，避免叠加额外底色。用完整标题区高度设置 `--edge-overlap`，高度可变时传入 `observeScrollEdges(滚动容器, 标题栏)`，底部留白用 `--edge-space`，行间距用 `--edge-gap`。 |
-| 横向滚动与文字渐隐 | [list.js](../../src/ui/list.js) 的 `horizontalList(box, className, options)` 返回 `{ track, append }`。在 `track` 上更新列表或用 `append(item)` 追加元素。列表内置 `horizontalWheel(list)`，独立横向滚动区域也可直接使用它。纵向滚轮平滑横移，到边缘后交回外层滚动。原生横向手势和缩放不受影响，开启减少动效时直接定位。会话快捷标签和机器人占用列表只在被截断的一端或两端显示透明度蒙版，通过 `fade` 指定宽度（像素）。纵向会话列表使用 `edgeViewport(className, content, { blur: false })`。图片流单独指定 `{ autoFollow: true, blur: true, fade: 32 }`，追加图片时滚动到末尾并保留渐变模糊。 |
+| 横向滚动与文字渐隐 | [list.js](../../src/ui/list.js) 的 `horizontalList(box, className, options)` 返回 `{ track, append }`。在 `track` 上更新列表或用 `append(item)` 追加元素。列表内置 `horizontalWheel(list)`，独立横向滚动区域也可直接使用它。纵向滚轮平滑横移，到边缘后交回外层滚动。原生横向手势和缩放不受影响，开启减少动效时直接定位。会话快捷标签和机器人占用列表只在被截断的一端或两端显示透明度蒙版，通过 `fade` 指定宽度（像素）。纵向会话列表使用 `edgeViewport(className, content, { blur: false })`。图片流使用 [frameStrip](../../src/create/timeline.js)，在横向视口统一渐隐图片和模糊层。`onAppend(list, first)` 在一批元素布局完成后接收滚动容器及首个新增项。旧图向左让位，新图从上方依次落入。回看历史和减少动效时直接定位到末尾。 |
+| RUA 执行消息 | [timeline.js](../../src/create/timeline.js) 按回复分段，[execution.js](../../src/create/rua/execution.js) 展示相机、拼图、动作与本段协作消息。三个列表复用公共滚动渐隐曲线，用 `edge-composite` 在模糊合成后渐隐，文字使用互补遮罩防重影。滚轮到达上下边界后，剩余距离交给主消息列表。会话快捷菜单和会话列表运行时显示加载动画，休眠时换为静态 `Zz`。执行标题用灯泡、终端、沙漏区分思考、执行和显式等待，并行动作优先显示执行状态。执行期间面板保持展开，结束时收起为摘要，突出用时和操作数，保留展开回看的入口。[结果标记](../../src/create/rua/outcome.js) 只解析最终回复开头，未声明时显示已结束。相机标签与控制栏共用浮窗开关状态。图片按原始比例靠左排列，复用 [renderFrame](../../src/notebook/image-preview.js)，[RUA 会话](../../src/create/rua/session.py) 在抓帧、拼图或编码前独立发送已知尺寸。进入视口后先淡入同尺寸占位，再在原位淡入解码后的图片。靠近可视区域时再载入图片，仅实际帧参与统计、历史和模型输入。正常结束时仅 `display()` 显式分享的图片附在回复下方。中断时图片只保留在执行面板。 |
+| RUA 动作流 | [activity.js](../../src/create/rua/activity.js) 按 Worker 执行批次合并连续同类操作，同时收纳与异步动作并发的操作。保留逐项结果和实际次数，独立下发的动作分开展示。SIM 和 REAL 控制动作均用主题色，预演和观察用普通色。流式预览源码，完整顶层语句增量执行，最终单元只运行剩余代码。长列表按块跳过屏外布局。[smoothWheel](../../src/ui/list.js) 统一滚轮和自动跟随，上翻暂停，回到底部恢复。展开详情时保持消息标题位置。[文字边缘](../../src/create/rua/edge-blur.js) 沿用列表模糊参数，直接合成原始文字和模糊结果，避免透出清晰字形。末段底部不加渐隐。 |
 | 列表与选择 | [list.js](../../src/ui/list.js) 的 `updateKeyedList` 按稳定键复用行。目录项、动作、工具和配置用同类数据生成。 [choice-state.js](../../src/ui/choice-state.js) 提供统一选择状态。 |
 | 按钮和提示 | [controls.js](../../src/ui/controls.js) 提供 DOM 按钮、菜单与浮层定位。[prompt.js](../../src/ui/prompt.js) 提供确认和输入对话框。动画时长、曲线与系统减弱动态效果设置由 [lite-motion.js](../../src/ui/lite-motion.js) 提供。 |
 | 对话框、弹层、开关 | [dialog.js](../../src/ui/dialog.js)、[overlays.js](../../src/ui/overlays.js)、[toggle-field.js](../../src/ui/toggle-field.js)。沿用组件的焦点、键盘、可访问名称和状态语义。 |
@@ -52,8 +56,8 @@
 | 需要 | 现有资源 |
 | --- | --- |
 | 机器人视觉网格、各物理后端与 SDK 环境 | [public/models/](../../public/models/)、[public/physics/](../../public/physics/)、[public/notebook/](../../public/notebook/)、[public/python/](../../public/python/)。共享场景环境见 [src/scenes/shared/runtime/](../../src/scenes/shared/runtime/)，包括 `position`、`lift`。 |
-| 机器人升降台与末端 | B01–B07 使用[可动升降台和夹爪](../../resources/notebook/model.py)。固定高度场景通过 [mount_lift](../../resources/models/lift.py) 保持原基座高度和关节索引。左右腕按变体各装一种[末端](../../src/scenes/shared/build/robot/end_effectors.py)，检查占位块是否已移除。 |
-| 教学场景分配 | A01、B08 共用 [shared/tabletop](../../src/scenes/shared/build/tabletop/)，B08 默认使用 `shared/tabletop/hand`。B09、B10 和 C01 共用 [shared/tags](../../src/scenes/shared/build/tags/scene.py) 的圆柱、杯垫和相机配置。注册入口见 [catalog](../../src/scenes/index.js)。 |
+| 机器人升降台与末端 | B01–B07 使用[可动升降台和夹爪](../../resources/notebook/model.py)。固定高度场景通过 [mount_lift](../../resources/models/lift.py) 保持原基座高度和关节索引。每个 SIM 机器人节点选择一种双腕[末端](../../src/scenes/shared/build/robot/end_effectors.py)，检查占位块是否已移除。 |
+| 教学场景分配 | A01、B08 共用 [shared/tabletop](../../src/scenes/shared/build/tabletop/)，B08 在机器人节点上指定 `"effector": "hand"`。B09、B10 和 C01 共用 [shared/tags](../../src/scenes/shared/build/tags/scene.py) 的圆柱、杯垫和相机配置。注册入口见 [catalog](../../src/scenes/index.js)。 |
 | 原生模型导出、打包和压缩 | [resources/native.py](../../resources/native.py)、[export.py](../../resources/models/export.py)、[pack.py](../../resources/models/pack.py)、[compress-models.mjs](../../resources/models/compress-models.mjs)。需要更新 KeyIK Hands 时显式使用 `--weights`，按 [实际脚本](../../resources/models/supersonic_lite.py) 生成 SuperSonicLite。 |
 | 工作区封面与投稿 | scene/ui/preview.webp 随包导入导出。见 [创作与发布](workshop.md) 和 [工作区拍摄](../../src/workshop/cover.js)。 |
 | 场景封面和加载预览 | [capture.mjs](../../resources/previews/capture.mjs)、[convert.py](../../resources/previews/convert.py)、[preview.js](../../resources/previews/preview.js)。构图和交付规则见 [新例程工作流](new-scene.md#缩略图和加载占位)。 |
@@ -64,7 +68,7 @@ CAD 使用锁文件中的 [occt-import-js](https://github.com/kovacsv/occt-impor
 构建从该包的 dist 读取 JS 配套的 WASM，输出许可与来源到 licenses/occt/。更新或替换时按上游构建说明成对生成 JS 和 WASM，重建网站并测试 STEP 和 IGES 标准件。
 转换和定位的区别见 [CAD 位姿精修](../../resources/cad-pose/README.md)。
 
-[模型打包](../../resources/models/compress-models.mjs) 对 meshopt 数据块去重，同一例程的末端变体共享一个 geometry.bin。
+[模型打包](../../resources/models/compress-models.mjs) 对 meshopt 数据块去重，各工位的私有几何写入各自的 geometry.bin。LV1 的两种公共外观来自 `shared/position` 和 `shared/wuji`。
 机器人公共网格单独缓存。工作区按需将已解码的刚体[另存为 OBJ](workspace-runtime-plan.md#编辑和复用几何)。
 Vite 由 [compression.mjs](../../resources/models/compression.mjs) 生成带内容哈希的 gzip 传输资源。
 清单保留逻辑键、版本 URL 和传输体积，公共下载器负责解压和缓存。录制绑定对应的模型版本。更多发布规则见 [部署与访问控制](deployment.md)。

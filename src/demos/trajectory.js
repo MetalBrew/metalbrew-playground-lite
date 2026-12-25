@@ -10,7 +10,8 @@ export function validateRecording(data, spec) {
     !assetVersion(data.modelVersion) ||
     !Array.isArray(data.frames) ||
     data.frames.length < 2 ||
-    !spec?.models.includes(data.model)
+    !spec ||
+    spec.model !== data.model
   )
     throw new Error(msg.trajectory.format);
   spec.validate?.(data, validation);

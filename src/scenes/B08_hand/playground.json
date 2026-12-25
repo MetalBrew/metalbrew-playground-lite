@@ -4,11 +4,7 @@
   "scene": "scene/models/world.xml",
   "teleop": false,
   "real": true,
-  "effectors": [
-    "gripper",
-    "hand"
-  ],
-  "effector": "hand",
+  "robots": [{"id": "Cyan", "effector": "hand"}],
   "mode": "workcell",
   "title": {
     "zh": "Wuji Hand 2 灵巧手",

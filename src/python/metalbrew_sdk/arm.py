@@ -144,7 +144,6 @@ class Arm:
         arc=None,
         keyik=False,
         other_goal=None,
-        preview_warnings=None,
         acceleration=0.8,
     ):
         if not (0 < speed < math.inf and 0 < acceleration < math.inf):
@@ -211,31 +210,8 @@ class Arm:
         if keyik:
             path[1:] = robot.keyik_path(start, targets)
         steps = np.max(abs(np.diff(path, axis=0)), axis=1)
-        check_contacts = backend.environment == "sim" or preview_warnings is not None
-        if check_contacts:
-            a = start
-            for segment in range(1, n + 1):
-                b = start.copy()
-                b[axes] = path[segment]
-                step = steps[segment - 1]
-                count = max(1, math.ceil(step / 0.025))
-                for i in range(1, count + 1):
-                    pair = backend.self_collision(
-                        b if i == count else a + (b - a) * (i / count)
-                    )
-                    if pair:
-                        message = (
-                            f"Path would cause a self-collision: {pair} "
-                            f"(segment {segment}/{n}, sample {i}/{count})"
-                        )
-                        if backend.environment == "sim":
-                            raise ValueError(message)
-                        preview_warnings.append(message)
-                        check_contacts = False
-                        break
-                if not check_contacts:
-                    break
-                a = b
+        if backend.environment == "sim" and not backend.rua:
+            backend.check_path(start, axes, path)
         duration = max(
             1.5 * distance / speed,
             math.sqrt(6 * distance / acceleration),
@@ -299,7 +275,7 @@ class Arm:
                 else None,
             }
 
-    def follow(self, state, path, duration, axes, jaw=None, hand=None):
+    def follow(self, state, path, duration, axes, jaw=None, hands=()):
         if jaw is not None:
             opening = self.gripper.start_angle(jaw)
             duration = max(duration, abs(jaw - opening) / JAW_SPEED)
@@ -314,8 +290,8 @@ class Arm:
                 self.gripper.command(jaw, opening, elapsed)
             u = min(elapsed / duration, 1.0)
             u = u * u * (3 - 2 * u)
-            if hand is not None:
-                hand(u)
+            for move in hands:
+                move(u)
             t = n * u
             k = min(int(t), n - 1)
             np.multiply(delta[k], t - k, out=sample)
@@ -347,13 +323,13 @@ class Hand:
 
     def feedback(self):
         """Joint angles, effort, limits and fingertip positions in base metres, thumb first."""
+        return self._feedback(self.robot.angles(required=False, side=self.side))
+
+    def _feedback(self, joints):
         backend = self.device()
         q, effort, error = backend.transport.handFeedback(self.index).to_py()
-        joints = (
-            self.robot.angles(required=False, side=self.side) if q is not None else None
-        )
         tips = None
-        if joints is not None:
+        if joints is not None and q is not None:
             xyz = backend.transport.fingerTips(self.index, joints.tolist(), q).to_py()
             origin, rotation = backend.base()
             tips = (np.asarray(xyz).reshape(5, 3) - origin) @ rotation
@@ -477,6 +453,8 @@ class Gripper:
         self.device()
         with self.robot.control_session(gripper=True, tool_only=True) as state:
             start = self.start_angle(goal)
+            if state.backend.rua:
+                state.backend.check_path(state.q, frames=[{self.index: [(0, goal)]}])
             duration = max(state.dt, abs(goal - start) / JAW_SPEED)
             self.robot.execute(
                 duration,

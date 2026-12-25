@@ -1,5 +1,4 @@
 import { modelFolder } from '../workspace/assets.js';
-import { modelKey } from '../workspace/config.js';
 import { coverPath } from '../../resources/workshop/archive.mjs';
 import { t } from './common.js';
 
@@ -13,8 +12,7 @@ function frame(ctx, current) {
   try {
     if (!current) {
       const { files } = ctx.project;
-      const key = modelKey(JSON.parse(files.get('playground.json')));
-      const { camera: pose } = JSON.parse(files.get(modelFolder(key) + 'camera.json'));
+      const { camera: pose } = JSON.parse(files.get(modelFolder + 'camera.json'));
       camera.position.fromArray(pose.position);
       camera.lookAt(...pose.target);
     } else camera.lookAt(controls.target);

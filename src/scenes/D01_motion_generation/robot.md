@@ -1,6 +1,6 @@
 # Semi-LV1
 
-固定基座，身体 19 轴，左右末端分别为灵巧手（20 轴）或夹爪（1 轴）。+X 向前，+Y 向机器人左侧，+Z 向上。
+固定基座，身体 19 轴，左右均使用 Wuji Hand 2 灵巧手（每只 20 轴）。+X 向前，+Y 向机器人左侧，+Z 向上。
 角度为局部轴弧度，范围见当前项目 robot.json 中的 lower、home、upper，按 joint_names 的顺序对应。
 
 | 关节 | 从零位附近改变时的主要效果 |
@@ -14,10 +14,6 @@
 | waist_yaw / head_yaw | 正值向机器人左侧转，负值向右 |
 | waist_roll | 正值向机器人右侧倾，负值向左 |
 | waist_pitch / head_pitch | 正值前倾/低头，负值后仰/抬头 |
-
-## 夹爪
-
-按 robot.json 的 hands 分侧读取 drive。夹爪关节为 dm_left_gripper_drive_joint 或 dm_right_gripper_drive_joint，0 张开，upper 闭合。measure_pose 返回夹爪中心 tcp 和驱动角 drive。
 
 ## Wuji Hand 2 手指
 

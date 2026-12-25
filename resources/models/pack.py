@@ -12,11 +12,12 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 SCENES = ROOT / "src/scenes"
 PUBLIC = ROOT / "public"
+HAND_MODEL = "shared/wuji"
 
 
 def runtime(name):
-    scene, _, variant = name.partition("/")
-    return SCENES / scene / "runtime" / variant
+    scene, _, key = name.partition("/")
+    return SCENES / scene / "runtime" / key
 
 
 def resource_keys(name, document):
@@ -159,8 +160,9 @@ def pack_scenes(source, manifest, *, split_meshes=False):
             "camera": manifest[name].get(
                 "camera", {"position": position.tolist(), "target": center.tolist()}
             ),
-            "preview": f"scenes/{name}/preview.webp",
         }
+        if name != HAND_MODEL:
+            config["preview"] = f"scenes/{name}/preview.webp"
         (folder / "scene.json").write_text(
             json.dumps(config, separators=(",", ":")) + "\n"
         )

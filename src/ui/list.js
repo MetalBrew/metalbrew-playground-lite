@@ -106,6 +106,14 @@ export function updateKeyedList(list, rows, items, keyFor, render, axis = 'y') {
 }
 
 export function horizontalWheel(list) {
+  return smoothWheel(list, 'x');
+}
+
+// Share one moving destination between wheel input and live list updates.
+function scrollMotion(list, axis) {
+  const offset = axis === 'x' ? 'scrollLeft' : 'scrollTop';
+  const size = axis === 'x' ? 'clientWidth' : 'clientHeight';
+  const extent = axis === 'x' ? 'scrollWidth' : 'scrollHeight';
   let frame, target, position, applied, time;
   function step(now) {
     frame = null;
@@ -121,6 +129,36 @@ export function horizontalWheel(list) {
     applied = list.scrollLeft;
     frame = requestAnimationFrame(step);
   }
+  function move(to, instant = false) {
+    const current = list[offset];
+    target = Math.max(0, Math.min(list[extent] - list[size], to));
+    if (instant || motion.reduced() || target === current) {
+      cancelAnimationFrame(frame);
+      frame = null;
+      list[offset] = target;
+    } else {
+      if (!frame || applied !== current) {
+        time = performance.now();
+        applied = position = current;
+      }
+      frame ??= requestAnimationFrame(step);
+    }
+  }
+  function by(delta) {
+    const current = list[offset];
+    const continuing = frame && current === applied && (target - current) * delta > 0;
+    const requested = (continuing ? target : current) + delta;
+    move(requested);
+    return { rest: requested - target, moved: current !== target };
+  }
+  return { move, by };
+}
+
+const parentMotions = new WeakMap();
+
+export function smoothWheel(list, axis = 'y', chain) {
+  const { move, by } = scrollMotion(list, axis);
+  const size = axis === 'x' ? 'clientWidth' : 'clientHeight';
   list.addEventListener(
     'wheel',
     (event) => {
@@ -129,21 +167,14 @@ export function horizontalWheel(list) {
         max = list.scrollWidth - list.clientWidth;
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list.clientWidth : 1;
       const delta = event.deltaY * unit;
-      const continuing = frame && left === applied && (target - left) * delta > 0;
-      target = Math.min(max, Math.max(0, (continuing ? target : left) + delta));
-      if (!continuing) {
-        cancelAnimationFrame(frame);
-        frame = null;
-        if (target === left) return;
-        time = performance.now();
-        applied = position = left;
+      const { rest, moved } = by(delta);
+      // Use the pending destination, so rapid wheel events chain before the animation settles.
+      const parent = rest && chain && list.closest(chain);
+      if (parent) {
+        if (!parentMotions.has(parent)) parentMotions.set(parent, scrollMotion(parent, axis));
+        parentMotions.get(parent).by(rest);
       }
-      event.preventDefault();
-      if (motion.reduced()) {
-        cancelAnimationFrame(frame);
-        frame = null;
-        list.scrollLeft = target;
-      } else frame ??= requestAnimationFrame(step);
+      if (parent || moved) event.preventDefault();
     },
     { passive: false },
   );
