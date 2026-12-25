@@ -14,6 +14,7 @@ SIM enters its working pose on first use. REAL reads do not acquire control.
   With KeyIK enabled, one target holds the opposite wrist in base coordinates.
   Dual targets accept xyz or xyz+wxyz per side and return both measured poses in .tcps.
   Preview uncertain routes with dry_run=True on goto, arc, write or write_chain before committing. Read .ok and .get('why') for the plan and .get('warning') separately.
+  Compare feasible goto or arc previews using .ik_error[side] (error_m, err_deg) and .duration. These are planning estimates. Verify the result after motion.
   On self-collision rejection, use the named links and segment to change the target or route via a waypoint, then retry.
   Partial feedback limits the check to measured links.
   Previews do not predict prop contact.
