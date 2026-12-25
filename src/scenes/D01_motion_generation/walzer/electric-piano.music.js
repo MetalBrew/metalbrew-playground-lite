@@ -1,37 +1,52 @@
-import { note, song, stack } from 'walzerjs';
+import { note, song } from 'walzerjs';
 
-const piano = (part) => part.sound('grand').attack(0.002).release(0.32).room(0.15, 2.2);
-
-const melody = piano(note(`
-  <[e5 e5 f5 g5] [g5 f5 e5 d5] [c5 c5 d5 e5] [e5 _ _ d5 d5 _ _ _]
-   [e5 e5 f5 g5] [g5 f5 e5 d5] [c5 c5 d5 e5] [d5 _ _ c5 c5 _ _ _]>
-`))
-  .velocity('<[.77 .7 .78 .87] [.84 .73 .69 .63] [.72 .64 .73 .81] [.8 .65 .71] [.88 .79 .86 .97] [.93 .84 .77 .7] [.81 .72 .79 .85] [.86 .67 .81]>')
-  .nudge('.213 .208 .217 .21')
-  .gate('<.72 .72 .72 [.76 .76 .76 .46 .82 .82 .82 .82] .72 .72 .72 [.76 .76 .76 .46 .82 .82 .82 .82]>')
+const melody = note(`
+  <[~ ~ [g4,c5] [g4,c5] ~ g4 [g4,g5] [g4,g5]]
+   [~ ~ [g4,d5] [g4,d5] ~ g4 c5 d5]
+   [[g4,e5] _ [g4,e5] [g4,e5] _ [g4,d5] _ g4]
+   [[a4,e5] _ [a4,g5] [a4,g5] _ ~ [g5,g6] [g5,g6]]
+   [~ ~ [g5,c6] [g5,c6] ~ ~ [g5,g6] [g5,g6]]
+   [~ ~ [g4,d5] [g4,d5] ~ e5 [g4,f5] [g4,e5]]
+   [[g4,e5] _ _ _ ~ [c4,e4] _ [g3,c4]]
+   [[c4,e4,a4] _ _ _ _ _ ~ ~]>
+`)
+  .sound('grand')
+  .velocity('.84 .68 .78 .7 .74 .59 .86 .73')
+  .accent('<.92 .97 1 1.07 1.04 .99 .82 .76>')
+  .nudge('.154 .151 .16 .153 .15 .158 .148 .155')
+  .gate(0.68)
+  .release(0.36)
   .pan(0.56)
-  .gain(0.82);
+  .gain(0.62);
 
-const leftHand = piano(stack(
-  note(`<[ [c3,e3,g3] [g2,b2,d3] ] [ [c3,e3,g3] [g2,b2,d3] ]
-         [ [a2,c3,e3] [c3,e3,g3] ] [ [c3,e3,g3] [g2,b2,d3] ]>`).during('0-4'),
-  note(`<[ [c3,e3,g3] [g2,b2,d3] ] [ [c3,e3,g3] [g2,b2,d3] ]
-         [ [a2,c3,e3] [f2,a2,c3] ] [ [g2,b2,d3] [c3,e3,g3] ]>`).during('4-8'),
-))
-  .velocity('<.59 .52 .56 .49 .69 .62 .66 .71>')
-  .nudge(0.2)
+const leftHand = note(`
+  <[[f2,f3] c3 f3 a3 c4 _ f3 _]
+   [[g2,g3] d3 g3 b3 d4 _ [g2,g3] _]
+   [[c2,c3] g2 c3 e3 g3 _ c3 _]
+   [[a2,a3] e3 a3 c4 e4 a4 a2 _]
+   [[f2,f3] c3 f3 a3 c4 f4 f3 _]
+   [[g2,g3] d3 g3 b3 d4 _ [g2,g3] _]
+   [[c2,c3] g2 c3 e3 g3 _ c3 _]
+   [[a2,a3] e3 a3 c4 e4 _ ~ ~]>
+`)
+  .sound('grand')
+  .velocity('.7 .49 .56 .51 .61 .48 .56 .47')
+  .accent('<.92 .98 1 1.08 1 .96 .85 .74>')
+  .nudge('.14 .147 .144 .151 .145 .153 .143 .149')
   .gate(0.79)
-  .pan(0.44)
-  .gain(0.44);
+  .release(0.46)
+  .pan(0.43)
+  .gain(0.47);
 
 export default song(
   {
-    title: 'Beethoven · Ode to Joy',
+    title: 'The Truth That You Leave · Pianoboy',
     bpm: 120,
     bars: 8,
     loop: false,
     tail: 0.8,
-    master: { gain: 1.45, ceiling: -1.2 },
+    each: (track) => track.attack(0.002).room(0.14, 2.15).roomlp(5400),
+    master: { gain: 1.25, ceiling: -2 },
   },
   { melody, leftHand },
 );

@@ -57,9 +57,9 @@ for s, d in [("right", 1), ("left", -1)]:
     g = strike(0, 0.073)
     rebound = strike(0.115, 0.095)
     for k, y in {
-        "shoulder_pitch": -0.43 + 0.16 * w,
+        "shoulder_pitch": -0.43 + 0.055 * w,
         "elbow": 0.045 + 0.15 * w + 0.08 * (g - rebound),
-        "wrist_pitch": 0.065 + 0.11 * w + 0.29 * g - 0.19 * rebound,
+        "wrist_pitch": 0.065 + 0.13 * g,
         "shoulder_roll": -d * (0.32 + 0.088 * z + 0.18 * f),
         "shoulder_yaw": d * (0.24 + 0.135 * z - 0.06 * f),
         "wrist_roll": -d * (0.23 + 0.21 * w),
@@ -81,17 +81,8 @@ for s, d in [("right", 1), ("left", -1)]:
             put(h + n + "_" + k, v + (0.25 + 0.035 * i) * g - 0.07 * i * rebound)
 put("waist_yaw_joint", 0.209 * z)
 put("waist_roll_joint", -0.086 * z)
-put("waist_pitch_joint", 0.073 + 0.076 * np.cos(np.pi * t / 0.6))
-put(
-    "head_pitch_joint",
-    wave(
-        [
-            (i * 0.3, 0.32 if i % 4 == 0 else 0.235 if i % 2 == 0 else 0.045)
-            for i in range(31)
-        ]
-        + [(9.47, 0.035)]
-    ),
-)
+for joint, pitch in [("waist", 0.073), ("head", 0.2)]:
+    motion["tracks"][joint + "_pitch_joint"] = [[0, pitch], [motion["duration"], pitch]]
 put("head_yaw_joint", -0.235 * z)
 
 print(check_sync(contacts))

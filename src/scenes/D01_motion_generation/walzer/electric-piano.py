@@ -34,12 +34,24 @@ for side, s in [("left", 1), ("right", -1)]:
     strikes = [[] for _ in fingers]
     for at, chord in chords.items():
         chord.sort()
-        position = (chord[0][0] - (32 if s == 1 else 76)) / 5
-        hand.append((at, position))
+        low, high = chord[0][0], chord[-1][0]
+        center = (low + high) / 2
+        hand.append((at, (center - (51 if s == 1 else 73)) / 13))
         if s == 1:
-            hand.append((at + chord[0][1], position))
-        for j, (pitch, length, velocity) in enumerate(chord):
-            finger = 4 - 2 * j if s == 1 else [72, 74, 76, 77, 79].index(pitch)
+            if len(chord) == 2:
+                root = low
+                fingering = [4, 0]
+            else:
+                fingering = [
+                    {0: 4, 7: 2, 12: 1, 15: 0, 16: 0, 19: 1, 24: 0}[low - root]
+                ]
+        elif len(chord) == 1:
+            fingering = [{67: 0, 72: 2, 74: 3, 76: 3}[low]]
+        elif len(chord) == 2:
+            fingering = [0, 4 if high - low >= 9 else 3 if high - low >= 7 else 2]
+        else:
+            fingering = [0, 2, 4]
+        for finger, (_, length, velocity) in zip(fingering, chord, strict=True):
             strikes[finger].append((at, length, velocity))
     for joint, base, scale in [
         ("shoulder_roll", s * 0.23, -0.044),
@@ -57,12 +69,13 @@ for side, s in [("left", 1), ("right", -1)]:
         for j, (at, length, velocity) in enumerate(hits):
             end = at + length
             lift = min(0.09, (hits[j + 1][0] - end) / 2) if j + 1 < len(hits) else 0.11
+            if keys[-1][0] < at - 0.1:
+                keys.append((at - 0.1, 0))
             keys.extend(
                 [
-                    (max(keys[-1][0], at - 0.1), 0),
-                    (at, 0.6 + 0.4 * velocity),
+                    (at, 0.64 + 0.36 * velocity),
                     (end, 0.76),
-                    (end + lift, 0),
+                    (end + lift, max(0, 0.8 - 10 * lift)),
                 ]
             )
             contacts.append(

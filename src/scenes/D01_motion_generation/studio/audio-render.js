@@ -54,9 +54,11 @@ export function renderAudio({ music, duration, speech, effects }) {
   const { sampleRate: rate, samples: backing, levels, timeline } = music;
   const frames = Math.round(rate * duration);
   const channels = [new Float32Array(frames), new Float32Array(frames)];
-  const gain = Math.min(3, 10 ** ((-17 - levels.rms_db) / 20), 10 ** ((-1 - levels.peak_db) / 20));
+  const ceiling = 10 ** (-3 / 20);
+  const gain = Math.min(3, 10 ** ((-18 - levels.rms_db) / 20), ceiling / 10 ** (levels.peak_db / 20));
   const voiceAt = (index) => speech?.[index] ?? 0;
-  let duck = 0;
+  let duck = 0,
+    peak = 0;
   for (let i = 0; i < frames; i++) {
     const at = (i * sampleRate) / rate,
       n = Math.floor(at);
@@ -69,6 +71,13 @@ export function renderAudio({ music, duration, speech, effects }) {
     for (let channel = 0; channel < 2; channel++) {
       const value = voice + (backing[offset + channel] ?? 0) * volume;
       channels[channel][i] = value;
+      peak = Math.max(peak, Math.abs(value));
+    }
+  }
+  if (peak > ceiling) {
+    const trim = ceiling / peak;
+    for (const channel of channels) {
+      for (let i = 0; i < frames; i++) channel[i] *= trim;
     }
   }
   return encodeFlac(channels, rate);
