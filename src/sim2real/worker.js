@@ -1,3 +1,4 @@
+import { nextDeadline } from './clock.js';
 import { msg } from '../locales/index.js';
 import { handFeedback, initialHandAngles } from './hand-feedback.js';
 
@@ -12,7 +13,7 @@ export function createRemote(send, info, meta) {
   let jaws = {},
     hands = {},
     endEffector = null;
-  let started;
+  let deadline;
   let sample,
     serial = 0,
     lease,
@@ -43,10 +44,11 @@ export function createRemote(send, info, meta) {
   }
 
   function read(data) {
-    const snapshot = status();
-    started = performance.now();
-    const time = started / 1000;
+    const now = performance.now();
+    deadline ??= now;
+    const time = now / 1000;
     if (lease && !body) return { time };
+    const snapshot = status();
     const q = data.qpos,
       v = data.qvel;
     for (let i = 0; i < q.length; i++) qpos[i] = q[i];
@@ -56,6 +58,17 @@ export function createRemote(send, info, meta) {
       qpos[meta.qadr[i]] = row?.[0] ?? NaN;
       qvel[meta.dofs[i]] = row?.[1] ?? NaN;
       torque[i] = row?.[2] ?? NaN;
+    }
+    if (meta.lift && Number.isFinite(snapshot.lift?.height))
+      qpos[meta.lift.qadr] = q[meta.lift.qadr] = snapshot.lift.height;
+    for (let i = 0; i < sides.length; i++) {
+      const side = sides[i];
+      const angles =
+        meta.tools[side] === 'gripper' ? snapshot.grippers?.[side] : snapshot.hands?.[side]?.[0];
+      if (!angles) continue;
+      const axes = meta.hand_q[i];
+      for (let j = 0; j < axes.length; j++)
+        if (Number.isFinite(angles[j])) qpos[axes[j]] = q[axes[j]] = angles[j];
     }
     return { time, qpos, qvel, torque };
   }
@@ -68,6 +81,7 @@ export function createRemote(send, info, meta) {
 
   function stop() {
     const owned = lease;
+    deadline = undefined;
     lease = null;
     activation = null;
     endEffector = null;
@@ -91,8 +105,7 @@ export function createRemote(send, info, meta) {
       return jointRow(status(), jointIndices.get(name)).slice(0, 3);
     },
     receive(state) {
-      if (!Number.isFinite(state.t) || state.t <= sample?.t) return;
-      sample = state;
+      if (!sample || state.t > sample.t) sample = state;
     },
     controlEvent(event) {
       if (!lease || event.lease !== lease) return;
@@ -107,13 +120,15 @@ export function createRemote(send, info, meta) {
     async start(kind, options, controlBody, selection) {
       if (activation || lease) throw new Error(msg.robot.active);
       const grippers = kind === 'gripper',
-        wuji = kind === 'wuji_hand2';
-      if (!controlBody && !grippers && !wuji) throw new Error(msg.robot.handUnsupported);
+        wuji = kind === 'wuji_hand2',
+        lift = kind === 'lift' && info.lift;
+      if (!controlBody && !grippers && !wuji && !lift) throw new Error(msg.robot.handUnsupported);
       body = controlBody;
       const attempt = (activation = Symbol());
       try {
         const subset = selection !== null;
-        const result = await request(subset ? 'acquire-joints' : body ? 'acquire' : 'acquire-hand', {
+        const op = lift ? 'acquire-lift' : subset ? 'acquire-joints' : body ? 'acquire' : 'acquire-hand';
+        const result = await request(op, {
           grippers,
           hands: wuji ? options : {},
           joints: body ? (selection ?? meta.joints) : [],
@@ -121,17 +136,16 @@ export function createRemote(send, info, meta) {
         if (activation !== attempt) throw new Error(msg.robot.ended);
         lease = result.lease;
         if (result.state) this.receive(result.state);
-        const feedback = status();
         commandRows = result.joints.map((name) => meta.joints.indexOf(name));
         if (commandRows.includes(-1)) throw new Error(msg.robot.mismatch);
-        rows = new Array(commandRows.length);
+        rows = commandRows.map(() => new Array(5));
         if (grippers)
           for (const side of info.grippers) {
-            const q = result.jaws?.[side] ?? feedback.grippers?.[side]?.[0];
+            const q = result.jaws?.[side] ?? sample?.grippers?.[side]?.[0];
             if (!Number.isFinite(q)) throw Error(msg.robot.incomplete);
             jaws[side] = q;
           }
-        hands = Object.fromEntries(result.hands.map((side) => [side, initialHandAngles(feedback, side)]));
+        hands = Object.fromEntries(result.hands.map((side) => [side, initialHandAngles(status(), side)]));
         endEffector = kind;
         activation = null;
       } catch (error) {
@@ -139,12 +153,15 @@ export function createRemote(send, info, meta) {
         throw error;
       }
     },
-    write(positions) {
-      if (!lease || !body || positions.length !== sources.length) throw new Error(msg.robot.invalidCommand);
+    lift(height) {
+      if (!lease || endEffector !== 'lift') throw Error(msg.robot.invalidCommand);
+      return request('lift', { lease, height });
+    },
+    write(command) {
+      if (!lease || !body) throw new Error(msg.robot.invalidCommand);
       for (let i = 0; i < commandRows.length; i++) {
-        const q = positions[commandRows[i]];
-        if (!Number.isFinite(q)) throw new Error(msg.robot.invalidCommand);
-        rows[i] = q;
+        const axis = commandRows[i];
+        for (let k = 0; k < 5; k++) rows[i][k] = command[k][axis];
       }
       return sendCommand();
     },
@@ -180,8 +197,9 @@ export function createRemote(send, info, meta) {
       return sendCommand();
     },
     cycle(dt) {
-      const remaining = started + dt * 1000 - performance.now();
-      if (remaining > 0) return new Promise((resolve) => setTimeout(resolve, remaining));
+      const now = performance.now();
+      deadline = nextDeadline(deadline ?? now, dt * 1000, now);
+      return new Promise((resolve) => setTimeout(resolve, deadline - now));
     },
     async observation(name) {
       const frame = await this.camera(name, null, 2);

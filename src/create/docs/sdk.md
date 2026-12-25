@@ -1,13 +1,13 @@
-# Notebook API 速查
+# Lite Python SDK
 
-[编写约定](notebook-sdk.md) · [SDK 源码](../../src/python/metalbrew_sdk/) ·
-[基本例程](../../src/scenes/B01_feedback/zh/notebook.ipynb) · [自动化例程](sim2real-workcells.md)
+用 `read_file(path="/sdk/index.jsonl", query="Arm.move")` 查询签名、实现路径和行号。查看完整源码可用 `shell` 的 `rg -n` 或 `sed -n`。
+[运行环境](runtime.md) 和 [Notebook 格式](formats/notebook.md) 分别说明执行边界和文件约定。参考 [反馈例程](../../scenes/B01_feedback/zh/notebook.ipynb) 和 [自动化例程](../../scenes/C01_tag_pick/zh/notebook.ipynb)。
 
 ## 选择机器人
 
-先核对 [例程配置及 REAL 支持范围](workspace-runtime-plan.md#real-接口与待联调项)。例程、聊天和工作区使用同一个活动后端。切换执行器后重新创建与旧模型绑定的 SDK 对象。
+先核对 [例程配置及 REAL 支持范围](devices.md)。例程、聊天和工作区使用同一个活动后端。切换执行器后重新创建与旧模型绑定的 SDK 对象。
 
-每个机器人例程从独立的初始化代码格开始。按面板选一次机器人，需要时创建升降台、灵巧手等对象。下一格再读取、计算或移动。
+脚本和 Notebook 共用同一入口。按面板选择后端和机器人，需要时创建升降台、灵巧手等对象。
 
 ```python
 # 导入机器人
@@ -20,8 +20,8 @@ robot = real() if __REAL__ else sim()
 robot.model.NAME
 ```
 
-从 `metalbrew_sdk.robot` 单独导入 `Robot` 时，`Robot()` 自动绑定面板选择的后端，无需再调 `init()`。切换环境后重跑初始化格。下文默认使用 Lite 的同步接口。
-动作和拍照完成后才执行下一行，直接在单元格末尾写调用即可看到返回值。
+从 `metalbrew_sdk.robot` 单独导入 `Robot` 时，`Robot()` 自动绑定面板选择的后端，无需再调 `init()`。切换环境后重新创建句柄。下文默认使用 Lite 的同步接口。
+动作和拍照完成后才执行下一行。用 print 或显示函数输出要核对的反馈。
 
 同步等待依赖 WebAssembly JSPI 和可挂起的 Python 执行上下文。浏览器或回调不支持时，等待类调用会在执行前报错，读取当前快照不受影响。
 可显式导入 `sim` 或 `real`，必须与面板选择一致。同一机器人只开一个控制会话。不要对同步方法写 `await`，否则动作会先执行，随后等待普通返回值时报错。
@@ -32,7 +32,7 @@ REAL 需要 Notebook 协议 v1 的 Gateway。原生 OS 默认仿真，真机需�
 | 能力 | SIM | REAL |
 | --- | --- | --- |
 | 关节反馈、位置控制、控制会话、灵巧手 | 按场景模型提供 | 取决于设备和网关授权。已接入的动作会驱动真机 |
-| 升降台 | 带可动升降台的模型可读写 | 只读 |
+| 升降台 | 带可动升降台的模型可读写 | 升降柱在线且授权后可读写 |
 | 相机取帧 | RGB，可选深度和标定信息 | 网关提供完整 JPEG，无深度 |
 | 位姿计算对象 `Pose` | 可用 | 可用 |
 | 腕部正逆解、工具中心运动、夹爪快捷操作 | 需要对应模型和末端 | 根据操作使用对应的模型、工具和运动链反馈。动作需要网关控制权 |
@@ -42,7 +42,7 @@ REAL 需要 Notebook 协议 v1 的 Gateway。原生 OS 默认仿真，真机需�
 ## 在同一场景中控制多台机器人
 
 点击 SIM 顶栏的机器人头像，展开「机器人」列表和模拟交互屏。可在列表中添加、选择、编辑或移除机器人。位置、朝向和颜色在工作区 `playground.json` 的 `robots` 数组中设置。
-场景道具和约束由 MJCF 定义。编辑完成后重载场景，再按 ID 绑定机器人。详见[工作区配置](workspace-runtime-plan.md)。
+场景道具和约束由 MJCF 定义。编辑完成后重载场景，再按 ID 绑定机器人。详见[工作区配置](formats/playground.md)。
 
 B11 的 Cyan 和 Amber 已在工作区中定义。用 `Robot(instance=...)` 精确选择，切换顶栏选中项不会改变已绑定的目标。读取状态不会申请控制权。
 以下代码在 SIM 中同步设置目标，在 REAL 中依次移动两台设备的右肘。
@@ -70,7 +70,7 @@ else:
 
 - **分配实例**　`sim(model=None)` 优先使用选中的匹配实例，再分配未使用的实例，不足时自动添加并更新工作区。支持 `semi_lv1` 和 `semi_lv1_lift`。
   明确指定 `Robot(backend="sim")` 也执行分配。只需当前选中项时用 `Robot()`。
-- **同步运动**　`scene.run(robots, step, *, duration=None)` 由 [Playground 仿真扩展](../../src/python/metalbrew_playground/scene.py) 提供，仅适用于 Lite SIM。
+- **同步运动**　`scene.run(robots, step, *, duration=None)` 由 [Playground 仿真扩展](../../python/metalbrew_playground/scene.py) 提供，仅适用于 Lite SIM。
   参与者使用相同控制频率，回调按传入顺序接收各台机器人的状态。每周期读取全部反馈，写入全部目标，再推进一次共享时钟。与 `Robot.run()` 一样，时长单位为秒，回调返回 `False` 可提前结束。
   每台机器人只允许一个写会话。
 - **坐标转换**　腕部与工具位姿相对各自基座。
@@ -81,10 +81,7 @@ else:
 - 普通聊天或 Notebook 用 `RUA(instance=id)` 绑定一台。每台机器人都有独立的 RUA 会话。切换面板或顶栏选中设备不会改变已有会话的目标。移除、改名或替换机器人时，旧会话会被清除。
   相机返回的 `frame.instance` 可用于检查来源。
 - **控制会话**　`session()` 管理当前控制循环。Playground 任务结束时释放浏览器内部占用，SIM 状态由浏览器维护，REAL 应用生命周期由 OS 管理。
-  SIM 支持 `position_filter`，`loop` 或 `run` 可用 `torque_compensation` 提供补偿上下文。
-
-在本地运行 Vite 后，执行 `uv run --with playwright python resources/notebook/multi_sim.py` 可验证自动分配、双机同步、相机归属、坐标变换、修改工作区后的重载和 ZIP 重导入。
-可用 `VITE_PORT` 和 `CHROMIUM` 指定端口和浏览器。
+  SIM 和 REAL 支持 `position_filter`，`loop` 或 `run` 可用 `torque_compensation` 提供补偿上下文。
 
 ## Lite 新增接口
 
@@ -111,11 +108,11 @@ OS 已有的 `robot.pose()` 在 Lite 采用本地求解器，和正解一起列�
 | `hand.move(angles, *, duration=0.8)` | 整手 5×4（rad）或按指指定，如 `{"index": 0.6, "thumb": [None, -0.4, 0.3, 0.2]}`。标量弯末两节，`None` 和未指定的手指保留起始目标。 |
 | `robot.hands(left=L, right=R, duration=0.8)` | 两手同步插值，返回实测角度。也可传 `frames=[{"right": {"index": 0.6}, "duration": 0.3}, {"left": {"thumb": 0.2}, "right": {"index": 0}}]`，每帧可指定时长，一次会话执行。 |
 | `lift = robot.lift`、`lift.height` | 读取升降台行程（m）。无反馈、位置无效或有故障时返回 `None`。SIM 和 REAL 的 `lift.status` 都提供 `height`、`position_valid`、`motor_enabled`、`faults`，无样本时为 `None`。 |
-| `lift.move(height, *, duration=2)` | 仅 SIM 可用。在会话外调用，自动启停，运行指定秒数并返回此时的行程（m）。 |
+| `lift.move(height)` | SIM 和 REAL 均在会话外调用，只传绝对高度（m）。按实测高度判断到位，误差在 3 mm 内时返回实测值。 |
 
 ### 位姿和腕部运动学
 
-[位姿](../../src/python/metalbrew_sdk/geometry.py)从 `metalbrew_sdk.robot` 导入 `Pose`。
+[位姿](../../python/metalbrew_sdk/geometry.py)从 `metalbrew_sdk.robot` 导入 `Pose`。
 SDK 的位置以机器人基座为原点，x 向前、y 向左、z 向上，单位 m。升降时基座一起移动。四元数按 w、x、y、z 排列。腕部逆解和工具移动都接受 xyz、xyz 加 wxyz 或 `Pose`。
 只给 xyz 会保留对应部位的当前朝向。
 
@@ -135,11 +132,11 @@ SDK 的位置以机器人基座为原点，x 向前、y 向左、z 向上，单�
 | `robot.home(*, duration=1.0)` | 本体回到场景初始关节角，保留道具位置和夹爪开度，返回关节角反馈。放在控制会话外调用。 |
 | `arm.tcp` | 读取工具中心点（TCP）的基座系位姿。平行夹爪的 TCP 在两指垫之间。WUJI Hand2 使用掌部刚体坐标原点，指尖位置还取决于手指关节角。 |
 | `arm.move(target, *, speed=0.15, acceleration=0.8, linear=True)` | 按速度（m/s）和加速度（m/s²）规划并执行 TCP 运动。指令结束即返回实测 `Pose`，反馈不全时为 `None`。 |
-| `arm.pick_place(pick, place, *, clearance=0.055)` | 按当前夹爪朝向连续抓放，坐标为基座系 xyz（米）。横移高度取较高目标加 clearance。返回抓取开度 `width_m`、释放时 TCP 位置 `at` 和偏差 `error_m`。`stages` 记录闭合、抬升、到达放置点和释放后的开度与驱动力矩。 |
+| `arm.pick_place(pick, place, *, clearance=0.055)` | 按当前夹爪朝向连续抓放，坐标为基座系 xyz（米）。固定放点时横移高度取较高目标加 clearance。`place` 也可传无参函数，抬起后调用并用返回的 xyz 放置；定位失败会中止，不沿用上次放点。返回抓取开度 `width_m`、释放时 TCP 位置 `at` 和偏差 `error_m`。`stages` 记录闭合、抬升、到达放置点和释放后的开度与驱动力矩。 |
 | `arm.gripper`、`arm.gripper.open()`、`arm.gripper.close()` | 选择平行夹爪，张开或合拢，两个动作均返回开度估计值（m）。`width` 是开度，`effort` 是驱动关节力矩（N·m）。 |
 | `with robot.motion() as state` | 多步移动和开合共用一次控制会话，搬运时保持夹紧指令。单步调用自动管理会话。 |
 
-[末端移动](../../src/python/metalbrew_sdk/arm.py)默认沿直线插点求解。`linear=False` 只求终点逆解，再做关节插值。
+[末端移动](../../python/metalbrew_sdk/arm.py)默认沿直线插点求解。`linear=False` 只求终点逆解，再做关节插值。
 普通 Notebook 的 SIM 检查关节限位和路径自碰撞，REAL 直接传递目标，机端负责执行限制。RUA 的两种后端都在下发动作前检查自碰撞。IK 仍使用模型的关节范围，路径规划不自动绕开外部障碍。动作结束不等待误差收敛，不自动补发修正动作。
 
 ### 相机与 AprilTag
@@ -151,18 +148,20 @@ SDK 的位置以机器人基座为原点，x 向前、y 向左、z 向上，单�
 | `frame.center` | 当前帧中心的像素坐标 `(x, y)`。使用 `frame.rgb[y, x]` 读取颜色。 |
 | `resolution=(宽, 高)`、`ev`、`crop=(x,y,宽,高)` | SIM 可改分辨率和数字增益（每档乘 2），REAL 沿用设备参数。两种后端均可裁剪。 |
 | `frame.crop(roi)`、`frame.frame_id`、`frame.K`、`frame.project(xyz)` | 裁剪保留帧 ID，主点随裁剪平移。标定帧可读内参并把基座系坐标投影为 N × 2 像素。反投影无效深度得到 NaN，越界时抛出异常。 |
-| `frame.position`、`frame.rotation`、`frame.focal`、`frame.time` | 相机在基座系的位置、朝向、像素焦距和采集时间（秒）。REAL 未提供曝光时间时 time 为 None。外参的适用范围见[相机标定](devices.md#real-相机标定)。 |
+| `frame.position`、`frame.rotation`、`frame.focal`、`frame.time` | 相机在基座系的位置、朝向、像素焦距和采集时间（秒）。REAL 未提供曝光时间时 time 为 None。外参的适用范围见[相机标定](cameras.md#real-相机标定)。 |
 | `frame.rays(uv)`、`frame.deproject(uv)` | 前者用标定数据求基座系射线方向（沿光轴深度为 1，未归一化），后者再用深度求三维点（m）。输入 `[u, v]` 或 N × 2，均返回 N × 3。单点用 `frame.deproject([u, v])[0]`，像素数组用 `[v, u]`。 |
 | `camera.tags(*, size=0.024, family="36h11", samples=1, frame=None)` | 用标定 RGB-D 的深度平面或标定 RGB 的正方形 PnP 定位 AprilTag，返回整数 ID 到基座系 `Pose` 的字典。`size` 是黑框外边长（m）。OpenCV 按需加载。 |
 
 已知 1 号标签可见时，`robot.head.tags()[1].position` 直接给出位置。未识别的 ID 不出现在结果中，同帧重复 ID 会报错。
 复用已有 RGB-D 帧时传 `frame=frame` 并保持 `samples=1`。多帧时按 ID 对各坐标取中位数，朝向取最接近中位位置的样本。
-见[相机实现](../../src/python/metalbrew_sdk/camera/__init__.py)和[定位算法](../../src/python/metalbrew_sdk/camera/tags.py)。
+见[相机实现](../../python/metalbrew_sdk/camera/__init__.py)和[定位算法](../../python/metalbrew_sdk/camera/tags.py)。
 
 ### RUA 机器人直推
 
-普通机器人聊天默认加载[机器人直推技能](../../src/create/skills/rua/SKILL.md)。
-Notebook 和普通聊天可直接调用[同一组接口](../../src/python/metalbrew_sdk/rua.py)。
+升降版在 `s = robot.state()` 中提供 `s.lift["height"]` 和 `s.lift["range"]`（米）。`robot.lift(0.16)` 设置绝对行程，返回动作结束时的实测高度。
+
+专用 RUA 自动加载，普通聊天按需读取[机器人直推技能](../skills/rua/SKILL.md)。
+Notebook 和普通聊天可直接调用[同一组接口](../../python/metalbrew_sdk/rua.py)。
 
 ```python
 from metalbrew_sdk.rua import RUA
@@ -176,7 +175,8 @@ f = robot.look("head", grid=True)
   SIM 默认把各视角的 RGB、深度和相机位姿放在同一批次，使用相同的仿真时间。
   用 `views["head"]`、`views["left"]` 和 `views["right"]` 原帧测量，不用拼图坐标。
 - RUA 聊天的 `observe()` 更新 `s`、`views`、`f` 和灵巧手反馈 `hands`。
-  `start` 和 `before` 分别保存本轮首次和上一次观测的 `s`、`views`、`hands`。可按相机对照画面和末端变化。
+  `start` 和 `before` 分别保存本轮首次和上一次观测的 `s`、`views`、`hands`。`history` 按时间顺序保留最近四次。历史位置不是当前定位结果。
+  `s.time` 是 SIM 仿真时间或 REAL 网关快照时间（秒）。`s.targets` 为最近一次关节或 TCP 运动的指令角，`s.error_rad` 为指令角减实测角，仅含有反馈的目标关节。指令不是执行回执。
 - RUA 会话标题的「相机」数字按当前机器人可用的本体通道和已开放的环境相机计数。本体通道合并为一个始终开放的列表项。SIM 外部相机默认关闭，可通过例程 `cameras[].robots` 或会话菜单开放，REAL 默认开放已添加镜头。可以在运行中调整。
 - RUA 会话的自动观察只采集本体。用 `robot.onboard(name)` 按卡片中的名称读取本体镜头。`robot.onboard("head")` 使用控制栏选择的头部镜头。预览选择不影响带标定的 `robot.camera("head")`。用 `robot.external_cameras()` 查看已开放的环境镜头 ID、备注和可用的垂直视场角。用 `e = robot.external("Top")` 取一帧，`robot.look(e)` 显示。环境镜头只返回 RGB 和可用的内参信息，不提供外参和深度。
 - RUA 会话在聊天中逐行展示实际运行的外层 SDK 调用。点开可查看参数、反馈和这段 Python 代码。预演不会驱动机器人，指令完成也不代表任务成功。
@@ -197,7 +197,7 @@ f = robot.look("head", grid=True)
   `robot.triangulate((f,uv),(g,vw),...)` 解多条射线的最近点。平行或落在相机后方的交点不可用。
 - `robot.locate(points,(f,uvs),(g,other_uvs),initial=None)` 对已知物体局部点和各帧对应像素做 PnP 初始化，再联合最小化所有视角的像素重投影误差。
   至少四个非共线点，顺序一致，允许单帧或多帧。返回 pose、frames 和每帧各点的 error_px。多视角观测期间物体与基座的相对位姿须保持不变。
-- `robot.models()` 列出[授权模型](workspace-runtime-plan.md#为-rua-授权物体几何)，`robot.model(id)` 按需读取拟合句柄，包含局部包围盒 bounds 和尺寸 size（米）。
+- `robot.models()` 列出[授权模型](scene.md#为-rua-授权物体几何)，`robot.model(id)` 按需读取拟合句柄，包含局部包围盒 bounds 和尺寸 size（米）。
   同一型号可以有多个实例。RUA 会话不挂载工作区。Notebook 与普通聊天还能通过 `robot.model("scene/models/part.step",scale=1.0)` 读取局部网格。
   支持 STEP、IGES、BREP、OBJ、STL、内嵌静态 GLB。也可直接提供包含米制 vertices、零起始 triangles 的字典，均为 N×3，各最多 50 万行。
 - `r = robot.pose(f,id,position,quaternion)` 用灰度边缘精修基座系近似位姿，支持模型 ID、句柄或网格。
@@ -206,6 +206,7 @@ f = robot.look("head", grid=True)
   传入该帧实例 `mask=` 时改与掩码边界比较并返回 iou。
 - `robot.remember("cup-A",id,r)` 把结果追加到 `robot.objects["cup-A"]`。按实例自行命名，记录模型、位姿、帧号和收敛状态。历史观测不会自动跟随物体运动。
   记录仅属于当前 RUA 对象，RUA 会话每轮重新创建。
+- `s = robot.state()` 的 `s.targets` 是最近一次完成的本体动作目标角，`s.error_rad` 为目标减实测角。REAL 的 `s.joints[name]` 只返回实测角 `[q]`（rad），不提供 `s.command`。SIM 保留实测 `[q,dq,tau]` 和末帧指令 `s.command[name] = [kp,kd,q,dq,tau]`。
 - `RUA(instance=id, solver="ik")` 默认使用普通逆解。显式指定 `solver="keyik"` 联合求解腰和双臂。单目标保持对侧腕部在基座坐标系的位姿。
   `goto(left=xyz, right=xyz)` 同步移动两个 TCP，两侧均可传 xyz 或 xyz+wxyz，返回 `tcps`。使用 `solver="ik"` 可指定单臂独立运动。
 - `robot.goto(xyz, by=delta, side="right")` 的 `by` 用米，省略 xyz 时相对当前 TCP。
@@ -218,10 +219,10 @@ f = robot.look("head", grid=True)
   夹爪只报告 `width_m`、`effort`，不推断受阻或夹持。
   `robot.hand(side)` 返回与 `arm.hand.feedback()` 相同的数据，支持 `.angles`、`.effort`、`.limits`、`.tips`、`.error`。
   `goto` 和 `arc` 可用 `hand=` 同步改变同侧手型。
-- `robot.write_chain(angles, side="left", duration=1)` 按 `robot.state().chains["left"]` 顺序一次同步写入腰和左臂。用 `write` 字典可选关节或同步双臂，共用腰部目标。
+- `robot.write_chain(angles, side="left", duration=1)` 按 `robot.state().chains["left"]` 顺序一次同步写入腰和左臂。用 `write` 字典可选关节或同步双臂，共用腰部目标。两者均可在 SIM 和 REAL 传 `dry_run=True`，从当前反馈检查限位和自碰撞，不申请真机写入权。成功返回 `.ok`、`.joints`、`.duration`（秒），反馈不全时查看 `.get("warning")`，预检失败查看 `.why`。
 - `robot.write(joints, duration=1)`、`robot.hands(left=L, right=R)`、`robot.gripper("open")` 和 `robot.home()` 都会驱动设备。
   需要回位时，移动前先用 `robot.state()` 记录本轮起点。REAL 读取状态和相机不申请控制，不用仿真数据补全。SIM 首次使用时进入工作姿态。
-  REAL 首次控制进入 Playground RUN，跨任务保留最后目标，直到结束控制、断开或机端停止。
+  REAL 首次控制进入 Playground RUN。同页任务结束或取消后保留最后目标。离开例程或点击「回到 IDLE」时恢复待机，保留配对，不请求失能。切页回位期间，新控制申请等待机端允许。网关拒绝单帧时，RUA 结束当前动作并返回原因；根据实测状态重新规划，不自动重发被拒动作。
 - `robot.tags()` 从头部相机直接返回标签 ID 到 `Pose` 的映射。
   RUA 用 `goto`、`arc`、`gripper` 等原子操作组合阶段，在 Python 中按实测反馈分支。Notebook 的 `arm.pick_place` 仍可使用。
   用实测位置和物体尺寸计算目标，不读取道具真值。
@@ -229,23 +230,16 @@ f = robot.look("head", grid=True)
   首个调用里换行结束的顶层赋值、导入和表达式可边生成边执行。复合语句与协作调用等完整代码，按序执行且同轮保留变量。`/stop` 或断流不回滚、不重放已发送动作。
   首次启动 REAL RUA 前，本浏览器会显示现场责任提示。阅读 3 秒后可以确认，取消则不开始任务。普通聊天仍使用原权限设置。
 - 以下是隔离 RUA 会话专用接口。
-  - REAL 自动观察仅请求设备上报的本体相机。单路取图或解码失败时保留其他有效帧，下一次观察重试。所有镜头都不可用时，仍可读取关节和夹爪状态。
+  - REAL 自动观察仅请求设备上报的本体相机。按相机序号取后继帧，发出动作指令后首次观察先读取网关当前序号，再等该路更新。序号不代表曝光与关节采样硬同步。单路取图或解码失败时保留其他有效帧，下一次观察重试。所有镜头都不可用时，仍可读取关节和夹爪状态。
   - `observe("left", crop=(x,y,w,h))` 仅发送局部图，`views["left"]` 仍保留这次完整标定帧。`observe(None)` 只刷新状态。要复用已有帧可调用 `robot.look(views["head"].calibrated(), crop=box)`。
   - `robot.track("head", (x,y,w,h), threshold=.65)` 用该相机默认分辨率下的原始像素选框，每路同时一个目标。后台按首帧纹理做局部归一化相关匹配。查看 `track.head` 的 `box`、`score`、`lost` 和 `age_ms`。大位移、尺度变化、遮挡和重复纹理可能导致丢失或误匹配。传入 `None` 取消。
+  - `robot.watch_joints(names)` 订阅一组关节，空参取消。`m["sensors"]["joints"]` 中的 `joints` 与 `s.joints` 格式一致；`time` 为快照秒数，`age_ms` 为收到该样本后的毫秒数。检查缺测与 `error`。
   - `robot.watch_grip("left", window_s=1, drop_m=.002, closed_m=.002)` 订阅实测开度和驱动力矩。抓稳后启用，可用 `enabled=False` 取消。窗口至多 20 秒或 512 个样本。开度低于闭合阈值或窗口内至少三个有效样本且下降区间占比达到 60% 并累计缩小到阈值时提醒。反馈缺失另报。告警本身不会中断或收紧夹爪。
-  - `robot.launch("goto", xyz, side="left")` 异步提交一个动作，也支持 `arc`、`write`、`gripper` 和 `hands`。`m=robot.monitor(timeout=.25, history=True)` 读取最近状态和未消费事件，有事件即返回。用 `m["sensors"]["grip.left"]["history"]` 查看时间、开度与力矩。未消费的事件随下一次推理发送。需要快速干预时让模型在本地 Python 写判断。
+  - `robot.launch("goto", xyz, side="left")` 异步提交一个动作，也支持 `arc`、`write`、`gripper`、`hands` 和 `lift`。`m=robot.monitor(timeout=.25, history=True)` 读取最近状态和未消费事件，有事件即返回。用 `m["sensors"]["grip.left"]["history"]` 查看时间、开度与力矩。未消费的事件随下一次推理发送。需要快速干预时让模型在本地 Python 写判断。
+  - `robot.join(stop_if=判断函数)` 在本地对当前监测快照及后续传感器更新调用判断函数，返回真则中断当前动作并返回状态。判断函数只读快照，不调用机器人。未订阅或未收到新样本时不能靠它检测停更。
   - 再发设备请求前用 `robot.join()` 等待结果或 `robot.interrupt()` 中断本任务的当前异步动作。检查 `.motion` 和 `.get("result")`。等待失败时抛出异常，已有运动不回滚。结束任务会释放订阅。
-- 「默认模型」用于设置页测试和未指定模型的会话。在会话栏选定模型后，仅该会话优先使用所选模型。后台唤起 RUA 时沿用目标会话的选择。
-- 在「模型 → 高级」查看同一供应商与模型最近一次 Agent 请求或连接测试的 Model Transport。调试数据中的 `api.transport` 记录通道、增量标记和回退原因，`api.request` 记录对应请求。每轮独立建链，历史压缩或图片窗口变化后重建。
-  浏览器直连配置的供应商，线上、本地开发和预览均无 Lite 转发。Responses 优先通过 WebSocket 子协议鉴权。浏览器握手不可用时走 HTTP，服务端拒绝 `previous_response_id` 后回退完整上下文。WebSocket 始终使用 `store=false`。HTTP 默认不允许保存，勾选后可使用 `store=true`。
-  自动模式按模型和端点声明选择协议。Gemini 允许保存后优先使用 Interactions 和 `previous_interaction_id`。端点不可用时 Responses 回退 Chat Completions，Interactions 回退 GenerateContent。手选协议固定端点。Messages、Chat Completions 和 GenerateContent 发送完整上下文，提示缓存单独统计。收到输出后断流不重试。
-  失败通道在当前页面短暂跳过，点击「测试模型」会重新直连。测试使用合成色块和工具回传，并用首轮随机码校验增量续接。模型列表不可用时可刷新，或在默认模型中选择「自定义」填写模型 ID。
-  工具图片超过六张时保留首张、最近三张和最新整批，用户附件一直保留。自动拼图为 JPEG，较大的 RGB 显示图在压缩后更小时用 JPEG 发送，本地保留显示原图。
 - 仅在 RUA 聊天里，可用 `@skill` 标记独立的顶层函数（无其他装饰器、类型注解或动态默认值）。整格成功才保存，同名替换。下一轮只恢复函数定义，不自动执行；实测结果可用于改写函数。
   技能不得依赖本轮临时全局变量。编辑历史消息时，技能回退到该轮之前。重置会话清空技能，切换项目重建 SIM 会话，REAL 会话和技能跟随本页同一连接。`/new` 开普通聊天，`/delete` 删除普通聊天或请求重置当前 RUA 会话。
-- 在运行 Vite 的开发环境中，用 `uv run --with playwright python resources/notebook/rua_sim.py` 验证 C01。
-  可设置 `VITE_PORT` 和 `CHROMIUM`。加 `--hanoi` 可运行[三环汉诺塔](../../resources/notebook/rua_hanoi.py)。
-  脚本只在 SIM 运行，控制程序退出后由独立评分代码检查落点。
 
 #### 按安装侧使用末端
 
@@ -274,6 +268,10 @@ print(predicted.gaps["index"], measured.gaps["index"])
 RUA 的 Python 环境提供 `team`。可用 `display(frame)` 将拍摄的照片展示在聊天回复中。单机也可以休眠，多机可在同一例程、同一环境中互发消息。
 传递坐标时注明机器人、参考系与单位，收到消息后结合自身观察核实。
 
+任务委派由 Lite 附上本轮用户原话（`userTask`），队友的 `text` 说明分工。例如 `team.wake("Amber", "请检查右侧托盘")`。
+接收方在用户要求的范围内直接执行，无需用户逐台重复指示。继续委派沿用原话，用户唤醒时以新消息为准。
+没有用户任务时只发送协作信息。历史记录不会触发执行，委派不改变设备控制权限。
+
 普通 Agent 用 `rua_session` 列举、查看、发消息或停止当前环境中的 RUA 会话。发送以 Agent 署名，可带一张工作区或 /media 图片，REAL 下沿用该 Agent 的控制权限。
 Notebook 和原生 SDK 不提供页面会话工具。
 
@@ -281,9 +279,9 @@ Notebook 和原生 SDK 不提供页面会话工具。
 | --- | --- |
 | `team.peers()` | 返回其他机器人的 `id`、`active` 和 `last_direct_id`。active 表示 RUA 正在运行，不代表机器人已获得控制权。没有私聊时，最近私信编号为 None。 |
 | `team.sleep()` | 等待用户、Agent 或其他 RUA 发来会话消息。保留本轮变量和已有占用，等待时不请求模型。仅在无动作待执行时使用，并在此结束当前代码单元。 |
-| `team.wake(peer, text, image=None)` | 向对方的会话发送消息，启动空闲会话、唤醒休眠会话，或向活动会话追加消息。image 可为相机帧或 RGB 数组。 |
+| `team.wake(peer, text, image=None, *, delegate=True)` | 默认附上用户原话。启动空闲会话、唤醒休眠会话，或向活动会话追加消息。image 可为相机帧或 RGB 数组。 |
 | `team.broadcast(text, image=None)` | 发布公共留言，返回消息编号。 |
-| `team.send(peer, text, image=None)` | 向指定机器人私聊，返回消息编号。接收方可以按相同方式回复。 |
+| `team.send(peer, text, image=None, *, delegate=False)` | 私信留言，返回消息编号。传入 `delegate=True` 附上用户原话。不会唤醒对方。 |
 | `team.history(peer=None, after=0, before=None)` | 默认读取公共留言，传入对方 ID 则读取双方往来。返回编号在指定范围内的最近 12 条，不含边界。将最早一条的编号传入 before 可向前翻页。 |
 | `team.wait_for(after, peer=None, timeout=15)` | 等待指定私聊或公共留言中编号大于 after 的第一条他人消息。超时返回 None。最长等待 60 秒，任务停止时取消。 |
 
@@ -296,35 +294,35 @@ Notebook 和原生 SDK 不提供页面会话工具。
 
 ## 关节与控制会话
 
-[机器人入口](../../src/python/metalbrew_sdk/robot.py)导出 `Robot`、`real`、`sim` 和 `Pose`。以下用同步入口举例。
+[机器人入口](../../python/metalbrew_sdk/robot.py)导出 `Robot`、`real`、`sim` 和 `Pose`。以下用同步入口举例。
 
 | 调用 | 作用 |
 | --- | --- |
 | `robot.init(model=None, ip=None)` | 可选初始化。可核对型号，`ip` 只选择已配对设备。 |
 | `robot.model`、`robot.available_joints()` | 查看型号、总线、增益、参考位置和已注册关节名。 |
-| `robot.read(name=None)` | 如 `robot.read("right_elbow")` 返回角度、角速度、力矩。省略名字返回按完整关节名索引的字典。本体控制会话内只返回本周期已选关节的反馈，受控关节反馈缺失会中止控制。真机会话外只返回有反馈的关节。约束位置后端力矩为 `None`。 |
-| `robot.write(*, kp=None, kd=None, dq=None, tau=None, duration=1.0, **joints)` | 如 `robot.write(right_elbow=0.8, left_elbow=0.9)` 同时设置两肘，按参数顺序返回实测角度。时长用秒。动力学支持增益、速度和前馈力矩，显式 `tau` 替代自动补偿。REAL 只发目标角，不接受 `kp`、`kd`、`dq`、`tau`，机端按 `qd` 和 `command` 补偿后发送 MIT，目标速度始终为 0 rad/s。 |
-| `state = robot.prepare()` | 准备控制器。可设置 `start_zero=False`、`joints`、`gains`、`control_hz`（默认 100）、`compensation_source`。`gains`、`compensation_source` 仅用于动力学仿真。动力学仿真支持 `position_control=False` 和 `mode`（`q`、`qd`、`none`）。 |
+| `robot.read(name=None)` | 如 `robot.read("right_elbow")` 返回角度、角速度、力矩。省略名字返回按完整关节名索引的字典。会话内读取已选关节，真机会话外只返回有反馈的关节。不等待新帧。约束位置后端力矩为 `None`。 |
+| `robot.write(*, kp=None, kd=None, dq=None, tau=None, duration=1.0, **joints)` | 如 `robot.write(right_elbow=0.8, left_elbow=0.9)` 同时设置两肘，按参数顺序返回实测角度。时长用秒。显式 `dq` 或 `tau` 直接设置 MIT 目标，不插值。显式 `tau` 替代自动补偿，REAL 与原生 SDK 一样不接受手动注入非零力矩。 |
+| `state = robot.prepare()` | SIM、REAL 共用 `start_zero=False`、`joints`、`gains`、`control_hz=100`、`compensation_source="command"`、`mode="qd"`（也可用 `q`、`none`）。默认位置轨迹从相邻指令估算补偿速度，MIT 目标速度为零。`position_control=False` 直接采用指令速度。 |
 | `robot.run(step=None, *, duration=None, **session)` | 自动开关会话，循环调用同步函数 `step(state)`，回调返回 `False` 结束。省略回调时保持目标。 |
 | `with robot.session() as state`、`robot.loop(step=None, *, duration=None)` | 默认以当前反馈保持姿态。传入 `initialize=回调` 时由回调设置初始目标，需保留其他轴时先调用 `state.hold()`。`start_zero=True` 时在初始化后将目标角清零，每段循环开始时将目标角和目标角速度清零。该选项会改变实际运动目标。用 `robot.request_shutdown()` 请求停止，`robot.stopped()` 查询停止状态。 |
 | `state.names`、`state.indices(names)`、`state.q` | 关节顺序、按完整名称查下标、当前角度向量。跨周期保存数组用 `.copy()`。REAL 子集控制时，未受控且无反馈的轴以 `NaN` 标记。 |
 | `state.read(group=None)`、`state.hold()` | 会话内读取单关节三元组或关节组反馈。批量读取要求力矩反馈。`hold()` 把当前关节角写入位置目标。 |
 | `state.check_target(name, angle)` | 按完整关节名校验弧度值。非有限值或超出关节范围时抛出 `ValueError`，不改变目标。 |
-| `state.target`、`state.command` | 目标指向五行指令 kp、kd、q、dq、tau 的 q 行。REAL 只发送 q 行。周期、运行时间和序号用 `state.dt`、`state.elapsed`、`state.index`。SIM 按物理时间、REAL 按本地单调时钟推进，不等待反馈时间戳变化。 |
-| `robot.comp()`、`state.comp.tau(mode="q")` | 获得补偿器或从控制器计算重力补偿。默认 `mode="qd"` 包含速度效应。用 `state.comp.act_dofs` 将完整自由度结果映射到关节顺序。 |
+| `state.target`、`state.command`、`state.applied` | `target` 指向五行指令 kp、kd、q、dq、tau 的 q 行。`applied` 是 Lite 补偿后的 MIT 指令，不是执行回执。周期、运行时间和序号用 `state.dt`、`state.elapsed`、`state.index`。SIM 按物理时间、REAL 按本地单调时钟推进，不等待反馈时间戳变化。 |
+| `robot.comp()`、`state.comp.tau(mode="q")` | 获得补偿器或从控制器计算重力补偿。REAL 默认 `q`，SIM 默认 `qd`。显式选择 `qd` 可包含速度效应。用 `state.comp.act_dofs` 将完整自由度结果映射到关节顺序。 |
 
 ## 设备层
 
 - `arm.gripper` 的开合动作和 `hand.move()`、`hand.bend()` 会自动配置对应末端。
   直接使用底层控制时，在控制会话前用 `robot.eef.init("gripper")` 或 `robot.eef.init("wuji_hand2")` 配置匹配的末端。
   会话中使用 `position`、`effort` 和 `command`。灵巧手可传 `hands=` 配置左右手。
-- [灵巧手](../../src/python/metalbrew_sdk/eef/wuji_hand2.py)用 `available_hands()` 枚举，`WujiHand("right", control=False)` 只读。
+- [灵巧手](../../python/metalbrew_sdk/eef/wuji_hand2.py)用 `available_hands()` 枚举，`WujiHand("right", control=False)` 只读。
   控制用 `robot.eef.hand("right")` 的 `get_status()` 和 `control_pos(target)`，角度按五行四列排列。
   `DMGripper.control_pos(target)` 发送目标电机角度。
-  底层夹爪见 [DMGripper](../../src/python/metalbrew_sdk/eef/gripper.py)。
-- [升降台](../../src/python/metalbrew_sdk/lift/lift.py)用 `LiftControl("can2")` 创建对象，`height` 返回行程（m）。
+  底层夹爪见 [DMGripper](../../python/metalbrew_sdk/eef/gripper.py)。
+- [升降台](../../python/metalbrew_sdk/lift/lift.py)用 `LiftControl("can2")` 创建对象，`height` 返回行程（m）。
   可动仿真模型用 `enable()`、`control_height(height)` 和 `disable()`，调节期间需要推进仿真。
-- [原始相机](../../src/python/metalbrew_sdk/camera/camera.py)可从 `metalbrew_sdk.camera.camera` 导入 `Cameras`，用 `with Cameras(name) as cameras` 和 `cameras.next_frame(name, after_sequence=None, timeout=None)` 读取序号及 JPEG。
+- [原始相机](../../python/metalbrew_sdk/camera/camera.py)可从 `metalbrew_sdk.camera.camera` 导入 `Cameras`，用 `with Cameras(name) as cameras` 和 `cameras.next_frame(name, after_sequence=None, timeout=None)` 读取序号及 JPEG。
   等待超时（秒）或已关闭时返回 `None`。REAL 可指定上次序号，SIM 每次请求渲染。SIM 原始头部流是双目拼图，REAL 是单帧。
   `decode_jpeg(data)` 返回 BGR，高层 `capture()` 返回 RGB。
 - REAL 诊断入口有 `client.available_devices()`、`motor.DM_CANFD.MotorControl` 和 `waist_encoder.waist_encoder.WaistEncoder`。

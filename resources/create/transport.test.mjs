@@ -457,3 +457,51 @@ test('A failed upgrade is skipped for the next task but settings always retries 
   transport.close();
   assert.equal(upgrades, 2);
 });
+
+test('An expanded workspace catalog updates schemas and budget without restarting Responses', async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    requests.push(JSON.parse(init.body));
+    return stream(requests.length === 1, true);
+  });
+  const budgets = [];
+  const item = {
+    answer: '',
+    notes: [],
+    debug: {
+      model() {},
+      record(name, data) {
+        if (name === 'context.budget') budgets.push(data);
+      },
+    },
+  };
+  let tools = { check_connection: tool({ inputSchema: z.object({ color: z.string() }) }) };
+  await runLoop({
+    item,
+    config: { ...config, baseUrl: 'https://tools.example/v1', storeResponses: true },
+    signal: new AbortController().signal,
+    instructions: 'test',
+    prompt: [{ role: 'user', content: 'task' }],
+    refreshTools: () => tools,
+    async execute(call) {
+      assert.equal(call.input.color, 'red');
+      tools = { ...tools, observe: tool({ inputSchema: z.object({ depth: z.boolean() }) }) };
+      return { value: 'enabled', content: [] };
+    },
+    text() {},
+    usage() {},
+  });
+  assert.equal(requests.length, 2);
+  assert.deepEqual(
+    requests[1].tools.map((t) => t.name),
+    ['check_connection', 'observe'],
+  );
+  assert.equal(requests[1].previous_response_id, 'resp_1');
+  assert.deepEqual(
+    requests[1].input.map((i) => i.type ?? i.role),
+    ['system', 'function_call_output'],
+  );
+  assert.equal(budgets.length, 2);
+  assert.ok(budgets[1].schemaBytes > budgets[0].schemaBytes);
+  assert.ok(budgets[1].budget < budgets[0].budget);
+});

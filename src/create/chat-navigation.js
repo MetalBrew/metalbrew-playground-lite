@@ -180,7 +180,9 @@ export function chatNavigation(header, activate, newChat, remove) {
       'x',
     );
     const selected = tabs.get(activeId) ?? tabs.get(null);
-    if (selected !== last && scroller.clientWidth) {
+    const status = !!current?.task;
+    if ((selected !== last || status !== lastStatus) && scroller.clientWidth) {
+      lastStatus = status;
       last = selected;
       const left = selected.offsetLeft - scroller.scrollLeft;
       const right = left + selected.offsetWidth - scroller.clientWidth;
@@ -214,6 +216,6 @@ export function chatNavigation(header, activate, newChat, remove) {
       return row ?? element('strong', '', sceneEntry(item.folder)?.title ?? item.folder);
     });
   }
-  let last;
+  let last, lastStatus;
   return { shortcuts, update };
 }

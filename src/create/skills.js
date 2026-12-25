@@ -16,9 +16,19 @@ export const skills = Object.entries(sources)
     }
     return { id, zh, en, render, text: render() };
   });
-export function selectSkills(selected, directory) {
-  const defaultSkill = ['D01_motion_generation', 'D03_video_imitation'].includes(directory)
-    ? 'motion'
-    : 'rua';
-  return skills.filter((s) => selected.includes(s.id) || s.id === defaultSkill);
+
+export const skillGroups = {
+  automation: ['simulation', 'files'],
+  control: ['devices', 'simulation'],
+  experiments: ['simulation'],
+  motion: ['video', 'simulation'],
+  real: ['devices', 'cameras'],
+  rua: ['cameras'],
+  scene: ['simulation', 'devices', 'files', 'web'],
+  vision: ['simulation', 'cameras'],
+  workshop: ['workshop', 'simulation', 'devices', 'files'],
+};
+
+export function selectSkills(selected, motion) {
+  return skills.filter((s) => selected.includes(s.id) || (motion && s.id === 'motion'));
 }

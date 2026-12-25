@@ -29,20 +29,21 @@ export function deviceRoutes(permissionFor, active) {
     const { session } = data;
     const grant = permissionFor(session);
     const owns = () => route.lease?.session === session;
+    const authorized = (lease) => active() && grant?.allowed(device) && owns() && route.lease.id === lease;
     const current = () => routes.get(device) === route;
     if (!current()) return;
     if (data.type === 'remote-release') {
       if (owns() && route.lease.id === data.lease) releaseRemote(route);
     } else if (data.type === 'remote-command') {
-      if (active() && grant?.allowed(device) && owns() && route.lease.id === data.value.lease)
-        device.connection.command(data.value);
+      if (authorized(data.value.lease)) device.connection.command(data.value);
     } else if (data.type === 'remote-request') {
-      const control = data.op !== 'camera';
+      const control = data.op !== 'camera' && data.op !== 'lift';
       let attempt;
       try {
+        if (data.op === 'lift' && !authorized(data.args.lease)) throw Error('REAL control not authorized');
         if (control) {
           if (
-            !['acquire', 'acquire-joints', 'acquire-hand'].includes(data.op) ||
+            !['acquire', 'acquire-joints', 'acquire-hand', 'acquire-lift'].includes(data.op) ||
             !(await grant?.acquire(device, data)) ||
             !current() ||
             !grant?.allowed(device) ||
@@ -52,7 +53,7 @@ export function deviceRoutes(permissionFor, active) {
           attempt = grant.signal;
         }
         const result = control
-          ? await device.acquire(data.op, data.args)
+          ? await device.acquire(data.op, data.args, () => !attempt.aborted && current() && active())
           : await device.connection.request(data.op, data.args);
         if (control) {
           if (device.lease !== result.lease) throw Error(msg.robot.ended);

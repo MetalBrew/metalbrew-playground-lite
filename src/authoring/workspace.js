@@ -72,8 +72,5 @@ export function mountWorkspace({ panels, project, stage, runtime, status, motion
       toolbar.querySelector('.notebook-running-label').textContent = '';
       runtime.cancel();
     },
-    lab() {
-      throw Error('Use a private camera with position and target');
-    },
   });
 }

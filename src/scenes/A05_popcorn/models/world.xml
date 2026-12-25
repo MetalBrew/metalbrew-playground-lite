@@ -1,6 +1,6 @@
-<mujoco model="Semi_MetalBrew_LV1_S8_scene">
+<mujoco model="Semi_MetalBrew_LV1_scene">
   <compiler angle="radian" />
-  <option tolerance="1e-06" integrator="discrete" cone="elliptic" jacobian="sparse" iterations="30" ls_iterations="10" impratio="1.0" />
+  <option timestep="0.001" tolerance="1e-10" solver="Newton" iterations="100" integrator="discrete" cone="elliptic" jacobian="sparse" ls_iterations="10" impratio="1.0" />
   <statistic extent="1" center="0.15 0 0.3" />
   <visual>
     <global azimuth="140" elevation="-20" />

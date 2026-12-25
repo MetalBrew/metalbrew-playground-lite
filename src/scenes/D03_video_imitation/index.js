@@ -4,7 +4,8 @@ import { msg } from '../../locales/index.js';
 import zhIntro from './ui/home_zh.html?raw';
 import enIntro from './ui/home_en.html?raw';
 import { advancePoseTransition, createPoseTransition } from '../../simulation/pose-transition.js';
-import { createMotionStream } from '../../sim2real/motion.js';
+import { motionClock } from '../../sim2real/clock.js';
+import { createStudioControl } from '../../sim2real/motion.js';
 import './style.css';
 import Folder from '@icon-park/svg/es/icons/FolderOpen';
 import Edit from '@icon-park/svg/es/icons/Edit';
@@ -382,7 +383,8 @@ export function createStudio({ stage, environment, generation, resource, progres
       await open(film, cards.get(id).querySelector('button'), false);
     },
     reset() {
-      if (!motionStream.reset()) end();
+      end(false);
+      returnToIdle();
     },
   };
   function loadRobot() {
@@ -425,81 +427,78 @@ export function createStudio({ stage, environment, generation, resource, progres
     topbar.environment(real);
     if (!real) updateClock();
   }
-  function finishReturn(real) {
-    visual.setEnvironmentGhosted(real);
-    if (robot && !real && !selection) return returnToIdle();
-    if (robot) displayPose(robot.initialPositions);
-    if (!selection?.ready) return;
-    refresh();
-    if (!selection.atHome) align();
-    else if (selection.playing) seek(0);
+  let sequence = 0;
+  function sendMotion(done, stationary = done) {
+    const { positions, bias } = robot;
+    motionStream.frame({ sequence, positions, torque: bias.compute(positions, stationary), done });
   }
-  const motionStream = createMotionStream({
-    async prepare() {
-      const loaded = await loadRobot();
-      return { joints: loaded.jointNames, home: loaded.initialPositions };
-    },
-    current: () => robot?.positions,
-    pause() {
-      transition = null;
-      if (!selection) return;
-      selection.playing = false;
-      selection.atHome = true;
-      selection.time = undefined;
-      media.pause();
-      if (media.readyState && media.currentTime) media.currentTime = 0;
-      refresh();
-    },
-    preview: displayPose,
+  const runClock = motionClock((now) => {
+    step(now);
+    if (poseDirty) stage.invalidate();
+    const done = !transition && !selection?.playing;
+    sendMotion(done);
+    return !done;
+  });
+  function release() {
+    runClock(false);
+    motionStream.release();
+    transition = null;
+  }
+  function pause() {
+    release();
+    if (!selection) return;
+    selection.playing = false;
+    media.pause();
+    refresh();
+  }
+  const motionStream = createStudioControl({
+    model: () => robot.metadata,
+    onError,
+    pause,
     activate(real) {
       setEnvironment(real);
-      finishReturn(real);
+      visual.setEnvironmentGhosted(real);
+      stage.invalidate();
     },
-    disconnect(returning) {
-      setEnvironment(false);
-      if (returning) finishReturn(false);
-      else {
-        visual.setEnvironmentGhosted(false);
-        stage.invalidate();
+    send(type, { pose, real, target }) {
+      if (pose) {
+        robot.setPose(pose);
+        sendMotion(false, true);
       }
-    },
-    sample() {
-      const sampledAt = performance.now();
-      step(sampledAt);
-      if (poseDirty) stage.invalidate();
-      return {
-        sampledAt,
-        positions: robot.positions,
-        playing: !!transition || (!!selection?.ready && !media.paused && !media.ended),
-      };
+      transition = createPoseTransition(robot.positions, target, robot.jointNames);
+      lastStep = performance.now();
+      if (!transition) {
+        robot.applyPose(target);
+        poseDirty = true;
+        resume();
+      }
+      runClock(real);
+      stage.invalidate();
     },
   });
   function frameAt(time) {
     const { frames, rate } = selection.track;
     return Math.max(0, Math.min(time * rate, frames - 1));
   }
-  function moveTo(pose) {
-    transition = createPoseTransition(robot.positions, pose, robot.jointNames);
-    lastStep = performance.now();
-    if (!transition) {
-      robot.applyPose(pose);
-      poseDirty = true;
-      resume();
-    }
-    stage.invalidate();
+  function moveTo(target) {
+    motionStream.run('seek', { sequence: ++sequence, target });
   }
   function align() {
-    if (!selection?.ready || media.seeking || selection.atHome || motionStream.returning) return;
-    selection.time = selection.mediaTime = media.currentTime;
+    if (!selection?.ready || media.seeking) return;
+    selection.time = media.currentTime;
     selection.sample = createTrackSampler(selection.track, selection.time, target);
     moveTo(selection.sample(selection.time));
     refresh();
   }
-  function seek(time) {
-    media.pause();
-    selection.atHome = false;
+  function beginSeek() {
+    runClock(false);
+    motionStream.cancelSeek();
     transition = null;
+    media.pause();
     selection.time = undefined;
+  }
+  function seek(time) {
+    beginSeek();
     if (media.currentTime !== time) media.currentTime = time;
     if (!media.seeking) align();
   }
@@ -514,7 +513,7 @@ export function createStudio({ stage, environment, generation, resource, progres
     const current = selection;
     void media.play().catch((failure) => {
       if (selection !== current || failure.name === 'AbortError') return;
-      current.playing = false;
+      pause();
       if (failure.name !== 'NotAllowedError') loadStatus(msg.video.unavailable);
       else refresh();
     });
@@ -533,13 +532,7 @@ export function createStudio({ stage, environment, generation, resource, progres
       if (!selection?.ready || media.seeking || selection.time == null || media.readyState < 2) return;
       const time = media.currentTime;
       if (media.paused && !media.ended) return;
-      if (time < selection.mediaTime || (motionStream.tracking && time - selection.time > 0.12)) {
-        media.pause();
-        align();
-        return;
-      }
-      if (time === selection.time || (time === selection.mediaTime && media.readyState < 3)) return;
-      selection.mediaTime = time;
+      if (media.readyState < 3 && time === selection.time) return;
       if (motionStream.tracking && !media.ended) {
         const predicted = selection.time + dt * media.playbackRate;
         selection.time = predicted + (time - predicted) * (1 - Math.exp(-dt / 0.25));
@@ -566,15 +559,15 @@ export function createStudio({ stage, environment, generation, resource, progres
     playback.position(media.ended ? Math.round(time) : time, { value: time });
   }
   function breathing() {
-    return idle && !selection && !transition && !motionStream.tracking && !motionStream.returning;
+    return idle && !selection && !transition && !motionStream.tracking;
   }
   function renderFrame() {
     if (breathing()) {
       const now = performance.now();
       idleStart ??= now;
-      robot.previewIdle(idle((now - idleStart) / 1000, target));
+      robot.setPose(idle((now - idleStart) / 1000, target));
       poseDirty = true;
-    } else if (!motionStream.tracking && !motionStream.returning) step();
+    } else if (!motionStream.tracking) step();
     if (poseDirty) {
       visual.update({ poses: robot.snapshot() });
       poseDirty = false;
@@ -590,7 +583,6 @@ export function createStudio({ stage, environment, generation, resource, progres
       selection.playing,
       media.ended || media.currentTime >= media.duration,
     );
-    playback.seek.disabled = motionStream.returning;
     draw();
   }
   function refreshVolume() {
@@ -629,6 +621,7 @@ export function createStudio({ stage, environment, generation, resource, progres
     loading.querySelector('ol').hidden = !!error;
     updateLoadingSteps(loading.querySelector('ol').children, done);
     if (error) {
+      pause();
       selection.failed = true;
       selection.ready = false;
       showVolume(false);
@@ -643,12 +636,13 @@ export function createStudio({ stage, environment, generation, resource, progres
     loading.hidden = true;
     controls.hidden = false;
     skeleton.disabled = false;
-    if (selection.atHome || motionStream.returning) refresh();
+    if (motionStream.tracking && !selection.playing) refresh();
     else align();
   }
 
   function end(restore = true) {
     if (!selection) return;
+    release();
     const focus = selection.button;
     showVolume(false);
     if (selection.url) URL.revokeObjectURL(selection.url);
@@ -662,7 +656,7 @@ export function createStudio({ stage, environment, generation, resource, progres
     elements.library.classList.remove('has-video');
     if (restore) {
       focus.focus({ preventScroll: true });
-      if (robot && !motionStream.returning) returnToIdle();
+      if (robot && !motionStream.tracking) returnToIdle();
     }
   }
 
@@ -888,7 +882,7 @@ export function createStudio({ stage, environment, generation, resource, progres
       elements.leaveLibrary = () => {
         if (selection) {
           end(false);
-          returnToIdle();
+          if (!motionStream.tracking) returnToIdle();
         }
       };
       topbar = createTopbar({ interaction, resetScene: bridge.reset });
@@ -1057,9 +1051,7 @@ export function createStudio({ stage, environment, generation, resource, progres
       };
       media.onseeking = () => {
         if (!selection?.ready || !media.seeking) return;
-        media.pause();
-        transition = null;
-        selection.time = undefined;
+        beginSeek();
       };
       media.onseeked = () => {
         if (selection?.ready && selection.time == null) align();
@@ -1074,7 +1066,7 @@ export function createStudio({ stage, environment, generation, resource, progres
       };
       media.onended = () => {
         if (!selection?.ready || !media.ended) return;
-        if (selection.playing && !motionStream.tracking && !motionStream.returning) {
+        if (selection.playing && !motionStream.tracking) {
           displayPose(selection.sample(media.duration));
           seek(0);
         } else selection.playing = false;
@@ -1097,9 +1089,8 @@ export function createStudio({ stage, environment, generation, resource, progres
         }
         if (!event.target.closest('.demo-toggle')) return;
         selection.playing = !selection.playing;
-        if (motionStream.returning) return refresh();
-        if (!selection.playing) media.pause();
-        else if (selection.atHome || media.ended || media.currentTime >= media.duration) seek(0);
+        if (!selection.playing) pause();
+        else if (media.ended || media.currentTime >= media.duration) seek(0);
         else if (!transition) align();
         refresh();
       };
@@ -1134,6 +1125,7 @@ export function createStudio({ stage, environment, generation, resource, progres
       sidebar?.freeze();
       topbar?.dispose();
       releaseEdges?.();
+      runClock(false);
       motionStream.dispose();
       visual?.setEnvironmentGhosted(false);
       upload?.abort();

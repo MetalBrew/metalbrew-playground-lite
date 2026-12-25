@@ -238,23 +238,36 @@ class Arm:
             return self.follow(state, path, duration, axes)
 
     def pick_place(self, pick, place, *, clearance=0.055, keyik=False):
-        """Grip and release at base XYZ points, clearing the higher point on the way across."""
-        pick, place = np.asarray([pick, place], float).reshape(2, 3)
-        if not np.isfinite([*pick, *place, clearance]).all() or clearance <= 0:
-            raise ValueError("Expected finite TCP positions and positive clearance")
-        z = max(pick[2], place[2]) + clearance
+        """Grip at base XYZ. Supply a place XYZ or locate it after lifting."""
+
+        def point(value):
+            xyz = np.asarray(value, float).reshape(3)
+            if not np.isfinite(xyz).all():
+                raise ValueError("Expected a finite TCP position")
+            return xyz
+
+        if not 0 < clearance < math.inf:
+            raise ValueError("Expected positive clearance")
+        pick = point(pick)
+        locate = place if callable(place) else None
+        if locate is None:
+            place = point(place)
+        z = (pick[2] if locate is not None else max(pick[2], place[2])) + clearance
         above_pick = [pick[0], pick[1], z]
-        above_place = [place[0], place[1], z]
         self.gripper.device()
         with self.robot.control_session(
             axes=self.robot.body_axes if keyik else self.axes, gripper=True
-        ):
+        ) as state:
             self.gripper.open()
             self.move(above_pick, keyik=keyik)
             self.move(pick, keyik=keyik)
             closed = self.gripper.drive(CLOSED)
             self.move(above_pick, keyik=keyik)
             lifted = self.gripper.feedback()
+            if locate is not None:
+                place = point(locate())
+                state.sample()
+            above_place = [place[0], place[1], max(z, place[2] + clearance)]
             self.move(above_place, keyik=keyik)
             actual = self.move(place, keyik=keyik)
             placed = self.gripper.feedback()

@@ -1,13 +1,13 @@
 # 自动化例程
 
-[SDK 速查](notebook-api.md) · [圆柱取放](../../src/scenes/C01_tag_pick/zh/notebook.ipynb) ·
+[SDK 速查](../../src/create/docs/sdk.md) · [圆柱取放](../../src/scenes/C01_tag_pick/zh/notebook.ipynb) ·
 [打印件与场景](../../src/scenes/shared/build/tags/)
 
-C01 初始化后在同一个 `robot.motion()` 会话内拍一张头部图像，定位两个标签，用 `arm.pick_place(pick, place)` 连续抓放。
+C01 在 SIM 加载和重置时改变两件道具的平面位置，运行 Notebook 不重置摆位。`robot.motion()` 内先确认两个标签可见，从 1 号标签计算抓点；`arm.pick_place(pick, locate_pad)` 抬起后调用 `locate_pad`，只用新画面的 2 号标签计算放点。标签缺失不复用旧坐标。
 1 号和 2 号均为 36h11，黑框外边长 24 mm。夹爪朝下，抓取高度取顶面下方 16 mm，落座高度取槽底上方 44 mm，给连杆夹爪底座留出间隙。左夹爪作业时把道具放在左臂可达区。
 重跑前移开圆柱露出两个标签，或重置场景。
 
 打印件网格从同目录的 3MF 读取。碰撞由独立的圆柱、槽底和环形边缘组成，两个物体都能在 SIM 中拖动。定位只能用相机画面和标定信息。开发测试可在执行结束后另外核对两件物体的中心和高度，禁止向教学程序传入仿真真值。
 
 基本例程和自动化共用桌面 SIM / REAL 入口。模型、私有物体、标定辅助模块和双语首页随工作区导出，详见 [工作区规范](workspace-runtime-plan.md)。
-REAL 使用当前关节估计相机外参，不使用仿真时钟加速，详见[后端支持范围](notebook-api.md#选择机器人)。
+REAL 使用当前关节估计相机外参，不使用仿真时钟加速，详见[后端支持范围](../../src/create/docs/sdk.md#选择机器人)。

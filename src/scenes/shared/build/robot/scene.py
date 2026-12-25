@@ -172,16 +172,13 @@ class RobotScene:
             )
         mount_lift(spec)
         self.configure_spec(spec)
-        spec.option.timestep = 0.002 if grippers else 0.001
+        spec.option.timestep = 0.001
+        spec.option.tolerance = 1e-10
         spec.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
         spec.option.impratio = 5
-        spec.option.integrator = (
-            mujoco.mjtIntegrator.mjINT_DISCRETE
-            if grippers or spec.flexes
-            else mujoco.mjtIntegrator.mjINT_IMPLICITFAST
-        )
-        if spec.flexes:
-            spec.option.solver = mujoco.mjtSolver.mjSOL_CG
+        spec.option.integrator = mujoco.mjtIntegrator.mjINT_DISCRETE
+        spec.option.solver = mujoco.mjtSolver.mjSOL_NEWTON
+        spec.option.iterations = 100
         spec.option.jacobian = mujoco.mjtJacobian.mjJAC_SPARSE
         hand_joints = [
             [

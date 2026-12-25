@@ -276,7 +276,6 @@ class ParcelWorkstation(RobotScene):
             object_names=[f"parcel_{i:02}" for i in np.flatnonzero(~self.soft)],
         )
         self.tune_position_servos()
-        self.model.opt.solver = mujoco.mjtSolver.mjSOL_NEWTON
         environment = (self.model.geom_contype & (128 | 256)) != 0
         self.model.geom_solref[environment] = (0.006, 1)
         self.model.geom_solimp[environment] = (
@@ -286,7 +285,7 @@ class ParcelWorkstation(RobotScene):
             0.5,
             2,
         )
-        self.logistics_steps = 5
+        self.logistics_steps = 10
         self.soft_indices = np.flatnonzero(self.soft)
         self.objects = np.array(
             [self.model.body(f"objects/parcel_{i:02}").id for i in range(POOL_SIZE)]

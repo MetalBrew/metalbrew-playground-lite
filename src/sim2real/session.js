@@ -1,0 +1,101 @@
+import { msg } from '../locales/index.js';
+import { openRobot } from './connection.js';
+
+export const pool = { devices: new Map() };
+
+export function idleRobots() {
+  for (const device of pool.devices.values()) device.idle();
+}
+
+export function openDevice() {
+  const item = {
+    connectionId: {},
+    async acquire(op, args, current) {
+      if (item.info.controlAllowed === false) throw Error(msg.robot.wifi);
+      if (item.lease || item.acquiring) throw Error(msg.robot.active);
+      const attempt = (item.acquiring = {});
+      pool.listener?.refresh();
+      try {
+        if (item.stopping) await item.stopping;
+        if (item.acquiring !== attempt || !current()) throw Error(msg.robot.ended);
+        attempt.request = item.connection.request(op, args);
+        const result = await attempt.request;
+        if (item.acquiring !== attempt) throw Error(msg.robot.ended);
+        item.running = true;
+        item.lease = result.lease;
+        return result;
+      } finally {
+        if (item.acquiring === attempt) {
+          item.acquiring = null;
+          pool.listener?.refresh();
+        }
+      }
+    },
+    release(lease, final) {
+      if (!lease || item.lease !== lease) return;
+      item.lease = null;
+      item.connection.request('release', final ?? { lease }).catch(report);
+    },
+    idle() {
+      const { lease, acquiring, running, stopping } = item;
+      const shouldExit = !stopping && (running || acquiring?.request);
+      if (!acquiring && !shouldExit) return;
+      item.acquiring = item.lease = null;
+      if (shouldExit) {
+        item.idleError = null;
+        item.stopping = exit(acquiring?.request).finally(() => {
+          item.stopping = null;
+          pool.listener?.refresh();
+        });
+        item.stopping.catch((reason) => {
+          item.idleError = reason;
+          report(reason);
+        });
+      }
+      pool.listener?.control?.({ event: 'standby', lease, error: msg.robot.ended }, item);
+      pool.listener?.refresh();
+    },
+  };
+  async function exit(request) {
+    if (request) {
+      const [result] = await Promise.allSettled([request]);
+      if (result.status === 'fulfilled') item.running = true;
+    }
+    if (!item.running) return;
+    await item.connection.request('exit');
+    item.running = false;
+  }
+  function report(reason) {
+    if (pool.devices.has(item.connection)) pool.listener?.error(item.id + ' · ' + reason.message);
+  }
+  function standby() {
+    item.acquiring = item.lease = null;
+    item.idleError = null;
+    item.running = false;
+    pool.listener?.refresh();
+  }
+  item.connection = openRobot({
+    onState(value) {
+      item.state = value;
+      pool.listener?.state?.(value, item);
+    },
+    onControl(event) {
+      if (event.lease && item.lease !== event.lease) return;
+      if (event.event === 'standby') standby();
+      pool.listener?.control?.(event, item);
+    },
+    onClose(reason) {
+      standby();
+      const paired = pool.devices.delete(item.connection);
+      if (pool.selected === item) pool.selected = pool.devices.values().next().value;
+      pool.listener?.closed(item, reason, paired);
+    },
+  });
+  return item;
+}
+
+window.addEventListener('pagehide', (event) => {
+  if (event.persisted) return idleRobots();
+  pool.listener = null;
+  for (const { connection } of pool.devices.values()) connection.close();
+});

@@ -1,14 +1,19 @@
 import loadMujoco from '@mujoco/mujoco';
 
-export function simulationConfiguration(model) {
-  return {
-    timestep: model.opt.timestep,
-    solver: ['PGS', 'CG', 'Newton'][model.opt.solver],
-    integrator: ['Euler', 'RK4', 'implicit', 'implicitfast', 'discrete'][model.opt.integrator],
-    iterations: model.opt.iterations,
+export function simulationConfiguration(mj, model) {
+  const opt = model.opt;
+  const config = {
+    timestep: opt.timestep,
+    solver: ['PGS', 'CG', 'Newton'][opt.solver],
+    integrator: ['Euler', 'RK4', 'implicit', 'implicitfast', 'discrete'][opt.integrator],
+    iterations: opt.iterations,
+    tolerance: opt.tolerance,
+    warmstart: !(opt.disableflags & mj.mjtDisableBit.mjDSBL_WARMSTART.value),
     dof: model.nv,
     bodies: model.nbody - 1,
   };
+  opt.delete();
+  return config;
 }
 
 export async function initMujoco(downloads) {

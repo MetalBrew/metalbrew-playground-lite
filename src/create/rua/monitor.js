@@ -124,10 +124,12 @@ export function monitor(live, binding, debug, signal) {
       const point = sensor.curve.sample(value);
       if (!point) return;
       ({ value, alert } = point);
-    } else if (value.lost !== (old?.lost ?? false)) alert = value.lost ? 'lost' : 'reacquired';
+    } else if ('lost' in value && value.lost !== (old?.lost ?? false))
+      alert = value.lost ? 'lost' : 'reacquired';
     sensor.latest = value;
     sensor.at = performance.now();
     if (alert) notify({ key, alert, ...value });
+    else wake?.(true);
   }
   function snapshot(history = false) {
     const rows = {};
@@ -188,11 +190,11 @@ export function monitor(live, binding, debug, signal) {
       .then(() => {
         action.event = { motion: action.status, error: action.error, result: action.result };
         notify(action.event);
+        return action.event;
       });
     return { motion: 'running' };
   }
-  // The cell and the agent's idle wait are serialized. Either can wake on a sensor event.
-  function untilEvent(timeout) {
+  function untilEvent(timeout, samples = false) {
     if (alerts.length || signal.aborted) return;
     return new Promise((resolve) => {
       const timer = timeout && setTimeout(done, Math.min(60, timeout) * 1000);
@@ -203,13 +205,16 @@ export function monitor(live, binding, debug, signal) {
         resolve();
       }
       signal.addEventListener('abort', done, { once: true });
-      wake = done;
+      wake = (sample) => {
+        if (!sample || samples) done();
+      };
     });
   }
   async function request(input) {
     if (input.op === 'watch') return configure(input);
     if (input.op === 'monitor') {
-      if (input.timeout > 0 && (!motion || motion.status === 'running')) await untilEvent(input.timeout);
+      if (input.next && motion?.status === 'running') await untilEvent(0, true);
+      else if (input.timeout > 0 && (!motion || motion.status === 'running')) await untilEvent(input.timeout);
       const result = snapshot(input.history);
       alerts.length = 0;
       return result;
@@ -249,6 +254,9 @@ export function monitor(live, binding, debug, signal) {
     launch,
     request,
     receive,
+    get outcome() {
+      return motion?.done;
+    },
     get pending() {
       return !!motion;
     },

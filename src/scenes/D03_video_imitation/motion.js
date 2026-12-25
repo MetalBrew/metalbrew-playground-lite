@@ -1,5 +1,6 @@
 import { msg } from '../../locales/index.js';
 import { loadModels, initMujoco } from '../../simulation/engine.js';
+import { createStudioBias } from '../../simulation/studio-bias.js';
 import { initQP } from '../../simulation/qp.js';
 import { smoothVideoTrajectory } from './trajectory.js';
 import { createCollisionFit } from './collision-fit.js';
@@ -73,6 +74,7 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
     coupled: handConstraints,
     subdivisions,
   });
+  const bias = createStudioBias(mj, { model, data, meta });
   const positions = collision.home.slice();
   let lastPose = collision.home,
     retargeted = false;
@@ -141,9 +143,10 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
       );
     },
     metadata: robot,
+    bias,
     retarget,
     applyPose,
-    previewIdle(target) {
+    setPose(target) {
       collision.set(target);
       kinematics();
       for (let i = 0; i < positions.length; i++) positions[i] = target[i];
@@ -155,6 +158,7 @@ function createRobotMotion(mj, model, data, meta, qp, { jointMargin = 0, subdivi
     jointNames: robot.joint_names,
     initialPositions: collision.home,
     dispose() {
+      bias.dispose();
       collision.dispose();
       qp.dispose();
       data.delete();

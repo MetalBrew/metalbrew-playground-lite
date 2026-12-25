@@ -44,6 +44,7 @@ class BrowserBackend:
         self.serial = device.serial
         self.session = None
         self.environment = str(device.environment)
+        self.default_mode = "q" if self.environment == "real" else "qd"
         self.generation = bridge.generation
         self.revision = bridge.revision
         self.metadata = device.meta.to_py()
@@ -114,12 +115,6 @@ class BrowserBackend:
     def control_mit(self, *command):
         self.transport.control(*(np.asarray(row).tolist() for row in command))
 
-    def position_command(self, q, torque=None):
-        self.transport.positionCommand(
-            np.asarray(q, dtype=float).tolist(),
-            None if torque is None else torque.tolist(),
-        )
-
     def hand(self, side, value):
         self.transport.hand(
             side, value.tolist() if isinstance(value, np.ndarray) else value
@@ -144,7 +139,7 @@ class BrowserBackend:
     def lift(self, height):
         if self.environment == "sim":
             wait(self.transport.acquireSimulation)
-        self.transport.lift(height)
+        wait(self.transport.lift, height)
 
     def lift_status(self):
         state = self.transport.liftStatus()
@@ -198,17 +193,17 @@ class BrowserBackend:
             side, target, speed, duration = jaw
             column = offsets[side]
             delta = target - values[column]
-            # Arm progress follows smoothstep. The jaw moves at constant speed.
             if np.isfinite(delta) and delta:
                 travel = abs(delta) / speed
                 end = travel / max(duration, travel)
-                # Include the jaw's travel even for a two-point joint path.
                 u = np.linspace(0, 1, count)
                 t = np.linspace(0, end, 17)
                 progress = np.union1d(u, t * t * (3 - 2 * t))
                 index = progress * (count - 1)
                 base = np.minimum(index.astype(int), count - 2)
-                poses = poses[base] + np.diff(poses, axis=0)[base] * (index - base)[:, None]
+                poses = (
+                    poses[base] + np.diff(poses, axis=0)[base] * (index - base)[:, None]
+                )
                 t = 0.5 - np.sin(np.arcsin(1 - 2 * progress) / 3)
                 poses[:, column] = values[column] + delta * np.clip(t / end, 0, 1)
                 poses[0, column] = values[column]

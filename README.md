@@ -7,7 +7,7 @@
 点击顶栏遥操按钮内的「结束」或面板底部的「结束遥操」即可退出。
 
 桌面工作区可从顶栏「真机」或「机器人」连接设备。真机按本次访问的连接顺序编号，例如 `Robot(instance="R1")`。切换 SIM / REAL 会停止代码，请重新运行初始化格。
-切回仿真会保留连接，断线后重连将获得新编号。动作生成和视频模仿使用独立动作通道。详见[设备说明](.agents/docs/devices.md)。
+切回仿真会保留连接，断线后重连将获得新编号。动作生成和视频模仿共用 SDK 连接。详见[设备说明](.agents/docs/devices.md)。
 
 「设置 → 通用」中的「节日装扮」默认开启，开关对所有例程即时生效，并保存在当前浏览器。
 
@@ -34,11 +34,11 @@ npm run dev
 
 | 任务 | 入口 |
 | --- | --- |
-| 新建内置例程 | [新例程工作流](.agents/docs/new-scene.md) 和 [首页组件与样式](.agents/docs/scene-home.md) |
+| 新建内置例程 | [新例程工作流](.agents/docs/new-scene.md) 和 [首页组件与样式](src/create/docs/scene-home.md) |
 | 配置模型、执行器、脚本与遥操 | [例程工作区与运行时](.agents/docs/workspace-runtime-plan.md) |
 | 导入 CAD、编辑网格、复用几何做仿真和定位 | [编辑和复用几何](.agents/docs/workspace-runtime-plan.md#编辑和复用几何) |
-| 编写和运行 Python | [Notebook 与 SDK](.agents/docs/notebook-sdk.md) 和 [API 速查](.agents/docs/notebook-api.md) |
-| 发布或审核作品 | [创意工坊](.agents/docs/workshop.md) 和 [部署说明](.agents/docs/deployment.md) |
+| 编写和运行 Python | [Notebook 与 SDK](.agents/docs/notebook-sdk.md) 和 [API 速查](src/create/docs/sdk.md) |
+| 发布或审核作品 | [创意工坊](src/create/docs/workshop.md) 和 [部署说明](.agents/docs/deployment.md) |
 | 维护前端和工具链 | [仓库目录](.agents/docs/repository.md) 和 [公共实现索引](.agents/docs/shared-resources.md) |
 
 ## 验证

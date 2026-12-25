@@ -23,6 +23,7 @@ import {
   previewZoom,
 } from './scenes/resources.js';
 import { notebookResources } from './notebook/environment.js';
+import { idleRobots } from './sim2real/session.js';
 import { loadingPlan } from './ui/loading-screen.js';
 import {
   canOpenOnDevice,
@@ -558,6 +559,7 @@ async function loadSelection(
   if (!demo) immediateLoading ||= document.body.classList.contains('workspace-entry');
   const crossCategory = Boolean(current && id > 0 && sceneCategory(current) !== sceneCategory(name));
   const releaseUI = notebookSession?.dispose({ preserveUI: true });
+  if (current !== name || demo) idleRobots();
   notebookSession = null;
   grippers = entry.workspace && layout(entry.config)[0]?.effector !== 'hand';
   ui.setReady(false);
@@ -1225,6 +1227,7 @@ function leaveWorkspace({ preserveUI = false } = {}) {
   demoPlayer?.dispose();
   demoPlayer = null;
   const releaseUI = notebookSession?.dispose({ preserveUI });
+  idleRobots();
   notebookSession = null;
   notebookRuntime?.dispose();
   notebookRuntime = null;

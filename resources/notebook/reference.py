@@ -22,21 +22,22 @@ def index(node, prefix=""):
                 else f"{name}({ast.unparse(member.args)})"
             )
             symbols.append(
-                [
-                    str(path.relative_to(python)),
-                    member.lineno,
-                    signature,
-                    ast.get_docstring(member) or "",
-                ]
+                {
+                    "path": "/sdk/" + path.relative_to(python).as_posix(),
+                    "line": member.lineno,
+                    "signature": signature,
+                    "doc": ast.get_docstring(member) or "",
+                }
             )
             if isinstance(member, ast.ClassDef):
                 index(member, name + ".")
 
 
-for path in sorted((python / "metalbrew_sdk").rglob("*.py")):
-    index(ast.parse(path.read_text()))
-(root / "src/create/symbols.json").write_text(
-    json.dumps(symbols, ensure_ascii=False, indent=1) + "\n"
+for package in ("metalbrew_sdk", "metalbrew_playground"):
+    for path in sorted((python / package).rglob("*.py")):
+        index(ast.parse(path.read_text()))
+(python / "index.jsonl").write_text(
+    "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in symbols)
 )
 
 world = ET.parse(root / "src/scenes/shared/models/tags/world.xml").find("worldbody")

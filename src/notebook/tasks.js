@@ -84,8 +84,8 @@ export function agentTasks({
       permission,
       interrupt,
       worker,
-      interruptControl(reason) {
-        if (chat.binding) return chat.task?.stop();
+      interruptControl(reason, event) {
+        if (chat.binding) return event === 'command-rejected' ? interruptRua(reason) : chat.task?.stop(reason);
         const error = 'Robot control ended: ' + reason;
         permission.end();
         if (execution.owner) stop(error);
@@ -98,6 +98,11 @@ export function agentTasks({
     };
     tasks.set(id, task);
     signals.set(signal, task);
+    function interruptRua(reason) {
+      if (execution.owner !== 'rua') return reason && chat.task?.controlError(reason);
+      if (reason) execution.cancel(reason);
+      send('interrupt-rua', { session: id });
+    }
     function stop(reason) {
       if (!execution.owner) return;
       execution.cancel(reason);
@@ -182,7 +187,7 @@ export function agentTasks({
         if (input.action === 'apply' || input.action === 'reset') releaseForEdit();
         return live.lab(input);
       },
-      async ruaSession(input, sender) {
+      async ruaSession(input, sender, userTask) {
         signal.throwIfAborted();
         if (!chat.binding && input.action === 'send' && live.status().backend === 'real') {
           const device = devices().find((d) => d.id === input.robot);
@@ -196,7 +201,7 @@ export function agentTasks({
           if (!tasks.has(id) || live.status().backend !== 'real' || !devices().includes(device))
             throw Error(msg.createMode.ruaUnavailable);
         }
-        return live.ruaSession(input, sender);
+        return live.ruaSession(input, sender, userTask);
       },
       async selectRobot(backend, robot) {
         const result = await live.selectRobot(backend, robot, signal);
@@ -219,9 +224,7 @@ export function agentTasks({
       runCode(source, name, owner, fast) {
         return run({ cells: [{ id: 'script', source }], name, fast });
       },
-      interruptRua() {
-        if (chat.binding && execution.owner === 'rua') send('interrupt-rua', { session: id });
-      },
+      interruptRua,
       ruaSensor(key, spec, revision, receive) {
         if (!tasks.has(id) || !chat.binding) return;
         task.sample = receive;

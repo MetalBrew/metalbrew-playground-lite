@@ -117,16 +117,16 @@ function scrollMotion(list, axis) {
   let frame, target, position, applied, time;
   function step(now) {
     frame = null;
-    if (!list.isConnected || list.scrollLeft !== applied) return;
+    if (!list.isConnected || list[offset] !== applied) return;
     const remaining = (target - position) * Math.exp(-Math.max(0, now - time) / 55);
     time = now;
     if (Math.abs(remaining) < 0.5) {
-      list.scrollLeft = target;
+      list[offset] = target;
       return;
     }
     position = target - remaining;
-    list.scrollLeft = position;
-    applied = list.scrollLeft;
+    list[offset] = position;
+    applied = list[offset];
     frame = requestAnimationFrame(step);
   }
   function move(to, instant = false) {
@@ -163,9 +163,7 @@ export function smoothWheel(list, axis = 'y', chain) {
     'wheel',
     (event) => {
       if (event.deltaX || event.ctrlKey || !event.deltaY) return;
-      const left = list.scrollLeft,
-        max = list.scrollWidth - list.clientWidth;
-      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list.clientWidth : 1;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list[size] : 1;
       const delta = event.deltaY * unit;
       const { rest, moved } = by(delta);
       // Use the pending destination, so rapid wheel events chain before the animation settles.
@@ -178,15 +176,16 @@ export function smoothWheel(list, axis = 'y', chain) {
     },
     { passive: false },
   );
+  return move;
 }
 
-export function horizontalList(box, className, { autoFollow = false, fade = 24, blur = false } = {}) {
+export function horizontalList(box, className, { fade = 24, blur = false, onAppend } = {}) {
   box.insertAdjacentHTML('beforeend', edgeViewport('edge-horizontal', '<div><div></div></div>', { blur }));
   const viewport = box.lastElementChild;
   const list = viewport.firstElementChild,
     track = list.firstElementChild;
   track.className = className;
-  let follow = autoFollow;
+  let firstAdded;
   function edges() {
     const reach = Math.min(fade, list.clientWidth / 2);
     const remaining = list.scrollWidth - list.clientWidth - list.scrollLeft;
@@ -197,9 +196,9 @@ export function horizontalList(box, className, { autoFollow = false, fade = 24, 
   list.addEventListener('scroll', edges, { passive: true });
   const resize = new ResizeObserver(() => {
     if (!list.clientWidth) return;
-    if (follow) {
-      list.scrollTo({ left: list.scrollWidth, behavior: motion.reduced() ? 'instant' : 'smooth' });
-      follow = false;
+    if (firstAdded) {
+      onAppend(list, firstAdded);
+      firstAdded = undefined;
     }
     edges();
   });
@@ -208,7 +207,7 @@ export function horizontalList(box, className, { autoFollow = false, fade = 24, 
   return {
     track,
     append(item) {
-      follow = autoFollow;
+      if (onAppend) firstAdded ??= item;
       track.append(item);
     },
   };

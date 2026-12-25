@@ -1,7 +1,7 @@
 # 新例程工作流
 
 [返回 AGENTS.md](../../AGENTS.md) · [公共实现和资源索引](shared-resources.md)
-浏览器内创作、导入和发布用户项目见 [MetalBrew WorkShop](workshop.md)。以下流程用于仓库内置例程。
+浏览器内创作、导入和发布用户项目见 [MetalBrew WorkShop](../../src/create/docs/workshop.md)。以下流程用于仓库内置例程。
 
 ## 创建检查清单
 
@@ -11,7 +11,7 @@ Agent 在开工前和完成后各对照一次。本例记事本保存产品目�
 
 - [ ] 写清用户要观察或完成的核心任务。从 [catalog](../../src/scenes/index.js) 找一个最接近的例程，确认可复用的模型、后端、UI 和资源。
 - [ ] 确认分类、可用编号和例程 ID，确定专属代码与资源的归属。
-- [ ] 遵循[模型保存策略](workspace-runtime-plan.md#根据用途选择保存方式)。
+- [ ] 遵循[模型保存策略](../../src/create/docs/scene.md#根据用途选择保存方式)。
   例程的 OBJ、CAD 源文件与对应的 `.lite.obj.gz` 放在 `build/assets/` 根目录。
   大型 CAD 预编译后再交付，已分件绑定的高精度模型沿用 Meshopt，并附可分发的原件。测试冷启动，预编译命中时不应请求 OCCT。
 - [ ] 确认右侧栏职责、桌面与手机的功能边界。
@@ -58,7 +58,7 @@ Agent 在开工前和完成后各对照一次。本例记事本保存产品目�
 
 1. A、B、C 在 `src/scenes/<ID>/` 提供 playground.json、ui/home_zh.html、ui/home_en.html。
    按需提供世界 XML、Python、Notebook 和脚本。目录按配置文件自动发现。私有资源按 [目录归属](repository.md#目录结构) 放置。
-2. 右栏默认展示例程。面包屑、名称、能力标签由公共组件生成。[首页](scene-home.md)以 HTML 穿插说明、状态、控件和带图标的引导卡，全文连续展示。遥操、聊天和工作区各自独立。
+2. 右栏默认展示例程。面包屑、名称、能力标签由公共组件生成。[首页](../../src/create/docs/scene-home.md)以 HTML 穿插说明、状态、控件和带图标的引导卡，全文连续展示。遥操、聊天和工作区各自独立。
    场景重置、执行器选择和机器人状态在顶栏。
 3. [标签](../../src/scenes/features.js) 标识引擎、遥操、真机或实验室功能。检查双语切换、窄屏布局和导入导出。
    禁止原例程目录的网络请求后，导入到另一个工作区，确认仍能恢复控件、状态变化、道具、相机和末端切换。

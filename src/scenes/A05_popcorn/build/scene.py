@@ -317,7 +317,7 @@ class PopcornScene(RobotScene):
         "R: XR reference | Space: pause | H: open grippers\n"
         "P: reset popcorn | O: reset objects | Backspace: reset all | Q: quit"
     )
-    logistics_steps = 10
+    logistics_steps = 20
     action_labels: ClassVar[dict[int, str]] = {80: "重置爆米花"}
 
     def configure_viewer(self, viewer):
@@ -397,13 +397,9 @@ class PopcornScene(RobotScene):
             if fixed_scoop
             else (),
         )
-        self.model.opt.integrator = mujoco.mjtIntegrator.mjINT_DISCRETE
-        self.control_steps = 4
+        self.control_steps = 8
         self.control_dt = self.control_steps * self.model.opt.timestep
         self.model.opt.ls_iterations = 10
-        self.model.opt.solver = mujoco.mjtSolver.mjSOL_NEWTON
-        self.model.opt.iterations = 30
-        self.model.opt.tolerance = 1e-6
         self.model.opt.impratio = 1
         self.model.geom_conaffinity[self.model.geom_contype != 0] |= 512
         self.model.vis.map.force = 0.002 * self.model.stat.meanmass

@@ -8,7 +8,23 @@ const sources = import.meta.glob(
   { eager: true, query: '?raw', import: 'default' },
 );
 
-let request, output, frames, running;
+// Python publishes frames in order. Size hints never enter the model's frame list.
+let planned = [];
+function reserve(sizes, currentOnly = false) {
+  const next = sizes.toJs();
+  if (currentOnly) next.push(...planned.slice(1));
+  if (
+    next.length === planned.length &&
+    next.every(([w, h], i) => w === planned[i][0] && h === planned[i][1])
+  )
+    return;
+  planned = next;
+  self.postMessage({ planned });
+}
+
+let request,
+  output = '',
+  sourceEnd = 0;
 function print(line) {
   output = (output + line + '\n').slice(-24000);
 }
@@ -30,17 +46,24 @@ async function init() {
   py.registerJsModule('metalbrew_bridge', { bridge: null });
   py.registerJsModule('rua_session', {
     activity(event) {
-      self.postMessage({ activity: JSON.parse(event) });
+      const activity = JSON.parse(event);
+      if (activity.method) activity.sourceEnd = sourceEnd;
+      self.postMessage({ activity });
     },
     invoke(payload, type) {
-      if (!running || request) throw Error('Robot busy');
+      if (!sourceEnd || request) throw Error('Robot busy');
       return new Promise((resolve) => {
         request = resolve;
         self.postMessage({ payload, type });
       });
     },
+    reserve,
     publish(bytes, shared, width, height, preview) {
-      frames.push({ data: bytes.toJs(), shared, width, height, preview: preview?.toJs() });
+      planned.shift();
+      const frame = { data: bytes.toJs(), shared, width, height, preview: preview?.toJs() };
+      const transfer = [frame.data.buffer];
+      if (frame.preview) transfer.push(frame.preview.buffer);
+      self.postMessage({ frame }, transfer);
     },
   });
   py.setStdout({ batched: print });

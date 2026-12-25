@@ -287,9 +287,6 @@ class ShippingLabelScene(RobotScene):
             environment=workcell(),
             object_names=("carton", "scissors", "scanner"),
         )
-        self.model.opt.solver = mujoco.mjtSolver.mjSOL_NEWTON
-        self.model.opt.iterations = 48
-        self.model.opt.tolerance = 1e-8
         hinge = self.model.joint("objects/scissor-hinge")
         self.object_q = [*self.object_q, int(hinge.qposadr[0])]
         self.object_v = [*self.object_v, int(hinge.dofadr[0])]

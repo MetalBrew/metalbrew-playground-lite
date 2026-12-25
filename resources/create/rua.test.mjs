@@ -1,21 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { describeAction, recordActivity, finishActivity } from '../../src/create/rua/activity.js';
+import {
+  activityFlow,
+  completeMotion,
+  describeAction,
+  drivesRobot,
+  recordActivity,
+  finishActivity,
+} from '../../src/create/rua/activity.js';
 import { createHarness } from '../../src/create/rua/harness.js';
 import { fetchResource, searchAvailable } from '../../src/create/web.js';
 import { visualLayer } from '../../src/workspace/visual.js';
 
-test('A reachability sweep reports counts and ends before actual motion', () => {
+test('Serial reachability checks keep their individual feedback and never drive hardware', () => {
   const call = {};
   for (let i = 0; i < 40; i++) {
     recordActivity(call, { method: 'goto', args: { dry_run: true } });
     recordActivity(call, { done: true, failed: i >= 19 });
   }
   recordActivity(call, { method: 'goto', args: {} });
-  assert.equal(call.steps.length, 2);
-  assert.deepEqual(describeAction(call.steps[0], 'zh'), ['预演 40 次', 'move', '成功 19 次 · 失败 21 次']);
-  assert.equal(call.steps[1].method, 'goto');
+  assert.equal(call.steps.length, 41);
+  assert.equal(call.steps.filter((s) => s.failed).length, 21);
+  assert.equal(call.steps.filter(drivesRobot).length, 1);
+  assert.equal(drivesRobot({ method: 'look' }), false);
+  assert.equal(drivesRobot({ method: 'write_chain' }), true);
+  assert.equal(drivesRobot({ method: 'launch' }), true);
+  assert.equal(drivesRobot({ method: 'lift' }), true);
 });
 
 test('RUA activity presents measured arguments and distinguishes a preview from motion', () => {

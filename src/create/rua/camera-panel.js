@@ -6,6 +6,13 @@ import { element, button } from '../../ui/controls.js';
 import { locale, msg } from '../../locales/index.js';
 import { runtime } from '../host.js';
 import { turns } from '../storage.js';
+import { setPressed } from '../../ui/choice-state.js';
+
+export function syncPreviews(root) {
+  const previews = runtime()?.cameraPreviews;
+  for (const button of root.querySelectorAll('.rua-lenses [data-camera]'))
+    setPressed(button, previews?.showing(button.dataset.camera));
+}
 
 export function cameraAccessPanel(header) {
   const title = msg.createMode.camera;
@@ -73,16 +80,21 @@ export function cameraAccessPanel(header) {
       );
   }
   const update = () => render(menu.matches(':popover-open'));
+  const previews = () => syncPreviews(header.closest('.cr-chat'));
 
   return () => {
     const binding = turns()?.binding,
       next = runtime()?.cameraNodes;
     if (owner !== binding || nodes !== next) {
       nodes?.events.removeEventListener('change', update);
+      nodes?.events.removeEventListener('preview', previews);
       if (menu.matches(':popover-open')) menu.hidePopover();
       owner = binding;
       nodes = next;
-      if (owner) nodes?.events.addEventListener('change', update);
+      if (owner) {
+        nodes?.events.addEventListener('change', update);
+        nodes?.events.addEventListener('preview', previews);
+      }
     }
     trigger.hidden = !binding || !nodes;
     if (!trigger.hidden) render(false);

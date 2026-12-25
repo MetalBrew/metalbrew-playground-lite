@@ -1,4 +1,4 @@
-<mujoco model="Semi_MetalBrew_LV1_S8_scene">
+<mujoco model="Semi_MetalBrew_LV1_scene">
   <default>
     <geom condim="1" density="0" />
     <default class="waist_motor">

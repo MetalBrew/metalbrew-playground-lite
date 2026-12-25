@@ -115,6 +115,11 @@ class RUA(Vision):
     def depth(self, cam="head"):
         return self.frame(cam).depth
 
+    def _tile_layout(self, sizes):
+        ratios = [w / h for w, h in sizes]
+        height = max(1, min(576, int(2304 / sum(ratios)), *(h for _, h in sizes)))
+        return [max(1, round(height * ratio)) for ratio in ratios], height
+
     def look(
         self, cam="head", *, grid=False, marks=(), crop=None, tile=False, **settings
     ):
@@ -159,12 +164,10 @@ class RUA(Vision):
             if not frames:
                 raise ValueError("No camera available")
             if tile:
-                images = [Image.fromarray(f.rgb) for f in frames.values()]
-                ratios = [im.width / im.height for im in images]
-                height = max(
-                    1, min(576, int(2304 / sum(ratios)), *(im.height for im in images))
+                widths, height = self._tile_layout(
+                    [f.rgb.shape[1::-1] for f in frames.values()]
                 )
-                widths = [max(1, round(height * ratio)) for ratio in ratios]
+                images = [Image.fromarray(f.rgb) for f in frames.values()]
                 sheet = Image.new("RGB", (sum(widths), height))
                 draw = ImageDraw.Draw(sheet)
                 x = 0
@@ -441,14 +444,22 @@ class RUA(Vision):
         self.write(self.home_joints, duration=duration)
         return self.state()
 
-    def write(self, joints, duration=1.0):
-        """Move named joints to absolute angles in radians."""
-        return self.request("write", joints=joints, duration=duration)
+    def lift(self, height):
+        """Move to an absolute lift height in metres and return measured height."""
+        return self.request("lift", height=height)
 
-    def write_chain(self, angles, *, side="right", duration=1.0):
+    def write(self, joints, duration=1.0, *, dry_run=False):
+        """Move named joints in radians or preview the path without commanding motion."""
+        result = self.request(
+            "write", joints=joints, duration=duration, dry_run=dry_run
+        )
+        return Result(result) if dry_run else result
+
+    def write_chain(self, angles, *, side="right", duration=1.0, dry_run=False):
         """One synchronized target in state.chains[side] order, waist first."""
         names = self.state(side).chains[side]
-        return self.write(dict(zip(names, angles, strict=True)), duration)
+        joints = dict(zip(names, angles, strict=True))
+        return self.write(joints, duration, dry_run=dry_run)
 
     def hand_pose(
         self, name, *, side="right", amount=None, spread=0, gap_m=None, **fingers

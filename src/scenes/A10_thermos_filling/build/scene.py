@@ -609,7 +609,6 @@ class ThermosFillingScene(RobotScene):
 
     def configure_spec(self, spec):
         spec.geom("floor").conaffinity |= CABLE_CONTACT
-        spec.option.iterations = 55
         spec.option.ls_iterations = 12
 
     def thread_metadata(self, name, lid):

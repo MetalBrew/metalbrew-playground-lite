@@ -34,8 +34,22 @@ export function renderOutputImage(src) {
   button.setAttribute('aria-label', msg.notebook.enlarge);
   button.setAttribute('aria-haspopup', 'dialog');
   button.innerHTML = `<img alt="${msg.notebook.image}" draggable="false">${glyph(ZoomIn, 26)}`;
-  button.firstElementChild.src = src;
+  if (src) button.firstElementChild.src = src;
   return button;
+}
+
+export function renderFrame({ data, mediaType, width, height }, image = renderOutputImage()) {
+  image.classList.add('agent-image');
+  image.inert = !data;
+  const img = image.querySelector('img');
+  img.width = width;
+  img.height = height;
+  if (data) {
+    const url = URL.createObjectURL(new Blob([data], { type: mediaType }));
+    img.onload = img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  }
+  return image;
 }
 
 function luminance(data, index) {

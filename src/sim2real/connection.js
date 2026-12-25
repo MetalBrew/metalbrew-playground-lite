@@ -50,10 +50,9 @@ async function confirmation(offer, answer) {
     .toUpperCase();
 }
 
-export function openRobot({ onState, onControl, onClose, motion = false, cameraNode: cameraOnly = false }) {
+export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly = false }) {
   const pc = new RTCPeerConnection({ iceServers: [] });
   const control = pc.createDataChannel('session');
-  const version = 1;
   const channels = [control];
   let state,
     cameraNode = false;
@@ -61,10 +60,11 @@ export function openRobot({ onState, onControl, onClose, motion = false, cameraN
   const requests = new Map(),
     previews = new Map();
   let serial = 0,
+    sequence = 0,
     closed = false,
     inSync = false;
 
-  let pendingCommand;
+  let pendingCommand, lastCommand;
   function flushCommand() {
     if (pendingCommand && state.readyState === 'open') state.send(pendingCommand);
     pendingCommand = undefined;
@@ -83,26 +83,28 @@ export function openRobot({ onState, onControl, onClose, motion = false, cameraN
     if (['failed', 'closed'].includes(pc.connectionState)) close(new Error(msg.robot.disconnected));
   };
   function openChannels() {
-    // One SCTP transport carries all channels. Choose them once signaling identifies the room.
     if (!cameraNode) {
-      state = pc.createDataChannel(motion ? 'motion' : 'state', { ordered: false, maxRetransmits: 0 });
+      state = pc.createDataChannel('state', { ordered: false, maxRetransmits: 0 });
       state.onbufferedamountlow = flushCommand;
       channels.push(state);
-      if (!motion) {
-        state.onmessage = ({ data }) => {
-          if (inSync && typeof data === 'string' && data.length < 24000) onState(JSON.parse(data));
-        };
-        const camera = pc.createDataChannel('camera');
-        camera.binaryType = 'arraybuffer';
-        camera.onmessage = receiveImage;
-        channels.push(camera);
-      }
+      state.onmessage = ({ data }) => {
+        if (inSync && typeof data === 'string' && data.length < 24000) onState(JSON.parse(data));
+      };
+      const camera = pc.createDataChannel('camera');
+      camera.binaryType = 'arraybuffer';
+      camera.onmessage = receiveImage;
+      channels.push(camera);
     }
     for (const channel of channels) channel.onclose = () => close(new Error(msg.robot.disconnected));
   }
 
   function request(op, args = {}) {
-    if (op === 'release') flushCommand();
+    if (op === 'release' || op === 'exit') {
+      pendingCommand = undefined;
+      if (op === 'release' && !args.rows && lastCommand?.lease === args.lease) args = lastCommand;
+      if (args.rows) args.sequence = ++sequence;
+      lastCommand = undefined;
+    }
     const id = ++serial;
     return new Promise((resolve, reject) => {
       control.send(JSON.stringify({ ...args, id, op }));
@@ -117,7 +119,7 @@ export function openRobot({ onState, onControl, onClose, motion = false, cameraN
 
   async function disconnect() {
     try {
-      if ((motion || cameraNode) && inSync && control.readyState === 'open')
+      if (cameraNode && inSync && control.readyState === 'open')
         control.send(JSON.stringify({ id: ++serial, op: 'disconnect' }));
     } finally {
       close();
@@ -135,7 +137,7 @@ export function openRobot({ onState, onControl, onClose, motion = false, cameraN
       message.event === 'control-error' ||
       message.event === 'command-rejected'
     ) {
-      pendingCommand = undefined;
+      if (!message.lease || message.lease === lastCommand?.lease) pendingCommand = lastCommand = undefined;
       onControl?.(message);
       return;
     }
@@ -232,9 +234,8 @@ export function openRobot({ onState, onControl, onClose, motion = false, cameraN
           for (const channel of channels) channel.onopen = check;
           check();
         });
-        info = await request('hello', { version, verify: proof, ...(motion ? { mode: 'motion' } : {}) });
+        info = await request('hello', { verify: proof });
         if (cameraNode && info.cameraNode) {
-          // Only the publisher knows the lens count when the pairing code is claimed.
           await pc.setRemoteDescription({ type: 'offer', sdp: info.sdp });
           await pc.setLocalDescription(await pc.createAnswer());
           await gatherICE(pc);
@@ -247,8 +248,7 @@ export function openRobot({ onState, onControl, onClose, motion = false, cameraN
         signal.onabort = null;
         for (const channel of channels) channel.onopen = null;
       }
-      if (!!info.cameraNode !== cameraNode || info.version !== version || (motion && info.mode !== 'motion'))
-        throw new Error(msg.robot.protocol);
+      if (!!info.cameraNode !== cameraNode) throw new Error(msg.robot.protocol);
       if (address && address !== info.link?.address) throw new Error(msg.robot.addressMismatch);
       if (cameraNode) cameras.attach(info);
       inSync = true;
@@ -266,7 +266,6 @@ export function openRobot({ onState, onControl, onClose, motion = false, cameraN
     request,
     close,
     preview(name, after) {
-      // The gateway allows one pending preview per camera.
       const pending = previews.get(name);
       if (pending) {
         if (pending.after === after) return pending.frame;
@@ -280,6 +279,8 @@ export function openRobot({ onState, onControl, onClose, motion = false, cameraN
     },
     command(value) {
       if (state.readyState !== 'open') return close(Error(msg.robot.disconnected));
+      lastCommand = value;
+      value.sequence = ++sequence;
       pendingCommand = JSON.stringify(value);
       if (!state.bufferedAmount) flushCommand();
     },

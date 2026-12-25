@@ -170,7 +170,7 @@ print(s.chains["left"])""")
       requested.some(n=>n.startsWith('left_')) &&
       requested.some(n=>n.startsWith('right_')) && requested.length===17 &&
       requested.length===lastRows.length &&
-      requested.some((n,i)=>n.startsWith('waist_') && Math.abs(lastRows[i])>.00001)""")
+      requested.some((n,i)=>n.startsWith('waist_') && Math.abs(lastRows[i][2])>.00001)""")
     page.evaluate("options.solver='ik'")
     check("""robot.watch_grip("left")
 robot.track("left",(40,20,85,100))

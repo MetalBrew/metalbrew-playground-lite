@@ -1,6 +1,6 @@
-<mujoco model="Semi_MetalBrew_LV1_S8_lift">
+<mujoco model="Semi_MetalBrew_LV1_lift">
   <compiler angle="radian" meshdir="meshes/" autolimits="true" />
-  <option timestep="0.002" iterations="150" solver="Newton" tolerance="1e-10" integrator="implicit" gravity="0 0 -9.81" />
+  <option timestep="0.001" tolerance="1e-10" solver="Newton" iterations="100" integrator="discrete" gravity="0 0 -9.81" />
   <default>
     <default class="lift_screw">
       <joint damping="0.01" armature="0" frictionloss="40" />

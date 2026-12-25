@@ -20,7 +20,8 @@ async function initializeGrains(bytes) {
   });
 }
 class JoltWorld {
-  constructor() {
+  constructor(dt) {
+    this.dt = dt;
     const settings = new J.JoltSettings();
     settings.mMaxWorkerThreads = 0;
     settings.mMaxBodies = 2048;
@@ -115,7 +116,7 @@ class JoltWorld {
       data.xquat[index * 4 + 3],
       data.xquat[index * 4],
     );
-    this.api.MoveKinematic(body.GetID(), this.position, this.quaternion, 0.002);
+    this.api.MoveKinematic(body.GetID(), this.position, this.quaternion, this.dt);
   }
   teleport(body, pos, q) {
     this.position.Set(...pos);
@@ -124,7 +125,7 @@ class JoltWorld {
     this.api.SetLinearVelocity(body.GetID(), this.zero);
   }
   step() {
-    this.jolt.Step(0.002, 1);
+    this.jolt.Step(this.dt, 1);
   }
   pos(body) {
     const p = body.GetPosition();
@@ -141,7 +142,7 @@ class JoltWorld {
 
 function resetGrains(runtime) {
   dispose(runtime);
-  const world = (runtime.grains = new JoltWorld());
+  const world = (runtime.grains = new JoltWorld(runtime.meta.dt));
   const box = (size) => ({ type: 6, pos: [0, 0, 0], quat: identity, size });
   world.add([box([2, 2, 0.025])], [0, 0, -0.025], identity, 'fixed');
   const { tabletop } = runtime.grainGeometry;

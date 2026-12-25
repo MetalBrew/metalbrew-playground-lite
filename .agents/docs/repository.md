@@ -22,7 +22,7 @@
 | [src/admin/](../../src/admin/)、[resources/gifts/](../../resources/gifts/) | 独立管理后台、礼物码存储与发放。聊天在创建消息前识别五位码，临时与持久配置由 [api-config.js](../../src/authoring/api-config.js) 统一管理。部署见[礼物码](deployment.md#礼物码)。 |
 | [src/workshop/](../../src/workshop/)、[resources/workshop/](../../resources/workshop/) | 创意工坊界面、共享归档校验和审核服务。模板在 [src/scenes/blank/](../../src/scenes/blank/)。 |
 | [cloud-functions/](../../cloud-functions/)、[middleware.js](../../middleware.js)、[resources/edgeone/](../../resources/edgeone/) | 平台函数、访问许可和部署工具。[server.js](../../server.js) 是本机信令等服务的入口。 |
-| [.agents/](../) | `docs/` 维护公共开发规范，`skills/` 管仓库技能。根目录 [AGENTS.md](../../AGENTS.md) 提供入口。页面读取的文案、Notebook 和 Harness 资料随例程。 |
+| [.agents/](../) | `docs/` 维护公共开发规范，`skills/` 管仓库技能。根目录 [AGENTS.md](../../AGENTS.md) 提供入口。例程文案与 Notebook 随例程，公共 Agent 资料在 src/create。 |
 
 例程全部收在 `src/scenes/<ID>/` 下。`playground.json` 描述能力和入口。
 `ui/` 保存双语首页与样式，`models/` 放可读的 MJCF，`scripts/` 放运行脚本，`teleop/` 保存录制，`build/` 放离线生成源，`runtime/` 放生成模型、图像和专属网格。
@@ -43,7 +43,7 @@ Vite 将 runtime 和 teleop 直接映射到部署路径 `scenes/<ID>/` 和 `scen
 2. [main.js](../../src/main.js) 管理选择、卸载、加载进度、渲染和输入。
    普通工作台由 [bundle.js](../../src/workspace/bundle.js) 生成运行快照，交给 [Notebook](../../src/notebook/index.js) 和 Worker。
    可用能力取自工作区配置。用户导入的项目不注册实验室入口。
-3. D 系列沿用专用界面与控制通道。录制工具、手机只读预览与 XR 按能力筛选例程。演示播放走独立的轨迹解码和渲染流程。
+3. D 系列沿用专用界面，共用 SDK 控制通道。录制工具、手机只读预览与 XR 按能力筛选例程。演示播放走独立的轨迹解码和渲染流程。
 4. 下架例程连同专属资源移至仓库外归档。
    重新上架时按 [新例程工作流](new-scene.md) 制作完整例程。
 
@@ -94,3 +94,10 @@ uv run --project ../metalbrew_os_beta --no-sync --with mujoco==4.2.0 python reso
 工作区 Markdown 文件打开时按需载入富文本编辑器，可切换源码。图片和视频通过浏览器支持的格式在本机预览。聊天复用紧凑的富文本编辑器，选中文字调整格式，Shift + Enter 在列表内续项。
 用 $ 或 / 选择技能，/compact 使用主模型压缩上下文，/download 下载工作区，/reset 重置场景。
 修改普通例程后主动重载，首页和支持热更新的资源优先局部替换，需要重建时保留当前工作区会话。重置机器人会回到 IDLE。
+
+### Lite Agent 工具和资料
+
+- 按任务能力设计工具。文件格式的差异由读写层、编辑器和运行时处理。普通工作区使用 read_file、write_file、patch_file、shell 和 run，机器人编程优先使用 SDK。原生界面、交互、运行时控制或经验证的效率收益才值得新增独立入口。
+- [工具目录](../../src/create/tools.js) 按活动环境和实际接口声明可用性，调用时再次核对。每轮从核心工具开始，inspect_environment 的 activate、选择技能或读取技能文件可以开启相应工具组。组名和工具清单由同一注册表生成。不要用 Notebook 或项目名称推断无关能力。专用 RUA 保持独立的单 Python 入口。
+- [普通提示词](../../src/create/agent.js) 保留通用原则。具体流程放在 [技能目录](../../src/create/skills/)，使用说明收在 [Agent 文档索引](../../src/create/docs/index.md)。/docs 面向运行时，仓库维护流程留在 .agents/docs。更新 SDK 后运行 `python3 resources/notebook/reference.py` 生成 /sdk/index.jsonl。
+- 改能力时同步工具参数、界面名称、技能、文档、示例和评测。用调试数据 context.budget 比较实际工具清单和定义大小，结合任务结果、工具调用数、用量和耗时评估。测试覆盖增量续接、上下文预算、后端切换及能力不可用时的行为。

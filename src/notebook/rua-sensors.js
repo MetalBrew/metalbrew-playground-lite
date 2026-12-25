@@ -3,19 +3,23 @@ import { frameBuffers } from './frame-buffers.js';
 
 // One in-flight frame per camera. Keep decoding and template matching off the control worker.
 export function sampleSensor(spec, transport, emit) {
-  const grip = spec.kind === 'grip';
+  const tracking = spec.kind === 'track';
   let last, timer, closed, worker;
   function next(value) {
     if (closed) return;
     if (value) emit(value);
-    timer = setTimeout(sample, grip ? 40 : 160);
+    timer = setTimeout(sample, tracking ? 160 : 40);
   }
   async function sample() {
     try {
       if (spec.kind === 'joints') {
         const time = transport.sampleTime;
         if (time === last) return next();
-        const joints = Object.fromEntries(spec.names.map((name) => [name, transport.joint(name)]));
+        const joints = {};
+        for (const name of spec.names) {
+          const row = transport.joint(name);
+          joints[name] = transport.environment === 'real' ? [row[0]] : row;
+        }
         last = time;
         next({ time, joints });
       } else if (spec.kind === 'hand') {
@@ -32,9 +36,10 @@ export function sampleSensor(spec, transport, emit) {
           : null;
         next({ time, width_m: width, effort: Number.isFinite(effort) ? effort : null });
       } else {
-        const frame = await transport.trackFrame(spec.cam);
+        const frame = await transport.trackFrame(spec.cam, last);
         if (closed) return;
         if (!frame) throw Error('Camera unavailable');
+        last = frame.sequence;
         if (!worker) {
           worker = new Worker(new URL('../vision/roi-worker.js', import.meta.url), { type: 'module' });
           worker.onmessage = ({ data }) => next(data.error ? { error: data.error } : data.value);

@@ -2,7 +2,7 @@ import { tree, applyTree, cwd, lazyFiles } from './tree.js';
 import { fileChanges, update } from '../workspace/filesystem.js';
 import { runtime } from './host.js';
 
-export async function shell(command, signal, folder) {
+export async function shell(command, signal, folder, seen) {
   const ctx = runtime(signal),
     dir = cwd(folder);
   const before = await tree('/', { folder, listOnly: true });
@@ -35,6 +35,7 @@ export async function shell(command, signal, folder) {
       if (data.error) throw Error(data.error);
       if (runtime(signal) !== ctx) throw Error('Scene changed');
       await applyTree(before, data.entries, signal);
+      update(seen, data.entries);
       if (!data.python)
         return { exitCode: data.exitCode, stdout: data.stdout, stderr: data.stderr, framesForChat };
       if (dir !== '/workspace/' + ctx.project.id)

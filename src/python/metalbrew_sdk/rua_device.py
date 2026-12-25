@@ -26,6 +26,7 @@ def robot_state(robot, hands=False):
         "backend": backend.environment,
         "instance": backend.instance,
         "joints": robot.read(),
+        "time": backend.transport.sampleTime,
         "limits": {
             name: (lo, hi)
             for name, lo, hi in zip(
@@ -40,6 +41,21 @@ def robot_state(robot, hands=False):
         "arms": {},
         "chains": {},
     }
+    if backend.environment == "real":
+        result["joints"] = {name: row[:1] for name, row in result["joints"].items()}
+    else:
+        result["command"] = robot.rua_command
+    result["targets"] = {name: row[2] for name, row in robot.rua_command.items()}
+    result["error_rad"] = {
+        name: target - result["joints"][name][0]
+        for name, target in result["targets"].items()
+        if name in result["joints"]
+    }
+    if "lift" in backend.capabilities:
+        result["lift"] = {
+            "height": robot.lift.height,
+            "range": backend.metadata["lift"]["range"],
+        }
     q = joint_vector(backend.metadata["joints"], result["joints"])
     for side in ("right", "left"):
         arm = getattr(robot, side)
@@ -97,6 +113,7 @@ def orient(goal, angles):
 def bound_robot(generation, task, instance, serial):
     robot = Robot(backend=bridge.environment, instance=instance)
     robot.backend.rua = True
+    robot.rua_command = {}
     return robot
 
 
@@ -130,10 +147,41 @@ def dispatch(op, *, instance, side="right", **args):
     if op == "lift":
         return robot.lift.move(**args)
     if op == "write":
-        joints = args["joints"]
-        if not joints or not set(joints) <= set(robot.available_joints()):
-            raise ValueError("Use exact available joint names")
-        actual = robot.write(duration=args["duration"], **joints)
+        joints, duration = args["joints"], args["duration"]
+        preview = args.get("dry_run")
+        try:
+            if not joints or not set(joints) <= set(robot.available_joints()):
+                raise ValueError("Use exact available joint names")
+            meta = robot.backend.metadata
+            names = meta["joints"]
+            axes = [names.index(name) for name in joints]
+            for i, target in zip(axes, joints.values(), strict=True):
+                if not meta["lower"][i] <= target <= meta["upper"][i]:
+                    raise ValueError(f"Target outside joint limits: {names[i]}")
+            if preview:
+                if not 0 < duration < math.inf:
+                    raise ValueError("Expected finite positive duration")
+                start = joint_vector(names, robot.read())
+                if not np.isfinite(start[axes]).all():
+                    raise ValueError("Incomplete joint feedback")
+                path = [start[axes], list(joints.values())]
+                robot.backend.check_path(start, axes, path)
+                result = {"ok": True, "joints": joints, "duration": duration}
+                if not np.isfinite(start).all():
+                    result["warning"] = (
+                        "Partial joint feedback. Only measured links checked."
+                    )
+                return result
+        except ValueError as exc:
+            if not preview:
+                raise
+            return {"ok": False, "why": str(exc)}
+        robot.rua_command = {}
+        actual = robot.write(duration=duration, **joints)
+        state = robot.control
+        robot.rua_command = {
+            name: state.applied[:, state.joint_index[name]].tolist() for name in joints
+        }
         return [float(q) if math.isfinite(q) else None for q in actual]
     if op == "hands":
         return {
@@ -260,8 +308,11 @@ def dispatch(op, *, instance, side="right", **args):
             if other is not None:
                 result["targets"] = {"left": pack_pose(other), "right": pack_pose(goal)}
             if not np.isfinite(start).all():
-                result["warning"] = "Partial joint feedback. Only measured links checked."
+                result["warning"] = (
+                    "Partial joint feedback. Only measured links checked."
+                )
             return result
+        robot.rua_command = {}
         actual = arm.follow(
             state,
             path,
@@ -270,6 +321,7 @@ def dispatch(op, *, instance, side="right", **args):
             jaw,
             [hand.interpolate(values) for hand, values in shapes.items()],
         )
+        robot.rua_command = {state.names[i]: state.applied[:, i].tolist() for i in axes}
         result = {
             "ok": True,
             "submitted": True,
@@ -313,6 +365,8 @@ def request(payload, instance):
         result = dispatch(instance=instance, **args)
     except SelfCollision as exc:
         result = {"ok": False, "submitted": False, "why": str(exc)}
+    except (RuntimeError, ValueError) as exc:
+        return {"error": str(exc) or type(exc).__name__}
     if args["op"] == "raw_views":
         for packet in result.values():
             for key, dtype in (

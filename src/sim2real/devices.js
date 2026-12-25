@@ -2,7 +2,7 @@ import { assemble } from '../workspace/instances.js';
 
 let sequence = 0;
 
-export async function prepareDevice(info) {
+export function prepareDevice(info) {
   info.cameras ??= {};
   if (!['semi_lv1', 'semi_lv1_lift'].includes(info.model)) throw Error('Unsupported robot: ' + info.model);
   const tools = {};
@@ -22,8 +22,11 @@ export async function prepareDevice(info) {
         : 'none';
   const id = 'R' + ++sequence;
   const spec = { id, model: info.model, effector, tools };
-  const xml = await assemble('<mujoco><compiler angle="radian"/><worldbody/></mujoco>', [spec]);
-  return { id, effector, model: { spec, xml, assets: [] } };
+  return { id, effector, model: { spec, assets: [] } };
+}
+
+export async function prepareModel({ model }) {
+  model.xml = await assemble('<mujoco><compiler angle="radian"/><worldbody/></mujoco>', [model.spec]);
 }
 
 export function realCameraKey(name) {

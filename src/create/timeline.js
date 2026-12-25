@@ -1,11 +1,4 @@
 import Message from '@icon-park/svg/es/icons/Message';
-import Robot from '@icon-park/svg/es/icons/Robot';
-import Move from '@icon-park/svg/es/icons/Move';
-import Rotation from '@icon-park/svg/es/icons/Rotation';
-import Time from '@icon-park/svg/es/icons/Time';
-import HandUp from '@icon-park/svg/es/icons/HandUp';
-import Target from '@icon-park/svg/es/icons/Target';
-import Scan from '@icon-park/svg/es/icons/Scan';
 import Motion from '@icon-park/svg/es/icons/AssemblyLine';
 import Play from '@icon-park/svg/es/icons/PlayOne';
 import Camera from '@icon-park/svg/es/icons/Camera';
@@ -18,13 +11,14 @@ import Terminal from '@icon-park/svg/es/icons/Terminal';
 import Setting from '@icon-park/svg/es/icons/SettingTwo';
 import Right from '@icon-park/svg/es/icons/Right';
 import { glyph, renderGlyph } from '../ui/lite-icons.js';
-import { renderOutputImage } from '../notebook/image-preview.js';
+import { renderFrame, renderOutputImage } from '../notebook/image-preview.js';
 import { renderAgentMarkdown } from '../notebook/output.js';
 import { locale, msg } from '../locales/index.js';
 import { sceneEntry } from '../scenes/index.js';
 import { runtime, openScene } from './host.js';
 import { horizontalList } from '../ui/list.js';
-import { describeAction } from './rua/activity.js';
+import { motion } from '../ui/lite-motion.js';
+import { execution } from './rua/execution.js';
 import { button, element } from '../ui/controls.js';
 
 const operations = {
@@ -37,18 +31,13 @@ const operations = {
   synthesize_speech: ['speech', Magic],
   inspect_video: ['frames', Camera],
   analyze_video: ['analyze', Camera],
-  list_files: ['listFiles', Search],
   read_file: ['readFile', FileText],
-  search: ['search', Search],
   write_file: ['writeFile', Edit],
   move_file: ['moveOrDeleteFile', Edit],
-  read_sdk: ['readSdk', Search],
-  read_notebook: ['readNotebook', FileText],
-  edit_cell: ['editCell', Edit],
-  run_notebook: ['runNotebook', Terminal],
   show_run_card: ['showRunCard', Play],
   python: ['runPython', Terminal],
-  run_python: ['runPython', Terminal],
+  camera_node: ['cameraNode', Camera],
+  run: ['runPython', Terminal],
   job: ['job', Terminal],
   inspect_environment: ['inspectEnvironment', Search],
   workshop: ['workshop', Magic],
@@ -122,19 +111,6 @@ function entryCard({ name: tool, card }) {
   return row;
 }
 
-const activityIcons = {
-  message: Message,
-  robot: Robot,
-  camera: Camera,
-  target: Target,
-  scan: Scan,
-  read: FileText,
-  move: Move,
-  rotation: Rotation,
-  hand: HandUp,
-  time: Time,
-};
-
 function actionRow(section, call) {
   const row = element('details', 'agent-action disclosure');
   const title = element('summary', '');
@@ -146,44 +122,60 @@ function actionRow(section, call) {
         ? '管理 RUA 会话'
         : 'Manage RUA session'
       : (msg.createMode[key] ?? msg.studio[key] ?? call.name);
-  let step;
-  function describe() {
-    const [name = fallback, type, hint = call.path || call.hint || ''] =
-      (step && describeAction(step, locale)) ?? [];
-    title.innerHTML = renderGlyph(activityIcons[type] || icon, 16);
-    title.append(element('span', '', name), element('small', '', hint));
-    title.title = [name, hint].filter(Boolean).join(' · ');
-  }
+  const hint = call.path || call.hint || '';
+  title.innerHTML = renderGlyph(icon, 16);
+  title.append(element('span', '', fallback), element('small', '', hint));
+  title.title = [fallback, hint].filter(Boolean).join(' · ');
   function details() {
-    const args = step && step.method !== 'python' && step.method + ' ' + JSON.stringify(step.args);
-    const feedback = step?.result == null ? '' : '→ ' + JSON.stringify(step.result);
-    detail.textContent = [args, feedback, step?.error, call.code, call.result || call.progress]
-      .filter(Boolean)
-      .join('\n\n');
+    detail.textContent = [call.code, call.result || call.progress].filter(Boolean).join('\n\n');
   }
-  title.onclick = (event) => {
-    if (step?.method === 'previews') event.preventDefault();
-    else if (!row.open) details();
-  };
+  title.onclick = details;
   row.append(title, detail);
   section.append(row);
-  return (current) => {
-    if (current !== step || !title.childNodes.length || current?.method === 'previews') {
-      step = current;
-      if (step?.method === 'previews') {
-        row.open = false;
-        title.ariaDisabled = 'true';
-        title.tabIndex = -1;
-      }
-      describe();
-    }
-    row.classList.toggle('failed', !!(step || call).failed);
+  return () => {
+    row.classList.toggle('failed', !!call.failed);
     if (row.open) details();
     return title.title;
   };
 }
 
-function group(box) {
+function frameStrip(box, animate = false) {
+  return horizontalList(box, 'agent-frames', {
+    blur: true,
+    fade: 44,
+    onAppend(list, first) {
+      const before = list.scrollLeft;
+      list.scrollLeft = list.scrollWidth;
+      if (!animate || motion.reduced()) return;
+
+      // Anchor incoming frames at their final X. Only the previous frames slide away.
+      const shift = list.scrollLeft - before;
+      if (shift > 0) {
+        for (let image = first.previousElementSibling; image; image = image.previousElementSibling) {
+          if (image.offsetLeft + image.offsetWidth <= before && !image.getAnimations().length) break;
+          image.animate([{ transform: `translateX(${shift}px)` }, { transform: 'none' }], {
+            ...motion.panel,
+            composite: 'add',
+          });
+        }
+      }
+      let delay = shift > 0 ? 120 : 0;
+      for (let image = first; image; image = image.nextElementSibling) {
+        if (image.offsetLeft + image.offsetWidth <= list.scrollLeft) continue;
+        image.animate(
+          [
+            { translate: '0 -100%', opacity: 0 },
+            { translate: '0 0', opacity: 1 },
+          ],
+          { ...motion.layout, delay, fill: 'backwards' },
+        );
+        delay += 45;
+      }
+    },
+  });
+}
+
+function group(box, animate) {
   const section = element('details', 'agent-steps disclosure');
   const heading = element('summary', '');
   const status = element('span', '');
@@ -197,30 +189,16 @@ function group(box) {
   function append(call) {
     pending++;
     let shown = false;
-    const rows = [];
+    const row = actionRow(section, call);
     function update() {
-      const steps = call.steps;
-      const size = steps?.length || 1;
-      let name;
-      for (let i = Math.max(0, rows.length - 1); i < size; i++) {
-        rows[i] ??= actionRow(section, call);
-        name = rows[i](steps?.[i]);
-      }
+      const name = row();
       if (call.result && !shown) {
-        for (let i = 0; i < size - 1; i++) rows[i](steps[i]);
         shown = true;
         pending--;
-        for (const { data, mediaType, width, height, shared } of call.frames || []) {
-          const url = URL.createObjectURL(new Blob([data], { type: mediaType }));
-          const image = renderOutputImage(url);
-          image.classList.add('agent-image');
-          if (shared) image.classList.add('agent-shared-image');
-          const img = image.querySelector('img');
-          if (!steps) img.alt = name;
-          img.width = width;
-          img.height = height;
-          img.onload = img.onerror = () => URL.revokeObjectURL(url);
-          strip ??= horizontalList(box, 'agent-frames', { autoFollow: true, blur: true, fade: 32 });
+        for (const frame of call.frames || []) {
+          const image = renderFrame(frame);
+          image.querySelector('img').alt = name;
+          strip ??= frameStrip(box, animate);
           strip.append(image);
         }
         if (call.card) box.append(entryCard(call));
@@ -256,9 +234,10 @@ function thinkingIndicator() {
   return node;
 }
 
-export function timeline(turn, item, userMessage) {
-  const thinking = thinkingIndicator();
-  let offset = 0,
+export function timeline(turn, item, userMessage, binding, follow) {
+  const thinking = binding ? null : thinkingIndicator();
+  let phase = 0,
+    offset = 0,
     append,
     body,
     box;
@@ -266,7 +245,11 @@ export function timeline(turn, item, userMessage) {
     box = element('article', 'studio-message assistant');
     turn.append(box);
   }
+  function start() {
+    append = binding ? execution(box, item, binding, phase++, follow) : group(box, item.elapsed == null);
+  }
   function markdown(end = item.answer.length) {
+    if (thinking) thinking.hidden = true;
     const text = item.answer.slice(offset, end);
     if (!text.trim()) {
       body?.remove();
@@ -274,7 +257,7 @@ export function timeline(turn, item, userMessage) {
       return;
     }
     if (!body) {
-      append?.collapse();
+      append?.collapse?.();
       body = element('div', 'notebook-markdown');
       box.append(body);
     }
@@ -282,22 +265,26 @@ export function timeline(turn, item, userMessage) {
   }
   function split(at) {
     markdown(at);
+    append?.finish?.();
     offset = at;
     append = body = undefined;
   }
   function operation(call) {
+    if (thinking) thinking.hidden = true;
     if (call.at > offset) split(call.at);
-    append ??= group(box);
+    if (!append) start();
     return append(call);
   }
   function note(entry) {
-    append?.collapse();
+    append?.collapse?.();
     split(entry.at);
     turn.append(userMessage(entry));
     section();
-    box.append(thinking);
+    if (binding) start();
+    else box.append(thinking);
   }
   function resume() {
+    if (!thinking) return;
     box.append(thinking);
     thinking.hidden = false;
   }
@@ -350,17 +337,13 @@ export function timeline(turn, item, userMessage) {
     } else turn.append(element('span', 'agent-duration', time));
     section();
     box.append(...cards);
-    const photos = turn.querySelectorAll('.agent-shared-image');
-    if (photos.length) {
-      const strip = horizontalList(box, 'agent-frames', { autoFollow: true, blur: true, fade: 32 });
-      for (const photo of photos) strip.append(photo);
-    }
     body = element('div', 'notebook-markdown');
     body.innerHTML = renderAgentMarkdown(item.final);
     box.append(body);
     return box;
   }
   section();
+  if (binding) start();
   let count = 0;
   for (const entry of item.notes) {
     while (count < entry.after) operation(item.calls[count++]);
@@ -368,7 +351,7 @@ export function timeline(turn, item, userMessage) {
   }
   while (count < item.calls.length) operation(item.calls[count++]);
   resume();
-  return { operation, markdown, note, resume, thinking, finish };
+  return { operation, markdown, note, resume, finish };
 }
 
 export function showFiles(user, item) {

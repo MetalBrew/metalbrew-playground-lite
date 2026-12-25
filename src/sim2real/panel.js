@@ -1,6 +1,6 @@
 import { setPressed } from '../ui/choice-state.js';
 import { motion as transition } from '../ui/lite-motion.js';
-import { locale, msg, updateLabels } from '../locales/index.js';
+import { locale, msg } from '../locales/index.js';
 import './style.css';
 import { robotModels } from '../workspace/layout.js';
 import Plus from '@icon-park/svg/es/icons/Plus';
@@ -18,7 +18,8 @@ import { pairingQR } from '../phone/pairing.js';
 import { cameraInfo } from '../ui/camera-info.js';
 import { addLocalCamera, hasLocalCamera, cameraEvents, cameraSession, realCameras } from './camera-nodes.js';
 import { element } from '../ui/controls.js';
-import { openRobot } from './connection.js';
+import { openDevice, pool } from './session.js';
+import { prepareDevice } from './devices.js';
 
 export function takePairing() {
   const url = new URL(location.href);
@@ -33,74 +34,6 @@ export function takePairing() {
   }
   return pairing;
 }
-
-const sdk = { devices: new Map() };
-
-function openDevice(pool, motion) {
-  const item = {
-    connectionId: {},
-    async acquire(op, args) {
-      if (item.info.controlAllowed === false) throw Error(msg.robot.wifi);
-      if (item.lease || item.acquiring || item.stopping) throw Error(msg.robot.active);
-      const attempt = (item.acquiring = Symbol());
-      pool.listener?.refresh();
-      try {
-        if (item.releasing) await item.releasing;
-        if (attempt !== item.acquiring) throw Error(msg.robot.ended);
-        const result = await item.connection.request(op, args);
-        if (attempt !== item.acquiring) throw Error(msg.robot.ended);
-        if (!result?.lease) throw Error('Missing REAL lease');
-        item.running = true;
-        item.lease = result.lease;
-        return result;
-      } finally {
-        if (item.acquiring === attempt) item.acquiring = null;
-        pool.listener?.refresh();
-      }
-    },
-    release(lease) {
-      if (!lease || item.lease !== lease) return;
-      item.lease = null;
-      item.releasing = item.connection
-        .request('release', { lease })
-        .catch((reason) => item.connection.close(reason))
-        .finally(() => {
-          item.releasing = null;
-        });
-    },
-    standby() {
-      item.acquiring = item.lease = null;
-      item.running = false;
-      pool.listener?.refresh();
-    },
-  };
-  item.connection = openRobot({
-    motion,
-    onState(value) {
-      item.state = value;
-      pool.listener?.state?.(value, item);
-    },
-    onControl(event) {
-      if (event.lease && item.lease !== event.lease) return;
-      if (event.event === 'standby') item.standby();
-      pool.listener?.control?.(event, item);
-    },
-    onClose(reason) {
-      item.standby();
-      const paired = pool.devices.delete(item.connection);
-      if (pool.selected === item) pool.selected = pool.devices.values().next().value;
-      pool.listener?.closed(item, reason, paired);
-      pool.onDisconnect?.();
-    },
-  });
-  return item;
-}
-
-window.addEventListener('pagehide', (event) => {
-  if (event.persisted) return;
-  sdk.listener = null;
-  for (const { connection } of sdk.devices.values()) connection.close();
-});
 
 function cameraSection(className, icon, title, expand) {
   const card = element('section', 'camera-pair-link ' + className);
@@ -272,10 +205,7 @@ export function createRobotPanel({
   change,
   state,
   control,
-  motion = false,
   pairing,
-  prepare,
-  prepareDevice,
   switchMode,
   hasCamera,
 }) {
@@ -295,7 +225,7 @@ export function createRobotPanel({
     <div class="sim2real-expanded" id="sim2real-options" inert><div><div class="sim2real-body">
       <div class="sim2real-status" role="status"><span></span><strong>${msg.robot.offline}</strong></div>
       <div class="sim2real-devices" hidden></div>
-      <p>${motion ? msg.robot.gateway : msg.robot.notebook}</p>
+      <p>${msg.robot.notebook}</p>
       <div class="sim2real-section"><div><form class="sim2real-form">
         <label for="sim2real-code">${msg.robot.network}<br><span>${msg.robot.pairing}</span></label>
         <div class="sim2real-inputs">
@@ -323,7 +253,7 @@ export function createRobotPanel({
     code = form.querySelector('#sim2real-code');
   const slots = [...code.parentElement.querySelectorAll('span')];
   const lifetime = new AbortController();
-  if (!motion && hasCamera)
+  if (hasCamera)
     form.append(
       cameraPairLink(),
       localCameras(lifetime.signal, () => switchMode(true)),
@@ -363,21 +293,7 @@ export function createRobotPanel({
     }
     focused?.focus({ preventScroll: true });
   }
-  const sdkList = document.createElement('div');
-  function renderSDK() {
-    sdkList.hidden = !sdk.devices.size;
-    sdkList.replaceChildren();
-    for (const item of sdk.devices.values()) {
-      sdkList.append(robotRow(item, () => item.connection.disconnect()));
-    }
-  }
   function mountPanel(anchor) {
-    if (motion) {
-      sdkList.className = 'sim2real-devices';
-      panel.querySelector('.sim2real-body p').after(sdkList);
-      sdk.onDisconnect = renderSDK;
-      renderSDK();
-    }
     if (hasCamera) cameraEvents.addEventListener('change', renderDevices);
     renderDevices();
     if (host) host.node.prepend(panel);
@@ -391,7 +307,6 @@ export function createRobotPanel({
   }
   function unmountPanel() {
     cameraEvents.removeEventListener('change', renderDevices);
-    if (sdk.onDisconnect === renderSDK) sdk.onDisconnect = null;
     if (inline) show(false, false);
     host?.togglePanel(entry, expanded, false);
     mobileWorkspace.removeEventListener('change', placePanel);
@@ -422,8 +337,6 @@ export function createRobotPanel({
     const previous = title.textContent;
     if (!connected || session.cameraOnly)
       title.textContent = pending ? msg.robot.connecting : msg.robot.connectRobot;
-    else if (session.returning) title.textContent = msg.robot.returning;
-    else if (motion) title.textContent = session.real ? msg.robot.tracking : msg.robot.holding;
     else if (host && session.real && controlAllowed) title.textContent = msg.createMode.realControl;
     else title.textContent = controlAllowed ? msg.common.connected : msg.robot.readOnly;
     if (previous !== title.textContent && !transition.reduced()) {
@@ -438,7 +351,7 @@ export function createRobotPanel({
     entry.title = remote && selected ? selected.info.id : msg.robot.connectRobot;
     for (const button of mode.querySelectorAll('button')) {
       const real = button.dataset.mode === 'real';
-      button.disabled = pending || !!session?.returning || !!session?.switching;
+      button.disabled = pending || !!session?.switching;
       button.classList.toggle('is-live', real && connected);
     }
     selectMode(
@@ -454,14 +367,13 @@ export function createRobotPanel({
     approval,
     pathChoice,
     controlAllowed;
-  const pool = motion ? { devices: new Map() } : sdk;
   const { devices } = pool;
   function refresh() {
     stopControl.closest('.sim2real-section').inert =
       pending || !remote || !(selected?.running || selected?.acquiring);
     stopControl.disabled = !!selected?.stopping;
   }
-  const listener = { state, control, closed, refresh };
+  const listener = { state, control, closed, refresh, error };
   pool.listener = listener;
   const list = panel.querySelector('.sim2real-devices');
   let selected;
@@ -472,9 +384,9 @@ export function createRobotPanel({
     const { info } = item;
     controlAllowed = info.controlAllowed !== false;
     expanded.classList.remove('is-connecting');
-    error();
+    error(item.idleError?.message);
     renderForm();
-    if (changed || (activate && !motion)) change(item, reason, [...devices.values()], activate);
+    if (changed || activate) change(item, reason, [...devices.values()], activate);
     else updateMode(currentMode);
   }
   function renderDevices() {
@@ -673,25 +585,22 @@ export function createRobotPanel({
     if (moveFocus) disconnect.focus({ preventScroll: true });
     let connection = null;
     try {
-      const item = openDevice(pool, motion);
+      const item = openDevice();
       connection = item.connection;
       remote = connection;
-      const [model, info] = await Promise.all([
-        prepare?.(),
-        connection.connect({
-          ...values,
-          cameras: !motion && hasCamera && values.code ? cameraSession(connection) : null,
-          preferredAddress,
-          selectPath,
-          verify: (value) =>
-            new Promise((resolve, reject) => {
-              approval = { resolve, reject, value };
-              verifyView.querySelector('strong').textContent = value;
-              renderForm();
-              if (document.activeElement === disconnect) verifyButton.focus({ preventScroll: true });
-            }),
-        }),
-      ]);
+      const info = await connection.connect({
+        ...values,
+        cameras: hasCamera && values.code ? cameraSession(connection) : null,
+        preferredAddress,
+        selectPath,
+        verify: (value) =>
+          new Promise((resolve, reject) => {
+            approval = { resolve, reject, value };
+            verifyView.querySelector('strong').textContent = value;
+            renderForm();
+            if (document.activeElement === disconnect) verifyButton.focus({ preventScroll: true });
+          }),
+      });
       if (connection !== remote) return;
       if (info.cameraNode) {
         pending = false;
@@ -704,8 +613,7 @@ export function createRobotPanel({
         switchMode(true);
         return;
       }
-      const prepared = motion ? { model } : await prepareDevice(info);
-      if (connection !== remote) return;
+      const prepared = prepareDevice(info);
       pending = false;
       Object.assign(item, { info, ...prepared });
       devices.set(connection, item);
@@ -815,7 +723,7 @@ export function createRobotPanel({
     status.parentElement.hidden = false;
     list.inert = true;
     mode.inert = true;
-    status.textContent = !motion && controlAllowed ? msg.robot.releasing : msg.robot.closing;
+    status.textContent = msg.robot.closing;
     try {
       await connection.disconnect();
     } catch (reason) {
@@ -832,27 +740,11 @@ export function createRobotPanel({
       mode.inert = false;
     }
   }
-  stopControl.onclick = async () => {
-    const item = selected;
-    if (!item || item.stopping || !(item.running || item.acquiring)) return;
-    item.stopping = true;
-    const lease = item.lease;
-    item.acquiring = item.lease = null;
-    refresh();
-    try {
-      control?.({ event: 'standby', lease, error: msg.robot.ended }, item);
-      if (item.releasing) await item.releasing;
-      await item.connection.request('exit');
-      item.standby();
-    } catch (reason) {
-      if (item === selected) error(reason.message);
-    } finally {
-      item.stopping = false;
-      pool.listener?.refresh();
-    }
+  stopControl.onclick = () => {
+    error();
+    selected.idle();
   };
   disconnect.onclick = () => (pending ? show(false) : disconnectRobot());
-  let detachedLanguage = msg;
   mountPanel(interaction);
   if (pool.selected) select(pool.selected, null, false);
   if (pairing) {
@@ -866,17 +758,6 @@ export function createRobotPanel({
     updateMode,
     addDevice,
     select,
-    mount(anchor, nextHost) {
-      host = nextHost;
-      if (detachedLanguage !== msg) updateLabels(detachedLanguage, panel);
-      mountPanel(anchor);
-    },
-    detach() {
-      show(false);
-      detachedLanguage = msg;
-      unmountPanel();
-    },
-    disconnect: disconnectRobot,
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -884,12 +765,6 @@ export function createRobotPanel({
       if (pool.listener === listener) pool.listener = null;
       unmountPanel();
       if (pending) stop();
-      if (!motion) return;
-      for (const { connection } of devices.values()) {
-        if (connection !== remote || !disconnect.disabled)
-          void connection.disconnect().catch(() => connection.close());
-      }
-      devices.clear();
     },
   };
 }

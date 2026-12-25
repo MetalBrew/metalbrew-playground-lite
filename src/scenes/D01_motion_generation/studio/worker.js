@@ -1,12 +1,15 @@
+import { motionClock } from '../../../sim2real/clock.js';
 import { loadIdle, idlePreview } from '../../../simulation/idle.js';
 import { disableHandContacts } from '../../../simulation/engine.js';
 import { msg } from '../../../locales/index.js';
 import { createMotionBackend } from '../../../simulation/physics.js';
 import { advancePoseTransition, createPoseTransition } from '../../../simulation/pose-transition.js';
+import { createStudioBias } from '../../../simulation/studio-bias.js';
 import { studioRobot } from './hand-kinematics.js';
 
 let idle, idleStart, backend, robot, measurePose, token, playback, transition, validation, compiler;
-let motionSequence, motionTimer;
+let motionSequence, bias;
+const runClock = motionClock(tick);
 const send = (type, value = {}, transfer = []) => self.postMessage({ type, id: token, ...value }, transfer);
 const runtime = () => backend.runtime;
 
@@ -25,19 +28,11 @@ function advance() {
       playback.finished = true;
     } else {
       playback.index = 0;
-      if (!continuous) return transitionTo(positions.slice(0, target.length));
+      if (!continuous) return transitionTo(positions.subarray(0, target.length));
     }
   }
   const offset = playback.index * target.length;
   target.set(positions.subarray(offset, offset + target.length));
-}
-
-function updateTimer() {
-  if (motionSequence || transition || playback?.playing) motionTimer ??= setInterval(tick, 10);
-  else {
-    clearInterval(motionTimer);
-    motionTimer = undefined;
-  }
 }
 
 function applyTarget() {
@@ -46,19 +41,23 @@ function applyTarget() {
   for (let i = 0; i < target.length; i++) qpos[meta.controlled_q[i]] = target[i];
 }
 
+function sendMotion(done, stationary = done) {
+  const positions = runtime().target;
+  const torque = bias.compute(positions, stationary);
+  send('motion', { sequence: motionSequence, positions, torque, done });
+}
+
 function tick() {
   if (transition || playback?.playing) advance();
   applyTarget();
   runtime().data.time += 0.01;
   const stopped = !transition && !playback?.playing;
   if (motionSequence) {
-    send('motion', { sequence: motionSequence, positions: Array.from(runtime().target), done: stopped });
+    sendMotion(stopped);
     if (stopped) motionSequence = null;
   }
-  if (stopped) {
-    frame();
-    updateTimer();
-  }
+  if (stopped) frame();
+  return !stopped;
 }
 
 function snapshot() {
@@ -269,6 +268,8 @@ async function request(message) {
     send('progress', { step: 'worker', status: 'done' });
     const [loaded, motion] = await Promise.all([createMotionBackend(message.scene, token), loadIdle()]);
     backend = loaded;
+    bias?.dispose();
+    bias = createStudioBias(backend.mj, runtime());
     disableHandContacts(backend.mj, runtime().model);
     configureValidation(backend.mj, runtime().collision);
     ({ robot, measurePose } = studioRobot(backend.mj, runtime()));
@@ -302,14 +303,14 @@ async function request(message) {
     if (playback?.track === message.track) playback.loop = message.loop;
     return;
   }
-  if (message.type === 'pause' || message.type === 'motion-disconnect') {
+  if (message.type === 'pause') {
     motionSequence = null;
     transition = null;
     if (playback) {
       playback.playing = false;
       playback.sequence = message.sequence;
     }
-    updateTimer();
+    runClock(false);
     frame(message.sequence);
     return;
   }
@@ -319,6 +320,7 @@ async function request(message) {
     if (message.pose) {
       runtime().target.set(message.pose);
       applyTarget();
+      sendMotion(false, true);
     }
   }
   if (message.type === 'play' || message.type === 'seek') {
@@ -337,8 +339,8 @@ async function request(message) {
       index,
       last,
     };
-    transitionTo(positions.slice(index * width, (index + 1) * width));
-    updateTimer();
+    transitionTo(positions.subarray(index * width, (index + 1) * width));
+    runClock(motionSequence || transition || playback?.playing);
     frame();
     return;
   }
@@ -348,7 +350,7 @@ async function request(message) {
     if (message.real) transitionTo(robot.home);
     else backend.reset();
     frame(message.sequence);
-    updateTimer();
+    runClock(motionSequence || transition || playback?.playing);
     return;
   }
   if (message.type !== 'call') return;

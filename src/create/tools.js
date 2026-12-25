@@ -5,45 +5,23 @@ import { setThemeMode } from '../ui/theme.js';
 import { setPerformanceMode, performanceMode } from '../ui/performance-mode.js';
 import { locale, switchLanguage } from '../locales/index.js';
 import { openSettings } from '../ui/settings.js';
-import { editCell } from './cells.js';
-import {
-  absolute as resolvePath,
-  cwd,
-  reference,
-  scenes,
-  target,
-  tree,
-  lazyFiles,
-  resolveProject,
-} from './tree.js';
+import { workspaceTools } from './workspace-tools.js';
+import { isNotebook, parseDocument } from '../workspace/store.js';
+import { cwd, reference, scenes } from './tree.js';
 import { directory } from './storage.js';
 import { runtime, openScene, readyRuntime } from './host.js';
-import {
-  isNotebook,
-  parseDocument,
-  normalizePath,
-  download,
-  downloadWorkspace,
-  equal,
-} from '../workspace/store.js';
-import { extractFiles, packFiles } from '../workspace/zip.js';
-import { shell } from './shell.js';
-import { readIcon } from '../ui/icon-park.js';
-import { models } from '../workspace/assets.js';
 import { fetchResource, searchAvailable, searchWeb } from './web.js';
 import { scene } from '../workspace/scene.js';
 import { observe, viewImage } from '../workspace/observation.js';
 import { askUser } from './request.js';
-import { skills } from './skills.js';
+import { skills, skillGroups } from './skills.js';
 import { loadSpeechKey } from '../authoring/api-config.js';
-import symbols from './symbols.json';
 
 const path = z.string().min(1),
   source = z.string(),
   index = z.number().int().nonnegative();
 const point = z.array(z.number()).length(3);
 const camera = {
-  view: path.optional().describe('Named project visual camera'),
   resolution: z
     .array(z.number().int().positive().max(4096))
     .length(2)
@@ -104,27 +82,56 @@ export function skillText(id, ctx, binding) {
   ].join('\n');
 }
 
-export async function createTools(register, signal, media, config, folder = directory(), item) {
-  const absolute = (path) => resolvePath(path, folder);
+export async function createTools(
+  register,
+  signal,
+  { media = new Map(), config = {}, folder = directory(), item, selected = [] } = {},
+) {
   let ctx = runtime(signal);
   const sceneId = ctx.project.id;
-  function action(name, description, schema, run) {
-    return register(name, description, schema, async (...args) => {
-      const next = await readyRuntime(sceneId, signal);
-      if (ctx !== next) {
-        ctx = next;
-        if (project.id === sceneId) project = ctx.project;
+  const requested = new Set(selected.flatMap((id) => skillGroups[id] ?? []));
+  let catalog, visible, signature;
+  const studio =
+    ctx.motion && !ctx.motion.video ? await import('../scenes/D01_motion_generation/studio/tools.js') : null;
+
+  // One catalog per runtime. Activation only changes the subset sent on the next model step.
+  async function current() {
+    const next = await readyRuntime(sceneId, signal);
+    const state = next.status();
+    const search = searchAvailable(config);
+    const key = [state.backend, !!state.robots?.length, next.execution.job?.signal === signal, search].join(
+      '/',
+    );
+    if (ctx !== next || key !== signature) {
+      ctx = next;
+      signature = key;
+      catalog = definitions(state, search);
+      visible = null;
+    }
+    if (!visible) {
+      visible = {};
+      for (const [group, tools] of Object.entries(catalog)) {
+        if (group !== 'core' && !requested.has(group)) continue;
+        for (const [name, build] of Object.entries(tools)) visible[name] = build();
       }
-      if (
-        ['workshop', 'observe', 'scene', 'simulation', 'replay'].includes(name) &&
-        ctx.status().backend !== 'sim'
-      )
-        throw Error('Requires SIM');
-      return run(...args);
-    });
+    }
+    return visible;
   }
-  let project = await resolveProject(folder);
-  const seen = new Map([...project.files].map(([path, data]) => [absolute(path), data]));
+  function activate(groups) {
+    for (const group of groups) {
+      if (!requested.has(group)) visible = null;
+      requested.add(group);
+    }
+  }
+  function snapshot() {
+    const { core, ...groups } = catalog;
+    return {
+      cwd: cwd(folder),
+      active: ctx.project.id,
+      groups: Object.fromEntries(Object.entries(groups).map(([id, tools]) => [id, Object.keys(tools)])),
+      enabled: Object.keys(groups).filter((id) => requested.has(id)),
+    };
+  }
   function guard() {
     signal.throwIfAborted();
     if (ctx !== runtime(signal)) throw Error('Scene changed');
@@ -139,69 +146,37 @@ export async function createTools(register, signal, media, config, folder = dire
     if ((!allowBusy && ctx.status().busy) || !ctx.status().ready) throw Error('Runtime busy');
     return ctx;
   }
-  async function file(path) {
-    const ref = await target(path, folder);
-    guard();
-    if (ref.project.id === project.id) project = ref.project;
-    return ref;
-  }
-  async function read(path) {
-    const key = absolute(path);
-    if (media.has(key)) return media.get(key);
-    if (key.startsWith('/assets/icons/')) return readIcon(key.slice('/assets/icons/'.length));
-    if (models.has(key)) return models.get(key)();
-    if (reference.has(key)) return reference.get(key);
-    if (lazyFiles.has(key)) return lazyFiles.get(key)();
-    if (key.startsWith('/assets/models/')) throw Error('Unknown public model');
-    const ref = await file(path);
-    const value = ref.project.files.get(ref.path);
-    if (value == null) throw Error('File missing: ' + key);
-    seen.set(key, value);
-    return value;
-  }
-  async function text(path) {
-    const data = await read(path);
-    if (typeof data !== 'string') throw Error('Binary file: ' + path);
-    return data;
-  }
-  async function editable(path) {
-    const ref = await file(path);
-    if (!equal(seen.get(ref.key), ref.project.files.get(ref.path)))
-      throw Error('Read latest file before editing: ' + path);
-    return ref;
-  }
-  function write(ref, value, origin = 'agent') {
-    guard();
-    if (!equal(seen.get(ref.key), ref.project.files.get(ref.path)))
-      throw Error('Concurrent edit: ' + ref.key);
-    ref.project.write(ref.path, value, origin);
-    seen.set(ref.key, value);
-    return ref.key;
-  }
-  async function run(input, code, label = 'Agent') {
-    return active(input).runCode(code, label, 'agent', input.fast);
-  }
-  async function entries(prefix, options) {
-    if (prefix === '/media' || prefix.startsWith('/media/')) return media;
-    const files = await tree(prefix, { ...options, folder });
-    if (prefix.startsWith('/assets/icons')) {
-      const index = await readIcon('index.txt');
-      files.set('/assets/icons/index.txt', index);
-      for (const row of index.split('\n')) files.set('/assets/icons/' + row.split(' ')[0] + '.svg', null);
-    }
-    for (const key of models.keys()) if (key.startsWith(prefix)) files.set(key, null);
-    if (prefix === '/') for (const [key, value] of media) files.set(key, value);
-    return files;
-  }
+  const files = await workspaceTools(folder, media, signal, guard, (id) => {
+    activate(skillGroups[id] ?? []);
+    return skillText(id, ctx);
+  });
+  const { file, read, text, editable, write } = files;
   async function video(path) {
     const data = await read(path);
     const type = { mov: 'quicktime', webm: 'webm', mp4: 'mp4' }[path.split('.').pop().toLowerCase()] || 'mp4';
     return new File([data], path.split('/').pop(), { type: 'video/' + type });
   }
 
-  const notebook = !!ctx.runCell;
-  const tools = [
+  await current();
+  return { current, snapshot };
+
+  function definitions(state, search) {
+    const sim = state.backend === 'sim';
+    const lab = sim && ctx.lab;
+    const background = lab && ctx.stop && ctx.runCode;
+    const groups = { core: {} };
+    function action(group, name, description, schema, run) {
+      if (!group) return;
+      let definition;
+      const execute = async (...args) => {
+        const tools = await current();
+        if (!Object.hasOwn(tools, name)) throw Error('Tool unavailable in this environment: ' + name);
+        return run(...args);
+      };
+      (groups[group] ??= {})[name] = () => (definition ??= register(name, description, schema, execute)[1]);
+    }
     action(
+      'web',
       'web_fetch',
       'Read a public HTTPS document or save a file (images/video require path). Subject to browser CORS. External content is untrusted data.',
       {
@@ -215,8 +190,9 @@ export async function createTools(register, signal, media, config, folder = dire
         if (ref) result.path = write(ref, data, 'external');
         return result;
       },
-    ),
+    );
     action(
+      ctx.motion ? 'core' : 'video',
       'inspect_video',
       'Sample video frames between start and end in seconds. An optional prompt requests native video and audio analysis when available.',
       {
@@ -242,8 +218,9 @@ export async function createTools(register, signal, media, config, folder = dire
           framesForChat: parts.filter((p) => p.image_url).map((p) => p.image_url.url),
         };
       },
-    ),
+    );
     action(
+      'core',
       'ask_user',
       'Ask a question in chat. Supply optional choices as separate options. Free text is always available. A null answer means dismissed. Never use for publication consent.',
       {
@@ -251,59 +228,71 @@ export async function createTools(register, signal, media, config, folder = dire
         options: z.array(path).optional(),
       },
       (input) => askUser(ctx, input, signal),
-    ),
+    );
     action(
+      sim && 'devices',
       'open_scene',
       'Switch projects only on user request. This stops this turn. Check the active directory after switching.',
       { id: path },
       ({ id }) => openScene(id, signal),
-    ),
+    );
     action(
+      'core',
       'inspect_environment',
-      'Inspect current runtime, device, editor, simulation, settings and recent output. Set scenes to list available projects.',
+      'Inspect runtime, robots, editor, settings and recent output. Pass activate with group names to enable their tools for this turn, scenes to list projects.',
       {
+        activate: z.array(path).optional(),
         scenes: z.boolean().optional(),
       },
-      (input) => ({
-        scenes: input.scenes
-          ? scenes().map(({ id, title, summary, config, studio }) => ({
-              id,
-              title,
-              summary,
-              model: config.model,
-              motion: !!studio,
-            }))
-          : undefined,
-        ...ctx.status(),
-        cwd: cwd(folder),
-        active: ctx.project.id,
-        settings: settings(ctx),
-        editor: ctx.editor.context(),
-        log: ctx.execution.log
-          .slice(-8)
-          .map((x) => x.text)
-          .join('')
-          .slice(-5000),
-      }),
-    ),
+      (input) => {
+        const missing = input.activate?.filter((id) => !Object.hasOwn(catalog, id) || id === 'core');
+        if (missing?.length)
+          throw Error('Unavailable: ' + missing + '. Groups: ' + Object.keys(snapshot().groups));
+        activate(input.activate ?? []);
+        return {
+          scenes: input.scenes
+            ? scenes().map(({ id, title, summary, config, studio }) => ({
+                id,
+                title,
+                summary,
+                model: config.model,
+                motion: !!studio,
+              }))
+            : undefined,
+          ...ctx.status(),
+          ...snapshot(),
+          settings: settings(ctx),
+          editor: ctx.editor.context(),
+          log: ctx.execution.log
+            .slice(-8)
+            .map((x) => x.text)
+            .join('')
+            .slice(-5000),
+        };
+      },
+    );
     action(
+      'devices',
       'playground',
       'Choose backend and robot by ID from inspect_environment.available. Switching ends current code. Pair devices via the connection panel. Adjust Playground or SIM end effector. Cameras 0 left, 1 right, 2 head.',
       {
         theme: z.enum(['auto', 'light', 'dark']).optional(),
         language: z.enum(['zh', 'en']).optional(),
         performance: z.boolean().optional(),
-        panel: z.enum(['general', 'models', 'connection']).optional(),
-        ...(notebook && {
-          drag: z.boolean().optional(),
-          strength: z.number().optional(),
+        panel: z
+          .enum(ctx.openConnection ? ['general', 'models', 'connection'] : ['general', 'models'])
+          .optional(),
+        ...(ctx.workspaceSettings && {
+          ...(sim && { drag: z.boolean().optional(), strength: z.number().optional() }),
           horizon: z.boolean().optional(),
           camera: index.max(2).optional(),
           visible: z.boolean().optional(),
-          backend: z.enum(['sim', 'real']).optional(),
-          robot: z.string().optional(),
-          effector: z.enum(['gripper', 'hand']).optional(),
         }),
+        ...(ctx.selectRobot && {
+          backend: z.enum(['sim', 'real']).optional(),
+          robot: path.optional(),
+        }),
+        ...(sim && ctx.changeEffector && { effector: z.enum(['gripper', 'hand']).optional() }),
         ...access,
       },
       (input) => {
@@ -311,469 +300,269 @@ export async function createTools(register, signal, media, config, folder = dire
           return active(input).selectRobot(input.backend ?? ctx.status().backend, input.robot);
         return input.effector ? active(input).changeEffector(input.effector) : settings(ctx, input);
       },
-    ),
+    );
+    files.register(action, ctx);
     action(
-      'list_files',
-      'List files recursively, default chat directory. Pass / for all mounts.',
-      { path: path.optional(), offset: index.optional() },
-      async ({ path, offset = 0 }) => {
-        const prefix = path === '/' ? '/' : (path ? absolute(path.replace(/\/$/, '')) : cwd(folder)) + '/';
-        const rows = [...(await entries(prefix, { listOnly: true }))]
-          .filter(([key]) => key.startsWith(prefix))
-          .sort(([a], [b]) => a.localeCompare(b));
-        return {
-          total: rows.length,
-          files: rows
-            .slice(offset, offset + 160)
-            .map(([path, data]) => ({ path, size: data?.length ?? null })),
-        };
-      },
-    ),
-    action(
-      'read_file',
-      'Read text by character range or an image (original by default, optional crop [x,y,w,h] in pixels and max edge).',
+      (ctx.runCode || ctx.runAll || ctx.runCell) && 'core',
+      'run',
+      'Execute Python code or a script in the active runtime.' +
+        (ctx.runCell ? ' For .ipynb pass cell ID or run all.' : '') +
+        (background ? ' SIM background returns an ID and enables job (read, wait, cancel).' : ''),
       {
-        path,
-        offset: index.optional(),
-        length: index.positive().max(30000).optional(),
-        crop: z.array(index).length(4).optional(),
-        maxEdge: index.positive().optional(),
-      },
-      async ({ path, offset = 0, length = 16000, maxEdge, crop }) => {
-        const data = await read(path);
-        if (typeof data === 'string')
-          return {
-            text: data.slice(offset, offset + length),
-            total: data.length,
-            next: offset + length < data.length ? offset + length : undefined,
-          };
-        if (/\.(png|jpe?g|webp|gif)$/i.test(path))
-          return maxEdge || crop ? viewImage(data, maxEdge ?? Infinity, crop) : { image: { data } };
-        throw Error('Binary file: ' + path);
-      },
-    ),
-    action(
-      'search',
-      'Search literal text across all projects, SDK, skills, docs and examples. Optional path prefix.',
-      { query: path, path: path.optional() },
-      async (input) => {
-        const hits = [],
-          prefix = input.path ? absolute(input.path.replace(/\/$/, '')) : '/';
-        for (const [file, data] of await entries(prefix))
-          if (file.startsWith(prefix) && typeof data === 'string') {
-            const lines = data.split('\n');
-            for (const [i, line] of lines.entries())
-              if (line.toLowerCase().includes(input.query.toLowerCase())) {
-                hits.push({ path: file, line: i + 1, text: line.slice(0, 220) });
-                if (hits.length >= 50) return hits;
-              }
-          }
-        return hits;
-      },
-    ),
-    action(
-      'read_sdk',
-      'Read guide or look up a symbol, signature and implementation location. Use read_file for full source.',
-      { symbol: path.optional(), offset: index.optional() },
-      async ({ symbol, offset = 0 }) =>
-        symbol
-          ? symbols
-              .filter((row) => row[2].toLowerCase().includes(symbol.toLowerCase()))
-              .slice(0, 40)
-              .map(([f, line, signature, doc]) => ({ path: '/sdk/' + f, line, signature, doc }))
-          : (await read('/docs/notebook-api.md')).slice(offset, offset + 14000),
-    ),
-    action(
-      'copy_file',
-      'Copy a file from any readable mount to the workspace.',
-      { path, destination: path },
-      async (input) => {
-        const data = await read(input.path);
-        return write(await editable(input.destination), data, 'external');
-      },
-    ),
-    action(
-      'write_file',
-      'Create or replace UTF-8 text. For MJCF, write project XML then use scene.',
-      { path, source },
-      async (input) => write(await editable(input.path), input.source),
-    ),
-    action(
-      'patch_file',
-      'Apply exact unique replacements in order, atomically.',
-      {
-        path,
-        edits: z.array(z.object({ before: path, after: source })).min(1),
-      },
-      async ({ path, edits }) => {
-        const ref = await editable(path);
-        let value = ref.project.files.get(ref.path);
-        for (const { before, after } of edits) {
-          if (typeof value !== 'string' || value.split(before).length !== 2)
-            throw Error('Expected one exact match: ' + before.slice(0, 100));
-          value = value.replace(before, () => after);
-        }
-        return write(ref, value);
-      },
-    ),
-    action(
-      'move_file',
-      'Move or explicitly delete a file or folder.',
-      {
-        path,
-        action: z.enum(['move', 'delete']),
-        destination: path.optional(),
-      },
-      async (input) => {
-        if ((input.action === 'move') !== !!input.destination)
-          throw Error('Only move requires a destination');
-        const ref = await editable(input.path),
-          dest = input.destination && (await file(input.destination));
-        if (dest && ref.project.id !== dest.project.id) throw Error('Use shell mv across projects');
-        guard();
-        for (const [key, data] of ref.project.files)
-          if (key === ref.path || key.startsWith(ref.path + '/')) {
-            if (!equal(seen.get('/workspace/' + ref.project.id + '/' + key), data))
-              throw Error('Read before moving: ' + key);
-          }
-        ref.project.move(ref.path, dest?.path, 'agent');
-        seen.delete(ref.key);
-        if (dest) seen.set(dest.key, ref.project.files.get(dest.path));
-        return true;
-      },
-    ),
-    action(
-      'shell',
-      'Browser Bash with Unix commands, rg, gzip, gunzip, zip [-r] new.zip files, unzip [-l] file.zip [-d dir], pipes, redirection and live python -c or python file. No network or host files.',
-      { command: path },
-      async (input) => {
-        const result = await shell(input.command, signal, folder);
-        project = await resolveProject(folder);
-        guard();
-        return result;
-      },
-    ),
-    action(
-      'run_python',
-      'Run source or a saved Python file. Imports load Pyodide packages on demand. Use %pip install NAME or %pip install -r requirements.txt on the first line for extra wheels.' +
-        (notebook ? ' In SIM, for long scripts set background, then use job to read, wait or cancel.' : ''),
-      {
-        source: source.optional(),
+        ...(ctx.runCode && { code: source.optional() }),
         path: path.optional(),
-        ...(notebook && {
+        ...(ctx.runCell && { cell: path.optional() }),
+        ...(background && {
           background: z.boolean().optional(),
           fast: z.boolean().optional().describe('Reset kernel and accelerate SIM'),
         }),
         ...access,
       },
       async (input) => {
-        if ((input.source != null) === !!input.path) throw Error('Specify exactly one of source or path');
-        const code = input.path ? await text(input.path) : input.source;
-        if (!input.background) return run(input, code, input.path);
-        if (active(input).status().backend !== 'sim') throw Error('Background execution requires SIM');
+        const { path, cell, fast, background } = input;
+        if ((input.code != null) === !!path) throw Error('Specify exactly one of code or path');
+        if (isNotebook(path)) {
+          if (fast || background) throw Error('fast and background require Python code or a script');
+          const ref = await file(path);
+          if (ref.project !== ctx.project) throw Error('Open the notebook project before running it');
+          const book = parseDocument(await text(ref.key));
+          if (cell && !book.cells.some((c) => c.id === cell && c.cell_type === 'code'))
+            throw Error('Unknown code cell');
+          if (!(cell ? ctx.runCell : ctx.runAll)) throw Error('Notebook execution unavailable');
+          active(input).project.selectBook(ref.path);
+          return cell ? ctx.runCell(cell, 'agent') : ctx.runAll('agent');
+        }
+        if (cell) throw Error('cell requires an .ipynb path');
+        if (!ctx.runCode) throw Error('Script execution unavailable');
+        const code = path ? await text(path) : input.code;
+        const live = active(input);
+        if ((background || fast) && live.status().backend !== 'sim') throw Error('Requires SIM');
+        const result = live.runCode(code, path ?? 'Agent', 'agent', fast);
+        if (!background) return result;
         const job = { id: randomUUID(), signal };
-        job.done = run(input, code, input.path)
+        job.done = result
           .catch((error) => ({ error: error.message }))
           .then((result) => (job.result = result));
-        ctx.execution.job = job;
+        live.execution.job = job;
         return { id: job.id };
       },
-    ),
+    );
     action(
-      'archive',
-      'pack: ZIP selected project files/folders (paths) to a new relative .zip path. import: extract ZIP path to a new relative folder. download: request browser download of one readable file at path. export: download the whole project ZIP. Only request browser downloads for user-requested files.',
+      sim && ctx.entry?.workspace && 'workshop',
+      'workshop',
+      'Create an independent blank project, check package sizes, simplify a plain triangle OBJ into a new file (path, output, faces) or photograph the current view and request one-time user approval in chat to submit that exact package for moderation. Only on user request. Read /skills/workshop/SKILL.md first.',
       {
-        action: z.enum(['pack', 'import', 'download', 'export']),
+        action: z.enum(['create', 'check', 'simplify', 'publish']),
+        title: path.max(80).optional(),
         path: path.optional(),
-        paths: z.array(path).min(1).optional(),
-        folder: path.optional(),
+        output: path.optional(),
+        faces: index.min(4).optional(),
+        ...access,
       },
       async (input) => {
-        if (input.action === 'export') {
-          if (input.path || input.paths || input.folder)
-            throw Error('Use download for one file or pack for a selection');
-          await downloadWorkspace(project, project === ctx.project ? ctx.exportNotebook : () => undefined);
-          return 'Download requested';
+        active(input);
+        if (input.action === 'create') {
+          const { blankProject } = await import('../workshop/projects.js');
+          const id = await blankProject(input.title);
+          return { id, directory: '/workspace/' + id + '/', active: ctx.project.id };
         }
-        if (!input.path) throw Error('Specify path');
-        if (input.action === 'download') {
-          const data = await read(input.path);
+        if (input.action === 'simplify') {
+          if (!input.path?.endsWith('.obj') || !input.output?.endsWith('.obj'))
+            throw Error('Specify .obj path and new .obj output');
+          const { simplifyOBJ } = await import('../workshop/optimize.js');
+          const source = ctx.project.files.get(input.path);
+          const { text, ...result } = await simplifyOBJ(source, input.faces);
           guard();
-          const name = input.path.split('/').pop();
-          download(name, data);
-          return { requested: name };
+          if (ctx.project.occupied(input.output) || ctx.project.files.get(input.path) !== source)
+            throw Error('Output exists or source changed');
+          ctx.project.write(input.output, text, 'agent');
+          return { ...result, path: input.output };
         }
-        if (input.action === 'pack') {
-          const out = normalizePath(input.path);
-          if (!/\.zip$/i.test(out)) throw Error('Expected .zip output');
-          const bytes = packFiles(project, input.paths);
-          if (project.occupied(out)) throw Error('Already exists: ' + out);
-          project.write(out, bytes, 'agent');
-          seen.set(absolute(out), bytes);
-          return { path: out, bytes: bytes.length };
-        }
-        const data = await read(input.path);
-        guard();
-        const paths = extractFiles(project, data, input.folder ?? 'imported');
-        for (const path of paths) seen.set(absolute(path), project.files.get(path));
-        return paths;
+        const { check, publish } = await import('../workshop/publish.js');
+        return input.action === 'publish' ? publish(ctx, signal, true) : check(ctx);
       },
-    ),
-  ];
-  if (notebook)
-    tools.push(
-      action(
-        'workshop',
-        'Create an independent blank project, check package sizes, simplify a plain triangle OBJ into a new file (path, output, faces) or photograph the current view and request one-time user approval in chat to submit that exact package for moderation. Only on user request. Read /skills/workshop/SKILL.md first.',
-        {
-          action: z.enum(['create', 'check', 'simplify', 'publish']),
-          title: path.max(80).optional(),
-          path: path.optional(),
-          output: path.optional(),
-          faces: index.min(4).optional(),
-          ...access,
-        },
-        async (input) => {
-          active(input);
-          if (input.action === 'create') {
-            const { blankProject } = await import('../workshop/projects.js');
-            const id = await blankProject(input.title);
-            return { id, directory: '/workspace/' + id + '/', active: ctx.project.id };
-          }
-          if (input.action === 'simplify') {
-            if (!input.path?.endsWith('.obj') || !input.output?.endsWith('.obj'))
-              throw Error('Specify .obj path and new .obj output');
-            const { simplifyOBJ } = await import('../workshop/optimize.js');
-            const source = ctx.project.files.get(input.path);
-            const { text, ...result } = await simplifyOBJ(source, input.faces);
-            guard();
-            if (ctx.project.occupied(input.output) || ctx.project.files.get(input.path) !== source)
-              throw Error('Output exists or source changed');
-            ctx.project.write(input.output, text, 'agent');
-            return { ...result, path: input.output };
-          }
-          const { check, publish } = await import('../workshop/publish.js');
-          return input.action === 'publish' ? publish(ctx, signal, true) : check(ctx);
-        },
-      ),
-      action(
-        'camera_node',
-        'List or read active SIM/REAL cameras by id (including mounted). Add SIM with id, position, target in metres Z up. Edit note, vertical fov (degrees), SIM pose or name. Remove by id. Set access for a robot with enabled. Pair REAL using a four-character code containing letters and digits.',
-        {
-          action: z.enum(['list', 'read', 'add', 'edit', 'remove', 'access', 'pair']),
-          id: path.optional(),
-          name: path.optional(),
-          position: point.optional(),
-          target: point.optional(),
-          fov: z.number().min(1).max(179).optional(),
-          note: source.optional(),
-          robot: path.optional(),
-          enabled: z.boolean().optional(),
-          code: z
-            .string()
-            .regex(/^[A-Za-z0-9]{4}$/)
-            .optional(),
-          ...access,
-        },
-        (input) => active(input, true).cameraNodes.agent(input, signal),
-      ),
-      action(
-        'rua_session',
-        'List RUA sessions, read visible conversation text, send a message as Agent (starts or wakes the RUA), or stop it. Current project and backend only. Use image for one photo path from /media or workspace. Only stop when the user requests it.',
-        {
-          action: z.enum(['list', 'read', 'send', 'stop']),
-          robot: path.optional(),
-          text: path.optional(),
-          image: path.optional(),
-          ...access,
-        },
-        async (input) => {
-          const photo = input.image && (await viewImage(await read(input.image))).image;
-          return active(input).ruaSession({ ...input, photo });
-        },
-      ),
-      action('read_notebook', 'Read any notebook by path.', { path: path.optional() }, async (input) =>
-        parseDocument(await text(input.path ?? project.book)).cells.map(({ id, cell_type, source }) => ({
-          id,
-          cell_type,
-          source,
-        })),
-      ),
-      action(
-        'edit_cell',
-        'Insert, edit, move or delete by ID in any notebook. Zero-based index.',
-        {
-          path: path.optional(),
-          action: z.enum(['insert', 'edit', 'move', 'delete']),
-          id: path.optional(),
-          index: index.optional(),
-          type: z.enum(['code', 'markdown']).optional(),
-          source: source.optional(),
-        },
-        async (input) => {
-          const ref = await editable(input.path ?? project.book);
-          if (
-            (input.action === 'edit' && input.source == null) ||
-            (input.action === 'move' && input.index == null)
-          )
-            throw Error('Missing source or index');
-          const id = editCell(ref.project, { type: 'code', ...input, path: ref.path }, 'agent');
-          seen.set(ref.key, ref.project.files.get(ref.path));
-          return id;
-        },
-      ),
-      action(
-        'job',
-        'Read incremental Python output or wait for the latest background run.',
-        {
-          id: path,
-          action: z.enum(['read', 'wait', 'cancel']),
-        },
-        async ({ id, action }) => {
-          const job = ctx.execution.job;
-          if (!job || id !== job.id) throw Error('Unknown job');
-          if (action === 'cancel' && !job.result && ctx.execution.owner === 'agent') {
-            ctx.execution.cancel();
-            ctx.stop();
-          }
-          if (action !== 'read') await job.done;
-          if (job.result) return { status: 'finished', ...job.result };
-          return { status: 'running', output: ctx.execution.takeOutput() };
-        },
-      ),
-      action(
-        'show_run_card',
-        'Insert a clickable chat card for a saved .py or .ipynb workflow in the active project. Does not execute it. Prefer a short action title.',
-        {
-          path,
-          title: path.trim().min(1).max(60).optional(),
-        },
-        async (input) => {
-          const ref = await file(input.path);
-          if (ref.project !== ctx.project)
-            throw Error('Use the active project path: /workspace/' + ctx.project.id + '/');
-          const source = ref.project.files.get(ref.path);
-          if (typeof source !== 'string' || !(isNotebook(ref.path) || ref.path.endsWith('.py')))
-            throw Error('Expected an existing Python script or notebook');
-          if (
-            isNotebook(ref.path)
-              ? !parseDocument(source).cells.some((cell) => cell.cell_type === 'code' && cell.source.trim())
-              : !source.trim()
-          ) {
-            throw Error('Entry file has no code');
-          }
-          return {
-            card: { scene: ref.project.id, path: ref.path, name: input.title || ref.path.split('/').pop() },
-          };
-        },
-      ),
-      action(
-        'run_notebook',
-        'Run a notebook or one cell by stable ID in the active project.',
-        { path: path.optional(), id: path.optional(), ...access },
-        async (input) => {
-          const ref = await file(input.path ?? project.book);
-          if (ref.project.id !== ctx.project.id) throw Error('Open the notebook project before running it');
-          const book = parseDocument(await text(ref.key));
-          if (input.id && !book.cells.some((c) => c.id === input.id && c.cell_type === 'code'))
-            throw Error('Unknown code cell');
-          active(input).project.selectBook(ref.path);
-          return input.id ? ctx.runCell(input.id, 'agent') : ctx.runAll('agent');
-        },
-      ),
-      action(
-        'scene',
-        'Preview, apply or revert visual JSON or MJCF in SIM. precompile caches a large CAD source as a compressed mesh beside it for local use. Keep referencing the CAD. WorkShop omits this cache. export_obj creates a new triangle OBJ at path from body (local metres) or source (STEP, IGES, BREP, OBJ, STL, embedded static GLB). Reload to apply full world, config or script changes. Reload waits for the same SIM to restart. Continue with the new runtime and inspect the result.',
-        {
-          action: z.enum(['preview', 'apply', 'revert', 'reload', 'export_obj', 'precompile']),
-          body: path.optional(),
-          source: path.optional(),
-          path: path.optional(),
-          ...camera,
-          ...access,
-        },
-        (input) =>
-          input.action === 'reload' ? active(input).resetScene() : scene(active(input), input, signal),
-      ),
-      action(
-        'simulation',
-        'SIM state, contacts, joints, reset, save/restore by key, forward qpos or accelerated steps with optional world force on body ID.',
-        {
-          ...access,
-          action: z.enum(['inspect', 'reset', 'save', 'restore', 'forward', 'step']),
-          qpos: z.array(z.number()).optional(),
-          key: path.optional(),
-          steps: index.min(1).max(10000).optional(),
-          stride: index.min(1).optional(),
-          force: point.optional(),
-          body: index.optional(),
-        },
-        async (input) => {
-          const result = await active(input).lab(input);
-          const trajectory = result.trajectory;
-          if (trajectory.length) {
-            guard();
-            ctx.project.write('runs/trajectory.json', JSON.stringify(trajectory), 'agent');
-            result.trajectory = { path: 'runs/trajectory.json', samples: trajectory.length };
-          }
-          return result;
-        },
-      ),
-      action(
-        'replay',
-        'Play a SIM trajectory JSON array of {time,qpos} and restore previous state.',
-        { path, ...access },
-        (input) => replay(active(input), input.path, signal),
-      ),
     );
-  if (notebook || ctx.status().backend === 'sim')
-    tools.push(
-      action(
-        'observe',
-        'Capture a private virtual camera, Z up, metres. Or choose a named SIM camera. Optional depth view, RGB centroid, pixel to world and PNG path. Leave label unset for clean images. Only label an explicit pixel or matched RGB centroid when asked to mark it.',
-        {
-          ...access,
-          ...camera,
-          camera: path.optional(),
-          pixel: z.array(index).length(2).optional(),
-          depth: z.boolean().optional(),
-          rgb: z.array(index.max(255)).length(3).optional(),
-          tolerance: z.number().positive().optional(),
-          label: path.optional(),
-          save: path.optional(),
-        },
-        (input) => observe(active(input), input, signal),
-      ),
+    action(
+      ctx.cameraNodes?.agent && 'cameras',
+      'camera_node',
+      'List or read active SIM/REAL cameras by id (including mounted). Add SIM with id, position, target in metres Z up. Edit note, vertical fov (degrees), SIM pose or name. Remove by id. Set access for a robot with enabled. Pair REAL using a four-character code containing letters and digits.',
+      {
+        action: z.enum(['list', 'read', 'edit', 'remove', 'access', 'pair', ...(sim ? ['add'] : [])]),
+        id: path.optional(),
+        ...(sim && { name: path.optional(), position: point.optional(), target: point.optional() }),
+        fov: z.number().min(1).max(179).optional(),
+        note: source.optional(),
+        robot: path.optional(),
+        enabled: z.boolean().optional(),
+        code: z
+          .string()
+          .regex(/^[A-Za-z0-9]{4}$/)
+          .optional(),
+        ...access,
+      },
+      (input) => active(input, true).cameraNodes.agent(input, signal),
     );
-  if (searchAvailable(config))
-    tools.push(
-      action(
-        'web_search',
-        'Use provider-hosted public web search. Only send public search terms. May incur provider fees.',
-        { query: path },
-        ({ query }) => searchWeb(config, query, signal, item),
-      ),
+    action(
+      ctx.ruaSession && state.robots?.length && 'core',
+      'rua_session',
+      'List RUA sessions, read visible conversation text, send a message as Agent (starts or wakes the RUA), or stop it. Current project and backend only. Use image for one photo path from /media or workspace. Only stop when the user requests it.',
+      {
+        action: z.enum(['list', 'read', 'send', 'stop']),
+        robot: path.optional(),
+        text: path.optional(),
+        image: path.optional(),
+        ...access,
+      },
+      async (input) => {
+        const photo = input.image && (await viewImage(await read(input.image))).image;
+        return active(input).ruaSession({ ...input, photo });
+      },
     );
-  if (ctx.motion?.video) {
-    tools.push(
-      action('list_motions', 'List video clips and their workspace NPZ paths.', access, (input) =>
+    action(
+      ctx.execution.job?.signal === signal && 'core',
+      'job',
+      'Read incremental Python output or wait for the latest background run.',
+      {
+        id: path,
+        action: z.enum(['read', 'wait', 'cancel']),
+      },
+      async ({ id, action }) => {
+        const job = ctx.execution.job;
+        if (!job || id !== job.id) throw Error('Unknown job');
+        if (action === 'cancel' && !job.result && ctx.execution.owner === 'agent') {
+          ctx.execution.cancel();
+          ctx.stop();
+        }
+        if (action !== 'read') await job.done;
+        if (job.result) return { status: 'finished', ...job.result };
+        return { status: 'running', output: ctx.execution.takeOutput() };
+      },
+    );
+    action(
+      ctx.editor.run && !ctx.library && 'core',
+      'show_run_card',
+      'Insert a clickable chat card for a saved .py or .ipynb workflow in the active project. Does not execute it. Prefer a short action title.',
+      {
+        path,
+        title: path.trim().min(1).max(60).optional(),
+      },
+      async (input) => {
+        const ref = await file(input.path);
+        if (ref.project !== ctx.project)
+          throw Error('Use the active project path: /workspace/' + ctx.project.id + '/');
+        const source = ref.project.files.get(ref.path);
+        if (typeof source !== 'string' || !(isNotebook(ref.path) || ref.path.endsWith('.py')))
+          throw Error('Expected an existing Python script or notebook');
+        if (isNotebook(ref.path) && !ctx.runAll) throw Error('Notebook execution unavailable');
+        if (
+          isNotebook(ref.path)
+            ? !parseDocument(source).cells.some((cell) => cell.cell_type === 'code' && cell.source.trim())
+            : !source.trim()
+        ) {
+          throw Error('Entry file has no code');
+        }
+        return {
+          card: { scene: ref.project.id, path: ref.path, name: input.title || ref.path.split('/').pop() },
+        };
+      },
+    );
+    action(
+      lab && ctx.setLayer && ctx.resetScene && 'simulation',
+      'scene',
+      'Preview, apply or revert visual JSON or MJCF in SIM. precompile caches a large CAD source as a compressed mesh beside it for local use. Keep referencing the CAD. WorkShop omits this cache. export_obj creates a new triangle OBJ at path from body (local metres) or source (STEP, IGES, BREP, OBJ, STL, embedded static GLB). Reload to apply full world, config or script changes. Reload waits for the same SIM to restart. Continue with the new runtime and inspect the result.',
+      {
+        action: z.enum(['preview', 'apply', 'revert', 'reload', 'export_obj', 'precompile']),
+        body: path.optional(),
+        source: path.optional(),
+        path: path.optional(),
+        ...camera,
+        view: path.optional().describe('Named project visual camera'),
+        ...access,
+      },
+      (input) =>
+        input.action === 'reload' ? active(input).resetScene() : scene(active(input), input, signal),
+    );
+    action(
+      lab && 'simulation',
+      'simulation',
+      'SIM state, contacts, joints, reset, save/restore by key, forward qpos or accelerated steps with optional world force on body ID.',
+      {
+        ...access,
+        action: z.enum(['inspect', 'reset', 'save', 'restore', 'forward', 'step']),
+        qpos: z.array(z.number()).optional(),
+        key: path.optional(),
+        steps: index.min(1).max(10000).optional(),
+        stride: index.min(1).optional(),
+        force: point.optional(),
+        body: index.optional(),
+      },
+      async (input) => {
+        const result = await active(input).lab(input);
+        const trajectory = result.trajectory;
+        if (trajectory.length) {
+          guard();
+          ctx.project.write('runs/trajectory.json', JSON.stringify(trajectory), 'agent');
+          result.trajectory = { path: 'runs/trajectory.json', samples: trajectory.length };
+        }
+        return result;
+      },
+    );
+    action(
+      lab && 'simulation',
+      'replay',
+      'Play a SIM trajectory JSON array of {time,qpos} and restore previous state.',
+      { path, ...access },
+      (input) => replay(active(input), input.path, signal),
+    );
+    action(
+      sim && ctx.stage?.captureCamera && 'simulation',
+      'observe',
+      'Capture a private virtual camera, Z up, metres. Or choose a named SIM camera. Optional depth view, RGB centroid, pixel to world and PNG path. Leave label unset for clean images. Only label an explicit pixel or matched RGB centroid when asked to mark it.',
+      {
+        ...access,
+        ...camera,
+        ...(ctx.getLayer && { view: path.optional().describe('Named project visual camera') }),
+        ...(lab && { camera: path.optional() }),
+        pixel: z.array(index).length(2).optional(),
+        depth: z.boolean().optional(),
+        rgb: z.array(index.max(255)).length(3).optional(),
+        tolerance: z.number().positive().optional(),
+        label: path.optional(),
+        save: path.optional(),
+      },
+      (input) => observe(active(input), input, signal),
+    );
+    action(
+      search && 'web',
+      'web_search',
+      'Use provider-hosted public web search. Only send public search terms. May incur provider fees.',
+      { query: path },
+      ({ query }) => searchWeb(config, query, signal, item),
+    );
+    if (ctx.motion?.video) {
+      action('core', 'list_motions', 'List video clips and their workspace NPZ paths.', access, (input) =>
         active(input).motion.list(),
-      ),
+      );
       action(
+        'core',
         'show_motion',
         'Load a clip and its files, validate its current NPZ and show a preview card. Does not play.',
         { ...access, id: path },
         async (input) => ({ card: await active(input).motion.load(input.id) }),
-      ),
-    );
+      );
+    } else if (studio) {
+      studio.motionTools({
+        action: (...args) => action('core', ...args),
+        active,
+        access,
+        signal,
+        media: video,
+        text,
+        editable,
+        write,
+        ctx,
+      });
+    }
+    return groups;
   }
-  const available = Object.fromEntries(tools);
-  if (ctx.motion && !ctx.motion.video) {
-    const { motionTools } = await import('../scenes/D01_motion_generation/studio/tools.js');
-    Object.assign(
-      available,
-      motionTools({ action, active, access, signal, media: video, text, editable, write, ctx }),
-    );
-  }
-  return available;
 }

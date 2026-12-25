@@ -26,7 +26,6 @@ async function tuneVideo(sender) {
     encoding.maxBitrate = 2500000;
     encoding.maxFramerate = 30;
   }
-  // Some mobile browsers only implement the capture-side constraints.
   await sender.setParameters(parameters).catch(() => {});
 }
 
@@ -87,7 +86,6 @@ export async function publishCameras(cameras, signal, { ready, claim, connected 
             notify({
               id,
               result: {
-                version: 1,
                 cameraNode: true,
                 nodeName,
                 cameras: sources,

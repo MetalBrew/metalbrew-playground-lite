@@ -14,8 +14,10 @@ import { edgeViewport, observeScrollEdges } from '../ui/list.js';
 import { motion } from '../ui/lite-motion.js';
 import { welcome } from './welcome.js';
 import { createImagePreview } from '../notebook/image-preview.js';
-import { recordActivity, finishActivity } from './rua/activity.js';
+import { recordActivity, finishActivity, completeMotion } from './rua/activity.js';
 import { timeline, showFiles } from './timeline.js';
+import { taskQuote } from './rua/team-panel.js';
+import { syncPreviews } from './rua/camera-panel.js';
 import { commandMenu } from './commands.js';
 import { updateBadges } from './occupancy.js';
 import { chatControls } from './chat-controls.js';
@@ -471,6 +473,7 @@ export function createChat() {
     const prompt = item.prompt ?? item.text;
     highlight(bubble, prompt);
     if (item.sender) bubble.prepend(element('strong', 'agent-sender', item.sender));
+    if (item.userTask) bubble.append(taskQuote(item.userTask));
     if (item.photo) showFiles(bubble, { paths: ['photo'], previews: [item.photo] });
     const tools = element('div', 'agent-actions');
     const sent = new Date(item.sent);
@@ -495,11 +498,11 @@ export function createChat() {
     user.append(bubble, tools);
     return user;
   }
-  function message(item, attach = true) {
+  function message(item, conversation = chat) {
     const user = userMessage(item);
     const turn = element('section', 'agent-turn');
-    if (attach) messages.append(user, turn);
-    const flow = timeline(turn, item, userMessage);
+    if (conversation === chat) messages.append(user, turn);
+    const flow = timeline(turn, item, userMessage, conversation.binding, () => follow(conversation));
     function finish() {
       const box = flow.finish();
       if (item.error) box.append(element('p', 'cr-error', item.error));
@@ -541,6 +544,7 @@ export function createChat() {
         if (item === task?.item) messages.append(task.view.user, task.view.turn);
         else message(item);
       }
+    if (chat.binding && task) syncPreviews(messages);
     messages.scrollTop = chat.length ? messages.scrollHeight : 0;
   }
   function finish(turn, error) {
@@ -550,8 +554,10 @@ export function createChat() {
     cancelAnimationFrame(turn.frame);
     for (const call of item.calls)
       if (!call.result) {
+        delete call.planned;
         call.failed = true;
         call.result = error || msg.createMode.interrupted;
+        finishActivity(call);
         turn.updates.get(call)?.();
       }
     if (conversation.binding && error) item.outcome = turn.cancelled ? 'stopped' : 'interrupted';
@@ -585,20 +591,20 @@ export function createChat() {
     controls();
     if (following) messages.scrollTop = messages.scrollHeight;
   }
-  function stop(turn = task) {
+  function stop(turn = task, reason) {
     if (!turn) return;
     turn.cancelled = true;
     turn.controller.abort();
     runtime()?.endAgentTask?.(turn.controller.signal);
-    finish(turn, msg.createMode.agentStopped);
+    finish(turn, msg.createMode.agentStopped + (reason ? ' · ' + reason : ''));
   }
-  function stopAll(except, keepGlobal) {
+  function stopAll({ except, keepGlobal, reason } = {}) {
     uploading?.abort();
     uploading = null;
     for (const conversation of conversations.values()) {
       if (!conversation.task || conversation.task.controller.signal === except) continue;
       if (!conversation.binding && keepGlobal?.(conversation)) continue;
-      stop(conversation.task);
+      stop(conversation.task, reason);
     }
   }
   form.onsubmit = (event) => {
@@ -669,9 +675,9 @@ export function createChat() {
     item.notes.push(entry);
     view.note(entry);
     turn.wake?.(entry);
-    if (turn.conversation === chat && following) messages.scrollTop = messages.scrollHeight;
+    follow(turn.conversation);
   }
-  function ruaSession({ action, robot, text, photo }, sender = 'Agent') {
+  function ruaSession({ action, robot, text, photo }, sender = 'Agent', userTask) {
     const live = runtime();
     const { backend, robots, ready, switching } = live.status();
     if (!ready || switching) throw Error('Robot runtime unavailable');
@@ -696,10 +702,11 @@ export function createChat() {
         turns: target.slice(-5).map((item) => ({
           sender: item.sender ?? 'user',
           prompt: item.prompt,
+          userTask: item.userTask,
           answer: item.answer,
           outcome: item.outcome,
           error: item.error,
-          notes: item.notes.map((n) => ({ sender: n.sender ?? 'user', text: n.text })),
+          notes: item.notes.map((n) => ({ sender: n.sender ?? 'user', text: n.text, userTask: n.userTask })),
         })),
       };
     if (action === 'stop') {
@@ -709,8 +716,8 @@ export function createChat() {
     if (action !== 'send' || !text?.trim()) throw Error('Expected a message');
     const config = composer.config(target);
     if (!modelConfigured(config)) throw Error('Configure a model first');
-    if (target.task) enqueue(target.task, { text, sender, photo });
-    else void launch(target, text, config, [], { sender, photo });
+    if (target.task) enqueue(target.task, { text, sender, photo, userTask });
+    else void launch(target, text, config, [], { sender, photo, userTask });
     return { robot, status: status(target) };
   }
   async function submit(draft, editing) {
@@ -762,7 +769,7 @@ export function createChat() {
     }
     return launch(chat, prompt, config, pending, { editing });
   }
-  async function launch(conversation, prompt, config, pending, { editing, sender, photo }) {
+  async function launch(conversation, prompt, config, pending, { editing, sender, photo, userTask }) {
     const project = activeProject();
     const focused = chat === conversation;
     if (focused) {
@@ -774,6 +781,7 @@ export function createChat() {
     const item = {
       prompt,
       sender,
+      userTask,
       photo,
       sent: Date.now(),
       directory: conversation.binding?.project ?? directory(),
@@ -785,6 +793,7 @@ export function createChat() {
       answer: '',
     };
     if (conversation.binding) {
+      item.executions = [];
       item.skills = conversation.at(-1)?.skills;
       item.solver = conversation.keyik ? 'keyik' : 'ik';
     }
@@ -805,14 +814,14 @@ export function createChat() {
         .catch((error) => runtime()?.ui.toast(error.message.replaceAll(config.apiKey, '[key]')));
     }
     const diff = conversation.binding ? null : beginChanges(!anyEditing());
-    const view = message(item, focused);
+    const view = message(item, conversation);
     conversation.robots = new Map();
     const turn = (conversation.task = {
       item,
       view,
       conversation,
       diff,
-      stop: () => stop(turn),
+      stop: (reason) => stop(turn, reason),
       controlError: (text) => enqueue(turn, { sender: 'Runtime', text }),
       changed: indicators,
       controller: new AbortController(),
@@ -827,41 +836,47 @@ export function createChat() {
     } else menus.updateHistory();
     function report(name, args, toolCallId) {
       const hint =
-        args.command || args.symbol || args.query || args.action || args.id || args.camera || args.panel;
+        args.command ||
+        (Array.isArray(args.activate) && args.activate.join(', ')) ||
+        args.query ||
+        args.action ||
+        args.id ||
+        args.camera ||
+        args.panel;
       const call = {
         name,
         toolCallId,
         at: item.answer.length,
         path: args.path,
         hint: String(hint ?? '').slice(0, 160),
-        code: String(args.source || args.code || args.command || JSON.stringify(args, null, 2)).slice(
-          0,
-          2500,
-        ),
+        code:
+          conversation.binding && typeof args.code === 'string'
+            ? args.code
+            : String(args.source || args.code || args.command || JSON.stringify(args, null, 2)).slice(
+                0,
+                2500,
+              ),
         result: '',
       };
       item.calls.push(call);
-      view.thinking.hidden = true;
       const render = view.operation(call);
       let frame;
       const update = () => {
         cancelAnimationFrame(frame);
         frame = undefined;
-        if (call.result) finishActivity(call);
         render();
       };
       turn.updates.set(call, update);
-      if (chat === conversation && following) messages.scrollTop = messages.scrollHeight;
+      follow(conversation);
       const doneCall = (output, failed, card, frames) => {
         if (conversation.task !== turn) return;
         turn.updates.delete(call);
+        delete call.planned;
         Object.assign(call, { card, frames, result: output, failed });
+        finishActivity(call);
         update();
         view.resume();
-        if (chat === conversation && following) messages.scrollTop = messages.scrollHeight;
-      };
-      doneCall.source = (code) => {
-        call.code = code.slice(0, 2500);
+        follow(conversation);
       };
       doneCall.source = (code) => {
         call.code = code;
@@ -879,11 +894,30 @@ export function createChat() {
           item.debug?.record('rua.activity', { toolCallId, ...value });
           recordActivity(call, value);
         } else call.progress = value;
-        frame ??= requestAnimationFrame(() => {
-          update();
-          if (chat === conversation && following) messages.scrollTop = messages.scrollHeight;
-        });
+        schedule();
       };
+      if (conversation.binding) {
+        doneCall.progress.motion = (outcome) => {
+          const step = call.steps?.at(-1);
+          if (step?.method !== 'launch') return;
+          step.motion = 'running';
+          outcome.then((event) => {
+            completeMotion(step, event);
+            update();
+          });
+        };
+        doneCall.progress.reserve = (sizes) => {
+          if (conversation.task !== turn) return;
+          call.planned = sizes;
+          schedule();
+        };
+        doneCall.progress.frame = (image) => {
+          if (conversation.task !== turn) return;
+          if (call.planned?.length) call.planned = call.planned.slice(1);
+          (call.frames ??= []).push(image);
+          schedule();
+        };
+      }
       return doneCall;
     }
     try {
@@ -932,13 +966,12 @@ export function createChat() {
         signal,
         report,
         (delta) => {
-          view.thinking.hidden = true;
           item.answer += delta;
           if (!turn.frame)
             turn.frame = requestAnimationFrame(() => {
               turn.frame = null;
               view.markdown();
-              if (chat === conversation && following) messages.scrollTop = messages.scrollHeight;
+              follow(conversation);
             });
         },
       );

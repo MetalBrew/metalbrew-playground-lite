@@ -1,6 +1,8 @@
 import math
 
-from ..browser import BrowserBackend, require_sync
+from ..browser import BrowserBackend
+
+POSITION_TOLERANCE = 0.003
 
 
 class LiftControl:
@@ -44,8 +46,6 @@ class LiftControl:
         return self.backend.lift_status()
 
     def control_height(self, height_m):
-        if self.backend.environment == "real":
-            raise RuntimeError("The connected lift is read-only")
         lower, upper = self.lift_spec["range"]
         if self.closed or not self.enabled or not lower <= height_m <= upper:
             raise ValueError(
@@ -54,22 +54,24 @@ class LiftControl:
         self.backend.lift(height_m)
 
     def enable(self):
-        if self.backend.environment == "real":
-            raise RuntimeError("The connected lift is read-only")
         if self.closed:
             raise RuntimeError("Lift has been closed")
         lower, upper = self.lift_spec["range"]
         height = self.height
         if height is None:
             raise RuntimeError("Lift position unavailable")
-        self.backend.lift(max(lower, min(upper, height)))
+        if self.backend.environment == "real":
+            self.backend.start(0.01, False, "lift", body=False)
+        else:
+            self.backend.lift(max(lower, min(upper, height)))
         self.enabled = True
 
     def disable(self):
-        if self.backend.environment == "real":
-            raise RuntimeError("The connected lift is read-only")
         if self.enabled:
-            self.backend.lift(None)
+            if self.backend.environment == "real":
+                self.backend.stop()
+            else:
+                self.backend.lift(None)
         self.enabled = False
 
     def close(self):
@@ -83,17 +85,27 @@ class Lift(LiftControl):
         self.bind(robot.connect(), None)
         self.robot = robot
 
-    def move(self, height, *, duration=2):
-        """Set the stroke in metres and return the measured stroke after duration."""
+    def move(self, height):
+        """Set the absolute stroke in metres and return the measured height."""
         if self.robot.active:
             raise RuntimeError("Move the lift outside a robot session")
-        if not math.isfinite(duration) or duration <= 0:
-            raise ValueError("Duration must be finite and positive")
-        require_sync()
+
+        height = float(height)
+
+        def moving(_=None):
+            actual = self.height
+            if actual is None:
+                raise RuntimeError("Lift position unavailable")
+            return abs(actual - height) > POSITION_TOLERANCE
+
         self.enable()
         try:
             self.control_height(height)
-            self.robot.run(duration=duration)
+            if self.backend.environment == "real":
+                while self.backend.running and moving():
+                    self.backend.cycle(False)
+            else:
+                self.robot.run(moving)
         finally:
             self.disable()
         return self.height
