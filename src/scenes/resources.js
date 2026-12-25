@@ -3,7 +3,7 @@ import { msg } from '../locales/index.js';
 import manifest, { scenes } from 'virtual:scene-resources';
 
 export { scenes };
-// Capture extra room around the initial projection for sidebars and mobile sheets.
+
 export const previewZoom = 0.25;
 export const previewResource = (name, theme, id) => {
   const custom = `scenes/${id}/preview.webp`;
@@ -15,14 +15,7 @@ export const modelResources = (name) => scenes[name].resources;
 export const resourceIdentity = (keys) => JSON.stringify(keys.map((key) => manifest[key].url).sort());
 export const ikResources = ['physics/keyik.mjb', 'physics/keyik.json'];
 export const keyikWeights = 'physics/keyik_hands.onnx';
-export const runtimeResources = [
-  'mujoco',
-  'ort',
-  'physics/daqp.mjs',
-  'physics/daqp.wasm',
-  ...ikResources,
-  keyikWeights,
-];
+export const runtimeResources = ['mujoco', 'ort', ...ikResources, keyikWeights];
 export function sceneAsset(id, name) {
   const publicFile = manifests.get(id)?.assets?.find((file) => file.split('/').at(-1) === name);
   const file = publicFile ?? 'scenes/' + id + '/' + name;

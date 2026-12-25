@@ -4,6 +4,7 @@ import json
 import math
 from contextlib import nullcontext
 from functools import lru_cache
+from itertools import product
 
 import numpy as np
 from metalbrew_bridge import bridge
@@ -70,6 +71,8 @@ def robot_state(robot, hands=False):
         arm = getattr(robot, side)
         result["chains"][side] = [backend.metadata["joints"][i] for i in arm.chain]
         row = {"tool": backend.tool(side)}
+        if backend.environment == "real" and row["tool"] in ("gripper", "wuji_hand2"):
+            row["online"] = backend.tool(side, online=True) is not None
         if side + "_tcp" in backend.metadata.get("sites", {}):
             if arm.kinematic_angles(q, required=False) is None:
                 row["why"] = f"Missing waist or {side} arm feedback"
@@ -203,12 +206,33 @@ def dispatch(op, *, instance, side="right", **args):
         return HandModel(arm).geometry(**args)
     if op == "hand":
         return arm.hand.feedback()
-    opening = args.get("opening", args.get("grip"))
     if op == "gripper":
-        return arm.gripper.drive(jaw_goal(opening))
+        return arm.gripper.drive(jaw_goal(args["opening"]))
     if op not in ("goto", "arc"):
         raise ValueError("Unknown robot operation")
+    start = robot.angles(side=side, required=False) if args["dry_run"] else None
+    if op == "goto" and args["dry_run"]:
+        yaw, pitch, roll = args["angles"]
+        if isinstance(yaw, list) or isinstance(pitch, list):
+            rejected = []
+            for y, p in product(
+                yaw if isinstance(yaw, list) else (yaw,),
+                pitch if isinstance(pitch, list) else (pitch,),
+            ):
+                args["angles"] = [y, p, roll]
+                result = move(arm, op, args, start)
+                if result["ok"]:
+                    result.update(yaw=y, pitch=p)
+                    break
+                rejected.append({"yaw": y, "pitch": p, "why": result["why"]})
+            return dict(result, rejected=rejected)
+    return move(arm, op, args, start)
+
+
+def move(arm, op, args, start):
+    robot, side = arm.robot, arm.name
     axes = robot.body_axes
+    opening = args.get("grip")
     jaw = None if opening is None else jaw_goal(opening)
     gripper = robot.connect().tool(side) == "gripper"
     if jaw is not None and not gripper:
@@ -244,7 +268,8 @@ def dispatch(op, *, instance, side="right", **args):
             hands=tuple(frame),
         ) as state
     ):
-        start = robot.angles(side=side, required=not preview)
+        if not preview:
+            start = robot.angles(side=side)
         if start is None or not np.isfinite(start[axes]).all():
             return {
                 "ok": False,
@@ -342,6 +367,8 @@ def dispatch(op, *, instance, side="right", **args):
                 )
             return result
         robot.rua_command = {}
+        if gripper and jaw is None:
+            before = arm.gripper.feedback()
         actual = arm.follow(
             state,
             path,
@@ -350,6 +377,11 @@ def dispatch(op, *, instance, side="right", **args):
             grip,
             [hand.interpolate(values) for hand, values in shapes.items()],
         )
+        if jaw is not None:
+            feedback = arm.gripper.settle(state, jaw)
+            state.sample()
+            q = arm.kinematic_angles(state.q, required=False)
+            actual = arm.pose_at(q) if q is not None else None
         robot.rua_command = {state.names[i]: state.applied[:, i].tolist() for i in axes}
         result = {
             "ok": True,
@@ -370,8 +402,13 @@ def dispatch(op, *, instance, side="right", **args):
                 "left": pack_pose(robot.left.pose_at(state.q)),
                 "right": result["tcp"],
             }
-        if gripper:
+        if jaw is not None:
+            result.update(feedback)
+        elif gripper:
             result.update(arm.gripper.feedback())
+            for key in ("width_m", "effort"):
+                if before[key] is not None and result[key] is not None:
+                    result["delta_" + key] = result[key] - before[key]
         if args.get("hands") is not None:
             result["hands"] = {h.side: h.angles for h in shapes}
         if args["hand"] is not None or anchor is not None:

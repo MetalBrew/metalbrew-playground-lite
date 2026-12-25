@@ -6,7 +6,7 @@ import numpy as np
 
 from .arm import Hand
 
-# Radians in actuator order. Same flexion signs on both mirrored hands.
+
 _STRAIGHT = (0, 0, 0, 0)
 _REST = [
     (0.16, 0, 0.25, 0.14),
@@ -129,7 +129,6 @@ class HandModel:
             tips = self.local(shape(u))
             return np.linalg.norm(tips[1] - tips[0]) - gap_m
 
-        # Follow the first crossing from open. Finger travel can reverse near full curl.
         lo, a = 0, error(0)
         for hi in np.linspace(0.0625, 1, 16):
             b = error(hi)

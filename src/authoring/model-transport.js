@@ -24,8 +24,7 @@ function connect(config, signal) {
   if (url.protocol === 'https:') url.protocol = 'wss:';
   else if (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) url.protocol = 'ws:';
   else return;
-  // Browser-compatible gateways can accept the key as an Upgrade subprotocol.
-  // Some negotiate "realtime" even on the Responses path.
+
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url.href, [
       'responses',
@@ -52,7 +51,6 @@ function connect(config, signal) {
   });
 }
 
-// Feed the existing Responses decoder, including streamed tool arguments.
 function socketRequest(socket, { body, signal }) {
   const { stream, ...request } = JSON.parse(body);
   const encoder = new TextEncoder();
@@ -98,7 +96,6 @@ function socketRequest(socket, { body, signal }) {
   });
 }
 
-// Only negotiate equivalent endpoints at the configured provider. An explicit protocol is pinned.
 function alternative(kind, error, detail) {
   const unsupported =
     [404, 405, 501].includes(error.statusCode) ||

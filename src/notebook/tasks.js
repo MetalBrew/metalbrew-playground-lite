@@ -85,7 +85,8 @@ export function agentTasks({
       interrupt,
       worker,
       interruptControl(reason, event) {
-        if (chat.binding) return event === 'command-rejected' ? interruptRua(reason) : chat.task?.stop(reason);
+        if (chat.binding)
+          return event === 'command-rejected' ? interruptRua(reason) : chat.task?.stop(reason);
         const error = 'Robot control ended: ' + reason;
         permission.end();
         if (execution.owner) stop(error);

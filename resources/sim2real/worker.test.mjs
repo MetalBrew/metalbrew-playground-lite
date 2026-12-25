@@ -52,7 +52,10 @@ test('REAL hand feedback reports missing data without stopping an unrelated leas
   const joints = ['head_pitch_joint'];
   const robot = createRemote(() => {}, { joints }, { joints });
   const start = robot.start(null, {}, true, joints);
-  robot.response({ request: 1, result: { lease: 'head', joints, hands: [], state: { t: 1, joints: [[0]] } } });
+  robot.response({
+    request: 1,
+    result: { lease: 'head', joints, hands: [], state: { t: 1, joints: [[0]] } },
+  });
   await start;
   assert.match(robot.handFeedback(0)[2], /left/);
   robot.receive({ t: 2, hands: { left: [[], [], 'offline'] } });

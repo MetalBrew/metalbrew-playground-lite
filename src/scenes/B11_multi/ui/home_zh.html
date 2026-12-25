@@ -1,19 +1,40 @@
 <h1>多实例</h1>
-<p>让两台机器人一起挥手，再让其中一台慢半拍。青色后盖的是 <strong>Cyan</strong>，橙色后盖的是 <strong>Amber</strong>。点击顶栏的机器人头像，在“机器人”列表中选中一台，下方的交互屏就会显示它的状态。你也可以点机器人头顶的名字，切换相机和关节读数。</p>
+<p>
+  让两台机器人一起挥手，再让其中一台慢半拍。青色后盖的是 <strong>Cyan</strong>，橙色后盖的是
+  <strong>Amber</strong
+  >。点击顶栏的机器人头像，在“机器人”列表中选中一台，下方的交互屏就会显示它的状态。你也可以点机器人头顶的名字，切换相机和关节读数。
+</p>
 <a class="guide-card" href="#file/notebook.ipynb">
   <i data-icon="Notebook"></i>
   <span><strong>一起挥手</strong><small>在 SIM 中依次运行代码格，比较同步和错拍的动作。</small></span>
   <i data-icon="Right"></i>
 </a>
 <h2><i data-icon="CodeComputer"></i>谁在控制哪只手？</h2>
-<p><code>Robot(instance="Cyan")</code> 按 ID 找到指定的机器人。即使你在顶栏切换到了 Amber，已经绑定的代码仍然会控制 Cyan。试着把两台机器人的右肘角度分别打印出来，看看它们在哪一刻开始有了差异。</p>
-<p>在 SIM 里，两台机器人共享一个仿真时钟。<code>scene.run</code> 每一帧先读两台机器人的状态，等你为它们都写好目标，再推进一次仿真。把最后一格的 <code>lag</code> 从 0.5 改成 1 秒，观察两只手臂何时交替抬起。</p>
-<p>使用 REAL 时，连接两台真机，按列表中的代号（如 <code>R1</code>、<code>R2</code>）核对第一格。同一份 Notebook 会让它们依次挥手，<code>lag</code> 控制中间的停顿。</p>
+<p>
+  <code>Robot(instance="Cyan")</code> 按 ID 找到指定的机器人。即使你在顶栏切换到了
+  Amber，已经绑定的代码仍然会控制 Cyan。试着把两台机器人的右肘角度分别打印出来，看看它们在哪一刻开始有了差异。
+</p>
+<p>
+  在 SIM 里，两台机器人共享一个仿真时钟。<code>scene.run</code>
+  每一帧先读两台机器人的状态，等你为它们都写好目标，再推进一次仿真。把最后一格的 <code>lag</code> 从 0.5 改成
+  1 秒，观察两只手臂何时交替抬起。
+</p>
+<p>
+  使用 REAL 时，连接两台真机，按列表中的代号（如 <code>R1</code>、<code>R2</code>）核对第一格。同一份 Notebook
+  会让它们依次挥手，<code>lag</code> 控制中间的停顿。
+</p>
 <h2><i data-icon="Comments"></i>让两台机器人互相留言</h2>
-<p>在「聊天」中打开 Cyan 的 RUA 会话，告诉它「观察一下你的周围，把你看到的东西写到公共留言板」。再切到 Amber，对它说「读一下 Cyan 的留言，从你的角度补充一条观察，私信回复 Cyan」。点击 RUA 标题栏的聊天列表图标，就能查看公共留言和当前机器人的私聊。空闲机器人在下次对话时读取新消息。</p>
+<p>
+  在「聊天」中打开 Cyan 的 RUA 会话，告诉它「观察一下你的周围，把你看到的东西写到公共留言板」。再切到
+  Amber，对它说「读一下 Cyan 的留言，从你的角度补充一条观察，私信回复 Cyan」。点击 RUA
+  标题栏的聊天列表图标，就能查看公共留言和当前机器人的私聊。空闲机器人在下次对话时读取新消息。
+</p>
 <h2><i data-icon="Robot"></i>再加一位队员</h2>
 <a class="guide-card" href="#chat">
   <i data-icon="Plus"></i>
-  <span>在仿真里加一台紫色的 Violet，调整镜头让三台都入画。给 Notebook 加一格，让它们从左到右依次挥手，相邻两台间隔 0.4 秒。</span>
+  <span
+    >在仿真里加一台紫色的 Violet，调整镜头让三台都入画。给 Notebook
+    加一格，让它们从左到右依次挥手，相邻两台间隔 0.4 秒。</span
+  >
   <i data-icon="Right"></i>
 </a>

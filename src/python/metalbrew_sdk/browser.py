@@ -103,7 +103,7 @@ class BrowserBackend:
                 None
                 if item is jsnull or item is None
                 else np.asarray(item, dtype=float)
-                if isinstance(item, list)
+                if isinstance(item, (list, memoryview))
                 else item
             )
             for key, item in value.items()
@@ -112,16 +112,15 @@ class BrowserBackend:
     def cycle(self, fast):
         wait(self.transport.cycle, fast)
 
-    def control_mit(self, *command):
-        self.transport.control(*(np.asarray(row).tolist() for row in command))
-
     def hand(self, side, value):
         self.transport.hand(
             side, value.tolist() if isinstance(value, np.ndarray) else value
         )
 
-    def tool(self, side):
+    def tool(self, side, *, online=False):
         if self.environment == "real":
+            if online and side not in self.metadata["onlineTools"]:
+                return None
             return self.metadata["tools"][side]
         return self.metadata.get("end_effector")
 
@@ -148,10 +147,12 @@ class BrowserBackend:
     def bias(self, qpos, qvel, mode, command):
         return np.asarray(
             self.transport.bias(
-                None if qpos is None else np.asarray(qpos).tolist(),
-                None if qvel is None else np.asarray(qvel).tolist(),
+                None if qpos is None else np.asarray(qpos, dtype=float),
+                None if qvel is None else np.asarray(qvel, dtype=float),
                 mode,
-                None if command is None else np.asarray(command)[2:4].tolist(),
+                None
+                if command is None
+                else np.ascontiguousarray(command[2:4], dtype=float),
             ).to_py()
         )
 
@@ -212,12 +213,12 @@ class BrowserBackend:
                 edge = np.where(d < ramp / 2, np.sqrt(2 * ramp * d), d + ramp / 2)
                 t = np.where(progress > 0.5, duration - edge, edge)
                 poses[:, column] = values[column] + delta * np.minimum(t / travel, 1)
-        error = self.transport.selfCollision(addresses, poses.tolist(), self.rua)
+        error = self.transport.selfCollision(addresses, poses, self.rua)
         if error:
             raise SelfCollision(error)
 
     def pose(self, site, q):
-        return np.asarray(self.transport.pose(site, q.tolist()).to_py())
+        return np.asarray(self.transport.pose(site, q).to_py())
 
     def capture(self, name, *, depth=True, resolution=None, ev=0):
         return wait(self.transport.camera, name, depth, resolution, ev).to_py()

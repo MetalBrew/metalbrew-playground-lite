@@ -12,6 +12,18 @@ POSITION_STEP = 0.008
 ANGLE_STEP = 0.06
 
 
+def fresh_samples(state):
+    backend = state.backend
+    transport = backend.transport
+    last = transport.sampleTime
+    for _ in range(math.ceil(0.6 / state.dt)):
+        backend.cycle(True)
+        now = transport.sampleTime
+        if now > last:
+            last = now
+            yield now
+
+
 def jaw_width(drive):
     angle = min(CLOSED, max(0, drive)) + 0.309662353589851
     rod = math.asin((0.012947250003 - 0.02752 * math.sin(angle)) / 0.037815)
@@ -129,8 +141,6 @@ class Arm:
             raise RuntimeError("KeyIK requires waist and both arm positions")
         other = robot.left if self.index else robot.right
         offset, basis = self.wrist_transform(start, initial)
-        fixed = other.pose_at(start, wrist=True)
-        fixed = np.c_[fixed.rotation, fixed.position].tolist()
         if other_goal is not None:
             second = other.pose_at(start)
             shift, mount = other.wrist_transform(start, second)
@@ -142,7 +152,6 @@ class Arm:
         if other_goal is not None:
             radius = max(radius, np.linalg.norm(shift))
         travel = distance + angle * radius
-        targets = []
         n = (
             max(1, math.ceil(max(travel / POSITION_STEP, angle / ANGLE_STEP)))
             if linear
@@ -150,7 +159,12 @@ class Arm:
         )
         path = np.empty((n + 1, len(axes)))
         path[0] = start[axes]
-        for segment in range(1, n + 1):
+        targets = np.empty((n, 2, 3, 4))
+        if other_goal is None:
+            fixed = other.pose_at(start, wrist=True)
+            targets[:, 1 - self.index, :, :3] = fixed.rotation
+            targets[:, 1 - self.index, :, 3] = fixed.position
+        for segment, pair in enumerate(targets, 1):
             u = segment / n
             turn = rotation_vector(u * rot)
             orientation = turn @ rotation
@@ -160,15 +174,14 @@ class Arm:
                 position = center + turn @ (initial.position - center)
             else:
                 position = initial.position + u * delta
-            moving = np.c_[
-                orientation @ basis, position + orientation @ offset
-            ].tolist()
+            moving = pair[self.index]
+            moving[:, :3] = orientation @ basis
+            moving[:, 3] = position + orientation @ offset
             if other_goal is not None:
                 r = rotation_vector(u * second_rot) @ second.rotation
-                fixed = np.c_[
-                    r @ mount, second.position + u * second_delta + r @ shift
-                ].tolist()
-            targets.append([fixed, moving] if self.index else [moving, fixed])
+                fixed = pair[1 - self.index]
+                fixed[:, :3] = r @ mount
+                fixed[:, 3] = second.position + u * second_delta + r @ shift
         path[1:] = robot.keyik_path(start, targets)
         max_step = np.max(abs(np.diff(path, axis=0)))
         dt = robot.control.dt if robot.active else 1 / robot.control_hz
@@ -288,6 +301,17 @@ class Arm:
             control.target[axes] = sample
 
         self.robot.execute(duration, command, fast=True)
+        if state.backend.rua and not state.simulation and jaw is None:
+            reference = None
+            for now in fresh_samples(state):
+                state.sample()
+                measured = state.q[axes]
+                if np.max(abs(measured - path[-1])) <= 0.02:
+                    break
+                if reference is None or np.max(abs(measured - reference)) > 0.003:
+                    reference, since = measured, now
+                elif now - since >= 0.12:
+                    break
         q = self.kinematic_angles(state.q, required=False)
         return self.pose_at(q) if q is not None else None
 
@@ -450,4 +474,21 @@ class Gripper:
                 lambda c: self.command(goal, start, c.elapsed + c.dt),
                 fast=True,
             )
-            return self.feedback()
+            return self.settle(state, goal) if state.backend.rua else self.feedback()
+
+    def settle(self, state, goal):
+        target = jaw_width(goal)
+        reference = None
+        for now in fresh_samples(state):
+            result = self.feedback()
+            width = result["width_m"]
+            if width is None:
+                reference = None
+                continue
+            if abs(width - target) <= 0.001:
+                return dict(result, jaw_state="reached")
+            if reference is None or abs(width - reference) > 0.0005:
+                reference, since = width, now
+            elif now - since >= 0.12:
+                return dict(result, jaw_state="stationary")
+        return dict(self.feedback(), jaw_state="unconfirmed")

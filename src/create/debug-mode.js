@@ -6,7 +6,11 @@ let generation = 0;
 
 export function startDebug(chat) {
   const current = generation;
-  return createTrace(chat, () => true, () => agentDebug && current === generation);
+  return createTrace(
+    chat,
+    () => true,
+    () => agentDebug && current === generation,
+  );
 }
 
 export function setAgentDebug(enabled) {

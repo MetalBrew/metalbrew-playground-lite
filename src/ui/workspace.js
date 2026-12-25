@@ -298,7 +298,7 @@ export function createUI(actions, { standalone = true } = {}) {
       }
       total += bytes;
       received += loaded;
-      // Downloads contribute to their own task. Parsing and initialization still have to finish.
+
       initialized += Math.max(step.value, bytes ? (0.6 * loaded) / bytes : 0);
     }
     if (loadingShown && !complete)
@@ -882,8 +882,7 @@ export function createUI(actions, { standalone = true } = {}) {
     mountIcons(article);
     detail.replaceChildren(staticPage.content);
   }
-  function setupTeleop(config) {
-  }
+  function setupTeleop(config) {}
   function setReady(value) {
     ready = value;
     wristCameras.setReady(value);

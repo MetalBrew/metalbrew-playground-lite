@@ -59,8 +59,7 @@ export function skillText(id, ctx, binding) {
     const robots = (ctx.status().robots ?? []).filter((r) => !binding || r.id === binding.id);
     const mounted = new Set(robots.flatMap((r) => Object.values(r.tools)));
     if (binding) {
-      for (const type of ['gripper', 'wuji_hand2'])
-        if (mounted.has(type)) mounted.add(type + '_session');
+      for (const type of ['gripper', 'wuji_hand2']) if (mounted.has(type)) mounted.add(type + '_session');
     }
     const guide = skill.render(mounted);
     return binding
@@ -94,7 +93,6 @@ export async function createTools(
   const studio =
     ctx.motion && !ctx.motion.video ? await import('../scenes/D01_motion_generation/studio/tools.js') : null;
 
-  // One catalog per runtime. Activation only changes the subset sent on the next model step.
   async function current() {
     const next = await readyRuntime(sceneId, signal);
     const state = next.status();

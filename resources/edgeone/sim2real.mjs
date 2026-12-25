@@ -119,8 +119,7 @@ export async function robotSignal({
           const meta = { expiry, device: await digest(device), paths, browser };
           for (let i = 0; i < 6; i++) {
             const code = makeCode();
-            // Blob has no conditional put. Reserve an independent key before checking
-            // competitors, then publish the mapping before releasing our reservation.
+
             const prefix = `reserve/${code}/`;
             const key = prefix + room;
             await write(key, true);

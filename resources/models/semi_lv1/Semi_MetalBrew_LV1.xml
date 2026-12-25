@@ -33,7 +33,6 @@
     <mesh name="right_elbow_link" file="right_elbow_link.STL" />
     <mesh name="right_wrist_roll_link" file="right_wrist_roll_link.STL" />
     <mesh name="right_wrist_yaw_link" file="right_wrist_yaw_link.STL" />
-    <mesh name="right_wrist_pitch_link" file="right_wrist_pitch_link.STL" />
     <mesh name="left_shoulder_pitch_link" file="left_shoulder_pitch_link.STL" />
     <mesh name="left_shoulder_roll_link" file="left_shoulder_roll_link.STL" />
     <mesh name="left_shoulder_roll_link_0_collision" file="left_shoulder_roll_link_0_collision.STL" />
@@ -42,7 +41,6 @@
     <mesh name="left_elbow_link" file="left_elbow_link.STL" />
     <mesh name="left_wrist_roll_link" file="left_wrist_roll_link.STL" />
     <mesh name="left_wrist_yaw_link" file="left_wrist_yaw_link.STL" />
-    <mesh name="left_wrist_pitch_link" file="left_wrist_pitch_link.STL" />
     <mesh name="head_yaw_link" file="head_yaw_link.STL" />
     <mesh name="head_pitch_link" file="head_pitch_link.STL" />
     <mesh name="head_brows_eyes" file="head_brows_eyes.STL" />
@@ -99,8 +97,7 @@
                         <geom type="mesh" mesh="right_wrist_yaw_link" quat="1 0 0 0" contype="8" conaffinity="50" group="0" />
                         <body name="right_wrist_pitch_link" pos="0 0.02349999999999999 -0.032" quat="1 1.894350373134675e-15 0 -4.336808689877293e-19">
                           <joint class="wrist_motor" name="right_wrist_pitch_joint" type="hinge" range="-1.309 1.309" axis="0 1 0" armature="0.0021100000000000003" />
-                          <inertial mass="0.8623931042626058" pos="0.09843535236624762 -0.02696823060485407 -0.007927111206542362" quat="0.9482247914530153 -0.2980809016451713 0.07672997856424345 -0.0782945166523057" diaginertia="0.0003271034501012945 0.001492552706129032 0.001536117424010887" />
-                          <geom type="mesh" mesh="right_wrist_pitch_link" quat="1 -1.894350373134675e-15 0 4.336808689877293e-19" contype="8" conaffinity="50" group="0" />
+                          <inertial mass="1e-15" pos="0 0 0" quat="1 0 0 0" diaginertia="1e-14 1e-14 1e-14" />
                           <body name="right_wrist_camera_link" pos="0.05109323048499997 0.03883022306999984 -0.04334037626000019" quat="0.9203605118879231 -0.3812348348161544 -0.033352458075787 -0.08052417289486739">
                             <camera name="right_wrist_camera" xyaxes="0 -1 0 0 0 1" resolution="640 480" fovy="100" />
                             <geom name="right_wrist_camera_lens" type="cylinder" fromto="0 0 0 -0.006 0 0" size="0.005" rgba="0.06 0.08 0.10 1" density="0" contype="0" conaffinity="0" group="0" />
@@ -140,8 +137,7 @@
                         <geom type="mesh" mesh="left_wrist_yaw_link" quat="1 0 0 0" contype="16" conaffinity="42" group="0" />
                         <body name="left_wrist_pitch_link" pos="0 -0.02349999999999999 -0.032" quat="1 -1.922105951231845e-15 0 1.739060285183679e-16">
                           <joint class="wrist_motor" name="left_wrist_pitch_joint" type="hinge" range="-1.309 1.309" axis="0 1 0" armature="0.0021100000000000003" />
-                          <inertial mass="0.8623930928045409" pos="0.0984353530269927 0.02696823040491405 -0.007927111398947369" quat="-0.2980809287340757 0.9482247824657453 0.07829452061037011 -0.07672998035457407" diaginertia="0.0003271034397983913 0.001492552677282452 0.001536117391241991" />
-                          <geom type="mesh" mesh="left_wrist_pitch_link" quat="1 1.922105951231845e-15 0 -1.739060285183679e-16" contype="16" conaffinity="42" group="0" />
+                          <inertial mass="1e-15" pos="0 0 0" quat="1 0 0 0" diaginertia="1e-14 1e-14 1e-14" />
                           <body name="left_wrist_camera_link" pos="0.05109323048499996 -0.03883022306999987 -0.0433403762600002" quat="0.9203605118879231 0.3812348348161544 -0.03335245807578707 0.08052417289486723">
                             <camera name="left_wrist_camera" xyaxes="0 -1 0 0 0 1" resolution="640 480" fovy="100" />
                             <geom name="left_wrist_camera_lens" type="cylinder" fromto="0 0 0 -0.006 0 0" size="0.005" rgba="0.06 0.08 0.10 1" density="0" contype="0" conaffinity="0" group="0" />
@@ -180,9 +176,9 @@
   </worldbody>
   <custom>
     <numeric name="right_hand_mount" data="0.1187900511198435 -0.02955196583789713 -1.282399007357288e-05" />
+    <numeric name="right_wrist_quat" data="1 -1.894350373134675e-15 0 4.336808689877293e-19" />
     <numeric name="left_hand_mount" data="0.1187900511198435 0.02955196583588908 -1.282399007357124e-05" />
-    <numeric name="left_hand_mount_inertia" data="0.0643098008872 0.0235027007299 -0.00499259598145 -0.00539663866718 -0.226179585078 0.958623987878 -0.0258835015104 -0.170917785814 3.11533847446e-05 3.4111449794e-05 5.48477058566e-05" />
-    <numeric name="right_hand_mount_inertia" data="0.0643056640095 0.0235031773355 0.00496642624965 -0.00539705406175 0.224135339717 0.95865969322 0.0329199636869 -0.172195290516 3.12016818541e-05 3.41387500551e-05 5.48604790096e-05" />
+    <numeric name="left_wrist_quat" data="1 1.922105951231845e-15 0 -1.739060285183679e-16" />
   </custom>
   <actuator>
     <position name="waist_yaw_joint" joint="waist_yaw_joint" kp="643.9845810559118" kv="40.99733174000468" ctrlrange="-2.618 2.618" forcerange="-97 97" />

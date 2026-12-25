@@ -8,15 +8,11 @@ const sources = import.meta.glob(
   { eager: true, query: '?raw', import: 'default' },
 );
 
-// Python publishes frames in order. Size hints never enter the model's frame list.
 let planned = [];
 function reserve(sizes, currentOnly = false) {
   const next = sizes.toJs();
   if (currentOnly) next.push(...planned.slice(1));
-  if (
-    next.length === planned.length &&
-    next.every(([w, h], i) => w === planned[i][0] && h === planned[i][1])
-  )
+  if (next.length === planned.length && next.every(([w, h], i) => w === planned[i][0] && h === planned[i][1]))
     return;
   planned = next;
   self.postMessage({ planned });
@@ -84,13 +80,14 @@ self.onmessage = ({ data }) => {
   queue = queue.then(async () => {
     const execute = await ready;
     if (!execute) return;
-    if (data.skills && (await execute.callPromising(data.skills, false)) == null)
-      throw Error(output);
-    if (data.partial) prefix += data.code;
-    const code = data.partial ? prefix : data.code;
-    sourceEnd = code.length;
-    const saved = await execute.callPromising(code, !!data.partial);
-    sourceEnd = 0;
+    if (data.skills && (await execute.callPromising(data.skills, false)) == null) prefix = null;
+    let saved;
+    if (prefix !== null) {
+      const code = data.partial ? (prefix += data.code) : data.code;
+      sourceEnd = code.length;
+      saved = await execute.callPromising(code, !!data.partial);
+      sourceEnd = 0;
+    }
     if (data.partial) return;
     prefix = '';
     planned = [];

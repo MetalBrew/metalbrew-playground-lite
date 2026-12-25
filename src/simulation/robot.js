@@ -16,11 +16,14 @@ export function jawGeometry(drive) {
 export function jawLinkage(mj, model, joint) {
   const prefix = mj.mj_id2name(model, 3, joint).slice(0, -'drive_joint'.length);
   const address = (suffix) => model.jnt_qposadr[mj.mj_name2id(model, 3, prefix + suffix + '_joint')];
-  const left = address('left_finger'), right = address('right_finger');
-  const rodLeft = address('left_rod'), rodRight = address('right_rod');
+  const left = address('left_finger'),
+    right = address('right_finger');
+  const rodLeft = address('left_rod'),
+    rodRight = address('right_rod');
   const sign = model.jnt_range[2 * mj.mj_name2id(model, 3, prefix + 'left_finger_joint')] < 0 ? -1 : 1;
   const motor = model.jnt_qposadr[joint];
   return (qpos, drive = qpos[motor]) => {
+    qpos[motor] = drive;
     const { rod, travel } = jawGeometry(drive);
     qpos[left] = qpos[right] = sign * travel;
     qpos[rodLeft] = qpos[rodRight] = sign * (rod - drive - 0.120904845217784);
@@ -100,11 +103,12 @@ export function createRobot(meta, data) {
       meta.qadr.forEach((q, i) => {
         data.qpos[q] = first.position[i];
       });
-      (meta.hand_q ?? []).flat().forEach((q, i) => {
-        data.qpos[q] = data.ctrl[hand[i]];
-      });
       if (meta.end_effector === 'gripper')
         hand.forEach((id) => jawLinkage(mj, model, model.actuator_trnid[2 * id])(data.qpos, data.ctrl[id]));
+      else
+        (meta.hand_q ?? []).flat().forEach((q, i) => {
+          data.qpos[q] = data.ctrl[hand[i]];
+        });
       rebase();
     },
     checkpoint() {

@@ -228,7 +228,11 @@ assert robot.camera('head').sync=='current-state-estimate'""")
     assert not panel.locator(".cr-hmi").is_visible()
     sim = panel.locator(".nb-robot-row[data-backend=sim] > button").first
     real = panel.locator(".nb-robot-row[data-backend=real] > button:first-child").first
-    for button, mode, name in [(sim, "sim", "Cyan"), (real, "real", "R1"), (sim, "sim", "Cyan")]:
+    for button, mode, name in [
+        (sim, "sim", "Cyan"),
+        (real, "real", "R1"),
+        (sim, "sim", "Cyan"),
+    ]:
         assert not panel.locator(".nb-robot-row[inert]").count()
         button.click()
         page.wait_for_function(

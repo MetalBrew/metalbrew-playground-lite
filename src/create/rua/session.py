@@ -26,6 +26,11 @@ launching = False
 MOTIONS = ("goto", "arc", "hands", "gripper", "write", "lift")
 
 
+class Rejected(ValueError):
+    def __init__(self, op, why):
+        super().__init__(f"{op} rejected before motion: {why}")
+
+
 def call(op, *, channel=None, **args):
     global moved
     payload = json.dumps(
@@ -39,7 +44,7 @@ def call(op, *, channel=None, **args):
     if "error" in result:
         if motion:
             if result.get("submitted") is False:
-                raise RuntimeError(f"{op} rejected before motion. {result['error']}")
+                raise Rejected(op, result["error"])
             moved = True
             raise RuntimeError(
                 f"{op} outcome unknown. Inspect feedback. {result['error']}"
@@ -51,7 +56,7 @@ def call(op, *, channel=None, **args):
         value = json.loads(result["json"])
         if motion:
             if isinstance(value, dict) and value.get("submitted") is False:
-                raise ValueError(f"{op} rejected before motion: {value['why']}")
+                raise Rejected(op, value["why"])
             moved = True
             if op in ("goto", "arc", "gripper"):
                 side = "both" if args.get("other") is not None else args["side"]
@@ -146,7 +151,7 @@ def arguments(signature, args, kwargs):
     for key, value in bound.items():
         if key == "self":
             continue
-        elif key == "pitch" and np.ndim(value) == 1:
+        elif key in ("yaw", "pitch") and np.ndim(value) == 1:
             params[key] = list(map(float, value))
         elif key == "frames" and isinstance(value, (tuple, list)):
             params["count"] = len(value)
@@ -189,7 +194,7 @@ def feedback(value):
         return {"camera": value.camera, "resolution": value.rgb.shape[1::-1]}
     if isinstance(value, dict):
         result = {}
-        keys = "ok pitch time duration segment segments at width_m effort position center extent error_m anchor_at anchor_error_m err_deg warning error"
+        keys = "ok yaw pitch time duration segment segments at jaw_state width_m effort delta_width_m delta_effort position center extent error_m anchor_at anchor_error_m err_deg warning error"
         for key in keys.split():
             if (item := compact(value.get(key))) is not None:
                 result[key] = item
@@ -294,13 +299,19 @@ class SessionRobot(RUA):
             options = {
                 k: settings[k] for k in ("grid", "marks", "crop") if k in settings
             }
+            extra = {}
             for key, packet in call("views", channel="environment").items():
                 if "error" in packet:
                     print(key, "unavailable:", packet["error"])
                     continue
-                frames[key] = camera_frame(packet)
-                self.look(frames[key], **options)
-            return frames
+                extra[key] = camera_frame(packet)
+            if settings.get("tile") and extra:
+                ensure_package("PIL")
+                self._tile(extra)
+            else:
+                for frame in extra.values():
+                    self.look(frame, **options)
+            return frames | extra
         if isinstance(cam, CameraFrame):
             crop = settings.get("crop")
             size = cam.rgb.shape[1::-1] if crop is None else crop[2:]
@@ -308,14 +319,26 @@ class SessionRobot(RUA):
                 reserve([tuple(map(int, size))], True)
         return super().look(cam, **settings)
 
+    def camera(self, cam="head", **settings):
+        if cam.startswith("external/"):
+            return self.external(cam.split("/", 1)[1], crop=settings.get("crop"))
+        if cam.startswith("onboard/"):
+            return call(
+                "onboard",
+                channel="environment",
+                id=cam.split("/", 1)[1],
+                crop=settings.get("crop"),
+            )
+        return super().camera(cam, **settings)
+
     def onboard(self, name):
         return call("onboard", channel="environment", id=name)
 
     def external_cameras(self):
         return call("list", channel="environment")
 
-    def external(self, id):
-        return call("read", channel="environment", id=id)
+    def external(self, id, *, crop=None):
+        return call("read", channel="environment", id=id, crop=crop)
 
     def watch_joints(self, names=None):
         names = list(dict.fromkeys(names or ()))
@@ -401,7 +424,7 @@ class SessionRobot(RUA):
         if op == "join" and result.motion != "completed":
             if result.motion == "rejected":
                 why = result.get("error") or result.result["why"]
-                raise ValueError(f"Action rejected before motion: {why}")
+                raise Rejected("Action", why)
             raise RuntimeError(f"Motion {result.motion}: {result.error}")
         return result
 
@@ -770,7 +793,11 @@ def execute(code, partial=False):
         return json.dumps(skills) if skills else ""
     except Exception as exc:
         prefix = None
-        print("".join(traceback.format_exception(exc, limit=-4)))
+        print(
+            exc
+            if isinstance(exc, Rejected)
+            else "".join(traceback.format_exception(exc, limit=-4))
+        )
         return None
     finally:
         if not partial:

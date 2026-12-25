@@ -6,7 +6,7 @@ import { applicationMetadata } from './model.js';
 import { loadIdle } from './idle.js';
 import { msg } from '../locales/index.js';
 import { wristCameraMounts } from './wrist-camera-mounts.js';
-import { initQP } from './qp.js';
+import { Projection } from './qp.js';
 import { loadModels, initMujoco, simulationConfiguration } from './engine.js';
 import { PhysicsClock } from './physics-clock.js';
 import { loadKeyIK, KeyIKHands } from './robot-inference.js';
@@ -26,10 +26,9 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const keyikInterval = 0.01;
 
 class Collision {
-  constructor(model, meta, qp) {
+  constructor(model, meta) {
     this.model = model;
     this.meta = meta;
-    this.qp = qp;
     this.data = new mj.MjData(model);
     const option = model.opt;
     this.dt = option.timestep;
@@ -45,26 +44,8 @@ class Collision {
     this.segment = new mj.DoubleBuffer(6);
     this.seen = new Uint32Array(Math.ceil((model.ngeom * model.ngeom) / 32));
     const n = meta.driven_v.length;
-    this.identity = new Float64Array(n * n);
-    for (let i = 0; i < n; i++) this.identity[i * n + i] = 1;
-    this.linear = new Float64Array(n);
+    this.projection = new Projection(mj, n);
     this.offset = new Float64Array(n);
-    this.allocate(n + 64);
-  }
-
-  allocate(capacity) {
-    const n = this.linear.length;
-    this.matrix = new Float64Array(capacity * n);
-    this.matrix.set(this.identity);
-    const lower = new Float64Array(capacity),
-      upper = new Float64Array(capacity).fill(Infinity);
-    if (this.lower) {
-      lower.set(this.lower.subarray(0, n));
-      upper.set(this.upper.subarray(0, n));
-    }
-    this.lower = lower;
-    this.upper = upper;
-    this.sense = new Int32Array(capacity);
   }
 
   jacobian(contact, segment, distance) {
@@ -100,7 +81,7 @@ class Collision {
   }
 
   constrain(data, velocity, position) {
-    const { model, meta, data: query, dt, seen } = this;
+    const { model, meta, data: query, dt, seen, projection } = this;
     const gain = meta.approach_gain;
     const clearance = meta.clearance;
     const n = velocity.length,
@@ -115,9 +96,9 @@ class Collision {
     let moving = false;
     for (let i = 0; i < n; i++) {
       const limit = meta.speed[i];
-      this.lower[i] = Math.max(-limit, Math.min(meta.lower[i] - position[i], 0) / dt);
-      this.upper[i] = Math.min(limit, Math.max(meta.upper[i] - position[i], 0) / dt);
-      velocity[i] = clamp(velocity[i], this.lower[i], this.upper[i]);
+      projection.lower[i] = Math.max(-limit, Math.min(meta.lower[i] - position[i], 0) / dt);
+      projection.upper[i] = Math.min(limit, Math.max(meta.upper[i] - position[i], 0) / dt);
+      velocity[i] = clamp(velocity[i], projection.lower[i], projection.upper[i]);
       if (velocity[i] !== 0) moving = true;
     }
     if (!moving) return velocity;
@@ -142,8 +123,7 @@ class Collision {
     }
     this.detect();
     if (!query.ncon) return velocity;
-    const required = n + query.ncon;
-    if (required > this.lower.length) this.allocate(Math.max(required, this.lower.length * 2));
+    projection.reserve(n + query.ncon);
     let feasible = true,
       count = n;
     seen.fill(0);
@@ -175,17 +155,17 @@ class Collision {
             minimum = 0;
           for (let j = 0; j < n; j++) {
             const value = full[meta.driven_v[j]];
-            this.matrix[count * n + j] = value;
+            projection.matrix[count * n + j] = value;
             norm += value * value;
             offset += value * this.offset[j];
             projected += value * velocity[j];
-            minimum += value * (value >= 0 ? this.lower[j] : this.upper[j]);
+            minimum += value * (value >= 0 ? projection.lower[j] : projection.upper[j]);
           }
           const gap = this.pairClearance?.(contact.geom1, contact.geom2) ?? clearance;
           const approach = Math.max(distance - gap, 0) * gain;
           const lower = Math.min(-approach - offset, 0);
           if (norm < 1e-16 || lower <= minimum) continue;
-          this.lower[count++] = lower;
+          projection.lower[count++] = lower;
           if (projected < lower) feasible = false;
         } finally {
           contact.delete();
@@ -195,19 +175,11 @@ class Collision {
       contacts.delete();
     }
     if (feasible) return velocity;
-    for (let i = 0; i < n; i++) this.linear[i] = -velocity[i];
-    return this.qp.solve(
-      this.identity,
-      this.linear,
-      this.matrix.subarray(0, count * n),
-      this.upper.subarray(0, count),
-      this.lower.subarray(0, count),
-      this.sense.subarray(0, count),
-      msg.physics.avoidance,
-    );
+    return projection.solve(velocity, count) ?? velocity.fill(0);
   }
 
   dispose() {
+    this.projection.dispose();
     this.relative.delete();
     this.segment.delete();
     this.data.delete();
@@ -217,7 +189,7 @@ class Collision {
 
 const retainedResources = new Set();
 let loadTask = Promise.resolve();
-let initialization, engineReady, collisionReady;
+let initialization, engineReady;
 let active;
 let selected;
 let token = 0;
@@ -234,15 +206,11 @@ const progress = (step, status, id = token) => {
   if (id === token) self.postMessage({ type: 'progress', id, step, status });
 };
 
-async function initialize(id, teleop = true, collision = true) {
+async function initialize(id, teleop = true) {
   engineReady ??= initMujoco(downloads).then((engine) => {
     self.mj = engine;
   });
-  if (collision) collisionReady ??= initQP(downloads);
-  if (!teleop) {
-    await Promise.all([engineReady, collisionReady]);
-    return;
-  }
+  if (!teleop) return engineReady;
   progress('ik', 'active', id);
   const sessionTask = loadKeyIK(downloads, keyikWeights);
   const modelTask = Promise.all([engineReady, downloads.load(ikResources)]).then(([, [bytes]]) => {
@@ -250,7 +218,7 @@ async function initialize(id, teleop = true, collision = true) {
     const [model] = loadModels(mj, bytes, msg.physics.keyikFailed);
     return { model, meta };
   });
-  const tasks = [collisionReady, sessionTask, modelTask];
+  const tasks = [sessionTask, modelTask];
   const results = await Promise.allSettled(
     tasks.map((task) =>
       task.catch((error) => {
@@ -262,16 +230,15 @@ async function initialize(id, teleop = true, collision = true) {
   downloads.release(runtimeResources);
   const failed = results.find((result) => result.status === 'rejected');
   if (failed) {
-    if (results[1].status === 'fulfilled') await results[1].value?.release();
-    if (results[2].status === 'fulfilled') results[2].value.model.delete();
+    if (results[0].status === 'fulfilled') await results[0].value?.release();
+    if (results[1].status === 'fulfilled') results[1].value.model.delete();
     throw failed.reason;
   }
-  const { model, meta } = results[2].value;
-  ik = new KeyIKHands(mj, model, meta, results[1].value);
+  const { model, meta } = results[1].value;
+  ik = new KeyIKHands(mj, model, meta, results[0].value);
 }
 
 async function prepare(name, id, extension, groups, idle) {
-  const qp = await collisionReady;
   const bytes = downloads.bytes(`scenes/${name}/physics.mjb`),
     meta = downloads.json(`scenes/${name}/physics.json`);
   const [model, collisionModel] = loadModels(mj, bytes, msg.physics.loadFailed(name), 2);
@@ -295,7 +262,7 @@ async function prepare(name, id, extension, groups, idle) {
     model,
     meta,
     data: new mj.MjData(model),
-    collision: new Collision(collisionModel, meta.collision_meta, qp),
+    collision: new Collision(collisionModel, meta.collision_meta),
     position: new Float64Array(meta.driven_q.length),
     velocity: new Float64Array(meta.driven_q.length),
     paused: false,
@@ -554,7 +521,7 @@ export function solveKeyIK(engine, path, angles, step) {
 }
 
 function prepareKeyIK(engine) {
-  return sdkIK ??= (async () => {
+  return (sdkIK ??= (async () => {
     const [session, [bytes]] = await Promise.all([
       ik?.session ?? loadKeyIK(downloads, keyikWeights),
       downloads.load(ikResources),
@@ -562,27 +529,37 @@ function prepareKeyIK(engine) {
     const [model] = loadModels(engine, bytes, msg.physics.keyikFailed);
     const solver = new KeyIKHands(engine, model, downloads.json(ikResources[1]), session);
     downloads.release(ikResources);
+    const targets = Array.from({ length: 2 }, () => Array.from({ length: 3 }, () => new Float64Array(4)));
     const joints = Array.from({ length: model.njnt }, (_, j) => engine.mj_id2name(model, 3, j));
-    return { solver, joints };
-  })();
+    return { solver, joints, targets };
+  })());
 }
 
 async function solveWrists(engine, path, angles, step) {
-  const { solver, joints } = await prepareKeyIK(engine);
+  const { solver, joints, targets } = await prepareKeyIK(engine);
   const { model, meta } = solver;
   const q = joints.map((name) => angles[name]);
   if (!q.every(Number.isFinite)) throw Error(msg.physics.incompleteMap);
-  const offset = model.body_pos.subarray(meta.base * 3, meta.base * 3 + 3);
-  const frames = [];
-  let previous = q;
-  for (const targets of path) {
-    for (const target of targets) for (let i = 0; i < 3; i++) target[i][3] += offset[i];
-    const frame = Array.from(await solver.solve(targets, previous, { planned: true }));
+  const offset = model.body_pos.slice(meta.base * 3, meta.base * 3 + 3);
+  const segments = path.length / 24;
+  const frames = new Float64Array(segments * q.length);
+  let cursor = 0;
+  for (let segment = 1; segment <= segments; segment++) {
+    for (const target of targets) {
+      for (let i = 0; i < 3; i++) {
+        const row = target[i];
+        for (let k = 0; k < 4; k++) row[k] = path[cursor++];
+        row[3] += offset[i];
+      }
+    }
+    const frame = await solver.solve(targets, q, { planned: true });
     engine.mj_kinematics(model, solver.data);
     const { xpos, xmat } = solver.data;
     for (let side = 0; side < 2; side++) {
-      const body = meta.wrists[side], target = targets[side];
-      let distance = 0, trace = 0;
+      const body = meta.wrists[side],
+        target = targets[side];
+      let distance = 0,
+        trace = 0;
       for (let row = 0; row < 3; row++) {
         distance += (xpos[3 * body + row] - target[row][3]) ** 2;
         for (let k = 0; k < 3; k++) trace += xmat[9 * body + 3 * row + k] * target[row][k];
@@ -590,19 +567,20 @@ async function solveWrists(engine, path, angles, step) {
       if (distance > 0.008 ** 2 || trace < 1 + 2 * Math.cos(0.06)) {
         const angle = Math.acos(clamp((trace - 1) / 2, -1, 1));
         const name = side ? 'right' : 'left';
-        const segment = frames.length + 1;
         const error_m = Math.sqrt(distance);
         const err_deg = (angle * 180) / Math.PI;
+        const delta = target.map((row, i) => ((xpos[3 * body + i] - row[3]) * 1000).toFixed(1));
         return {
-          why: `KeyIK ${name} wrist step ${segment}/${path.length}: ${(error_m * 1000).toFixed(1)} mm, ${err_deg.toFixed(2)} deg`,
+          why: `KeyIK ${name} wrist step ${segment}/${segments}: ${(error_m * 1000).toFixed(1)} mm, ${err_deg.toFixed(2)} deg, solved-target XYZ [${delta}] mm`,
           segment,
-          segments: path.length,
+          segments,
           ik_error: { [name]: { error_m, err_deg } },
         };
       }
     }
-    frames.push(frame);
-    previous = frame;
+    const start = (segment - 1) * q.length;
+    frames.set(frame, start);
+    for (let j = 0; j < q.length; j++) q[j] = frame[j];
     const pause = step();
     if (pause) await pause;
   }
@@ -611,14 +589,7 @@ async function solveWrists(engine, path, angles, step) {
 
 function solveTargets() {
   if (active?.robot && active.robot.state !== 'RUN') return;
-  if (
-    ikTask ||
-    !running ||
-    !active ||
-    active.paused ||
-    (active.drive && !active.tracking) ||
-    !active.dirty
-  )
+  if (ikTask || !running || !active || active.paused || (active.drive && !active.tracking) || !active.dirty)
     return;
   const current = active,
     id = token,
@@ -628,7 +599,8 @@ function solveTargets() {
   const { targets, target, bodyYaw } = current;
   current.lastSolve = current.data.time;
   current.dirty = false;
-  ikTask = ik.solve(targets, target, { yaw: bodyYaw })
+  ikTask = ik
+    .solve(targets, target, { yaw: bodyYaw })
     .then((result) => {
       if (isCurrent()) {
         current.dirty ||= result.some((q, i) => Math.abs(q - target[i]) > 1e-4);
@@ -753,13 +725,7 @@ export async function handlePhysicsMessage({ data: message }) {
           throw error;
         });
         const prepareTask = (async () => {
-          const [extension] = await Promise.all([
-            module,
-            sceneTask,
-            ...extensionTasks,
-            engineReady,
-            idle,
-          ]);
+          const [extension] = await Promise.all([module, sceneTask, ...extensionTasks, engineReady, idle]);
           if (id !== token) return;
           progress('simulation', 'active', id);
           runtime = await prepare(message.name, id, extension, groups, await idle);
@@ -914,7 +880,7 @@ function bindSkins(runtime, meta) {
 export async function workspaceEngine(id, environment) {
   token = id;
   await Promise.all([
-    initialize(id, !!environment.teleop, false),
+    initialize(id, !!environment.teleop),
     environment.engines?.includes('Jolt') &&
       downloads.load(['jolt']).then(() => progress('particles', 'done', id)),
   ]);

@@ -109,7 +109,6 @@ export function horizontalWheel(list) {
   return smoothWheel(list, 'x');
 }
 
-// Share one moving destination between wheel input and live list updates.
 function scrollMotion(list, axis) {
   const offset = axis === 'x' ? 'scrollLeft' : 'scrollTop';
   const size = axis === 'x' ? 'clientWidth' : 'clientHeight';
@@ -166,7 +165,7 @@ export function smoothWheel(list, axis = 'y', chain) {
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list[size] : 1;
       const delta = event.deltaY * unit;
       const { rest, moved } = by(delta);
-      // Use the pending destination, so rapid wheel events chain before the animation settles.
+
       const parent = rest && chain && list.closest(chain);
       if (parent) {
         if (!parentMotions.has(parent)) parentMotions.set(parent, scrollMotion(parent, axis));

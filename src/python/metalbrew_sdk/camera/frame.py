@@ -7,16 +7,47 @@ import numpy as np
 frame_ids = count(1)
 
 
-@lru_cache(maxsize=2)
-def calibration_maps(width, height):
-    import cv2
+@lru_cache(maxsize=1)
+def calibration_maps(width, height, focal, center, distortion, fisheye, yaw, pitch):
+    from .vision import opencv
+    from ..geometry import rotation_vector
 
-    f = 174.6157089922509 * width / 640
-    x, y = (width - 1) / 2, (height - 1) / 2
-    k = np.array([[f, 0, x], [0, f, y], [0, 0, 1]])
-    return f, cv2.fisheye.initUndistortRectifyMap(
-        k, np.zeros(4), np.eye(3), k, (width, height), cv2.CV_16SC2
+    cv = opencv()
+    x, y = center
+    k = np.array([[focal, 0, x], [0, focal, y], [0, 0, 1.0]], float)
+    d = np.asarray(distortion, float)
+    rot = rotation_vector([0, np.deg2rad(yaw), 0]) @ rotation_vector(
+        [-np.deg2rad(pitch), 0, 0]
     )
+    if not fisheye or not (yaw or pitch):
+        init = (
+            cv.fisheye.initUndistortRectifyMap
+            if fisheye
+            else cv.initUndistortRectifyMap
+        )
+        return rot, init(k, d, rot.T, k, (width, height), cv.CV_16SC2)
+    k1, k2, k3, k4 = d
+    maps = np.empty((height, width, 2), np.float32)
+    axes = rot.astype(np.float32)
+    u = (np.arange(width, dtype=np.float32) - x) / focal
+    for start in range(0, height, 64):
+        block = maps[start : start + 64]
+        v = (
+            np.arange(start, start + len(block), dtype=np.float32)[:, None] - y
+        ) / focal
+        a, b, c = (i * u + j * v + t for i, j, t in axes)
+        radius = np.hypot(a, b)
+        theta = np.arctan2(radius, c)
+        r = theta**2
+        scale = (
+            focal
+            * theta
+            * (1 + r * (k1 + r * (k2 + r * (k3 + r * k4))))
+            / np.maximum(radius, 1e-12)
+        )
+        block[:, :, 0] = x + a * scale
+        block[:, :, 1] = y + b * scale
+    return rot, cv.convertMaps(maps, None, cv.CV_16SC2)
 
 
 class CameraFrame:
@@ -82,42 +113,106 @@ class CameraFrame:
             calibration=(packet["sync"], packet.get("link"), packet.get("fov")),
         )
 
-    def calibrated(self):
-        """Rectify the original REAL image using its saved pose estimate before cropping."""
-        if self.sync != "raw":
+    def calibrated(
+        self, *, focal=None, principal=None, distortion=(), fisheye=None, yaw=0, pitch=0
+    ):
+        """Rectify RGB with pixel intrinsics and optional virtual view angles in degrees."""
+        from .vision import opencv
+
+        raw = self.sync == "raw"
+        if (
+            not raw
+            and focal is principal is fisheye is None
+            and not (len(distortion) or yaw or pitch)
+        ):
             return self
-        if self.calibration is None:
-            raise ValueError("Calibrate the full frame before cropping")
-        sync, link, fov = self.calibration
-        position = rotation = None
-        if link is not None:
-            origin, base, point, axes = np.split(np.asarray(link), [3, 12, 15])
-            R = base.reshape(3, 3).T
-            position = R @ (point - origin)
-            rotation = R @ axes.reshape(3, 3) * [1, -1, -1]
-        rgb = self.rgb
-        if self.camera == "head_camera":
-            from ..browser import ensure_package
+        frame = copy(self)
+        h, w = self.rgb.shape[:2]
+        head = raw and self.camera == "head_camera"
+        if raw:
+            if self.calibration is None:
+                raise ValueError("Calibrate the full frame before cropping or resizing")
+            frame.sync, link, fov = self.calibration
+            frame.calibration = None
+            if link is not None:
+                origin, base, point, axes = np.split(np.asarray(link), [3, 12, 15])
+                R = base.reshape(3, 3).T
+                frame.position = R @ (point - origin)
+                frame.rotation = R @ axes.reshape(3, 3) * [1, -1, -1]
+            if head:
+                frame.focal = 174.6157089922509 * w / 640
+            elif fov:
+                frame.focal = h / (2 * np.tan(np.deg2rad(fov) / 2))
+        if focal is not None:
+            frame.focal = float(focal)
+        if principal is not None:
+            frame.principal = np.asarray(principal, float)
+        if fisheye is None:
+            fisheye = head
+        if fisheye or len(distortion) or yaw or pitch:
+            if not frame.focal or frame.depth is not None:
+                raise ValueError("Rectification needs RGB and a known focal length")
+            cv = opencv()
+            rot, maps = calibration_maps(
+                w,
+                h,
+                frame.focal,
+                tuple(frame.principal),
+                tuple(distortion) or (0.0,) * 4,
+                fisheye,
+                yaw,
+                pitch,
+            )
+            frame.rgb = cv.remap(self.rgb, *maps, cv.INTER_LINEAR)
+            if frame.rotation is not None:
+                frame.rotation = frame.rotation @ rot
+        return frame
 
-            ensure_package("cv2")
-            import cv2
+    def registered(self, xyz, pixels):
+        """Estimate camera pose from corresponding base landmarks and rectified pixels."""
+        from .vision import opencv
 
-            focal, maps = calibration_maps(*rgb.shape[1::-1])
-            rgb = cv2.remap(rgb, *maps, cv2.INTER_LINEAR)
-        else:
-            focal = rgb.shape[0] / (2 * np.tan(np.deg2rad(fov) / 2)) if fov else None
-        return CameraFrame(
-            rgb,
-            position=position,
-            rotation=rotation,
-            focal=focal,
-            time=self.time,
-            camera=self.camera,
-            instance=self.instance,
-            sequence=self.sequence,
-            frame_id=self.frame_id,
-            sync=sync,
+        cv = opencv()
+        points = np.ascontiguousarray(xyz, float)
+        uv = np.ascontiguousarray(pixels, float)
+        if (
+            len(points) < 4
+            or points.shape != (len(uv), 3)
+            or uv.shape != (len(points), 2)
+        ):
+            raise ValueError("Supply at least four corresponding XYZ and pixel pairs")
+        ok, r, t = cv.solvePnP(points, uv, self.K, None, flags=cv.SOLVEPNP_SQPNP)
+        if not ok:
+            raise ValueError("Camera pose unavailable")
+        frame = copy(self)
+        frame.rotation = cv.Rodrigues(r)[0].T
+        frame.position = -frame.rotation @ t.ravel()
+        return frame
+
+    @property
+    def sharpness(self):
+        """Relative focus score for the same crop, scale and scene."""
+        from .vision import opencv
+
+        cv = opencv()
+        return float(
+            cv.Laplacian(cv.cvtColor(self.rgb, cv.COLOR_RGB2GRAY), cv.CV_32F).var()
         )
+
+    def rotated(self, turns=1):
+        """Rotate by clockwise quarter turns, preserving pixel geometry."""
+        frame = copy(self)
+        for _ in range(turns % 4):
+            frame.principal = np.array(
+                [frame.rgb.shape[0] - 1 - frame.principal[1], frame.principal[0]]
+            )
+            frame.rgb = np.rot90(frame.rgb, -1)
+            if frame.depth is not None:
+                frame.depth = np.rot90(frame.depth, -1)
+            if frame.rotation is not None:
+                frame.rotation = frame.rotation @ [[0, 1, 0], [-1, 0, 0], [0, 0, 1]]
+            frame.calibration = None
+        return frame
 
     @property
     def K(self):
@@ -149,8 +244,6 @@ class CameraFrame:
     def resized(self, width):
         from .vision import opencv
 
-        if self.focal is None:
-            raise ValueError("Calibrate the full frame before resizing")
         scale = width / self.rgb.shape[1]
         if scale == 1:
             return self
@@ -159,9 +252,15 @@ class CameraFrame:
         frame.rgb = cv.resize(self.rgb, None, fx=scale, fy=scale)
         if self.depth is not None:
             frame.depth = cv.resize(
-                self.depth, None, fx=scale, fy=scale, interpolation=cv.INTER_NEAREST_EXACT
+                self.depth,
+                None,
+                fx=scale,
+                fy=scale,
+                interpolation=cv.INTER_NEAREST_EXACT,
             )
-        frame.focal = self.focal * scale
+        frame.calibration = None
+        if self.focal is not None:
+            frame.focal = self.focal * scale
         frame.principal = (self.principal + 0.5) * scale - 0.5
         return frame
 

@@ -40,7 +40,7 @@
 | 场景身份、预览、包与加载清单 | [scenes/index.js](../../src/scenes/index.js)、[scenes/resources.js](../../src/scenes/resources.js)、[vite.config.js](../../vite.config.js) 中的 `virtual:scene-resources`。按真实资源身份比较和复用，按目录注册场景专属额外资源。 |
 | 工作台环境详情 | [workspace-information.js](../../src/ui/workspace-information.js) 用统一的面板呈现场景运行配置、仿真状态、当前工作区已加载的 Python 环境和包版本，以及构建详情。公开构建信息由 [Vite 配置](../../vite.config.js) 注入。 |
 | 渲染、相机、姿态与材质 | [rendering/stage.js](../../src/rendering/stage.js) 和 [rendering/](../../src/rendering/)。遥操和夹爪 Notebook 共用[相机面板](../../src/teleop/wrist-camera-panels.js)及[仿真相机渲染](../../src/rendering/wrist-camera-view.js)。Notebook 的[真机预览](../../src/sim2real/camera-preview.js)使用现有设备连接。 |
-| MuJoCo、动力学控制、DAQP 和姿态推理 | [engine.js](../../src/simulation/engine.js)、[physics.js](../../src/simulation/physics.js)、[worker.js](../../src/simulation/worker.js)、[qp.js](../../src/simulation/qp.js)、[robot-inference.js](../../src/simulation/robot-inference.js)。 |
+| MuJoCo、动力学控制、原生 mju_boxQP 约束投影和姿态推理 | [engine.js](../../src/simulation/engine.js)、[physics.js](../../src/simulation/physics.js)、[worker.js](../../src/simulation/worker.js)、[qp.js](../../src/simulation/qp.js)、[robot-inference.js](../../src/simulation/robot-inference.js)。 |
 | Notebook、Pyodide 和 SDK | [notebook/environment.js](../../src/notebook/environment.js)、[notebook/runtime.js](../../src/notebook/runtime.js)、[python/runtime.js](../../src/python/runtime.js)、[python/session.js](../../src/python/session.js)。教学和模块归属见 [Notebook 与 SDK 开发指南](notebook-sdk.md)。 |
 | 真机连接、面板和动作会话 | [sim2real/](../../src/sim2real/)。传输语义和设备分工见 [设备与录制开发](devices.md)。 |
 

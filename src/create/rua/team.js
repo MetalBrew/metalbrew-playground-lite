@@ -3,7 +3,6 @@ export function peerMessage({ sender, userTask, prompt, text = prompt }) {
   return source + JSON.stringify({ sender, userTask, text });
 }
 
-// Only the task actually delivered to this turn can be passed on.
 function currentTask(item) {
   const note = item?.notes?.findLast((n) => n.state === 'delivered' && (!n.sender || n.userTask || n.wake));
   if (note) return note.sender ? note.userTask : note.text;

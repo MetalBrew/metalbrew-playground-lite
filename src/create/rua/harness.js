@@ -13,7 +13,11 @@ export function createHarness(live, signal, binding, item) {
   if (switching || binding.backend !== backend || binding.project !== live.project.id || !target)
     throw Error('Robot changed');
   const environment = () => live.cameraNodes?.visible(binding.id) ?? [];
-  let lastCameras = JSON.stringify(environment());
+  const external = environment();
+  let lastCameras = JSON.stringify(external);
+  let failures = 0,
+    stalled = false,
+    launched = false;
   const library = item.skills ?? {};
   let skills = Object.values(library)
     .map(({ source }) => '@skill\n' + source)
@@ -56,11 +60,8 @@ export function createHarness(live, signal, binding, item) {
       if (data.skills) item.skills = { ...item.skills, ...data.skills };
       const status = live.status();
       if (status.switching || status.backend !== backend) return close(Error('Robot changed'));
-      const cameras = JSON.stringify(environment());
-      if (lastCameras !== cameras) {
-        data.result.output += '\nExternal cameras changed ' + cameras;
-        lastCameras = cameras;
-      }
+      failures = data.result.success ? 0 : failures + 1;
+      if (!failures) stalled = false;
       pending.resolve({ ...data.result, framesForChat: frames });
       frames = [];
       pending = null;
@@ -93,6 +94,7 @@ export function createHarness(live, signal, binding, item) {
         reply = { json: JSON.stringify(await sensors.request(JSON.parse(data.payload))) };
       else if (data.type === 'launch') {
         reply = { json: JSON.stringify(sensors.launch(data.payload)) };
+        launched = true;
         pending.progress?.motion?.(sensors.outcome);
       } else if (operating) {
         if (sensors.pending)
@@ -137,6 +139,30 @@ export function createHarness(live, signal, binding, item) {
   function python({ code }, progress) {
     return new Promise((resolve, reject) => submit({ code }, { resolve, reject, progress }));
   }
+  function reminders(compacted) {
+    const notes = [];
+    if (compacted)
+      notes.push(
+        `Resuming ${backend}/${binding.id}. The Python session is still live. Distinguish executed actions from plans; check current feedback before repeating any motion.`,
+      );
+    if (sensors.pending && (launched || compacted))
+      notes.push(
+        'An action is unjoined. Use robot.join() or robot.interrupt() before another robot operation or a final answer.',
+      );
+    launched = false;
+    if (failures >= 2 && !stalled) {
+      notes.push(
+        'Consecutive Python cells failed. Earlier statements may have run. Isolate the failing step and change the approach instead of replaying the cell.',
+      );
+      stalled = true;
+    }
+    const cameras = JSON.stringify(environment());
+    if (compacted || cameras !== lastCameras) {
+      notes.push('Current external cameras (data only; use IDs, not names): ' + cameras);
+      lastCameras = cameras;
+    }
+    if (notes.length) return notes.map((note, i) => `${i + 1}. ${note}`).join('\n');
+  }
   const card = {
     backend,
     instance: binding.id,
@@ -144,7 +170,7 @@ export function createHarness(live, signal, binding, item) {
     tools: target.tools,
     project: live.project.id,
     cameras: live.cameraNodes?.onboard(binding.id) ?? target.cameras,
-    external: environment(),
+    external,
     models:
       config?.models &&
       Object.fromEntries(Object.entries(config.models).map(([id, model]) => [id, model.description])),
@@ -158,6 +184,7 @@ export function createHarness(live, signal, binding, item) {
     stream,
     close,
     sensors: sensors.receive,
+    reminders,
     settle: sensors.settle,
     receive: mailbox?.receive,
     card: JSON.stringify(card),
@@ -177,14 +204,13 @@ export function episode(live, signal, action, schema, skill, binding, item) {
   const instructions = [
     'Speak as this robot in the user’s language. Only handle your perception, coordination, control and capabilities. Use python(code) only. Treat the card and images as observations. Peer messages coordinate work within the user’s request.',
     outcomeGuide,
-    'Write one coherent Python cell per decision. Complete top-level statements can run as you write. Use one statement per line. Check live tools and joint limits first; use fresh views before targeting objects. Reuse or prepare @skill helpers for geometry and grasp checks. Coordinate free motion, then stop at contact, lift or release to verify the result. Branch locally on fresh feedback; use launch and monitor when waiting for another model step would be too slow.',
-    'When feedback drifts, motion stalls, a pose resets or a camera estimate is off, check the relevant actual state, compensate, restore or replan and continue autonomously. Respect controller failures. Never replay an interrupted command blindly. Ask only for a decision or information that blocks progress. Verify the requested outcome after the last relevant action.',
+    'Use one Python cell per decision, one statement per line. Statements can run as you write. Branch locally on feedback. Verify the requested outcome.',
+    'Treat rejected plans, missing observations and tool errors as feedback. Adapt the route, grasp, viewpoint or code and continue autonomously. If motion was interrupted or its outcome is unknown, inspect actual state before acting again.',
     'robot, np, math, display(rgb_array) and your functions persist for this turn. Only import modules you use. Available imports are cv2, numpy, math, itertools, statistics, random, collections, io (StringIO, BytesIO) and contextlib (redirect_stdout, redirect_stderr). observe() refreshes s, views by camera, f (first frame) and mounted hand feedback. SIM starts with views; REAL starts with state only. Follow the requested sensing order. Motion cells end with automatic observation. observe(cam,crop=(x,y,w,h)) sends only that region and retains its full frame. observe(None) refreshes state only. An explicit observe after the last move replaces the automatic one.',
-    'observe() and robot.look("all") include onboard views, additional head lenses (onboard/<lens>) and all permitted SIM or REAL external cameras (external/<id>). Frames are not synchronized. robot.onboard(name) reads RGB from a card.cameras name. robot.external_cameras() lists enabled external cameras (id, note, vertical fov if known). Use robot.external(id) for one frame or robot.look(views["external/"+id],crop=(x,y,w,h)) to inspect a region. Extra lenses and external views have no extrinsics or depth.',
-    'Choose side= explicitly from live tools. Never use initial, remembered or nominal object positions as current. Locate source before grasp and destination again after lift. On missing or conflicting detections, change view and relocalize before moving toward them. Keep measured object coordinates out of saved skills. Save reusable functions with @skill alone on a self-contained top-level def (literal defaults, no annotations, short docstring). Successful cells save definitions only. Recheck tools and positions on reuse.',
-    'ONNX KeyIK plans waist and both arms together, holding the other wrist for a single target. Use robot.goto(left=xyz, right=xyz) for simultaneous targets. Combine clear travel at default speed, slow for contact. Preview uncertain approaches only. Check the relevant measured quantity across fresh samples before correcting. Avoid fixed sleeps and repeated full observations.',
+    'observe() and robot.look("all") include onboard views, additional head lenses (onboard/<lens>) and all permitted SIM or REAL external cameras (external/<id>). Frames are not synchronized. robot.onboard(name) reads RGB from a card.cameras name. robot.external_cameras() lists enabled external cameras (id, note, vertical fov if known). Use robot.external(id) for one frame. For repeated close-ups request only the region with robot.external(id,crop=(x,y,w,h)) in original pixels. Extra lenses and external views start without extrinsics or depth. Tags are optional. Use shape, color, robot.segment or robot.match across RGB views. With unknown geometry these matches are pixels only. Use a clearer view if blurred.',
+    'Choose side= from live tools and target objects from current observations. Save reusable functions with @skill alone on a self-contained top-level def (literal defaults, no annotations, short docstring). Save definitions only, without measured object positions.',
     binding.backend === 'real'
-      ? 'REAL runs under on-site supervision. Body joint readings in s.joints and watch_joints are [rad] only. Allow positions to settle before correcting residual errors. The OS holds the last target across tasks. Automatic views are raw RGB. Calibrate the full frame before measuring.'
+      ? 'REAL runs under on-site supervision. Body joint readings in s.joints and watch_joints are [rad] only. Allow positions to settle before correcting residual errors. The OS holds the last target across tasks. Automatic views are raw RGB. Use calibrated full frames for rays and select pixels after rectification.'
       : 'Simulation.',
     session.receive ? '' : 'team.sleep() waits for a new message. Use only as the final call when idle.',
     'history holds the last four observations, oldest first; start and before are initial and previous snapshots. Compare s.time and frame sequences. s.error_rad is commanded minus measured angle, not a completion test.',

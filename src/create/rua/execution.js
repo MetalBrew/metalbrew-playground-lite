@@ -67,7 +67,10 @@ const activityIcons = {
 };
 
 function scrollArea(parent, name, label) {
-  parent.insertAdjacentHTML('beforeend', edgeViewport('edge-composite rua-scroll ' + name, '<div><div></div></div>'));
+  parent.insertAdjacentHTML(
+    'beforeend',
+    edgeViewport('edge-composite rua-scroll ' + name, '<div><div></div></div>'),
+  );
   const list = parent.lastChild.firstChild;
   const content = list.firstChild;
   list.setAttribute('aria-label', label);
@@ -139,7 +142,7 @@ function actionRow(list, group) {
       details();
     } else if (group.refresh === details) group.refresh = undefined;
   };
-  // A full block can skip offscreen layout without estimating individual expanded rows.
+
   let block = list.lastElementChild;
   if (!block || block.childElementCount === 16) {
     block = element('div', 'rua-action-block');
@@ -225,7 +228,7 @@ function available(binding, scene) {
 function frameStream(mosaic, signal) {
   const waiting = [];
   const fades = new WeakMap();
-  // Keep the full history, but only allocate image URLs near the scrolling viewport.
+
   const deferred = new WeakMap();
   const preload = new IntersectionObserver(
     (entries) => {
@@ -368,7 +371,7 @@ function executionBody(panel, phase, binding, scene, signal) {
   const stream = frameStream(mosaic, signal);
   const list = scrollArea(body, 'rua-log', t.execution);
   list.className = 'agent-steps';
-  // Keep the image stream at its current height while the action list grows below it.
+
   list.onclick = (event) => {
     if (!event.target.closest('summary') || list.querySelector('[open]')) return;
     const height = mosaic.parentElement.getBoundingClientRect().height;

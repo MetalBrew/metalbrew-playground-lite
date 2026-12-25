@@ -148,7 +148,6 @@ function frameStrip(box, animate = false) {
       list.scrollLeft = list.scrollWidth;
       if (!animate || motion.reduced()) return;
 
-      // Anchor incoming frames at their final X. Only the previous frames slide away.
       const shift = list.scrollLeft - before;
       if (shift > 0) {
         for (let image = first.previousElementSibling; image; image = image.previousElementSibling) {

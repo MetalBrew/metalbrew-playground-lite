@@ -47,6 +47,7 @@ export function instanceMetadata(mj, model, profile, spec, source) {
   return {
     id: spec.id,
     effector: spec.effector,
+    tools: spec.tools,
     color: spec.color,
     wrist_offsets: tool?.wrist_offsets,
     feedback,

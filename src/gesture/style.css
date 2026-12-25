@@ -1,63 +1,346 @@
-.gesture-heading{display:flex;flex-wrap:wrap;align-items:center;gap:7px 9px;margin:12px 0 15px}
-.gesture-guide-trigger{display:flex;align-items:center;gap:4px;padding:6px 8px;border-radius:16px;font-size:var(--text-caption);white-space:nowrap}
-.gesture-reveal{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;translate:0 -5px;transition:grid-template-rows .32s var(--ease),opacity .22s var(--ease),translate .28s var(--ease),visibility 0s .32s}
-.gesture-reveal[data-visible=true]{grid-template-rows:1fr;opacity:1;visibility:visible;translate:0;transition-delay:0s}
-.gesture-mounting .gesture-reveal{transition:none}
-.gesture-reveal>div{min-height:0;overflow:clip}
-.gesture-io{container-type:inline-size}
-.gesture-camera-zone>div>div{padding-top:12px}
-.gesture-phone-module{border-radius:var(--radius-card);background:var(--card);color:var(--ink);transition:background .25s var(--ease),border-radius .32s var(--ease)}
-.gesture-io[data-phone=true] .gesture-phone-module{border-radius:20px}
-.gesture-phone-header{position:relative;display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:8px 8px 8px 16px;border-radius:inherit;transition:padding .32s var(--ease)}
-.gesture-phone-title{display:flex;align-items:center;gap:7px;font-size:var(--text-section);font-weight:var(--weight-heading);line-height:1.25;transition:color .25s var(--ease)}
-.gesture-io[data-phone=true] .gesture-phone-header{padding:12px 8px 8px 17px}
-.gesture-io[data-phone=true] .gesture-phone-title{color:var(--accent-ink)}
-.gesture-phone-header button{display:grid;place-items:center;background:transparent;transition:background .18s,opacity .22s var(--ease),scale .24s var(--ease)}
-.gesture-phone-header button:hover{background:var(--surface-hover)}
-.gesture-phone-header [data-gesture-phone]{position:absolute;inset:0;justify-items:end;padding:0 11px;border-radius:inherit}
-.gesture-phone-header [data-gesture-phone-close]{width:34px;height:32px;padding:0;border-radius:8px}
-.gesture-phone-header button[inert]{opacity:0;scale:.92}
-.gesture-phone-config>div>div{padding:0 16px}
-.gesture-phone-pairing>div>div,.gesture-phone-connected>div>div{padding:4px 0 21px}
-.gesture-phone-pairing .phone-qr{width:min(100%,59cqi,209px);margin-top:18px}
-.gesture-phone-connected .phone-connection{padding:8px;margin-bottom:8px}
-.gesture-keys .hand-side-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;margin-top:14px}
-.gesture-keys .gesture-side-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:5px;border-radius:13px;margin:0}
-.gesture-keys .gesture-side-picker button{display:grid;place-items:center;gap:3px;min-height:50px;padding:4px;border-radius:9px}
-.gesture-guide-slot{container-type:inline-size}
-.gesture-guide-slot>div>div{padding-bottom:12px}
-.gesture-guide{overflow:hidden;border:1px solid var(--border);border-radius:16px;padding:12px;background:var(--card);color:var(--ink)}
-.gesture-guide-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
-.gesture-guide-top strong{font-size:var(--text-body);line-height:1.3}
-.gesture-guide-top strong span{margin-left:4px;color:var(--accent-ink);font-size:var(--text-caption);font-weight:var(--weight-control)}
-.gesture-guide-top .panel-close{--panel-close-size:28px}
-.gesture-guide-content{position:relative;overflow:hidden}
-.gesture-guide-page{display:grid;grid-auto-rows:minmax(min-content,1fr);min-height:112px}
-.gesture-guide-out{position:absolute;inset:0;pointer-events:none}
-.gesture-guide-row{display:grid;grid-template-columns:clamp(74px,34cqi,100px) minmax(0,1fr);gap:10px;align-items:center;padding:4px 0}
-.gesture-guide-row+.gesture-guide-row{border-top:1px solid var(--border)}
-.gesture-guide-copy{font-size:var(--text-body);font-weight:var(--weight-control);line-height:1.4;overflow-wrap:anywhere}
-.gesture-guide-art{display:grid;place-items:center;min-width:0;color:var(--ink)}
-.gesture-guide-light{display:grid;grid-template-columns:28px 20px 25px;grid-template-rows:43px 31px}
-.gesture-guide-light>.icon:first-child{grid-area:1/1/2/3;justify-self:start}
-.gesture-guide-light>.icon:last-child{grid-area:2/2/3/4;justify-self:end;color:var(--accent-ink)}
-.gesture-guide-one-hand,.gesture-guide-pose{position:relative;display:flex;align-items:center;justify-content:center}
-.gesture-guide-one-hand>.icon:first-child{scale:-1 1}
-.gesture-guide-one-hand>.icon:nth-child(2){margin-left:-4px;opacity:.3}
-.gesture-guide-one-hand>.icon:last-child{position:absolute;bottom:0;right:0;color:var(--accent-ink)}
-.gesture-guide-distance{display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;color:var(--accent-ink)}
-.gesture-guide-distance>.icon{color:var(--ink);rotate:-12deg}
-.gesture-guide-distance>span:last-child{border-bottom:1px dashed currentColor;font-size:var(--text-caption);font-weight:var(--weight-heading);line-height:1.3}
-.gesture-guide-row:has(.gesture-guide-pose){grid-template-columns:clamp(94px,43cqi,122px) minmax(0,1fr);gap:12px}
-.gesture-guide-pose{width:100%;padding-inline-start:12px}
-.gesture-guide-pose>svg{width:min(92px,100%);height:auto}
-.gesture-guide-pose>.icon{position:absolute;top:12px;left:clamp(8px,4cqi,13px);color:var(--accent-ink)}
-.gesture-guide-frame{display:grid;place-items:center}
-.gesture-guide-frame>.icon{grid-area:1/1}
-.gesture-guide-frame>.icon:first-child{rotate:90deg;scale:1.2 1.05;color:var(--accent-ink)}
-.gesture-guide-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.36fr);gap:6px;margin-top:6px;transition:grid-template-columns .245s var(--ease),column-gap .245s var(--ease)}
-.gesture-guide-actions.is-first{grid-template-columns:minmax(0,0fr) minmax(0,1.36fr);column-gap:0}
-.gesture-guide-actions button{min-width:0;min-height:36px;overflow:hidden;white-space:nowrap;border-radius:11px;padding:6px 10px;font-size:var(--text-compact)}
-.gesture-guide-actions [data-guide-prev]{transition:padding .245s var(--ease),opacity .2s var(--ease),background .18s,transform .2s var(--ease)}
-.gesture-guide-actions.is-first [data-guide-prev]{padding-inline:0;opacity:0}
-@media(prefers-reduced-motion:reduce){.gesture-reveal,.gesture-phone-module,.gesture-phone-header,.gesture-phone-title,.gesture-phone-header button,.gesture-guide-actions,.gesture-guide-actions [data-guide-prev]{transition:none}}
+.gesture-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 9px;
+  margin: 12px 0 15px;
+}
+.gesture-guide-trigger {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 16px;
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+.gesture-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 -5px;
+  transition:
+    grid-template-rows 0.32s var(--ease),
+    opacity 0.22s var(--ease),
+    translate 0.28s var(--ease),
+    visibility 0s 0.32s;
+}
+.gesture-reveal[data-visible='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  translate: 0;
+  transition-delay: 0s;
+}
+.gesture-mounting .gesture-reveal {
+  transition: none;
+}
+.gesture-reveal > div {
+  min-height: 0;
+  overflow: clip;
+}
+.gesture-io {
+  container-type: inline-size;
+}
+.gesture-camera-zone > div > div {
+  padding-top: 12px;
+}
+.gesture-phone-module {
+  border-radius: var(--radius-card);
+  background: var(--card);
+  color: var(--ink);
+  transition:
+    background 0.25s var(--ease),
+    border-radius 0.32s var(--ease);
+}
+.gesture-io[data-phone='true'] .gesture-phone-module {
+  border-radius: 20px;
+}
+.gesture-phone-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 8px 8px 8px 16px;
+  border-radius: inherit;
+  transition: padding 0.32s var(--ease);
+}
+.gesture-phone-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--text-section);
+  font-weight: var(--weight-heading);
+  line-height: 1.25;
+  transition: color 0.25s var(--ease);
+}
+.gesture-io[data-phone='true'] .gesture-phone-header {
+  padding: 12px 8px 8px 17px;
+}
+.gesture-io[data-phone='true'] .gesture-phone-title {
+  color: var(--accent-ink);
+}
+.gesture-phone-header button {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  transition:
+    background 0.18s,
+    opacity 0.22s var(--ease),
+    scale 0.24s var(--ease);
+}
+.gesture-phone-header button:hover {
+  background: var(--surface-hover);
+}
+.gesture-phone-header [data-gesture-phone] {
+  position: absolute;
+  inset: 0;
+  justify-items: end;
+  padding: 0 11px;
+  border-radius: inherit;
+}
+.gesture-phone-header [data-gesture-phone-close] {
+  width: 34px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+}
+.gesture-phone-header button[inert] {
+  opacity: 0;
+  scale: 0.92;
+}
+.gesture-phone-config > div > div {
+  padding: 0 16px;
+}
+.gesture-phone-pairing > div > div,
+.gesture-phone-connected > div > div {
+  padding: 4px 0 21px;
+}
+.gesture-phone-pairing .phone-qr {
+  width: min(100%, 59cqi, 209px);
+  margin-top: 18px;
+}
+.gesture-phone-connected .phone-connection {
+  padding: 8px;
+  margin-bottom: 8px;
+}
+.gesture-keys .hand-side-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+.gesture-keys .gesture-side-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  padding: 5px;
+  border-radius: 13px;
+  margin: 0;
+}
+.gesture-keys .gesture-side-picker button {
+  display: grid;
+  place-items: center;
+  gap: 3px;
+  min-height: 50px;
+  padding: 4px;
+  border-radius: 9px;
+}
+.gesture-guide-slot {
+  container-type: inline-size;
+}
+.gesture-guide-slot > div > div {
+  padding-bottom: 12px;
+}
+.gesture-guide {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 12px;
+  background: var(--card);
+  color: var(--ink);
+}
+.gesture-guide-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.gesture-guide-top strong {
+  font-size: var(--text-body);
+  line-height: 1.3;
+}
+.gesture-guide-top strong span {
+  margin-left: 4px;
+  color: var(--accent-ink);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-control);
+}
+.gesture-guide-top .panel-close {
+  --panel-close-size: 28px;
+}
+.gesture-guide-content {
+  position: relative;
+  overflow: hidden;
+}
+.gesture-guide-page {
+  display: grid;
+  grid-auto-rows: minmax(min-content, 1fr);
+  min-height: 112px;
+}
+.gesture-guide-out {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.gesture-guide-row {
+  display: grid;
+  grid-template-columns: clamp(74px, 34cqi, 100px) minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 4px 0;
+}
+.gesture-guide-row + .gesture-guide-row {
+  border-top: 1px solid var(--border);
+}
+.gesture-guide-copy {
+  font-size: var(--text-body);
+  font-weight: var(--weight-control);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.gesture-guide-art {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  color: var(--ink);
+}
+.gesture-guide-light {
+  display: grid;
+  grid-template-columns: 28px 20px 25px;
+  grid-template-rows: 43px 31px;
+}
+.gesture-guide-light > .icon:first-child {
+  grid-area: 1/1/2/3;
+  justify-self: start;
+}
+.gesture-guide-light > .icon:last-child {
+  grid-area: 2/2/3/4;
+  justify-self: end;
+  color: var(--accent-ink);
+}
+.gesture-guide-one-hand,
+.gesture-guide-pose {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gesture-guide-one-hand > .icon:first-child {
+  scale: -1 1;
+}
+.gesture-guide-one-hand > .icon:nth-child(2) {
+  margin-left: -4px;
+  opacity: 0.3;
+}
+.gesture-guide-one-hand > .icon:last-child {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  color: var(--accent-ink);
+}
+.gesture-guide-distance {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  white-space: nowrap;
+  color: var(--accent-ink);
+}
+.gesture-guide-distance > .icon {
+  color: var(--ink);
+  rotate: -12deg;
+}
+.gesture-guide-distance > span:last-child {
+  border-bottom: 1px dashed currentColor;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-heading);
+  line-height: 1.3;
+}
+.gesture-guide-row:has(.gesture-guide-pose) {
+  grid-template-columns: clamp(94px, 43cqi, 122px) minmax(0, 1fr);
+  gap: 12px;
+}
+.gesture-guide-pose {
+  width: 100%;
+  padding-inline-start: 12px;
+}
+.gesture-guide-pose > svg {
+  width: min(92px, 100%);
+  height: auto;
+}
+.gesture-guide-pose > .icon {
+  position: absolute;
+  top: 12px;
+  left: clamp(8px, 4cqi, 13px);
+  color: var(--accent-ink);
+}
+.gesture-guide-frame {
+  display: grid;
+  place-items: center;
+}
+.gesture-guide-frame > .icon {
+  grid-area: 1/1;
+}
+.gesture-guide-frame > .icon:first-child {
+  rotate: 90deg;
+  scale: 1.2 1.05;
+  color: var(--accent-ink);
+}
+.gesture-guide-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.36fr);
+  gap: 6px;
+  margin-top: 6px;
+  transition:
+    grid-template-columns 0.245s var(--ease),
+    column-gap 0.245s var(--ease);
+}
+.gesture-guide-actions.is-first {
+  grid-template-columns: minmax(0, 0fr) minmax(0, 1.36fr);
+  column-gap: 0;
+}
+.gesture-guide-actions button {
+  min-width: 0;
+  min-height: 36px;
+  overflow: hidden;
+  white-space: nowrap;
+  border-radius: 11px;
+  padding: 6px 10px;
+  font-size: var(--text-compact);
+}
+.gesture-guide-actions [data-guide-prev] {
+  transition:
+    padding 0.245s var(--ease),
+    opacity 0.2s var(--ease),
+    background 0.18s,
+    transform 0.2s var(--ease);
+}
+.gesture-guide-actions.is-first [data-guide-prev] {
+  padding-inline: 0;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gesture-reveal,
+  .gesture-phone-module,
+  .gesture-phone-header,
+  .gesture-phone-title,
+  .gesture-phone-header button,
+  .gesture-guide-actions,
+  .gesture-guide-actions [data-guide-prev] {
+    transition: none;
+  }
+}

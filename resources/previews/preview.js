@@ -36,7 +36,6 @@ window.previewTargets = (gallery) =>
     ? [...galleryScenes.keys()]
     : [...new Set([...Object.keys(scenes).filter((key) => scenes[key].preview), ...workspaces.keys()])];
 
-// Loading images are shared by users with and without seasonal decorations.
 setHolidayDecorations(false);
 const stage = createStage(document.querySelector('canvas'));
 const defaultFov = stage.camera.fov;

@@ -36,7 +36,7 @@ test('RUA checks intermediate poses, tolerates shallow contacts and permits with
       positions.map((x) => [x, NaN]),
       true,
     );
-  // The unmapped prop and unmeasured other arm both overlap the start.
+
   assert.equal(check(0, 0.0999), '');
   assert.equal(check(0, 0.1009), '');
   assert.match(check(0, 0.1011), /Self-collision.*1.1 mm/);

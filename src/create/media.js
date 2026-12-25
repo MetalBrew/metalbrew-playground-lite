@@ -1,4 +1,5 @@
 import { randomUUID } from '../authoring/uuid.js';
+import { fromBase64 } from '../authoring/base64.js';
 
 const types = { png: '89504e470d0a1a0a', jpeg: 'ffd8ff', gif: '47494638', webp: '52494646' };
 const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -15,9 +16,7 @@ export function imageBytes(input) {
     data = data.replace(/[\t\n\r ]/g, '');
     if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data) || (data.includes('=') && data.length % 4))
       throw Error('Invalid base64');
-    const decoded = atob(data);
-    if (btoa(decoded).replace(/=+$/, '') !== data.replace(/=+$/, '')) throw Error('Invalid padding');
-    data = Uint8Array.from(decoded, (c) => c.charCodeAt(0));
+    data = fromBase64(data, true);
   }
   if (!(data instanceof Uint8Array) || !data.length) throw Error('Empty image');
   const head = hex(data.subarray(0, 12));
@@ -25,8 +24,8 @@ export function imageBytes(input) {
   if (!ext || (mediaType && mediaType !== 'image/' + ext) || (ext === 'webp' && !head.endsWith('57454250')))
     throw Error('Invalid image type');
   if (
-    (ext === 'png' && hex(data.slice(-8)) !== '49454e44ae426082') ||
-    (ext === 'jpeg' && hex(data.slice(-2)) !== 'ffd9')
+    (ext === 'png' && hex(data.subarray(-8)) !== '49454e44ae426082') ||
+    (ext === 'jpeg' && hex(data.subarray(-2)) !== 'ffd9')
   )
     throw Error('Truncated image');
   return { data, mediaType: 'image/' + ext };
@@ -102,8 +101,6 @@ export async function collectImages(files, frames, origin, signal) {
   return { content, previews, assets };
 }
 
-// Retire camera/tool images in batches to preserve append-only model prefixes.
-// Keep user images, the first reference and the entire newest observation.
 export function imageWindow(messages) {
   const frames = [];
   let newest;

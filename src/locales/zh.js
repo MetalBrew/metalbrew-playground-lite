@@ -18,8 +18,7 @@ export default {
     cancel: '取消',
     close: '关闭设置',
     done: '配置已重置',
-    warning:
-      '恢复默认设置并清除 API Key。保留工作区和聊天记录。',
+    warning: '恢复默认设置并清除 API Key。保留工作区和聊天记录。',
     llm: '语言模型',
     speech: '语音合成',
     saved: '自动保存到此浏览器',
@@ -604,9 +603,7 @@ export default {
     stateChanged: '场景状态已改变，请重新按住操控',
   },
   physics: {
-    ik: 'KeyIK 逆运动学',
     invalidConstraints: '碰撞约束收到非有限位置或速度',
-    avoidance: '碰撞避让',
     keyikFailed: 'MuJoCo 无法载入 KeyIK 本体模型',
     loadFailed: (reason) => `MuJoCo 模型无法载入：${reason}`,
     stopped: (reason) => `仿真已停止：${reason}`,
@@ -618,11 +615,6 @@ export default {
     pause: (title) => `暂停${title}`,
     play: (title) => `播放${title}`,
     position: (title) => `${title}播放位置`,
-  },
-  qp: {
-    title: '二次规划',
-    workspace: 'DAQP 工作区容量不足',
-    invalid: 'DAQP 返回无效解',
   },
   replay: {
     title: '任务回放',
@@ -790,7 +782,6 @@ export default {
     playbackFailed: '录制预览无法播放，请关闭窗口后重新拍摄。',
   },
   imitation: {
-    collision: '视频动作避碰',
     initialCollision: '机器人初始姿态存在自碰撞',
     initialLimits: '机器人初始姿态超出关节约束',
     format: '浏览器无法读取该视频，请试用 MP4 或 WebM。',
@@ -902,7 +893,8 @@ export default {
     addressMismatch: '网关实际连接地址与所选地址不一致',
     connectRobot: '连接真机',
     mode: '运行模式',
-    notebook: '配对后进入 REAL。切换环境会停止代码。同页任务间保持最后目标。切换例程时真机回到 IDLE，保持连接，新例程从 SIM 开始。',
+    notebook:
+      '配对后进入 REAL。切换环境会停止代码。同页任务间保持最后目标。切换例程时真机回到 IDLE，保持连接，新例程从 SIM 开始。',
     disconnect: '断开',
     stopControl: '回到 IDLE',
     ethernet: '以太网',

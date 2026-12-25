@@ -64,7 +64,7 @@ def exercise(page):
 
     run("from js import fetch", success=False)
     run("robot.request('state')", success=False)
-    # Wait for a real worker event before sending the full cell. The prefix must run once.
+
     page.evaluate(r"""() => {
         window.prefix = 'display(np.zeros((8, 8, 3), dtype=np.uint8))\n';
         window.streamed = [];

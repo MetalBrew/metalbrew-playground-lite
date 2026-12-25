@@ -2,132 +2,503 @@
 @import '../ui/toggle-field.css';
 
 #phone-app:has(.camera-hub) {
-  --gap:clamp(10px,1.8vmin,18px);
-  max-width:1060px; display:flex; gap:var(--gap); padding:var(--gap);
+  --gap: clamp(10px, 1.8vmin, 18px);
+  max-width: 1060px;
+  display: flex;
+  gap: var(--gap);
+  padding: var(--gap);
 }
-#phone-app:has(.camera-hub) .mobile-brand { margin:0; gap:6px; justify-content:flex-start }
-#phone-app:has(.camera-hub) .brand-wordmark { margin-right:auto }
-.camera-hub { display:grid; grid-template-columns:clamp(264px,28%,300px) minmax(0,1fr); gap:var(--gap); align-items:start; font-size:var(--text-compact) }
-.camera-hub :is(aside,.camera-previews,fieldset,article) { display:grid; min-width:0; gap:var(--gap); margin:0; border:0 }
-.camera-hub aside,.camera-hub article { background:var(--menu-bg); box-shadow:0 1px 5px var(--surface-low); padding:14px; border-radius:20px }
-.camera-hub aside { align-content:start; container-type:inline-size }
+#phone-app:has(.camera-hub) .mobile-brand {
+  margin: 0;
+  gap: 6px;
+  justify-content: flex-start;
+}
+#phone-app:has(.camera-hub) .brand-wordmark {
+  margin-right: auto;
+}
+.camera-hub {
+  display: grid;
+  grid-template-columns: clamp(264px, 28%, 300px) minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: start;
+  font-size: var(--text-compact);
+}
+.camera-hub :is(aside, .camera-previews, fieldset, article) {
+  display: grid;
+  min-width: 0;
+  gap: var(--gap);
+  margin: 0;
+  border: 0;
+}
+.camera-hub aside,
+.camera-hub article {
+  background: var(--menu-bg);
+  box-shadow: 0 1px 5px var(--surface-low);
+  padding: 14px;
+  border-radius: 20px;
+}
+.camera-hub aside {
+  align-content: start;
+  container-type: inline-size;
+}
 .lens-empty {
-  display:grid; grid-column:1/-1; place-items:center; align-content:center; gap:12px;
-  width:100%; aspect-ratio:16/10; min-height:132px; max-height:max(150px,calc(100dvh - 178px));
-  border-radius:20px; color:var(--muted); background:var(--menu-bg); font-weight:var(--weight-control);
+  display: grid;
+  grid-column: 1/-1;
+  place-items: center;
+  align-content: center;
+  gap: 12px;
+  width: 100%;
+  aspect-ratio: 16/10;
+  min-height: 132px;
+  max-height: max(150px, calc(100dvh - 178px));
+  border-radius: 20px;
+  color: var(--muted);
+  background: var(--menu-bg);
+  font-weight: var(--weight-control);
 }
-.lens-empty svg { width:clamp(40px,8vmin,60px); height:auto; opacity:.7 }
-.camera-previews:has(> article:not([hidden])) .lens-empty { display:none }
-.camera-hub :is(.camera-session,.camera-picker header,.lens-options,.lens-options label,.camera-picker>label) { display:flex; align-items:center; gap:8px; min-width:0 }
-.camera-hub :is(.camera-session,.camera-picker header) { justify-content:space-between; font-weight:var(--weight-heading) }
-.camera-session output { display:grid; justify-items:start; gap:5px; overflow-wrap:anywhere; min-width:0 }
-.camera-session output b { display:flex; color:var(--accent-ink); background:color-mix(in srgb,var(--accent) 14%,transparent); padding:0 .25em 0 .55em; font:700 clamp(28px,14cqw,38px)/1.65 'Pairing Mono',var(--font-mono); letter-spacing:.3em; border-radius:14px; user-select:all; overflow:hidden }
-.camera-session output b span { position:relative }
-.camera-session output b span::before { position:absolute; content:attr(data-strip); white-space:pre; bottom:100% }
-.camera-session button { min-height:44px; flex:none }
-.camera-session .primary { padding:8px 14px }
-.camera-hub.connected output span { color:var(--accent-ink) }
-.camera-hub.connected output span::before { content:''; display:inline-block; width:9px; height:9px; margin-right:9px; background:var(--success); border-radius:50% }
-.camera-hub .camera-picker { padding:12px 0 0; border-top:1px solid var(--border-soft); gap:9px }
-.camera-hub :is(.camera-picker>label,.lens-options label) { border-radius:12px; background:var(--surface-hover); color:var(--muted); padding-inline:10px; min-height:40px; font-weight:var(--weight-control) }
-.camera-hub :is(.camera-picker>label,.lens-options label):focus-within { box-shadow:inset 0 0 0 1.5px var(--focus) }
-.camera-hub svg { flex:none }
-.camera-hub input:not([type=checkbox]) { width:0; flex:1; min-width:0; margin:0; padding:0; border:0; outline:none; background:transparent; font:inherit; color:var(--ink) }
-.camera-hub input:not(:focus) { text-overflow:ellipsis }
-.camera-picker b { border-radius:99px; padding:4px 9px; font-size:var(--text-caption); background:var(--feature-accent-bg); color:var(--accent-ink) }
-.camera-picker>div { display:grid; min-width:0; gap:5px }
-.camera-picker .toggle-field { gap:8px; min-height:42px; font-size:var(--text-compact); padding:7px 10px; border-radius:12px }
-.camera-picker .toggle-field>span:first-of-type { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.camera-picker .toggle-field-mark { flex-basis:20px; height:20px; border-radius:7px }
-.camera-picker .toggle-field:has(:checked) { color:var(--accent-ink) }
-.camera-hub.connected .toggle-field:not(:has(:checked)) { display:none }
-.camera-hub.connected .toggle-field:has(:checked) { opacity:1; cursor:default }
-.camera-hub small { font-size:var(--text-caption); line-height:1.45; color:var(--text); overflow-wrap:anywhere }
-.camera-hub small:empty { display:none }
-.camera-hub .camera-previews { grid-template-columns:repeat(auto-fit,minmax(min(100%,322px),1fr)); align-items:start; gap:var(--gap) }
-.camera-hub article { padding:10px; gap:8px; container-type:inline-size }
-.camera-hub .gesture-preview { width:100%; aspect-ratio:16/10; max-height:max(150px,calc(100dvh - 178px)); overflow:hidden; container-type:size }
-.camera-hub .gesture-preview::after { border:0 }
-.camera-hub .quarter-turn { inset:50% auto auto 50%; translate:-50% -50%; width:100cqh; height:100cqw }
-.lens-caption { position:absolute; left:10px; bottom:10px; border-radius:99px; color:var(--media-control-ink); background:var(--media-control-bg); backdrop-filter:blur(14px); padding:5px 10px; max-width:calc(100% - 20px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--text-caption) }
-.lens-options { white-space:nowrap }
-.camera-hub .lens-options label { gap:4px; font-size:var(--text-caption) }
-.camera-fov:has(:placeholder-shown) span { display:none }
-.camera-hub .lens-options .camera-note { flex:1; gap:7px; font-size:var(--text-compact) }
-.lens-options input[type=number] { flex:none; width:43px; text-align:center; appearance:textfield }
-.lens-options input::-webkit-inner-spin-button { appearance:none }
-.lens-options button { display:grid; place-items:center; width:40px; height:40px; padding:0; border-radius:12px; background:var(--surface-hover); color:var(--ink) }
-.lens-options button:hover:enabled { background:var(--feature-accent-bg); color:var(--accent-ink) }
-.lens-options button:active:enabled { transform:scale(.92) }
-.camera-hub.connected :is([data-estimate],.lens-options label:has(input:placeholder-shown)) { display:none }
-.lens-options .lens-caption { position:static; flex:1; min-width:0; color:var(--ink); padding:0 6px; font-weight:var(--weight-control); font-size:var(--text-compact); background:none; backdrop-filter:none }
-.camera-hub.connected .lens-options label { padding-inline:6px; background:transparent; color:var(--text) }
-.camera-hub input::placeholder { color:var(--muted); opacity:1 }
-.camera-hub .gesture-preview:where(.portrait) { aspect-ratio:4/5 }
-.camera-hub article small { padding-inline:4px }
+.lens-empty svg {
+  width: clamp(40px, 8vmin, 60px);
+  height: auto;
+  opacity: 0.7;
+}
+.camera-previews:has(> article:not([hidden])) .lens-empty {
+  display: none;
+}
+.camera-hub
+  :is(.camera-session, .camera-picker header, .lens-options, .lens-options label, .camera-picker > label) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.camera-hub :is(.camera-session, .camera-picker header) {
+  justify-content: space-between;
+  font-weight: var(--weight-heading);
+}
+.camera-session output {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.camera-session output b {
+  display: flex;
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  padding: 0 0.25em 0 0.55em;
+  font:
+    700 clamp(28px, 14cqw, 38px)/1.65 'Pairing Mono',
+    var(--font-mono);
+  letter-spacing: 0.3em;
+  border-radius: 14px;
+  user-select: all;
+  overflow: hidden;
+}
+.camera-session output b span {
+  position: relative;
+}
+.camera-session output b span::before {
+  position: absolute;
+  content: attr(data-strip);
+  white-space: pre;
+  bottom: 100%;
+}
+.camera-session button {
+  min-height: 44px;
+  flex: none;
+}
+.camera-session .primary {
+  padding: 8px 14px;
+}
+.camera-hub.connected output span {
+  color: var(--accent-ink);
+}
+.camera-hub.connected output span::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 9px;
+  background: var(--success);
+  border-radius: 50%;
+}
+.camera-hub .camera-picker {
+  padding: 12px 0 0;
+  border-top: 1px solid var(--border-soft);
+  gap: 9px;
+}
+.camera-hub :is(.camera-picker > label, .lens-options label) {
+  border-radius: 12px;
+  background: var(--surface-hover);
+  color: var(--muted);
+  padding-inline: 10px;
+  min-height: 40px;
+  font-weight: var(--weight-control);
+}
+.camera-hub :is(.camera-picker > label, .lens-options label):focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--focus);
+}
+.camera-hub svg {
+  flex: none;
+}
+.camera-hub input:not([type='checkbox']) {
+  width: 0;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  color: var(--ink);
+}
+.camera-hub input:not(:focus) {
+  text-overflow: ellipsis;
+}
+.camera-picker b {
+  border-radius: 99px;
+  padding: 4px 9px;
+  font-size: var(--text-caption);
+  background: var(--feature-accent-bg);
+  color: var(--accent-ink);
+}
+.camera-picker > div {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+.camera-picker .toggle-field {
+  gap: 8px;
+  min-height: 42px;
+  font-size: var(--text-compact);
+  padding: 7px 10px;
+  border-radius: 12px;
+}
+.camera-picker .toggle-field > span:first-of-type {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.camera-picker .toggle-field-mark {
+  flex-basis: 20px;
+  height: 20px;
+  border-radius: 7px;
+}
+.camera-picker .toggle-field:has(:checked) {
+  color: var(--accent-ink);
+}
+.camera-hub.connected .toggle-field:not(:has(:checked)) {
+  display: none;
+}
+.camera-hub.connected .toggle-field:has(:checked) {
+  opacity: 1;
+  cursor: default;
+}
+.camera-hub small {
+  font-size: var(--text-caption);
+  line-height: 1.45;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.camera-hub small:empty {
+  display: none;
+}
+.camera-hub .camera-previews {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 322px), 1fr));
+  align-items: start;
+  gap: var(--gap);
+}
+.camera-hub article {
+  padding: 10px;
+  gap: 8px;
+  container-type: inline-size;
+}
+.camera-hub .gesture-preview {
+  width: 100%;
+  aspect-ratio: 16/10;
+  max-height: max(150px, calc(100dvh - 178px));
+  overflow: hidden;
+  container-type: size;
+}
+.camera-hub .gesture-preview::after {
+  border: 0;
+}
+.camera-hub .quarter-turn {
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: 100cqh;
+  height: 100cqw;
+}
+.lens-caption {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  border-radius: 99px;
+  color: var(--media-control-ink);
+  background: var(--media-control-bg);
+  backdrop-filter: blur(14px);
+  padding: 5px 10px;
+  max-width: calc(100% - 20px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-caption);
+}
+.lens-options {
+  white-space: nowrap;
+}
+.camera-hub .lens-options label {
+  gap: 4px;
+  font-size: var(--text-caption);
+}
+.camera-fov:has(:placeholder-shown) span {
+  display: none;
+}
+.camera-hub .lens-options .camera-note {
+  flex: 1;
+  gap: 7px;
+  font-size: var(--text-compact);
+}
+.lens-options input[type='number'] {
+  flex: none;
+  width: 43px;
+  text-align: center;
+  appearance: textfield;
+}
+.lens-options input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.lens-options button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 12px;
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.lens-options button:hover:enabled {
+  background: var(--feature-accent-bg);
+  color: var(--accent-ink);
+}
+.lens-options button:active:enabled {
+  transform: scale(0.92);
+}
+.camera-hub.connected :is([data-estimate], .lens-options label:has(input:placeholder-shown)) {
+  display: none;
+}
+.lens-options .lens-caption {
+  position: static;
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  padding: 0 6px;
+  font-weight: var(--weight-control);
+  font-size: var(--text-compact);
+  background: none;
+  backdrop-filter: none;
+}
+.camera-hub.connected .lens-options label {
+  padding-inline: 6px;
+  background: transparent;
+  color: var(--text);
+}
+.camera-hub input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.camera-hub .gesture-preview:where(.portrait) {
+  aspect-ratio: 4/5;
+}
+.camera-hub article small {
+  padding-inline: 4px;
+}
 @container (width < 490px) {
-  .camera-hub:not(.connected) .lens-options { flex-wrap:wrap }
-  .camera-hub:not(.connected) .lens-options .camera-note { flex:1 0 100% }
-  .camera-hub:not(.connected) .lens-options .camera-fov { flex:1; justify-content:space-between }
-  .camera-hub:not(.connected) .lens-options .camera-fov input { flex:1 }
-  .camera-hub .camera-note input::placeholder { font-size:var(--text-caption) }
+  .camera-hub:not(.connected) .lens-options {
+    flex-wrap: wrap;
+  }
+  .camera-hub:not(.connected) .lens-options .camera-note {
+    flex: 1 0 100%;
+  }
+  .camera-hub:not(.connected) .lens-options .camera-fov {
+    flex: 1;
+    justify-content: space-between;
+  }
+  .camera-hub:not(.connected) .lens-options .camera-fov input {
+    flex: 1;
+  }
+  .camera-hub .camera-note input::placeholder {
+    font-size: var(--text-caption);
+  }
 }
 @container (width < 304px) {
-  .camera-hub .lens-options { gap:5px }
-  .camera-hub .lens-options label { padding-inline:6px }
-  .camera-note svg { display:none }
+  .camera-hub .lens-options {
+    gap: 5px;
+  }
+  .camera-hub .lens-options label {
+    padding-inline: 6px;
+  }
+  .camera-note svg {
+    display: none;
+  }
 }
 @container (width < 250px) {
-  .camera-hub .lens-options .camera-fov span { display:none }
-  .camera-hub .lens-options input[type=number] { width:38px }
+  .camera-hub .lens-options .camera-fov span {
+    display: none;
+  }
+  .camera-hub .lens-options input[type='number'] {
+    width: 38px;
+  }
 }
-@media (max-width:720px) and (orientation:portrait), (max-width:549px) {
-  .camera-hub { grid-template-columns:minmax(0,1fr) }
-  .camera-hub aside { padding:10px; gap:8px }
-  .camera-hub .camera-picker { grid-template-columns:minmax(0,1fr) auto; gap:6px; padding:0; border:0 }
-  .camera-hub .camera-picker header { font-size:0; gap:0 }
-  .camera-picker>div { grid-column:1/-1; grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr)) }
-  .camera-picker .toggle-field { gap:5px; padding:6px; font-size:var(--text-caption) }
-  .camera-picker small { grid-column:1/-1 }
-  .camera-hub .gesture-preview { max-height:max(135px,calc(100dvh - 350px)) }
-  .camera-hub .camera-previews:not([data-count="1"]) .gesture-preview { max-height:max(76px,calc(50dvh - 299px)) }
+@media (max-width: 720px) and (orientation: portrait), (max-width: 549px) {
+  .camera-hub {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .camera-hub aside {
+    padding: 10px;
+    gap: 8px;
+  }
+  .camera-hub .camera-picker {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+  }
+  .camera-hub .camera-picker header {
+    font-size: 0;
+    gap: 0;
+  }
+  .camera-picker > div {
+    grid-column: 1/-1;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
+  }
+  .camera-picker .toggle-field {
+    gap: 5px;
+    padding: 6px;
+    font-size: var(--text-caption);
+  }
+  .camera-picker small {
+    grid-column: 1/-1;
+  }
+  .camera-hub .gesture-preview {
+    max-height: max(135px, calc(100dvh - 350px));
+  }
+  .camera-hub .camera-previews:not([data-count='1']) .gesture-preview {
+    max-height: max(76px, calc(50dvh - 299px));
+  }
 }
-@media (max-width:360px) and (max-height:660px) {
-  .camera-session output b { font-size:28px }
-  .camera-hub article { padding:8px; gap:6px }
+@media (max-width: 360px) and (max-height: 660px) {
+  .camera-session output b {
+    font-size: 28px;
+  }
+  .camera-hub article {
+    padding: 8px;
+    gap: 6px;
+  }
 }
-@media (min-width:550px) and (orientation:landscape) and (max-height:560px) {
-  #phone-app:has(.camera-hub) { padding:8px; gap:8px; display:grid; grid-template-columns:clamp(228px,32%,280px) minmax(0,1fr); grid-template-rows:auto 1fr; align-content:start; align-items:start }
-  .camera-hub { display:contents }
+@media (min-width: 550px) and (orientation: landscape) and (max-height: 560px) {
+  #phone-app:has(.camera-hub) {
+    padding: 8px;
+    gap: 8px;
+    display: grid;
+    grid-template-columns: clamp(228px, 32%, 280px) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-content: start;
+    align-items: start;
+  }
+  .camera-hub {
+    display: contents;
+  }
   .camera-hub .camera-previews {
-    --feed-height:calc(100dvh - 82px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    grid-column:2; grid-row:1/3; gap:8px; container:feeds / inline-size;
-    grid-template-columns:repeat(auto-fit,minmax(min(100%,233px),1fr));
+    --feed-height: calc(100dvh - 82px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    grid-column: 2;
+    grid-row: 1/3;
+    gap: 8px;
+    container: feeds / inline-size;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 233px), 1fr));
   }
-  .camera-hub:not(.connected) .camera-previews { --feed-height:calc(100dvh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) }
-  .camera-hub :is(aside,article) { padding:8px; gap:6px; border-radius:16px }
-  .camera-session output { gap:3px; font-size:var(--text-caption) }
-  .camera-session output b { font-size:clamp(26px,12cqw,32px) }
-  .camera-hub .camera-picker { gap:5px; padding-top:5px }
-  .camera-picker header { font-size:var(--text-caption) }
-  .camera-picker b { padding:3px 5px }
-  .camera-picker .toggle-field { min-height:36px; padding:5px 8px }
-  .lens-empty { aspect-ratio:auto; height:calc(100dvh - 16px); max-height:none }
-  .camera-hub .gesture-preview { aspect-ratio:auto; max-height:none; height:max(120px,var(--feed-height)) }
+  .camera-hub:not(.connected) .camera-previews {
+    --feed-height: calc(100dvh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .camera-hub :is(aside, article) {
+    padding: 8px;
+    gap: 6px;
+    border-radius: 16px;
+  }
+  .camera-session output {
+    gap: 3px;
+    font-size: var(--text-caption);
+  }
+  .camera-session output b {
+    font-size: clamp(26px, 12cqw, 32px);
+  }
+  .camera-hub .camera-picker {
+    gap: 5px;
+    padding-top: 5px;
+  }
+  .camera-picker header {
+    font-size: var(--text-caption);
+  }
+  .camera-picker b {
+    padding: 3px 5px;
+  }
+  .camera-picker .toggle-field {
+    min-height: 36px;
+    padding: 5px 8px;
+  }
+  .lens-empty {
+    aspect-ratio: auto;
+    height: calc(100dvh - 16px);
+    max-height: none;
+  }
+  .camera-hub .gesture-preview {
+    aspect-ratio: auto;
+    max-height: none;
+    height: max(120px, var(--feed-height));
+  }
   @container feeds (width < 474px) {
-    .camera-hub .camera-previews[data-count="2"] .gesture-preview { height:max(65px,calc((100dvh - 156px) / 2)) }
+    .camera-hub .camera-previews[data-count='2'] .gesture-preview {
+      height: max(65px, calc((100dvh - 156px) / 2));
+    }
   }
-  .camera-hub .camera-previews:not([data-count="1"],[data-count="2"]) .gesture-preview { height:max(90px,calc((var(--feed-height) - 74px) / 2)) }
+  .camera-hub .camera-previews:not([data-count='1'], [data-count='2']) .gesture-preview {
+    height: max(90px, calc((var(--feed-height) - 74px) / 2));
+  }
 }
-@media (max-width:732px) and (max-height:690px) {
-  .camera-hub:not(.connected) .camera-previews[data-count="2"] .lens-options { flex-wrap:nowrap; gap:5px }
-  .camera-hub:not(.connected) .camera-previews[data-count="2"] .camera-note { flex:1 }
-  .camera-hub:not(.connected) .camera-previews[data-count="2"] .camera-fov { flex:none }
-  .camera-previews[data-count="2"] .camera-fov input { max-width:42px }
-  .camera-previews[data-count="2"] .camera-note:focus-within ~ * { display:none }
+@media (max-width: 732px) and (max-height: 690px) {
+  .camera-hub:not(.connected) .camera-previews[data-count='2'] .lens-options {
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+  .camera-hub:not(.connected) .camera-previews[data-count='2'] .camera-note {
+    flex: 1;
+  }
+  .camera-hub:not(.connected) .camera-previews[data-count='2'] .camera-fov {
+    flex: none;
+  }
+  .camera-previews[data-count='2'] .camera-fov input {
+    max-width: 42px;
+  }
+  .camera-previews[data-count='2'] .camera-note:focus-within ~ * {
+    display: none;
+  }
 }
-@media (prefers-reduced-motion:no-preference) {
-  .camera-hub :is(article,aside,.toggle-field,.lens-empty) { animation:camera-reveal var(--motion-panel) var(--ease) }
-  .camera-hub .gesture-preview-media { transition:rotate var(--motion-panel) var(--ease),opacity var(--motion-panel) }
-  @keyframes camera-reveal { from { opacity:0; transform:translateY(6px) } }
+@media (prefers-reduced-motion: no-preference) {
+  .camera-hub :is(article, aside, .toggle-field, .lens-empty) {
+    animation: camera-reveal var(--motion-panel) var(--ease);
+  }
+  .camera-hub .gesture-preview-media {
+    transition:
+      rotate var(--motion-panel) var(--ease),
+      opacity var(--motion-panel);
+  }
+  @keyframes camera-reveal {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
 }

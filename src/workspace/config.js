@@ -56,17 +56,7 @@ export function describeEntry(base, config) {
   };
 }
 
-const runtimeKeys = [
-  'scene',
-  'model',
-  'mode',
-  'teleop',
-  'real',
-  'engines',
-  'stereo',
-  'demo',
-  'title',
-];
+const runtimeKeys = ['scene', 'model', 'mode', 'teleop', 'real', 'engines', 'stereo', 'demo', 'title'];
 
 export function sameConfig(a, b) {
   if (a === b) return true;

@@ -89,7 +89,11 @@ async function runTurn(ctx, config, signal, report, text) {
       const prompt = [
         {
           role: 'user',
-          content: source + '\nRobot: ' + card + '\nInitial observation: ' + initial.value,
+          content: source,
+        },
+        {
+          role: 'user',
+          content: [{ type: 'text', text: 'Robot: ' + card + '\nInitial observation: ' + initial.value }],
         },
       ];
       if (initial.content.length) prompt.push({ role: 'user', content: initial.content });
@@ -101,6 +105,7 @@ async function runTurn(ctx, config, signal, report, text) {
         receive,
         reply: ruaReply,
         sensors: session.sensors,
+        reminders: session.reminders,
         settle: session.settle,
         tools,
         execute,

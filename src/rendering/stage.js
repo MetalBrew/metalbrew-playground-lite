@@ -198,7 +198,6 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   rightAccent.target.position.set(0.2, 1.1, 0);
   scene.add(rightAccent, rightAccent.target);
 
-  // Two 0.4 m squares per repeat. Mipmaps soften the pattern towards the horizon.
   const tile = 206;
   const checker = new THREE.DataTexture(
     new Uint8Array([255, 255, 255, 255, tile, tile, tile, 255, tile, tile, tile, 255, 255, 255, 255, 255]),
@@ -658,8 +657,6 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     invalidate();
   }
 
-  // Placement borrows the first teleoperation handle. Its local axes use the
-  // simulation's Z-up basis, independent of the selected robot's IK frame.
   function editPlacement({ position, quaternion, camera: lens, change }) {
     setHandles(false);
     cancelHandle();
@@ -843,7 +840,6 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     rightAccent.intensity = light ? 0.3 : 1.2;
   }
 
-  // Issue camera draws synchronously. Restore the viewport before any GPU readback resolves.
   function withCameraScene(render) {
     const target = renderer.getRenderTarget();
     const background = scene.background;
@@ -1302,7 +1298,7 @@ export async function loadModel(key, downloads, progress = () => {}, invalidate,
       const ghost = original.clone();
       ghost.onBeforeCompile = original.onBeforeCompile;
       ghost.customProgramCacheKey = original.customProgramCacheKey;
-      // Preserve depth writes so later overlays respect the SIM silhouette.
+
       ghost.transparent = true;
       ghost.opacity *= opacity;
       ghosts.set(original, ghost);

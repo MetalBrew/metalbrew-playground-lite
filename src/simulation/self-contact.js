@@ -1,4 +1,3 @@
-// Only compare geoms on the same robot. The caller chooses the signed contact threshold.
 export function visitSelfContacts(mj, model, data, belongs, threshold, visit) {
   mj.mj_kinematics(model, data);
   mj.mj_collision(model, data);

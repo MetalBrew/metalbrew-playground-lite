@@ -1,6 +1,10 @@
 <h1>Wuji Hand 2 灵巧手</h1>
 
-<p>试着只弯曲自己的食指，保持其他四指不动。换成 <strong>Wuji Hand 2</strong>，这样一个小动作会改变多少个关节角？在这里，你可以边看右手的动作，边核对每一个数。</p>
+<p>
+  试着只弯曲自己的食指，保持其他四指不动。换成
+  <strong>Wuji Hand 2</strong
+  >，这样一个小动作会改变多少个关节角？在这里，你可以边看右手的动作，边核对每一个数。
+</p>
 
 <a class="guide-card" href="#file/notebook.ipynb">
   <i data-icon="Notebook"></i>
@@ -10,16 +14,27 @@
 
 <h2><i data-icon="HandUp"></i>先认清是哪根手指</h2>
 
-<p>点击顶栏的机器人头像，确认交互屏上选中了 Hand 2。运行第一格后，<code>hand.angles</code> 给出五行数据，从拇指到小指，每行四个角度。Python 从 0 开始编号，所以第二行的食指要用 <code>[1]</code> 取出。</p>
+<p>
+  点击顶栏的机器人头像，确认交互屏上选中了 Hand 2。运行第一格后，<code>hand.angles</code>
+  给出五行数据，从拇指到小指，每行四个角度。Python 从 0 开始编号，所以第二行的食指要用 <code>[1]</code> 取出。
+</p>
 
 <pre><code>hand.angles[1]
 hand.bend("index", 0.6)</code></pre>
 
-<p>第二行让食指靠近指尖的两个关节各弯曲 0.6 弧度，返回整根手指的四个实测角度。先比较最后两个数，再把 0.6 改成 0.3，看看指尖落在哪里。</p>
+<p>
+  第二行让食指靠近指尖的两个关节各弯曲 0.6 弧度，返回整根手指的四个实测角度。先比较最后两个数，再把 0.6 改成
+  0.3，看看指尖落在哪里。
+</p>
 
 <aside class="guide-note">
   <i data-icon="Tips"></i>
-  <p>松开食指后，双手都装有灵巧手时可以运行最后一格，观察左手食指和右手中指接力。<code>hand.feedback()["tips"]</code> 给出由关节读数推算的五个指尖位置。</p>
+  <p>
+    松开食指后，双手都装有灵巧手时可以运行最后一格，观察左手食指和右手中指接力。<code
+      >hand.feedback()["tips"]</code
+    >
+    给出由关节读数推算的五个指尖位置。
+  </p>
 </aside>
 
 <h2 data-interactive><i data-icon="Hands"></i>用手指打个节拍</h2>

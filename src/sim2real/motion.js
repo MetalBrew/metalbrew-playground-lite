@@ -1,4 +1,5 @@
 import { msg } from '../locales/index.js';
+import { prepareModel } from './devices.js';
 import { initialHandAngles } from './hand-feedback.js';
 import { createRobotPanel, takePairing } from './panel.js';
 
@@ -30,6 +31,8 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
     const { device } = current,
       { info } = device;
     const { joint_names: names, home } = model();
+    if (!device.model.xml) await prepareModel(device);
+    if (current !== action) return;
     const fingers = {};
     for (const side of info.wuji_hand2) {
       const indices = names.flatMap((name, i) => (name.startsWith(side + '/') ? [i] : []));
@@ -38,7 +41,11 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
     const joints = names.filter((name) => info.registered_joints.includes(name));
     if (!joints.length) throw Error(msg.robot.mismatch);
     const hands = Object.fromEntries(Object.keys(fingers).map((side) => [side, { control: true }]));
-    const result = await device.acquire('acquire-joints', { joints, hands, stream: false }, () => action === current);
+    const result = await device.acquire(
+      'acquire-joints',
+      { joints, hands, stream: false },
+      () => action === current,
+    );
     if (current !== action) {
       device.release(result.lease);
       return;
@@ -70,6 +77,7 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
       jaws: {},
     };
     current.pose = pose;
+    current.dynamics = { source: device.model, grippers: result.state.grippers, hands: result.hands };
   }
   function visibility() {
     if (document.hidden && real) pause();
@@ -117,8 +125,8 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
       try {
         if (!current.lease) await (current.pending ??= acquire(current));
         if (action === current && current.sequence === value.sequence) {
-          send(type, { ...value, pose: current.pose, real: true });
-          current.pose = undefined;
+          send(type, { ...value, pose: current.pose, dynamics: current.dynamics, real: true });
+          current.pose = current.dynamics = undefined;
         }
       } catch (error) {
         if (action === current) fail(error);

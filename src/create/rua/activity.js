@@ -105,7 +105,7 @@ export function describeAction({ method, args = {} }, locale) {
   if (method === 'goto' || method === 'arc') {
     if (args.left != null && args.right != null)
       return [
-        en ? (preview ? 'Preview both arms' : 'Move both arms') : (preview ? '预演双臂运动' : '双臂同步运动'),
+        en ? (preview ? 'Preview both arms' : 'Move both arms') : preview ? '预演双臂运动' : '双臂同步运动',
         'move',
         '',
       ];

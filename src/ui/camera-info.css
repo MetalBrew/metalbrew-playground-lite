@@ -1,15 +1,54 @@
 .camera-info {
-  --camera-accent:var(--sim-ink);
-  display:flex; align-items:center; flex:1; min-width:0; gap:6px; text-align:start;
+  --camera-accent: var(--sim-ink);
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+  text-align: start;
 }
-.camera-info[data-backend=real] { --camera-accent:var(--sim2real-accent) }
-.camera-info .robot-avatar { display:flex; width:30px; height:30px; flex:none; color:var(--camera-accent) }
-.camera-identity { display:grid; flex:1; min-width:0; gap:2px; line-height:1.22 }
-.camera-identity :is(bdi,small) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.camera-identity bdi { color:var(--ink); font-size:var(--text-compact); font-weight:var(--weight-heading) }
-.camera-identity small { color:var(--text); font-size:var(--text-caption); font-weight:450 }
-.camera-info :is(.camera-mode,.camera-fov) {
-  flex:none; padding:0 6px; border-radius:99px; background:var(--surface-active);
-  font:600 10px/18px var(--font-mono); color:var(--text)
+.camera-info[data-backend='real'] {
+  --camera-accent: var(--sim2real-accent);
 }
-.camera-info .camera-mode { color:var(--camera-accent); background:color-mix(in srgb,currentColor 10%,transparent); letter-spacing:.03em }
+.camera-info .robot-avatar {
+  display: flex;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  color: var(--camera-accent);
+}
+.camera-identity {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  line-height: 1.22;
+}
+.camera-identity :is(bdi, small) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.camera-identity bdi {
+  color: var(--ink);
+  font-size: var(--text-compact);
+  font-weight: var(--weight-heading);
+}
+.camera-identity small {
+  color: var(--text);
+  font-size: var(--text-caption);
+  font-weight: 450;
+}
+.camera-info :is(.camera-mode, .camera-fov) {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--surface-active);
+  font: 600 10px/18px var(--font-mono);
+  color: var(--text);
+}
+.camera-info .camera-mode {
+  color: var(--camera-accent);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  letter-spacing: 0.03em;
+}

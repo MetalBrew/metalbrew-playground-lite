@@ -6,7 +6,7 @@ import numpy as np
 from core.robots.eef import END_EFFECTOR_MODELS
 
 WRIST_YAW = 0.12
-GRIP_FRICTION = (6.0, 0.03, 0.0001)  # sliding, torsional, rolling
+GRIP_FRICTION = (6.0, 0.03, 0.0001)
 
 
 def end_effector_geoms(model):
@@ -21,19 +21,14 @@ def end_effector_geoms(model):
 
 
 def prepare_end_effector(scene, kind, side):
-    name = f"{side}_wrist_pitch_link"
-    wrist = scene.body(name)
-    geometry = next(geom for geom in wrist.geoms if geom.meshname == name)
-    frame = wrist.add_frame()
+    wrist = scene.body(f"{side}_wrist_pitch_link")
+    transform = np.eye(4)
     asset_side = side
     if kind == "gripper":
         scene.delete(scene.camera(f"{side}_wrist_camera"))
         scene.delete(scene.geom(f"{side}_wrist_camera_lens"))
-        lateral = geometry.pos[1] - scene.numeric(f"{side}_hand_mount").data[1]
-        if lateral != 0:
-            asset_side = "left" if lateral > 0 else "right"
-        frame.pos = geometry.pos
-        frame.quat = geometry.quat
+        asset_side = "left" if wrist.pos[1] > 0 else "right"
+        quat = scene.numeric(f"{side}_wrist_quat").data
     else:
         scene.delete(scene.body(f"{side}_wrist_camera_link"))
         source = ElementTree.parse(END_EFFECTOR_MODELS[kind][side])
@@ -42,14 +37,11 @@ def prepare_end_effector(scene, kind, side):
         if y * wrist.pos[1] > 0:
             y, z = -y, -z
             qw, qx, qy, qz = -qx, qw, -qz, qy
-        frame.pos = (x, y, z)
-        frame.quat = (qw, qx, qy, qz)
-    scene.delete(geometry)
-    transform = np.eye(4)
+        transform[:3, 3] = (x, y, z)
+        quat = np.array([qw, qx, qy, qz])
     rotation = np.empty(9)
-    mujoco.mju_quat2Mat(rotation, frame.quat)
+    mujoco.mju_quat2Mat(rotation, quat)
     transform[:3, :3] = rotation.reshape(3, 3)
-    transform[:3, 3] = frame.pos
     return transform, asset_side
 
 
@@ -90,13 +82,10 @@ def attach_end_effector(scene, kind, side, asset_side, mount):
             drive.range = -drive.range[::-1]
             motor.gear[0] = 1
     else:
-        wrist = scene.body(f"{side}_wrist_pitch_link")
-        wrist.mass = 0
-        wrist.inertia = np.zeros(3)
         end.camera("wrist_camera").name = f"{side}_wrist_camera"
-        # Keep OS hardware/cover exclusions while reserving Lite's low bits for scene objects.
+
         hardware, scene_mask = 64, 511
-        # Scene-specific contacts (grains, tools and cables) also use bits 9 and 10.
+
         left, right = 1 << 11, 1 << 12
         cover, opposite = (left, right) if side == "left" else (right, left)
         for geom in end.geoms:
@@ -128,7 +117,10 @@ def attach_end_effector(scene, kind, side, asset_side, mount):
         "tolerance",
     ):
         setattr(end.option, name, getattr(scene.option, name))
-    frame = scene.body(f"{side}_wrist_pitch_link").add_frame()
+    wrist = scene.body(f"{side}_wrist_pitch_link")
+    wrist.mass = 0
+    wrist.inertia = np.zeros(3)
+    frame = wrist.add_frame()
     mujoco.mju_mat2Quat(frame.quat, mount[:3, :3].ravel())
     frame.pos = mount[:3, 3]
     scene.attach(end, frame=frame, prefix=f"{side}/")

@@ -6,12 +6,10 @@ import numpy as np
 from ..geometry import Pose
 
 
-def detect(frame, size, family):
-    if frame.rotation is None:
-        raise ValueError("Tag localization requires camera calibration")
+def pixels(frame, family):
     code = getattr(cv.aruco, "DICT_APRILTAG_" + family, None)
-    if code is None or not 0 < size < np.inf:
-        raise ValueError("Invalid AprilTag family or size")
+    if code is None:
+        raise ValueError("Invalid AprilTag family")
     params = cv.aruco.DetectorParameters()
     params.minMarkerPerimeterRate = 0.012
     params.adaptiveThreshWinSizeMax = 43
@@ -25,7 +23,17 @@ def detect(frame, size, family):
         key = int(index)
         if key in found:
             raise ValueError(f"Duplicate tag {key}")
-        points = edge_fit(gray, marker[0])
+        found[key] = edge_fit(gray, marker[0])
+    return found
+
+
+def detect(frame, size, family):
+    if frame.rotation is None or frame.focal is None:
+        raise ValueError("Use tag_pixels for uncalibrated RGB")
+    if not 0 < size < np.inf:
+        raise ValueError("Invalid AprilTag size")
+    found = {}
+    for key, points in pixels(frame, family).items():
         if frame.depth is None:
             square = (
                 size

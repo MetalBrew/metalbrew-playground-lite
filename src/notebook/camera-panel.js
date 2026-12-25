@@ -38,7 +38,8 @@ export function cameraPanel({
   const items = element('div', 'nb-robot-list'),
     error = element('p', ''),
     actions = element('footer', '');
-  let cancelEdit, previewingAngle = false;
+  let cancelEdit,
+    previewingAngle = false;
   function resetAngle() {
     if (!previewingAngle) return;
     previewingAngle = false;
@@ -243,7 +244,8 @@ export function cameraPanel({
         if (!item.inert) show.dataset.camera = id;
         const modify = button(t('编辑', 'Edit'), Edit, () => edit(item, node));
         const drop = () => nodes.edit({ action: 'remove', id });
-        const remove = backend === 'real' ? disconnectButton(drop, display) : button(msg.createMode.delete, Delete, drop);
+        const remove =
+          backend === 'real' ? disconnectButton(drop, display) : button(msg.createMode.delete, Delete, drop);
         item.append(show, modify, remove);
       }
     }
@@ -310,8 +312,8 @@ export function cameraPanel({
     const id = field('ID', data.id);
     id.required = true;
     id.disabled = physical;
-    const note = field(t('备注', 'Note'), data.note);
-    note.placeholder = note.title = msg.camera.notePlaceholder;
+    const note = field(physical ? t('名称', 'Name') : t('备注', 'Note'), data.note);
+    note.placeholder = note.title = (physical && data.label) || msg.camera.notePlaceholder;
     const label = t('视场角', 'FOV');
     const fov = field(label, data.fov, 'number');
     fov.min = 1;
@@ -362,7 +364,8 @@ export function cameraPanel({
     for (const row of items.children) row.inert = row !== form;
     actions.inert = true;
     (physical ? note : id).focus({ preventScroll: true });
-    if (!item) id.select();
+    if (physical) note.select();
+    else if (!item) id.select();
     form.scrollIntoView({ block: 'nearest' });
   }
   return {

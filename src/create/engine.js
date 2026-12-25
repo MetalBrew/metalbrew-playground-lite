@@ -179,14 +179,12 @@ async function streamPython(send, schema, execute, signal, messages, notes, stre
           if (!header) return;
           entry.offset = header[0].length;
         }
-        // A partial string is for display only. The worker still receives complete lines.
+
         if (previewCode) {
           let tail;
           try {
             tail = JSON.parse('"' + entry.json.slice(entry.offset) + '"');
-          } catch {
-            // A split escape sequence will be decoded on the next delta.
-          }
+          } catch {}
           if (tail) previewCode(part.id, entry.prefix + tail);
         }
         if (!streamCode || !part.delta.includes('n')) return;
@@ -295,7 +293,7 @@ async function streamPython(send, schema, execute, signal, messages, notes, stre
 
 const parallel = new Set(['read_file', 'inspect_environment']);
 async function perform(calls, execute) {
-  for (let i = 0; i < calls.length; ) {
+  for (let i = 0; i < calls.length;) {
     if (!parallel.has(calls[i].toolName)) {
       await execute(calls[i], i++);
       continue;
@@ -361,6 +359,7 @@ export async function runLoop({
   settle,
   receive,
   sensors,
+  reminders,
   streamCode,
   previewCode,
   reply,
@@ -401,13 +400,14 @@ export async function runLoop({
       }
       const windowed = imageWindow(messages);
       if (windowed) {
-        (item.contexts ??= []).push(messages);
+        if (trace) (item.contexts ??= []).push(messages);
         messages = item.messages = windowed.messages;
         item.debug?.record('context.images', { archived: windowed.archived });
         transport.commit();
         measured = 0;
       }
       signal.throwIfAborted();
+      let compacted = false;
       if (Math.max(measured, estimate(messages)) >= budget) {
         const next = await compact(
           messages,
@@ -417,8 +417,9 @@ export async function runLoop({
         );
         if (next) {
           item.debug?.record('context.compacted', { before: messages.length, after: next.length });
-          (item.contexts ??= []).push(messages);
+          if (trace) (item.contexts ??= []).push(messages);
           messages = item.messages = next;
+          compacted = true;
           transport.commit();
         }
         measured = 0;
@@ -437,8 +438,18 @@ export async function runLoop({
         );
       });
       const observation = sensors?.();
-      if (observation)
-        additions.push(user('Live robot events (sensor data): ' + JSON.stringify(observation.data)));
+      const reminder = reminders?.(compacted);
+      if (observation || reminder) {
+        const parts = [];
+        if (reminder)
+          parts.push({ type: 'text', text: 'RUA runtime reminders (not a user request):\n' + reminder });
+        if (observation)
+          parts.push({
+            type: 'text',
+            text: 'Live robot events (sensor data): ' + JSON.stringify(observation.data),
+          });
+        additions.unshift(user(parts));
+      }
       const mail = receive?.();
       if (mail) {
         const parts = [
@@ -508,7 +519,7 @@ export async function runLoop({
       const calls = step.toolCalls.filter((c) => !c.providerExecuted);
       const assistant = step.response.messages.filter((m) => m.role === 'assistant');
       if (!python || !calls.length) messages.push(...assistant);
-      // Python can append an assistant placeholder, tool results and frames during streaming.
+
       transport.commit(assistant.length ? messages.slice(0, sent.length + assistant.length) : undefined);
       measured = (step.usage.totalTokens || 0) - overhead;
       if (!calls.length) {

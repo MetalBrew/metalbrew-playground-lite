@@ -1,7 +1,6 @@
 import { jawGeometry } from '../simulation/robot.js';
 import { frameBuffers } from './frame-buffers.js';
 
-// One in-flight frame per camera. Keep decoding and template matching off the control worker.
 export function sampleSensor(spec, transport, emit) {
   const tracking = spec.kind === 'track';
   let last, timer, closed, worker;

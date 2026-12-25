@@ -35,3 +35,11 @@ RUA 可使用当前工作区 models 目录中登记的几何，位姿由真机�
   缺少反馈（`missing-state`）或相机连杆（`missing-link`）时仍返回 RGB，`position` 和 `rotation` 为 `None`。
   REAL 的 `time` 和 `depth` 均为 `None`。
   需要较新帧时用 `Cameras.next_frame(name, after_sequence=序号, timeout=秒数)` 显式请求。
+
+## 无标签与多路 RGB
+
+- 用 `observe("external/Cam1")` 或 `observe("onboard/head_right_camera")` 单独刷新。全景观察时额外相机单独拼图，原帧仍按名称保存在 `views`。用原帧坐标选点。各路曝光时间可能不同。
+- `f.rotated(2)` 将倒置图转正，每一格顺时针 90°，同步旋转主点、深度和已有外参。比较同一机位、同一尺度和区域的 `f.crop(box).sharpness`，优先选清晰帧。失焦严重时换视角。
+- 头部原帧用 `f.calibrated(yaw=65)` 查看右侧鱼眼边缘，负值看左侧。pitch 向下为正。其他镜头可传像素焦距 `focal`、光心 `principal=(cx,cy)` 和 OpenCV 畸变系数 `distortion`。等距鱼眼用 `fisheye=True` 和四个系数，缺省系数为零。先校正，再旋转、裁剪和缩放。
+- 无标签用颜色、轮廓、分割或纹理匹配。未知视场角时，在畸变可忽略的同一平面，用四个以上分散的已知点和 `robot.on_plane(pixels, base_xy, uv)` 换算目标 XY。桌面映射只适用于桌面上的点。
+- 已知内参时，`g = f.registered(base_xyz, pixels)` 用至少四个对应点估计外参。优先选分散且不共面的点，用独立点的 `g.project(xyz)` 核对。多个已定位视角可以三角化同一静止特征。镜头移动后重新估计外参。

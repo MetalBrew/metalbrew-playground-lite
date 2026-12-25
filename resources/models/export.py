@@ -826,7 +826,6 @@ def build_scene(name):
             hand = getattr(scene, "hand_home_offset", offset)
             offset = getattr(scene, "gripper_home_offset", offset or (0, 0, 0))
             if hand != offset and (hand is not None or any(offset)):
-                # Solve the other wrist placement against the same arm kinematics.
                 initial = scene.home.copy()
                 if hand is not None:
                     align_wrist_home(scene, hand, grippers=False)

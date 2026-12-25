@@ -1,4 +1,4 @@
-import { toBase64 } from '../authoring/base64.js';
+import { fromBase64, toBase64 } from '../authoring/base64.js';
 import { msg } from '../locales/index.js';
 import * as base from '@jupyter-widgets/base';
 import * as controls from '@jupyter-widgets/controls';
@@ -68,10 +68,6 @@ const modules = {
   '@jupyter-widgets/output': { OutputModel, OutputView },
 };
 
-function fromBase64(value) {
-  return Uint8Array.from(atob(value), (char) => char.charCodeAt(0)).buffer;
-}
-
 class NotebookWidgets extends ManagerBase {
   constructor(send) {
     super();
@@ -140,7 +136,7 @@ class NotebookWidgets extends ManagerBase {
     const message = {
       content,
       metadata,
-      buffers: buffers.map(fromBase64),
+      buffers: buffers.map((value) => fromBase64(value).buffer),
       parent_header: { msg_id: parent },
     };
     if (kind === 'comm_open' && content.target_name === this.comm_target_name) {

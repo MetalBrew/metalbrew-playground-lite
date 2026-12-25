@@ -95,7 +95,7 @@
                         <joint name="right_wrist_yaw_joint" class="wrist_motor" range="-0.7854 0.7854" />
                         <geom quat="1 0 0 0" type="mesh" contype="8" conaffinity="498" condim="4" mesh="right_wrist_yaw_link" />
                         <body name="right_wrist_pitch_link" pos="0 0.0235 -0.032" quat="1 0 0 0">
-                          <inertial pos="0.0984354 -0.0269682 -0.00792711" quat="0.948225 -0.298081 0.07673 -0.0782945" mass="0" diaginertia="0 0 0" />
+                          <inertial pos="0 0 0" mass="0" diaginertia="0 0 0" />
                           <joint name="right_wrist_pitch_joint" class="wrist_motor" range="-1.309 1.309" axis="0 1 0" />
                           <frame pos="0.0177768 -0.0231671 -0.00199018" quat="0.719295 -0.008617 -0.694587 -0.009481" />
                           <frame pos="0.0177768 -0.0231671 -0.00199018" quat="0.719295 -0.008617 -0.694587 -0.009481" />
@@ -411,7 +411,7 @@
                         <joint name="left_wrist_yaw_joint" class="wrist_motor" range="-0.7854 0.7854" />
                         <geom quat="1 0 0 0" type="mesh" contype="16" conaffinity="490" condim="4" mesh="left_wrist_yaw_link" />
                         <body name="left_wrist_pitch_link" pos="0 -0.0235 -0.032" quat="1 0 0 0">
-                          <inertial pos="0.0984354 0.0269682 -0.00792711" quat="-0.298081 0.948225 0.0782945 -0.07673" mass="0" diaginertia="0 0 0" />
+                          <inertial pos="0 0 0" mass="0" diaginertia="0 0 0" />
                           <joint name="left_wrist_pitch_joint" class="wrist_motor" range="-1.309 1.309" axis="0 1 0" />
                           <frame pos="0.0177768 0.0231671 -0.00199018" quat="0.719295 0.008617 -0.694587 0.009481" />
                           <frame pos="0.0177768 0.0231671 -0.00199018" quat="0.719295 0.008617 -0.694587 0.009481" />

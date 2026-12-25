@@ -3,8 +3,6 @@ import { performanceMode } from '../ui/performance-mode.js';
 import { createAmbientOcclusion, emissionLayer } from './render-state.js';
 
 export function createCameraOutput({ renderer, scene }, camera, width, height, samples = 0) {
-  // Three's WebGL renderer applies canvas tone mapping, fog and output encoding
-  // directly only for display targets. Store the already encoded bytes in RGBA8.
   const output = new WebGLRenderTarget(width, height, {
     colorSpace: renderer.outputColorSpace,
     internalFormat: 'RGBA8',

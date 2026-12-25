@@ -385,8 +385,7 @@ function syncViewInsets() {
     const topbar = !demo && workspaceRoot.querySelector('.cr-topbar:not([inert])');
     const pendingSidebar =
       !demo && document.body.matches('.is-loading.is-notebook') && !panel.classList.contains('cr-sidebar');
-    // The notebook toolbar is mounted after the first model frame. Its SIM/REAL
-    // switch uses a second row on narrow desktops.
+
     let sceneTop = topbar ? topbar.offsetTop + topbar.offsetHeight : 48;
     if (pendingSidebar && !topbar && !document.body.classList.contains('is-studio')) {
       const catalog = workspaceRoot.querySelector('.mobile-catalog-open');

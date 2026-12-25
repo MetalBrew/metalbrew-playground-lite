@@ -37,8 +37,7 @@ test('the hand mounts clear home, but a shoulder driven into the torso is reject
   const meta = JSON.parse(readFileSync(new URL('physics.json', model)));
   const bytes = readFileSync(new URL('physics.mjb', model));
   const mj = await loadMujoco();
-  const qp = { dispose() {} };
-  const motion = loadRobotMotion(mj, bytes, meta, qp);
+  const motion = loadRobotMotion(mj, bytes, meta);
   try {
     assert.equal(motion.count, 59);
     assert.deepEqual(motion.initialPositions, robot.home);
@@ -49,5 +48,5 @@ test('the hand mounts clear home, but a shoulder driven into the torso is reject
   }
   const shoulder = robot.joint_names.indexOf('right_shoulder_roll_joint');
   meta.initial.qpos[meta.controlled_q[shoulder]] = 0.35;
-  assert.throws(() => loadRobotMotion(mj, bytes, meta, qp), { message: msg.imitation.initialCollision });
+  assert.throws(() => loadRobotMotion(mj, bytes, meta), { message: msg.imitation.initialCollision });
 });

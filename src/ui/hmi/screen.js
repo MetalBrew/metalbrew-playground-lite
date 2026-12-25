@@ -54,7 +54,7 @@ function board(canvas, state, previous) {
       const letter = letters[word[Math.floor((x - 1) / 6)]];
       ctx.fillStyle = colors[word];
       for (let y = 0; y < 7; y++) {
-        ctx.globalAlpha = letter?.[y] & (1 << (x - 1) % 6) ? 1 : 0.1875;
+        ctx.globalAlpha = letter?.[y] & (1 << ((x - 1) % 6)) ? 1 : 0.1875;
         ctx.beginPath();
         ctx.arc(8.35 + x * 11.3, y * 11 + 5.5, radius, 0, 2 * Math.PI);
         ctx.fill();

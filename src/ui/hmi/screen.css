@@ -3,11 +3,21 @@
   font-weight: 700;
   src: url('./fonts/BarlowCondensed-Bold.ttf') format('truetype');
 }
-.cr-robot strong[data-state] { color: var(--text) }
-.cr-robot strong[data-state=RUN] { color: var(--info) }
-.cr-robot strong[data-state=IDLE] { color: var(--success) }
-.cr-robot strong[data-state=BUSY] { color: var(--warning) }
-.cr-robot strong[data-state=FAULT] { color: var(--error-ink) }
+.cr-robot strong[data-state] {
+  color: var(--text);
+}
+.cr-robot strong[data-state='RUN'] {
+  color: var(--info);
+}
+.cr-robot strong[data-state='IDLE'] {
+  color: var(--success);
+}
+.cr-robot strong[data-state='BUSY'] {
+  color: var(--warning);
+}
+.cr-robot strong[data-state='FAULT'] {
+  color: var(--error-ink);
+}
 
 .cr-instruments .cr-hmi {
   --wash: #43535e;
@@ -15,157 +25,545 @@
   --mint: #15ffbf;
   --red: #ff9195;
   --size: var(--robot-width);
-  position: relative; flex: none; box-shadow: var(--menu-shadow);
-  width: var(--size); height: var(--size);
-  overflow: hidden; padding: 0; border: none; border-radius: var(--robot-radius);
-  background: #262626; color: white; color-scheme: dark;
-  font: 700 22px/1.2 'Barlow Condensed', var(--font-sans);
-  user-select: none; touch-action: manipulation;
+  position: relative;
+  flex: none;
+  box-shadow: var(--menu-shadow);
+  width: var(--size);
+  height: var(--size);
+  overflow: hidden;
+  padding: 0;
+  border: none;
+  border-radius: var(--robot-radius);
+  background: #262626;
+  color: white;
+  color-scheme: dark;
+  font:
+    700 22px/1.2 'Barlow Condensed',
+    var(--font-sans);
+  user-select: none;
+  touch-action: manipulation;
 }
-.cr-instruments .cr-hmi[data-state=IDLE] { --wash: #155e4e; --shade: #0b3028 }
-.cr-instruments .cr-hmi[data-state=RUN] { --wash: #1b4d78; --shade: #102c48 }
-.cr-instruments .cr-hmi[data-state=BUSY] { --wash: #56411f; --shade: #342713 }
-.cr-instruments .cr-hmi[data-state=FAULT] { --wash: #783b43; --shade: #482229 }
+.cr-instruments .cr-hmi[data-state='IDLE'] {
+  --wash: #155e4e;
+  --shade: #0b3028;
+}
+.cr-instruments .cr-hmi[data-state='RUN'] {
+  --wash: #1b4d78;
+  --shade: #102c48;
+}
+.cr-instruments .cr-hmi[data-state='BUSY'] {
+  --wash: #56411f;
+  --shade: #342713;
+}
+.cr-instruments .cr-hmi[data-state='FAULT'] {
+  --wash: #783b43;
+  --shade: #482229;
+}
 .hmi-panel {
-  position: absolute; inset: 0; width: 480px; height: 480px; overflow: hidden;
-  clip-path: inset(0); letter-spacing: 0; text-align: left;
+  position: absolute;
+  inset: 0;
+  width: 480px;
+  height: 480px;
+  overflow: hidden;
+  clip-path: inset(0);
+  letter-spacing: 0;
+  text-align: left;
   background: linear-gradient(var(--wash), transparent 94px);
 }
-.cr-hmi i { display:flex; flex:none }
-.cr-hmi b { font: inherit; font-size: 24px }
-.cr-hmi button, .cr-hmi summary {
-  display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; padding: 0; border: none;
-  background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; text-align: left;
-  transition: background .14s, filter .14s; white-space: nowrap;
+.cr-hmi i {
+  display: flex;
+  flex: none;
 }
-.cr-hmi :where(button:enabled,summary):hover { background-color: #ffffff26 }
-.cr-hmi button:enabled:active, .cr-hmi summary:active { filter: brightness(.78) }
-.cr-hmi :focus-visible { outline: 3px solid white; outline-offset: -4px }
+.cr-hmi b {
+  font: inherit;
+  font-size: 24px;
+}
+.cr-hmi button,
+.cr-hmi summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background 0.14s,
+    filter 0.14s;
+  white-space: nowrap;
+}
+.cr-hmi :where(button:enabled, summary):hover {
+  background-color: #ffffff26;
+}
+.cr-hmi button:enabled:active,
+.cr-hmi summary:active {
+  filter: brightness(0.78);
+}
+.cr-hmi :focus-visible {
+  outline: 3px solid white;
+  outline-offset: -4px;
+}
 
-.hmi-panel:focus { outline: none }
+.hmi-panel:focus {
+  outline: none;
+}
 
-.cr-instruments .cr-hmi[data-page=home] { height:calc(var(--size) * 226 / 480) }
-.cr-instruments .cr-hmi[data-page=home][data-active] { height:calc(var(--size) * 310 / 480) }
+.cr-instruments .cr-hmi[data-page='home'] {
+  height: calc(var(--size) * 226 / 480);
+}
+.cr-instruments .cr-hmi[data-page='home'][data-active] {
+  height: calc(var(--size) * 310 / 480);
+}
 .hmi-strip {
-  display:flex; align-items:center; gap:12px; color:var(--state); position:absolute; inset:17px 20px auto;
-  font-size:21px; white-space:nowrap;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--state);
+  position: absolute;
+  inset: 17px 20px auto;
+  font-size: 21px;
+  white-space: nowrap;
 }
-.hmi-strip span { display:flex; align-items:center; gap:4px }
-.hmi-strip b:last-child { padding:2px 7px; border-radius:7px; color:var(--shade); background:var(--state); font-size:20px }
+.hmi-strip span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.hmi-strip b:last-child {
+  padding: 2px 7px;
+  border-radius: 7px;
+  color: var(--shade);
+  background: var(--state);
+  font-size: 20px;
+}
 .hmi-strip .hmi-id {
-  display:flex; align-items:center; gap:8px; margin-right:auto; min-width:0; padding:5px 14px; border-radius:99px;
-  color:color-mix(in srgb,var(--robot-color) 52%,white); background:color-mix(in srgb,var(--robot-color) 20%,#151b21);
-  font:600 19px/25px system-ui,sans-serif; overflow:hidden;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  min-width: 0;
+  padding: 5px 14px;
+  border-radius: 99px;
+  color: color-mix(in srgb, var(--robot-color) 52%, white);
+  background: color-mix(in srgb, var(--robot-color) 20%, #151b21);
+  font:
+    600 19px/25px system-ui,
+    sans-serif;
+  overflow: hidden;
 }
-.hmi-id::before { content:''; flex:none; width:12px; height:12px; background:var(--robot-color); border-radius:50% }
-.hmi-board { position:absolute; top:73px; left:20px; width:440px; height:70px }
-.hmi-controls, .hmi-running {
-  position:absolute; inset:160px 18px auto; display:flex; gap:12px; height:50px;
+.hmi-id::before {
+  content: '';
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: var(--robot-color);
+  border-radius: 50%;
 }
-.hmi-controls .hmi-system, .hmi-tools, .hmi-running { border-radius:16px; background:#ffffff12 }
-.cr-hmi .hmi-system { flex:1; color:var(--state); font-size:21px; gap:7px }
-.hmi-tools { display:flex; position:relative; isolation:isolate; width:56%; padding:4px }
+.hmi-board {
+  position: absolute;
+  top: 73px;
+  left: 20px;
+  width: 440px;
+  height: 70px;
+}
+.hmi-controls,
+.hmi-running {
+  position: absolute;
+  inset: 160px 18px auto;
+  display: flex;
+  gap: 12px;
+  height: 50px;
+}
+.hmi-controls .hmi-system,
+.hmi-tools,
+.hmi-running {
+  border-radius: 16px;
+  background: #ffffff12;
+}
+.cr-hmi .hmi-system {
+  flex: 1;
+  color: var(--state);
+  font-size: 21px;
+  gap: 7px;
+}
+.hmi-tools {
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  width: 56%;
+  padding: 4px;
+}
 .hmi-tools::before {
-  content:''; position:absolute; z-index:-1; inset:4px 50% 4px 4px; background:var(--state); border-radius:12px;
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 4px 50% 4px 4px;
+  background: var(--state);
+  border-radius: 12px;
 }
-.hmi-tools:has([data-effector=hand][aria-pressed=true])::before { transform:translateX(100%) }
-.hmi-tools button { flex:1; border-radius:12px; gap:6px; font-size:20px }
-.hmi-tools button[aria-pressed=true] { color:var(--shade) }
-.hmi-tools:has(:disabled) { opacity:.52 }
-.hmi-tools button:disabled { cursor:not-allowed; opacity:1 }
-@media (prefers-reduced-motion:no-preference) {
-  .hmi-tools::before { transition:transform .23s var(--ease),background .2s }
+.hmi-tools:has([data-effector='hand'][aria-pressed='true'])::before {
+  transform: translateX(100%);
 }
-.hmi-running { top:222px; height:70px; padding:9px 12px; align-items:stretch }
-.cr-hmi .hmi-app { flex:1; min-width:0; justify-content:flex-start; padding-inline:8px; border-radius:12px }
-.cr-hmi .hmi-app span { color:var(--state) }
-.hmi-app strong { font:inherit; overflow:hidden; text-overflow:ellipsis }
-.hmi-app div { margin-left:auto; display:flex; align-items:center; gap:12px }
-.hmi-app em { color:var(--state); font:700 17px system-ui }
-.hmi-running .hmi-end { width:54px; background:#ff91952e; color:var(--red); border-radius:12px }
+.hmi-tools button {
+  flex: 1;
+  border-radius: 12px;
+  gap: 6px;
+  font-size: 20px;
+}
+.hmi-tools button[aria-pressed='true'] {
+  color: var(--shade);
+}
+.hmi-tools:has(:disabled) {
+  opacity: 0.52;
+}
+.hmi-tools button:disabled {
+  cursor: not-allowed;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hmi-tools::before {
+    transition:
+      transform 0.23s var(--ease),
+      background 0.2s;
+  }
+}
+.hmi-running {
+  top: 222px;
+  height: 70px;
+  padding: 9px 12px;
+  align-items: stretch;
+}
+.cr-hmi .hmi-app {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  padding-inline: 8px;
+  border-radius: 12px;
+}
+.cr-hmi .hmi-app span {
+  color: var(--state);
+}
+.hmi-app strong {
+  font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hmi-app div {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hmi-app em {
+  color: var(--state);
+  font: 700 17px system-ui;
+}
+.hmi-running .hmi-end {
+  width: 54px;
+  background: #ff91952e;
+  color: var(--red);
+  border-radius: 12px;
+}
 
-.cr-hmi:not([data-page=home]) .hmi-panel {
+.cr-hmi:not([data-page='home']) .hmi-panel {
   --muted-hmi: #a1afab;
   --row: #ffffff18;
   background: linear-gradient(#124b3d, #0d2c25 81px, black 267px);
 }
-.cr-hmi[data-page=system][data-state=FAULT] .hmi-panel {
+.cr-hmi[data-page='system'][data-state='FAULT'] .hmi-panel {
   background: linear-gradient(var(--wash), var(--shade) 81px, black 267px);
 }
-.cr-hmi[data-page=stop] .hmi-panel { background: black }
+.cr-hmi[data-page='stop'] .hmi-panel {
+  background: black;
+}
 .hmi-heading {
-  position: absolute; z-index: 2; inset: 9px 0 auto; display: flex; align-items: center; gap: 18px;
-  height: 70px; padding-left: 86px; pointer-events: none;
+  position: absolute;
+  z-index: 2;
+  inset: 9px 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 70px;
+  padding-left: 86px;
+  pointer-events: none;
 }
-.hmi-heading span { font-size: 24px; color: var(--muted-hmi) }
+.hmi-heading span {
+  font-size: 24px;
+  color: var(--muted-hmi);
+}
 .cr-hmi .hmi-heading button {
-  position: absolute; left: 15px; width: 68px; height: 68px; border-radius: 22px; pointer-events: auto;
+  position: absolute;
+  left: 15px;
+  width: 68px;
+  height: 68px;
+  border-radius: 22px;
+  pointer-events: auto;
 }
-.hmi-scroll.edge-viewport { height: 100%; --edge-overlap: 86px; --edge-space: 24px; --panel-radius: 39px }
-.hmi-list { overflow: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 30px; scrollbar-width: none }
-.hmi-thumb { position: absolute; inset: 0; pointer-events: none; opacity: .8 }
-.hmi-list > * + *, .hmi-list details > * + * { margin-top: 11px }
-.cr-hmi :is(summary,.hmi-value,.hmi-service,.hmi-angles,.hmi-error) {
-  display: flex; align-items: center; justify-content: flex-start; gap: 17px; border-radius: 24px; background: var(--row);
-  height: 68px; width: 420px; padding: 0 23px 0 16px;
+.hmi-scroll.edge-viewport {
+  height: 100%;
+  --edge-overlap: 86px;
+  --edge-space: 24px;
+  --panel-radius: 39px;
 }
-.cr-hmi :where(summary,.hmi-service,.hmi-task button,.hmi-session,.hmi-confirm) > span {
-  width: 47px; height: 45px; display: grid; place-items: center; border-radius: 16px; flex: none;
-  color: var(--tone); background: color-mix(in srgb, var(--tone) 22%, transparent);
+.hmi-list {
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 0 30px;
+  scrollbar-width: none;
 }
-.cr-hmi :is(summary,.hmi-task) b { display: block; color: var(--tone); font-size: 20px; line-height: 28px }
-.cr-hmi summary > i { margin-left: auto; opacity: .9 }
-.cr-hmi details:not([open]) > summary > i { transform: rotate(180deg) }
-.cr-hmi :is(details details > summary,.hmi-service,.hmi-value,.hmi-error) {
-  width: 404px; height: 64px; margin-left: 16px;
+.hmi-thumb {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.8;
 }
-.cr-hmi details details > summary { padding-left: 23px }
-.cr-hmi .hmi-service { --tone: var(--mint); color:var(--tone) }
-.cr-hmi .hmi-list > :is(.hmi-service,.hmi-value,.hmi-error) { margin-inline:0; width:100% }
-.cr-hmi .hmi-service.hmi-end { --tone: var(--red) }
-.cr-hmi :is(.hmi-value,.hmi-error) { height: 66px; border-radius: 22px; padding-left: 22px; font-size: 21px; gap: 13px }
-.cr-hmi .hmi-value i { color: var(--mint) }
-.hmi-value output, .hmi-value i:last-child { margin-left: auto }
-.hmi-value output:only-child { margin: auto }
-.hmi-value output { font-size: 20px }
-.cr-hmi .hmi-error { color: var(--red); font-size: 20px; height: auto; min-height: 66px; padding-block: 14px; overflow-wrap: anywhere }
-.cr-hmi .hmi-angles { width: 388px; height: auto; margin-left: 32px; padding: 9px 18px; display: block; font-size: 20px }
-.hmi-angles div { display: flex; gap: 8px; justify-content: space-between; align-items: center; min-height: 49px }
-.hmi-angles span { overflow-wrap: anywhere }
-.hmi-angles output { flex: none }
+.hmi-list > * + *,
+.hmi-list details > * + * {
+  margin-top: 11px;
+}
+.cr-hmi :is(summary, .hmi-value, .hmi-service, .hmi-angles, .hmi-error) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 17px;
+  border-radius: 24px;
+  background: var(--row);
+  height: 68px;
+  width: 420px;
+  padding: 0 23px 0 16px;
+}
+.cr-hmi :where(summary, .hmi-service, .hmi-task button, .hmi-session, .hmi-confirm) > span {
+  width: 47px;
+  height: 45px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  flex: none;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 22%, transparent);
+}
+.cr-hmi :is(summary, .hmi-task) b {
+  display: block;
+  color: var(--tone);
+  font-size: 20px;
+  line-height: 28px;
+}
+.cr-hmi summary > i {
+  margin-left: auto;
+  opacity: 0.9;
+}
+.cr-hmi details:not([open]) > summary > i {
+  transform: rotate(180deg);
+}
+.cr-hmi :is(details details > summary, .hmi-service, .hmi-value, .hmi-error) {
+  width: 404px;
+  height: 64px;
+  margin-left: 16px;
+}
+.cr-hmi details details > summary {
+  padding-left: 23px;
+}
+.cr-hmi .hmi-service {
+  --tone: var(--mint);
+  color: var(--tone);
+}
+.cr-hmi .hmi-list > :is(.hmi-service, .hmi-value, .hmi-error) {
+  margin-inline: 0;
+  width: 100%;
+}
+.cr-hmi .hmi-service.hmi-end {
+  --tone: var(--red);
+}
+.cr-hmi :is(.hmi-value, .hmi-error) {
+  height: 66px;
+  border-radius: 22px;
+  padding-left: 22px;
+  font-size: 21px;
+  gap: 13px;
+}
+.cr-hmi .hmi-value i {
+  color: var(--mint);
+}
+.hmi-value output,
+.hmi-value i:last-child {
+  margin-left: auto;
+}
+.hmi-value output:only-child {
+  margin: auto;
+}
+.hmi-value output {
+  font-size: 20px;
+}
+.cr-hmi .hmi-error {
+  color: var(--red);
+  font-size: 20px;
+  height: auto;
+  min-height: 66px;
+  padding-block: 14px;
+  overflow-wrap: anywhere;
+}
+.cr-hmi .hmi-angles {
+  width: 388px;
+  height: auto;
+  margin-left: 32px;
+  padding: 9px 18px;
+  display: block;
+  font-size: 20px;
+}
+.hmi-angles div {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 49px;
+}
+.hmi-angles span {
+  overflow-wrap: anywhere;
+}
+.hmi-angles output {
+  flex: none;
+}
 .hmi-task {
-  --tone: var(--state); margin-inline: 5px; padding: 12px 16px; height: 92px; display: flex; gap: 10px;
-  border-radius: 26px; background: #ffffff28;
+  --tone: var(--state);
+  margin-inline: 5px;
+  padding: 12px 16px;
+  height: 92px;
+  display: flex;
+  gap: 10px;
+  border-radius: 26px;
+  background: #ffffff28;
 }
-.cr-hmi .hmi-task button { border-radius: 19px; width: 60px }
-.cr-hmi .hmi-task button:first-child { flex: 1; justify-content: flex-start; gap: 14px; font-size: 24px }
-.cr-hmi .hmi-task button:first-child span { height: 56px }
-.cr-hmi .hmi-task button:last-child { color: var(--tone); background: color-mix(in srgb, var(--tone) 19%, transparent) }
-.cr-hmi .hmi-task .hmi-end { background: #ff919588 }
-.hmi-session, .hmi-confirm { display: flex; position: absolute; align-items: center; text-align: center }
-.hmi-session { --tone: var(--mint); inset: 155px 53px auto 59px; font-size: 68px }
-.cr-hmi .hmi-session > span { width: 110px; height: 110px; border-radius: 32px; color: white }
-.hmi-session time { flex: 1 }
-.hmi-confirm { --tone: var(--red); inset: 115px 30px auto; flex-direction: column; gap: 17px }
-.cr-hmi .hmi-confirm > span { width: 124px; height: 118px; border-radius: 33px; background: #ff919530 }
-.hmi-confirm time { font-size: 38px; color: var(--muted-hmi) }
+.cr-hmi .hmi-task button {
+  border-radius: 19px;
+  width: 60px;
+}
+.cr-hmi .hmi-task button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 14px;
+  font-size: 24px;
+}
+.cr-hmi .hmi-task button:first-child span {
+  height: 56px;
+}
+.cr-hmi .hmi-task button:last-child {
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 19%, transparent);
+}
+.cr-hmi .hmi-task .hmi-end {
+  background: #ff919588;
+}
+.hmi-session,
+.hmi-confirm {
+  display: flex;
+  position: absolute;
+  align-items: center;
+  text-align: center;
+}
+.hmi-session {
+  --tone: var(--mint);
+  inset: 155px 53px auto 59px;
+  font-size: 68px;
+}
+.cr-hmi .hmi-session > span {
+  width: 110px;
+  height: 110px;
+  border-radius: 32px;
+  color: white;
+}
+.hmi-session time {
+  flex: 1;
+}
+.hmi-confirm {
+  --tone: var(--red);
+  inset: 115px 30px auto;
+  flex-direction: column;
+  gap: 17px;
+}
+.cr-hmi .hmi-confirm > span {
+  width: 124px;
+  height: 118px;
+  border-radius: 33px;
+  background: #ff919530;
+}
+.hmi-confirm time {
+  font-size: 38px;
+  color: var(--muted-hmi);
+}
 .cr-hmi .hmi-action {
-  position: absolute; inset: 370px 32px auto; height: 72px; border-radius: 30px; background: #df555d;
+  position: absolute;
+  inset: 370px 32px auto;
+  height: 72px;
+  border-radius: 30px;
+  background: #df555d;
 }
-.cr-hmi[data-page=task] .hmi-action { top: 377px }
-.cr-hmi .hmi-action:enabled:hover { background: #ff616a }
-.hmi-feed { position: absolute; inset: 104px 42px auto; width: 396px; height: 264px; border-radius: 22px; object-fit: contain; background: black }
-.hmi-views { position: absolute; inset: 380px 30px auto; display: flex; gap: 8px; height: 72px; border-radius: 24px; padding: 7px 8px; background: #ffffff20 }
-.cr-hmi .hmi-views button { flex: 1; border-radius: 19px }
-.cr-hmi .hmi-views button.selected { color: #00765f; background: #efefef }
+.cr-hmi[data-page='task'] .hmi-action {
+  top: 377px;
+}
+.cr-hmi .hmi-action:enabled:hover {
+  background: #ff616a;
+}
+.hmi-feed {
+  position: absolute;
+  inset: 104px 42px auto;
+  width: 396px;
+  height: 264px;
+  border-radius: 22px;
+  object-fit: contain;
+  background: black;
+}
+.hmi-views {
+  position: absolute;
+  inset: 380px 30px auto;
+  display: flex;
+  gap: 8px;
+  height: 72px;
+  border-radius: 24px;
+  padding: 7px 8px;
+  background: #ffffff20;
+}
+.cr-hmi .hmi-views button {
+  flex: 1;
+  border-radius: 19px;
+}
+.cr-hmi .hmi-views button.selected {
+  color: #00765f;
+  background: #efefef;
+}
 @media (prefers-reduced-motion: no-preference) {
   .cr-instruments .cr-hmi {
-    transform-origin:top center;
-    transition:height .36s var(--ease), opacity var(--motion-feedback), translate var(--motion-panel) var(--ease),
-      scale var(--motion-panel) var(--ease), display var(--motion-feedback) allow-discrete;
-    @starting-style { opacity:0; translate:0 -10px; scale:.96 }
+    transform-origin: top center;
+    transition:
+      height 0.36s var(--ease),
+      opacity var(--motion-feedback),
+      translate var(--motion-panel) var(--ease),
+      scale var(--motion-panel) var(--ease),
+      display var(--motion-feedback) allow-discrete;
+    @starting-style {
+      opacity: 0;
+      translate: 0 -10px;
+      scale: 0.96;
+    }
   }
-  .hmi-id { animation: cr-page-in var(--motion-panel) var(--ease) }
-  .hmi-scroll, .hmi-session, .hmi-confirm, .hmi-feed, .hmi-system, .hmi-running { animation: cr-page-in var(--motion-panel) var(--ease) }
-  .cr-hmi summary > i { transition: transform .2s var(--ease) }
+  .hmi-id {
+    animation: cr-page-in var(--motion-panel) var(--ease);
+  }
+  .hmi-scroll,
+  .hmi-session,
+  .hmi-confirm,
+  .hmi-feed,
+  .hmi-system,
+  .hmi-running {
+    animation: cr-page-in var(--motion-panel) var(--ease);
+  }
+  .cr-hmi summary > i {
+    transition: transform 0.2s var(--ease);
+  }
 }

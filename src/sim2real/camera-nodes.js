@@ -50,15 +50,45 @@ function clear(connection) {
   if (cameras.length) changed();
 }
 const local = { disconnect: () => clear(local) };
-export function hasLocalCamera(deviceId) {
-  return realCameras().some((c) => c.connection === local && c.name === deviceId);
+const nameKey = (id) => 'metalbrew.cameraName.' + id;
+export function localCameraName(id) {
+  try {
+    return localStorage.getItem(nameKey(id)) || '';
+  } catch {
+    return '';
+  }
+}
+function saveName(id, note) {
+  try {
+    const key = nameKey(id);
+    if (note) localStorage.setItem(key, note);
+    else localStorage.removeItem(key);
+  } catch {}
+}
+export function setCameraNote(camera, note) {
+  camera.note = note;
+  if (camera.connection === local) saveName(camera.name, note);
+}
+export function renameLocalCamera(id, note) {
+  const camera = localCamera(id);
+  if (!camera) return saveName(id, note);
+  setCameraNote(camera, note);
+  changed();
+}
+export function localCamera(deviceId) {
+  for (const camera of connected.values())
+    if (camera.connection === local && camera.name === deviceId) return camera;
 }
 export async function addLocalCamera(deviceId, signal) {
-  if (hasLocalCamera(deviceId)) return;
   const stream = await openCamera(deviceId);
   const [track] = stream.getVideoTracks();
-  if (signal.aborted || hasLocalCamera(deviceId)) return track.stop();
-  attach(local, locale === 'zh' ? '本机' : 'This device', { name: deviceId, label: track.label, track });
+  if (signal.aborted || localCamera(deviceId)) return track.stop();
+  attach(local, locale === 'zh' ? '本机' : 'This device', {
+    name: deviceId,
+    label: track.label,
+    note: localCameraName(deviceId),
+    track,
+  });
   changed();
 }
 export function removeCamera(id) {

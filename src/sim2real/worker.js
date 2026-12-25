@@ -2,7 +2,7 @@ import { nextDeadline } from './clock.js';
 import { msg } from '../locales/index.js';
 import { handFeedback, initialHandAngles } from './hand-feedback.js';
 
-export function createRemote(send, info, meta) {
+export function createRemote(send, info, meta, onState) {
   const jointIndices = new Map(info.joints.map((name, i) => [name, i]));
   const sources = meta.joints.map((name) => jointIndices.get(name));
   const pending = new Map();
@@ -59,17 +59,6 @@ export function createRemote(send, info, meta) {
       qvel[meta.dofs[i]] = row?.[1] ?? NaN;
       torque[i] = row?.[2] ?? NaN;
     }
-    if (meta.lift && Number.isFinite(snapshot.lift?.height))
-      qpos[meta.lift.qadr] = q[meta.lift.qadr] = snapshot.lift.height;
-    for (let i = 0; i < sides.length; i++) {
-      const side = sides[i];
-      const angles =
-        meta.tools[side] === 'gripper' ? snapshot.grippers?.[side] : snapshot.hands?.[side]?.[0];
-      if (!angles) continue;
-      const axes = meta.hand_q[i];
-      for (let j = 0; j < axes.length; j++)
-        if (Number.isFinite(angles[j])) qpos[axes[j]] = q[axes[j]] = angles[j];
-    }
     return { time, qpos, qvel, torque };
   }
 
@@ -105,7 +94,9 @@ export function createRemote(send, info, meta) {
       return jointRow(status(), jointIndices.get(name)).slice(0, 3);
     },
     receive(state) {
-      if (!sample || state.t > sample.t) sample = state;
+      if (sample && state.t <= sample.t) return;
+      sample = state;
+      onState?.(state);
     },
     controlEvent(event) {
       if (!lease || event.lease !== lease) return;

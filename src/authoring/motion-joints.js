@@ -10,7 +10,6 @@ export const tools = ['right', 'left'].map((side) => ({
   ),
 }));
 
-// Older archives can replace either hand's 20 columns with one gripper angle.
 export function sourceModel(names, robot) {
   const target = robot.joint_names;
   if (target.length === names.length && target.every((name, i) => name === names[i])) return robot;

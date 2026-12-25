@@ -1,6 +1,9 @@
 <h1>位姿与正逆运动学</h1>
 
-<p>机器人要把右腕抬高 <strong>2 厘米</strong>，你会先转哪个关节？其实你可以直接告诉 SDK 手腕要去哪里，再让它算出肩、肘、腕分别该转到什么角度。</p>
+<p>
+  机器人要把右腕抬高 <strong>2 厘米</strong>，你会先转哪个关节？其实你可以直接告诉 SDK
+  手腕要去哪里，再让它算出肩、肘、腕分别该转到什么角度。
+</p>
 
 <a class="guide-card" href="#file/notebook.ipynb">
   <i data-icon="Notebook"></i>
@@ -10,13 +13,20 @@
 
 <h2><i data-icon="Ruler"></i>从关节角到手腕位置</h2>
 
-<p>手腕在哪里、朝向哪里，合起来就是它的<strong>位姿</strong>。用已知关节角算位姿叫正运动学。运行 <code>robot.fk("right")</code>，看一眼 <code>wrist.position</code> 的三个数，最后一个是相对基座的高度，单位是米。</p>
+<p>
+  手腕在哪里、朝向哪里，合起来就是它的<strong>位姿</strong>。用已知关节角算位姿叫正运动学。运行
+  <code>robot.fk("right")</code>，看一眼
+  <code>wrist.position</code> 的三个数，最后一个是相对基座的高度，单位是米。
+</p>
 
 <h2><i data-icon="Cycle"></i>从目标位姿反求关节角</h2>
 
 <pre><code>wrist.offset(z=0.02)</code></pre>
 
-<p>这行只给高度加 0.02，朝向保持不变。下一步，<code>robot.pose</code> 会在 SIM 里求出一组关节角。把它们送回 <code>fk</code>，比较新旧位置，看看前两个数有没有变化。</p>
+<p>
+  这行只给高度加 0.02，朝向保持不变。下一步，<code>robot.pose</code> 会在 SIM 里求出一组关节角。把它们送回
+  <code>fk</code>，比较新旧位置，看看前两个数有没有变化。
+</p>
 
 <aside class="guide-note">
   <i data-icon="Tips"></i>

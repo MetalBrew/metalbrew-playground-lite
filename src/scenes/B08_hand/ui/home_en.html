@@ -1,25 +1,41 @@
 <h1>Wuji Hand 2</h1>
 
-<p>Curl just your index finger and keep the other four still. How many joint readings would change on a <strong>Wuji Hand 2</strong>? Watch the robot’s right hand and follow the numbers as it moves.</p>
+<p>
+  Curl just your index finger and keep the other four still. How many joint readings would change on a
+  <strong>Wuji Hand 2</strong>? Watch the robot’s right hand and follow the numbers as it moves.
+</p>
 
 <a class="guide-card" href="#file/notebook.ipynb">
   <i data-icon="Notebook"></i>
-  <span><strong>Open notebook</strong><small>Find four index finger readings among 20 joint angles</small></span>
+  <span
+    ><strong>Open notebook</strong><small>Find four index finger readings among 20 joint angles</small></span
+  >
   <i data-icon="Right"></i>
 </a>
 
 <h2><i data-icon="HandUp"></i>Find the index finger</h2>
 
-<p>Click the robot avatar in the toolbar and check that Hand 2 is selected on the robot display. After setup, <code>hand.angles</code> gives five rows from thumb to little finger, each with four angles. Python counts from zero, so <code>[1]</code> selects the second row, the index finger.</p>
+<p>
+  Click the robot avatar in the toolbar and check that Hand 2 is selected on the robot display. After setup,
+  <code>hand.angles</code> gives five rows from thumb to little finger, each with four angles. Python counts
+  from zero, so <code>[1]</code> selects the second row, the index finger.
+</p>
 
 <pre><code>hand.angles[1]
 hand.bend("index", 0.6)</code></pre>
 
-<p>The second line asks the two joints nearest the fingertip to bend by 0.6 radians each. It returns all four measured angles. Compare the last two readings, then try 0.3 and watch where the fingertip lands.</p>
+<p>
+  The second line asks the two joints nearest the fingertip to bend by 0.6 radians each. It returns all four
+  measured angles. Compare the last two readings, then try 0.3 and watch where the fingertip lands.
+</p>
 
 <aside class="guide-note">
   <i data-icon="Tips"></i>
-  <p>With two dexterous hands, run the final cell after straightening the index finger. Watch the left index and right middle finger take turns. <code>hand.feedback()["tips"]</code> estimates fingertip positions from joint readings.</p>
+  <p>
+    With two dexterous hands, run the final cell after straightening the index finger. Watch the left index
+    and right middle finger take turns. <code>hand.feedback()["tips"]</code> estimates fingertip positions
+    from joint readings.
+  </p>
 </aside>
 
 <h2 data-interactive><i data-icon="Hands"></i>Give the fingers a rhythm</h2>
@@ -27,7 +43,10 @@ hand.bend("index", 0.6)</code></pre>
 <nav class="guide-stack" data-interactive>
   <a class="guide-card" href="#chat">
     <i data-icon="Robot"></i>
-    <span>Alternate bending and straightening the simulated right index and middle fingers for two beats each. Restore the initial pose.</span>
+    <span
+      >Alternate bending and straightening the simulated right index and middle fingers for two beats each.
+      Restore the initial pose.</span
+    >
     <i data-icon="Right"></i>
   </a>
   <a class="guide-card" href="#chat">

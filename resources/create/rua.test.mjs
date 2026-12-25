@@ -160,14 +160,18 @@ test('A repeated batch folds across streamed updates, preserving results and sep
     { method: 'state', sourceEnd: 55 },
     { method: 'goto', sourceEnd: 55, args: { dry_run: true } },
     { method: 'goto', sourceEnd: 55 },
-  ]) recordActivity(call, step);
+  ])
+    recordActivity(call, step);
   call.result = 'OK';
   assert.deepEqual(paint(), { count: 123, failed: 1, state: 'thinking' });
   assert.equal(rows.size, 4);
   const history = timeline();
   assert.deepEqual(history.append(call)(), paint());
   assert.equal(history.rows.size, 4);
-  assert.deepEqual([...history.rows].map((r) => !!r.robot), [false, false, false, true]);
+  assert.deepEqual(
+    [...history.rows].map((r) => !!r.robot),
+    [false, false, false, true],
+  );
 });
 
 test('An acknowledged launch stays pending and only overlaps concurrent work, including across cells', () => {
@@ -604,10 +608,22 @@ test('switching REAL arms only writes the selected arm and ignores unrelated mis
     ],
   });
   await device.start(null, {}, true, [joints[1]]);
-  device.write([[10, 20], [1, 2], [NaN, 0.8], [0, 0], [0.1, 0.2]]);
+  device.write([
+    [10, 20],
+    [1, 2],
+    [NaN, 0.8],
+    [0, 0],
+    [0.1, 0.2],
+  ]);
   device.stop();
   await device.start(null, {}, true, [joints[0]]);
-  device.write([[10, 20], [1, 2], [0.6, NaN], [0, 0], [0.1, 0.2]]);
+  device.write([
+    [10, 20],
+    [1, 2],
+    [0.6, NaN],
+    [0, 0],
+    [0.1, 0.2],
+  ]);
   device.stop();
   assert.deepEqual(requests, ['acquire-joints', 'acquire-joints']);
   assert.deepEqual(

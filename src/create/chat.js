@@ -73,7 +73,11 @@ export function createChat() {
     following = false;
   });
   function follow(conversation) {
-    if (chat === conversation && following && !messages.querySelector('.rua-execution[open] .agent-action[open]'))
+    if (
+      chat === conversation &&
+      following &&
+      !messages.querySelector('.rua-execution[open] .agent-action[open]')
+    )
       messages.scrollTop = messages.scrollHeight;
   }
   messages.addEventListener(
@@ -157,7 +161,7 @@ export function createChat() {
       const next = await compactHistory(item, await composer.withReasoning(config), !chat.binding);
       if (!next || item.messages !== history || chat.at(-1) !== item || task) return;
       item.debug?.record('context.compacted', { manual: true, before: history.length, after: next.length });
-      (item.contexts ??= []).push(history);
+      if (item.debug && item.debug.recording !== 'off') (item.contexts ??= []).push(history);
       item.messages = next;
       if (item.usage) delete item.usage.totalTokens;
       composer.refreshUsage();

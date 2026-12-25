@@ -8,7 +8,8 @@ export default {
     language: 'Language',
     holiday: 'Holiday decorations',
     agentDebug: 'Agent debug mode',
-    agentDebugHint: 'Also log model requests, responses and stream events from the next turn. Not required for chat export.',
+    agentDebugHint:
+      'Also log model requests, responses and stream events from the next turn. Not required for chat export.',
     holidayHint: 'Show snow, Christmas trees and Santa hats on robots',
     performance: 'Reduce rendering detail for smoother scenes',
     repository: 'Repository',
@@ -18,8 +19,7 @@ export default {
     cancel: 'Cancel',
     close: 'Close settings',
     done: 'Settings reset',
-    warning:
-      'Reset settings and clear API keys. Keep workspace files and chats.',
+    warning: 'Reset settings and clear API keys. Keep workspace files and chats.',
     llm: 'Language model',
     speech: 'Speech',
     saved: 'Saved in this browser',
@@ -609,9 +609,7 @@ export default {
     stateChanged: 'Scene state changed. Press and hold again.',
   },
   physics: {
-    ik: 'KeyIK inverse kinematics',
     invalidConstraints: 'Non-finite position or velocity in collision constraints',
-    avoidance: 'Collision avoidance',
     keyikFailed: 'MuJoCo could not load the KeyIK robot model.',
     loadFailed: (reason) => `MuJoCo model failed to load: ${reason}`,
     stopped: (reason) => `Simulation stopped: ${reason}`,
@@ -623,11 +621,6 @@ export default {
     pause: (title) => `Pause ${title}`,
     play: (title) => `Play ${title}`,
     position: (title) => `${title} playback position`,
-  },
-  qp: {
-    title: 'Quadratic programming',
-    workspace: 'Insufficient DAQP workspace',
-    invalid: 'Invalid DAQP solution',
   },
   replay: {
     title: 'Task replay',
@@ -796,7 +789,6 @@ export default {
     playbackFailed: 'Could not play the preview. Close this window and record again.',
   },
   imitation: {
-    collision: 'Video motion collision avoidance',
     initialCollision: 'The initial robot pose contains a self-collision',
     initialLimits: 'The initial robot pose exceeds joint limits',
     format: 'This browser cannot read the video. Try MP4 or WebM.',

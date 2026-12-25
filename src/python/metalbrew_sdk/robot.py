@@ -1,5 +1,4 @@
 import inspect
-import json
 import math
 from contextlib import ExitStack, contextmanager
 from functools import cached_property
@@ -484,8 +483,8 @@ class Robot:
             if goal is not None and lift_height is not None:
                 target = Pose(target.position - [0, 0, lift_height], target.quaternion)
             goals.append(target)
-        targets = [np.c_[p.rotation, p.position].tolist() for p in goals]
-        angles = self.keyik_path(q, [targets])[0]
+        targets = np.stack([np.c_[p.rotation, p.position] for p in goals])
+        angles = self.keyik_path(q, targets)[0]
         return dict(zip(self.body_names, angles.tolist(), strict=True))
 
     @property
@@ -500,23 +499,19 @@ class Robot:
 
     def keyik_path(self, start, targets):
         names = self.body_names
-        payload = {
-            "angles": dict(zip(names, start[self.body_axes].tolist(), strict=True)),
-            "targets": targets,
-        }
-        result = wait(
-            self.backend.transport.solve, json.dumps(payload, allow_nan=False)
-        ).to_py()
+        angles = dict(zip(names, start[self.body_axes].tolist(), strict=True))
+        result = wait(self.backend.transport.solve, angles, targets.ravel()).to_py()
         if "why" in result:
             raise KeyIKError(result)
-        return np.asarray(result["frames"])[
-            :, [result["joints"].index(name) for name in names]
-        ]
+        frames = np.asarray(result["frames"]).reshape(-1, len(names))
+        return frames[:, [result["joints"].index(name) for name in names]]
 
     def motion(self):
         backend = self.connect()
         hands = [
-            i for i, side in enumerate(SIDES) if backend.tool(side) == "wuji_hand2"
+            i
+            for i, side in enumerate(SIDES)
+            if backend.tool(side, online=True) == "wuji_hand2"
         ]
         return self.control_session(
             gripper=True, hands=hands if "gripper" not in backend.capabilities else None
@@ -897,7 +892,7 @@ class Robot:
             command[3].fill(0)
         if not np.isfinite(command[4]).all():
             raise ValueError("Nonfinite MIT torque")
-        control.backend.control_mit(*command)
+        control.backend.transport.control(command)
         if self.observe is not None:
             self.observe(control.feedback, command, command[4])
 
