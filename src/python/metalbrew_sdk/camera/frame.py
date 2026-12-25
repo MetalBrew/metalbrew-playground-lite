@@ -1,3 +1,4 @@
+from copy import copy
 from functools import lru_cache
 from itertools import count
 
@@ -104,7 +105,6 @@ class CameraFrame:
             focal, maps = calibration_maps(*rgb.shape[1::-1])
             rgb = cv2.remap(rgb, *maps, cv2.INTER_LINEAR)
         else:
-            # Wrist streams are already rectilinear. Use the mount's nominal vertical FOV.
             focal = rgb.shape[0] / (2 * np.tan(np.deg2rad(fov) / 2)) if fov else None
         return CameraFrame(
             rgb,
@@ -138,21 +138,32 @@ class CameraFrame:
         ):
             raise ValueError("Crop outside frame")
         region = np.s_[y : y + h, x : x + w]
-        return CameraFrame(
-            self.rgb[region],
-            None if self.depth is None else self.depth[region],
-            self.position,
-            self.rotation,
-            self.focal,
-            self.time,
-            camera=self.camera,
-            instance=self.instance,
-            sequence=self.sequence,
-            ev=self.ev,
-            principal=self.principal - [x, y],
-            frame_id=self.frame_id,
-            sync=self.sync,
-        )
+        frame = copy(self)
+        frame.rgb = self.rgb[region]
+        if self.depth is not None:
+            frame.depth = self.depth[region]
+        frame.principal = self.principal - [x, y]
+        frame.calibration = None
+        return frame
+
+    def resized(self, width):
+        from .vision import opencv
+
+        if self.focal is None:
+            raise ValueError("Calibrate the full frame before resizing")
+        scale = width / self.rgb.shape[1]
+        if scale == 1:
+            return self
+        cv = opencv()
+        frame = copy(self)
+        frame.rgb = cv.resize(self.rgb, None, fx=scale, fy=scale)
+        if self.depth is not None:
+            frame.depth = cv.resize(
+                self.depth, None, fx=scale, fy=scale, interpolation=cv.INTER_NEAREST_EXACT
+            )
+        frame.focal = self.focal * scale
+        frame.principal = (self.principal + 0.5) * scale - 0.5
+        return frame
 
     def project(self, xyz):
         """Project base-frame points into this (possibly cropped) frame."""
@@ -187,19 +198,17 @@ class CameraFrame:
     def rays(self, uv):
         if self.rotation is None:
             raise ValueError("Camera calibration unavailable")
-        xy = (np.atleast_2d(uv) - self.principal) / self.focal
+        pixels = np.atleast_2d(uv)
+        width, height = self.rgb.shape[1::-1]
+        if not ((pixels >= 0) & (pixels <= (width - 1, height - 1))).all():
+            raise ValueError(f"Pixel outside {width}x{height} frame")
+        xy = (pixels - self.principal) / self.focal
         return np.c_[xy, np.ones(len(xy))] @ self.rotation.T
 
     def deproject(self, uv):
         if self.depth is None:
             raise ValueError("A calibrated depth frame is required")
-        pixels = np.atleast_2d(uv)
-        if (
-            not np.isfinite(pixels).all()
-            or np.any(pixels < 0)
-            or np.any(pixels > np.array(self.depth.shape[::-1]) - 1)
-        ):
-            raise ValueError("Pixel outside frame")
-        u, v = np.rint(pixels).astype(int).T
+        rays = self.rays(uv)
+        u, v = np.rint(np.atleast_2d(uv)).astype(int).T
         z = self.depth[v, u, None]
-        return self.position + self.rays(uv) * np.where(z > 0, z, np.nan)
+        return self.position + rays * np.where(z > 0, z, np.nan)

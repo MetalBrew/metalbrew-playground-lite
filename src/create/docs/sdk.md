@@ -185,6 +185,7 @@ f = robot.look("head", grid=True)
   REAL 下 `robot.image()` 和 `robot.camera("head", raw=True)` 直接读取最新 RGB。
   `g = views["head"].calibrated()` 可直接校正已有完整原帧，再在 `g` 中选点和裁剪。SIM 和已校正帧直接返回自身。
   默认标定帧用当前关节估计外参，`sync="current-state-estimate"`，不保证与曝光同步。缺少外参仍能读 RGB。
+  `h = g.resized(640)` 等比缩放标定帧，同步更新焦距、主点和深度。用 `robot.look(h, grid=True)` 选点后，将同一个 h 传给 `robot.to_world`。z 为该点在基座系的高度，未知时用标签或双视图定位。
   SIM 可指定 `robot.camera("right", resolution=(2304,2304), depth=False)`。
 - `robot.to_world(f, xy)` 用深度反投影，`z=高度` 与已知水平平面求交，`pair=(g,uv)` 用两帧对应像素三角化。
   `robot.to_pixel(xyz,f)` 做相反的投影。光滑物体、重复纹理和近似平行的射线容易产生误差。
@@ -212,6 +213,8 @@ f = robot.look("head", grid=True)
 - `robot.goto(xyz, by=delta, side="right")` 的 `by` 用米，省略 xyz 时相对当前 TCP。
   `robot.arc(center, angle, axis="z")` 绕轴转动位置和姿态。弧角及 yaw、pitch、roll 用度，关节用弧度，四元数顺序 wxyz。
   可选 `dry_run=True` 只规划路径，读 `.ok` 和失败时的 `.why`。预演不预测道具接触。
+  数值 IK 默认固定腰部。`goto(..., waist=True, dry_run=True)` 联合求解腰部和本侧手臂，对侧手臂随躯干运动。预演的 `joints` 含腰部目标角，对侧反馈完整时 `opposite_wrist` 给出其预计腕部位姿。执行时同样传 `waist=True`。升降柱上升 Δh 后，静止物体在基座系的 z 减少 Δh，应重新观测。
+  允许调整俯仰角时，`goto(..., pitch=[90,75,60,45], dry_run=True)` 按顺序预演，首个通过的角度在 `.pitch`，此前失败原因在 `.rejected`。实际移动只接受单个角度。数值 IK 未收敛时，`segment/segments` 标出失败路径步，`ik_error` 为该步残差。
   REAL 单臂 IK 预演需要腰部和本侧关节角，KeyIK 需要腰部和双臂。其他关节反馈缺失时跳过受影响的下游连杆，仍检查可测部分，预演返回 `warning`。
   RUA 在 SIM 和 REAL 按关节路径采样估计本机自碰撞，按最大关节变化 0.025 弧度细分，不另加间隙。模型穿透超过 1 毫米会拒绝动作，允许从已有接触中退出。预演返回 `.ok=False` 和 `.why`，实际调用在该动作下发前抛错，需调整目标或增加途经点。检查不涵盖环境、其他机器人或采样点间的连续碰撞。
   成功预演还返回 `joints` 和 `duration`。实际执行时规划失败抛出异常，不下发轨迹。已下发后中断则需读取最新反馈。

@@ -347,6 +347,7 @@ class RUA(Vision):
         side="right",
         speed=0.15,
         linear=True,
+        waist=False,
         dry_run=False,
         solver=None,
     ):
@@ -379,24 +380,34 @@ class RUA(Vision):
             target = target + np.asarray(by, float).reshape(3)
         if quaternion is not None:
             target = np.r_[target, np.asarray(quaternion, float).reshape(4)]
-        return Result(
-            self.request(
-                "goto",
-                side=side,
-                target=target.tolist(),
-                other=other,
-                anchor=anchor,
-                hands=hands,
-                relative=xyz is None,
-                angles=angles,
-                grip=grip,
-                hand=hand,
-                speed=speed,
-                linear=linear,
-                dry_run=dry_run,
-                solver=self.solver if solver is None else solver,
-            )
+        options = dict(
+            side=side,
+            target=target.tolist(),
+            other=other,
+            anchor=anchor,
+            hands=hands,
+            relative=xyz is None,
+            grip=grip,
+            hand=hand,
+            speed=speed,
+            linear=linear,
+            waist=waist,
+            dry_run=dry_run,
+            solver=self.solver if solver is None else solver,
         )
+        if np.ndim(pitch) == 0:
+            return Result(self.request("goto", angles=angles, **options))
+        if not dry_run or np.ndim(pitch) != 1 or not len(pitch):
+            raise ValueError("Pitch candidates require dry_run=True and a nonempty list")
+        rejected = []
+        for angle in map(float, pitch):
+            result = Result(self.request("goto", angles=[yaw, angle, roll], **options))
+            if result.ok:
+                result["pitch"] = angle
+                break
+            rejected.append({"pitch": angle, "why": result.why})
+        result["rejected"] = rejected
+        return result
 
     def arc(
         self,
