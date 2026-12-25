@@ -488,8 +488,8 @@
   background: var(--surface-hover);
 }
 @container (width < 420px) {
-  .is-rua .studio-compose-row:has(.agent-access:not([hidden])),
-  .mobile-workspace .is-rua .studio-compose-row:has(.studio-stop) {
+  .cr-chat .studio-compose-row:has(.agent-access:not([hidden])),
+  .mobile-workspace .cr-chat .studio-compose-row:has(.studio-stop) {
     flex-wrap: wrap;
     & > :is([data-studio='attach'], .agent-access) {
       order: -1;

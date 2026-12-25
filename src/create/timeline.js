@@ -356,11 +356,12 @@ export function timeline(turn, item, userMessage, binding, follow) {
 export function showFiles(user, item) {
   if (!item.paths.length) return;
   const files = element('div', 'agent-files');
+  let imageNumber = 0;
   for (const [i, path] of item.paths.entries()) {
     if (item.previews?.[i]) {
       const photo = renderOutputImage(item.previews[i]);
       photo.title = path;
-      if (item.photos) photo.dataset.reference = i + 1;
+      if (item.photos) photo.dataset.reference = ++imageNumber;
       photo.querySelector('img').alt = path.split('/').pop();
       files.append(photo);
     } else {

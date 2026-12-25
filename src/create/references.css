@@ -24,6 +24,25 @@
   font: inherit;
   padding: 10px;
 }
+.rua-cameras {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  overflow-x: auto;
+}
+.rua-capture .rua-cameras button {
+  flex: 0 0 clamp(92px, 17vw, 136px);
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 100%;
+  gap: 4px;
+  padding: 5px;
+  font-size: 12px;
+  overflow: hidden;
+  background: var(--surface-low);
+}
+.rua-cameras canvas { width: 100%; border-radius: 9px; background: #111318; }
+.rua-cameras [aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--accent); }
 .rua-capture-area {
   min-height: 0;
   flex: auto;
@@ -41,6 +60,9 @@
   min-width: 0;
   touch-action: none;
   cursor: crosshair;
+}
+.rua-cameras:not([hidden]) + .rua-capture-area canvas {
+  max-height: min(53dvh, max(96px, 90dvh - 315px));
 }
 .rua-capture [hidden] { display: none !important; }
 .rua-capture-area span:not(:empty) { padding: 32px; }
@@ -65,5 +87,5 @@
 }
 .agent-files [data-reference]::before { content: attr(data-reference); position: absolute; top: 5px; left: 5px; pointer-events: none; }
 @container (width < 420px) {
-  .is-rua .studio-compose-row:has(.agent-access:not([hidden])) .rua-shot { order: -1; }
+  .cr-chat .studio-compose-row:has(.agent-access:not([hidden])) .rua-shot { order: -1; }
 }

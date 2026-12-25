@@ -2,6 +2,7 @@ import Robot from '@icon-park/svg/es/icons/Robot';
 import { Skill } from '../ui/custom-icons.js';
 import { skillChip } from './draft.js';
 import Upload from '@icon-park/svg/es/icons/Upload';
+import Picture from '@icon-park/svg/es/icons/Picture';
 import FileText from '@icon-park/svg/es/icons/FileText';
 import { locale, msg } from '../locales/index.js';
 import { element, button } from '../ui/controls.js';
@@ -87,8 +88,11 @@ export function createMentions(form, input, selectFile, command) {
       list.append(row);
     }
     if (matches('RUA ' + t.openRua)) option(Robot, t.openRua, '/RUA', () => command('rua'));
-    if (!query || matches(t.attach))
-      option(Upload, t.attach, 'upload/', () => form.querySelector('.studio-media').click());
+    if (matches(msg.studio.attach))
+      option(Picture, msg.studio.attach, locale === 'zh' ? '对话参考' : 'Chat reference', () => form.querySelector('.studio-media').click());
+    const upload = locale === 'zh' ? '上传到工作区' : 'Upload to workspace';
+    if (matches(upload) || matches(t.attach))
+      option(Upload, upload, 'upload/', () => form.querySelector('.agent-upload').click());
     const filtered = skills.filter((s) => matches([s.zh, s.en, '$' + s.id].join(' ')));
     if (filtered.length) list.append(element('strong', '', t.skills));
     for (const skill of filtered) {
