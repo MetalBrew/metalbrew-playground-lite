@@ -26,7 +26,7 @@ let request,
   output = '',
   sourceEnd = 0;
 function print(line) {
-  output = (output + line + '\n').slice(-24000);
+  output += line + '\n';
 }
 
 async function init() {

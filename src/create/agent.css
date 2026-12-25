@@ -145,13 +145,10 @@
   position:relative; z-index:1; margin-inline-start:3px; background:var(--card); box-shadow:inset 0 0 0 1px var(--border-soft)
 }
 @container (width < 476px) {
-  .cr-heading:has(.agent-debug-export:not([hidden])):has(.agent-robots, > [aria-haspopup]:not([hidden])) > button:not(.agent-debug-export) span { display:none }
+  .cr-heading:has(.agent-robots, > [aria-haspopup]:not([hidden])) > button:not(.agent-export) span { display:none }
 }
 @container (width < 340px) {
-  .cr-heading:has(.agent-debug-export:not([hidden])) > button span { display:none }
-}
-@container (width < 390px) {
-  .cr-heading:has(.agent-robots) > button:not(.agent-debug-export) span { display:none }
+  .cr-heading > button span { display:none }
 }
 @container (width < 440px) {
   .is-rua .cr-heading:has(> [aria-haspopup]:not([hidden])) > button span { display:none }

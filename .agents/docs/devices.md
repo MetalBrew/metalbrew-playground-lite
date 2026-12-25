@@ -31,6 +31,7 @@ Lite 负责页面会话、用户动作输入、协议处理、可选平滑和速
   列表入口将配对表单放在模拟交互屏的位置。Lite 与 S31 MOSAICO 用同一套 Pairing Mono 字形区分数字 0 和字母 O。
 - [connection.js](../../src/sim2real/connection.js) 处理 WebRTC。输入或粘贴四位配对码，也可以粘贴带 `pair` 参数的 Playground 链接。
   点击单格可改错。地址查询与 ICE 收集并行，有多个网络路径时优先展示以太网。手动 IP 使用局域网连接并核对六位验证码。会话、关节数据和相机分别使用 session、state 和 camera 通道。控制帧携带递增的 sequence，释放授权时通过 session 提交末帧。仅 Notebook 和 RUA 装配真机 XML。
+- [真机模型装配](../../src/workspace/instances.js)按侧使用实际末端的惯量。夹爪子树已包含完整负载，装配时移除仿真模板腕部的默认惯量，避免运动时重复计算重力补偿，释放控制后与 OS 保持力矩产生跳变。
 - [worker.js](../../src/sim2real/worker.js) 将网关状态接给 Notebook SDK。读取设备不要求电机使能，写入由真实会话申请整机、指定关节或独立手的控制。
   Playground 默认允许已配对的 Wi-Fi 和以太网会话申请控制。Gateway 启用 `--wifi-read-only` 时，Wi-Fi 仅可读取。
   按握手的 `controlAllowed` 判断权限，`link.ethernet` 只标识链路。

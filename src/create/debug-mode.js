@@ -1,19 +1,20 @@
+import { createTrace } from './debug.js';
+
 const key = 'metalbrew.agentDebug';
 export let agentDebug = false;
-export let startDebug;
+let generation = 0;
 
-export async function setAgentDebug(enabled) {
+export function startDebug(chat) {
+  const current = generation;
+  return createTrace(chat, () => true, () => agentDebug && current === generation);
+}
+
+export function setAgentDebug(enabled) {
   agentDebug = enabled;
   try {
     localStorage.setItem(key, String(enabled));
   } catch {}
-  if (enabled) {
-    const { createTrace } = await import('./debug.js');
-    if (!agentDebug) return;
-    const start = (chat) => createTrace(chat, () => startDebug === start);
-    startDebug = start;
-  } else startDebug = undefined;
-  window.dispatchEvent(new Event('agent-debug-change'));
+  generation++;
 }
 
 try {

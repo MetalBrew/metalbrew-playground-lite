@@ -57,6 +57,10 @@ def call(op, *, channel=None, **args):
                 side = "both" if args.get("other") is not None else args["side"]
                 print(op, side, brief(feedback(value)))
         return value
+    return camera_frame(result)
+
+
+def camera_frame(result):
     meta = json.loads(result["frame"])
     shape = meta.pop("shape")
     for key in ("position", "rotation"):
@@ -260,10 +264,26 @@ class SessionRobot(RUA):
         if isinstance(cam, str):
             self._plan_views(cam, **settings)
             try:
-                return super().look(cam, **settings)
+                if cam != "all":
+                    return super().look(cam, **settings)
+                if not hasattr(self, "backend"):
+                    self.state()
+                frames = super().look(cam, **settings) if self.cameras else {}
+            except (RuntimeError, ValueError, OSError) as exc:
+                if cam != "all":
+                    raise
+                print("Onboard views unavailable:", exc)
+                frames = {}
             finally:
-                # A REAL multi-view request can return fewer frames than advertised.
                 reserve([])
+            options = {k: settings[k] for k in ("grid", "marks", "crop") if k in settings}
+            for key, packet in call("views", channel="environment").items():
+                if "error" in packet:
+                    print(key, "unavailable:", packet["error"])
+                    continue
+                frames[key] = camera_frame(packet)
+                self.look(frames[key], **options)
+            return frames
         if isinstance(cam, CameraFrame):
             crop = settings.get("crop")
             size = cam.rgb.shape[1::-1] if crop is None else crop[2:]
@@ -510,7 +530,7 @@ def observe(cam="all", crop=None):
         "waist rad",
         brief({n: row[0] for n, row in state.joints.items() if n.startswith("waist_")}),
     )
-    if state.cameras and cam is not None:
+    if cam is not None:
         try:
             if cam == "all":
                 if crop is not None:
@@ -527,7 +547,7 @@ def observe(cam="all", crop=None):
             print("Views unavailable:", exc)
         else:
             scope["views"].update(views)
-            scope["f"] = next(iter(views.values()))
+            scope["f"] = next(iter(views.values()), None)
             for key, frame in views.items():
                 prior = before["views"].get(key)
                 repeated = prior is not None and (

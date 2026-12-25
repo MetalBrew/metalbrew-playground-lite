@@ -154,12 +154,16 @@ export async function assemble(xml, robots, additions) {
     if (device) {
       deviceJoints(doc, section, body, robot);
       for (const [side, tool] of Object.entries(device)) {
-        if (tool && (tool === 'wuji_hand2') === (template.effector === 'hand')) continue;
+        if (template.effector === 'hand') continue;
+        const wrist = side + '_wrist_pitch_link';
+        const mount = body.querySelector('body[name="' + robot.id + '/' + wrist + '"]');
+        if (tool === 'gripper') {
+          mount.querySelector(':scope > inertial').remove();
+          continue;
+        }
         const belongs = ([, node]) =>
           [...node.attributes].some((a) => refs.test(a.name) && a.value.startsWith(side + '/'));
         links = links.filter((row) => !belongs(row));
-        const wrist = side + '_wrist_pitch_link';
-        const mount = body.querySelector('body[name="' + robot.id + '/' + wrist + '"]');
         if (!tool) {
           mount.querySelector('body[name^="' + robot.id + '/' + side + '/"]')?.remove();
           continue;

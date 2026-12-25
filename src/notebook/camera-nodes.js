@@ -93,7 +93,6 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
       }));
     });
   }
-  // Extra lenses are independent preview sources. RUA keeps one logical head channel.
   function previews(mode) {
     return mounted(mode).flatMap((channel) =>
       [channel.name, ...channel.lenses.filter((name) => name !== channel.name)].map((name, i) => ({
@@ -172,7 +171,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     const node = (mode === 'sim' ? sim() : realCameras()).find((c) => c.id === id);
     const body =
       !node &&
-      (preview ? previews(mode) : mounted(mode)).find((c) => c.id === id && (!robot || c.robot === robot));
+      (preview || robot ? previews(mode) : mounted(mode)).find((c) => c.id === id && (!robot || c.robot === robot));
     if (!body && (!node || (robot && !allowed(node, robot, mode)))) throw Error('Camera unavailable: ' + id);
     let frame;
     if (mode === 'sim') {
@@ -187,12 +186,31 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
   }
   async function rua({ op, id }, robot) {
     if (op === 'list') return { json: JSON.stringify(visible(robot)) };
+    if (op === 'views') {
+      const mode = backend();
+      const primary = mode === 'real' ? 'head_camera' : 'head_left_camera';
+      const sources = previews(mode)
+        .filter((c) => c.robot === robot && c.key === 'head' && c.lens !== primary)
+        .map((c) => ['onboard/' + c.lens, c.id, 'onboard']);
+      for (const node of visible(robot)) sources.push(['external/' + node.id, node.id, 'external']);
+      const entries = await Promise.all(sources.map(async ([key, source, sync]) => {
+        try {
+          return [key, await cameraFrame(source, robot, sync)];
+        } catch (error) {
+          return [key, { error: error.message }];
+        }
+      }));
+      return { views: Object.fromEntries(entries) };
+    }
     if (op === 'onboard') {
       const match = mounted().find((c) => c.robot === robot && c.key === id);
       if (!match) throw Error('Unknown onboard camera');
       id = match.id;
     } else if (op !== 'read' || typeof id !== 'string' || id.includes('/'))
       throw Error('Unknown camera operation');
+    return cameraFrame(id, robot, op === 'onboard' ? 'onboard' : 'external');
+  }
+  async function cameraFrame(id, robot, sync) {
     const { width, height, rgb, sequence, fov } = await read(id, robot);
     const focal = fov ? height / (2 * Math.tan((fov * Math.PI) / 360)) : null;
     return {
@@ -204,7 +222,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
         rotation: null,
         focal,
         sequence,
-        sync: op === 'onboard' ? 'onboard' : 'external',
+        sync,
       }),
     };
   }

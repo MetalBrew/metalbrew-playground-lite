@@ -8,7 +8,7 @@ export default {
     language: '语言',
     holiday: '节日装扮',
     agentDebug: 'Agent 调试模式',
-    agentDebugHint: '从下一轮记录对话、代码和相机画面。刷新后清除，分享前请检查。',
+    agentDebugHint: '从下一轮额外记录模型请求、响应和流式片段。导出会话无需开启。',
     holidayHint: '在场景中显示雪景、圣诞树和机器人的圣诞帽',
     performance: '降低渲染精度，提升场景流畅度',
     repository: '项目仓库',
@@ -323,8 +323,7 @@ export default {
     editPrompt: '编辑消息',
     retryTurn: '重新回答',
     copyPrompt: '复制消息',
-    debugData: '调试数据',
-    exportDebug: '导出会话调试数据',
+    exportChat: '导出会话',
     copyAnswer: '复制整段回复',
     workedFor: (hours, minutes, seconds) =>
       `用时${hours ? hours + '小时' : ''}${hours || minutes ? minutes + '分钟' : ''}${seconds}秒`,

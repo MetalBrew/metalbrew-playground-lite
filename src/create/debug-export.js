@@ -3,7 +3,7 @@ import { toBase64 } from '../authoring/base64.js';
 import { privateField, redact } from './debug.js';
 
 const fields =
-  'prompt sender photo sent directory paths scene backend answer final finalAt reason outcome elapsed error notes skills'.split(
+  'prompt sender userTask photo sent directory paths previews attachments scene backend model answer final finalAt reason outcome elapsed error notes skills solver undone'.split(
     ' ',
   );
 
@@ -25,11 +25,9 @@ export function debugFile(chat, id, apiKey) {
     const name = path.slice(1);
     if (data instanceof Uint8Array) {
       const base64 = toBase64(data);
-      if (!media.has(base64)) {
-        media.set(base64, name);
-        files.set(name, data);
-      }
-      paths.set(data, media.get(base64));
+      media.set(base64, name);
+      files.set(name, data);
+      paths.set(data, name);
     } else files.set(name, redact(data, apiKey));
   }
 
@@ -74,7 +72,6 @@ export function debugFile(chat, id, apiKey) {
     const turn = index + 1;
     const events = item.debug?.events ?? [];
     const running = chat.task?.item === item;
-    const detailed = events.some((event) => event.type === 'turn.end') || (running && item.debug?.active());
     const usage = item.usage;
     const number = String(turn).padStart(4, '0');
     const records = [];
@@ -83,11 +80,17 @@ export function debugFile(chat, id, apiKey) {
       write(path, data);
       records.push(path + '.json');
     }
-    if (item.calls.length)
+    if (item.calls.length) save('tools/calls', item.calls);
+    if (item.executions?.length)
       save(
-        'tools/calls',
-        item.calls.map(({ frames, ...call }) => call),
+        'rua/executions',
+        item.executions.map((phase) => ({
+          ...phase,
+          messages: phase.messages.map((message) => ({ ...message, photo: message.photo })),
+        })),
       );
+    const changes = running ? chat.task.diff : item.changes ?? item.diff;
+    if (changes?.size) save('workspace/changes', Object.fromEntries(changes));
     for (const [group, entries] of Map.groupBy(events, (event) => category(event.type))) save(group, entries);
     return {
       turn,
@@ -99,8 +102,9 @@ export function debugFile(chat, id, apiKey) {
         totalTokens: usage.totalTokens,
       },
       running,
+      contexts: item.contexts?.map((history) => history.map(context)),
       context: item.messages?.map(context),
-      recording: detailed ? 'on' : events.length ? 'partial' : 'off',
+      recording: item.debug?.recording ?? 'off',
       records,
     };
   });
@@ -122,10 +126,12 @@ export function debugFile(chat, id, apiKey) {
     id,
     kind: chat.binding ? 'rua' : 'global',
     robot: chat.binding?.id,
-    title: chat[0]?.subject,
+    backend: chat.binding?.backend ?? chat.at(-1)?.backend,
+    project: chat.binding?.project ?? chat.at(-1)?.scene,
+    title: chat[0]?.subject ?? chat.binding?.id ?? chat[0]?.prompt,
     turns: 'conversation/turns.json',
     messages: 'conversation/messages.json',
-    media: [...media.values()],
+    media: [...files.keys()].filter((path) => path.startsWith('media/')),
   });
   return pack(files);
 }
