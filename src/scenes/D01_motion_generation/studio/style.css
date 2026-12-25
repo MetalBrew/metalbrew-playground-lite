@@ -1,3 +1,6 @@
+.studio-actions {
+  transform: translateZ(0);
+}
 .studio-group {
   gap: 8px;
   color: var(--muted);

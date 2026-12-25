@@ -1,0 +1,69 @@
+.rua-capture[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(960px, 94vw);
+  padding: 16px;
+  gap: 12px;
+}
+.rua-capture :is(header, footer, .rua-frame-time) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rua-capture :is(select, input) {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+.rua-capture select {
+  color: inherit;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-low);
+  font: inherit;
+  padding: 10px;
+}
+.rua-capture-area {
+  min-height: 0;
+  flex: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #111318;
+  border-radius: 14px;
+  overflow: hidden;
+  color: white;
+}
+.rua-capture-area canvas {
+  max-width: 100%;
+  max-height: min(58dvh, max(96px, 100dvh - 220px));
+  min-width: 0;
+  touch-action: none;
+  cursor: crosshair;
+}
+.rua-capture [hidden] { display: none !important; }
+.rua-capture-area span:not(:empty) { padding: 32px; }
+.rua-capture-area span:empty, .rua-frame-time:empty { display: none; }
+.rua-capture-help { color: var(--ink-muted); font-size: 13px; }
+.rua-capture .cr-button { min-height: 40px; padding: 0 12px; border-radius: 14px; }
+.rua-capture footer .primary { margin-left: auto; color: var(--on-accent); background: var(--accent); }
+.rua-capture output { font-variant-numeric: tabular-nums; }
+.cr-chat .rua-shot { flex: none; width: 32px; height: 32px; padding: 0; }
+.cr-chat .rua-reference { display: flex; align-items: center; flex: none; border-radius: 10px; background: var(--surface-low); }
+.cr-chat .rua-reference button { padding: 4px; background: transparent; }
+.cr-chat .rua-reference img { width: 52px; object-fit: contain; }
+.cr-chat .rua-reference b, .agent-files [data-reference]::before {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--on-accent);
+  background: var(--accent);
+  border-radius: 50%;
+  min-width: 20px;
+  line-height: 20px;
+  text-align: center;
+}
+.agent-files [data-reference]::before { content: attr(data-reference); position: absolute; top: 5px; left: 5px; pointer-events: none; }
+@container (width < 420px) {
+  .is-rua .studio-compose-row:has(.agent-access:not([hidden])) .rua-shot { order: -1; }
+}

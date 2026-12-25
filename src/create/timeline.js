@@ -360,6 +360,7 @@ export function showFiles(user, item) {
     if (item.previews?.[i]) {
       const photo = renderOutputImage(item.previews[i]);
       photo.title = path;
+      if (item.photos) photo.dataset.reference = i + 1;
       photo.querySelector('img').alt = path.split('/').pop();
       files.append(photo);
     } else {

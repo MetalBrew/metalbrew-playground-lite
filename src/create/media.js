@@ -74,6 +74,7 @@ export async function collectImages(files, frames, origin, signal) {
     const info = {
       ...source,
       frame: i,
+      reference: frame.reference && { ...frame.reference, number: i + 1 },
       timestamp: times?.[i + 1],
       name: frame.name ?? origin.name,
       path,

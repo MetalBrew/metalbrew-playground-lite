@@ -341,6 +341,9 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     edit,
     access,
     visible,
+    async snapshot(id, robot) {
+      return createImageBitmap(draw(await read(id, robot)));
+    },
     agent,
     rua,
     stream,

@@ -230,7 +230,10 @@ export function createStudio({ page, stage, environment, generation, resource, p
       ? `<span class="studio-import-status" role="status">${msg.studio.importing}</span>`
       : motionBadges(action);
     const content = `${number}<span class="catalog-label" translate="${action.readonly ? 'yes' : 'no'}">${escape(action.metadata.name)}</span>${badges}`;
-    if (item.content !== content) item.innerHTML = item.content = content;
+    if (item.content !== content) {
+      item.innerHTML = content;
+      item.content = content;
+    }
     if (inPlaylist() || action.readonly || loading) {
       while (item.nextElementSibling) item.nextElementSibling.remove();
     }
@@ -276,7 +279,7 @@ export function createStudio({ page, stage, environment, generation, resource, p
     if (!elements) return;
     elements.updateDraft?.();
     const list = elements.library.querySelector('.studio-actions');
-    const rows = importing.slice().reverse();
+    const rows = importing.toReversed();
     for (const [group, items] of Map.groupBy(state.actions, (action) => action.example?.group)) {
       if (group) rows.push({ group, items });
       if (!group || expanded.has(group)) rows.push(...items);
@@ -500,7 +503,7 @@ export function createStudio({ page, stage, environment, generation, resource, p
     elements.library = insertStudioLibrary(
       elements.interaction,
       msg.studio.motions,
-      `${edgeViewport('library-viewport', '<div class="catalog-items studio-actions"></div>')}<div class="studio-library-buttons">${button('import', msg.studio.import, Import, 'studio-import-button')}${button('new', msg.studio.newMotion, FileEditing, 'primary')}</div>`,
+      `${edgeViewport('edge-composite library-viewport', '<div class="catalog-items studio-actions"></div>', { blur: false })}<div class="studio-library-buttons">${button('import', msg.studio.import, Import, 'studio-import-button')}${button('new', msg.studio.newMotion, FileEditing, 'primary')}</div>`,
       `<div class="studio-heading-actions">${button('clear-list', msg.studio.clearPlaylist, Delete, 'studio-icon')}${button('playlist', msg.studio.playlist, List, 'studio-playlist-button')}</div>`,
     );
     player = createMotionPlayer(elements.detail.parentElement);
@@ -716,6 +719,7 @@ export function createStudio({ page, stage, environment, generation, resource, p
       motionStream.dispose();
       visual?.setEnvironmentGhosted(false);
       runtime.dispose();
+      state.actions = [];
       releasePanelEdges?.();
       const release = () => {
         sidebar?.dispose();
