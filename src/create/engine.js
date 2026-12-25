@@ -401,6 +401,7 @@ export async function runLoop({
       }
       const windowed = imageWindow(messages);
       if (windowed) {
+        (item.contexts ??= []).push(messages);
         messages = item.messages = windowed.messages;
         item.debug?.record('context.images', { archived: windowed.archived });
         transport.commit();
@@ -416,6 +417,7 @@ export async function runLoop({
         );
         if (next) {
           item.debug?.record('context.compacted', { before: messages.length, after: next.length });
+          (item.contexts ??= []).push(messages);
           messages = item.messages = next;
           transport.commit();
         }

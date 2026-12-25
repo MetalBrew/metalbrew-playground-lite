@@ -19,6 +19,10 @@
   <body>
     <script type="module">
       import { msg } from './src/locales/index.js';
+      document.addEventListener('focus', ({ target }) => {
+        if (target.matches('textarea, input:not([type]), input[type=text], input[type=search], [contenteditable]:not([contenteditable=false])') && !target.lang)
+          target.lang = 'en';
+      }, true);
       if (/\/phone\/?$/.test(location.pathname)) {
         document.title = msg.site.phoneTitle;
         document.body.insertAdjacentHTML('afterbegin', '<main id="phone-app"></main>');

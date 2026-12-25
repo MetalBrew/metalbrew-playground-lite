@@ -157,6 +157,7 @@ export function createChat() {
       const next = await compactHistory(item, await composer.withReasoning(config), !chat.binding);
       if (!next || item.messages !== history || chat.at(-1) !== item || task) return;
       item.debug?.record('context.compacted', { manual: true, before: history.length, after: next.length });
+      (item.contexts ??= []).push(history);
       item.messages = next;
       if (item.usage) delete item.usage.totalTokens;
       composer.refreshUsage();
@@ -296,6 +297,7 @@ export function createChat() {
         );
         current.permission.revoke();
         item.debug?.record('workspace.undo');
+        item.undone = true;
         delete item.diff;
         item.messages?.push({
           role: 'user',
@@ -327,7 +329,7 @@ export function createChat() {
   fitExample.observe(full);
   const rua = element('span', 'cr-badge', 'RUA');
   heading.append(subject, rua, tags);
-  const exportDebug = button(msg.createMode.exportDebug, Download, async () => {
+  const exportChat = button(msg.createMode.exportChat, Download, async () => {
     const conversation = chat,
       id = activeId;
     try {
@@ -338,18 +340,9 @@ export function createChat() {
       runtime()?.ui.toast(error.message);
     }
   });
-  exportDebug.classList.add('agent-debug-export');
-  exportDebug.append(element('span', '', msg.createMode.debugData));
-  function updateExport() {
-    exportDebug.hidden = !startDebug;
-    exportDebug.disabled = !chat.length;
-    if (exportDebug.title === msg.createMode.exportDebug) return;
-    exportDebug.lastChild.textContent = msg.createMode.debugData;
-    exportDebug.title = msg.createMode.exportDebug;
-    exportDebug.setAttribute('aria-label', exportDebug.title);
-  }
-  window.addEventListener('agent-debug-change', updateExport);
-  header.append(heading, badges, exportDebug);
+  exportChat.classList.add('agent-export');
+  exportChat.append(element('span', '', msg.createMode.exportChat));
+  header.append(heading, badges, exportChat);
   function indicators() {
     rua.hidden = !chat.binding;
     if (chat.binding) {
@@ -378,7 +371,11 @@ export function createChat() {
       : subject.textContent + ' · /workspace/' + directory();
   }
   function updateTitle() {
-    updateExport();
+    exportChat.disabled = !chat.length;
+    if (exportChat.title !== msg.createMode.exportChat) {
+      exportChat.title = exportChat.lastChild.textContent = msg.createMode.exportChat;
+      exportChat.setAttribute('aria-label', exportChat.title);
+    }
     updateSubject();
     tags.hidden = !!chat.binding;
     global.hidden = !chat.length;
@@ -550,7 +547,10 @@ export function createChat() {
   function finish(turn, error) {
     const { item, view, conversation } = turn;
     if (conversation.task !== turn) return;
-    if (turn.diff && turn.diff === finishChanges()) item.diff = turn.diff;
+    if (turn.diff && turn.diff === finishChanges()) {
+      item.diff = turn.diff;
+      if (turn.diff.size) item.changes = new Map(turn.diff);
+    }
     cancelAnimationFrame(turn.frame);
     for (const call of item.calls)
       if (!call.result) {
@@ -797,7 +797,8 @@ export function createChat() {
       item.skills = conversation.at(-1)?.skills;
       item.solver = conversation.keyik ? 'keyik' : 'ik';
     }
-    if (startDebug) item.debug = startDebug(conversation);
+    item.model = config.model;
+    item.debug = startDebug(conversation);
     item.debug?.record('turn.start', { model: config.model, editing: !!editing });
     conversation.push(item);
     conversation.activity = item.sent;
@@ -927,7 +928,15 @@ export function createChat() {
         if (!workspaces.has(folder)) workspaces.set(folder, await boundProject(folder));
         signal.throwIfAborted();
       }
-      if (conversation.binding && pending.length) item.photos = pending;
+      if (pending.length) {
+        if (conversation.binding) item.photos = pending;
+        item.attachments = pending.map(({ id, folder, path, frame, file }) => ({
+          id,
+          name: file?.name ?? path,
+          data: frame?.data ?? workspaces.get(folder).files.get(path),
+          mediaType: frame?.mediaType ?? file?.type,
+        }));
+      }
       const images = photo
         ? [photo]
         : pending.flatMap(

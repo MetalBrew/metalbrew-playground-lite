@@ -2,18 +2,20 @@ import { protocol } from '../authoring/reasoning.js';
 
 // Edited conversations share earlier turns. Diagnostics never enter the model history.
 const pools = new WeakMap();
-export function createTrace(chat, active) {
+export function createTrace(chat, active, apiActive = active) {
   const events = [];
-  if (!pools.has(chat)) pools.set(chat, new Map());
-  const strings = pools.get(chat);
+  let recording = apiActive() ? 'partial' : 'off';
   function record(type, data) {
-    if (!active()) return;
+    if (!(type.startsWith('api.') ? apiActive() : active())) return;
     const id = events.length + 1;
+    if (type === 'turn.end' && apiActive()) recording = 'on';
     events.push({ id, time: Date.now(), type, ...data });
     return id;
   }
   function model(config, purpose) {
-    if (active()) return modelTrace({ record, strings, active }, config, purpose);
+    if (!apiActive()) return;
+    if (!pools.has(chat)) pools.set(chat, new Map());
+    return modelTrace({ record, strings: pools.get(chat), active: apiActive }, config, purpose);
   }
   function ruaReply(operation, reply) {
     if (!active()) return;
@@ -27,7 +29,7 @@ export function createTrace(chat, active) {
   function vision({ op, id, width, height, params }) {
     record('rua.vision', { op, model: id, width, height, params });
   }
-  return { events, record, model, ruaReply, active, vision };
+  return { events, record, model, ruaReply, vision, get recording() { return recording; } };
 }
 
 export const privateField =

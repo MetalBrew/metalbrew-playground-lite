@@ -8,7 +8,7 @@ export default {
     language: 'Language',
     holiday: 'Holiday decorations',
     agentDebug: 'Agent debug mode',
-    agentDebugHint: 'Records chat, code and camera frames from the next turn until reload. Review before sharing.',
+    agentDebugHint: 'Also log model requests, responses and stream events from the next turn. Not required for chat export.',
     holidayHint: 'Show snow, Christmas trees and Santa hats on robots',
     performance: 'Reduce rendering detail for smoother scenes',
     repository: 'Repository',
@@ -326,8 +326,7 @@ export default {
     editPrompt: 'Edit message',
     retryTurn: 'Retry',
     copyPrompt: 'Copy message',
-    debugData: 'Debug data',
-    exportDebug: 'Export chat debug data',
+    exportChat: 'Export chat',
     copyAnswer: 'Copy full response',
     workedFor: (hours, minutes, seconds) =>
       `Worked for ${hours ? hours + 'h ' : ''}${hours || minutes ? minutes + 'm ' : ''}${seconds}s`,

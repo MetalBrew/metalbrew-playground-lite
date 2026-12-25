@@ -1,6 +1,6 @@
 # 相机
 
-启用 cameras 组，用 camera_node 的 list 获取当前模式的本体和环境相机，read 按 id 抓图。SIM 支持 add，edit 可改备注和视场角，access 用 robot 与 enabled 调整环境相机可见性。REAL 配对使用设备提供的四位字母数字码。专用 RUA 自动观察只用本体相机，环境相机按权限读取，仅提供备注、ID 和可用的视场角。
+启用 cameras 组，用 camera_node 的 list 获取当前模式的本体和环境相机，read 按 id 抓图。SIM 支持 add，edit 可改备注和视场角，access 用 robot 与 enabled 调整环境相机可见性。REAL 配对使用设备提供的四位字母数字码。专用 RUA 的 `observe()` 和 `robot.look("all")` 一次读取本体、额外头部镜头和所有已对该机器人开放的环境镜头，包含 REAL 已配对的外部相机。通过 `views["external/Top"]` 读取环境镜头 Top 的原帧。`observe(None)` 不采图。
 
 ## 摄像机节点
 

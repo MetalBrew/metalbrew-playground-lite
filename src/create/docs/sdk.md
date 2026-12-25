@@ -178,7 +178,7 @@ f = robot.look("head", grid=True)
   `start` 和 `before` 分别保存本轮首次和上一次观测的 `s`、`views`、`hands`。`history` 按时间顺序保留最近四次。历史位置不是当前定位结果。
   `s.time` 是 SIM 仿真时间或 REAL 网关快照时间（秒）。`s.targets` 为最近一次关节或 TCP 运动的指令角，`s.error_rad` 为指令角减实测角，仅含有反馈的目标关节。指令不是执行回执。
 - RUA 会话标题的「相机」数字按当前机器人可用的本体通道和已开放的环境相机计数。本体通道合并为一个始终开放的列表项。SIM 外部相机默认关闭，可通过例程 `cameras[].robots` 或会话菜单开放，REAL 默认开放已添加镜头。可以在运行中调整。
-- RUA 会话的自动观察只采集本体。用 `robot.onboard(name)` 按卡片中的名称读取本体镜头。`robot.onboard("head")` 使用控制栏选择的头部镜头。预览选择不影响带标定的 `robot.camera("head")`。用 `robot.external_cameras()` 查看已开放的环境镜头 ID、备注和可用的垂直视场角。用 `e = robot.external("Top")` 取一帧，`robot.look(e)` 显示。环境镜头只返回 RGB 和可用的内参信息，不提供外参和深度。
+- RUA 会话的 `observe()` 和 `robot.look("all")` 包括本体、额外头部镜头和已开放的环境相机。额外头部镜头用 `onboard/<镜头名>`，环境镜头用 `external/<ID>`，例如 `views["external/Top"]`。这两类画面单独显示，只有 RGB 和可用的内参信息，不提供外参和深度。用 `robot.onboard(name)` 按卡片名称读取本体镜头。用 `robot.external_cameras()` 查看已开放的环境镜头 ID、备注和可用的垂直视场角。用 `e = robot.external("Top")` 单独取一帧，`robot.look(e)` 显示。
 - RUA 会话在聊天中逐行展示实际运行的外层 SDK 调用。点开可查看参数、反馈和这段 Python 代码。预演不会驱动机器人，指令完成也不代表任务成功。
 - 任务摘要按模型最终回复区分已完成、已停止和待解决。未声明结果时显示已结束，用户停止显示已停止，运行异常显示已中断。普通 Agent 通过 `rua_session` 读取最近轮次的 `outcome`，调试导出也保留该字段。
 - `robot.state().cameras` 按 head、left、right 给出 depth、calibrated、resolution 和 configurable。
@@ -231,7 +231,7 @@ f = robot.look("head", grid=True)
   首个调用里换行结束的顶层赋值、导入和表达式可边生成边执行。复合语句与协作调用等完整代码，按序执行且同轮保留变量。`/stop` 或断流不回滚、不重放已发送动作。
   首次启动 REAL RUA 前，本浏览器会显示现场责任提示。阅读 3 秒后可以确认，取消则不开始任务。普通聊天仍使用原权限设置。
 - 以下是隔离 RUA 会话专用接口。
-  - REAL 自动观察仅请求设备上报的本体相机。按相机序号取后继帧，发出动作指令后首次观察先读取网关当前序号，再等该路更新。序号不代表曝光与关节采样硬同步。单路取图或解码失败时保留其他有效帧，下一次观察重试。所有镜头都不可用时，仍可读取关节和夹爪状态。
+  - REAL 自动观察包含已开放的外部相机。本体主通道按序号取后继帧，发出动作指令后首次观察先读取网关当前序号，再等该路更新。外部相机读取当前画面，各镜头和关节采样不保证同步。单路取图或解码失败时保留其他有效帧。所有镜头都不可用时，仍可读取关节和夹爪状态。
   - `observe("left", crop=(x,y,w,h))` 仅发送局部图，`views["left"]` 仍保留这次完整标定帧。`observe(None)` 只刷新状态。要复用已有帧可调用 `robot.look(views["head"].calibrated(), crop=box)`。
   - `robot.track("head", (x,y,w,h), threshold=.65)` 用该相机默认分辨率下的原始像素选框，每路同时一个目标。后台按首帧纹理做局部归一化相关匹配。查看 `track.head` 的 `box`、`score`、`lost` 和 `age_ms`。大位移、尺度变化、遮挡和重复纹理可能导致丢失或误匹配。传入 `None` 取消。
   - `robot.watch_joints(names)` 订阅一组关节，空参取消。`m["sensors"]["joints"]` 中的 `joints` 与 `s.joints` 格式一致；`time` 为快照秒数，`age_ms` 为收到该样本后的毫秒数。检查缺测与 `error`。
