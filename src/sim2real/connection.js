@@ -2,7 +2,7 @@ import { locale, msg } from '../locales/index.js';
 import { gatherICE } from '../phone/signal.js';
 
 const imageChunk = 16 * 1024 - 16;
-const imageIdleMs = 2000;
+const imageTimeoutMs = 2000;
 
 export async function exchange(url, payload, signal, token, local = false) {
   const response = await fetch(url, {
@@ -120,20 +120,21 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
       const task = { finish, camera: op === 'camera' };
       requests.set(id, task);
       if (task.camera && args.timeout != null) {
-        const wait = Math.min(2147483647, args.timeout * 1000 + imageIdleMs);
+        const wait = Math.min(2147483647, args.timeout * 1000 + imageTimeoutMs);
         task.timer = setTimeout(() => finish(null, null), wait);
       }
     });
   }
 
   async function nextImage(name, stream) {
-    const capture = (after) => sendRequest('camera', { name, after, timeout: 2, preview: true });
+    const capture = (after) =>
+      sendRequest('camera', { name, after, timeout: imageTimeoutMs / 1000, preview: true });
     if (stream.sequence == null || performance.now() > stream.expires) {
       stream.sequence = (await capture())?.sequence;
       if (stream.sequence == null) return null;
     }
     const frame = await capture(stream.sequence);
-    stream.expires = performance.now() + imageIdleMs;
+    stream.expires = performance.now() + imageTimeoutMs;
     if (!frame || frame.sequence === stream.sequence) return null;
     stream.sequence = frame.sequence;
     return frame;
@@ -193,16 +194,10 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
       task.received = 0;
       task.sequence = sequence;
       clearTimeout(task.timer);
-      function expire() {
-        const remaining = task.deadline - performance.now();
-        if (remaining > 0) task.timer = setTimeout(expire, remaining);
-        else task.finish(null, null);
-      }
-      task.timer = setTimeout(expire, imageIdleMs);
+      task.timer = setTimeout(() => task.finish(null, null), imageTimeoutMs);
     }
     if (task.parts[index]) return;
     task.parts[index] = 1;
-    task.deadline = performance.now() + imageIdleMs;
     task.image.set(new Uint8Array(data, 16), offset);
     task.received += size;
     if (task.received === length) task.finish(null, { sequence, jpeg: task.image });

@@ -1057,10 +1057,10 @@ function createTransport(slot, owner) {
       const [position, effort] = this.deviceState(side === 'left' ? 0 : 1, 'gripper');
       return { time: this.sampleTime, drive: position[0], effort: effort[0] };
     },
-    async trackFrame(cam, after) {
+    async trackFrame(cam) {
       const name = channels[cam];
       if (!name) throw Error('Camera unavailable');
-      if (remote) return remote.camera(name, after, 2);
+      if (remote) return remote.preview(name);
       const [sourceWidth, sourceHeight] = this.cameraInfo[cam].resolution;
       const frame = await requestCamera(owner, meta, name, false, false, undefined, [
         320,

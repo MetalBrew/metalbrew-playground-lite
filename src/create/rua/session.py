@@ -615,7 +615,12 @@ def observe(cam="all", crop=None):
             print("Views unavailable:", exc)
         else:
             scope["views"].update(views)
-            scope["f"] = next(iter(views.values()), None)
+            first = next(iter(views), None)
+            scope["f"] = views.get(first)
+            if cam == "all" and robot.backend == "real":
+                missing = state.cameras.keys() - views.keys()
+                if missing:
+                    print("Missing current views", sorted(missing), "f source", first)
             for key, frame in views.items():
                 prior = before["views"].get(key)
                 repeated = prior is not None and (
