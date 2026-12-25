@@ -223,6 +223,7 @@ f = robot.look("head", grid=True)
 - `robot.write(joints, duration=1)`、`robot.hands(left=L, right=R)`、`robot.gripper("open")` 和 `robot.home()` 都会驱动设备。
   需要回位时，移动前先用 `robot.state()` 记录本轮起点。REAL 读取状态和相机不申请控制，不用仿真数据补全。SIM 首次使用时进入工作姿态。
   REAL 首次控制进入 Playground RUN。同页任务结束或取消后保留最后目标。离开例程或点击「回到 IDLE」时恢复待机，保留配对，不请求失能。切页回位期间，新控制申请等待机端允许。网关拒绝单帧时，RUA 结束当前动作并返回原因；根据实测状态重新规划，不自动重发被拒动作。
+- `goto` 和 `arc` 的 `dry_run=True` 返回末点关节解的正运动学残差。用 `ik_error[side]` 读取位置误差 `error_m` 和旋转误差 `err_deg`。该值不包含真机跟踪误差。预演时长 `duration` 包含夹爪行程所需时间，向上取整到控制周期。
 - `robot.tags()` 从头部相机直接返回标签 ID 到 `Pose` 的映射。
   RUA 用 `goto`、`arc`、`gripper` 等原子操作组合阶段，在 Python 中按实测反馈分支。Notebook 的 `arm.pick_place` 仍可使用。
   用实测位置和物体尺寸计算目标，不读取道具真值。
@@ -259,7 +260,7 @@ print(predicted.gaps["index"], measured.gaps["index"])
 - `robot.hand_pose("wrap", amount=.7, spread=.1, index=dict(bend=.15, curl=0), thumb=dict(oppose=.8, curl=.4))` 将食指伸出，其余手指保持包握。整体 `spread` 控制四指张开，单指 `spread` 控制侧摆，范围 −1 到 1。四指负侧摆朝拇指。屈曲、卷曲、拇指对掌均用 0 到 1。单指给标量时按该指的包握姿态缩放。精确角度仍可传给 `hands`，例如 `right={"index": [None, None, .4, .2]}`，此处的单指标量是末两轴的弧度。
 - `g=robot.hand_geometry(side, pose)` 省略 pose 时使用当前手指反馈。读 `g.local_tips`、`g.tips`、`g.gaps`、`g.palm`、`g.palm_normal` 和 `g.finger_direction`。掌坐标与灵巧手 TCP 一致，+X 指向拇指，−Z 沿伸直的四指，右手掌心朝 +Y，左手朝 −Y。缺少腰臂反馈时，基座系几何为 None。没有手指反馈仍可传完整候选手形预演。
 - `r=robot.hand_ik(side="right", tips={"index":[.025,.04,-.12]}, frame="palm", seed=p)` 在固定掌姿下按模型限位求解一根或多根手指，也可用 `frame="base"`。默认从实测角开始。读 `r.angles`、各指残差 `r.residuals` 和最大误差 `r.error_m`（米）。不可达目标也返回近似解。几何计算不下发动作，不预测接触。
-- 单臂 `goto(xyz, side=side, anchor="index_tip", hand=p)` 可用 `palm`（默认 TCP）、任一 `<finger>_tip`、`pinch_center` 或 `tripod_center`。后两者取前两指或前三指的标记均值。省略 xyz 时 `by` 从当前参考点起算。用目标朝向和最终手形换算 TCP 终点，途中仍插值 TCP。指尖或捏合中心预演另返 `anchor_target`，执行后反馈可用时另返 `anchor_at`、`anchor_error_m`。
+- 单臂 `goto(xyz, side=side, anchor="index_tip", hand=p)` 可用 `palm`（默认 TCP）、任一 `<finger>_tip`、`pinch_center` 或 `tripod_center`。后两者取前两指或前三指的标记均值。省略 xyz 时 `by` 从当前参考点起算。默认 `linear=True` 按参考点走直线，每个规划点按当前插值手形和朝向反推掌心位置，需要起始手指角度。`linear=False` 只换算终点。预演另返 `anchor_target`、`anchor_ik_error_m`，执行后反馈可用时另返 `anchor_at`、`anchor_error_m`。
 - `robot.hands(frames=[dict(left=L, right=R, duration=.4), dict(left=L2, duration=.3)])` 支持双手同步关键帧。`goto(..., hands={"left": L, "right": R})` 可在手臂运动期间同时改变两手手形，支持 KeyIK 双臂目标。与 `hand=`、`grip=` 互斥。
 - RUA 聊天中，`observe()` 首次显示手指角度，此后给出各指最大角度变化、峰值 effort、指距和捏合中心。用 `hands[side]` 读取完整反馈。也可用 `robot.state(hands=True).hands` 一次获取双手和本体状态。`robot.watch_hand("right", fingers=["thumb","index"], window_s=.8, drop_m=.003, error_rad=.12)` 订阅保持期间的反馈，传 `enabled=False` 取消。用 `robot.monitor(history=True)["sensors"]["hand.right"]` 查看各指与拇指距离、角度偏差和 effort。连续保持目标 150 毫秒后统计三个以上样本。持续偏差提示可能接触，偏差回落提示接触消失，间距持续或突然缩小提示闭合，伴随接触线索时提示可能滑落。无目标时只报告可测变化。effort 不等于指尖接触力。事件只供模型判断，不自动中断或收紧。
 

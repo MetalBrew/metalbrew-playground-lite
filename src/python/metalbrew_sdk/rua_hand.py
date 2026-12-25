@@ -159,6 +159,29 @@ class HandModel:
             return tips[Hand.fingers.index(name[:-4])]
         raise ValueError("Expected palm, <finger>_tip, pinch_center or tripod_center")
 
+    def anchor_path(self, name, current, goal, measured, changes, relative, linear):
+        target = goal.position.copy()
+        if relative or linear:
+            if measured is None:
+                raise ValueError("Linear or relative anchors require finger angles")
+            offset = current.rotation @ self.anchor(name, measured)
+            if relative:
+                target += offset
+        final = self.angles(changes, measured)
+        end = self.anchor(name, final)
+        if not linear:
+            return target, end, None
+        start = current.position + offset
+        travel = target - start
+        change = final - measured
+        span = np.max(abs(change))
+
+        def palm_at(u, rotation):
+            local = self.anchor(name, measured + u * change) if span and u < 1 else end
+            return start + u * travel - rotation @ local
+
+        return target, end, (palm_at, np.linalg.norm(travel), span)
+
     def geometry(self, pose, tips=None, frame="palm"):
         q = self.angles(self.hand.shape(pose) if pose is not None else None)
         joints = self.arm.robot.angles(side=self.arm.name, required=False)

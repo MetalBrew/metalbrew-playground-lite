@@ -142,6 +142,8 @@ class Arm:
         linear,
         *,
         arc=None,
+        anchor_path=None,
+        jaw=None,
         keyik=False,
         other_goal=None,
         acceleration=0.8,
@@ -157,6 +159,10 @@ class Arm:
             center, rot = arc
             distance = np.linalg.norm(np.cross(rot, initial.position - center))
             angle = np.linalg.norm(rot)
+        if anchor_path is not None:
+            palm_at, travel, span = anchor_path
+            distance = max(distance, travel)
+            angle = max(angle, span)
         robot = self.robot
         backend = robot.backend
         axes = robot.body_axes if keyik else self.axes
@@ -188,12 +194,13 @@ class Arm:
         for segment in range(1, n + 1):
             u = segment / n
             turn = rotation_vector(u * rot)
-            position = (
-                initial.position + u * delta
-                if arc is None
-                else center + turn @ (initial.position - center)
-            )
             orientation = turn @ rotation
+            if anchor_path is not None:
+                position = palm_at(u, orientation)
+            elif arc is not None:
+                position = center + turn @ (initial.position - center)
+            else:
+                position = initial.position + u * delta
             if keyik:
                 moving = np.c_[
                     orientation @ basis, position + orientation @ offset
@@ -209,16 +216,20 @@ class Arm:
                 path[segment] = a[axes]
         if keyik:
             path[1:] = robot.keyik_path(start, targets)
-        steps = np.max(abs(np.diff(path, axis=0)), axis=1)
+        max_step = np.max(abs(np.diff(path, axis=0)))
         if backend.environment == "sim" and not backend.rua:
             backend.check_path(start, axes, path)
         duration = max(
             1.5 * distance / speed,
             math.sqrt(6 * distance / acceleration),
             angle,
-            np.max(steps) * n,
+            max_step * n,
         )
-        return path, duration, axes
+        if jaw is not None:
+            target, opening = jaw
+            duration = max(duration, abs(target - opening) / JAW_SPEED)
+        dt = robot.control.dt if robot.active else 1 / robot.control_hz
+        return path, max(1, math.ceil(duration / dt)) * dt, axes
 
     def move(self, target, *, speed=0.15, acceleration=0.8, linear=True, keyik=False):
         with self.robot.control_session(
@@ -289,10 +300,6 @@ class Arm:
             }
 
     def follow(self, state, path, duration, axes, jaw=None, hands=()):
-        if jaw is not None:
-            opening = self.gripper.start_angle(jaw)
-            duration = max(duration, abs(jaw - opening) / JAW_SPEED)
-        duration = max(state.dt, math.ceil(duration / state.dt) * state.dt)
         n = len(path) - 1
         delta = np.diff(path, axis=0)
         sample = np.empty_like(path[0])
@@ -300,7 +307,7 @@ class Arm:
         def command(control):
             elapsed = control.elapsed + control.dt
             if jaw is not None:
-                self.gripper.command(jaw, opening, elapsed)
+                self.gripper.command(*jaw, elapsed)
             u = min(elapsed / duration, 1.0)
             u = u * u * (3 - 2 * u)
             for move in hands:

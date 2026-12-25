@@ -20,6 +20,15 @@ def pack_pose(p):
     return np.r_[p.position, p.quaternion].tolist()
 
 
+def pose_error(actual, goal):
+    return {
+        "error_m": float(np.linalg.norm(actual.position - goal.position)),
+        "err_deg": math.degrees(
+            np.linalg.norm(rotation_error(actual.rotation, goal.rotation))
+        ),
+    }
+
+
 def robot_state(robot, hands=False):
     backend = robot.connect()
     result = {
@@ -225,6 +234,7 @@ def dispatch(op, *, instance, side="right", **args):
         shapes[hand] = hand.shape(pose)
     frame = {hand.index: values for hand, values in shapes.items()}
     anchor = args.get("anchor")
+    anchor_path = None
     if anchor is not None:
         if args.get("other") is not None:
             raise ValueError("Use one hand target at a time with anchor")
@@ -257,22 +267,36 @@ def dispatch(op, *, instance, side="right", **args):
             goal = orient(target_pose(args["target"], current), args["angles"])
             if args["relative"]:
                 goal.position += current.position
-            if anchor is not None:
-                measured = arm.hand.angles
-                if args["relative"]:
-                    if measured is None:
-                        raise ValueError(
-                            "Relative fingertip targets require finger feedback"
-                        )
-                    goal.position += current.rotation @ model.anchor(anchor, measured)
-                target_point = goal.position.copy()
-                goal.position -= goal.rotation @ model.anchor(
-                    anchor, model.angles(shapes.get(arm.hand), measured)
-                )
         other = None
         if args.get("other") is not None:
             other = target_pose(args["other"], robot.left.pose_at(start))
         try:
+            if anchor is not None:
+                measured = (
+                    robot.eef.command.reshape(2, 5, 4)[arm.index]
+                    if not preview and arm.hand in shapes
+                    else arm.hand.angles
+                )
+                target_point, end_offset, anchor_path = model.anchor_path(
+                    anchor,
+                    current,
+                    goal,
+                    measured,
+                    shapes.get(arm.hand),
+                    args["relative"],
+                    args["linear"],
+                )
+                goal.position = target_point - goal.rotation @ end_offset
+            grip = None
+            if jaw is not None:
+                opening = (
+                    arm.gripper.sample()[0][0]
+                    if preview
+                    else arm.gripper.start_angle(jaw)
+                )
+                if not math.isfinite(opening):
+                    raise ValueError("Missing starting gripper angle")
+                grip = jaw, opening
             path, duration, axes = arm.plan(
                 start,
                 current,
@@ -280,6 +304,8 @@ def dispatch(op, *, instance, side="right", **args):
                 args["speed"],
                 args["linear"],
                 arc=arc,
+                anchor_path=anchor_path,
+                jaw=grip,
                 keyik=keyik,
                 other_goal=other,
             )
@@ -294,10 +320,14 @@ def dispatch(op, *, instance, side="right", **args):
             return {"ok": False, "submitted": False, "solver": solver, "why": str(exc)}
         if preview:
             names = robot.backend.metadata["joints"]
+            q = start.copy()
+            q[axes] = path[-1]
+            predicted = arm.pose_at(q)
             result = {
                 "ok": True,
                 "solver": solver,
                 "target": pack_pose(goal),
+                "ik_error": {side: pose_error(predicted, goal)},
                 "joints": {
                     names[i]: float(v) for i, v in zip(axes, path[-1], strict=True)
                 },
@@ -305,8 +335,13 @@ def dispatch(op, *, instance, side="right", **args):
             }
             if anchor is not None:
                 result["anchor_target"] = target_point.tolist()
+                point = predicted.position + predicted.rotation @ end_offset
+                result["anchor_ik_error_m"] = float(
+                    np.linalg.norm(point - target_point)
+                )
             if other is not None:
                 result["targets"] = {"left": pack_pose(other), "right": pack_pose(goal)}
+                result["ik_error"]["left"] = pose_error(robot.left.pose_at(q), other)
             if not np.isfinite(start).all():
                 result["warning"] = (
                     "Partial joint feedback. Only measured links checked."
@@ -318,7 +353,7 @@ def dispatch(op, *, instance, side="right", **args):
             path,
             duration,
             axes,
-            jaw,
+            grip,
             [hand.interpolate(values) for hand, values in shapes.items()],
         )
         robot.rua_command = {state.names[i]: state.applied[:, i].tolist() for i in axes}
@@ -333,10 +368,7 @@ def dispatch(op, *, instance, side="right", **args):
             result.update(
                 at=actual.position.tolist(),
                 tcp=pack_pose(actual),
-                error_m=float(np.linalg.norm(actual.position - goal.position)),
-                err_deg=math.degrees(
-                    np.linalg.norm(rotation_error(actual.rotation, goal.rotation))
-                ),
+                **pose_error(actual, goal),
             )
         if other is not None:
             result["tcps"] = {
