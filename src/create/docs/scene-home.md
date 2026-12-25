@@ -47,7 +47,7 @@
 
 ## 通用样式
 
-[公共 CSS](../../src/ui/home.css) 在例程正文内生效，自动跟随 Lite 配色、字号、圆角和间距。普通标题、段落、列表、引用、代码、表格、图片和折叠说明直接用 HTML 标签。
+[公共 CSS](../../ui/home.css) 在例程正文内生效，自动跟随 Lite 配色、字号、圆角和间距。普通标题、段落、列表、引用、代码、表格、图片和折叠说明直接用 HTML 标签。
 布局类可以自由嵌套和组合。
 
 | 写法 | 效果 |
@@ -78,10 +78,10 @@
 - `output[data-state]` 支持点分字段，如 time、contacts、robot.state、robot.task 或物理扩展提供的状态。缺失时显示长横线。
 - `<button data-run="scene/scripts/check.py">检查</button>` 在用户点击且 SIM 空闲时运行项目脚本。不要在页面加载时自动执行。
 - 自定义交互可将一组控件放入 `<section data-panel>`，用 data-command 和例程模块响应。用于挂载的 data-panel 只取第一处。其余说明、状态输出和操作链接可随意穿插。
-  参见[例程脚本契约](workspace-runtime-plan.md#首页和脚本)。
+  参见[例程脚本契约](scene.md#首页和脚本)。
 - 为自定义元素加类，在 `scene/ui/panel.css` 中编写样式，样式作用域为 `#example-page`。切换例程时，桌面预览会同时读取当前语言的 HTML 和面板样式。
   首屏控件的样式应放在该文件中，避免依赖运行脚本初始化。
   可复用变量 `--guide-gap`、`--guide-pad`、`--guide-radius`、`--guide-bg`、`--guide-tint`、`--guide-accent` 和 `--ink`。
   优先用容器查询适配可调整宽度的面板。HTML 会清理内联样式、脚本和事件属性。仅运行可信来源的扩展。
-- 参考[标签定位](../../src/scenes/B10_tags/ui/home_zh.html)和[传送带](../../src/scenes/A03_parcel/ui/home_zh.html)。
+- 参考[标签定位](../../scenes/B10_tags/ui/home_zh.html)和[传送带](../../scenes/A03_parcel/ui/home_zh.html)。
   工作区聊天可读取 `/docs/scene-home.md`、`/docs/home.css` 和 `/examples/<ID>/ui/home_zh.html`。

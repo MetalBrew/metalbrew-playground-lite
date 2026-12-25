@@ -305,12 +305,15 @@ test('Starting chat does not statically import other examples’ pages and noteb
   });
   t.after(() => server.close());
   const { deps, dynamicDeps } = await server.transformRequest('/src/create/tree.js', { ssr: true });
-  const documents = /\/(?:notebook-api\.md|home_(?:en|zh)\.html|notebook\.ipynb)\?raw$/;
+  const documents = /\/(?:sdk\.md|home_(?:en|zh)\.html|notebook\.ipynb)\?raw$/;
   assert.deepEqual(
     deps.filter((path) => documents.test(path)),
     [],
   );
-  assert.ok(dynamicDeps.some((path) => path.endsWith('/docs/notebook-api.md?raw')));
+  assert.ok(!dynamicDeps.some((path) => path.includes('/.agents/')));
+  for (const path of ['index.md', 'sdk.md', 'runtime.md', 'formats/notebook.md'])
+    assert.ok(dynamicDeps.includes('/src/create/docs/' + path + '?raw'), path);
+  assert.ok(dynamicDeps.includes('/src/python/index.jsonl?raw'));
   for (const file of [
     'A04_parcel_ramps/ui/home_en.html',
     'B01_feedback/zh/notebook.ipynb',
@@ -329,14 +332,14 @@ test('D01 loads the full performance skill without unrelated Notebook instructio
   t.after(() => server.close());
   const { selectSkills } = await server.ssrLoadModule('/src/create/skills.js');
   const studio = 'D01_motion_generation';
-  const loaded = selectSkills([], studio);
+  const loaded = selectSkills([], { video: false });
   assert.deepEqual(
     loaded.map((s) => s.id),
     ['motion'],
   );
   const [motion] = loaded;
   assert.deepEqual(
-    selectSkills([], 'D03_video_imitation').map((s) => s.id),
+    selectSkills([], { video: true }).map((s) => s.id),
     ['motion'],
   );
   assert.match(motion.text, /projected_hands/);
@@ -350,21 +353,14 @@ test('D01 loads the full performance skill without unrelated Notebook instructio
     assert.ok(motion.text.includes(readFileSync('src/scenes/' + studio + '/' + file, 'utf8')), file);
   }
   assert.match(motion.text, /check_sync\(motion, robot, contacts\)/);
-  assert.ok(selectSkills(['vision'], studio).some((s) => s.id === 'vision'));
-  const ordinary = selectSkills([], 'B01_feedback');
-  assert.deepEqual(
-    ordinary.map((s) => s.id),
-    ['rua'],
-  );
-  assert.deepEqual(
-    selectSkills(['rua'], 'C01_tag_pick').map((s) => s.id),
-    ['rua'],
-  );
-  const hand = ordinary[0].render(new Set(['wuji_hand2']));
+  assert.ok(selectSkills(['vision'], { video: false }).some((s) => s.id === 'vision'));
+  assert.deepEqual(selectSkills([]), []);
+  const [rua] = selectSkills(['rua']);
+  assert.equal(rua.id, 'rua');
+  const hand = rua.render(new Set(['wuji_hand2']));
   assert.match(hand, /## Wuji Hand 2/);
   assert.doesNotMatch(hand, /## Parallel jaws/);
-  assert.ok(!ordinary.includes(motion));
-  assert.ok(selectSkills(['motion'], 'B01_feedback').includes(motion));
+  assert.ok(selectSkills(['motion']).includes(motion));
 });
 
 test('Every bundled notebook keeps its private modules separate from the runtime', async (t) => {

@@ -46,7 +46,7 @@ async function seed(entry, report) {
       config.scene,
       `<mujoco>
   <compiler angle="radian"/>
-  <option tolerance="1e-10" integrator="implicit" iterations="150"/>
+  <option timestep="0.001" tolerance="1e-10" solver="Newton" iterations="100" integrator="discrete"/>
   <worldbody>
     <geom name="floor" size="0 0 0.01" type="plane" contype="2" conaffinity="63" priority="1" friction="0.6"/>
     <light name="overhead" pos="0 0 2.5" type="directional"/>

@@ -32,8 +32,8 @@ const documents = import.meta.glob(
     '../ui/home.css',
     '../python/metalbrew_sdk/**/*.py',
     '../python/metalbrew_playground/**/*.py',
-    '../python/*.pyi',
-    '../../.agents/docs/{notebook-api,notebook-sdk,devices,sim2real-workcells,mobile-ui,shared-resources,head-stereo-camera,scene-home,workshop,new-scene,workspace-runtime-plan}.md',
+    '../python/*.{pyi,py,jsonl}',
+    './docs/**/*.md',
     '../scenes/*/scripts/**/*.{js,json}',
     '../scenes/shared/**/*.js',
     '../scenes/*/ui/home_*.html',
@@ -48,9 +48,16 @@ export const lazyFiles = new Map(
     path
       .replace('../ui/home.css', '/docs/home.css')
       .replace('../python/', '/sdk/')
-      .replace('../../.agents/docs/', '/docs/')
+      .replace('./docs/', '/docs/')
       .replace('../scenes/', '/examples/'),
-    load,
+    path.startsWith('./docs/')
+      ? async () =>
+          (await load())
+            .replaceAll('](../../python/', '](/sdk/')
+            .replaceAll('](../../scenes/', '](/examples/')
+            .replaceAll('](../../ui/home.css)', '](/docs/home.css)')
+            .replaceAll('](../skills/', '](/skills/')
+      : load,
   ]),
 );
 

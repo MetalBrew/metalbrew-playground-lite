@@ -23,12 +23,6 @@ export function updateBadges(tags, chat, backend, node) {
   node.classList.toggle('is-rua', !!robot);
   if (robot) node.style.setProperty('--robot-color', colorOf(robot));
   else node.style.removeProperty('--robot-color');
-  const status = chatStatus(chat);
-  const previous = tags.querySelector('.agent-spinner,.agent-unread');
-  if (!status) previous?.remove();
-  else if (!previous) tags.prepend(status);
-  else if (previous.className !== status.className) previous.replaceWith(status);
-
   let row = tags.querySelector('.agent-robots');
   if (!robot && chat.robots?.size) {
     if (!row) {

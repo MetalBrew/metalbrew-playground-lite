@@ -23,7 +23,7 @@ def main():
     sys.path.insert(0, str(source))
     from core.robots import semi_lv1, semi_lv1_lift
 
-    models = root / "resources/models/semi_lv1_s8"
+    models = root / "resources/models/semi_lv1"
     for robot in (semi_lv1, semi_lv1_lift):
         robot.MODEL_XML = models / robot.MODEL_XML.name
         robot.SCENE_XML = models / robot.SCENE_XML.name

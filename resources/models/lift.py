@@ -1,4 +1,4 @@
-"""Use the S8 lift at fixed travel in recorded scenes without changing joint indices."""
+"""Use the lift at fixed travel in recorded scenes without changing joint indices."""
 
 from xml.etree import ElementTree
 

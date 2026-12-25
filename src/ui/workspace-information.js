@@ -35,6 +35,8 @@ function simulationRows(entry, config) {
     [msg.ui.solver, config.solver],
     [msg.ui.integrator, config.integrator],
     [msg.ui.iterations, String(config.iterations)],
+    [msg.ui.tolerance, config.tolerance.toExponential()],
+    [msg.ui.warmstart, config.warmstart ? msg.createMode.enabled : msg.createMode.none],
     [msg.ui.bodies, String(config.bodies)],
     [msg.ui.dof, String(config.dof)],
   ];

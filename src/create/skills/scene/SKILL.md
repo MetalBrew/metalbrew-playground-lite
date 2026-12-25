@@ -51,7 +51,7 @@ In shell, chain dependent commands with && so an earlier failure cannot be maske
   Convert both eye and target from simulation [x,y,z] to viewer [x,z,-y].
   Verify a new layer from the side as well as from above.
 
-Read playground.json, both scene/ui/home_*.html pages and /docs/workspace-runtime-plan.md.
+Read playground.json, both scene/ui/home_*.html pages and /docs/scene.md.
 Use inspect_environment to check the active runtime. Work in the intended project.
 Start a new task from a compatible robot base, removing unneeded task content only if authorized.
 Keep bindings and visual assets consistent with the remaining objects.
@@ -60,7 +60,7 @@ Export the project ZIP on request.
 
 - Inspect the SIM first. Use metres, radians, wxyz quaternions, unique body names and box half extents.
   Use a freejoint for a loose object. List /assets/index.json for shared robot components and the table.
-  Read or copy a file with read_file or copy_file. Store private assets in scene/assets/.
+  Read or copy a file with read_file or write_file(path=destination, from=source). Store private assets in scene/assets/.
 - Put additional objects, lights and cameras inside the objects file's mujoco/worldbody.
   Mesh and texture paths are relative to that file.
   Use collision masks contype=128 and conaffinity=511 for props.
@@ -143,7 +143,7 @@ playground.json.
 Alternatively reference a rigid body via `{"body":"objects/part"}` or a visual subtree via `{"node":"part"}`.
 Name one type per shape. Only include approved object-local geometry.
 Exclude entire environments and scene answers.
-Confirm dimensions with robot.model("part") and see /docs/workspace-runtime-plan.md for scan cleanup and axes.
+Confirm dimensions with robot.model("part") and see /docs/scene.md for scan cleanup and axes.
 
 Use web_fetch with path to save public images or self-contained GLB files.
 Set texture to a project image path on a box, plane, cylinder or sphere.

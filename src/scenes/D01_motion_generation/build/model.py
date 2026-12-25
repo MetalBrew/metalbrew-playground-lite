@@ -38,7 +38,7 @@ def export():
     names = list(semi_lv1.JOINT_TARGET)
 
     def configure(spec):
-        spec.option.timestep = 0.002
+        spec.option.timestep = 0.001
         spec.body("base_link").pos[2] = 0.72
         for side, kind in zip(("left", "right"), hand.tools, strict=True):
             spec.delete(spec.body(f"{side}_hand_target"))

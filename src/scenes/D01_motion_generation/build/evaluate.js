@@ -1,4 +1,3 @@
-import { createPoseTransition } from '../../../simulation/pose-transition.js';
 import { createStudioRuntime } from '../studio/runtime.js';
 import { createSpeechRuntime } from '../studio/speech-runtime.js';
 import { minimaxModel, normalizeMinimax } from '../studio/minimax-spec.js';
@@ -377,27 +376,28 @@ export async function evaluate(config, notify = () => {}, prepare = false) {
       handDetail.report.passed && handDetail.report.metrics.max_speed > 11.99,
       handDetail.report,
     );
-    runtime.send('reset', { motionEpoch: 1 });
-    runtime.send('play', { track: 'detail', positions: detail.positions, loop: false, time: 0 });
-    for (let i = 0; i < 100 && live.length < 7; i++) await new Promise((resolve) => setTimeout(resolve, 10));
-    runtime.send('motion-disconnect');
-    runtime.send('reset', { motionEpoch: 0 });
-    const lead = createPoseTransition(
-      robot.home,
-      detail.positions.slice(0, robot.joint_names.length),
-      robot.joint_names,
-    );
-    const start = live.findIndex((frame) => frame.playing) - 1 + Math.ceil((lead?.duration || 0) * 100);
+    const axis = robot.joint_names.indexOf(elbow);
+    const measuredPose = detail.positions.slice(0, width);
+    measuredPose[axis] += 0.02;
+    runtime.send('play', {
+      real: true,
+      sequence: 1,
+      pose: measuredPose,
+      track: 'detail',
+      positions: detail.positions,
+      loop: false,
+      time: 0,
+    });
+    for (let i = 0; i < 100 && !live.at(-1)?.done; i++)
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    runtime.send('reset');
+    const samples = live.slice(-5).map((frame) => frame.positions[axis]);
     check(
       'real:direct-samples',
-      [0, -0.12, 0, 0.12, 0].every(
-        (v, i) => Math.abs(live[start + i]?.positions[robot.joint_names.indexOf(elbow)] - v) < 1e-9,
-      ),
-      {
-        start,
-        lead: lead?.duration,
-        live: live.map((frame) => [frame.playing, frame.positions[robot.joint_names.indexOf(elbow)]]),
-      },
+      live.at(-1)?.done &&
+        live.length > 5 &&
+        [0, -0.12, 0, 0.12, 0].every((v, i) => Math.abs(samples[i] - v) < 1e-9),
+      samples,
     );
     const tampered = original.source.replace('duration', 'invalid_duration');
     const altered = await runtime.call('export', [{ ...pack(original), source: tampered }]);
@@ -469,13 +469,16 @@ export async function evaluate(config, notify = () => {}, prepare = false) {
     const item = (await call('list_motions', {})).motions.find((a) => a.id === card.id);
     check('agent:direct-create', item.name === '直写测试' && item.version === 1);
     const content = await call('read_file', { path: item.path });
-    check('agent:direct-read', JSON.stringify(JSON.parse(content).tracks) === JSON.stringify(nod.tracks));
+    check(
+      'agent:direct-read',
+      JSON.stringify(JSON.parse(content.text).tracks) === JSON.stringify(nod.tracks),
+    );
     nod.tracks.head_pitch_joint.splice(2, 2, [1.12, 0.11], [1.38, 0.11]);
     await write(JSON.stringify(nod));
     const revised = (await send(item.name, { id: item.id, version: 2 })).card;
     check(
       'agent:direct-update',
-      revised.version === 2 && (await call('read_file', { path: item.path })) === JSON.stringify(nod),
+      revised.version === 2 && (await call('read_file', { path: item.path })).text === JSON.stringify(nod),
     );
     const times = [0, 0.72, 1.5, 2.1, 3];
     await write(
@@ -536,7 +539,7 @@ export async function evaluate(config, notify = () => {}, prepare = false) {
     for (const [i, source] of scripts.entries()) {
       const path = 'step-' + i + '.py';
       await call('write_file', { path, source });
-      const result = await call('run_file', { path });
+      const result = await call('run', { path });
       check('agent:python-' + i, result.success, result.output);
       paths.push(path);
     }
@@ -547,7 +550,7 @@ export async function evaluate(config, notify = () => {}, prepare = false) {
       mixed.card && JSON.parse(action.source).tracks.head_pitch_joint[1][1] === 0.04,
     );
     const timing = await call('read_file', { path: 'actions/' + action.id + '/music.json' });
-    check('agent:draft-music-context', JSON.parse(timing).tracks[0] === 'keys');
+    check('agent:draft-music-context', JSON.parse(timing.text).tracks[0] === 'keys');
     const [restored] = await runtime.call('import', await runtime.call('export', [pack(action)]));
     const mix = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(restored.mix.slice().buffer);
     check(

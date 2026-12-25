@@ -91,9 +91,15 @@ export async function assemble(xml, robots, additions) {
   const mounts =
     additions?.mounts && parser.parseFromString(additions.mounts, 'application/xml').documentElement;
   if (mounts && mounts.tagName !== 'mounts') throw Error('Invalid mounts.xml');
+  const options = section('option');
+  options.setAttribute('solver', 'Newton');
+  options.setAttribute('iterations', '100');
+  options.setAttribute('integrator', 'discrete');
+  options.setAttribute('timestep', '0.001');
+  options.setAttribute('tolerance', '1e-10');
+  options.querySelector('flag')?.removeAttribute('warmstart');
   if (additions && robots.some((r) => r.model === 'semi_lv1')) {
-    const options = section('option');
-    const defaults = { integrator: 'discrete', cone: 'elliptic', impratio: '5' };
+    const defaults = { cone: 'elliptic', impratio: '5' };
     for (const [key, value] of Object.entries(defaults))
       if (!options.hasAttribute(key)) options.setAttribute(key, value);
   }

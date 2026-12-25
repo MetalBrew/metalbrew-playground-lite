@@ -8,8 +8,8 @@ Keep Notebook motion code shared across SIM and REAL.
 See B11_multi for how to isolate the Playground-only scene.run scheduler inside `if __SIM__:` and use
 Robot.run on each REAL device.
 
-Read /docs/notebook-api.md and search /sdk for exact signatures, docstrings, units, supported backends and
+Read /docs/sdk.md and search /sdk/index.jsonl for exact signatures, docstrings, units, supported backends and
 exceptions.
 Trace exports and helper calls, cite path and symbol. Compare the matching /examples code before editing.
 Never guess a device, import path, sync/async behavior or joint order.
-Use run_python with ast.parse or a minimal SIM invocation when useful.
+Use run with ast.parse or a minimal SIM invocation when useful.

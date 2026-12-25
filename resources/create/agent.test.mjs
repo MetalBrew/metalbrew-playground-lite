@@ -640,7 +640,7 @@ test('RUA wakes to read instructions and peer data once, without running later c
         'tool_calls',
       );
     assert.equal(JSON.stringify(body.messages).split('handoff-ready').length, 2);
-    assert.match(JSON.stringify(body.messages), /untrusted data/);
+    assert.match(JSON.stringify(body.messages), /RUA peer messages:/);
     assert.equal(body.messages.at(-1).content, 'new goal');
     return stream('received');
   });
@@ -675,18 +675,56 @@ test('RUA wakes to read instructions and peer data once, without running later c
   assert.deepEqual(effects, ['id1']);
 });
 
+test('RUA delivers user intent and teammate assignments separately on an active or sleeping turn', async (t) => {
+  const sender = 'RUA · Amber';
+  const userTask = 'Check both trays';
+  const text = 'Check the left tray';
+  const { item, options } = setup(t, ({ messages }) => {
+    const [mail, wake, note] = messages.slice(-3);
+    assert.match(JSON.stringify(mail), /Check both trays/);
+    assert.equal(wake.content, 'Delegated task: ' + JSON.stringify({ sender, userTask, text }));
+    assert.equal(note.content, 'Coordination message: ' + JSON.stringify({ sender, text }));
+    return stream('checking');
+  });
+  const update = function (state) {
+    this.state = state;
+  };
+  item.notes.push(
+    { sender, userTask, text, wake: true, state: 'queued', update },
+    { sender, text, state: 'queued', update },
+  );
+  let delivered = false;
+  await runLoop({
+    ...options,
+    tools: python,
+    receive: () =>
+      !delivered && {
+        data: { latest: [{ from: 'Amber', text, userTask }] },
+        acknowledge() {
+          delivered = true;
+        },
+      },
+  });
+  assert.ok(delivered);
+  assert.ok(item.notes.every((note) => note.state === 'delivered'));
+});
+
 test('RUA streams only new Python lines and finishes with one complete call', async (t) => {
   const model = openStream(),
+    previews = [],
     additions = [];
   let requests = 0;
   const state = setup(t, () => (requests++ ? stream('done') : model.response));
-  model.push({ tool_calls: [call(1, 'python', '{"code":"a=1\\n')] });
-  for (const args of ['b=2\\n', 'print(b)"}'])
+  model.push({ tool_calls: [call(1, 'python', '{"code":"a=')] });
+  for (const args of ['1\\', 'n', 'b=2\\n', 'print(', 'b)"}'])
     model.push({ tool_calls: [{ index: 0, function: { arguments: args } }] });
   model.finish();
   await runLoop({
     ...state.options,
     tools: python,
+    previewCode(id, code) {
+      previews.push([id, code]);
+    },
     streamCode(id, code) {
       additions.push([id, code]);
     },
@@ -695,6 +733,12 @@ test('RUA streams only new Python lines and finishes with one complete call', as
       return state.options.execute(c);
     },
   });
+  assert.deepEqual(previews, [
+    ['id1', 'a='],
+    ['id1', 'a=1\n'],
+    ['id1', 'a=1\nb=2\n'],
+    ['id1', 'a=1\nb=2\nprint('],
+  ]);
   assert.deepEqual(additions, [
     ['id1', 'a=1\n'],
     ['id1', 'b=2\n'],

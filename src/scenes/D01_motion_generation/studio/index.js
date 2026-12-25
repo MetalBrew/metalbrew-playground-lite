@@ -4,7 +4,7 @@ import { zipImport } from '../../../ui/zip-import.js';
 import { setPressed } from '../../../ui/choice-state.js';
 import './style.css';
 import { msg } from '../../../locales/index.js';
-import { createStudioControl } from './control.js';
+import { createStudioControl } from '../../../sim2real/motion.js';
 import '../../../notebook/style.css';
 import { motion } from '../../../ui/lite-motion.js';
 import Import from '@icon-park/svg/es/icons/Download';
@@ -37,7 +37,6 @@ export function createStudio({ page, stage, environment, generation, resource, p
     pendingFrame,
     simulationStatus,
     speed,
-    bufferedClip,
     robot,
     simulation,
     disposed = false,
@@ -339,7 +338,6 @@ export function createStudio({ page, stage, environment, generation, resource, p
     playMotion(state.playlist[queueIndex], true);
   }
   function resetPlayback() {
-    bufferedClip = null;
     playback = { time: 0, playing: false };
     syncAudio();
     updatePlayback();
@@ -442,9 +440,6 @@ export function createStudio({ page, stage, environment, generation, resource, p
   }
   function requestPosition(clip, type, time) {
     const track = trackFor(clip);
-    // SIM requests share an ordered worker queue. REAL acquisition can defer or skip a request.
-    const reuse = !motionStream.tracking && bufferedClip === clip && playback.track === track;
-    bufferedClip = motionStream.tracking ? null : clip;
     activeClip = clip;
     cycling = inPlaylist();
     playback = { track, time, playing: type === 'play' };
@@ -452,7 +447,7 @@ export function createStudio({ page, stage, environment, generation, resource, p
     updatePlayback();
     motionStream.run(type, {
       track,
-      positions: reuse ? undefined : clip.positions,
+      positions: clip.positions,
       loop: !cycling && loopEnabled(clip),
       continuous: clip.loop,
       time,

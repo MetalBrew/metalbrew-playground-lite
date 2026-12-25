@@ -1,3 +1,15 @@
+export function peerMessage({ sender, userTask, prompt, text = prompt }) {
+  const source = userTask ? 'Delegated task: ' : 'Coordination message: ';
+  return source + JSON.stringify({ sender, userTask, text });
+}
+
+// Only the task actually delivered to this turn can be passed on.
+function currentTask(item) {
+  const note = item?.notes?.findLast((n) => n.state === 'delivered' && (!n.sender || n.userTask || n.wake));
+  if (note) return note.sender ? note.userTask : note.text;
+  return item?.sender ? item.userTask : item?.prompt;
+}
+
 export function createTeam(running) {
   let members = new Map(),
     sequence = 0;
@@ -50,11 +62,12 @@ export function createTeam(running) {
     return log.filter((m) => m.id > after && (before == null || m.id < before));
   }
 
-  function post(binding, peer, text, photo) {
+  function post(binding, peer, text, photo, userTask) {
     if (typeof text !== 'string' || !text.trim() || text.length > 1000)
       throw Error('Expected 1–1000 characters');
     const log = channel(binding, peer, true);
     const message = { id: ++sequence, time: Date.now(), from: binding.id, to: peer, text: text.trim() };
+    if (userTask) message.userTask = userTask;
     if (photo) {
       message.hasImage = true;
       Object.defineProperty(message, 'photo', { value: photo });
@@ -94,12 +107,24 @@ export function createTeam(running) {
     });
   }
 
-  function connect(binding, signal, wake) {
+  function subscribe(binding, signal, receive) {
+    const origin = project;
+    events.addEventListener(
+      'change',
+      ({ detail: message }) => {
+        if (!message || origin !== project || !available(binding)) return;
+        if (message.to == null || message.from === binding.id || message.to === binding.id) receive(message);
+      },
+      { signal },
+    );
+  }
+
+  function connect(binding, signal, wake, item) {
     if (!available(binding)) return;
     const origin = project;
     let known = members;
     return {
-      request({ op, peer = null, text, photo, after, before, timeout }) {
+      request({ op, peer = null, text, photo, after, before, timeout, delegate = op === 'wake' }) {
         signal.throwIfAborted();
         if (project !== origin || !available(binding)) throw Error('RUA team unavailable');
         if (op === 'peers') {
@@ -110,13 +135,14 @@ export function createTeam(running) {
           throw Error('RUA peer changed. Check team.peers()');
         if (photo && (typeof photo !== 'string' || !photo.startsWith('data:image/jpeg;base64,')))
           throw Error('Expected JPEG photo');
+        const userTask = delegate === true ? currentTask(item) : undefined;
         if (op === 'wake' && wake) {
           channel(binding, peer);
           if (peer == null) throw Error('Expected a RUA peer');
-          return wake({ action: 'send', robot: peer, text, photo }, 'RUA · ' + binding.id);
+          return wake({ action: 'send', robot: peer, text, photo }, 'RUA · ' + binding.id, userTask);
         }
         if (op === 'broadcast') return post(binding, null, text, photo);
-        if (op === 'send' && peer != null) return post(binding, peer, text, photo);
+        if (op === 'send' && peer != null) return post(binding, peer, text, photo, userTask);
         if (op === 'history') return history(binding, peer, after, before).slice(-12);
         if (op === 'wait_for') return wait(binding, peer, after, timeout, signal);
         throw Error('Invalid RUA message request');
@@ -151,5 +177,5 @@ export function createTeam(running) {
     };
   }
 
-  return { sync, available, peers, history, connect, events };
+  return { sync, available, peers, history, connect, subscribe, events };
 }

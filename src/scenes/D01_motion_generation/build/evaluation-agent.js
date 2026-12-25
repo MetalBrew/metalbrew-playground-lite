@@ -50,12 +50,12 @@ export async function evaluationAgent(id, robot, runtime, speech) {
       stop() {},
     }),
   );
-  const tools = await createTools(
+  const { current } = await createTools(
     (name, description, schema, execute) => [name, execute],
     new AbortController().signal,
   );
   return {
-    call: async (name, input) => tools[name](input, () => {}),
+    call: async (name, input) => (await current())[name](input, () => {}),
     dispose: host.detach,
     async run({ config, session, signal, event }) {
       const item = {
@@ -64,6 +64,7 @@ export async function evaluationAgent(id, robot, runtime, speech) {
         scene: id,
         directory: id,
         calls: [],
+        paths: [],
         notes: [],
       };
       const chat = (session.turns ??= []);
@@ -73,7 +74,7 @@ export async function evaluationAgent(id, robot, runtime, speech) {
         const call = { name, input };
         item.calls.push(call);
         event({ type: 'tool', name, state: 'start' });
-        const finish = (result, failed, image, card) => {
+        const finish = (result, failed, card) => {
           call.result = result;
           if (name === 'deliver_motion' && card) delivered = true;
           event({ type: 'tool', name, state: failed ? 'error' : 'done' });

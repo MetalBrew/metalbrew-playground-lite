@@ -105,7 +105,7 @@ class Kinematics {
       const j = meta.joints[i],
         change = data.qpos[j] - initial[j];
       for (let k = 0; k < i; k++) H[k * n + i] = H[i * n + k];
-      H[i * n + i] += damping + continuity;
+      H[i * n + i] += damping * (this.inertia?.[i] ?? 1) + continuity;
       f[i] += continuity * change;
       cost += continuity * change * change;
       const enabled = !movable || movable.has(j);
@@ -430,7 +430,7 @@ async function prepare(name, id, extension, groups, idle) {
     impedance[eq * 5] = 0.9;
     impedance[eq * 5 + 1] = 0.95;
   }
-  meta.simulation = simulationConfiguration(model);
+  meta.simulation = simulationConfiguration(mj, model);
   for (const [key, value] of Object.entries(meta.collision_masks)) collisionModel[key].set(value);
   delete meta.collision_masks;
   const runtime = {
@@ -776,6 +776,7 @@ function prepareKeyIK(engine) {
     ]);
     const [model] = loadModels(engine, bytes, msg.physics.keyikFailed);
     const solverIK = new Kinematics(model, downloads.json(ikResources[1]), session, solver);
+    solverIK.inertia = solverIK.meta.dofs.map((i) => model.dof_M0[i]);
     downloads.release(ikResources);
     const joints = Array.from({ length: model.njnt }, (_, j) => engine.mj_id2name(model, 3, j));
     return { solver: solverIK, joints };
@@ -791,14 +792,24 @@ async function solveWrists(engine, path, angles, step) {
   for (const targets of path)
     for (const target of targets)
       for (let i = 0; i < 3; i++) target[i][3] += offset[i];
-  const end = await solver.keyik.solve(path.at(-1), q);
-  const delta = end.map((value, i) => (value - q[i]) / path.length);
+  const goal = path.at(-1);
+  solver.setJoints(q);
+  solver.update();
+  const { positionError, rotationError } = solver.objective(goal, q, Infinity);
+  const weight = Math.min(1, Math.hypot(positionError / Math.min(...meta.reach), rotationError));
+  const end = await solver.keyik.solve(goal, q);
+  const seed = end.map((value, i) => q[i] + weight * (value - q[i]) / path.length);
+  for (const [j, sign] of meta.roll) {
+    const outward = sign * (end[j] - q[j]);
+    if (outward > 0) seed[j] = q[j] + sign * Math.min(weight, outward) / path.length;
+  }
   const frames = [];
+  let previous = q;
   for (const targets of path) {
-    for (let i = 0; i < q.length; i++) q[i] += delta[i];
-    const result = solver.solveDaqp(targets, q, true);
-    for (let i = 0; i < q.length; i++) q[i] = result[i];
-    frames.push(q.slice());
+    const frame = Array.from(solver.solveDaqp(targets, seed, true));
+    for (let i = 0; i < frame.length; i++) seed[i] = 2 * frame[i] - previous[i];
+    frames.push(frame);
+    previous = frame;
     const pause = step();
     if (pause) await pause;
   }

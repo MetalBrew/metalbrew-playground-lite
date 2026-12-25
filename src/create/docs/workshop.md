@@ -27,13 +27,13 @@
 | scene/scripts/ | 需要定制时再增加页面、物理、渲染模块或 Python 脚本。 |
 | scene/teleop/ | 可选 demo.json 与 demo.mbxr。清单的 file 使用工作区路径。轨迹须与模型、物体顺序和末端一致。 |
 
-新道具优先保留 CAD、MJCF、参数化脚本或可读网格。可将内置刚体[导出为局部网格](workspace-runtime-plan.md#编辑和复用几何)，按需用于物理、视觉或位姿精修。发布前按下文核查中间副本。
+新道具优先保留 CAD、MJCF、参数化脚本或可读网格。可将内置刚体[导出为局部网格](scene.md#编辑和复用几何)，按需用于物理、视觉或位姿精修。发布前按下文核查中间副本。
 
 只读公共资源的完整清单在 /assets/index.json。
 机器人入口 /assets/models/lift.xml、标准桌 /assets/worktable.xml、其他道具和 CAD 模型都以实际清单为准。
-通过 list_files、read_file、copy_file 查找和复制。公共模型直接引用，需要改动时再复制。
+用 read_file 查询，用 write_file 的 from 参数复制。公共模型直接引用，需要改动时再复制。
 IconPark 按 /assets/icons/index.txt 查名称，页面根据 data-icon 按需加载。
-共享模块见 /docs/shared-resources.md，完整运行契约见 /docs/workspace-runtime-plan.md。
+共享模块和脚本契约见 /docs/scene.md。
 
 ## 添加一件可抓取的货物
 

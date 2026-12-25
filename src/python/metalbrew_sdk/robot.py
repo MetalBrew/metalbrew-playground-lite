@@ -3,6 +3,7 @@ import json
 import math
 from contextlib import ExitStack, contextmanager
 from functools import cached_property
+from time import perf_counter
 from types import SimpleNamespace
 
 import numpy as np
@@ -49,7 +50,7 @@ def real(ip=None, *, model=None):
     return Robot(backend="real", ip=ip, model=model)
 
 
-def loop(robots, step, duration, torque_compensation=None, *, fast=False):
+def loop(robots, step, duration, torque_compensation=None, *, fast=False, sample=True):
     if duration is not None and (not math.isfinite(duration) or duration <= 0):
         raise ValueError("Duration must be finite and positive")
     controls = tuple(robot.control for robot in robots)
@@ -61,15 +62,12 @@ def loop(robots, step, duration, torque_compensation=None, *, fast=False):
             for robot, state in zip(robots, controls):
                 robot.running = True
                 robot.compensate = None
-                if (
-                    state.simulation
-                    and torque_compensation is not None
-                    and state.mode not in (None, "none")
-                ):
+                if torque_compensation is not None and state.mode not in (None, "none"):
                     robot.compensate = resources.enter_context(
                         torque_compensation(state)
                     )
                 state.index = 0
+                state.previous_time = None
                 if state.start_zero and state.control_body:
                     state.command[2:4].fill(0.0)
             started = None
@@ -77,9 +75,12 @@ def loop(robots, step, duration, torque_compensation=None, *, fast=False):
                 robot.backend.running and not robot.stopped() for robot in robots
             ):
                 for robot, state in zip(robots, controls):
-                    now = state.sample()
-                    if robot.tool is not None:
-                        robot.tool.poll()
+                    if sample:
+                        now = state.sample()
+                        if robot.tool is not None:
+                            robot.tool.poll()
+                    else:
+                        now = perf_counter()
                     if started is None:
                         started = now
                     state.elapsed = now - started
@@ -107,9 +108,6 @@ def loop(robots, step, duration, torque_compensation=None, *, fast=False):
             robot.compensate = None
 
 
-DEFAULT_MODE = "qd"
-
-
 class Compensation:
     def __init__(self, backend):
         self.backend = backend
@@ -124,7 +122,9 @@ class Compensation:
         self.control_torque.fill(0)
         self.full_torque.fill(0)
 
-    def tau(self, qpos=None, qvel=None, mode="qd", out=None, *, command=None):
+    def tau(self, qpos=None, qvel=None, mode=None, out=None, *, command=None):
+        if mode is None:
+            mode = self.backend.default_mode
         torque = self.full_torque if out is None else out
         if mode == "none":
             torque.fill(0)
@@ -177,6 +177,9 @@ class RobotState:
         if body:
             self.command[:2] = np.array([gains[name] for name in self.names]).T
         self.target = self.command[2]
+        self.previous = np.empty_like(self.target)
+        self.velocity = np.zeros_like(self.target)
+        self.previous_time = None
         self.robot = robot
         self.mode = mode
         self.dt = dt
@@ -192,7 +195,7 @@ class RobotState:
         self.simulation = backend.environment == "sim"
         self.passive = (
             self.indices(name for name in self.names if name not in joints)
-            if self.simulation and joints is not None
+            if joints is not None
             else None
         )
         self.applied = self.command.copy()
@@ -255,6 +258,20 @@ class RobotState:
         if self.control_body:
             self.feedback = values["qpos"], values["qvel"], values["torque"]
         return values["time"]
+
+    def command_velocity(self, position):
+        if self.previous_time is None or self.elapsed <= self.previous_time:
+            self.velocity.fill(0)
+        else:
+            dt = self.elapsed - self.previous_time
+            alpha = -math.expm1(-math.tau * 10 * dt)
+            np.subtract(position, self.previous, out=self.previous)
+            self.previous *= alpha / dt
+            self.velocity *= 1 - alpha
+            self.velocity += self.previous
+        self.previous_time = self.elapsed
+        self.previous[:] = position
+        return self.velocity
 
 
 class Joint:
@@ -340,7 +357,7 @@ class Robot:
                 "address"
             ) or instance
         self.control_hz = 100.0
-        self.default_mode = DEFAULT_MODE
+        self.default_mode = self.backend.default_mode
         self.active = self.running = self.shutdown = False
         self.observe = self.enabled = self.compensate = None
         self.control = self.tool = None
@@ -360,6 +377,7 @@ class Robot:
             self.backend = BrowserBackend(backend="real", instance=ip, model=model)
             self.instance = self.backend.instance
             self.ip = ip
+            self.default_mode = self.backend.default_mode
         self.model = self.model_info(model)
         self.__dict__.pop("lift", None)
         self.control = self.tool = None
@@ -557,8 +575,14 @@ class Robot:
                 self.tool, self.control = previous, prepared
 
     def execute(self, duration, step=None, *, fast=False):
-        loop((self,), step, duration, fast=fast)
         state = self.control
+        sample = (
+            state.simulation
+            or state.source == "feedback"
+            or self.observe is not None
+            or self.position_filter is not None
+        )
+        loop((self,), step, duration, fast=fast, sample=sample)
         if (
             self.stopped()
             or not self.backend.running
@@ -567,7 +591,12 @@ class Robot:
             raise InterruptedError("Motion interrupted")
         if step and not state.simulation:
             step(state)
+            state.previous_time = None
             self.apply(state)
+        if not sample:
+            state.sample()
+            if self.tool is not None:
+                self.tool.poll()
 
     def hands(self, *, left=None, right=None, duration=0.8, frames=None):
         """Move one or both hands, optionally through timed frames, in one session."""
@@ -687,6 +716,8 @@ class Robot:
             joints = options.pop("joints", joints)
         backend = self.connect()
         names = backend.metadata["joints"]
+        if body and joints is None and backend.environment == "real":
+            joints = self.available_joints()
         if joints is not None:
             joints = (joints,) if isinstance(joints, str) else tuple(joints)
             if not body or not joints or len(set(joints)) != len(joints):
@@ -714,7 +745,6 @@ class Robot:
         name = options.pop("robot", None)
         if name is not None:
             self.model_info(name)
-        supports_mit = "mit" in backend.capabilities
         mode = options.pop("mode", self.default_mode)
         if not options.pop("comp", True):
             mode = "none"
@@ -730,10 +760,6 @@ class Robot:
             raise ValueError(f"Unknown compensation source: {source}")
         if options or torque_actuator is not None:
             raise ValueError("Unsupported Lite runtime configuration")
-        if not supports_mit:
-            if not position_control or gains is not None:
-                raise ValueError("REAL accepts position targets only")
-            mode, source = DEFAULT_MODE, "command"
         config = self.model
         robot_gains = config.JOINT_KPKD
         if body and not set(joints or names) <= robot_gains.keys():
@@ -772,8 +798,6 @@ class Robot:
         control = self.control or self.prepare()
         backend = self.connect()
         self.shutdown = False
-        if position_filter is not None and not control.simulation:
-            raise ValueError("The REAL gateway owns position filtering")
         self.position_filter = position_filter
         if (
             not np.array_equal(control.comp.act_qadr, backend.metadata["qadr"])
@@ -858,52 +882,48 @@ class Robot:
             return
         if self.tool is not None:
             self.tool.update()
-        if not control.simulation:
-            if not control.control_body:
-                control.backend.transport.sendTools()
-                return
-            control.applied[2] = control.target
-            control.backend.position_command(control.target)
-            if self.observe is not None:
-                self.observe(control.feedback, control.applied, control.applied[4])
+        if not control.control_body:
+            control.backend.transport.sendTools()
             return
         command = control.applied
         command[:] = control.command
+        passive = control.passive
+        if passive is not None:
+            command[:, passive] = 0
+            command[2, passive] = np.nan_to_num(control.q[passive])
         if not np.isfinite(command).all() or (command[:2] < 0).any():
             raise ValueError("MIT targets must be finite and gains nonnegative")
         if control.position_control:
             np.clip(command[2], control.lower, control.upper, out=command[2])
-            command[3].fill(0.0)
-        passive = control.passive
-        if passive is not None:
-            command[:, passive] = 0
-            command[2, passive] = control.q[passive]
         active = control.active_axes
         if self.position_filter is not None:
             qpos, qvel, _ = control.feedback
             self.position_filter(
                 SimpleNamespace(qpos=qpos, qvel=qvel), command[2], active
             )
-        if control.mode is None:
-            torque = command[4]
-        else:
+        if control.mode is not None:
             compensation = control.comp
             desired = command if control.source == "command" else None
-            torque = compensation.tau(
+            if (
+                desired is not None
+                and control.position_control
+                and control.mode == "qd"
+            ):
+                command[3] = control.command_velocity(command[2])
+            command[4] = compensation.tau(
                 mode=control.mode, command=desired, out=compensation.control_torque
             )
-        if passive is not None:
-            torque[passive] = 0
-        command[4] = torque
         if self.compensate is not None:
             self.compensate(command, active)
-            torque = command[4]
+        if passive is not None:
+            command[4, passive] = 0
         if control.position_control:
-            control.backend.position_command(command[2], torque)
-        else:
-            control.backend.control_mit(*command[:4], torque)
+            command[3].fill(0)
+        if not np.isfinite(command[4]).all():
+            raise ValueError("Nonfinite MIT torque")
+        control.backend.control_mit(*command)
         if self.observe is not None:
-            self.observe(control.feedback, control.applied, torque)
+            self.observe(control.feedback, command, command[4])
 
     def home(self, *, duration=1.0):
         """Move body joints to the scene's starting pose without resetting props."""
@@ -918,10 +938,6 @@ class Robot:
         names = [n.removesuffix("_joint") + "_joint" for n in joints]
         if len(set(names)) != len(names):
             raise ValueError("Duplicate joint")
-        if "mit" not in backend.capabilities and any(
-            v is not None for v in (kp, kd, dq, tau)
-        ):
-            raise ValueError("This model accepts position targets only")
         command = np.zeros((5, len(names)))
         gains = self.model.JOINT_KPKD
         command[:2] = np.array([gains[name] for name in names]).T
@@ -931,13 +947,14 @@ class Robot:
                 command[i] = v
         if not np.isfinite(command).all() or (command[:2] < 0).any():
             raise ValueError("Expected finite targets and nonnegative gains")
+        if backend.environment == "real" and command[4].any():
+            raise ValueError("REAL does not support direct torque injection")
         state = self.prepare(
-            position_control="mit" not in backend.capabilities,
+            position_control=dq is None and tau is None,
             joints=names if backend.environment == "real" else None,
         )
-        if state.simulation:
-            for name, target in zip(names, command[2], strict=True):
-                state.check_target(name, target)
+        for name, target in zip(names, command[2], strict=True):
+            state.check_target(name, target)
         axes = state.indices(names)
         if tau is not None:
             state.mode = None
@@ -952,8 +969,6 @@ class Robot:
                 if dq is None and tau is None:
                     u = min(1, (control.elapsed + control.dt) / duration)
                     control.target[axes] = start + delta * u * u * (3 - 2 * u)
-                    if not control.position_control:
-                        control.command[3, axes] = delta * 6 * u * (1 - u) / duration
 
             self.execute(duration, interpolate)
             return state.q[axes]

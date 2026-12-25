@@ -13,15 +13,21 @@ SIM enters its working pose on first use. REAL reads do not acquire control.
   Use the selected solver without overriding it.
   With KeyIK enabled, one target holds the opposite wrist in base coordinates.
   Dual targets accept xyz or xyz+wxyz per side and return both measured poses in .tcps.
-  dry_run=True only on request. Read .ok and .get('why') for the plan and .get('warning') separately.
+  Preview uncertain routes with dry_run=True on goto, arc, write or write_chain before committing. Read .ok and .get('why') for the plan and .get('warning') separately.
   On self-collision rejection, use the named links and segment to change the target or route via a waypoint, then retry.
   Partial feedback limits the check to measured links.
   Previews do not predict prop contact.
 - Motion returns .at, .tcp and, when measurable, .get("error_m") and .get("err_deg"). A rejected plan raises ValueError before motion. Try changed candidates locally.
   Small residuals are feedback, not failures. .ok means command completion only.
   Use observations relevant to the goal to report success.
-  Reobserve when contact, occlusion or a changed scene affects the next move.
+  Reobserve after contact, occlusion, drift or a pose reset. Replan from measured joints and current views.
+  For tagged transfers, detect both IDs in the live view. Use geometry for offsets, never for initial XYZ.
+  Check grasp width and effort after lifting, relocalize the support, then transfer. If a tag is hidden, change view or use verified visible geometry; never substitute an old pose.
+  After release and retreat, use successive views to check stability, orientation and full footprint containment, not just center alignment.
+- When s.lift is present, read s.lift["height"] and s.lift["range"] in metres. robot.lift(height) accepts only the absolute stroke in metres and returns the measured height. The lift sets its own speed. Check feedback and refresh views before reusing base-frame targets.
 - robot.write({joint_name:radians},duration=1.) synchronizes exact joint names. For a joint move use robot.write_chain(angles,side=side,duration=1.) in s.chains[side] order (waist first). s.joints[name][0] is the measured angle.
+  s.time is the state sample time in seconds. Check s.error_rad (target minus measurement) only for measured axes.
+  Compare s.targets[name] with s.joints[name][0] across fresh samples. Avoid chasing transient error during settling.
   robot.home() moves to the first robot.state() snapshot of this turn; take that snapshot before moving if
   needed. robot.wait(seconds) is explicit.
 

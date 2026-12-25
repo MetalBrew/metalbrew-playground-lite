@@ -52,12 +52,15 @@
   bottom:0;height:var(--edge-bottom);margin-top:calc(var(--edge-space,0px) - var(--edge-gap,0px) - var(--edge-bottom))
 }
 
-.edge-horizontal { --edge-left:0px; --edge-right:0px }
-.edge-horizontal>:first-child {
-  overflow:auto hidden; scrollbar-width:none; overscroll-behavior-x:contain; scroll-padding:0;
+/* Fade the composited strip so the blur cannot bleed back into its transparent ends. */
+.edge-horizontal {
+  --edge-left:0px; --edge-right:0px;
   mask-image:linear-gradient(#000 0 0),linear-gradient(to right,var(--edge-alpha)),linear-gradient(to left,var(--edge-alpha));
   mask-size:100% 100%,var(--edge-left) 100%,var(--edge-right) 100%;
-  mask-position:center,left,right
+  mask-position:center,left,right; mask-repeat:no-repeat; mask-composite:subtract,add
+}
+.edge-horizontal>:first-child {
+  overflow:auto hidden; scrollbar-width:none; overscroll-behavior-x:contain; scroll-padding:0; mask:none
 }
 .edge-horizontal>:first-child::before,.edge-horizontal>:first-child::after { content:none }
 .edge-horizontal>:is(.edge-top,.edge-bottom) { inset-block:0; height:auto; z-index:1 }

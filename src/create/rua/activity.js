@@ -44,6 +44,7 @@ const actions = {
   home: ['robot', '返回初始姿态', 'Return to home pose'],
   hand: ['hand', '读取手指角度、力矩和指尖位置', 'Read finger angles, efforts and tips'],
   hands: ['hand', '调整灵巧手姿态', 'Set hand poses'],
+  lift: ['move', '调整升降高度', 'Set lift height'],
   write: ['robot', '调整关节', 'Set joint angles'],
   wait: ['time', '等待', 'Wait'],
 };
@@ -102,12 +103,6 @@ export function describeAction({ method, args = {} }, locale) {
   if (['goto', 'arc', 'gripper'].includes(method) && !['left', 'right'].includes(side)) return;
   const left = args.left != null || side === 'left';
   const hand = en ? (left ? 'left' : 'right') : left ? '左' : '右';
-  if (method === 'previews') {
-    const { total, passed, failed } = args;
-    return en
-      ? [total + (total === 1 ? ' preview' : ' previews'), 'move', passed + ' passed · ' + failed + ' failed']
-      : ['预演 ' + total + ' 次', 'move', '成功 ' + passed + ' 次 · 失败 ' + failed + ' 次'];
-  }
   if (method === 'goto' || method === 'arc') {
     if (args.left != null && args.right != null)
       return [
@@ -128,7 +123,7 @@ export function describeAction({ method, args = {} }, locale) {
   }
   if (!Object.hasOwn(actions, method)) return;
   const [icon, zh, english] = actions[method];
-  let hint = args.peer || args.name || args.model;
+  let hint = args.peer || args.name || args.model || args.action || args.id;
   if (method === 'broadcast') hint = args.text;
   if (['hand', 'hand_geometry', 'hand_ik', 'watch_hand', 'watch_grip'].includes(method)) hint = hand;
   if (method === 'hand_pose') hint = [hand, args.name].filter(Boolean).join(' ');
@@ -154,19 +149,40 @@ export function describeAction({ method, args = {} }, locale) {
   return [en ? english : zh, icon, hint];
 }
 
+const motionMethods = new Set([
+  'goto',
+  'arc',
+  'write',
+  'write_chain',
+  'gripper',
+  'hands',
+  'lift',
+  'home',
+  'launch',
+  'interrupt',
+]);
+
+export function drivesRobot({ method, args }) {
+  return motionMethods.has(method) && !args?.dry_run;
+}
+
 export function recordActivity(call, event) {
   const steps = (call.steps ??= []);
-  const last = steps.at(-1);
-  if (event.args?.dry_run && (event.method === 'goto' || event.method === 'arc')) {
-    if (last?.method === 'previews') {
-      last.args.total++;
-      last.done = false;
-    } else steps.push({ method: 'previews', args: { total: 1, passed: 0, failed: 0 } });
-  } else if (event.done && last?.method === 'previews') {
-    last.args[event.failed ? 'failed' : 'passed']++;
-    last.done = true;
-  } else if (!event.done) steps.push(event);
-  else if (last) Object.assign(last, event);
+  if (!event.done) steps.push(event);
+  else if (steps.length) {
+    const step = steps.at(-1);
+    if (!step.motion || event.failed) Object.assign(step, event);
+    else step.done = true;
+  }
+}
+
+export function completeMotion(step, { motion, error, result }) {
+  step.motion = motion;
+  step.outcome = result;
+  if (motion !== 'completed' || result?.ok === false) {
+    step.failed = true;
+    step.error = error || result?.why || motion;
+  }
 }
 
 export function finishActivity(call) {

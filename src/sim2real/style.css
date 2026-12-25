@@ -125,7 +125,6 @@
 .sim2real-run{display:flex;align-items:center;justify-content:space-between;margin:12px 0 2px;padding:6px 6px 6px 14px;border-radius:var(--control-radius,8px);font-size:var(--text-compact);background:var(--sim2real-tint);color:var(--sim2real-accent)}
 .sim2real-run button{padding:7px 12px;border-radius:999px;background:var(--surface-low);color:var(--danger);--button-hover-background:var(--surface-hover)}
 .sim2real-end{margin-top:16px}
-.sim2real-parked{position:fixed;z-index:30;left:50%;top:18px;transform:translateX(-50%);display:flex;gap:12px;align-items:center;padding:6px 6px 6px 15px;border-radius:999px;font-size:var(--text-caption);color:var(--ink);background:var(--glass);backdrop-filter:var(--glass-filter);pointer-events:auto}
 .sim2real-error{padding-top:10px;color:var(--danger);font-size:var(--text-compact)}
 
 .notebook-environment{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;flex:0 0 126px;background:var(--sim2real-toggle);padding:3px;border-radius:999px}

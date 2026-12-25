@@ -1,7 +1,7 @@
 import { cameraPlacement, robotPlacement, editPlacement } from './placement.js';
 import { deviceRoutes } from '../sim2real/routes.js';
 import { frameBuffers } from './frame-buffers.js';
-import { prepareDevice, realRobot } from '../sim2real/devices.js';
+import { prepareModel, realRobot } from '../sim2real/devices.js';
 import { editRobots } from './layout.js';
 import { editLayout, canChangeEffector } from '../workspace/layout.js';
 import { turns } from '../create/storage.js';
@@ -215,9 +215,9 @@ export function createNotebook({
     for (const route of routes.values()) if (route.lease?.session === session) releaseRemote(route);
     for (const [robot, owner] of owners) if (owner === session) ownership({ session, robot, active: false });
   }
-  function interruptControl(session, reason) {
+  function interruptControl(session, reason, event) {
     if (session === 'workspace') stop();
-    else tasks.get(session)?.interruptControl(reason);
+    else tasks.get(session)?.interruptControl(reason, event);
   }
   function updateEnvironment() {
     if (!elements || !sim2real) return;
@@ -272,7 +272,11 @@ export function createNotebook({
     resetting = false;
     execution.finish(false, 'Backend changed to ' + next);
     cancelRecovery();
-    create?.stopAgent(signal, (chat) => disconnect || chat.robots.size);
+    create?.stopAgent({
+      except: signal,
+      keepGlobal: (chat) => disconnect || chat.robots.size,
+      reason: disconnect,
+    });
     for (const session of new Set(owners.values())) {
       const task = tasks.get(session);
       if (task && task.signal !== signal)
@@ -301,8 +305,20 @@ export function createNotebook({
     );
     return done;
   }
-  function syncRemote(value, reason, devices, activate = false) {
+  let pendingDevices;
+  async function syncRemote(value, reason, devices, activate = false) {
     if (disposed) return;
+    pendingDevices = devices;
+    const missing = devices.filter((device) => !device.model.xml);
+    if (missing.length) {
+      try {
+        await Promise.all(missing.map(prepareModel));
+      } catch (error) {
+        if (!disposed && pendingDevices === devices) onError(error.message);
+        return;
+      }
+      if (disposed || pendingDevices !== devices) return;
+    }
     paired = devices;
     remote = value;
     const disconnected = reason?.message || 'Robot disconnected';
@@ -503,7 +519,7 @@ export function createNotebook({
     releaseSession('workspace');
     permission.end();
     releaseRemote();
-    create?.stopAgent();
+    create?.stopAgent({ reason: message });
     execution.finish(false, message);
     follow?.finish();
     setBusy(false);
@@ -1406,12 +1422,12 @@ export function createNotebook({
         state: remoteState,
         hasCamera,
         switchMode: (real) => setBackend(real ? 'real' : 'sim'),
-        prepareDevice,
         control(event, device) {
           const route = routes.get(device);
           route?.port.postMessage({ type: 'remote-control', event });
           if (route && (!event.lease || event.lease === route.lease?.id)) {
-            interruptControl(owners.get(device.id), device.id + ' · ' + (event.error || event.event));
+            const session = route.lease?.session ?? owners.get(device.id);
+            interruptControl(session, device.id + ' · ' + (event.error || event.event), event.event);
             releaseRemote(route);
           }
         },
@@ -1445,6 +1461,7 @@ export function createNotebook({
       },
       roster: () => roster(true),
       cameraNodes,
+      cameraPreviews: { toggle: wristCameras.toggleSource, showing: wristCameras.showing },
       openConnection: robotPanel?.open,
       workspaceSettings({ drag, strength, horizon, camera, visible = true } = {}) {
         if (drag != null || strength != null) {

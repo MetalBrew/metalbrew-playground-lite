@@ -30,12 +30,14 @@ def workcell():
     models.machine()
     models.mugs()
     models.serving_tray()
+    spec.option.timestep = 0.001
+    spec.option.tolerance = 1e-10
+    spec.option.integrator = mujoco.mjtIntegrator.mjINT_DISCRETE
     model = spec.compile()
-    model.opt.timestep = 0.002
     model.opt.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
     model.opt.impratio = 5
     data = mujoco.MjData(model)
-    for _ in range(2000):
+    for _ in range(4000):
         mujoco.mj_step(model, data)
     mujoco.mj_kinematics(model, data)
     for finish in CUP_NAMES:

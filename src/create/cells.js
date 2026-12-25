@@ -12,10 +12,9 @@ import { button, element, menuButton } from '../ui/controls.js';
 import { msg } from '../locales/index.js';
 import { parseDocument } from '../workspace/store.js';
 
-export function editCell(project, { action, id, type, source, index, path = project.book }, origin) {
-  if (!path) throw Error(msg.createMode.noNotebook);
-  const book = parseDocument(project.files.get(path));
-  const cells = book.cells;
+function applyCell(cells, { action, id, type = 'code', source, index }) {
+  if (action === 'edit' && source == null) throw Error('Missing source');
+  if (action === 'move' && index == null) throw Error('Missing index');
   const i = cells.findIndex((cell) => cell.id === id);
   if (action !== 'insert' && i === -1) throw Error('Missing cell');
   if (action === 'insert') {
@@ -30,8 +29,21 @@ export function editCell(project, { action, id, type, source, index, path = proj
   } else if (action === 'delete') cells.splice(i, 1);
   else if (action === 'move') cells.splice(index, 0, ...cells.splice(i, 1));
   else if (action === 'edit') cells[i].source = source;
-  project.write(path, JSON.stringify(book, null, 2), origin);
   return id;
+}
+
+export function patchCells(value, edits) {
+  const book = parseDocument(value);
+  const ids = edits.map((edit) => applyCell(book.cells, edit));
+  return { source: JSON.stringify(book, null, 2), ids };
+}
+
+function editCell(project, edit, origin) {
+  const path = project.book;
+  if (!path) throw Error(msg.createMode.noNotebook);
+  const { source, ids } = patchCells(project.files.get(path), [edit]);
+  project.write(path, source, origin);
+  return ids[0];
 }
 
 export function createCellControls({ project, detail, editors }) {

@@ -143,12 +143,12 @@ def tool_validation(seed, physics, device):
     tool.mocap = True
     tool.pos = (0.23, 0, 1.05)
     tool.quat = (0, 0, 0, 1)
-    spec.option.timestep = 0.002
+    spec.option.timestep = 0.001
     spec.option.integrator = mujoco.mjtIntegrator.mjINT_DISCRETE
     spec.option.jacobian = mujoco.mjtJacobian.mjJAC_SPARSE
-    spec.option.iterations = 30
+    spec.option.iterations = 100
     spec.option.ls_iterations = 10
-    spec.option.tolerance = 1e-6
+    spec.option.tolerance = 1e-10
     model = spec.compile()
     data = mujoco.MjData(model)
     mujoco.mj_forward(model, data)

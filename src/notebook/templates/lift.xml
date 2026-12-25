@@ -1,4 +1,4 @@
-<mujoco model="Semi_MetalBrew_LV1_S8_lift_scene">
+<mujoco model="Semi_MetalBrew_LV1_lift_scene">
   <default>
     <default class="lift_screw">
       <joint damping="0.01" frictionloss="40" />

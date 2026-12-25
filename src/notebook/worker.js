@@ -115,6 +115,7 @@ function transport(slot, owner) {
     'cameraFrame',
     'rawViews',
     'acquireSimulation',
+    'lift',
   ]) {
     const method = api[name];
     api[name] = async (...args) => {
@@ -200,7 +201,7 @@ function describeWorld(ctx, robots, world) {
     dt: model.opt.timestep,
     visualBodies,
     movable,
-    simulation: simulationConfiguration(model),
+    simulation: simulationConfiguration(mj, model),
     render_bodies: Array.from({ length: model.nbody }, (_, i) => i),
   };
   delete meta.sharedGeoms;
@@ -589,15 +590,14 @@ function reset(publish = true) {
   mj.mj_forward(model, data);
   if (publish) snapshot();
 }
-function driveJoints({ meta, motors, commands, positionMode, running }, positions, velocities) {
-  const direct = running && !positionMode;
+function driveJoints({ meta, motors, commands, running }, positions, velocities) {
   const bias = model.actuator_biasprm,
     ctrl = data.ctrl,
     gravity = data.qfrc_bias;
   for (let i = 0; i < motors.length; i++) {
     const a = motors[i];
-    const kp = direct ? commands[0][i] : meta.gains[i][0];
-    const kd = direct ? commands[1][i] : meta.gains[i][1];
+    const kp = running ? commands[0][i] : meta.gains[i][0];
+    const kd = running ? commands[1][i] : meta.gains[i][1];
     const ff = running ? commands[4][i] : gravity[meta.dofs[i]];
     const target = kp * positions[i] + kd * velocities[i] + ff;
     if (!Number.isFinite(target)) throw Error('Invalid torque for ' + meta.joints[i]);
@@ -823,7 +823,6 @@ function createTransport(slot, owner) {
       const height = remote.status().lift?.height;
       if (Number.isFinite(height)) query.qpos[meta.lift.qadr] = height;
     }
-    // Unmeasured joints outside the requested chain stay at the model pose.
     if (q) {
       for (let i = 0; i < meta.qadr.length; i++) {
         if (!remote || Number.isFinite(q[i])) query.qpos[meta.qadr[i]] = q[i];
@@ -858,7 +857,7 @@ function createTransport(slot, owner) {
       return remote ? 'real' : 'sim';
     },
     get capabilities() {
-      const base = remote ? ['joint_position', 'remote'] : ['mit'];
+      const base = remote ? ['mit', 'remote'] : ['mit'];
       if (remote ? Object.keys(remote.info.cameras).length : Object.keys(meta.cameras).length)
         base.push('camera');
       if (remote) {
@@ -894,6 +893,7 @@ function createTransport(slot, owner) {
         slot.running = true;
         slot.commands.forEach((row) => row.fill(0));
         meta.qadr.forEach((q, i) => {
+          [slot.commands[0][i], slot.commands[1][i]] = meta.gains[i];
           slot.commands[2][i] = data.qpos[q];
           slot.commands[4][i] = data.qfrc_bias[meta.dofs[i]];
         });
@@ -924,24 +924,15 @@ function createTransport(slot, owner) {
         torque: meta.dofs.map(jointTorque),
       };
     },
-    positionCommand(q, torque) {
-      checkOwner(slot, owner);
-      if (remote) {
-        remote.write(toArray(q));
-        owner.commandSent = true;
-        return;
-      }
-      if (!slot.running || !slot.positionMode) throw new Error(msg.kernel.positionRequired);
-      const bounded = vector(q, meta.home.length).map((value, i) =>
-        Math.max(meta.lower[i], Math.min(meta.upper[i], value)),
-      );
-      if (torque != null) slot.commands[4] = vector(torque, meta.home.length);
-      slot.commands[2] = bounded;
-      owner.commandSent = true;
-    },
     bias(qpos, qvel, mode, command) {
+      if (remote && !command && qpos == null) {
+        const sample = remote.read(data);
+        qpos = sample.qpos;
+        qvel ??= sample.qvel;
+      }
       query.qpos.set(qpos == null ? data.qpos : vector(qpos, model.nq));
       if (mode === 'q') query.qvel.fill(0);
+      else if (qvel == null && qpos != null) query.qvel.fill(0);
       else query.qvel.set(qvel == null ? data.qvel : vector(qvel, model.nv));
       if (command != null) {
         const [position, velocity] = toArray(command);
@@ -1019,7 +1010,6 @@ function createTransport(slot, owner) {
       };
     },
     lift(height) {
-      if (remote) throw new Error(msg.kernel.liftReadOnly);
       if (!meta.lift) throw new Error(msg.kernel.noLift);
       if (
         height != null &&
@@ -1027,6 +1017,8 @@ function createTransport(slot, owner) {
       )
         throw new Error(msg.kernel.liftRange);
       checkOwner(slot, owner);
+      owner.commandSent = true;
+      if (remote) return remote.lift(height);
       if (height == null) data.ctrl[meta.lift.actuator] = data.qpos[meta.lift.qadr];
       slot.liftTarget = height ?? null;
     },
@@ -1059,12 +1051,12 @@ function createTransport(slot, owner) {
     },
     jawSample(side) {
       const [position, effort] = this.deviceState(side === 'left' ? 0 : 1, 'gripper');
-      return { time: remote ? remote.status().t : data.time, drive: position[0], effort: effort[0] };
+      return { time: this.sampleTime, drive: position[0], effort: effort[0] };
     },
-    async trackFrame(cam) {
+    async trackFrame(cam, after) {
       const name = channels[cam];
       if (!name) throw Error('Camera unavailable');
-      if (remote) return remote.camera(name, null, 2);
+      if (remote) return remote.camera(name, after, 2);
       const [sourceWidth, sourceHeight] = this.cameraInfo[cam].resolution;
       const frame = await requestCamera(owner, meta, name, false, false, undefined, [
         320,
@@ -1074,6 +1066,9 @@ function createTransport(slot, owner) {
     },
     deviceInfo() {
       return remote.info;
+    },
+    get sampleTime() {
+      return remote ? remote.status().t : data.time;
     },
     deviceSnapshot() {
       return remote.status();
@@ -1090,7 +1085,7 @@ function createTransport(slot, owner) {
     },
     async cycle(fast) {
       checkOwner(slot, owner);
-      if (remote) return remote.cycle(slot.period) ?? yieldControl(owner);
+      if (remote) return remote.cycle(slot.period);
       if (!slot.running) throw new Error(msg.kernel.stopped);
       if (waits.has(owner)) throw new Error(msg.kernel.loopActive);
       owner.deadline = Math.max(owner.deadline, data.time - meta.dt) + slot.period;
@@ -1520,6 +1515,7 @@ async function execute(owner, message) {
       const result = await owner.robotRequest.callPromising(message.rua, owner.target);
       try {
         reply = result.toJs({ dict_converter: Object.fromEntries });
+        if (reply.error) throw Error(reply.error);
       } finally {
         result.destroy();
       }
@@ -1605,7 +1601,6 @@ self.onmessage = async ({ data: message }) => {
     if (message.type === 'interrupt-rua') {
       const owner = clients.get(session);
       if (!owner?.target || !owner.run) return;
-      // Cancel only this action. Keep the task, current grip and SIM hold pose.
       owner.stopped = owner.interrupted = true;
       finishControl(owner, true, true);
       return;
@@ -1671,7 +1666,6 @@ self.onmessage = async ({ data: message }) => {
       else if (input.type === 'inputs') {
         if (teleopRequested && input.robot === selected)
           for (const value of input.inputs) teleopInputs.set(value.type + value.side, value);
-        // Send live poses without taking a full checkpoint on every XR input frame.
         if (clock.active) snapshot(true);
         return;
       } else application?.control(input);

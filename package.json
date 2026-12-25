@@ -34,7 +34,7 @@
     "@codemirror/language": "6.13.1",
     "@codemirror/search": "6.7.3",
     "@codemirror/state": "6.7.6",
-    "@codemirror/view": "6.44.4",
+    "@codemirror/view": "6.44.5",
     "@edgeone/pages-blob": "0.0.21",
     "@fontsource-variable/jetbrains-mono": "5.3.1",
     "@icon-park/svg": "1.4.2",
@@ -86,7 +86,7 @@
   },
   "devDependencies": {
     "@jupyterlite/pyodide-kernel": "0.9.0",
-    "vite": "8.4.5"
+    "vite": "8.4.6"
   },
   "overrides": {
     "marked-katex-extension": {

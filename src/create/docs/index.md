@@ -1,0 +1,18 @@
+# Lite Agent 工作区
+
+先看本轮环境里的 cwd、active、backend、robots 和 groups。用 `inspect_environment(activate=["simulation","cameras"])` 一次启用需要的组。仅选 groups 中列出的名字。下一步即可调用，持续到本轮结束。启用不会执行动作，也不会改变授权。后端或场景改变后重新检查可用能力。
+
+| 任务 | 入口 | 参考 |
+| --- | --- | --- |
+| 读写、搜索、图片、ZIP、下载 | read_file、write_file、patch_file、shell，files 组 | [工作区](workspace.md) |
+| 脚本、单元格、后台任务、运行卡片 | run、job、show_run_card | [运行时](runtime.md)、[Notebook](formats/notebook.md) |
+| 关节、位姿、末端、视觉、多机 | Python SDK，按签名搜索 /sdk/index.jsonl | [SDK](sdk.md) |
+| 配对与设置、切换项目 | devices 组 | [设备和后端](devices.md) |
+| 本体和环境相机 | cameras 组 | [相机](cameras.md) |
+| 观察、物理实验、回放和重载 | simulation 组 | [仿真](simulation.md) |
+| 搭建工位和首页 | scene 技能 | [配置](formats/playground.md)、[MJCF](formats/mjcf.md)、[资源与脚本](scene.md)、[首页](scene-home.md) |
+| 创建项目、检查、精简和发布 | workshop 技能和同名组 | [创意工坊](workshop.md) |
+| 动作、音频、视频 | 工作室原生工具和 video 组 | [动作工作室](motion.md) |
+| 公开资料、下载素材 | web 组 | [工作区](workspace.md) |
+
+用 `read_file(path="/skills/vision/SKILL.md")` 读取专项方法并启用相关可用工具。替换 vision 可查其他技能。选择技能不会打开其他项目。专用 RUA 会话只执行隔离的 Python，普通聊天可用 rua_session 与它协作。实际接口以当前环境及对应源码为准。

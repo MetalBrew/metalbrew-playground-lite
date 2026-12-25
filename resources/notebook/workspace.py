@@ -136,10 +136,11 @@ def environment(tree, directory, scene):
         options.attrib.pop("cone", None)
     if options.get("cone") == "elliptic":
         options.set("impratio", str(scene.model.opt.impratio))
-    elif options.get("integrator") == "discrete" and not tree.findall(
-        "deformable/flex"
-    ):
-        options.attrib.pop("integrator")
+    options.set("timestep", "0.001")
+    options.set("tolerance", "1e-10")
+    options.set("solver", "Newton")
+    options.set("iterations", "100")
+    options.set("integrator", "discrete")
     scene.configure_mounts(mounts)
     path = directory / "mounts.xml"
     if len(mounts):

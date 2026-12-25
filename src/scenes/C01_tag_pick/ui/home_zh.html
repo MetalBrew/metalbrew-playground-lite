@@ -1,10 +1,10 @@
 <h1>把圆柱放上杯垫</h1>
 
-<p>在 SIM 里把圆柱和杯垫的标签都朝上，打开 Notebook，点<strong>运行全部</strong>。机器人拍一张照片，同时定位两个标签，接着抓起圆柱、放下并退开。</p>
+<p>在 SIM 里把圆柱和杯垫的标签都朝上，打开 Notebook，点<strong>运行全部</strong>。重置场景会改变摆位。机器人从当前画面定位圆柱，抬起后重新定位杯垫，再放下圆柱并退开。</p>
 
 <a class="guide-card" href="#file/notebook.ipynb">
   <i data-icon="Notebook"></i>
-  <span><strong>打开 Notebook</strong><small>一次定位，连续抓放</small></span>
+  <span><strong>打开 Notebook</strong><small>抓取前和抬起后分别定位</small></span>
   <i data-icon="Right"></i>
 </a>
 
@@ -19,7 +19,7 @@
 
 <h2><i data-icon="Robot"></i>跟着夹爪走一遍</h2>
 
-<p><code>arm.pick_place(pick, place)</code> 让夹爪下降、夹紧，抬到比两个目标中较高的一处高 <strong>5.5 厘米</strong>的位置，再平移、放下。结果中的 <code>error_m</code> 是松开时夹爪的位置误差，不是圆柱的落点误差。</p>
+<p><code>arm.pick_place(pick, locate_pad)</code> 夹紧圆柱后抬高 <strong>5.5 厘米</strong>，重新拍摄 2 号标签并检查夹持开度。看不到标签、缺少开度反馈或开度小于圆柱半径时，夹爪不会横移。结果中的 <code>error_m</code> 是松开时夹爪的位置误差，不是圆柱的落点误差。</p>
 
 <aside class="guide-note">
   <i data-icon="Tips"></i>

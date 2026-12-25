@@ -84,6 +84,7 @@ export function cameraPanel({
     wristCameras.toggleSource(id);
   }
   function sync() {
+    nodes.events.dispatchEvent(new Event('preview'));
     markers.sync();
     for (const head of heads.values()) {
       const open = head.ids.filter(wristCameras.showing);

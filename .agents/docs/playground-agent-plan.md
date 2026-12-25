@@ -1,6 +1,6 @@
 # Playground Agent
 
-本文保留早期功能规划，当前工作台和运行接口见 [工作区与运行时](workspace-runtime-plan.md)、[Notebook 与 SDK](notebook-sdk.md) 及 [工坊发布流程](workshop.md)。
+本文保留早期功能规划，当前工作台和运行接口见 [工作区与运行时](workspace-runtime-plan.md)、[Notebook 与 SDK](notebook-sdk.md) 及 [工坊发布流程](../../src/create/docs/workshop.md)。
 
 ## 规划清单
 

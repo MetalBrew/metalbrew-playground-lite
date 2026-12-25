@@ -2,9 +2,9 @@
 
 Design a SIM experiment around the user's question.
 Choose your own metrics, initial conditions and trials.
-Use simulation save/restore or reset, run_python with a source or file path, and observe or inspect contacts
+Use simulation save/restore or reset, run with code or path, and observe or inspect contacts
 as needed.
-For accelerated SIM set fast on run_python, which clears kernel variables.
+For accelerated SIM set fast on run, which clears kernel variables.
 Compare to a baseline when useful.
 Keep sensor inputs separate from SIM ground truth when assessing vision.
 Record seeds, settings, scripts and key results in the project if reproducibility matters.

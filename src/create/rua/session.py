@@ -10,16 +10,18 @@ import json
 import math
 import symtable
 import traceback
+from collections import deque
 
 import numpy as np
 from metalbrew_sdk.browser import ensure_package
 from metalbrew_sdk.camera.frame import CameraFrame
 from metalbrew_sdk.rua import RUA, Result
 from pyodide.ffi import run_sync
-from rua_session import activity, invoke, publish
+from rua_session import activity, invoke, publish, reserve
 
 moved = False
 launching = False
+MOTIONS = ("goto", "arc", "hands", "gripper", "write", "lift")
 
 
 def call(op, *, channel=None, **args):
@@ -29,13 +31,7 @@ def call(op, *, channel=None, **args):
     payload = json.dumps(
         dict(op=op, **args), allow_nan=False, default=lambda x: x.tolist()
     )
-    motion = op in (
-        "goto",
-        "arc",
-        "hands",
-        "gripper",
-        "write",
-    ) and not args.get("dry_run")
+    motion = op in MOTIONS and not args.get("dry_run")
     if launching and motion:
         channel = "launch"
         motion = False
@@ -99,6 +95,7 @@ def photo(image):
 def preview(image, shared=False):
     output = io.BytesIO()
     picture = as_image(image)
+    reserve([picture.size], True)
     if not shared and picture.mode == "RGB":
         picture.save(output, format="JPEG", quality=85)
     else:
@@ -217,6 +214,7 @@ def traced(function):
             )
             return value
         except Exception as exc:
+            reserve([])
             emit(done=True, failed=True, error=str(exc)[:300])
             raise
         finally:
@@ -226,6 +224,53 @@ def traced(function):
 
 
 class SessionRobot(RUA):
+    def _tile_layout(self, sizes):
+        widths, height = super()._tile_layout(sizes)
+        reserve([(sum(widths), height)])
+        return widths, height
+
+    def _plan_views(self, cam, *, crop=None, resolution=None, tile=False, **_):
+        keys = self.cameras if cam == "all" else [cam]
+        if not keys:
+            return
+        sizes = []
+        for key in keys:
+            size = resolution
+            if size is None:
+                size = self.cameras.get(key, {}).get("resolution")
+            if (
+                not isinstance(size, (tuple, list))
+                or len(size) != 2
+                or not all(isinstance(v, (int, np.integer)) and v > 0 for v in size)
+            ):
+                return
+            if crop is not None and not (tile and cam == "all"):
+                x, y, w, h = crop
+                if min(x, y) < 0 or min(w, h) <= 0 or x + w > size[0] or y + h > size[1]:
+                    return
+                size = w, h
+            sizes.append(tuple(map(int, size)))
+        if tile and cam == "all":
+            self._tile_layout(sizes)
+        else:
+            reserve(sizes)
+
+    @functools.wraps(RUA.look)
+    def look(self, cam="head", **settings):
+        if isinstance(cam, str):
+            self._plan_views(cam, **settings)
+            try:
+                return super().look(cam, **settings)
+            finally:
+                # A REAL multi-view request can return fewer frames than advertised.
+                reserve([])
+        if isinstance(cam, CameraFrame):
+            crop = settings.get("crop")
+            size = cam.rgb.shape[1::-1] if crop is None else crop[2:]
+            if len(size) == 2 and min(size) > 0:
+                reserve([tuple(map(int, size))], True)
+        return super().look(cam, **settings)
+
     def onboard(self, name):
         return call("onboard", channel="environment", id=name)
 
@@ -234,6 +279,14 @@ class SessionRobot(RUA):
 
     def external(self, id):
         return call("read", channel="environment", id=id)
+
+    def watch_joints(self, names=None):
+        names = list(dict.fromkeys(names or ()))
+        if names and not set(names) <= (scope.get("s") or self.state()).limits.keys():
+            raise ValueError("Use exact joint names from s.limits")
+        return call(
+            "watch", channel="monitor", kind="joints", names=names, enabled=bool(names)
+        )
 
     def watch_grip(
         self, side, *, window_s=1.0, drop_m=0.002, closed_m=0.002, enabled=True
@@ -294,10 +347,8 @@ class SessionRobot(RUA):
 
     def launch(self, action, *args, **kwargs):
         global launching, moved
-        if action not in ("goto", "arc", "gripper", "hands", "write") or kwargs.get(
-            "dry_run"
-        ):
-            raise ValueError("Expected goto, arc, gripper, hands or write")
+        if action not in MOTIONS or kwargs.get("dry_run"):
+            raise ValueError("Expected goto, arc, gripper, hands, write or lift")
         launching = True
         try:
             value = getattr(self, action)(*args, **kwargs)
@@ -317,7 +368,18 @@ class SessionRobot(RUA):
             raise RuntimeError(f"Motion {result.motion}: {result.error}")
         return result
 
-    def join(self):
+    def join(self, *, stop_if=None):
+        if stop_if is not None:
+            sample = self.monitor()
+            while sample["motion"] == "running":
+                try:
+                    stop = bool(stop_if(sample))
+                except Exception:
+                    self.interrupt()
+                    raise
+                if stop:
+                    return self.interrupt()
+                sample = call("monitor", channel="monitor", next=True)
         return self._finish("join")
 
     def interrupt(self):
@@ -331,11 +393,25 @@ class Team:
     def broadcast(self, text, image=None):
         return call("broadcast", channel="team", text=text, photo=photo(image))
 
-    def send(self, peer, text, image=None):
-        return call("send", channel="team", peer=peer, text=text, photo=photo(image))
+    def send(self, peer, text, image=None, *, delegate=False):
+        return call(
+            "send",
+            channel="team",
+            peer=peer,
+            text=text,
+            photo=photo(image),
+            delegate=delegate,
+        )
 
-    def wake(self, peer, text, image=None):
-        return call("wake", channel="team", peer=peer, text=text, photo=photo(image))
+    def wake(self, peer, text, image=None, *, delegate=True):
+        return call(
+            "wake",
+            channel="team",
+            peer=peer,
+            text=text,
+            photo=photo(image),
+            delegate=delegate,
+        )
 
     def sleep(self):
         return call("sleep", channel="team")
@@ -386,12 +462,10 @@ scope = {
     "display": display,
     "team": Team(),
 }
-reserved = frozenset(scope) | {"s", "views", "f", "observe", "start", "before", "hands"}
-
-
-snapshot = {"s": None, "views": {}, "hands": {}}
-prefix = ""
-last_value = None
+history = deque(maxlen=4)
+reserved = frozenset(scope).union(
+    ("s", "views", "f", "observe", "start", "before", "hands", "history")
+)
 
 
 def brief(value):
@@ -404,17 +478,31 @@ def brief(value):
 
 def observe(cam="all", crop=None):
     """Refresh state. A named camera returns only the requested region, keeping the full frame."""
-    global moved, snapshot
+    global moved
     moved = False
     robot = scope["robot"]
-    before = snapshot
+    before = history[-1] if history else {"s": None, "views": {}, "hands": {}}
     previous = before["s"]
     scope.update(s=None, views={}, f=None, hands={}, before=before)
     state = scope["s"] = robot.state(hands=True)
     snapshot = {key: scope[key] for key in ("s", "views", "hands")}
+    history.append(snapshot)
+    scope["history"] = tuple(history)
     scope.setdefault("start", snapshot)
+    print(
+        "state t_s",
+        state.time,
+        "unchanged" if previous and state.time == previous.time else "",
+    )
+    if state.targets:
+        print("target - measured rad", brief(state.error_rad))
+        missing = state.targets.keys() - state.error_rad.keys()
+        if missing:
+            print("missing feedback", sorted(missing))
     if not previous or state.cameras != previous.cameras:
         print(state.capabilities, state.cameras)
+    if "lift" in state:
+        print("lift (m)", brief(state.lift))
     print(brief(state.arms))
     if not previous:
         print("waist+arm order", state.chains)
@@ -429,6 +517,7 @@ def observe(cam="all", crop=None):
                     raise ValueError("Select a camera for crop")
                 views = robot.look("all", tile=True, raw=state.backend == "real")
             else:
+                robot._plan_views(cam, crop=crop)
                 frame = robot.camera(cam)
                 views = {cam: frame}
                 robot.look(frame, crop=crop)

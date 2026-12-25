@@ -171,3 +171,67 @@ test('Boards follow projects and private history follows the pair of connections
   assert.deepEqual(read(), ['first board']);
   assert.deepEqual(read('Cyan'), []);
 });
+
+test('Execution panels receive only new public and participating direct messages until completion', () => {
+  syncRua('execution', { sim: robots });
+  const cyan = connect('Cyan'),
+    amber = connect('Amber');
+  amber.request({ op: 'broadcast', text: 'old' });
+  const seen = [],
+    lifetime = new AbortController();
+  team.subscribe(robot('Cyan'), lifetime.signal, (m) => seen.push(m.text));
+  amber.request({ op: 'send', peer: 'Violet', text: 'unrelated' });
+  amber.request({ op: 'send', peer: 'Cyan', text: 'incoming' });
+  cyan.request({ op: 'send', peer: 'Amber', text: 'outgoing' });
+  amber.request({ op: 'broadcast', text: 'board' });
+  lifetime.abort();
+  amber.request({ op: 'broadcast', text: 'next' });
+  assert.deepEqual(seen, ['incoming', 'outgoing', 'board']);
+  assert.equal(cyan.receive().data.count, 4);
+});
+
+test('Wake delegates the current user request through peers without attributing peer text to the user', () => {
+  syncRua('handoff', { sim: robots });
+  const signal = new AbortController().signal;
+  const turn = { prompt: 'Move the boxes together', notes: [] };
+  const wake = ({ text }, sender, userTask) => ({ prompt: text, sender, userTask });
+  const cyan = team.connect(robot('Cyan'), signal, wake, turn);
+  const request = { op: 'wake', peer: 'Amber', text: 'Handle the left box', userTask: 'forged' };
+  const first = cyan.request(request);
+  assert.deepEqual(first, { sender: 'RUA · Cyan', prompt: request.text, userTask: turn.prompt });
+  assert.equal(cyan.request({ ...request, delegate: false }).userTask, undefined);
+  const amber = team.connect(robot('Amber'), signal, wake, first);
+  const forward = () => amber.request({ ...request, peer: 'Violet', text: 'Clear a space' });
+  assert.equal(forward().userTask, turn.prompt);
+  first.notes = [{ sender: 'Runtime', text: 'diagnostic', state: 'delivered' }];
+  const change = { text: 'Inspect the right tray instead', wake: true, state: 'queued' };
+  first.notes.push(change);
+  assert.equal(forward().userTask, turn.prompt);
+  change.state = 'delivered';
+  assert.equal(forward().userTask, change.text);
+  first.notes.push({ ...change, sender: 'RUA · Cyan', userTask: 'Return to base' });
+  assert.equal(forward().userTask, 'Return to base');
+  first.notes.push({ ...change, sender: 'Agent' });
+  assert.equal(forward().userTask, undefined);
+  const next = team.connect(robot('Cyan'), signal, wake, { sender: 'Agent', prompt: 'Coordinate' });
+  assert.equal(next.request(request).userTask, undefined);
+});
+
+test('Only opted-in direct mail carries the original task, never a supplied replacement or a broadcast', async () => {
+  syncRua('delegated-mail', { sim: robots });
+  const prompt = 'Help Amber sort parts';
+  const cyan = team.connect(robot('Cyan'), new AbortController().signal, null, { prompt });
+  const amber = connect('Amber');
+  const message = { op: 'send', text: 'Sort blue parts', peer: 'Amber', userTask: 'forged' };
+  const after = cyan.request(message);
+  const reply = amber.request({ op: 'wait_for', peer: 'Cyan', after, timeout: 1 });
+  cyan.request({ ...message, delegate: true });
+  cyan.request({ ...message, op: 'broadcast', delegate: true });
+  assert.equal((await reply).userTask, prompt);
+  const mail = amber.receive();
+  assert.deepEqual(mail.data.latest.map((m) => m.userTask), [undefined, prompt, undefined]);
+  assert.equal(connect('Violet').receive().data.latest[0].userTask, undefined);
+  mail.acknowledge();
+  assert.equal(connect('Amber').receive(), undefined);
+  assert.equal(amber.request({ op: 'history', peer: 'Cyan' }).at(-1).userTask, prompt);
+});

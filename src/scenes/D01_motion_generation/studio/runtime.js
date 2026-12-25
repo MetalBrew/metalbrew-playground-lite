@@ -14,8 +14,16 @@ export function createStudioRuntime(environment, generation, handlers, robot) {
     model,
     compiler = 'idle';
   const { promise: ready, resolve, reject } = Promise.withResolvers();
+  let bufferedTrack, bufferedPositions;
   function send(type, value = {}, transfer = []) {
-    player.postMessage({ type, id: generation, ...value }, transfer);
+    const message = { type, id: generation, ...value };
+    if (message.positions && message.track === bufferedTrack && message.positions === bufferedPositions)
+      delete message.positions;
+    player.postMessage(message, transfer);
+    if (value.positions || type === 'reset') {
+      bufferedTrack = value.track;
+      bufferedPositions = value.positions;
+    }
   }
   function startCompiler() {
     compiler = 'loading';

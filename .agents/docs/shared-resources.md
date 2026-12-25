@@ -13,7 +13,7 @@
 | 基础样式与主题 | [lite-ui.css](../../src/ui/lite-ui.css)、[theme.css](../../src/ui/theme.css)、[theme.js](../../src/ui/theme.js) 管常见布局、控件和颜色。场景样式继承变量，只定义自身差异。 |
 | 图标 | [IconPark](../../src/ui/icon-park.js) 、[自定义图标](../../src/ui/custom-icons.js) 和[浏览器标志](../../src/ui/icons/) 全量构建到本站 `/icons/`，索引为 `index.txt`。页面按图标导入，复用 [glyph、renderGlyph](../../src/ui/lite-icons.js)。例程 HTML 使用 `i[data-icon]`。 |
 | 字体 | `--font-sans` 为 Adobe 思源黑体 CN 2.005R 可变版，按 OFL 改名 Lite Han VF。使用原生 `font-weight` 250–900。`uv run resources/fonts/build.py` 生成覆盖源字库全部字符的 [WOFF2 分片](../../src/ui/fonts/)，浏览器按需加载。代码用 `--font-mono`。授权见 [licenses](../../public/licenses/)。 |
-| 例程与首页 | [例程面板](../../src/ui/home.js) 与 [公共页面结构](../../src/ui/scene-controls.js) 统一生成面包屑、标题和标签。双语 HTML、图标与动态状态遵循 [首页规范](scene-home.md)，复用 [home.css](../../src/ui/home.css)。 |
+| 例程与首页 | [例程面板](../../src/ui/home.js) 与 [公共页面结构](../../src/ui/scene-controls.js) 统一生成面包屑、标题和标签。双语 HTML、图标与动态状态遵循 [首页规范](../../src/create/docs/scene-home.md)，复用 [home.css](../../src/ui/home.css)。 |
 | SIM 交互屏 | [面板](../../src/ui/hmi/screen.js)、[布局](../../src/ui/hmi/screen.css) 与 [状态机](../../src/simulation/robot.js)。参考 metalbrew_hmi 的 satellite/app_probe/ui.inc、status.inc、tasks.inc 和 assets/home.py。英文保留设备专用 Barlow Condensed，中文使用全站思源黑体。 |
 | 侧栏、切换和窄屏 | [workspace.js](../../src/ui/workspace.js)、[sidebar.js](../../src/ui/sidebar.js)、[mobile-layout.js](../../src/ui/mobile-layout.js) 管工作台两侧栏、响应式区域和进入退出。规则和设备边界见 [手机与窄屏 UI](mobile-ui.md)。创作区域共用 [authoring/panels.js](../../src/authoring/panels.js) 和 [create/sidebar.js](../../src/create/sidebar.js)。 |
 | 滚动边缘渐隐和模糊 | 所有滚动内容在窗口或面板上下截断处（包括设置、例程、动作列表、Agent 消息）统一使用 [list.js](../../src/ui/list.js) 的 `edgeViewport(className, content)` 与 [list.css](../../src/ui/list.css)。将唯一的滚动容器作为首个子元素，调用 `observeScrollEdges(滚动容器)`，销毁时调用返回的清理函数。滚动视口从面板顶部铺到底部。上下两边分别判断，只有固定控件或信息所在的边缘才加渐变模糊。标题固定叠在顶部渐变区内，内容从标题下方滑过。底部默认不加渐变，有输入栏等控件时设置 `--edge-bottom: var(--edge-tail, 0px)`。只有滚动内容参与透明度遮罩，模糊层采样面板本身，避免叠加额外底色。用完整标题区高度设置 `--edge-overlap`，高度可变时传入 `observeScrollEdges(滚动容器, 标题栏)`，底部留白用 `--edge-space`，行间距用 `--edge-gap`。 |
@@ -59,7 +59,7 @@
 | 机器人升降台与末端 | B01–B07 使用[可动升降台和夹爪](../../resources/notebook/model.py)。固定高度场景通过 [mount_lift](../../resources/models/lift.py) 保持原基座高度和关节索引。每个 SIM 机器人节点选择一种双腕[末端](../../src/scenes/shared/build/robot/end_effectors.py)，检查占位块是否已移除。 |
 | 教学场景分配 | A01、B08 共用 [shared/tabletop](../../src/scenes/shared/build/tabletop/)，B08 在机器人节点上指定 `"effector": "hand"`。B09、B10 和 C01 共用 [shared/tags](../../src/scenes/shared/build/tags/scene.py) 的圆柱、杯垫和相机配置。注册入口见 [catalog](../../src/scenes/index.js)。 |
 | 原生模型导出、打包和压缩 | [resources/native.py](../../resources/native.py)、[export.py](../../resources/models/export.py)、[pack.py](../../resources/models/pack.py)、[compress-models.mjs](../../resources/models/compress-models.mjs)。需要更新 KeyIK Hands 时显式使用 `--weights`，按 [实际脚本](../../resources/models/supersonic_lite.py) 生成 SuperSonicLite。 |
-| 工作区封面与投稿 | scene/ui/preview.webp 随包导入导出。见 [创作与发布](workshop.md) 和 [工作区拍摄](../../src/workshop/cover.js)。 |
+| 工作区封面与投稿 | scene/ui/preview.webp 随包导入导出。见 [创作与发布](../../src/create/docs/workshop.md) 和 [工作区拍摄](../../src/workshop/cover.js)。 |
 | 场景封面和加载预览 | [capture.mjs](../../resources/previews/capture.mjs)、[convert.py](../../resources/previews/convert.py)、[preview.js](../../resources/previews/preview.js)。构图和交付规则见 [新例程工作流](new-scene.md#缩略图和加载占位)。 |
 | XR 录制和产品内播放 | [resources/recorder/](../../resources/recorder/) 采集和整合，[src/demos/](../../src/demos/) 运行产品内播放。录制需与模型版本、物体顺序和形变布局匹配。见 [设备与录制开发](devices.md#xr-录制)。 |
 
@@ -77,4 +77,4 @@ Vite 由 [compression.mjs](../../resources/models/compression.mjs) 生成带内�
 
 [授权目录](../../src/vision/catalog.js)解析模型声明。[视觉 Worker](../../src/vision/worker.js)按工作区复用局部几何、WASM 和推理会话。
 分割首次调用才下载两份量化 SlimSAM 权重及 ONNX Runtime，来源和许可保存在 [public/vision/slimsam](../../public/vision/slimsam/)。
-同一张图可重复交互，不向外部服务器发送图片。接口见 [RUA API](notebook-api.md#rua-机器人直推)。
+同一张图可重复交互，不向外部服务器发送图片。接口见 [RUA API](../../src/create/docs/sdk.md#rua-机器人直推)。

@@ -1,138 +1,154 @@
-import { disconnectButton } from '../ui/disconnect.js';
 import { msg } from '../locales/index.js';
-import { mobileDevice } from '../ui/mobile-layout.js';
+import { initialHandAngles } from './hand-feedback.js';
 import { createRobotPanel, takePairing } from './panel.js';
-import { createMotionSession } from './motion-session.js';
 
-let panel, session, active, parked;
-const sessions = new Map();
+export function createStudioControl({ model, activate, pause, send, onError }) {
+  let panel,
+    device,
+    action,
+    real = false;
 
-function updateMode() {
-  panel?.updateMode(session);
-  if (parked)
-    parked.firstElementChild.textContent = session?.returning ? msg.robot.returning : msg.robot.parked;
-}
-
-function change(device, reason, paired) {
-  const returning = session?.returning;
-  for (const [item, stream] of sessions) {
-    if (paired.includes(item)) continue;
-    stream.dispose();
-    sessions.delete(item);
+  function release() {
+    const previous = action;
+    action = null;
+    if (previous) previous.device.release(previous.lease);
   }
-  if (device) {
-    if (session === sessions.get(device) && session) return;
-    if (session) {
-      active?.pause();
-      session.detach();
+  function switchMode(next) {
+    if (next && device.info.controlAllowed === false) return onError(msg.robot.wifi);
+    if (next !== real) {
+      pause();
+      real = next;
+      activate(real);
     }
-    if (!sessions.has(device))
-      sessions.set(
-        device,
-        createMotionSession({
-          connection: device.connection,
-          ...device.model,
-          change: updateMode,
-        }),
-      );
-    session = sessions.get(device);
-    if (active) session.attach(active);
-    else updateMode();
-  } else {
-    session = null;
-    parked?.remove();
-    parked = null;
-    active?.disconnect(returning);
-    updateMode();
-    if (!active) panel = null;
+    panel?.updateMode(device && { real });
   }
-}
-
-function park() {
-  panel.detach();
-  parked = document.createElement('div');
-  parked.dataset.languageGroup = 'robot';
-  parked.className = 'sim2real-parked glass';
-  const label = document.createElement('span'),
-    button = disconnectButton();
-  button.onclick = async () => {
-    button.disabled = true;
-    await panel.disconnect();
-    button.disabled = false;
-    if (session) label.textContent = msg.robot.disconnectFailed;
-  };
-  parked.append(label, button);
-  document.body.append(parked);
-  session.detach();
-  updateMode();
-}
-
-export function createMotionStream(scene) {
+  function fail(reason) {
+    pause();
+    onError(reason.message);
+  }
+  async function acquire(current) {
+    const { device } = current,
+      { info } = device;
+    const { joint_names: names, home } = model();
+    const fingers = {};
+    for (const side of info.wuji_hand2) {
+      const indices = names.flatMap((name, i) => (name.startsWith(side + '/') ? [i] : []));
+      if (indices.length === 20) fingers[side] = indices;
+    }
+    const joints = names.filter((name) => info.registered_joints.includes(name));
+    if (!joints.length) throw Error(msg.robot.mismatch);
+    const hands = Object.fromEntries(Object.keys(fingers).map((side) => [side, { control: true }]));
+    const result = await device.acquire('acquire-joints', { joints, hands, stream: false }, () => action === current);
+    if (current !== action) {
+      device.release(result.lease);
+      return;
+    }
+    current.lease = result.lease;
+    if (device.lease !== result.lease) throw Error(msg.robot.ended);
+    const pose = Array.from(home);
+    current.axes = result.joints.map((name) => {
+      const i = names.indexOf(name);
+      if (i < 0) throw Error(msg.robot.mismatch);
+      const index = info.joints.indexOf(name);
+      const angle = result.state.joints[index]?.[0];
+      if (!Number.isFinite(angle)) throw Error(msg.robot.incomplete + ' · ' + name);
+      const [kp, kd] = info.gains[index];
+      pose[i] = angle;
+      return { index: i, row: [kp, kd, angle, 0, 0] };
+    });
+    current.fingers = result.hands.map((side) => {
+      const angles = initialHandAngles(result.state, side);
+      fingers[side].forEach((index, i) => {
+        pose[index] = angles[i];
+      });
+      return [side, fingers[side]];
+    });
+    current.command = {
+      lease: current.lease,
+      rows: current.axes.map(({ row }) => row),
+      hands: Object.fromEntries(current.fingers.map(([side, indices]) => [side, new Array(indices.length)])),
+      jaws: {},
+    };
+    current.pose = pose;
+  }
+  function visibility() {
+    if (document.hidden && real) pause();
+  }
   function dispose() {
-    if (active !== scene) return;
-    active = null;
-    if (session) park();
-    else {
-      panel.dispose();
-      panel = null;
-    }
+    release();
+    document.removeEventListener('visibilitychange', visibility);
+    panel?.dispose();
+    panel = null;
   }
   return {
-    get connected() {
-      return sessions.size > 0;
-    },
     get tracking() {
-      return active === scene && !!session?.tracking;
-    },
-    get returning() {
-      return active === scene && !!session?.returning;
+      return real;
     },
     openConnection() {
       panel.open();
     },
     mount(interaction, host) {
       const pairing = takePairing();
-      if (mobileDevice && !pairing && !session) return;
-      active = scene;
-      if (session) {
-        parked?.remove();
-        parked = null;
-        panel.mount(interaction, host);
-        session.attach(scene);
-      } else {
-        panel = createRobotPanel({
-          interaction,
-          host,
-          motion: true,
-          change,
-          pairing,
-          prepare: () => active.prepare(),
-          switchMode: (real) => session?.switchMode(real),
-        });
+      panel = createRobotPanel({
+        interaction,
+        host,
+        pairing,
+        switchMode,
+        change(next, reason, paired, activate) {
+          if (device !== next && real) switchMode(false);
+          device = next;
+          switchMode(!!next && (activate || real));
+        },
+        control(event, item) {
+          if (item !== device || !real) return;
+          if (event.event === 'standby') switchMode(false);
+          else fail(Error(event.error));
+        },
+      });
+      panel.updateMode(device && { real });
+      document.addEventListener('visibilitychange', visibility);
+    },
+    async run(type, value) {
+      if (!real) return send(type, value);
+      if (!panel) return;
+      if (document.hidden) return fail(Error(msg.robot.ended));
+      const current = (action ??= { device });
+      current.sequence = value.sequence;
+      try {
+        if (!current.lease) await (current.pending ??= acquire(current));
+        if (action === current && current.sequence === value.sequence) {
+          send(type, { ...value, pose: current.pose, real: true });
+          current.pose = undefined;
+        }
+      } catch (error) {
+        if (action === current) fail(error);
       }
     },
-    reset() {
-      if (active !== scene || !session) return false;
-      session.reset();
-      return true;
+    frame({ sequence, positions, torque, done }) {
+      if (!action || action.sequence !== sequence || !action.lease) return;
+      const { axes, fingers, lease, command } = action;
+      if (document.hidden || device.lease !== lease) return fail(Error(msg.robot.ended));
+      for (const { index, row } of axes) {
+        row[2] = positions[index];
+        row[4] = torque[index];
+      }
+      for (const [side, indices] of fingers) {
+        const hand = command.hands[side];
+        for (let i = 0; i < indices.length; i++) hand[i] = positions[indices[i]];
+      }
+      if (done) {
+        action = null;
+        device.release(lease, command);
+      } else device.connection.command(command);
     },
+    cancelSeek() {
+      if (action) action.sequence = null;
+    },
+    release,
+    dispose,
     suspend() {
-      if (active === scene && session) scene.pause();
+      pause();
       dispose();
     },
-    dispose,
   };
 }
-
-window.addEventListener('languagechange', updateMode);
-window.addEventListener('pagehide', (event) => {
-  if (event.persisted) return;
-  for (const stream of sessions.values()) stream.dispose();
-  sessions.clear();
-  session = null;
-  parked?.remove();
-  parked = null;
-  panel?.dispose();
-  panel = null;
-  active = null;
-});

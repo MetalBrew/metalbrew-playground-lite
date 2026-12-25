@@ -1,13 +1,47 @@
+import Right from '@icon-park/svg/es/icons/Right';
 import Comments from '@icon-park/svg/es/icons/Comments';
 import Broadcast from '@icon-park/svg/es/icons/Broadcast';
 import { listPanel } from './list-panel.js';
 import { locale, msg } from '../../locales/index.js';
 import { button, element } from '../../ui/controls.js';
 import { updateKeyedList } from '../../ui/list.js';
-import { renderGlyph } from '../../ui/lite-icons.js';
+import { glyph, renderGlyph } from '../../ui/lite-icons.js';
 import { robotAvatar } from '../../ui/robot-avatar.js';
 import { conversations, ruaId, teams, turns } from '../storage.js';
 import { createImagePreview, renderOutputImage } from '../../notebook/image-preview.js';
+
+export function taskQuote(text) {
+  const quote = element('details', 'rua-task-quote disclosure');
+  const title = element('summary', '', msg.createMode.userTask);
+  title.insertAdjacentHTML('afterbegin', glyph(Right, 13));
+  quote.append(title, element('div', '', text));
+  return quote;
+}
+
+export function teamMessage(m, backend, showChannel = false) {
+  const row = element('article', 'rua-post');
+  const color = conversations.get(ruaId(m.from, backend))?.binding.color;
+  const time = new Date(m.time).toLocaleTimeString(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+  const identity = element('bdi', '', m.from);
+  if (showChannel) {
+    const destination = element('span', '', m.to ?? msg.createMode.teamBoard);
+    destination.insertAdjacentHTML('afterbegin', renderGlyph(m.to ? Right : Broadcast, 13));
+    identity.append(destination);
+  }
+  row.append(
+    robotAvatar(color, backend === 'real'),
+    identity,
+    element('time', '', time),
+    element('p', '', m.text),
+  );
+  if (m.userTask) row.append(taskQuote(m.userTask));
+  if (m.photo) row.append(renderOutputImage(m.photo));
+  return row;
+}
 
 export function teamPanel(header) {
   const trigger = button(
@@ -16,6 +50,9 @@ export function teamPanel(header) {
     null,
     element('span', '', msg.createMode.teamChat),
   );
+  const icon = element('i', 'rua-team-icon');
+  icon.append(trigger.firstElementChild);
+  trigger.prepend(icon);
   const { panel, list, title, track } = listPanel(header, trigger, 'rua-team', () => refresh(true), true);
   createImagePreview(list, () => {});
   const seen = new WeakMap(),
@@ -48,7 +85,7 @@ export function teamPanel(header) {
         return false;
       }),
     );
-    trigger.toggleAttribute('data-unread', !!unread.size);
+    icon.toggleAttribute('data-unread', !!unread.size);
     if (trigger.lastChild.textContent !== t.teamChat) trigger.lastChild.textContent = t.teamChat;
     trigger.title = t.teamTitle(owner.id);
     trigger.setAttribute('aria-label', trigger.title);
@@ -97,21 +134,7 @@ export function teamPanel(header) {
           return empty;
         }
         if (previous) return previous;
-        const row = element('article', '');
-        const color = conversations.get(ruaId(m.from, owner.backend))?.binding.color;
-        const time = new Date(m.time).toLocaleTimeString(locale, {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-        });
-        row.append(
-          robotAvatar(color, owner.backend === 'real'),
-          element('bdi', '', m.from),
-          element('time', '', time),
-          element('p', '', m.text),
-        );
-        if (m.photo) row.append(renderOutputImage(m.photo));
-        return row;
+        return teamMessage(m, owner.backend);
       },
     );
   }

@@ -28,11 +28,16 @@ for (const name of files.filter((name) => name.endsWith('.css'))) {
     }
   }
 }
-const guides = new Set(['workshop', 'scene-home', 'workspace-runtime-plan', 'new-scene', 'shared-resources']);
+const guides = new Set([
+  '../python/index.jsonl',
+  ...readdirSync(join(root, 'src/create/docs'), { recursive: true })
+    .filter((path) => path.endsWith('.md'))
+    .map((path) => './docs/' + path),
+]);
 for (const name of files) {
   if (!name.endsWith('.js') || !guides.size) continue;
   const code = readFileSync(join(dist, name), 'utf8');
-  for (const guide of guides) if (code.includes('../../.agents/docs/' + guide + '.md')) guides.delete(guide);
+  for (const guide of guides) if (code.includes(guide)) guides.delete(guide);
 }
 if (guides.size) throw Error('Missing Agent guides: ' + [...guides].join(', '));
 const pkg = JSON.parse(readFileSync(join(root, 'package.json')));
