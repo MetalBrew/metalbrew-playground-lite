@@ -58,6 +58,175 @@ test('RUA timeline separates Python errors, caught errors and interrupted calls'
   assert.deepEqual(interrupted.steps, [{ method: 'goto', failed: true }]);
 });
 
+function timeline() {
+  const rows = new Set();
+  const append = activityFlow(() => {
+    const row = {
+      entries: [],
+      count: 0,
+      failed: 0,
+      remove: () => rows.delete(row),
+      paint(source) {
+        row.source = source;
+      },
+    };
+    rows.add(row);
+    return row;
+  });
+  return { rows, append };
+}
+
+test('RUA promotes the source row in place and keeps serial actions separate between paints and cells', () => {
+  const { rows, append } = timeline();
+  const call = { code: 'robot.mon' };
+  const paint = append(call);
+  assert.deepEqual(paint(), { count: 0, failed: 0, state: 'executing' });
+  const [first] = rows;
+  assert.equal(first.source, call.code);
+  call.code = 'robot.monitor()\nrobot.st';
+  recordActivity(call, { method: 'monitor', sourceEnd: 16 });
+  paint();
+  assert.equal(first.source, undefined);
+  assert.equal(first.entries[0].step.method, 'monitor');
+  assert.equal([...rows][1].source, 'robot.st');
+  recordActivity(call, { done: true });
+  recordActivity(call, { method: 'state' });
+  recordActivity(call, { done: true });
+  for (let i = 0; i < 120; i++) {
+    recordActivity(call, { method: 'monitor', args: { timeout: i } });
+    if (i % 3 === 0) assert.equal(paint().count, i + 2);
+    recordActivity(call, { done: true, failed: i === 30, result: i });
+  }
+  call.result = 'OK';
+  assert.deepEqual(paint(), { count: 122, failed: 1, state: 'thinking' });
+  assert.equal(rows.size, 122);
+  assert.equal([...rows][32].entries[0].step.result, 30);
+  append({ result: 'OK', steps: [{ method: 'monitor', done: true }] })();
+  assert.equal(rows.size, 123);
+  assert.deepEqual(append({ result: 'Traceback', failed: true })(), {
+    count: 124,
+    failed: 2,
+    state: 'thinking',
+  });
+});
+
+test('RUA distinguishes explicit waits from model thinking and prioritizes concurrent motion', () => {
+  const { append } = timeline();
+  for (const method of ['wait', 'sleep', 'wait_for']) {
+    const call = { code: method + '()' };
+    const paint = append(call);
+    assert.equal(paint().state, 'executing');
+    recordActivity(call, { method });
+    assert.equal(paint().state, 'waiting');
+    recordActivity(call, { done: true });
+    call.result = 'OK';
+    assert.equal(paint().state, 'thinking');
+  }
+  const motion = { method: 'launch', motion: 'running', done: true };
+  const refresh = append({ steps: [motion], result: 'submitted' });
+  refresh();
+  const call = { steps: [{ method: 'wait_for', concurrent: true }] };
+  assert.equal(append(call)().state, 'executing');
+  completeMotion(motion, { motion: 'completed' });
+  assert.equal(refresh().state, 'waiting');
+});
+
+test('A repeated batch folds across streamed updates, preserving results and separate commands on replay', () => {
+  const { rows, append } = timeline();
+  const call = { code: 'for i in range(120): robot.state()' };
+  const paint = append(call);
+  for (let i = 0; i < 120; i++) {
+    recordActivity(call, { method: 'state', sourceEnd: call.code.length });
+    assert.equal(paint().count, i);
+    recordActivity(call, { done: true, failed: i === 30, result: i });
+    paint();
+  }
+  const [first] = rows;
+  assert.equal(rows.size, 1);
+  assert.equal(first.entries[30].step.result, 30);
+  assert.equal(first.failed, 1);
+  for (const step of [
+    { method: 'state', sourceEnd: 55 },
+    { method: 'goto', sourceEnd: 55, args: { dry_run: true } },
+    { method: 'goto', sourceEnd: 55 },
+  ]) recordActivity(call, step);
+  call.result = 'OK';
+  assert.deepEqual(paint(), { count: 123, failed: 1, state: 'thinking' });
+  assert.equal(rows.size, 4);
+  const history = timeline();
+  assert.deepEqual(history.append(call)(), paint());
+  assert.equal(history.rows.size, 4);
+  assert.deepEqual([...history.rows].map((r) => !!r.robot), [false, false, false, true]);
+});
+
+test('An acknowledged launch stays pending and only overlaps concurrent work, including across cells', () => {
+  const { rows, append } = timeline();
+  const motion = { method: 'launch', motion: 'running' };
+  const call = { steps: [motion], result: 'submitted' };
+  recordActivity(call, { done: true, failed: false });
+  const paint = append(call);
+  assert.deepEqual(paint(), { count: 0, failed: 0, state: 'executing' });
+  const [first] = rows;
+  const next = {
+    result: 'OK',
+    steps: [
+      { method: 'monitor', done: true, concurrent: true },
+      { method: 'monitor', done: true, concurrent: true },
+      { method: 'monitor', done: true },
+    ],
+  };
+  assert.deepEqual(append(next)(), { count: 3, failed: 0, state: 'executing' });
+  assert.equal(rows.size, 2);
+  assert.equal(first.entries.length, 3);
+  assert.equal(first.count, 2);
+  completeMotion(motion, { motion: 'rejected', result: { why: 'unreachable' } });
+  assert.equal(motion.error, 'unreachable');
+  assert.deepEqual(paint(), { count: 4, failed: 1, state: 'thinking' });
+  assert.equal(first.failed, 1);
+  assert.equal(first.count, 3);
+  const history = timeline();
+  history.append(call)();
+  assert.deepEqual(history.append(next)(), paint());
+  assert.equal(history.rows.size, 2);
+});
+
+test('Live preview frames are delivered once and shared with the completed cell only', async () => {
+  const worker = { postMessage() {}, terminate() {} };
+  const binding = { project: 'scene', id: 'test', backend: 'sim' };
+  const live = {
+    project: { id: 'scene' },
+    status: () => ({ backend: 'sim', robots: [binding] }),
+    prepareRua: () => worker,
+  };
+  const session = createHarness(live, new AbortController().signal, binding, {});
+  const frames = [],
+    sizes = [];
+  const progress = Object.assign(() => {}, {
+    frame: (image) => frames.push(image),
+    reserve: (planned) => sizes.push(planned),
+  });
+  session.stream('observe()\n', progress);
+  await worker.onmessage({ data: { planned: [[960, 240]] } });
+  await worker.onmessage({ data: { planned: [[640, 240]] } });
+  assert.deepEqual(sizes, [[[960, 240]], [[640, 240]]]);
+  assert.equal(frames.length, 0);
+  const frame = { data: new Uint8Array([1, 2]) };
+  await worker.onmessage({ data: { frame } });
+  assert.equal(frames[0], frame);
+  const first = session.python({ code: 'observe()\n' }, progress);
+  const result = { success: true, output: '' };
+  await worker.onmessage({ data: { result } });
+  assert.deepEqual((await first).framesForChat, [frame]);
+  assert.equal(frames.length, 1);
+  const second = session.python({ code: 'robot.look("left")' }, progress);
+  await worker.onmessage({ data: { planned: [[320, 240]] } });
+  await worker.onmessage({ data: { planned: [] } });
+  await worker.onmessage({ data: { result: { success: false, output: 'offline' } } });
+  assert.deepEqual(sizes.at(-1), []);
+  assert.deepEqual((await second).framesForChat, []);
+  session.close();
+});
+
 test('An isolated robot worker cannot continue after a backend change or cancellation', async (t) => {
   let worker,
     backend = 'sim',
@@ -89,7 +258,7 @@ test('An isolated robot worker cannot continue after a backend change or cancell
   const controller = new AbortController();
   const session = createHarness(live, controller.signal, binding, {});
   const pending = session.python({ code: 'robot.state()' });
-  assert.deepEqual(worker.data, { code: 'robot.state()' });
+  assert.deepEqual(worker.data, { code: 'robot.state()', solver: 'ik' });
   backend = 'real';
   await worker.onmessage({ data: { payload: '{}' } });
   await assert.rejects(pending, /Robot changed/);
@@ -344,11 +513,11 @@ test('REAL acquires a new write scope without sending an initial measured pose',
   );
   device.receive({ t: 1, joints: [[0.9, 0, 0]] });
   await device.start(null, {}, true, null);
-  device.write([1]);
+  device.write([[20], [1], [1], [0], [0]]);
   await assert.rejects(device.start(null, {}, true, null));
   device.stop();
   await device.start(null, {}, true, null);
-  device.write([0.8]);
+  device.write([[20], [1], [0.8], [0], [0]]);
   device.stop();
   device.stop();
   assert.deepEqual(calls, [
@@ -424,39 +593,36 @@ test('switching REAL arms only writes the selected arm and ignores unrelated mis
     ],
   });
   await device.start(null, {}, true, [joints[1]]);
-  device.write([NaN, 0.8]);
+  device.write([[10, 20], [1, 2], [NaN, 0.8], [0, 0], [0.1, 0.2]]);
   device.stop();
   await device.start(null, {}, true, [joints[0]]);
-  device.write([0.6, NaN]);
+  device.write([[10, 20], [1, 2], [0.6, NaN], [0, 0], [0.1, 0.2]]);
   device.stop();
   assert.deepEqual(requests, ['acquire-joints', 'acquire-joints']);
   assert.deepEqual(
     frames.map((frame) => frame.rows),
-    [[0.8], [0.6]],
+    [[[20, 2, 0.8, 0, 0.2]], [[10, 1, 0.6, 0, 0.1]]],
   );
   assert.notEqual(frames[0].lease, frames[1].lease);
 });
 
-test('All built-in model handles reference a local geometric source in each variant', async () => {
+test('All built-in model handles reference a local geometric source in their environment', async () => {
   const { readdir } = await import('node:fs/promises');
   const { declarations } = await import('../../src/vision/catalog.js');
   for (const scene of await readdir('src/scenes')) {
     if (!/^[ABC]\d/.test(scene)) continue;
     const config = JSON.parse(await readFile('src/scenes/' + scene + '/playground.json'));
     if (!config.models) continue;
-    for (const tool of config.effectors ?? ['gripper']) {
-      const [owner, ...parts] = config.model.split('/');
-      if (tool === 'hand') parts.push(tool);
-      const path = ['src/scenes', owner, 'runtime', ...parts, 'scene.gltf'].join('/');
-      const { nodes } = JSON.parse(await readFile(path));
-      for (const [id, spec] of declarations(config.models)) {
-        if (!spec.body) continue;
-        const root = nodes.find((n) => n.extras?.name === spec.body);
-        assert(
-          root?.children?.some((i) => nodes[i].mesh != null),
-          scene + '/' + tool + '/' + id,
-        );
-      }
+    const [owner, ...parts] = config.model.split('/');
+    const path = ['src/scenes', owner, 'runtime', ...parts, 'scene.gltf'].join('/');
+    const { nodes } = JSON.parse(await readFile(path));
+    for (const [id, spec] of declarations(config.models)) {
+      if (!spec.body) continue;
+      const root = nodes.find((n) => n.extras?.name === spec.body);
+      assert(
+        root?.children?.some((i) => nodes[i].mesh != null),
+        scene + '/' + id,
+      );
     }
   }
 });

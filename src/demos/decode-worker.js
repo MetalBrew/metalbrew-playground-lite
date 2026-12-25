@@ -6,7 +6,7 @@ self.onmessage = async ({ data: { bytes, model } }) => {
     const progress = (done) => self.postMessage({ type: 'progress', loaded: done ? total : 0, total, done });
     progress(false);
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-    const recording = validateRecording(await new Response(stream).json(), { models: [model] });
+    const recording = validateRecording(await new Response(stream).json(), { model });
     const first = recording.frames[0];
     const stride =
       first.poses.length +

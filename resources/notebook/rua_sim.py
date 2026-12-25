@@ -1,4 +1,4 @@
-"""Run the isolated Python harness against C01 on a local Vite dev server."""
+"""Run the isolated Python harness against C01 or B08 on a local Vite dev server."""
 
 import os
 import sys
@@ -12,8 +12,10 @@ def exercise(page):
     port = int(os.getenv("VITE_PORT", "5173"))
     page.route_web_socket("**/*", lambda ws: None)
     page.add_init_script("performance.setResourceTimingBufferSize(5000)")
+    hand = "--hand" in sys.argv
+    scene = "B08_hand" if hand else "C01_tag_pick"
     page.goto(
-        f"http://127.0.0.1:{port}/?lang=zh&scene=C01_tag_pick",
+        f"http://127.0.0.1:{port}/?lang=zh&scene={scene}",
         wait_until="domcontentloaded",
     )
     page.wait_for_selector(".cr-nav", timeout=150000)
@@ -24,9 +26,9 @@ def exercise(page):
     page.wait_for_function("() => !!host.runtime()?.status().ready", timeout=150000)
     tower = "--hanoi" in sys.argv
     page.evaluate(
-        """async tower => {
+        """async ([tower,scene]) => {
         const rt = host.runtime();
-        if (rt.status().backend !== 'sim' || rt.project.id !== 'C01_tag_pick') throw Error('C01 SIM required');
+        if (rt.status().backend !== 'sim' || rt.project.id !== scene) throw Error('SIM required');
         if (rt.status().simulation.robot.state !== 'IDLE') throw Error('Expected IDLE before the task');
         if (tower) {
             const { scene } = await import('/src/workspace/scene.js');
@@ -39,10 +41,10 @@ def exercise(page):
         chat.robots = new Map();
         const signal = new AbortController().signal;
         const scoped = await host.readyRuntime(rt.project.id, signal, chat);
-        window.h = (await import('/src/create/rua/harness.js')).createHarness(scoped, signal, chat.binding, {});
+        window.h = (await import('/src/create/rua/harness.js')).createHarness(scoped, signal, chat.binding, window.options = {solver:"ik"});
         window.endTask = () => { h.close(); rt.endAgentTask(signal); };
     }""",
-        tower,
+        [tower, scene],
     )
 
     def run(code, *, success=True):
@@ -62,6 +64,93 @@ def exercise(page):
 
     run("from js import fetch", success=False)
     run("robot.request('state')", success=False)
+    # Wait for a real worker event before sending the full cell. The prefix must run once.
+    page.evaluate(r"""() => {
+        window.prefix = 'display(np.zeros((8, 8, 3), dtype=np.uint8))\n';
+        window.streamed = [];
+        window.progress = Object.assign(() => {}, { frame: frame => streamed.push(frame.shared) });
+        h.stream(prefix, progress);
+    }""")
+    page.wait_for_function("streamed.length > 0")
+    assert page.evaluate("""async () => {
+        const result = await h.python({code: prefix + 'print("done")'}, progress);
+        return [result.success, result.output.trim(), streamed, result.framesForChat.map(f => f.shared)];
+    }""") == [True, "done", [True], [True]]
+    if hand:
+        card = page.evaluate("JSON.parse(h.card)")
+        assert set(card["tools"].values()) == {"wuji_hand2"}, card
+        print(
+            run("""observe(None)
+assert set(hands)==set(s.hands)=={"left","right"}
+assert np.allclose(robot.hand("right").tips,s.hands["right"].tips,atol=.001)
+for side in hands:
+    h = hands[side]
+    g = robot.hand_geometry(side,h.angles)
+    assert np.allclose(h.tips,g.tips,atol=.001), (h.tips,g.tips)
+    for name in "open relax pinch tripod lateral wrap sphere hook point fist".split():
+        q=robot.hand_pose(name,side=side)
+        assert np.all(q>=h.limits[:,:,0]) and np.all(q<=h.limits[:,:,1])
+    closed=robot.hand_geometry(side,robot.hand_pose("fist",side=side))
+    names=["thumb","index","middle","ring","little"]
+    ik=robot.hand_ik(side=side,seed=np.zeros((5,4)),tips=dict(zip(names,closed.local_tips)))
+    assert ik.error_m<.0005,ik.residuals
+    p=robot.hand_pose("pinch",side=side,gap_m=.035)
+    g=robot.hand_geometry(side,p)
+    print(side,g.gaps,g.local_tips)
+    assert abs(g.gaps['index']-.035)<.0001
+    seed=robot.hand_pose("pinch",side=side,amount=.65)
+    ik=robot.hand_ik(side=side,seed=seed,tips=dict(thumb=g.local_tips[0],index=g.local_tips[1]))
+    print("residuals",ik.residuals)
+    assert ik.error_m<.0005 and np.allclose(ik.angles[2:],seed[2:])
+    assert robot.hand_ik(side=side,frame="base",seed=p,tips=dict(index=g.tips[1])).error_m<.001
+    assert robot.hand_ik(side=side,seed=p,tips=dict(index=[1,1,1])).error_m>1
+    assert robot.hand_pose("open",side=side,index=dict(bend=.6,curl=.3),thumb=dict(oppose=.8,curl=.4))[1,0]>.8
+    current=robot.hand_geometry(side)
+    target=current.tips[1]+[0,0,.01]
+    plan=robot.goto(target,side=side,anchor="index_tip",dry_run=True)
+    assert plan.ok and np.allclose(plan.anchor_target,target),plan
+    assert np.allclose(np.subtract(plan.target[:3],current.palm),[0,0,.01],atol=.001),plan
+    assert np.allclose(robot.hand(side).angles,h.angles,atol=.01)
+""")
+        )
+        print(
+            run("""robot.watch_hand("right",fingers=["thumb","index","middle"])
+robot.launch("hands",right=p,left=robot.hand_pose("point",side="left"),duration=.4)
+robot.wait(.1)
+robot.join()
+robot.wait(.25)
+m=robot.monitor(history=True)
+print(m['sensors']['hand.right']['gaps_m'],m['events'])
+assert len(m['sensors']['hand.right']['history'])>2
+robot.watch_hand("right",enabled=False)
+observe(None)
+assert hands["left"].angles[2,0]>.5
+assert hands["right"].angles[1,2]>.5
+""")
+        )
+        print(
+            run("""p=robot.hand_pose('pinch',gap_m=.045)
+move=robot.goto(by=[0,0,.012],anchor="pinch_center",hand=p,speed=.04)
+print(move.anchor_error_m)
+assert move.ok and move.anchor_error_m < .012
+robot.hands(frames=[dict(right={"index":.45},duration=.25),dict(right=robot.hand_pose("open"),left=robot.hand_pose("open",side="left"),duration=.4)])
+observe(None)
+""")
+        )
+        page.evaluate("options.solver='keyik'")
+        print(
+            run("""s=robot.state()
+both=robot.goto(left=np.array(s.arms["left"]["tcp"][:3])+[0,0,.015],right=np.array(s.arms["right"]["tcp"][:3])+[0,0,.015],hands={side:robot.hand_pose("relax",side=side) for side in hands},speed=.035)
+assert set(both.hands)==set(both.tcps)=={"left","right"}
+assert all(q[2][2]>.15 for q in both.hands.values())
+p=robot.hand_geometry("left")
+test=robot.goto(p.tips[1],anchor="index_tip",side="left",dry_run=True)
+assert test.ok and len(test.joints)==17,test
+observe(None)""")
+        )
+        page.evaluate("endTask()")
+        print("B08 hand passed")
+        return
     if tower:
         print(
             1,
@@ -90,6 +179,7 @@ def exercise(page):
         const events = [];
         const result = await h.python({code}, e => events.push(e));
         if (!result.success) throw Error(result.output);
+        if (result.framesForChat.some(f => f.shared)) throw Error('Observation shared in reply');
         const frame = await createImageBitmap(new Blob([result.framesForChat[0].data]));
         const shape = [frame.width, frame.height];
         frame.close();
@@ -115,9 +205,26 @@ except ValueError:
     ], activity
     assert shape == [480, 120] and activity[-1]["failed"], (shape, activity)
 
+    error = run("robot.write({'left_shoulder_roll_joint':-1.0})", success=False)
+    assert "Self-collision" in error and "rejected before motion" in error, error
+    page.evaluate("options.solver='keyik'")
     run("""s = robot.state()
 t = np.array(s['arms']['right']['tcp'])
-center = t[:3] + [.06,0,0]
+chain=s.chains["right"]
+assert "waist_yaw_joint" in chain and all(not j.startswith("left_") for j in chain)
+delta = [0,.045,0]
+preview=robot.goto(by=delta, dry_run=True)
+assert preview.ok,preview
+assert len(preview.joints)==17 and set(chain)<=set(preview.joints)
+assert max(abs(preview.joints[n]-s.joints[n][0]) for n in chain if n.startswith('waist'))>.001
+result=robot.goto(by=delta)
+assert result.error_m<.003,result
+measured=robot.state()
+assert max(abs(measured.joints[n][0]-s.joints[n][0]) for n in chain if n.startswith('waist'))>.001
+robot.write_chain([s.joints[n][0] for n in chain],side="right")
+robot.home()""")
+    page.evaluate("options.solver='ik'")
+    run("""center = t[:3] + [.06,0,0]
 assert robot.arc(center, 5, dry_run=True).ok
 assert robot.arc(center, 5, grip='open')['error_m'] < .001
 assert robot.arc(center, -5)['error_m'] < .001
@@ -153,6 +260,32 @@ assert refined_mask[tuple(np.rint(uv[::-1]).astype(int))]
 pick = a.position - [0.,0.,.03]
 place = tags[2].position + [0.,0.,.044]
 up = [0.,0.,.055]""")
+    run("""robot.track("head",box)
+robot.watch_grip("right")
+for _ in range(60):
+    live=robot.monitor()
+    if "box" in live["sensors"]["track.head"]:
+        break
+    robot.wait(.1)
+first=live["sensors"]["track.head"]
+assert first.get("lost") is False,live
+robot.launch("goto",by=[0,0,.02],speed=.002,side="right")
+for _ in range(60):
+    robot.wait(.1)
+    live=robot.monitor(history=True)
+    if live["sensors"]["track.head"].get("time",0)>first["time"]:
+        break
+assert live["motion"]=="running",live
+assert live["sensors"]["track.head"]["time"]>first["time"],live
+assert len(live["sensors"]["grip.right"]["history"])>=2,live
+interrupted=robot.interrupt()
+assert interrupted.motion=="interrupted",interrupted
+robot.track("head",None)
+robot.watch_grip("right",enabled=False)
+observe("head",crop=box)
+assert list(views)==["head"] and views["head"].rgb.shape==rgb.rgb.shape""")
+    error = run("robot.goto([5,0,0],linear=False)", success=False)
+    assert "rejected before motion" in error and "partially" not in error, error
     run("robot.model('scene/models/part.obj')", success=False)
     run("robot.model('other')", success=False)
     run("""robot.gripper('open')
@@ -173,8 +306,14 @@ assert np.linalg.norm(joint['pose'].position-pick)<.0001
 assert np.allclose(robot.to_world(rgb,views[0][1][0],pair=(w,views[1][1][0])),pick)
 pick = close['pose'].position + [0., 0., .014]
 robot.goto(pick, speed=.05, **vertical)
-robot.gripper('close')""")
-    run("""robot.goto(pick, by=up, **vertical)
+robot.gripper('close')
+robot.watch_grip('right',window_s=2)""")
+    run("""robot.launch("goto",pick,by=up,**vertical)
+lift=robot.join()
+assert lift.motion=="completed",lift
+grasp=robot.monitor(history=True)
+assert len(grasp["sensors"]["grip.right"]["history"])>1,grasp
+robot.watch_grip("right",enabled=False)
 width = robot.state()['arms']['right']['width_m']
 robot.goto(place, by=up, **vertical)
 placement = robot.goto(place, speed=.05, **vertical)
@@ -190,7 +329,7 @@ assert placement.error_m < .004""")
         return ['cylinder', 'pad'].map(id => bodies.find(b => b.name === 'objects/' + id).position);
     }""")
     page.wait_for_function("host.runtime().status().simulation.robot.task === null")
-    assert page.evaluate("host.runtime().status().simulation.robot.state") == "RUN"
+    assert page.evaluate("host.runtime().status().simulation.robot.state") == "IDLE"
     xy = dist(cylinder[:2], pad[:2])
     height = cylinder[2] - pad[2]
     if xy > 0.005 or abs(height - 0.0314) > 0.002:

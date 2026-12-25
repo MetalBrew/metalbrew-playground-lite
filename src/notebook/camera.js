@@ -11,7 +11,8 @@ import {
   DepthTexture,
   HalfFloatType,
 } from 'three';
-import { emissionLayer, overlayLayer } from '../rendering/render-state.js';
+import { createCameraOutput } from '../rendering/camera-output.js';
+import { emissionLayer } from '../rendering/render-state.js';
 import { createSensor } from './head-camera.js';
 
 export function createCameraCapture(stage) {
@@ -23,14 +24,22 @@ export function createCameraCapture(stage) {
     basis = new Matrix4().makeRotationX(-Math.PI / 2),
     matrix = new Matrix4();
   camera.layers.enable(emissionLayer);
-  const target = new WebGLRenderTarget(width, height);
+  function createSource(width, height, samples) {
+    return {
+      width,
+      height,
+      pipeline: createCameraOutput(stage, camera, width, height, samples),
+      pixels: [],
+      packed: [],
+    };
+  }
   const depthMaterial = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, blending: NoBlending });
   let queue = Promise.resolve(),
     sensor,
     opticalTarget,
     sensorTarget,
     canvas;
-  const standard = { width, height, target, pixels: [], packed: [] };
+  const standard = createSource(width, height, 0);
   let inspection, depthTarget;
   const capture = (pose) => run(() => read(() => renderFrame(pose)));
   capture.batch = (poses) => run(() => Promise.all(poses.map((pose, i) => read(() => renderFrame(pose, i)))));
@@ -40,27 +49,19 @@ export function createCameraCapture(stage) {
       if (![w, h].every((x) => Number.isInteger(x) && x >= 1 && x <= 4096) || w * h > 8388608)
         throw Error('Invalid camera dimensions');
       if (inspection?.width !== w || inspection.height !== h) {
-        inspection?.target.dispose();
-        const target = new WebGLRenderTarget(w, h, { samples: 4 });
-        inspection = {
-          width: w,
-          height: h,
-          target,
-          pixels: [],
-          packed: [],
-        };
+        inspection?.pipeline.dispose();
+        inspection = createSource(w, h, 4);
       }
     }
     if (!Number.isFinite(pose.ev ?? 0)) throw Error('Invalid exposure compensation');
     const source = pose.resolution ? inspection : standard;
-    const { width, height, target } = source;
+    const { width, height, pipeline } = source;
     const pixels = (source.pixels[index] ??= new Uint8Array(width * height * 4));
     const packed = pose.depth && (source.packed[index] ??= new Uint8Array(pixels.length));
     const clip = pose.name.startsWith('head_') ? 0.05 : near;
     project(pose, width, height, clip, far);
     const { renderer, scene } = stage;
-    renderer.setRenderTarget(target);
-    renderer.render(scene, camera);
+    const target = pipeline.render();
     const reads = [renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height, pixels)];
     const gain = 2 ** (pose.ev ?? 0);
     const rgb = new Uint8ClampedArray(width * height * 3);
@@ -121,28 +122,16 @@ export function createCameraCapture(stage) {
   function read(render) {
     const { renderer, scene } = stage;
     const override = scene.overrideMaterial,
-      background = scene.background,
-      toneMapping = renderer.toneMapping,
-      previousTarget = renderer.getRenderTarget();
+      toneMapping = renderer.toneMapping;
     const clearColor = renderer.getClearColor(new Color()),
       clearAlpha = renderer.getClearAlpha();
-    const hidden = [];
-    scene.traverse((object) => {
-      if (object.isReflector || object.layers.mask === 1 << overlayLayer) {
-        hidden.push([object, object.visible]);
-        object.visible = false;
-      }
-    });
     try {
-      return render();
+      return stage.withCameraScene(render);
     } finally {
       camera.layers.enable(emissionLayer);
       renderer.setClearColor(clearColor, clearAlpha);
-      renderer.setRenderTarget(previousTarget);
       scene.overrideMaterial = override;
-      scene.background = background;
       renderer.toneMapping = toneMapping;
-      for (const [object, visible] of hidden) object.visible = visible;
       stage.invalidate();
     }
   }
@@ -153,7 +142,6 @@ export function createCameraCapture(stage) {
         const { renderer, scene } = stage;
         const profile = poses[0].profile;
         const { width: w, height: h, near: n, far: f } = profile ?? { width, height, near, far };
-        let output = target;
         if (profile) {
           sensor ??= createSensor();
           opticalTarget ??= new WebGLRenderTarget(w, h, {
@@ -163,13 +151,16 @@ export function createCameraCapture(stage) {
           sensorTarget ??= new WebGLRenderTarget(w, h, { depthBuffer: false });
           renderer.toneMapping = NoToneMapping;
           sensor.begin(performance.now() / 1000);
-          output = sensorTarget;
         }
         const frames = poses.map((pose, i) => {
           project(pose, w, h, n, f);
-          renderer.setRenderTarget(profile ? opticalTarget : output);
-          renderer.render(scene, camera);
-          if (profile) sensor.render(renderer, opticalTarget, sensorTarget, pose.profile, i);
+          let output;
+          if (profile) {
+            renderer.setRenderTarget(opticalTarget);
+            renderer.render(scene, camera);
+            sensor.render(renderer, opticalTarget, sensorTarget, pose.profile, i);
+            output = sensorTarget;
+          } else output = standard.pipeline.render();
           const pixels = new Uint8Array(w * h * 4);
           return renderer.readRenderTargetPixelsAsync(output, 0, 0, w, h, pixels).then(() => pixels);
         });
@@ -209,8 +200,8 @@ export function createCameraCapture(stage) {
     return new Uint8Array(await image.arrayBuffer());
   };
   capture.dispose = () => {
-    target.dispose();
-    inspection?.target.dispose();
+    standard.pipeline.dispose();
+    inspection?.pipeline.dispose();
     depthTarget?.dispose();
     depthMaterial.dispose();
     opticalTarget?.depthTexture.dispose();

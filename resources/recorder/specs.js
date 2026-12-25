@@ -5,7 +5,7 @@ export const recordingSpecs = new Map();
 for (const [id, config] of manifests) {
   if (!config.teleop || !config.recording) continue;
   recordingSpecs.set(id, {
-    models: [config.model],
+    model: config.model,
     ...config.recording,
     ...hooks['../../src/scenes/' + id + '/scripts/recording.js'],
   });

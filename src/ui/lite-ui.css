@@ -13,22 +13,9 @@
   --weight-display: 800;
   --radius-card: 14px;
   --radius-control: 12px;
-  --action-bg: #007d61;
-  --action-hover: #006e55;
-  --action-ink: #fff;
-  --danger-action-bg: #ff666c;
-  --danger-action-hover: #ff8387;
-  --danger-action-ink: #290b0d;
-  --media-control-bg: #1a1e1ec9;
-  --media-control-hover: #1a1e1eeb;
-  --media-control-ink: #fff;
   --motion-feedback: 180ms;
   --motion-panel: 280ms;
   --ease: cubic-bezier(.2,.8,.2,1);
-}
-:root[data-theme=light] {
-  --action-bg: #00795e;
-  --action-hover: #00674f;
 }
 
 button,summary,select{cursor:pointer}
@@ -49,6 +36,14 @@ button:focus-visible{outline:var(--control-focus-width,2px) solid var(--focus);o
 :where(#playground,#phone-app) :where(button) :where(strong,b){font-weight:inherit}
 .primary{background:var(--action-bg);color:var(--action-ink);--button-hover-background:var(--action-hover)}
 .danger-action{background:var(--danger-action-bg);color:var(--danger-action-ink);--button-hover-background:var(--danger-action-hover)}
+button.disconnect-button {
+  display:inline-flex; flex:none; align-items:center; justify-content:center; gap:5px; white-space:nowrap;
+  padding:7px 10px; min-height:32px; border-radius:10px; font-size:var(--text-caption); line-height:1.4;
+  color:var(--danger); background:color-mix(in srgb,var(--danger) 10%,transparent);
+  --button-hover-background:var(--danger-action-bg);
+}
+.disconnect-button svg { width:16px; height:16px }
+button.disconnect-button:enabled:is(:hover,:focus-visible) { background:var(--danger-action-bg); color:var(--danger-action-ink) }
 .session-end{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;padding:8px 15px;font-size:var(--text-body);line-height:1.4;white-space:nowrap}
 .choice-group{display:flex}
 .choice-group>button{flex:1;min-width:0}

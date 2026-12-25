@@ -1,9 +1,12 @@
+import { confirmRealRua } from './rua/consent.js';
 import { randomUUID } from '../authoring/uuid.js';
 import { tool } from 'ai';
 import { z } from 'zod';
 import { createTools, skillText } from './tools.js';
 import { readyRuntime, runtime } from './host.js';
 import { skills, selectSkills } from './skills.js';
+import { ruaReply } from './rua/outcome.js';
+import { peerMessage } from './rua/team.js';
 import teamInstructions from './rua/team.md?raw';
 import { generate, runLoop } from './engine.js';
 import { collectImages } from './media.js';
@@ -59,6 +62,7 @@ export async function runAgent(ctx, config, signal, report, text) {
 async function runTurn(ctx, config, signal, report, text) {
   const { item, chat, images, usage } = ctx;
   const files = (chat.media ??= new Map());
+  if (chat.binding?.backend === 'real') await confirmRealRua(signal);
   const live = await readyRuntime(item.scene, signal, chat);
   const actions = new Map();
   const origin = { project: chat.binding ? undefined : live.project.id, turn: chat.length };
@@ -104,12 +108,19 @@ async function runTurn(ctx, config, signal, report, text) {
         previous,
         prompt,
         receive,
+        reply: ruaReply,
+        sensors: session.sensors,
+        settle: session.settle,
         tools,
         execute,
         usage,
         text,
         signal,
         config,
+        previewCode(id, code) {
+          if (!streaming) streaming = report('python', { code }, id);
+          else streaming.source(code);
+        },
         streamCode(id, code) {
           item.debug?.record('rua.stream', { toolCallId: id, code });
           streaming ??= report('python', { code }, id);
@@ -153,7 +164,7 @@ async function runTurn(ctx, config, signal, report, text) {
     const operation = item.debug?.record('tool.start', { name, toolCallId, input, invalid: call.invalid });
     const note = streaming ?? report(name, input || {}, toolCallId);
     if (streaming) {
-      streaming.source(input.code);
+      if (typeof input?.code === 'string') streaming.source(input.code);
       streaming = null;
     }
     let result;

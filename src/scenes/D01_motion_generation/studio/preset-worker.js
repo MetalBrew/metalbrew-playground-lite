@@ -12,7 +12,7 @@ self.onmessage = async ({ data: { id, key, joints } }) => {
     const files = unzipSync(bytes);
     const { version, resources, report, speech, music } = JSON.parse(strFromU8(files['preset.json']));
     if (version !== packageVersion || !report.passed) throw new Error(msg.studio.mismatch);
-    const revalidate = joints.some((name) => name.startsWith('dm_')) || Object.entries(resources).some(
+    const revalidate = Object.entries(resources).some(
       ([path, hash]) => new URL(manifest[path].url).searchParams.get('asset') !== hash,
     );
     const npz = revalidate ? undefined : files['motion.npz'];
@@ -27,7 +27,7 @@ self.onmessage = async ({ data: { id, key, joints } }) => {
       mix = files['mix.flac'];
     const result = {
       revalidate,
-      source: revalidate ? adaptSource(source, { joint_names: joints }) : formatDirect(motion),
+      source: revalidate ? adaptSource(source) : formatDirect(motion),
       loop: motion.loop,
       report,
       positions,

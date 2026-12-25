@@ -30,11 +30,11 @@ import { icon, statusDot } from '../ui/lite-icons.js';
 import { createPeer } from './peer.js';
 import { readPose, STALE_MS } from './pose.js';
 import { writeTarget } from '../teleop/target-pose.js';
-import { observeTheme } from '../ui/theme.js';
+import { observeTheme, themeColor } from '../ui/theme.js';
 
 function createPhoneDoll(container, mapping) {
   const scene = new Scene();
-  scene.background = new Color('#292b2c');
+  scene.background = new Color();
   const camera = new OrthographicCamera(-1.7, 1.7, 1.55, -1.55, 0.1, 20);
   camera.up.set(0, 0, 1);
   camera.position.set(-4, 0, 3.8);
@@ -136,8 +136,8 @@ function createPhoneDoll(container, mapping) {
   });
   resize.observe(container);
   document.addEventListener('visibilitychange', invalidate);
-  const unobserveTheme = observeTheme((theme) => {
-    scene.background.set(theme === 'light' ? '#e1e8e4' : '#292b2c');
+  const unobserveTheme = observeTheme(() => {
+    scene.background.set(themeColor('--surface-solid'));
     invalidate();
   });
   return {

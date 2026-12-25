@@ -1,6 +1,7 @@
+import { positionButton } from './placement.js';
 import { updateKeyedList } from '../ui/list.js';
 import { robotAvatar } from '../ui/robot-avatar.js';
-import Disconnect from '@icon-park/svg/es/icons/LinkBreak';
+import { disconnectButton } from '../ui/disconnect.js';
 import Connect from '@icon-park/svg/es/icons/Connect';
 import Edit from '@icon-park/svg/es/icons/Edit';
 import Plus from '@icon-park/svg/es/icons/Plus';
@@ -15,6 +16,14 @@ const text = (zh, en) => (locale === 'zh' ? zh : en);
 const actuator = (key) =>
   key === 'none' ? text('空腕', 'No tool') : key === 'hand' ? 'WUJI Hand 2' : msg.ui.gripper;
 
+export function connectButton(popup, add) {
+  const connect = button(msg.robot.connectRobot, Connect, () => add(popup, connect), msg.robot.connectRobot);
+  connect.classList.add('nb-add', 'nb-connect');
+  connect.setAttribute('aria-expanded', 'false');
+  connect.setAttribute('aria-controls', 'sim2real-options');
+  return connect;
+}
+
 export function editRobots(
   panel,
   current,
@@ -22,6 +31,7 @@ export function editRobots(
   apply,
   { enhanceSelect, animateLayout },
   highlight,
+  place,
   connection,
 ) {
   const popup = panel.closest('[popover]');
@@ -35,18 +45,7 @@ export function editRobots(
   error.role = 'alert';
   const actions = element('footer', '');
   actions.append(create);
-  if (connection) {
-    const connect = button(
-      msg.robot.connectRobot,
-      Connect,
-      () => connection.add(popup, connect),
-      msg.robot.connectRobot,
-    );
-    connect.classList.add('nb-add', 'nb-connect');
-    connect.setAttribute('aria-expanded', 'false');
-    connect.setAttribute('aria-controls', 'sim2real-options');
-    actions.append(connect);
-  }
+  if (connection) actions.append(connectButton(popup, connection.add));
   panel.replaceChildren(header, items, actions, error);
   let robots, settings;
   async function submit(change) {
@@ -54,6 +53,7 @@ export function editRobots(
     try {
       await apply(change);
       list();
+      return true;
     } catch (reason) {
       error.textContent = reason.message;
     } finally {
@@ -141,9 +141,7 @@ export function editRobots(
     choose.replaceChildren(robotAvatar(undefined, real), description);
     row.append(choose);
     if (real) {
-      const disconnect = button(msg.robot.disconnect, Disconnect, () => connection.disconnect(id));
-      disconnect.classList.add('nb-disconnect');
-      row.append(disconnect);
+      row.append(disconnectButton(() => connection.disconnect(id), id));
       return row;
     }
     const tools = element('div', 'nb-row-tools');
@@ -204,14 +202,27 @@ export function editRobots(
     save.classList.add('primary');
     error.textContent = '';
     form.append(robotAvatar(color), identity, button(msg.createMode.cancel, Close, list), save);
-    form.onsubmit = (event) => {
-      event.preventDefault();
+    function saveRobot() {
       const values = { model: type.value, effector: tool.value, color };
-      submit(
+      return submit(
         robot
           ? { action: 'edit', id, name: name.value, ...values }
           : { action: 'add', id: name.value, ...values },
       );
+    }
+    identity.append(
+      positionButton(async () => {
+        if (!form.reportValidity()) return;
+        const changed =
+          !robot || name.value !== id || type.value !== robot.model || tool.value !== robot.effector;
+        if (changed && !(await saveRobot())) return;
+        popup.hidePopover();
+        place(name.value);
+      }),
+    );
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      void saveRobot();
     };
     form.onkeydown = (event) => {
       if (event.key === 'Escape') {

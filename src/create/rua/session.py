@@ -14,11 +14,12 @@ import traceback
 import numpy as np
 from metalbrew_sdk.browser import ensure_package
 from metalbrew_sdk.camera.frame import CameraFrame
-from metalbrew_sdk.rua import RUA
+from metalbrew_sdk.rua import RUA, Result
 from pyodide.ffi import run_sync
 from rua_session import activity, invoke, publish
 
 moved = False
+launching = False
 
 
 def call(op, *, channel=None, **args):
@@ -33,30 +34,32 @@ def call(op, *, channel=None, **args):
         "arc",
         "hands",
         "gripper",
-        "pick_place",
         "write",
     ) and not args.get("dry_run")
-    if motion:
-        moved = True
+    if launching and motion:
+        channel = "launch"
+        motion = False
     result = run_sync(invoke(payload, channel)).to_py()
     if "error" in result:
+        if motion:
+            if result.get("submitted") is False:
+                raise RuntimeError(f"{op} rejected before motion. {result['error']}")
+            moved = True
+            raise RuntimeError(
+                f"{op} outcome unknown. Inspect feedback. {result['error']}"
+            )
         raise RuntimeError(result["error"])
     if "views" in result:
         return result["views"]
     if "frame" not in result:
         value = json.loads(result["json"])
-        if motion and isinstance(value, dict):
-            if op == "hands":
-                for side, angles in value.items():
-                    print(
-                        side, "angles", None if angles is None else np.round(angles, 3)
-                    )
-            else:
-                print(
-                    op,
-                    "both" if args.get("other") is not None else args["side"],
-                    feedback(value),
-                )
+        if motion:
+            if isinstance(value, dict) and value.get("submitted") is False:
+                raise ValueError(f"{op} rejected before motion: {value['why']}")
+            moved = True
+            if op in ("goto", "arc", "gripper"):
+                side = "both" if args.get("other") is not None else args["side"]
+                print(op, side, brief(feedback(value)))
         return value
     meta = json.loads(result["frame"])
     shape = meta.pop("shape")
@@ -97,10 +100,17 @@ def preview(image, shared=False):
     output = io.BytesIO()
     picture = as_image(image)
     if not shared and picture.mode == "RGB":
-        picture.save(output, format="JPEG", quality=90)
+        picture.save(output, format="JPEG", quality=85)
     else:
         picture.save(output, format="PNG", compress_level=1)
-    publish(output.getvalue(), shared, picture.width, picture.height)
+    original = output.getvalue()
+    preview_bytes = None
+    if shared and picture.mode == "RGB" and len(original) > 65536:
+        compressed = io.BytesIO()
+        picture.save(compressed, format="JPEG", quality=85)
+        if compressed.tell() < len(original):
+            preview_bytes = compressed.getvalue()
+    publish(original, shared, picture.width, picture.height, preview_bytes)
 
 
 def display(image):
@@ -137,9 +147,15 @@ def arguments(signature, args, kwargs):
             continue
         elif key == "frames" and isinstance(value, (tuple, list)):
             params["count"] = len(value)
+        elif (
+            key in ("hand", "left", "right")
+            and isinstance(value, (list, tuple, np.ndarray))
+            and np.shape(value) == (5, 4)
+        ):
+            params[key] = "5×4"
         elif key in ("left", "right") and isinstance(value, (list, tuple, np.ndarray)):
             params[key] = compact(value[:3])
-        elif key in ("hand", "left", "right") and isinstance(value, dict):
+        elif key in ("hand", "left", "right", "hands", "tips", "fingers") and isinstance(value, dict):
             params[key] = ", ".join(value)
         elif key == "joints" and isinstance(value, dict):
             params["count"] = len(value)
@@ -163,14 +179,12 @@ def feedback(value):
         return {"camera": value.camera, "resolution": value.rgb.shape[1::-1]}
     if isinstance(value, dict):
         result = {}
-        keys = "ok solver at width_m effort position center extent error_m err_deg warning error"
+        keys = "ok solver at width_m effort position center extent error_m anchor_at anchor_error_m err_deg warning error"
         for key in keys.split():
             if (item := compact(value.get(key))) is not None:
                 result[key] = item
         if "tcps" in value:
             result["tcps"] = value["tcps"]
-        if "stages" in value:
-            result["stages"] = value["stages"]
         return result or None
     return compact(value)
 
@@ -211,6 +225,105 @@ def traced(function):
     return run
 
 
+class SessionRobot(RUA):
+    def onboard(self, name):
+        return call("onboard", channel="environment", id=name)
+
+    def external_cameras(self):
+        return call("list", channel="environment")
+
+    def external(self, id):
+        return call("read", channel="environment", id=id)
+
+    def watch_grip(
+        self, side, *, window_s=1.0, drop_m=0.002, closed_m=0.002, enabled=True
+    ):
+        if enabled and (scope.get("s") or self.state()).arms[side]["tool"] != "gripper":
+            raise ValueError("Select a mounted gripper")
+        return call(
+            "watch",
+            channel="monitor",
+            kind="grip",
+            side=side,
+            window_s=window_s,
+            drop_m=drop_m,
+            closed_m=closed_m,
+            enabled=enabled,
+        )
+
+    def watch_hand(
+        self,
+        side,
+        *,
+        fingers=("thumb", "index"),
+        window_s=0.8,
+        drop_m=0.003,
+        error_rad=0.12,
+        enabled=True,
+    ):
+        if (
+            enabled
+            and (scope.get("s") or self.state()).arms[side]["tool"] != "wuji_hand2"
+        ):
+            raise ValueError("Select a mounted Wuji Hand 2")
+        return call(
+            "watch",
+            channel="monitor",
+            kind="hand",
+            side=side,
+            fingers=fingers,
+            window_s=window_s,
+            drop_m=drop_m,
+            error_rad=error_rad,
+            enabled=enabled,
+        )
+
+    def track(self, cam, box, *, threshold=0.65):
+        return call(
+            "watch",
+            channel="monitor",
+            kind="track",
+            cam=cam,
+            box=box,
+            threshold=threshold,
+            enabled=box is not None,
+        )
+
+    def monitor(self, *, timeout=0, history=False):
+        return call("monitor", channel="monitor", timeout=timeout, history=history)
+
+    def launch(self, action, *args, **kwargs):
+        global launching, moved
+        if action not in ("goto", "arc", "gripper", "hands", "write") or kwargs.get(
+            "dry_run"
+        ):
+            raise ValueError("Expected goto, arc, gripper, hands or write")
+        launching = True
+        try:
+            value = getattr(self, action)(*args, **kwargs)
+            moved = False
+            return value
+        finally:
+            launching = False
+
+    def _finish(self, op):
+        global moved
+        result = Result(call(op, channel="monitor"))
+        moved = result.motion != "rejected"
+        if op == "join" and result.motion != "completed":
+            if result.motion == "rejected":
+                why = result.get("error") or result.result["why"]
+                raise ValueError(f"Action rejected before motion: {why}")
+            raise RuntimeError(f"Motion {result.motion}: {result.error}")
+        return result
+
+    def join(self):
+        return self._finish("join")
+
+    def interrupt(self):
+        return self._finish("interrupt")
+
+
 class Team:
     def peers(self):
         return call("peers", channel="team")
@@ -234,7 +347,7 @@ class Team:
         return call("wait_for", channel="team", peer=peer, after=after, timeout=timeout)
 
 
-for cls in (RUA, Team):
+for cls in (SessionRobot, Team):
     for method, function in inspect.getmembers(cls, inspect.isfunction):
         if not method.startswith("_") and method not in ("frame", "resolve_model"):
             setattr(cls, method, traced(function))
@@ -267,7 +380,7 @@ allowed["__import__"] = load
 allowed["type"] = lambda value: type(value)
 scope = {
     "__builtins__": allowed,
-    "robot": RUA(call=call, display=preview),
+    "robot": SessionRobot(call=call, display=preview),
     "np": np,
     "math": math,
     "display": display,
@@ -281,20 +394,46 @@ prefix = ""
 last_value = None
 
 
-def observe():
+def brief(value):
+    if isinstance(value, dict):
+        return {k: brief(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [brief(v) for v in value]
+    return round(value, 5) if isinstance(value, float) else value
+
+
+def observe(cam="all", crop=None):
+    """Refresh state. A named camera returns only the requested region, keeping the full frame."""
     global moved, snapshot
     moved = False
     robot = scope["robot"]
     before = snapshot
     previous = before["s"]
     scope.update(s=None, views={}, f=None, hands={}, before=before)
-    state = scope["s"] = robot.state()
+    state = scope["s"] = robot.state(hands=True)
     snapshot = {key: scope[key] for key in ("s", "views", "hands")}
     scope.setdefault("start", snapshot)
-    print(state.capabilities, state.arms, state.cameras)
-    if state.cameras:
+    if not previous or state.cameras != previous.cameras:
+        print(state.capabilities, state.cameras)
+    print(brief(state.arms))
+    if not previous:
+        print("waist+arm order", state.chains)
+    print(
+        "waist rad",
+        brief({n: row[0] for n, row in state.joints.items() if n.startswith("waist_")}),
+    )
+    if state.cameras and cam is not None:
         try:
-            views = robot.look("all", tile=True, raw=state.backend == "real")
+            if cam == "all":
+                if crop is not None:
+                    raise ValueError("Select a camera for crop")
+                views = robot.look("all", tile=True, raw=state.backend == "real")
+            else:
+                frame = robot.camera(cam)
+                views = {cam: frame}
+                robot.look(frame, crop=crop)
+                if crop is not None:
+                    print(cam, "ROI xywh", crop)
         except (RuntimeError, ValueError, OSError) as exc:
             print("Views unavailable:", exc)
         else:
@@ -311,12 +450,11 @@ def observe():
                 print(
                     key,
                     "same sequence/time" if repeated else "",
-                    frame.rgb.shape[:2],
+                    frame.rgb.shape[1::-1],
                     frame.sync,
-                    "sequence",
-                    frame.sequence,
-                    "time",
-                    frame.time,
+                    f"seq={frame.sequence}"
+                    if frame.sequence is not None
+                    else f"t={brief(frame.time)}",
                 )
     for side, arm in state.arms.items():
         if previous:
@@ -330,29 +468,30 @@ def observe():
             if arm.get("width_m") is not None and old.get("width_m") is not None:
                 print(side, "delta_width_m", round(arm["width_m"] - old["width_m"], 5))
         if arm["tool"] == "wuji_hand2":
-            try:
-                hand = robot.hand(side)
-            except (RuntimeError, ValueError) as exc:
-                print(side, "hand unavailable:", exc)
-                continue
-            if hand.angles is None:
-                print(side, "hand unavailable:", hand.error)
+            hand = state.hands.get(side)
+            if hand is None or hand.angles is None:
+                print(side, "hand unavailable:", hand and hand.error)
                 continue
             scope["hands"][side] = hand
-            print(
-                side,
-                "angles",
-                np.round(hand.angles, 3),
-                "effort",
-                None if hand.effort is None else np.round(hand.effort, 3),
+            prior = before["hands"].get(side)
+            summary = {}
+            if prior is None:
+                summary["angles"] = hand.angles.round(3).tolist()
+            else:
+                delta = np.abs(hand.angles - prior.angles).max(axis=1)
+                summary["max_delta_rad"] = delta.round(3).tolist()
+            summary["peak_effort"] = (
+                None
+                if hand.effort is None
+                else np.abs(hand.effort).max(axis=1).round(3).tolist()
             )
             if hand.tips is not None:
-                print(side, "tips", np.round(hand.tips, 4))
-                pinch = np.linalg.norm(hand.tips[1:] - hand.tips[0], axis=1)
-                print(side, "thumb_gaps_m", np.round(pinch, 4))
-                prior = before["hands"].get(side)
-                if prior is not None and prior.tips is not None:
-                    print(side, "delta_tips_m", np.round(hand.tips - prior.tips, 4))
+                gaps = np.linalg.norm(hand.tips[1:] - hand.tips[0], axis=1)
+                summary["thumb_gaps_m"] = gaps.round(4).tolist()
+                summary["pinch_center"] = hand.tips[:2].mean(axis=0).round(4).tolist()
+            else:
+                summary["tips"] = None
+            print(side, "hand", summary)
 
 
 scope["observe"] = observe
@@ -367,6 +506,10 @@ def skill_globals(table):
             yield symbol.get_name()
     for child in table.get_children():
         yield from skill_globals(child)
+
+
+prefix = ""
+last_value = None
 
 
 def execute(code, partial=False, solver="ik"):
@@ -489,8 +632,6 @@ def execute(code, partial=False, solver="ik"):
         return json.dumps(skills) if skills else ""
     except Exception as exc:
         prefix = None
-        if moved:
-            print("Motion may be partially complete. Check the updated observation.")
         print("".join(traceback.format_exception(exc, limit=-4)))
         return None
     finally:

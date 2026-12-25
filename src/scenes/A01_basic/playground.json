@@ -4,11 +4,6 @@
   "scene": "scene/models/world.xml",
   "teleop": true,
   "real": false,
-  "effectors": [
-    "gripper",
-    "hand"
-  ],
-  "effector": "gripper",
   "solver": "KeyIK",
   "mode": "workcell",
   "title": {
@@ -16,12 +11,7 @@
     "en": "Basic manipulation"
   },
   "objects": "scene/models/objects.xml",
-  "recording": {
-    "models": [
-      "shared/tabletop",
-      "shared/tabletop/hand"
-    ]
-  },
+  "recording": {},
   "summary": {
     "zh": "用遥操拿起桌上的杯子，或让聊天里的 Agent 完成抓取。",
     "en": "Pick up the cup by teleoperation or ask the Agent in Chat to do it."

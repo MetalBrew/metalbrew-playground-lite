@@ -36,15 +36,10 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
       const indices = names.flatMap((name, i) => (name.startsWith(side + '/') ? [i] : []));
       if (indices.length === 20) fingers[side] = indices;
     }
-    current.drives = [];
-    for (const side of info.grippers) {
-      const index = names.indexOf(`dm_${side}_gripper_drive_joint`);
-      if (index >= 0) current.drives.push([side, index]);
-    }
     const joints = names.filter((name) => info.registered_joints.includes(name));
     if (!joints.length) throw Error(msg.robot.mismatch);
     const hands = Object.fromEntries(Object.keys(fingers).map((side) => [side, { control: true }]));
-    const result = await device.acquire('acquire-joints', { joints, hands, grippers: !!current.drives.length });
+    const result = await device.acquire('acquire-joints', { joints, hands, grippers: false });
     if (current !== action) {
       device.release(result.lease);
       return;
@@ -60,11 +55,6 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
       pose[i] = angle;
       return i;
     });
-    for (const [side, index] of current.drives) {
-      const angle = result.jaws[side] ?? result.state.grippers[side]?.[0];
-      if (!Number.isFinite(angle)) throw Error(msg.robot.incomplete);
-      pose[index] = angle;
-    }
     current.fingers = result.hands.map((side) => {
       const angles = initialHandAngles(result.state, side);
       fingers[side].forEach((index, i) => {
@@ -90,9 +80,6 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
     panel = null;
   }
   return {
-    get connected() {
-      return !!device;
-    },
     get tracking() {
       return real;
     },
@@ -136,7 +123,7 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
     },
     frame({ sequence, positions, done }) {
       if (!action || action.sequence !== sequence || !action.lease) return;
-      const { axes, fingers, drives, lease, command } = action;
+      const { axes, fingers, lease, command } = action;
       if (document.hidden || device.lease !== lease) return fail(Error(msg.robot.ended));
       if (positions.length !== model().joint_names.length) return fail(Error(msg.robot.invalidCommand));
       if (!positions.every(Number.isFinite)) return fail(Error(msg.robot.invalidCommand));
@@ -145,7 +132,6 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
         const hand = command.hands[side];
         for (let i = 0; i < indices.length; i++) hand[i] = positions[indices[i]];
       }
-      for (const [side, i] of drives) command.jaws[side] = positions[i];
       device.connection.command(command);
       if (done) release();
     },

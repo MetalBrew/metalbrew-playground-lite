@@ -20,10 +20,14 @@ export async function createPhonePairing(signal, mode) {
   url.searchParams.set('lang', locale);
   if (mode) url.searchParams.set('mode', mode);
   url.hash = new URLSearchParams({ token: room.phoneToken }).toString();
+  return { room, link: url.href, qr: pairingQR(url) };
+}
+
+export function pairingQR(url) {
   const code = qrcode(0, 'M');
   code.addData(url.href);
   code.make();
-  return { room, link: url.href, qr: code.createDataURL(5, 20) };
+  return code.createDataURL(5, 20);
 }
 
 export function readPhonePairing() {

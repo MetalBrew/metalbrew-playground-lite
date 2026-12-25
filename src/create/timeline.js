@@ -302,7 +302,21 @@ export function timeline(turn, item, userMessage) {
     thinking.hidden = false;
   }
   function finish() {
-    thinking.remove();
+    thinking?.remove();
+    if (binding) {
+      append?.finish(item.outcome ?? (item.error ? 'interrupted' : 'ended'));
+      markdown();
+      if (item.error) return box;
+      let strip;
+      for (const call of item.calls) {
+        for (const frame of call.frames || []) {
+          if (!frame.shared) continue;
+          strip ??= frameStrip(box);
+          strip.append(renderFrame(frame));
+        }
+      }
+      return box;
+    }
     if (item.error) {
       markdown();
       return box;

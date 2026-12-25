@@ -42,11 +42,12 @@ export function newIdentity(robots) {
 }
 
 export function layout(settings) {
+  if ('effectors' in settings || 'effector' in settings)
+    throw Error('Configure effector on robots[] in playground.json');
   const lift = settings.mode === 'dynamics';
   const defaults = {
     id: 'Cyan',
     model: lift ? 'semi_lv1_lift' : 'semi_lv1',
-    effector: settings.effector === 'hand' ? 'hand' : 'gripper',
   };
   if (settings.robots !== undefined && !Array.isArray(settings.robots)) throw Error('Expected a robot list');
   const ids = new Set();
@@ -54,7 +55,7 @@ export function layout(settings) {
     const {
       id,
       model = defaults.model,
-      effector = model === 'semi_lv1_lift' ? 'gripper' : defaults.effector,
+      effector = 'gripper',
       pos,
       quat,
       color = Object.hasOwn(colors, id)
@@ -122,7 +123,7 @@ export function editLayout(settings, edit, bounds = []) {
   else if (edit.action === 'remove') robots.splice(index, 1);
   else if (edit.action === 'edit') {
     const robot = robots[index];
-    const { name: id, model, effector } = edit;
+    const { name: id = robot.id, model = robot.model, effector = robot.effector } = edit;
     if (robot.pos && model !== robot.model) {
       const [x, y, z] = robot.pos;
       robot.pos = [x, y, z + (model === 'semi_lv1' ? 0.72 : -0.72)];
@@ -130,5 +131,15 @@ export function editLayout(settings, edit, bounds = []) {
     Object.assign(robot, { id, model, effector });
   } else if (edit.action === 'place') Object.assign(robots[index], edit);
   else throw Error('Unknown scene operation');
-  return { ...settings, robots: layout({ ...settings, robots }) };
+  const next = { ...settings, robots: layout({ ...settings, robots }) };
+  if (settings.cameras && (edit.action === 'remove' || (edit.action === 'edit' && edit.name))) {
+    next.cameras = settings.cameras.map((camera) => {
+      if (!camera.robots) return camera;
+      const robots = camera.robots.flatMap((id) =>
+        id !== edit.id ? [id] : edit.action === 'edit' ? [edit.name] : [],
+      );
+      return { ...camera, robots };
+    });
+  }
+  return next;
 }

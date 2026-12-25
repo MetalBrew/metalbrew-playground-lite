@@ -101,19 +101,17 @@ export function transfer(source, target) {
 
 export function bind(meta, { body, v, geom }, tools, scoped, model) {
   meta.board = body[meta.board];
+  meta.board_mocap = model.body_mocapid[meta.board];
   meta.piece_v = meta.piece_v.map((row) => row.map((i) => v[i]));
   meta.floor_geom = geom[meta.floor_geom];
   meta.plate_geoms = meta.plate_geoms.map((i) => geom[i]);
   meta.body_geoms = Array.from(model.geom_bodyid);
   meta.finger_masks = Array.from({ length: model.ngeom }, () => meta.wrists.map(() => [false, false]));
-  const names = meta.finger_masks;
-  tools.forEach((tool, t) => {
-    const masks = tool.profile.finger_masks;
-    for (const [i, id] of tool.geoms)
-      if (masks[i]) {
-        masks[i].forEach((pair, side) => {
-          names[id][t * 2 + side] = pair;
-        });
-      }
-  });
+  tools
+    .flatMap((tool) => tool.fingers(false))
+    .forEach((pair, side) => {
+      pair.forEach((ids, finger) => {
+        for (const id of ids) meta.finger_masks[id][side][finger] = true;
+      });
+    });
 }

@@ -544,7 +544,7 @@ class Robot:
             elif (gripper or not real) and "gripper" in backend.capabilities:
                 if previous is None or previous.spec.type != "gripper":
                     self.eef.init("gripper")
-            elif real:
+            elif real or backend.rua:
                 self.tool = None
             joints = None
             if real and axes is not None:
@@ -598,7 +598,15 @@ class Robot:
             sides.update(h.index for h in targets)
         if not plan:
             raise ValueError("Supply hand frames")
-        with self.control_session(hands=sides, tool_only=True):
+        with self.control_session(hands=sides, tool_only=True) as state:
+            if state.backend.rua:
+                state.backend.check_path(
+                    state.q,
+                    frames=[
+                        {hand.index: values for hand, values in targets.items()}
+                        for _, targets in plan
+                    ],
+                )
             for seconds, targets in plan:
                 moves = [hand.interpolate(values) for hand, values in targets.items()]
 
@@ -935,6 +943,8 @@ class Robot:
             state.mode = None
         with self.session():
             start = state.target[axes]
+            if backend.rua:
+                backend.check_path(state.q, axes, [start, command[2]])
             delta = command[2] - start
             state.command[:, axes] = command
 

@@ -1,0 +1,24 @@
+<mounts>
+  <attach body="right/dm_right_gripper_left_finger">
+    <geom name="right/scissor-left-pad" size="0.0075 0.002 0.0058" pos="0.04045 0.0112 0.0002" type="box" contype="0" conaffinity="512" condim="3" group="3" priority="1" friction="0.32 0.004" solref="0.004" />
+  </attach>
+  <attach body="right/dm_right_gripper_right_finger">
+    <geom name="right/scissor-right-pad" size="0.0075 0.002 0.0058" pos="0.04045 -0.0112 0.0002" type="box" contype="0" conaffinity="512" condim="3" group="3" priority="1" friction="0.32 0.004" solref="0.004" />
+  </attach>
+  <attach body="left/dm_left_gripper_left_finger">
+    <geom name="left/scissor-left-pad" size="0.0075 0.002 0.0058" pos="0.04045 -0.0112 0.0002" type="box" contype="0" conaffinity="512" condim="3" group="3" priority="1" friction="0.32 0.004" solref="0.004" />
+  </attach>
+  <attach body="left/dm_left_gripper_right_finger">
+    <geom name="left/scissor-right-pad" size="0.0075 0.002 0.0058" pos="0.04045 0.0112 0.0002" type="box" contype="0" conaffinity="512" condim="3" group="3" priority="1" friction="0.32 0.004" solref="0.004" />
+  </attach>
+  <equality>
+    <weld name="scissor-seat-left" body1="left_wrist_pitch_link" body2="objects/scissors" relpose="0 0 0 1 0 0 0" torquescale="0.035" active="false" solref="0.016" solimp="0.86 0.96 0.002" />
+  </equality>
+  <equality>
+    <weld name="scissor-seat-right" body1="right_wrist_pitch_link" body2="objects/scissors" relpose="0 0 0 1 0 0 0" torquescale="0.035" active="false" solref="0.016" solimp="0.86 0.96 0.002" />
+  </equality>
+  <contact-mask body="left/l_thumb_tip_sensor_frame" bits="512" />
+  <contact-mask body="left/l_index_finger_tip_sensor_frame" bits="512" />
+  <contact-mask body="right/r_thumb_tip_sensor_frame" bits="512" />
+  <contact-mask body="right/r_index_finger_tip_sensor_frame" bits="512" />
+</mounts>

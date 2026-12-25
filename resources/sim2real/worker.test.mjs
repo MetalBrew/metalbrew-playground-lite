@@ -20,8 +20,8 @@ test('REAL endpoints keep independent command leases, feedback and request IDs',
   for (const { robot, sent } of [b, a])
     robot.response({ request: sent[0].request, result: { lease: robot.info.id, joints, hands: [] } });
   await Promise.all(starts);
-  a.robot.write([0.3]);
-  b.robot.write([0.4]);
+  a.robot.write([[20], [1], [0.3], [0], [0]]);
+  b.robot.write([[20], [1], [0.4], [0], [0]]);
   a.robot.stop();
   assert.equal(b.robot.active, true);
   assert.equal(b.robot.joint('elbow')[0], 0.2);
@@ -57,7 +57,7 @@ test('REAL hand feedback reports missing data without stopping an unrelated leas
   assert.match(robot.handFeedback(0)[2], /left/);
   robot.receive({ t: 2, hands: { left: [[], [], 'offline'] } });
   assert.deepEqual(robot.handFeedback(0), [undefined, undefined, 'offline']);
-  robot.write([0.2]);
+  robot.write([[20], [1], [0.2], [0], [0]]);
   const angles = Array(20).fill(0);
   robot.receive({ t: 3, hands: { left: [angles, []] } });
   assert.deepEqual(robot.handFeedback(0), [angles, undefined, '']);

@@ -3,7 +3,6 @@ import { openWorkspace } from '../../workspace/store.js';
 import { decodeTrack, encodeTrack } from './track.js';
 import { msg } from '../../locales/index.js';
 
-const originals = new WeakMap();
 const folder = (id) => 'videos/' + id + '/';
 const path = (id) => folder(id) + 'metadata.json';
 const motionPath = (id) => folder(id) + 'motion.npz';
@@ -118,15 +117,10 @@ export function videoWorkspace(scene, presets, downloads, signal) {
     if (!(video instanceof Uint8Array)) throw Error(msg.video.invalidData);
     const path = motionPath(id);
     const bytes = files.get(path);
-    const cached = originals.get(bytes);
-    const source = cached && cached.tool !== robot.end_effector ? cached.source : bytes;
-    let adapted = source;
-    const track = decodeTrack(source, robot, (data) => {
-      originals.set(data, { source, tool: robot.end_effector });
-      adapted = data;
-    });
+    let adapted;
+    const track = decodeTrack(bytes, robot, (data) => (adapted = data));
     if (Math.abs(track.frames / track.rate - config.duration) > 1) throw Error(msg.video.invalidData);
-    if (adapted !== bytes) project.write(path, adapted, 'runtime');
+    if (adapted) project.write(path, adapted, 'runtime');
     return { config, video, track };
   }
   return {

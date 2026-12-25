@@ -9,7 +9,7 @@ export function ask(
   title,
   description,
   action,
-  { initial, validate, alternative, signal, source, warning = false } = {},
+  { initial, validate, alternative, signal, source, warning = false, readSeconds = 0 } = {},
 ) {
   return new Promise((resolve) => {
     const dialog = element('dialog', 'cr-dialog');
@@ -42,8 +42,23 @@ export function ask(
     if (alternative) footer.append(button(alternative, null, () => finish('alternative')));
     footer.append(submit);
     form.append(footer);
+    let timer;
+    if (readSeconds) {
+      submit.disabled = true;
+      submit.textContent = action + ' (' + readSeconds + ')';
+      timer = setInterval(() => {
+        if (document.hidden) return;
+        if (--readSeconds) submit.textContent = action + ' (' + readSeconds + ')';
+        else {
+          clearInterval(timer);
+          submit.textContent = action;
+          submit.disabled = false;
+        }
+      }, 1000);
+    }
     form.onsubmit = (event) => {
       event.preventDefault();
+      if (submit.disabled) return;
       const name = field.value.trim();
       if (editing) {
         field.setCustomValidity(!name ? msg.createMode.invalidPath : validate?.(name) || '');
@@ -54,6 +69,7 @@ export function ask(
     const abort = () => finish(null);
     signal?.addEventListener('abort', abort, { once: true });
     function finish(result) {
+      clearInterval(timer);
       signal?.removeEventListener('abort', abort);
       modal.close({ remove: true });
       resolve(result);

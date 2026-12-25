@@ -1,5 +1,5 @@
 import { coverPath, checkModel } from '../../resources/workshop/archive.mjs';
-import { configuredEntry, modelKey } from './config.js';
+import { configuredEntry } from './config.js';
 import { Downloads, manifest } from '../scenes/downloads.js';
 import { scenes } from '../scenes/resources.js';
 import { locale, msg } from '../locales/index.js';
@@ -10,7 +10,7 @@ import { modelFolder, modelInputs, shared } from './assets.js';
 import { fileContent } from './filesystem.js';
 import { sceneModules, scriptSources } from './modules.js';
 
-const sources = import.meta.glob(['../scenes/*/ui/*.css', '../scenes/*/models/**/*.xml'], {
+const sources = import.meta.glob(['../scenes/*/ui/*.css', '../scenes/*/models/**/*.{xml,json}'], {
   query: '?raw',
   import: 'default',
 });
@@ -29,14 +29,13 @@ async function seed(entry, report) {
   const { config, id } = entry;
   const files = new Map(),
     resources = new Map();
-  const variants = config.effectors ?? [undefined];
   const base = config.model;
   const [owner, ...parts] = base.split('/');
   const modelRoot = ['../scenes', owner, 'models', ...parts, ''].join('/');
   const uiRoot = '../scenes/' + id + '/ui/';
   const inputs = scriptSources(id);
   for (const [path, load] of Object.entries(sources)) {
-    if (path.startsWith(modelRoot)) inputs.set('scene/models/' + path.slice(modelRoot.length), load);
+    if (path.startsWith(modelRoot)) inputs.set(modelFolder + path.slice(modelRoot.length), load);
     if (path.startsWith(uiRoot)) inputs.set('scene/ui/' + path.slice(uiRoot.length), load);
   }
   const tasks = [...inputs].map(async ([path, load]) => files.set(path, await load()));
@@ -60,30 +59,30 @@ async function seed(entry, report) {
     for (const file of ['demo.json', 'demo.mbxr'])
       resources.set('scenes/' + id + '/teleop/' + file, 'scene/teleop/' + file);
   }
-  for (const effector of variants) {
-    const key = modelKey(config, effector);
-    const folder = modelFolder(key);
-    const { camera, detailCamera, preview } = scenes[key];
-    if (entry.preview === key && manifest[preview]) resources.set(preview, coverPath);
-    files.set(
-      folder + 'camera.json',
-      JSON.stringify({ camera: config.camera ?? camera, detailCamera }, null, 2),
-    );
-    const src = 'scenes/' + key + '/';
-    const physics = config.mode === 'dynamics' ? 'notebook/physics.json' : src + 'physics.json';
-    resources.set(physics, folder + 'robot.json');
-    resources.set(src + 'scene.gltf', folder + 'scene.gltf');
-    for (const path of scenes[key].resources.slice(1)) {
-      const file = path.split('/').at(-1);
-      if (!shared.has(file))
-        resources.set(path, 'scene/assets/' + (file.endsWith('.bin') ? 'meshes/' : 'textures/') + file);
-    }
-    for (const file of modelFiles.get(src) ?? []) {
-      if (/^(preview|gallery|highlight)/.test(file)) continue;
-      const path = src + file;
-      if (/\.(webp|png|jpg|txt)$/.test(file)) resources.set(path, 'scene/assets/' + file);
-      if (config.resources?.includes(file)) resources.set(path, folder + file);
-    }
+
+  const { camera, detailCamera, resources: visual } = scenes[base];
+  const cover = manifest['scenes/' + id + '/gallery.webp']
+    ? 'scenes/' + id + '/gallery.webp'
+    : 'scenes/' + base + '/gallery.webp';
+  if (manifest[cover]) resources.set(cover, coverPath);
+  files.set(
+    modelFolder + 'camera.json',
+    JSON.stringify({ camera: config.camera ?? camera, detailCamera }, null, 2),
+  );
+  const src = 'scenes/' + base + '/';
+  const physics = config.mode === 'dynamics' ? 'notebook/physics.json' : src + 'physics.json';
+  resources.set(physics, modelFolder + 'robot.json');
+  resources.set(src + 'scene.gltf', modelFolder + 'scene.gltf');
+  for (const path of visual.slice(1)) {
+    const file = path.split('/').at(-1);
+    if (!shared.has(file))
+      resources.set(path, 'scene/assets/' + (file.endsWith('.bin') ? 'meshes/' : 'textures/') + file);
+  }
+  for (const file of modelFiles.get(src) ?? []) {
+    if (/^(preview|gallery|highlight)/.test(file)) continue;
+    const path = src + file;
+    if (/\.(webp|png|jpg|txt)$/.test(file)) resources.set(path, 'scene/assets/' + file);
+    if (config.resources?.includes(file)) resources.set(path, modelFolder + file);
   }
   for (const file of config.assets ?? []) resources.set(file, 'scene/assets/' + file.split('/').at(-1));
   const downloads = new Downloads(report);
@@ -116,9 +115,7 @@ async function seed(entry, report) {
         if (!item.uri) continue;
         const name = item.uri.split('/').at(-1);
         const file = resources.get(new URL(item.uri, 'https://lite/' + key).pathname.slice(1));
-        item.uri = shared.has(name)
-          ? '/assets/models/' + name
-          : (path.includes('/hand/') ? '../../' : '../') + file.slice(6);
+        item.uri = shared.has(name) ? '/assets/models/' + name : '../' + file.slice(6);
       }
       value = JSON.stringify(gltf, null, 2);
     }
@@ -164,26 +161,28 @@ async function authorizeModules({ files, state, base }, snapshot) {
   return true;
 }
 
-export async function physicsInputs(project, key) {
+export async function physicsInputs(project) {
   const { files } = project;
-  const folder = modelFolder(key);
+
   const values = {};
   for (const [path, value] of files) {
-    if (!path.startsWith(folder) || path.slice(folder.length).includes('/') || !path.endsWith('.json'))
+    if (
+      !path.startsWith(modelFolder) ||
+      path.slice(modelFolder.length).includes('/') ||
+      !path.endsWith('.json')
+    )
       continue;
-    values[path.slice(folder.length, -5)] = JSON.parse(value);
+    values[path.slice(modelFolder.length, -5)] = JSON.parse(value);
   }
   const { robot: physics, ...resources } = values;
-  if (!physics) throw Error('Missing ' + folder + 'robot.json');
+  if (!physics) throw Error('Missing ' + modelFolder + 'robot.json');
   const modules = scripts(files);
   for (const [path, value] of files) {
     if (path.startsWith('scene/scripts/') && path.endsWith('.json')) modules.set(path, value);
   }
-  const other = files.get(modelFolder(key.endsWith('/hand') ? '' : '/hand') + 'robot.json');
   return {
-    ...(await modelInputs(project, key)),
+    ...(await modelInputs(project)),
     meta: physics,
-    alternate: other && JSON.parse(other),
     resources,
     scripts: modules,
   };
@@ -199,7 +198,7 @@ export async function loadProject(base, report, { demo = false, current } = {}) 
   try {
     const code = await modules.load('scene/scripts/index.js');
     const visual = await modules.load('scene/scripts/visual.js');
-    const camera = JSON.parse(snapshot.get(modelFolder(entry.preview) + 'camera.json'));
+    const camera = JSON.parse(snapshot.get(modelFolder + 'camera.json'));
     const page = {
       ...code,
       project,
@@ -218,12 +217,9 @@ export async function loadProject(base, report, { demo = false, current } = {}) 
       const hooks = (await modules.load('scene/scripts/recording.js')).default;
       return { ...page, info, intro, rows, hooks, bytes: snapshot.get(info.file) };
     }
-    const physics = await physicsInputs({ files: snapshot, base: project.base }, entry.preview);
+    const physics = await physicsInputs({ files: snapshot, base: project.base });
     const { prepareScene } = await import('./scene.js');
-    Object.assign(
-      physics,
-      await prepareScene({ files: snapshot }, entry.config.objects, entry.preview, physics),
-    );
+    Object.assign(physics, await prepareScene({ files: snapshot }, entry.config.objects, physics));
     return {
       ...page,
       notebook: project.book && parseDocument(files.get(project.book)),
@@ -245,34 +241,62 @@ export async function loadProject(base, report, { demo = false, current } = {}) 
   }
 }
 
-export function visualFile(key, uri) {
+function visualFile(uri) {
   const name = uri.split('/').at(-1);
   if (uri === '/assets/models/' + name && shared.has(name)) return { shared: 'models/' + name };
-  return { local: new URL(uri, 'https://lite/' + modelFolder(key)).pathname.slice(1) };
+  return { local: new URL(uri, 'https://lite/' + modelFolder).pathname.slice(1) };
 }
 
-export function checkWorkspaceModel(files, key, mode, physics, camera) {
-  const folder = modelFolder(key);
-  const doc = JSON.parse(files.get(folder + 'scene.gltf'));
-  checkModel(mode, folder, physics.meta, camera, doc);
+export function checkWorkspaceModel(files, mode, physics, camera) {
+  const doc = JSON.parse(files.get(modelFolder + 'scene.gltf'));
+  checkModel(mode, modelFolder, physics.meta, camera, doc);
   for (const { uri, byteLength } of [...doc.buffers, ...(doc.images ?? [])]) {
     if (!uri) continue;
-    const path = visualFile(key, uri);
+    const path = visualFile(uri);
     if (path.shared) continue;
     const data = files.get(path.local);
     if (!data || (byteLength && data.length < byteLength)) throw Error('Missing or incomplete ' + path.local);
   }
 }
 
-export async function visualInputs(page, key, downloads) {
+// The recorded scene includes its fixed robot. Live workcells load only the
+// environment, station base and attachments, then instance the requested robots.
+function environmentBuffers(doc) {
+  const buffers = new Set();
+  for (const node of doc.nodes) {
+    const { robot, name } = node.extras ?? {};
+    if (robot && name !== 'base_link' && !name?.startsWith('held/')) {
+      delete node.children;
+    }
+  }
+  function visit(index) {
+    const node = doc.nodes[index];
+    for (const child of node.children ?? []) visit(child);
+    if (node.mesh == null) return;
+    for (const primitive of doc.meshes[node.mesh].primitives) {
+      for (const accessor of [primitive.indices, ...Object.values(primitive.attributes)]) {
+        if (accessor == null) continue;
+        const view = doc.bufferViews[doc.accessors[accessor].bufferView];
+        buffers.add((view.extensions?.EXT_meshopt_compression ?? view).buffer);
+      }
+    }
+  }
+  for (const root of doc.scenes[doc.scene ?? 0].nodes) visit(root);
+  return [...buffers].map((i) => doc.buffers[i]);
+}
+
+export async function visualInputs(page, downloads) {
   const { files } = page.project;
-  const gltf = files.get(modelFolder(key) + 'scene.gltf');
+  let gltf = files.get(modelFolder + 'scene.gltf');
   const doc = JSON.parse(gltf);
   const urls = new Map();
-  const paths = new Set([...doc.buffers, ...(doc.images ?? [])].map((item) => item.uri).filter(Boolean));
+  const live = page.physics && page.entry.config.mode === 'workcell';
+  const buffers = live ? environmentBuffers(doc) : doc.buffers;
+  if (live) gltf = JSON.stringify(doc);
+  const paths = new Set([...buffers, ...(doc.images ?? [])].map((item) => item.uri).filter(Boolean));
   await Promise.all(
     [...paths].map(async (uri) => {
-      const path = visualFile(key, uri);
+      const path = visualFile(uri);
       const bytes = path.shared ? (await downloads.load([path.shared]))[0] : files.get(path.local);
       if (bytes == null) throw Error('Missing ' + uri);
       urls.set(uri, typeof bytes === 'string' ? encode.encode(bytes) : bytes);

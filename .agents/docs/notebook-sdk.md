@@ -54,7 +54,7 @@ SIM 和 REAL 的会话及留言板独立，切换后端保留各自的历史，�
 
 切换聊天不影响后台任务。快捷标签和会话侧栏的转圈图标表示正在运行，绿点表示完成后尚未查看。全局会话标题栏显示「全局会话」和「@例程名」。输入首条消息时本地预览标题，发送后并行生成短标题。控制期间另显示「正在占用」和机器人标签。
 机器人标签支持横向滚动，截断的两端按滚动位置渐隐。占用区较窄时收为「占用（数量）」胶囊，再窄时隐藏，优先保留会话操作。
-RUA 会话标题栏的 KeyIK 默认关闭，基座模型自行规划，可通过 `write` 同步控制多轴或用普通 IK 移动单臂。开启后 `goto`、`arc` 和 `pick_place` 按需加载 KeyIK 联合求解腰和双臂。机器人名称旁的 RUA 标签在占用时为实线，释放后为虚线。
+RUA 消息栏的「使用 keyIK」默认关闭，勾选状态按会话保存，从下一轮生效，基座模型自行规划，可通过 `write` 同步控制多轴或用普通 IK 移动单臂。开启后 `goto`、`arc` 和 `pick_place` 按需加载 KeyIK 联合求解腰和双臂。机器人名称旁的 RUA 标签在占用时为实线，释放后为虚线。
 全局会话可在 SIM 和 REAL 中查看、选择真机权限。RUA 会话仅在连接真机时显示固定的完整权限。
 
 同一个 Lite 页面里有至少两台机器人时，RUA 标题栏的「协作交流」可查看公共留言和当前机器人的双人私聊。
@@ -183,3 +183,18 @@ robot.right.elbow.angle
 - [真机权限](../../src/create/permission.js) 默认只读，可在连接前选择。脚本获得设备控制权后，命令须携带本次执行取得的租约。真机权限按聊天独立设置。
   退出任务时释放其设备，断连时中止相关任务，离开例程或切换后端时结束旧环境的执行任务。主动切换的全局会话在新环境中继续对话。刷新页面不会续跑任务。
   运行 `npm test` 检查工作区、权限与中英文例程依赖。
+
+## 模型传输与 RUA 验证
+
+- 「默认模型」用于设置页测试和未指定模型的会话。在会话栏选定模型后，仅该会话优先使用所选模型。后台唤起 RUA 时沿用目标会话的选择。
+- 在「模型 → 高级」查看同一供应商与模型最近一次 Agent 请求或连接测试的 Model Transport。调试数据中的 `api.transport` 记录通道、增量标记和回退原因，`api.request` 记录对应请求。每轮独立建链，历史压缩或图片窗口变化后重建。
+  浏览器直连配置的供应商，线上、本地开发和预览均无 Lite 转发。Responses 优先通过 WebSocket 子协议鉴权。浏览器握手不可用时走 HTTP，服务端拒绝 `previous_response_id` 后回退完整上下文。WebSocket 始终使用 `store=false`。HTTP 默认不允许保存，勾选后可使用 `store=true`。
+  自动模式按模型和端点声明选择协议。Gemini 允许保存后优先使用 Interactions 和 `previous_interaction_id`。端点不可用时 Responses 回退 Chat Completions，Interactions 回退 GenerateContent。手选协议固定端点。Messages、Chat Completions 和 GenerateContent 发送完整上下文，提示缓存单独统计。收到输出后断流不重试。
+  失败通道在当前页面短暂跳过，点击「测试模型」会重新直连。测试使用合成色块和工具回传，并用首轮随机码校验增量续接。模型列表不可用时可刷新，或在默认模型中选择「自定义」填写模型 ID。
+  工具图片超过六张时保留首张、最近三张和最新整批，用户附件一直保留。自动拼图为 JPEG，较大的 RGB 显示图在压缩后更小时用 JPEG 发送，本地保留显示原图。
+- 在运行 Vite 的开发环境中，用 `uv run --with playwright python resources/notebook/rua_sim.py` 验证 C01。
+  可设置 `VITE_PORT` 和 `CHROMIUM`。加 `--hand` 可在 B08 验证双手手形、指尖逆解、抓持监测和腰臂联动。加 `--hanoi` 可运行[三环汉诺塔](../../resources/notebook/rua_hanoi.py)。
+  脚本只在 SIM 运行，控制程序退出后由独立评分代码检查落点。
+
+在本地运行 Vite 后，执行 `uv run --with playwright python resources/notebook/multi_sim.py` 可验证自动分配、双机同步、相机归属、坐标变换、修改工作区后的重载和 ZIP 重导入。
+可用 `VITE_PORT` 和 `CHROMIUM` 指定端口和浏览器。

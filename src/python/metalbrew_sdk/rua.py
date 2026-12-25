@@ -35,11 +35,27 @@ class RUA(Vision):
                     raise RuntimeError("RUA robot changed")
                 device = bridge.resolve(instance, serial)
                 if bridge.environment == "sim" and (
-                    op in ("state", "camera", "tags", "hand", "raw_views")
+                    op
+                    in (
+                        "state",
+                        "camera",
+                        "tags",
+                        "hand",
+                        "hand_geometry",
+                        "hand_ik",
+                        "raw_views",
+                    )
                     or kwargs.get("dry_run")
                 ):
                     wait(device.acquireSimulation)
-                return dispatch(op, instance=instance, **kwargs)
+                result = dispatch(op, instance=instance, **kwargs)
+                if (
+                    op in ("goto", "arc")
+                    and not kwargs.get("dry_run")
+                    and not result["ok"]
+                ):
+                    raise ValueError(f"{op} rejected before motion: {result['why']}")
+                return result
 
             self.instance = instance
         if display is None:
@@ -50,8 +66,14 @@ class RUA(Vision):
         self.cameras = {}
         self.objects = {}
 
-    def state(self, side="right"):
-        state = Result(self.request("state"))
+    def state(self, side="right", *, hands=False):
+        """Read arm state. With hands=True include Wuji feedback in .hands by side."""
+        state = Result(self.request("state", hands=hands))
+        if hands:
+            state["hands"] = {
+                key: self._hand_result(value)
+                for key, value in state.get("hands", {}).items()
+            }
         self.cameras = state.get("cameras", {})
         self.instance = state.instance
         self.backend = state.backend
@@ -105,13 +127,20 @@ class RUA(Vision):
         if isinstance(cam, str) and cam == "all":
             if not self.cameras:
                 self.state()
-            if self.cameras and settings.keys() <= {"raw", "depth"}:
-                from .camera.frame import CameraFrame
+            from .camera.frame import CameraFrame
 
-                frames = {}
-                for key, packet in self.request(
-                    "raw_views", depth=settings.get("depth", True)
-                ).items():
+            packets = None
+            if self.cameras and settings.keys() <= {"raw", "depth"}:
+                packets = self.request("raw_views", depth=settings.get("depth", True))
+            frames = {}
+            for key in self.cameras:
+                try:
+                    if packets is None:
+                        frames[key] = self.camera(key, **settings)
+                        continue
+                    packet = packets[key]
+                    if "error" in packet:
+                        raise RuntimeError(packet["error"])
                     if "rgb" in packet:
                         frames[key] = CameraFrame.from_sim(
                             packet,
@@ -123,8 +152,10 @@ class RUA(Vision):
                     name = "head_camera" if key == "head" else key + "_wrist_camera"
                     frame = CameraFrame.from_packet(packet, name, self.instance)
                     frames[key] = frame if settings.get("raw") else frame.calibrated()
-            else:
-                frames = {key: self.camera(key, **settings) for key in self.cameras}
+                except (RuntimeError, ValueError, OSError, KeyError, TypeError) as exc:
+                    if self.backend != "real":
+                        raise
+                    print(f"{key} camera unavailable: {exc}")
             if not frames:
                 raise ValueError("No camera available")
             if tile:
@@ -308,13 +339,15 @@ class RUA(Vision):
         roll=None,
         grip=None,
         hand=None,
+        hands=None,
+        anchor=None,
         side="right",
         speed=0.15,
         linear=True,
         dry_run=False,
         solver=None,
     ):
-        """Move TCP in base metres. Absolute wxyz or yaw/pitch/roll in degrees."""
+        """Move TCP or a hand anchor in base metres. Use hand=pose or hands={side: pose}."""
         angles = [yaw, pitch, roll]
         other = None
         if left is not None or right is not None:
@@ -349,6 +382,8 @@ class RUA(Vision):
                 side=side,
                 target=target.tolist(),
                 other=other,
+                anchor=anchor,
+                hands=hands,
                 relative=xyz is None,
                 angles=angles,
                 grip=grip,
@@ -395,21 +430,8 @@ class RUA(Vision):
             )
         )
 
-    def pick_place(self, pick, place, *, side="right", clearance=0.055):
-        """Transfer between base TCP points in metres."""
-        return Result(
-            self.request(
-                "pick_place",
-                side=side,
-                pick=pick,
-                place=place,
-                clearance=clearance,
-                solver=self.solver,
-            )
-        )
-
     def gripper(self, opening, *, side="right"):
-        """Width in metres, 'open' or 'close'."""
+        """Desired parallel jaw width in metres, 'open' or 'close'."""
         return Result(self.request("gripper", side=side, opening=opening))
 
     def home(self, duration=1.0):
@@ -423,12 +445,48 @@ class RUA(Vision):
         """Move named joints to absolute angles in radians."""
         return self.request("write", joints=joints, duration=duration)
 
+    def write_chain(self, angles, *, side="right", duration=1.0):
+        """One synchronized target in state.chains[side] order, waist first."""
+        names = self.state(side).chains[side]
+        return self.write(dict(zip(names, angles, strict=True)), duration)
+
+    def hand_pose(
+        self, name, *, side="right", amount=None, spread=0, gap_m=None, **fingers
+    ):
+        """Build a 5×4 Wuji posture without moving. Use amount or thumb-index gap_m."""
+        return np.asarray(
+            self.request(
+                "hand_pose",
+                side=side,
+                name=name,
+                amount=amount,
+                spread=spread,
+                gap_m=gap_m,
+                fingers=fingers,
+            )
+        )
+
+    def hand_geometry(self, side="right", pose=None):
+        """Predict tips in base and palm metres, palm orientation and thumb gaps without moving."""
+        return self._hand_result(self.request("hand_geometry", side=side, pose=pose))
+
+    def hand_ik(self, *, tips, side="right", frame="palm", seed=None):
+        """Solve named fingertip targets without moving. Inspect .angles, .error_m and .residuals."""
+        if not tips:
+            raise ValueError("Supply fingertip targets")
+        return self._hand_result(
+            self.request("hand_ik", side=side, pose=seed, tips=tips, frame=frame)
+        )
+
     def hand(self, side="right"):
         """Read 5 × 4 joint angles and efforts, limits and five base-frame fingertip positions."""
+        return self._hand_result(self.request("hand", side=side))
+
+    def _hand_result(self, feedback):
         return Result(
             {
                 k: np.asarray(v) if isinstance(v, list) else v
-                for k, v in self.request("hand", side=side).items()
+                for k, v in feedback.items()
             }
         )
 

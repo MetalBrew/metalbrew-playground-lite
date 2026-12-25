@@ -129,19 +129,9 @@ export function checkPackage(bytes) {
   }
   read(config.scene);
   read(config.objects);
-  const tools = config.effectors ?? [config.effector];
-  if (
-    !Array.isArray(tools) ||
-    !tools.length ||
-    tools.length > 2 ||
-    tools.some((tool) => tool && !['hand', 'gripper'].includes(tool))
-  )
-    throw Error('Invalid effectors');
-  for (const tool of tools) {
-    const folder = 'scene/models/' + (tool === 'hand' ? 'hand/' : '');
-    const get = (file) => JSON.parse(read(folder + file));
-    checkModel(config.mode, folder, get('robot.json'), get('camera.json'), get('scene.gltf'));
-  }
+  const folder = 'scene/models/';
+  const get = (file) => JSON.parse(read(folder + file));
+  checkModel(config.mode, folder, get('robot.json'), get('camera.json'), get('scene.gltf'));
   const cover = files[coverPath];
   if (
     cover &&

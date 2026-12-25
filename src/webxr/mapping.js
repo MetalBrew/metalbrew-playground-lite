@@ -12,7 +12,7 @@ const unit = new Vector3(1, 1, 1),
   up = new Vector3(0, 1, 0);
 
 export function createMapping(send) {
-  let meta, visual, head, eyeLocal, torso;
+  let head, eyeLocal, torso, wrists;
   let calibrated = false,
     enabled = false,
     mode = readMappingMode(),
@@ -50,7 +50,7 @@ export function createMapping(send) {
     return eyeWorld.copy(eyeLocal).applyMatrix4(head.matrixWorld);
   }
   function actual(side, matrix) {
-    const body = visual.bodies[meta.render_bodies?.[meta.wrists[side]] ?? meta.wrists[side]];
+    const body = wrists[side];
     return matrix.multiplyMatrices(inverseRenderBasis, body.matrixWorld);
   }
   function stop() {
@@ -102,14 +102,14 @@ export function createMapping(send) {
       return viewRotation;
     },
     eye,
-    configure(value, model) {
+    configure(meta, bodies) {
       stop();
       calibrated = false;
-      meta = value;
-      visual = model;
-      head = model.bodies.find((body) => body?.userData.name === 'head_pitch_link');
-      torso = model.bodies.find((body) => body?.userData.name === 'waist_pitch_link');
-      if (!head || !torso) throw new Error(msg.webxr.reference);
+      const part = (name) => bodies.find((body) => body.userData.name === meta.id + '/' + name);
+      head = part('head_pitch_link');
+      torso = part('waist_pitch_link');
+      wrists = ['left', 'right'].map((side) => part(side + '_wrist_pitch_link'));
+      if (!head || !torso || !wrists.every(Boolean)) throw new Error(msg.webxr.reference);
       eyeLocal = new Vector3()
         .fromArray(meta.head_position)
         .applyMatrix4(renderBasis)

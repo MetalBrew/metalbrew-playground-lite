@@ -1,11 +1,10 @@
-import { motionLinkage } from '../../simulation/robot.js';
+import { visitSelfContacts } from '../../simulation/self-contact.js';
 import { msg } from '../../locales/index.js';
 const clearance = 0.0015;
 const nearDistance = 0.006;
 
 export function createCollisionFit(mj, model, data, meta, qp, constraints) {
   const { controlled_q: addresses, driven_v: dofs, robot } = meta;
-  const linkage = motionLinkage(mj, model, meta);
   const size = addresses.length,
     bodies = model.geom_bodyid;
   const { subdivisions = 8 } = constraints;
@@ -37,7 +36,6 @@ export function createCollisionFit(mj, model, data, meta, qp, constraints) {
   function set(values) {
     const qpos = data.qpos;
     for (let i = 0; i < size; i++) qpos[addresses[i]] = values[i];
-    linkage(qpos);
   }
   const valueAt = (row, values) => row.reduce((sum, value, i) => sum + value * values[i], 0);
   const within = (value, min, max) => value >= min - 1e-6 && value <= max + 1e-6;
@@ -45,33 +43,20 @@ export function createCollisionFit(mj, model, data, meta, qp, constraints) {
     values.every((value, i) => within(value, constraints.lower[i], constraints.upper[i])) &&
     constraints.coupled.every(({ row, lower, upper }) => within(valueAt(row, values), lower, upper));
 
-  function contacts(threshold, visit) {
-    mj.mj_kinematics(model, data);
-    mj.mj_collision(model, data);
-    if (!data.ncon) return true;
-    const all = data.contact;
-    try {
-      for (let i = 0; i < data.ncon; i++) {
-        const contact = all.get(i);
-        try {
-          const { geom1: a, geom2: b } = contact;
-          if (
-            a < 0 ||
-            b < 0 ||
-            !(meta.collision_meta.robot[a] && meta.collision_meta.robot[b]) ||
-            contact.dist >= threshold
-          )
-            continue;
-          if (visit(contact) === false) return false;
-        } finally {
-          contact.delete();
-        }
-      }
-    } finally {
-      all.delete();
-    }
-    return true;
+  const belongs = (g) => meta.collision_meta.robot[g];
+  // The wrist housing and its own hand adapter overlap by design, including at home.
+  const mounts = new Map();
+  const body = (name) => mj.mj_name2id(model, mj.mjtObj.mjOBJ_BODY.value, name);
+  for (const side of ['left', 'right']) {
+    const wrist = body(side + '_wrist_roll_link');
+    const mount = body(side + '/' + side[0] + '_mount');
+    mounts.set(wrist, mount);
+    mounts.set(mount, wrist);
   }
+  const contacts = (threshold, visit) =>
+    visitSelfContacts(mj, model, data, belongs, threshold, (contact) => {
+      if (mounts.get(bodies[contact.geom1]) !== bodies[contact.geom2]) return visit(contact);
+    });
   const clear = () => contacts(clearance, () => false);
 
   function follow(from, to) {
@@ -81,7 +66,6 @@ export function createCollisionFit(mj, model, data, meta, qp, constraints) {
       const qpos = data.qpos,
         ratio = step / steps;
       for (let i = 0; i < size; i++) qpos[addresses[i]] = from[i] + (to[i] - from[i]) * ratio;
-      linkage(qpos);
       if (!clear()) return false;
     }
     set(to);

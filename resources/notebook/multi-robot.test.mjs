@@ -6,7 +6,13 @@ import { createHarness } from '../../src/create/rua/harness.js';
 import { pack, unpack } from '../workshop/archive.mjs';
 
 test('layout supports an empty world, independent tools, stable IDs and ZIP round trips', () => {
-  const settings = { mode: 'workcell', effector: 'hand' };
+  for (const invalid of [{ effector: 'hand' }, { effectors: ['gripper', 'hand'] }])
+    assert.throws(() => layout(invalid), /robots/);
+  const settings = {
+    mode: 'workcell',
+    robots: [{ id: 'Cyan', effector: 'hand' }],
+    cameras: [{ robots: ['Cyan'] }],
+  };
   const pair = editLayout(settings, { action: 'add', id: 'lift', model: 'semi_lv1_lift' });
   assert.deepEqual(
     layout(pair).map((r) => r.effector),
@@ -19,7 +25,13 @@ test('layout supports an empty world, independent tools, stable IDs and ZIP roun
   const single = editLayout(moved, { action: 'remove', id: 'Cyan' });
   assert.equal(single.robots[0].id, 'lift');
   assert.deepEqual(editLayout(single, { action: 'remove', id: 'lift' }).robots, []);
-  assert.equal(settings.robots, undefined);
+  assert.deepEqual(single.cameras[0].robots, []);
+  assert.deepEqual(settings.cameras[0].robots, ['Cyan']);
+  const changed = editLayout(pair, { action: 'edit', id: 'Cyan', effector: 'gripper' });
+  assert.equal(changed.robots[0].id, 'Cyan');
+  assert.deepEqual(changed.robots[1], pair.robots[1]);
+  assert.equal(pair.robots[0].effector, 'hand');
+  assert.equal(editLayout(pair, { action: 'edit', id: 'Cyan', name: 'New' }).robots[0].effector, 'hand');
   for (const spec of [
     { id: 'Cyan' },
     { id: 'a/b' },

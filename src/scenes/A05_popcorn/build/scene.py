@@ -243,6 +243,14 @@ class PopcornScene(RobotScene):
     def excluded_bodies(self):
         return self.popcorn
 
+    def configure_mounts(self, mounts):
+        from xml.etree import ElementTree as ET
+
+        ET.SubElement(mounts, "contact-mask", bits="512")
+        ET.SubElement(
+            mounts, "set", body="held/scoop", effector="hand", pos="0.215 0.023 -0.0582"
+        )
+
     def prepare_export(self):
         if not self.grippers or not self.fixed_scoop:
             return

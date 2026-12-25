@@ -31,7 +31,7 @@ export function createTrace(chat, active) {
 }
 
 export const privateField =
-  /^(?:authorization|x-api-key|api[_-]?key|access_token|cookie|encrypted_content|reasoning_content|thoughtSignature|thought_signature)$/i;
+  /^(?:authorization|x-api-key|api[_-]?key|access_token|cookie|encrypted_content|reasoning_content|thoughtSignature|thought_signature|signature)$/i;
 
 export function redact(value, key) {
   if (!key) return value;
@@ -68,16 +68,17 @@ function modelTrace({ record, strings, active }, config, purpose) {
       request = undefined;
       purpose = kind;
     },
-    fetch(url, init) {
-      if (!active()) return fetch(url, init);
+    fetch(url, init, send = fetch, transport, activeProtocol) {
+      if (!active()) return send(url, init);
       const sent = Date.now();
-      const response = fetch(url, init);
+      const response = send(url, init);
       const { origin, pathname } = new URL(url);
       request = record('api.request', {
         time: sent,
+        transport,
         purpose,
         model: config.model,
-        protocol: protocol(config),
+        protocol: activeProtocol ?? protocol(config),
         effort: config.effort,
         method: init.method,
         url: redact(origin + pathname, config.apiKey),

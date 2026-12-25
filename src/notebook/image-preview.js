@@ -6,7 +6,7 @@ import { msg } from '../locales/index.js';
 import Close from '@icon-park/svg/es/icons/Close';
 import ZoomIn from '@icon-park/svg/es/icons/ZoomIn';
 import { glyph } from '../ui/lite-icons.js';
-import { observeTheme } from '../ui/theme.js';
+import { observeTheme, themeColor } from '../ui/theme.js';
 import './image-preview.css';
 
 const previewZoom = 1.7;
@@ -54,7 +54,7 @@ function edgeTone(image) {
   canvas.width = canvas.height = size;
   const context = canvas.getContext('2d');
   if (!context) return '';
-  context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--page-bg').trim();
+  context.fillStyle = themeColor('--page-bg');
   context.fillRect(0, 0, size, size);
   context.drawImage(image, 0, 0, width, 1, 1, 0, sampleCount, 1);
   context.drawImage(image, 0, height - 1, width, 1, 1, size - 1, sampleCount, 1);

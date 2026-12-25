@@ -219,11 +219,22 @@ export function agentTasks({
       runCode(source, name, owner, fast) {
         return run({ cells: [{ id: 'script', source }], name, fast });
       },
+      interruptRua() {
+        if (chat.binding && execution.owner === 'rua') send('interrupt-rua', { session: id });
+      },
+      ruaSensor(key, spec, revision, receive) {
+        if (!tasks.has(id) || !chat.binding) return;
+        task.sample = receive;
+        send('rua-sensor', { session: id, key, spec, revision });
+      },
       async rua(payload, binding) {
         if (!chat.binding || binding !== chat.binding) throw Error(msg.createMode.ruaUnavailable);
         const result = await run({ rua: payload, name: 'RUA' });
-        if (!result.success || !result.reply)
-          throw Error(result.reason || result.output || 'Robot operation interrupted');
+        if (!result.success || !result.reply) {
+          const error = Error(result.reason || result.output || 'Robot operation interrupted');
+          error.submitted = result.reply?.submitted;
+          throw error;
+        }
         return result.reply;
       },
     };
@@ -231,6 +242,7 @@ export function agentTasks({
   function receive(data) {
     const task = tasks.get(data.session);
     if (!task) return;
+    if (data.type === 'rua-sample') return task.sample?.(data);
     if (data.type === 'finished') {
       if (data.mounted) task.mounted = true;
       task.execution.finish(

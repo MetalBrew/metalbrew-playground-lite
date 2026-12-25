@@ -12,6 +12,9 @@
 .edge-viewport.at-start{--fade-top:0px}
 .edge-viewport>:first-child{
   isolation:isolate;scroll-padding-block:var(--edge-overlap,0px) var(--edge-space,0px);
+}
+/* Fade the whole composite when blur would otherwise bleed across an internal divider. */
+.edge-viewport:where(:not(.edge-composite))>:first-child,.edge-viewport.edge-composite{
   mask-image:linear-gradient(#000 0 0),linear-gradient(var(--edge-alpha)),linear-gradient(to top,var(--edge-alpha));
   mask-size:100% calc(100% - var(--edge-offset)),100% var(--fade-top),100% var(--fade-bottom);
   mask-position:top,top,0 calc(100% - var(--edge-offset));

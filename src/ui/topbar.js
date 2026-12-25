@@ -1,6 +1,5 @@
 import { motion } from './lite-motion.js';
 import { robotAvatar } from './robot-avatar.js';
-import { mobileDevice } from './device.js';
 import More from '@icon-park/svg/es/icons/More';
 import GameHandle from '@icon-park/svg/es/icons/GameHandle';
 import { mountTeleopMenu } from './teleop-menu.js';
@@ -13,7 +12,7 @@ import { msg } from '../locales/index.js';
 import { createHeaderBackdrop } from './brand.js';
 import { createPanelFocus } from './focus-backdrop.js';
 import { glyph, icon } from './lite-icons.js';
-import { attachPopover, button, element } from './controls.js';
+import { attachPopover, button, element, rangeDetent } from './controls.js';
 import './topbar.css';
 import { mountRobotScreen } from './hmi/screen.js';
 
@@ -42,7 +41,7 @@ export function createTopbar({
 
   const timer = element('div', 'cr-clock');
   timer.innerHTML = glyph(Stopwatch, 18);
-  const time = element('span', 'cr-time');
+  const time = element('span', 'cr-time', '--:--');
   const rate = element('span', 'cr-rate');
   time.title = msg.ui.duration;
   rate.title = msg.ui.speed;
@@ -121,17 +120,18 @@ export function createTopbar({
       fitControls();
     });
   }
-  let cameraMenu;
-  if (cameras && !mobileDevice) {
+  let cameraMenu, cameraCount;
+  if (cameras) {
     const camera = button(msg.wrist.cameras, Camera);
     camera.classList.add('cr-camera');
     camera.append(element('span', '', msg.createMode.camera));
-    camera.insertAdjacentHTML('beforeend', glyph(Down, 15));
-    cameraMenu = popover(camera, 'cr-camera-menu', cameras);
+    cameraCount = element('b', 'camera-count', '0');
+    camera.append(cameraCount);
+    cameraMenu = popover(camera, 'cr-camera-menu', '');
   }
   let settings, menu, setForce;
   if (forceConfig) {
-    settings = button(msg.createMode.settings, SettingConfig);
+    settings = button(msg.notebook.dragForce, SettingConfig);
     const { min, max, default: initial } = forceConfig;
     menu = popover(
       settings,
@@ -140,15 +140,14 @@ export function createTopbar({
     <label class="notebook-input"><span><strong>${msg.notebook.dragForce}</strong><small>${msg.notebook.dragHint}</small></span>
         <input type="checkbox" role="switch" data-input="external_force" ${dragEnabled ? 'checked' : ''} aria-label="${msg.notebook.dragForce}"></label>
     <label class="notebook-force"><span>${msg.notebook.strength} <output></output></span>
-        <input type="range" class="range-detents" data-force min="${min}" max="${max}" step="0.01" value="${initial}" aria-label="${msg.notebook.strength}" title="${msg.notebook.defaultScale(initial.toFixed(2))}" style="--range-default:calc(9px + (100% - 18px) * ${(initial - min) / (max - min)})"></label>`,
+        <input type="range" data-force min="${min}" max="${max}" step="0.01" value="${initial}" aria-label="${msg.notebook.strength}" title="${msg.notebook.defaultScale(initial.toFixed(2))}"></label>`,
     );
     const drag = menu.querySelector('[data-input]');
     const strength = menu.querySelector('[data-force]');
     const output = menu.querySelector('output');
+    const readStrength = rangeDetent(strength, initial, 0.035);
     function updateDrag() {
-      let value = strength.valueAsNumber;
-      if (Math.abs(value - initial) < 0.035) value = initial;
-      strength.valueAsNumber = value;
+      const value = readStrength();
       strength.setAttribute('aria-valuetext', msg.notebook.scale(value.toFixed(2)));
       strength.disabled = !drag.checked;
       output.textContent = value.toFixed(2) + '×';
@@ -166,17 +165,15 @@ export function createTopbar({
   const more = button(copy.more, More);
   const overflow = popover(more, 'cr-overflow', '');
   const divide = element('span', 'cr-instrument-divider');
-  tools.append(divide);
+  robot.before(divide);
   divide.hidden = !onLayout;
-  if (settings) divide.before(settings);
-  const optional = [settings, bar.querySelector('.cr-camera')].filter(Boolean);
+  const optional = [bar.querySelector('.cr-camera'), settings].filter(Boolean);
   function collapse(value) {
     more.hidden = !value || !optional.some((item) => item !== settings || !physical);
-    if (settings) settings.hidden = value && physical;
+    if (settings) settings.hidden = physical;
     for (const item of optional) {
       if (value) overflow.append(item);
-      else if (item === settings) divide.before(item);
-      else more.before(item);
+      else divide.before(item);
     }
   }
   function fitControls() {
@@ -201,6 +198,7 @@ export function createTopbar({
     node,
     reset,
     cameraMenu,
+    cameraCount,
     setForce,
     picker,
     togglePanel: focus.toggle,
@@ -214,13 +212,14 @@ export function createTopbar({
       const animate = selected && !motion.reduced();
       const width = robot.offsetWidth;
       selected = target;
-      const next = robotAvatar(target?.color ?? 'var(--soft-ink)', real);
+      const next = robotAvatar(target?.color, real, !target);
       avatar.replaceWith(next);
       avatar = next;
-      name.textContent = target?.id ?? copy.robot;
+      name.textContent = target?.id ?? copy.noRobot;
       screen.hidden = real || !target;
       hmi.reset();
-      if (real) badge.textContent = 'REAL';
+      if (!target) badge.textContent = '';
+      else if (real) badge.textContent = 'REAL';
       else if (target) hmi.update(states?.[target.id]);
       if (animate) {
         const after = robot.offsetWidth;
@@ -241,8 +240,9 @@ export function createTopbar({
       states = status.robots;
       if (selected) hmi.update(states?.[selected.id]);
       const seconds = Math.floor(status.time);
-      const stamp =
-        String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+      const stamp = Number.isFinite(status.time)
+        ? String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0')
+        : '--:--';
       if (time.textContent !== stamp) time.textContent = stamp;
       const value = Number.isFinite(speed) ? speed.toFixed(1) + '×' : '—';
       if (rate.textContent !== value) rate.textContent = value;
@@ -256,7 +256,7 @@ export function createTopbar({
       if (real) picker?.close();
       if (real && menu?.matches(':popover-open')) menu.hidePopover();
       if (motion.reduced()) fitControls();
-      else if (settings && settings.parentNode === overflow) settings.hidden = real;
+      else if (settings) settings.hidden = real;
     },
     dispose() {
       node.inert = true;

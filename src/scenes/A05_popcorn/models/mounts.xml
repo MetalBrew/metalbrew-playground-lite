@@ -1,0 +1,21 @@
+<mounts>
+  <attach body="right_wrist_pitch_link" exclude="siblings">
+    <body name="held/scoop" pos="0.215 -0.023 -0.0582" quat="0 0 0 1">
+      <inertial pos="-0.0109051 0 0.0290843" quat="0 0.625246 0 0.780428" mass="0.14" diaginertia="0.000695129 0.000593402 0.000200744" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" group="1" />
+      <geom name="held/scoop_collision_000" pos="3.46945e-16 0 -4.77049e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="1023" condim="3" group="3" priority="2" friction="0.55 0.002 5e-05" solref="0.006" solimp="0.995 0.995 0.002" mass="0.0435213" mesh="held/scoop_collision_000" />
+      <geom name="held/scoop_collision_001" type="mesh" contype="128" conaffinity="1023" condim="3" group="3" priority="2" friction="0.55 0.002 5e-05" solref="0.006" solimp="0.995 0.995 0.002" mass="0.000793708" mesh="held/scoop_collision_001" />
+      <geom name="held/scoop_collision_002" pos="3.19189e-16 1.31839e-16 -6.93889e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="1023" condim="3" group="3" priority="2" friction="0.55 0.002 5e-05" solref="0.006" solimp="0.995 0.995 0.002" mass="0.00306108" mesh="held/scoop_collision_002" />
+      <geom name="held/scoop_collision_003" quat="1 0 0 0" type="mesh" contype="128" conaffinity="1023" condim="3" group="3" priority="2" friction="0.55 0.002 5e-05" solref="0.006" solimp="0.995 0.995 0.002" mass="0.00691106" mesh="held/scoop_collision_003" />
+      <geom name="held/scoop_collision_004" size="0.0445 0.006 0.0352929" pos="-0.0055 -0.042 0.0352929" type="box" contype="128" conaffinity="1023" condim="3" group="3" priority="2" friction="0.55 0.002 5e-05" solref="0.006" solimp="0.995 0.995 0.002" mass="0.0172855" />
+      <geom name="held/scoop_collision_005" type="mesh" contype="128" conaffinity="1023" condim="3" group="3" priority="2" friction="0.55 0.002 5e-05" solref="0.006" solimp="0.995 0.995 0.002" mass="0.000793708" mesh="held/scoop_collision_005" />
+      <geom name="held/scoop_collision_006" pos="3.19189e-16 -1.31839e-16 -6.93889e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="1023" condim="3" group="3" priority="2" friction="0.55 0.002 5e-05" solref="0.006" solimp="0.995 0.995 0.002" mass="0.00306108" mesh="held/scoop_collision_006" />
+      <geom name="held/scoop_collision_007" quat="1 0 0 0" type="mesh" contype="128" conaffinity="1023" condim="3" group="3" priority="2" friction="0.55 0.002 5e-05" solref="0.006" solimp="0.995 0.995 0.002" mass="0.00691106" mesh="held/scoop_collision_007" />
+      <geom name="held/scoop_collision_008" size="0.0445 0.006 0.0352929" pos="-0.0055 0.042 0.0352929" type="box" contype="128" conaffinity="1023" condim="3" group="3" priority="2" friction="0.55 0.002 5e-05" solref="0.006" solimp="0.995 0.995 0.002" mass="0.0172855" />
+      <geom name="held/scoop_collision_009" size="0.008 0.048 0.0292929" pos="0.031 0 0.0412929" type="box" contype="128" conaffinity="1023" condim="3" group="3" priority="2" friction="0.55 0.002 5e-05" solref="0.006" solimp="0.995 0.995 0.002" mass="0.0206336" />
+      <geom name="held/scoop_collision_010" size="0.0462417 0.0188 0.0123802" pos="0.0852417 0 0.0582056" type="box" contype="128" conaffinity="1023" condim="3" group="3" priority="2" friction="0.55 0.002 5e-05" solref="0.006" solimp="0.995 0.995 0.002" mass="0.0197425" />
+    </body>
+  </attach>
+  <contact-mask bits="512" />
+  <set body="held/scoop" effector="hand" pos="0.215 0.023 -0.0582" />
+</mounts>

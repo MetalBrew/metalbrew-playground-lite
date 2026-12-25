@@ -1,4 +1,4 @@
-import { protocol } from '../authoring/reasoning.js';
+import { activeProtocol } from '../authoring/model-transport.js';
 
 function documentText(source, url) {
   const template = document.createElement('template');
@@ -54,14 +54,14 @@ export async function fetchResource({ url, path, offset = 0 }, signal, progress)
 
 export function searchAvailable(config) {
   return (
-    ['responses', 'anthropic', 'google'].includes(protocol(config)) &&
+    ['responses', 'anthropic', 'google', 'interactions'].includes(activeProtocol(config)) &&
     config.metadata?.capabilities?.web_search !== false
   );
 }
 
 export async function searchWeb(config, query, signal, item) {
   const { generate } = await import('./engine.js');
-  const kind = protocol(config);
+  const kind = activeProtocol(config);
   const tools =
     kind === 'responses'
       ? { web_search: (await import('@ai-sdk/openai')).openai.tools.webSearch({}) }

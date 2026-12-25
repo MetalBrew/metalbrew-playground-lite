@@ -90,8 +90,43 @@ export async function collectImages(files, frames, origin, signal) {
     previews.push({ data: files.get(path), mediaType, width, height, shared: frame.shared });
     content.push(
       { type: 'text', text: JSON.stringify(info) },
-      { type: 'file', data: files.get(path), mediaType, filename: path },
+      {
+        type: 'file',
+        data: frame.preview ?? files.get(path),
+        mediaType: frame.preview ? 'image/jpeg' : mediaType,
+        filename: path,
+        observation: !!origin.source,
+      },
     );
   }
   return { content, previews, assets };
+}
+
+// Retire camera/tool images in batches to preserve append-only model prefixes.
+// Keep user images, the first reference and the entire newest observation.
+export function imageWindow(messages) {
+  const frames = [];
+  let newest;
+  for (const message of messages) {
+    if (!Array.isArray(message.content)) continue;
+    for (const part of message.content) {
+      if (part.type !== 'file' || !part.observation) continue;
+      newest = message;
+      frames.push(part);
+    }
+  }
+  if (frames.length <= 6) return;
+  const retired = new Set(frames.slice(1, -3));
+  for (const part of newest.content) retired.delete(part);
+  if (!retired.size) return;
+  return {
+    archived: retired.size,
+    messages: messages.map((message) => {
+      if (!message.content.some?.((part) => retired.has(part))) return message;
+      const content = message.content.map((part) =>
+        retired.has(part) ? { type: 'text', text: '[historical image archived]' } : part,
+      );
+      return { ...message, content };
+    }),
+  };
 }

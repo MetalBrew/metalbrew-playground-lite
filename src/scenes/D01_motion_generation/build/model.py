@@ -27,16 +27,14 @@ from playground_lite.src.scenes.shared.build.robot.end_effectors import (
 from visualization.runtime import load_model
 
 
-def export(variant, tools):
+def export():
     root = Path(__file__).resolve().parents[4]
     name = "D01_motion_generation"
-    target = root / "src/scenes" / name / "runtime" / variant
-    if variant:
-        name += "/" + variant
+    target = root / "src/scenes" / name / "runtime"
     target.mkdir(parents=True, exist_ok=True)
     RESULTS.mkdir(parents=True, exist_ok=True)
     captured = []
-    hand = EndEffector.resolve(tools)
+    hand = EndEffector.resolve("wuji2")
     names = list(semi_lv1.JOINT_TARGET)
 
     def configure(spec):
@@ -50,7 +48,6 @@ def export(variant, tools):
             joint.name
             for joint in spec.joints
             if joint.name.startswith(("left/l_", "right/r_"))
-            or joint.name.endswith("_gripper_drive_joint")
         ]
         if len(finger_names) != hand.dof:
             raise ValueError("Studio end effector joint count differs from the SDK")
@@ -87,7 +84,6 @@ def export(variant, tools):
     )
     SPECS[id(model)] = captured[0]
     compact(model, target / "physics.mjb")
-    axes = [n.split("/")[-1] if n.endswith("_gripper_drive_joint") else n for n in names]
     meta = {
         "name": name,
         "mujoco": mujoco.__version__,
@@ -131,7 +127,7 @@ def export(variant, tools):
             "units": {"angle": "rad", "time": "s", "length": "m"},
             "coordinates": {"forward": "+X", "left": "+Y", "up": "+Z"},
             "drive": "generate 返回关节参考角度；每列按 joint_names 映射，经限速与碰撞 QP 后更新关节位置等式，再由 MuJoCo 步进。不是电机编号、PWM、力矩或直接修改渲染骨骼。",
-            "joint_names": axes,
+            "joint_names": names,
             "home": data.qpos[qadr],
             "lower": model.jnt_range[joints, 0],
             "upper": model.jnt_range[joints, 1],
@@ -148,7 +144,7 @@ def export(variant, tools):
                     "axis_in_body": model.jnt_axis[index],
                     "axis_at_home_world": data.xaxis[index],
                 }
-                for joint, index in zip(axes, joints, strict=True)
+                for joint, index in zip(names, joints, strict=True)
             ],
             "groups": {
                 group: [i for i, joint in enumerate(names) if joint.startswith(prefix)]
@@ -178,10 +174,5 @@ def export(variant, tools):
 
 
 if __name__ == "__main__":
-    variants = (
-        ("gripper", "gripper"),
-        ("left-gripper", "gripper,wuji2"),
-        ("right-gripper", "wuji2,gripper"),
-        ("", "wuji2"),
-    )
-    pack_scenes(RESULTS, dict(export(*item) for item in variants), split_meshes=True)
+    name, scene = export()
+    pack_scenes(RESULTS, {name: scene}, split_meshes=True)

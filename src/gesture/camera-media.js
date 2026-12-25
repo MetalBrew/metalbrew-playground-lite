@@ -1,9 +1,9 @@
 import { bindHandOverlay } from './hand-overlay.js';
 
-const fillBleed = 36;
+export const fillBleed = 36;
 const fillInterval = 1000 / 15;
 
-function contain(width, height, sourceWidth, sourceHeight) {
+export function contain(width, height, sourceWidth, sourceHeight) {
   const scale = Math.min(width / sourceWidth, height / sourceHeight);
   const w = sourceWidth * scale,
     h = sourceHeight * scale;
@@ -29,7 +29,7 @@ function focusHand(points, frame, width, height, handSize) {
   return { x: (width - (left + right) * w) / 2, y: (height - (top + bottom) * h) / 2, width: w, height: h };
 }
 
-function mirrorFill(context, source, picture, width, height) {
+export function mirrorFill(context, source, picture, width, height) {
   const { canvas } = context;
   const fullWidth = width + 2 * fillBleed,
     fullHeight = height + 2 * fillBleed;

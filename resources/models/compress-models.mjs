@@ -80,7 +80,15 @@ for (const file of models) {
     fallbackSize += view.byteLength;
     views++;
   }
-  gltf.buffers = outputs.map((parts, i) => {
+  const used = new Map();
+  for (const [i, parts] of outputs.entries()) if (parts.length) used.set(i, used.size);
+  for (const view of gltf.bufferViews) {
+    view.buffer = used.size;
+    const block = view.extensions[extension];
+    block.buffer = used.get(block.buffer);
+  }
+  gltf.buffers = [...used.keys()].map((i) => {
+    const parts = outputs[i];
     const bytes = Buffer.concat(parts),
       file = `${hash(bytes)}.bin`;
     const output = join(root, 'models', file);
@@ -108,7 +116,7 @@ for (const file of models) {
   config.resources = [...new Set(config.resources)];
   writeFileSync(configPath, JSON.stringify(config) + '\n');
 }
-if (versions.has('shared/tabletop/hand'))
+if (['shared/wuji', 'shared/position', 'shared/tabletop', 'shared/lift'].some((key) => versions.has(key)))
   execFileSync('python3', [join(root, '../resources/notebook/robot_assets.py')]);
 const shared = new Set(JSON.parse(readFileSync(join(root, '../src/notebook/robot-assets.json'))));
 const referenced = new Set();
@@ -121,128 +129,114 @@ const workcells = new Set(
     .filter((config) => config.mode === 'workcell')
     .map((config) => config.model),
 );
-const groups = Map.groupBy(models.sort(), (file) =>
-  dirname(file)
-    .replace('/runtime', '')
-    .replace(/\/hand$/, ''),
-);
-for (const [id, files] of groups) {
-  if (id.startsWith('shared/') && !workcells.has(id)) {
-    for (const file of files) {
-      const doc = JSON.parse(readFileSync(join(sceneRoot, file)));
-      const name = dirname(file).replace('/runtime', '');
-      for (const { uri } of [...doc.buffers, ...(doc.images ?? [])]) {
-        if (uri) referenced.add(assetPath(assetKey(name, uri)));
-      }
+for (const file of models.sort()) {
+  const name = dirname(file).replace('/runtime', '');
+  const path = join(sceneRoot, file);
+  const original = readFileSync(path),
+    doc = JSON.parse(original);
+  if (name.startsWith('shared/') && !workcells.has(name)) {
+    for (const { uri } of [...doc.buffers, ...(doc.images ?? [])]) {
+      if (uri) referenced.add(assetPath(assetKey(name, uri)));
     }
     continue;
   }
+  const beforePacking = JSON.stringify(doc);
   const sources = new Map(),
     chunks = [],
-    offsets = new Map(),
-    entries = [];
+    offsets = new Map();
   let length = 0;
-  for (const file of files) {
-    const path = join(sceneRoot, file),
-      name = dirname(file).replace('/runtime', '');
-    const original = readFileSync(path),
-      doc = JSON.parse(original);
-    const local = (key) => !key.startsWith('models/') || !shared.has(key.slice(7));
-    const uri = (key) => relative(join(root, 'scenes', name), join(root, key)).replaceAll(sep, '/');
-    const buffers = [],
-      remap = new Map(),
-      privateData = new Map();
-    for (const [i, part] of doc.buffers.entries()) {
-      const key = part.uri && assetKey(name, part.uri);
-      if (!key || !local(key)) {
-        remap.set(i, buffers.length);
-        buffers.push(part);
-        if (key) referenced.add(assetPath(key));
-        continue;
-      }
-      const source = assetPath(key);
-      if (!sources.has(source)) sources.set(source, readFileSync(source));
-      previous.add(source);
-      privateData.set(i, sources.get(source));
+  const local = (key) => !key.startsWith('models/') || !shared.has(key.slice(7));
+  const uri = (key) => relative(join(root, 'scenes', name), join(root, key)).replaceAll(sep, '/');
+  const buffers = [],
+    remap = new Map(),
+    privateData = new Map();
+  for (const [i, part] of doc.buffers.entries()) {
+    const key = part.uri && assetKey(name, part.uri);
+    if (!key || !local(key)) {
+      remap.set(i, buffers.length);
+      buffers.push(part);
+      if (key) referenced.add(assetPath(key));
+      continue;
     }
-    let localBuffer;
-    const indices = new Set(
-      doc.meshes.flatMap((mesh) => mesh.primitives.map((p) => doc.accessors[p.indices]?.bufferView)),
-    );
-    for (const [i, view] of doc.bufferViews.entries()) {
-      view.buffer = remap.get(view.buffer);
-      const block = view.extensions[extension],
-        data = privateData.get(block.buffer);
-      if (!data) {
-        block.buffer = remap.get(block.buffer);
-        continue;
-      }
-      localBuffer ??= { uri: uri('scenes/' + id + '/meshes/geometry.bin'), byteLength: 0 };
-      let bytes = data.subarray(block.byteOffset, block.byteOffset + block.byteLength);
-      if (bytes.length !== block.byteLength) throw Error('Incomplete mesh: ' + file);
-      if (indices.has(i) && block.mode === 'ATTRIBUTES') {
-        const raw = new Uint8Array(view.byteLength),
-          decoded = new Uint8Array(view.byteLength);
-        const { count, byteStride } = block;
-        MeshoptDecoder.decodeGltfBuffer(raw, count, byteStride, bytes, block.mode);
-        const packed = MeshoptEncoder.encodeGltfBuffer(raw, count, byteStride, 'INDICES', 0);
-        MeshoptDecoder.decodeGltfBuffer(decoded, count, byteStride, packed, 'INDICES');
-        if (!Buffer.from(raw).equals(decoded)) throw Error('Index mismatch: ' + file);
-        if (packed.length < bytes.length) {
-          bytes = packed;
-          block.mode = 'INDICES';
-        }
-      }
-      const digest = hash(bytes);
-      if (!offsets.has(digest)) {
-        const padding = Buffer.alloc(-length & 3);
-        chunks.push(padding, bytes);
-        offsets.set(digest, length + padding.length);
-        length += padding.length + bytes.length;
-      }
-      Object.assign(block, {
-        buffer: buffers.length,
-        byteOffset: offsets.get(digest),
-        byteLength: bytes.length,
-      });
+    const source = assetPath(key);
+    if (!sources.has(source)) sources.set(source, readFileSync(source));
+    previous.add(source);
+    privateData.set(i, sources.get(source));
+  }
+  let localBuffer;
+  const indices = new Set(
+    doc.meshes.flatMap((mesh) => mesh.primitives.map((p) => doc.accessors[p.indices]?.bufferView)),
+  );
+  for (const [i, view] of doc.bufferViews.entries()) {
+    view.buffer = remap.get(view.buffer);
+    const block = view.extensions[extension],
+      data = privateData.get(block.buffer);
+    if (!data) {
+      block.buffer = remap.get(block.buffer);
+      continue;
     }
-    if (localBuffer) buffers.push(localBuffer);
-    doc.buffers = buffers;
-    for (const image of doc.images ?? []) {
-      const key = assetKey(name, image.uri);
-      if (key.startsWith('models/') && local(key)) {
-        const target = 'scenes/' + id + '/textures/' + key.slice(7);
-        mkdirSync(dirname(assetPath(target)), { recursive: true });
-        writeFileSync(assetPath(target), readFileSync(assetPath(key)));
-        previous.add(assetPath(key));
-        image.uri = uri(target);
-      } else referenced.add(assetPath(key));
+    localBuffer ??= { uri: uri('scenes/' + name + '/meshes/geometry.bin'), byteLength: 0 };
+    let bytes = data.subarray(block.byteOffset, block.byteOffset + block.byteLength);
+    if (bytes.length !== block.byteLength) throw Error('Incomplete mesh: ' + file);
+    if (indices.has(i) && block.mode === 'ATTRIBUTES') {
+      const raw = new Uint8Array(view.byteLength),
+        decoded = new Uint8Array(view.byteLength);
+      const { count, byteStride } = block;
+      MeshoptDecoder.decodeGltfBuffer(raw, count, byteStride, bytes, block.mode);
+      const packed = MeshoptEncoder.encodeGltfBuffer(raw, count, byteStride, 'INDICES', 0);
+      MeshoptDecoder.decodeGltfBuffer(decoded, count, byteStride, packed, 'INDICES');
+      if (!Buffer.from(raw).equals(decoded)) throw Error('Index mismatch: ' + file);
+      if (packed.length < bytes.length) {
+        bytes = packed;
+        block.mode = 'INDICES';
+      }
     }
-    entries.push({ doc, name, path, original, localBuffer });
+    const digest = hash(bytes);
+    if (!offsets.has(digest)) {
+      const padding = Buffer.alloc(-length & 3);
+      chunks.push(padding, bytes);
+      offsets.set(digest, length + padding.length);
+      length += padding.length + bytes.length;
+    }
+    Object.assign(block, {
+      buffer: buffers.length,
+      byteOffset: offsets.get(digest),
+      byteLength: bytes.length,
+    });
+  }
+  if (localBuffer) buffers.push(localBuffer);
+  doc.buffers = buffers;
+  for (const image of doc.images ?? []) {
+    const key = assetKey(name, image.uri);
+    if (key.startsWith('models/') && local(key)) {
+      const target = 'scenes/' + name + '/textures/' + key.slice(7);
+      mkdirSync(dirname(assetPath(target)), { recursive: true });
+      writeFileSync(assetPath(target), readFileSync(assetPath(key)));
+      previous.add(assetPath(key));
+      image.uri = uri(target);
+    } else referenced.add(assetPath(key));
   }
   fragments += sources.size;
   packedSize += length;
   if (length) {
-    const target = assetPath('scenes/' + id + '/meshes/geometry.bin');
+    const target = assetPath('scenes/' + name + '/meshes/geometry.bin');
     mkdirSync(dirname(target), { recursive: true });
     const packed = Buffer.concat(chunks);
     if (!sources.get(target)?.equals(packed)) writeFileSync(target, packed);
     referenced.add(target);
   }
-  for (const { doc, name, path, original, localBuffer } of entries) {
-    if (localBuffer) localBuffer.byteLength = length;
-    const packed = JSON.stringify(doc);
-    if (original.equals(Buffer.from(packed))) continue;
-    versions.set(name, [versions.get(name)?.[0] ?? hash(original, 16), hash(packed, 16)]);
-    writeFileSync(path, packed);
-    const configPath = join(dirname(path), 'scene.json'),
-      config = JSON.parse(readFileSync(configPath));
-    const parts = [...doc.buffers, ...(doc.images ?? [])].filter((part) => part.uri);
-    config.resources = [
-      ...new Set(['scenes/' + name + '/scene.gltf', ...parts.map((part) => assetKey(name, part.uri))]),
-    ];
-    writeFileSync(configPath, JSON.stringify(config) + '\n');
-  }
+  if (localBuffer) localBuffer.byteLength = length;
+  const packed = JSON.stringify(doc);
+  if (packed === beforePacking) continue;
+  versions.set(name, [versions.get(name)?.[0] ?? hash(original, 16), hash(packed, 16)]);
+  writeFileSync(path, packed);
+  const configPath = join(dirname(path), 'scene.json'),
+    config = JSON.parse(readFileSync(configPath));
+  const parts = [...doc.buffers, ...(doc.images ?? [])].filter((part) => part.uri);
+  config.resources = [
+    ...new Set(['scenes/' + name + '/scene.gltf', ...parts.map((part) => assetKey(name, part.uri))]),
+  ];
+  writeFileSync(configPath, JSON.stringify(config) + '\n');
 }
 for (const file of files.filter((file) => file.endsWith('/teleop/demo.json'))) {
   const path = join(sceneRoot, file),

@@ -170,13 +170,13 @@ body.mobile-workspace :is(#explore-page,#workshop-page)[inert] { transition:none
 .explore-card[aria-disabled=true] :is(.explore-card-copy,.explore-card-visual) { opacity:.6 }
 .explore-desktop-only {
   position:absolute; top:9px; right:9px; padding:3px 8px; border-radius:14px; font-size:11px;
-  color:white; background:#152522bd; font-weight:600;
+  color:var(--media-control-ink); background:var(--media-control-bg); font-weight:600;
 }
-.mobile-workspace .site-brand :is(.brand-playground,.lite) { display:none }
+.mobile-workspace .site-brand :is(.brand-name,.brand-playground,.lite) { display:none }
+.mobile-workspace .site-brand .brand-logo { width:2em; grid-template-columns:1fr }
 @media(max-width:620px) {
   .mobile-workspace .brand-wordmark { min-width:44px }
-  .mobile-workspace .brand-logo { width:32px; grid-template-columns:1fr }
-  .mobile-workspace .brand-name,.mobile-workspace .site-tabs .icon { display:none }
+  .mobile-workspace .site-tabs .icon { display:none }
   .mobile-workspace .site-tabs { width:min(232px,60vw) }
   .mobile-workspace .explore-card-copy { padding:10px 12px 12px }
 }

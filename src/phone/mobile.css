@@ -1,3 +1,4 @@
+@import '../ui/wordmark.css';
 @import '../ui/theme.css';
 @import '../ui/lite-ui.css';
 :root{background:var(--page-bg);color:var(--ink);-webkit-tap-highlight-color:transparent}
@@ -9,12 +10,9 @@ button{font:inherit;font-size:var(--text-body);font-weight:var(--weight-control)
 @media(hover:hover){:is(.primary,.danger-action):hover:not(:disabled){background:var(--button-hover-background)}}
 [hidden]{display:none!important}
 #phone-app{max-width:520px;min-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));margin:auto;padding:14px 18px;display:flex;flex-direction:column;gap:12px}
-.mobile-brand{display:flex;align-items:center;justify-content:center;gap:5px;font-size:22px;line-height:1.5;margin:11px 0 7px;white-space:nowrap}
-.mobile-brand strong{font-weight:850}
-.mobile-brand>span{font-weight:350}
-.mobile-brand b{color:var(--on-accent);font-size:16px;font-weight:700;background:var(--action-bg);line-height:1.5;border-radius:22px;padding:1px 15px;margin-left:8px}
-.mobile-permission{--notice-ink:#403821;background:#58491e88}
-.mobile-permission h1>.icon{color:#ffd000}
+.mobile-brand{container-type:inline-size;display:flex;align-items:center;justify-content:center;gap:5px;font-size:22px;line-height:1.5;margin:11px 0 7px;white-space:nowrap}
+.mobile-permission{background:var(--warning-bg)}
+.mobile-permission h1>.icon{color:var(--warning)}
 .mobile-connection{display:flex;align-items:center;gap:8px;min-height:51px;border-radius:18px;background:var(--card);padding:8px 10px 8px 18px;font-size:var(--text-body);line-height:1.3}
 .mobile-connection strong{white-space:nowrap}
 #computer-name{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;font-size:var(--text-caption)}
@@ -38,7 +36,7 @@ button{font:inherit;font-size:var(--text-body);font-weight:var(--weight-control)
 .mobile-message{font-size:var(--text-caption);line-height:1.5;min-height:17px;color:var(--muted);text-align:center;margin:0 2px}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
 .mobile-permission,.mobile-calibration,.mobile-ended{border-radius:22px;padding:19px 20px}
-.mobile-calibration{--notice-ink:#293745;background:#293745}
+.mobile-calibration{background:var(--info-bg)}
 .mobile-permission h1,.mobile-calibration h1,.mobile-ended h1{display:flex;align-items:center;gap:11px;font-size:var(--text-panel-title);line-height:1.3;font-weight:var(--weight-display);margin:0 0 10px}
 .mobile-permission p,.mobile-calibration p,.mobile-calibration ol,.mobile-ended p{font-size:var(--text-body);line-height:1.55;margin:0 0 13px}
 .mobile-calibration ol{padding-left:23px}
@@ -48,12 +46,9 @@ button{font:inherit;font-size:var(--text-body);font-weight:var(--weight-control)
 .mobile-recalibrate{align-self:center;min-height:44px;padding:6px 14px;font-size:var(--text-caption);color:var(--muted);background:transparent}
 @media(max-width:360px){.mobile-permission,.mobile-calibration,.mobile-ended{padding:15px}}
 
-.mobile-ended{--notice-ink:#432e2d;background:#432e2d}
+.mobile-ended{background:var(--danger-bg)}
 .mobile-ended p{margin-bottom:0}
 
-:root[data-theme=light] .mobile-permission{--notice-ink:#f4ebd7;background:#bb8f231c}
-:root[data-theme=light] .mobile-calibration{--notice-ink:#e0edf4;background:#3a97d51a}
-:root[data-theme=light] .mobile-ended{--notice-ink:#f2dfde;background:#d2605e1c}
 .mobile-brand .display-toggle{align-self:center;min-width:44px;min-height:44px}
 .mobile-permission button,.mobile-calibration button{min-height:44px}
 #phone-app:has(.mobile-ended:not([hidden])) > :not(.mobile-ended,.mobile-brand),
@@ -61,7 +56,6 @@ button{font:inherit;font-size:var(--text-body);font-weight:var(--weight-control)
 #phone-app:has(.mobile-calibration:not([hidden])) :is(.mobile-hold,.mobile-grip,.mobile-side){display:none}
 @media(max-width:480px){
   .mobile-brand{font-size:clamp(13px,4vw,18px);gap:3px;margin:0}
-  .mobile-brand b{font-size:.8em;margin-left:2px;padding:1px 7px}
   .mobile-connection{gap:5px;font-size:var(--text-caption);padding:4px 6px 4px 12px}
   .mobile-side button{min-height:60px;font-size:var(--text-section);padding:6px}
   .mobile-grip{min-height:60px;padding:10px}
@@ -77,8 +71,6 @@ button{font:inherit;font-size:var(--text-body);font-weight:var(--weight-control)
   #phone-app{max-width:950px;padding:8px 14px;gap:6px 14px;display:grid;grid-template-columns:minmax(235px,42%) 1fr;align-content:center}
   .mobile-brand{font-size:clamp(12px,2vw,15px);margin:0;gap:3px}
   .mobile-brand .display-toggle{margin:0}
-  .mobile-brand>span{display:none}
-  .mobile-brand b{font-size:12px;margin-left:2px;padding:1px 7px}
   .mobile-side button{min-height:48px;flex-direction:row;padding:4px;font-size:var(--text-body)}
   .mobile-grip,.mobile-connection{min-height:48px;padding:4px 8px}
   .mobile-hold{grid-column:2;grid-row:1/6;min-height:180px}
@@ -86,4 +78,12 @@ button{font:inherit;font-size:var(--text-body);font-weight:var(--weight-control)
   .mobile-connection,.mobile-grip,.mobile-recalibrate,.mobile-side{grid-column:1}
   #phone-app>section:not([hidden]){grid-area:1/2/4/3}
   #phone-app:has(.mobile-ended:not([hidden])){display:flex;justify-content:center;max-width:500px}
+}
+
+.mobile-brand .brand-wordmark { font-size:min(18px,4.1cqw) }
+.mobile-brand .lite { font-size:.8em; line-height:1.55; padding-inline:.8em }
+@container (width < 370px) {
+  .mobile-brand .brand-wordmark { font-size:18px; margin-right:auto }
+  .mobile-brand .brand-logo { width:2em; grid-template-columns:1fr }
+  .mobile-brand :is(.brand-name,.brand-playground,.lite) { display:none }
 }

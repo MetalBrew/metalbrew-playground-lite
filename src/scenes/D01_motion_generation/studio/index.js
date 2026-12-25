@@ -26,27 +26,18 @@ import { createSpeechPlayback } from './speech-playback.js';
 
 import { button, insertStudioLibrary, mountStudioPanels } from '../../../authoring/panels.js';
 import { download, openWorkspace } from '../../../workspace/store.js';
-import { mountEffectors } from '../../../authoring/effectors.js';
 import { createTopbar } from '../../../ui/topbar.js';
 import { mountWorkspace } from '../../../authoring/workspace.js';
 import { motionPath, folder, saveMotion, restoreMotions, motionRecord, rebuild } from './workspace.js';
 
-export function createStudio({
-  page,
-  environment,
-  stage,
-  generation,
-  resource,
-  progress,
-  onError,
-  changeVariant,
-  resumeMotion,
-}) {
+export function createStudio({ page, stage, environment, generation, resource, progress, onError }) {
   let player,
     elements,
     visual,
     pendingFrame,
     simulationStatus,
+    speed,
+    bufferedClip,
     robot,
     simulation,
     disposed = false,
@@ -296,7 +287,7 @@ export function createStudio({
     if (busy || !action) return;
     setBusy(true);
     try {
-      const updated = await rebuild(action, project, runtime, lifecycle.signal, robot);
+      const updated = await rebuild(action, project, runtime, lifecycle.signal);
       if (activeClip === action) stopPlayback();
       saveMotion(project, updated, 'user');
     } catch (error) {
@@ -348,12 +339,17 @@ export function createStudio({
     playMotion(state.playlist[queueIndex], true);
   }
   function resetPlayback() {
+    bufferedClip = null;
     playback = { time: 0, playing: false };
     syncAudio();
+    updatePlayback();
     motionStream.run('reset', { sequence: ++sequence });
   }
   function stopPlayback() {
     motionStream.release();
+    playback = { ...playback, playing: false, advancing: false };
+    syncAudio();
+    updatePlayback();
     runtime.send('pause', { sequence: ++sequence });
   }
   function renderPlayer() {
@@ -377,7 +373,7 @@ export function createStudio({
         if (!disposed && state.actions.includes(action))
           saveMotion(project, action, 'runtime', !project.state.changes.has(motionPath(action.id)));
       } else {
-        const loaded = await rebuild(action, project, runtime, lifecycle.signal, robot);
+        const loaded = await rebuild(action, project, runtime, lifecycle.signal);
         if (!disposed) saveMotion(project, loaded, 'retarget');
       }
       return !disposed && state.actions.some((item) => item.id === action.id);
@@ -412,11 +408,12 @@ export function createStudio({
     audio.sync(playback, activeClip);
   }
   function updatePlayback() {
-    if (!elements) return;
+    if (!topbar) return;
     const available = playbackAvailable();
-    if (!player.controls) return;
     const action = currentMotion(),
       matches = matchesPlayback(action);
+    topbar.frame({ time: matches ? playback.time : null }, matches ? speed : undefined);
+    if (!player.controls) return;
     const time = matches ? playback.time : 0,
       playing = matches && playback.playing;
     player.controls.state(
@@ -434,28 +431,33 @@ export function createStudio({
   }
   function playMotion(id, restart = false) {
     const clip = state.actions.find((action) => action.id === id);
-    if (!clip || !playbackAvailable()) return;
-    const track = trackFor(clip),
-      playlist = inPlaylist(),
-      same = matchesPlayback(clip, playlist);
+    if (!clip?.positions || !playbackAvailable()) return;
+    const same = matchesPlayback(clip);
     if (!restart && same && playback.playing) {
       stopPlayback();
     } else {
       const time = !restart && same && playback.time < clip.report.metrics.duration ? playback.time : 0;
-      activeClip = clip;
-      cycling = playlist;
-      playback = { track, time, playing: true };
-      if (!same || time === 0) audio.cue(track, clip, time);
-      updatePlayback();
-      motionStream.run('play', {
-        track,
-        positions: clip.positions,
-        loop: !playlist && loopEnabled(clip),
-        continuous: clip.loop,
-        time,
-        sequence: ++sequence,
-      });
+      requestPosition(clip, 'play', time);
     }
+  }
+  function requestPosition(clip, type, time) {
+    const track = trackFor(clip);
+    // SIM requests share an ordered worker queue. REAL acquisition can defer or skip a request.
+    const reuse = !motionStream.tracking && bufferedClip === clip && playback.track === track;
+    bufferedClip = motionStream.tracking ? null : clip;
+    activeClip = clip;
+    cycling = inPlaylist();
+    playback = { track, time, playing: type === 'play' };
+    audio.cue(track, clip, time);
+    updatePlayback();
+    motionStream.run(type, {
+      track,
+      positions: reuse ? undefined : clip.positions,
+      loop: !cycling && loopEnabled(clip),
+      continuous: clip.loop,
+      time,
+      sequence: ++sequence,
+    });
   }
   async function exportMotion(action) {
     if (!action || busy) return;
@@ -491,12 +493,6 @@ export function createStudio({
       },
     });
     motionStream.mount(elements.interaction, topbar);
-    mountEffectors(
-      topbar,
-      environment,
-      (variant) => changeVariant(variant, currentMotion()?.id),
-      () => busy || motionStream.connected,
-    );
     sidebar = mountWorkspace({ panels: elements, project, stage, runtime, status, motion: bridge, onError });
     releasePanelEdges = observeScrollEdges(
       elements.library.querySelector('.studio-actions'),
@@ -618,24 +614,8 @@ export function createStudio({
     player.panel.onclick = elements.library.onclick = click;
     player.panel.oninput = ({ target }) => {
       if (target.matches('.demo-seek') && playbackAvailable()) {
-        const action = currentMotion(),
-          track = trackFor(action),
-          time = Number(target.value);
-        const positions = action.positions;
-        cycling = inPlaylist();
-        playback = { track, time, playing: false };
-        activeClip = action;
-        audio.cue(track, action, time);
-        motionStream.run('seek', {
-          track,
-          positions,
-          loop: !cycling && loopEnabled(action),
-          continuous: action.loop,
-          time,
-          sequence: ++sequence,
-        });
-        syncAudio();
-        updatePlayback();
+        const action = currentMotion();
+        if (action?.positions) requestPosition(action, 'seek', target.valueAsNumber);
       }
     };
     const pick = zipImport(
@@ -662,10 +642,6 @@ export function createStudio({
               result: record,
               name: uniqueName(record.metadata.name),
             });
-            if (record.originalSource) {
-              const originals = (project.state.view.motionSources ??= new Map());
-              originals.set(action.id, { source, original: record.originalSource });
-            }
             saveMotion(project, action, 'user');
             state.selected = action.id;
           }
@@ -695,12 +671,8 @@ export function createStudio({
         if (animating) runtime.send('next-frame');
         visual.update(pendingFrame);
         pendingFrame = null;
-        if (!idle) topbar.frame(status, elements.ui.observeSimulation(status));
+        if (!idle) speed = elements.ui.observeSimulation(status);
       });
-      if (resumeMotion) {
-        sidebar.showLibrary();
-        void openAction(resumeMotion);
-      }
     },
     resetScene() {
       resetPlayback();

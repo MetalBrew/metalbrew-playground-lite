@@ -42,7 +42,6 @@ export function idlePreview(motion, joints) {
   const channels = joints.map((name, i) => {
     if (i < body) return [motion.position, body, motion.joints.indexOf(name)];
     const side = name.includes('left') ? 0 : 1;
-    if (name.startsWith('dm_')) return [motion.gripper, 2, side];
     const first = joints.indexOf(side ? 'right/r_thumb_cmc_flex' : 'left/l_thumb_cmc_flex');
     return [motion.wuji_hand2, 40, side * 20 + i - first];
   });

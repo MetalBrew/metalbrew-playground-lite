@@ -1,399 +1,530 @@
-import { motion } from '../ui/lite-motion.js';
+import { rearrange, leave, zoom } from './camera-motion.js';
+import { cameraGroupTitle } from '../ui/camera-info.js';
 import { msg } from '../locales/index.js';
 import Camera from '@icon-park/svg/es/icons/Camera';
-import { icon, renderGlyph } from '../ui/lite-icons.js';
+import { renderGlyph } from '../ui/lite-icons.js';
+import { element } from '../ui/controls.js';
 import { switchInput } from '../ui/toggle-field.js';
+import { cameraTile, cameraHeader } from './camera-tile.js';
+import './camera-windows.css';
 
-const sides = [
-  ...[
-    ['L', msg.common.left],
-    ['R', msg.common.right],
-  ].map(([label, side]) => ({ label, name: msg.wrist.camera(side), live: msg.wrist.live(side) })),
-  { label: msg.wrist.headLabel, name: msg.wrist.head, live: msg.wrist.headLive },
-];
-const inset = 24,
-  gap = 20,
-  aspect = 3 / 2;
-const hiddenFrame = { opacity: 0, scale: 0.9 };
-const visibleFrame = { opacity: 1, scale: 1 };
-const clamp = (value, max) => Math.min(Math.max(value, 0), Math.max(max, 0));
-const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const translate = ({ x, y }) => `translate(${x}px, ${y}px)`;
+const sides = [msg.common.left, msg.common.right].map((side) => msg.wrist.camera(side));
+const aspect = 1.5,
+  gap = 4;
+const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
 
 export function createWristCameraPanels(root, left, right, redraw) {
-  let preview;
-  const area = document.createElement('aside');
-  area.className = 'wrist-camera-area';
+  const area = element('aside', 'wrist-camera-area');
   area.setAttribute('aria-label', msg.wrist.feed);
-  area.hidden = true;
-  area.style.setProperty('--wrist-camera-inset', `${inset}px`);
   root.append(area);
-
-  const grip = icon('dot', 7).repeat(10);
-  const panels = sides.map(({ label, name }, side) => {
-    const panel = document.createElement('figure'),
-      shadow = document.createElement('div');
-    panel.id = `wrist-camera-${side}`;
-    panel.className = 'wrist-camera-window';
-    shadow.className = 'wrist-camera-shadow';
-    shadow.setAttribute('aria-hidden', 'true');
-    panel.hidden = shadow.hidden = true;
-    panel.innerHTML = `<figcaption aria-label="${name}">${label}</figcaption><span class="wrist-camera-grip" aria-hidden="true">${grip}</span>`;
-    area.append(shadow, panel);
-    return { side, panel, shadow, canvas: null, point: null, anchor: null, mount: null, enabled: false };
-  });
-
-  const cameraIcon = renderGlyph(Camera, 26, { strokeWidth: 3.5 });
-  const animations = new Set();
-  let ready = false,
+  const views = new Map(),
+    groups = new Map();
+  let preferences = new Map(),
+    saved,
+    sources = new Map(),
+    primary = [],
+    active = null,
+    mode,
+    host,
+    onchange,
+    ready = false,
     level = true,
-    active = false,
-    queued = false,
-    arranging = false,
-    disposed = false;
-  let drag = null,
-    bounds,
-    space = null,
-    revision = 0;
-  let demoPanel, liveMounts, sceneControls;
+    demoPanel,
+    liveMounts,
+    preview,
+    drag,
+    top = 0;
 
-  function measure() {
-    const start = demoPanel ? 0 : left.offsetLeft + left.offsetWidth;
+  function bounds() {
+    return { x: 7, y: 7, w: innerWidth - 14, h: innerHeight - 14 };
+  }
+  function initialBounds() {
     const narrow = document.body.classList.contains('mobile-workspace');
-    const playback = narrow && demoPanel && root.querySelector('.demo-playback:not([inert])');
-    const split = document.body.classList.contains('split-workspace');
-    const header = sceneControls?.closest('.cr-instruments') ?? root.querySelector('.mobile-catalog-open');
-    const top = narrow ? (header?.getBoundingClientRect().bottom ?? 0) : Math.max(0, right.offsetTop - inset);
-    const dock = demoPanel?.parentElement ?? right;
-    const bottom = narrow
-      ? (playback?.offsetTop ?? (split ? innerHeight : dock.offsetTop))
-      : Math.min(innerHeight, right.offsetTop + right.offsetHeight + inset);
+    const header = host?.closest('.cr-instruments');
+    const leftEdge = left.offsetLeft + left.offsetWidth;
+    const start = narrow || demoPanel || leftEdge > innerWidth - 160 ? 0 : leftEdge;
     const edge = (demoPanel ?? right).offsetLeft;
-    const width = split ? dock.offsetLeft : narrow ? innerWidth : Math.max(0, edge - start);
-    const height = Math.max(0, bottom - top);
-    const rows = panels[2].mount ? 3 : 2;
-    const tileWidth = Math.max(
-      0,
-      Math.floor(Math.min(332, width - 2 * inset, ((height - 2 * inset - (rows - 1) * gap) * aspect) / rows)),
-    );
-    return { left: narrow ? 0 : start, top, width, height, tileWidth, tileHeight: tileWidth / aspect };
+    const end = edge > start + 160 ? edge : innerWidth;
+    const y = (header?.getBoundingClientRect().bottom ?? 0) + 58;
+    const bottom = narrow && right.offsetTop > y + 120 ? right.offsetTop : innerHeight;
+    return { x: start + 12, y, w: end - start - 24, h: bottom - y - 14 };
   }
-
-  function limit(point) {
-    return { x: clamp(point.x, space.x), y: clamp(point.y, space.y) };
+  function updateSelection({ grid, header }) {
+    const selected = active?.parentElement === grid ? active : null;
+    for (const panel of grid.children) panel.classList.toggle('selected', panel === selected);
+    const info = selected ?? (grid.childElementCount === 1 ? grid.firstElementChild : null);
+    header.select(info && views.get(info.cameraId));
   }
-
-  function overlaps(a, b) {
-    return Math.abs(a.x - b.x) < space.dx - 0.001 && Math.abs(a.y - b.y) < space.dy - 0.001;
+  function select(panel) {
+    if (drag || active === panel) return;
+    const previous = active && owner(active);
+    const next = panel && owner(panel);
+    active = panel;
+    if (previous && previous !== next) updateSelection(previous);
+    if (next) updateSelection(next);
+    onchange?.();
   }
-
-  function closestFree(point, occupied) {
-    const xs = [point.x, ...occupied.flatMap(({ x }) => [x - space.dx, x + space.dx])];
-    const ys = [point.y, ...occupied.flatMap(({ y }) => [y - space.dy, y + space.dy])];
-    return xs
-      .flatMap((x) => ys.map((y) => limit({ x, y })))
-      .filter((candidate) => occupied.every((other) => !overlaps(candidate, other)))
-      .sort((a, b) => distance(a, point) - distance(b, point))[0];
-  }
-
-  function placements(views) {
-    const result = new Map();
-    const automatic = views.filter(({ anchor }) => !anchor);
-    automatic.forEach((view, index) => result.set(view, { x: space.x, y: index * space.dy }));
-    for (const view of views.filter(({ anchor }) => anchor)) {
-      const anchor = limit(view.anchor);
-      const point = closestFree(anchor, [...result.values()]);
-      if (point) {
-        result.set(view, point);
-        continue;
-      }
-      return new Map(views.map((item, i) => [item, { x: space.x, y: i * space.dy }]));
+  function layout(group) {
+    const { grid, node } = group;
+    const panels = [...grid.children];
+    const n = panels.length;
+    if (!n) {
+      groups.delete(node);
+      node.remove();
+      if (drag?.group === group) finish();
+      return;
     }
-    return result;
-  }
-
-  function place(view, point) {
-    view.point = point;
-    view.panel.style.transform = view.shadow.style.transform = translate(point);
-  }
-
-  function animate(view, frames, duration) {
-    if (motion.reduced()) return Promise.resolve();
-    return Promise.all(
-      [view.panel, view.shadow].map((element) => {
-        const animation = element.animate(frames, { ...motion.panel, duration });
-        animations.add(animation);
-        return animation.finished.catch(() => {}).finally(() => animations.delete(animation));
-      }),
-    );
-  }
-
-  function attachCanvas(view) {
-    if (!view.canvas) {
-      view.canvas = document.createElement('canvas');
-      view.canvas.setAttribute('aria-label', sides[view.side].live);
-      view.panel.prepend(view.canvas);
-      view.stop = view.mount?.stream?.(view.canvas);
+    group.cols = n <= 3 ? n : Math.ceil(Math.sqrt(n));
+    group.rows = Math.ceil(n / group.cols);
+    node.classList.toggle('grouped', n > 1);
+    const items = panels.map((p) => sources.get(p.cameraId));
+    const title = n > 1 ? cameraGroupTitle(items) : null;
+    group.header.name.replaceChildren(...(title ? [title] : []));
+    updateSelection(group);
+    const shared = n > 1 && items.every((s) => s.device === items[0].device);
+    for (const panel of panels) {
+      const { caption } = views.get(panel.cameraId);
+      const { device, label, side } = sources.get(panel.cameraId);
+      const text =
+        shared && side === 2 && items.every((s) => s.side === 2) ? label.replace(/^头部/, '') : label;
+      caption.replaceChildren(element('bdi', '', text));
+      if (device && !shared) caption.prepend(element('bdi', '', device));
     }
-    view.panel.querySelector('figcaption').textContent =
-      sides[view.side].label + (view.mount.stream ? ' · REAL' : '');
+    place(group);
   }
-
-  function reveal(view, point) {
-    attachCanvas(view);
-    place(view, point);
-    view.panel.hidden = view.shadow.hidden = false;
-    view.panel.inert = false;
-    const entering = animate(view, [hiddenFrame, visibleFrame], 200);
-    redraw();
-    return entering;
+  function place(group, box = bounds()) {
+    const { node, cols, rows } = group;
+    const gaps = gap * (rows - 1);
+    const max = Math.min((box.w - gap * (cols - 1)) / cols, ((box.h - gaps) * aspect) / rows);
+    const size = Math.max(1, Math.min(group.size, max));
+    group.width = size * cols + gap * (cols - 1);
+    group.height = (size / aspect) * rows + gaps;
+    group.x = clamp(group.x, box.x, box.x + box.w - group.width);
+    group.y = clamp(group.y, box.y, box.y + box.h - group.height);
+    node.classList.toggle('header-inside', group.y < 52);
+    node.style.translate = group.x + 'px ' + group.y + 'px';
+    node.style.width = group.width + 'px';
+    node.style.gridTemplateColumns = 'repeat(' + cols + ',minmax(0,1fr))';
+    group.actual = size;
   }
-
-  function remove(view) {
-    view.panel.hidden = view.shadow.hidden = true;
-    view.stop?.();
-    view.stop = null;
-    view.canvas?.remove();
-    view.canvas = view.point = null;
-  }
-
-  async function hide(view, version) {
-    view.panel.inert = true;
-    await animate(view, [visibleFrame, hiddenFrame], 165);
-    if (version === revision) remove(view);
-  }
-
-  function syncBounds() {
-    const next = measure();
-    if (bounds && Object.keys(next).every((key) => next[key] === bounds[key])) return false;
-    bounds = next;
-    const { left: x, top, width, height, tileWidth, tileHeight } = next;
-    Object.assign(area.style, {
-      left: `${x}px`,
-      top: `${top}px`,
-      width: `${width}px`,
-      height: `${height}px`,
-    });
-    area.style.setProperty('--wrist-camera-width', `${tileWidth}px`);
-    area.style.setProperty('--wrist-camera-height', `${tileHeight}px`);
-    space =
-      tileWidth >= 64
-        ? {
-            x: width - 2 * inset - tileWidth,
-            y: height - 2 * inset - tileHeight,
-            dx: tileWidth + gap,
-            dy: tileHeight + gap,
-          }
-        : null;
-    revision++;
-    for (const animation of animations) animation.cancel();
-    const visible = panels.filter(({ canvas }) => canvas);
-    if (space) {
-      for (const [view, point] of placements(visible)) place(view, point);
+  function create(panel, from) {
+    const box = initialBounds();
+    const node = element('div', 'camera-group');
+    const grid = element('div', 'camera-grid');
+    const header = cameraHeader(() => dissolve(group));
+    node.append(grid, header.bar);
+    for (const corner of ['sw', 'se']) {
+      const handle = element('i', 'camera-resizer');
+      handle.dataset.corner = corner;
+      node.append(handle);
+    }
+    const size = from?.actual ?? clamp(((box.h - 120) * aspect) / 3, 156, 296);
+    const group = { node, grid, header, size, x: box.x, y: box.y };
+    if (from) {
+      group.x = from.x + 32;
+      group.y = from.y + 64;
     } else {
-      for (const view of visible) remove(view);
+      const rows = Math.max(1, Math.floor((box.h + 58) / (size / aspect + 58)));
+      const index = groups.size;
+      group.y += (index % rows) * (size / aspect + 58);
+      group.x += Math.floor(index / rows) * (size + 18);
     }
-    return true;
+    groups.set(node, group);
+    grid.append(panel);
+    area.append(node);
+    node.style.zIndex = ++top;
+    layout(group);
+    if (!from) node.classList.add('entering');
+    node.onanimationend = () => node.classList.remove('entering');
+    return group;
   }
-
-  function route(from, to, occupied) {
-    const clear = (a, b) =>
-      occupied.every((point) => {
-        const nearest = {
-          x: Math.max(Math.min(a.x, b.x), Math.min(point.x, Math.max(a.x, b.x))),
-          y: Math.max(Math.min(a.y, b.y), Math.min(point.y, Math.max(a.y, b.y))),
-        };
-        return !overlaps(nearest, point);
-      });
-    if (clear(from, to)) return [to];
-    for (const corner of [
-      { x: to.x, y: from.y },
-      { x: from.x, y: to.y },
-    ]) {
-      if (clear(from, corner) && clear(corner, to)) return [corner, to];
-    }
-    return null;
-  }
-
-  async function reflow() {
-    arranging = true;
-    try {
-      while (queued && !disposed && !drag) {
-        queued = false;
-        const version = revision;
-        const desired = active && space ? panels.filter(({ enabled, mount }) => enabled && mount) : [];
-        await Promise.all(
-          panels.filter((view) => view.canvas && !desired.includes(view)).map((view) => hide(view, version)),
-        );
-        if (queued || version !== revision || !space) continue;
-
-        const targets = placements(desired);
-        const movers = desired.filter(
-          (view) => view.canvas && distance(view.point, targets.get(view)) > 0.01,
-        );
-        while (movers.length && !queued && version === revision) {
-          const paths = movers.map((view) =>
-            route(
-              view.point,
-              targets.get(view),
-              desired.filter((other) => other !== view && other.canvas).map(({ point }) => point),
-            ),
-          );
-          const index = paths.findIndex(Boolean);
-          if (index < 0) {
-            await Promise.all(movers.map((view) => hide(view, version)));
-            break;
-          }
-          const [view] = movers.splice(index, 1),
-            path = paths[index];
-          const movement = animate(
-            view,
-            [view.point, ...path].map((point) => ({ transform: translate(point) })),
-            230,
-          );
-          place(view, targets.get(view));
-          await movement;
-        }
-        if (queued || version !== revision) continue;
-        await Promise.all(
-          desired.filter(({ canvas }) => !canvas).map((view) => reveal(view, targets.get(view))),
-        );
+  const owner = (panel) => groups.get(panel.closest('.camera-group'));
+  function dissolve(group) {
+    const box = bounds();
+    rearrange([group], () => {
+      const panels = [...group.grid.children];
+      const size = Math.max(
+        1,
+        Math.min(
+          group.actual,
+          (box.w - (group.cols - 1) * 18) / group.cols,
+          ((box.h - (group.rows - 1) * 58) * aspect) / group.rows,
+        ),
+      );
+      const x = Math.min(group.x, box.x + box.w - size * group.cols - (group.cols - 1) * 18);
+      const y = Math.min(group.y, box.y + box.h - (size * group.rows) / aspect - (group.rows - 1) * 58);
+      for (const [i, tile] of panels.entries()) {
+        const next = i ? create(tile, group) : group;
+        next.size = size;
+        next.x = x + (i % group.cols) * (size + 18);
+        next.y = y + Math.floor(i / group.cols) * (size / aspect + 58);
+        if (i) place(next, box);
       }
-    } finally {
-      arranging = false;
-      if (!active) area.hidden = true;
-    }
+      layout(group);
+    });
   }
-
-  function schedule() {
-    queued = true;
-    if (!arranging && !drag) void reflow();
+  function inside(group, { clientX, clientY }) {
+    return (
+      clientX >= group.x &&
+      clientX <= group.x + group.width &&
+      clientY >= group.y &&
+      clientY <= group.y + group.height
+    );
   }
-
-  function sync(refreshLayout = false) {
-    const wasActive = active;
-    const host = demoPanel ?? sceneControls;
-    const buttons = host?.querySelectorAll('[data-wrist-camera-side]') ?? [];
-    const available =
-      !document.body.classList.contains('mobile-device') && (!!demoPanel || (ready && !right.inert));
-    active = available && buttons.length > 0;
-    if (active) area.hidden = false;
-    const resized = active && syncBounds();
-    for (const view of panels) {
-      const button = buttons[view.side];
-      if (!button) continue;
-      button.disabled = !available || !view.mount;
-      button.classList.toggle('selected', view.enabled && !!view.mount);
-      button.setAttribute('aria-pressed', String(view.enabled && !!view.mount));
-    }
-    const toggle = host?.querySelector('[name="wrist-camera-level"]');
-    if (toggle) {
-      toggle.closest('label').hidden = panels.some(({ mount }) => mount?.stream);
-      toggle.disabled = !available || !panels.some(({ mount }) => mount);
-      toggle.checked = level;
-      host.querySelector('[data-wrist-camera-space]').hidden =
-        !!space || !active || !panels.some(({ enabled }) => enabled);
-    }
-    if (drag && (!active || !space || !drag.view.enabled || !drag.view.mount)) endDrag(drag.id);
-    if (refreshLayout || resized || wasActive !== active) schedule();
+  function insertTile(state, index) {
+    const { group, tile } = state;
+    const grid = group.grid;
+    const target = grid.children[index];
+    const before = index > state.index ? target.nextElementSibling : target;
+    if (grid.moveBefore) grid.moveBefore(tile, before);
+    else grid.insertBefore(tile, before);
+    state.index = index;
   }
-
-  function dragTo(point, desired, occupied) {
-    let x = desired.x,
-      y = desired.y;
-    for (const other of occupied) {
-      if (Math.abs(point.y - other.y) < space.dy - 0.001) {
-        x = point.x < other.x ? Math.min(x, other.x - space.dx) : Math.max(x, other.x + space.dx);
-      }
-      if (Math.abs(x - other.x) < space.dx - 0.001) {
-        y = point.y < other.y ? Math.min(y, other.y - space.dy) : Math.max(y, other.y + space.dy);
-      }
+  function moveTile(event) {
+    const { group, tile, origin, index, x, y } = drag;
+    const { cols, actual, grid } = group;
+    const strideX = actual + gap,
+      strideY = actual / aspect + gap;
+    // Hit-test the stationary slots, never the images animating between them.
+    if (inside(group, event)) {
+      const col = Math.floor((event.clientX - group.x + gap / 2) / strideX);
+      const row = Math.floor((event.clientY - group.y + gap / 2) / strideY);
+      const next = Math.min(grid.childElementCount - 1, row * cols + col);
+      if (index !== next) rearrange([group], () => insertTile(drag, next), tile);
     }
-    return { x, y };
+    const dx = event.clientX - x + ((origin % cols) - (drag.index % cols)) * strideX;
+    const dy = event.clientY - y + (Math.floor(origin / cols) - Math.floor(drag.index / cols)) * strideY;
+    tile.style.setProperty('--camera-offset', dx + 'px ' + dy + 'px');
   }
-
-  function endDrag(id) {
-    if (drag?.id !== id) return;
-    const { panel } = drag.view;
+  function releaseTile(state, event) {
+    const { group, tile, origin, index } = state;
+    const released = event?.type === 'pointerup';
+    const outside = released && !inside(group, event);
+    rearrange([group], () => {
+      tile.classList.remove('lifted');
+      tile.style.removeProperty('--camera-offset');
+      if (outside) {
+        const next = create(tile, group);
+        next.x = event.clientX - state.grabX;
+        next.y = event.clientY - state.grabY;
+        place(next);
+        layout(group);
+      } else if (!released && index !== origin) insertTile(state, origin);
+    });
+  }
+  function highlight(target) {
+    drag.target?.node.classList.remove('camera-drop');
+    drag.target = target;
+    target?.node.classList.add('camera-drop');
+  }
+  function finish(event) {
+    if (!drag || (event && drag.id !== event.pointerId)) return;
+    const { group, target, id } = drag;
+    clearTimeout(drag.hold);
+    if (drag.tile) releaseTile(drag, event);
+    highlight(null);
     drag = null;
-    if (panel.hasPointerCapture(id)) panel.releasePointerCapture(id);
-    if (queued) schedule();
-  }
-
-  for (const view of panels) {
-    const { panel } = view;
-    panel.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0 || drag || arranging || !space) return;
-      event.preventDefault();
-      const box = panel.getBoundingClientRect();
-      drag = { view, id: event.pointerId, x: event.clientX - box.left, y: event.clientY - box.top };
-      panel.setPointerCapture(event.pointerId);
-    });
-    panel.addEventListener('pointermove', (event) => {
-      if (drag?.view !== view || drag.id !== event.pointerId || !space) return;
-      const desired = limit({
-        x: event.clientX - bounds.left - inset - drag.x,
-        y: event.clientY - bounds.top - inset - drag.y,
+    group.node.classList.remove('moving', 'manipulating');
+    delete group.node.dataset.resizing;
+    if (area.hasPointerCapture(id)) area.releasePointerCapture(id);
+    if (event?.type === 'pointerup' && target && groups.has(target.node)) {
+      rearrange([target, group], () => {
+        target.grid.append(...group.grid.children);
+        target.node.style.zIndex = ++top;
+        layout(group);
+        layout(target);
       });
-      const occupied = panels.filter((other) => other !== view && other.canvas).map(({ point }) => point);
-      const point = dragTo(view.point, desired, occupied);
-      if (distance(view.point, point) <= 0.01) return;
-      view.anchor = point;
-      place(view, point);
-    });
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      panel.addEventListener(type, ({ pointerId }) => endDrag(pointerId));
     }
   }
-
-  const observer = new ResizeObserver(() => sync());
+  area.onpointerdown = (event) => {
+    const node = event.target.closest('.camera-group');
+    if (!node || drag || event.button !== 0) return;
+    node.style.zIndex = ++top;
+    if (event.target.closest('button,.camera-options')) return;
+    const tile = event.target.closest('.wrist-camera-window');
+    const same = tile?.classList.contains('selected');
+    if (tile) select(tile);
+    if (event.pointerType === 'touch') {
+      for (const open of area.querySelectorAll('.touch')) if (open !== node) open.classList.remove('touch');
+      node.classList.toggle('touch', !same || !node.classList.contains('touch'));
+    }
+    event.preventDefault();
+    const group = groups.get(node);
+    group.zoom?.finish();
+    const { width, height, actual: size } = group;
+    const corner = event.target.dataset.corner;
+    node.classList.add('manipulating');
+    if (corner) node.dataset.resizing = corner;
+    drag = {
+      group,
+      corner,
+      width,
+      height,
+      size,
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      left: group.x,
+      top: group.y,
+    };
+    if (tile && group.grid.childElementCount > 1) {
+      drag.hold = setTimeout(() => {
+        const rect = tile.getBoundingClientRect();
+        drag.tile = tile;
+        drag.origin = drag.index = [...group.grid.children].indexOf(tile);
+        drag.grabX = drag.x - rect.left;
+        drag.grabY = drag.y - rect.top;
+        tile.classList.add('lifted');
+      }, 420);
+    }
+    area.setPointerCapture(drag.id);
+  };
+  area.onpointermove = (event) => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const { group, x, y, left, top } = drag;
+    const dx = event.clientX - x,
+      dy = event.clientY - y;
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+    clearTimeout(drag.hold);
+    drag.moved = true;
+    if (drag.tile) return moveTile(event);
+    if (drag.corner) {
+      const { width, height, size, corner } = drag;
+      const west = corner === 'sw';
+      const box = bounds();
+      const availableX = west ? left + width - box.x : box.x + box.w - left;
+      const availableY = box.y + box.h - top;
+      const w = group.cols,
+        h = group.rows / aspect;
+      const delta = ((west ? -dx : dx) * w + dy * h) / (w * w + h * h);
+      const limit = Math.min((availableX - width) / w, (availableY - height) / h);
+      const amount = clamp(delta, Math.min(124, size) - size, limit);
+      group.size = size + amount;
+      group.x = left - (west ? amount * w : 0);
+      place(group, box);
+      return;
+    }
+    group.node.classList.add('moving');
+    group.x = left + dx;
+    group.y = top + dy;
+    place(group);
+    let target;
+    for (const other of groups.values()) {
+      if (other === group) continue;
+      const u = (event.clientX - other.x) / other.width,
+        v = (event.clientY - other.y) / other.height;
+      if (
+        u > 0.16 &&
+        u < 0.84 &&
+        v > 0.16 &&
+        v < 0.84 &&
+        (!target || +other.node.style.zIndex > +target.node.style.zIndex)
+      )
+        target = other;
+    }
+    if (target !== drag.target) highlight(target);
+  };
+  area.onpointerup = area.onpointercancel = area.onlostpointercapture = finish;
+  area.addEventListener(
+    'wheel',
+    (event) => {
+      const group = groups.get(event.target.closest('.camera-group'));
+      if (!group || event.target.closest('.camera-options')) return;
+      if (drag) return event.preventDefault();
+      event.preventDefault();
+      event.stopPropagation();
+      if (drag) return;
+      const factor = Math.exp(-clamp(event.deltaY * (event.deltaMode ? 16 : 1), -160, 160) * 0.0016);
+      const from = group.node.getBoundingClientRect();
+      const old = group.actual;
+      group.size = Math.max(124, old * factor);
+      place(group);
+      group.size = group.actual;
+      group.x += (1 - group.actual / old) * (event.clientX - group.x);
+      group.y += (1 - group.actual / old) * (event.clientY - group.y);
+      place(group);
+      zoom(group, from);
+    },
+    { passive: false },
+  );
+  function sync() {
+    area.hidden = demoPanel ? document.body.classList.contains('mobile-device') : !ready || right.inert;
+    const box = bounds();
+    for (const group of groups.values()) place(group, box);
+    if (demoPanel) {
+      demoPanel.querySelectorAll('[data-wrist-camera-side]').forEach((button) => {
+        const id = primary[button.dataset.wristCameraSide];
+        button.disabled = !sources.has(id);
+        button.classList.toggle('selected', views.has(id));
+        button.setAttribute('aria-pressed', String(views.has(id)));
+      });
+      const toggle = demoPanel.querySelector('[name="wrist-camera-level"]');
+      if (toggle) toggle.checked = level;
+    }
+    onchange?.();
+  }
+  function remove(id, animate = false) {
+    const view = views.get(id);
+    const group = owner(view.panel);
+    if (drag?.group === group) finish();
+    if (active === view.panel) active = null;
+    views.delete(id);
+    if (animate) leave(view.panel, area);
+    function close() {
+      view.dispose();
+      layout(group);
+    }
+    if (animate) rearrange([group], close);
+    else close();
+  }
+  function openTile(id) {
+    const source = sources.get(id);
+    if (!source) throw Error('Camera unavailable');
+    const options = preferences.get(id) ?? {
+      crop: true,
+      level: source.mount.stream ? false : level,
+      angle: 0,
+    };
+    preferences.set(id, options);
+    const view = cameraTile(id, source, options, {
+      redraw,
+      remove: () => toggleSource(id, false),
+      select,
+    });
+    views.set(id, view);
+    return view.panel;
+  }
+  function toggleSource(id, enabled = !views.has(id)) {
+    if (views.has(id) === enabled) return;
+    if (enabled) {
+      const panel = openTile(id);
+      create(panel);
+      select(panel);
+    } else remove(id, true);
+    sync();
+    redraw();
+  }
+  function selectSource(id) {
+    toggleSource(id, true);
+    focusSource(id);
+  }
+  function focusSource(id) {
+    const panel = views.get(id)?.panel;
+    if (!panel) return;
+    owner(panel).node.style.zIndex = ++top;
+    select(panel);
+  }
+  function groupSources(ids) {
+    if (!ids.length) return;
+    if (ids.length === 1) return selectSource(ids[0]);
+    const panels = ids.map((id) => {
+      toggleSource(id, true);
+      return views.get(id).panel;
+    });
+    select(panels[0]);
+    const affected = [...new Set(panels.map(owner))];
+    const first = affected[0];
+    rearrange(affected, () => {
+      // Preserve unrelated tiles if a requested lens was already in a mixed group.
+      const group = [...first.grid.children].every((p) => panels.includes(p))
+        ? first
+        : create(panels[0], first);
+      group.grid.append(...panels);
+      group.node.style.zIndex = ++top;
+      for (const old of affected) if (old !== group) layout(old);
+      layout(group);
+    });
+    onchange?.();
+  }
+  // Keep only geometry and settings for the inactive backend. Its streams are released.
+  function snapshot() {
+    return {
+      preferences,
+      selected: active?.cameraId,
+      windows: [...groups.values()]
+        .sort((a, b) => a.node.style.zIndex - b.node.style.zIndex)
+        .map(({ grid, x, y, size }) => ({
+          ids: [...grid.children].map((panel) => panel.cameraId),
+          x, y, size,
+        })),
+    };
+  }
+  function setSources(next, available, ids, menu, changed) {
+    finish();
+    const switching = mode !== next;
+    const swap = switching && host && host === menu;
+    const restore = swap && saved;
+    if (switching) {
+      saved = swap ? snapshot() : null;
+      preferences = restore?.preferences ?? new Map();
+    }
+    for (const [id, view] of views) {
+      const source = available.get(id);
+      if (switching || !source) remove(id);
+      else {
+        view.update(source);
+        if (!view.mount.stream) view.mount = source.mount;
+      }
+    }
+    for (const id of preferences.keys()) if (!available.has(id)) preferences.delete(id);
+    mode = next;
+    sources = available;
+    primary = ids;
+    host = menu;
+    onchange = changed;
+    if (restore) {
+      for (const { ids, x, y, size } of restore.windows) {
+        const panels = ids.filter((id) => sources.has(id)).map(openTile);
+        if (!panels.length) continue;
+        const group = create(panels[0]);
+        group.grid.append(...panels.slice(1));
+        Object.assign(group, { x, y, size });
+      }
+      active = views.get(restore.selected)?.panel ?? null;
+    }
+    for (const group of groups.values()) layout(group);
+    sync();
+    redraw();
+  }
+  const observer = new ResizeObserver(sync);
   observer.observe(left);
   observer.observe(right);
-  const inertObserver = new MutationObserver(() => sync());
+  const inertObserver = new MutationObserver(sync);
   inertObserver.observe(right, { attributes: true, attributeFilter: ['inert'] });
-  const resize = () => sync();
-  window.addEventListener('resize', resize);
-
+  const scene = document.querySelector('#scene-view');
+  function deselect(event) {
+    if (event.target.closest('.camera-label,.placement-tools')) return;
+    for (const node of area.querySelectorAll('.touch')) node.classList.remove('touch');
+    select(null);
+  }
+  scene?.addEventListener('pointerdown', deselect);
+  window.addEventListener('resize', sync);
   function useMounts(mounts) {
-    revision++;
-    for (const animation of animations) animation.cancel();
-    if (drag) endDrag(drag.id);
-    panels.forEach((view) => {
-      const mount = mounts?.[view.side];
-      if (view.mount === mount) return;
-      if (view.canvas) remove(view);
-      view.mount = mount;
-      view.anchor = null;
+    const entries = new Map();
+    mounts?.forEach((mount, side) => {
+      if (mount) entries.set(side, { mount, label: sides[side] ?? msg.wrist.head });
     });
-    area.setAttribute('aria-label', mounts?.length === 3 ? msg.wrist.cameras : msg.wrist.feed);
-    sync(true);
-    redraw();
+    setSources(demoPanel ? 'demo' : 'scene', entries, [0, 1, 2]);
   }
-
-  function cameraControls(head) {
-    const title = head ? msg.wrist.cameras : msg.wrist.title;
-    return `<section class="wrist-camera-controls" aria-label="${title}"><h3>${title}</h3><div class="wrist-camera-settings"><div class="grip-controls wrist-camera-buttons" role="group" aria-label="${head ? title : msg.wrist.both}">${sides
-      .slice(0, head ? 3 : 2)
-      .map(
-        ({ label, name }, side) =>
-          `<button type="button" data-action="wrist-camera-${side}" data-wrist-camera-side="${side}" aria-controls="wrist-camera-${side}" aria-pressed="false" aria-label="${name}"><strong>${label}</strong><span class="icon" aria-hidden="true">${cameraIcon}</span></button>`,
-      )
-      .join(
-        '',
-      )}</div><label class="wrist-camera-level"><span>${msg.wrist.horizon}</span>${switchInput('wrist-camera-level', true)}</label><small data-wrist-camera-space hidden>${msg.wrist.space}</small></div></section>`;
-  }
-
+  const cameraIcon = renderGlyph(Camera, 26, { strokeWidth: 3.5 });
   return {
-    demoControls: cameraControls(false),
-    notebookControls: cameraControls(true),
+    demoControls: `<section class="wrist-camera-controls" aria-label="${msg.wrist.title}"><h3>${msg.wrist.title}</h3>
+    <div class="wrist-camera-settings"><div class="grip-controls wrist-camera-buttons" role="group" aria-label="${msg.wrist.both}">
+    ${sides.map((name, side) => `<button type="button" data-action="wrist-camera-${side}" data-wrist-camera-side="${side}" aria-pressed="false" aria-label="${name}"><strong>${side ? 'R' : 'L'}</strong><span class="icon" aria-hidden="true">${cameraIcon}</span></button>`).join('')}</div>
+    <label class="wrist-camera-level"><span>${msg.wrist.horizon}</span>${switchInput('wrist-camera-level', true)}</label></div></section>`,
     sync,
-
+    setSources,
+    toggleSource,
+    selectSource,
+    focusSource,
+    groupSources,
+    selectedSource: (id) => !!active && active === views.get(id)?.panel,
+    showing: (id) => views.has(id),
     setReady(value) {
       ready = value;
       sync();
     },
-    setScene(mounts, host) {
-      sceneControls = host;
+    setScene(mounts) {
       liveMounts = mounts;
       if (!demoPanel) useMounts(mounts);
     },
@@ -404,18 +535,14 @@ export function createWristCameraPanels(root, left, right, redraw) {
       useMounts(panel ? mounts : liveMounts);
     },
     get feeds() {
-      return panels.map((view) => !!view.mount && view.enabled);
+      return [0, 1, 2].map((side) => views.has(primary[side]));
     },
-    toggle(side, enabled = !panels[side].enabled) {
-      const view = panels[side];
-      if (!view?.mount) throw Error('Camera unavailable');
-      if (view.enabled === enabled) return;
-      view.enabled = enabled;
-      view.anchor = null;
-      sync(true);
+    toggle(side, enabled) {
+      toggleSource(primary[side], enabled);
     },
     setLevel(value) {
       level = value;
+      for (const view of views.values()) if (!view.mount.stream) view.setLevel(value);
       sync();
       redraw();
     },
@@ -428,21 +555,16 @@ export function createWristCameraPanels(root, left, right, redraw) {
       redraw();
     },
     get views() {
-      const views =
-        active && space
-          ? panels.filter(({ canvas, mount, enabled }) => canvas && mount && !mount.stream && enabled)
-          : [];
-      if (preview) views.push(preview);
-      return views;
+      const items = area.hidden ? [] : [...views.values()].filter((view) => !view.mount.stream);
+      if (preview) items.push(preview);
+      return items;
     },
     dispose() {
-      disposed = true;
-      revision++;
-      for (const animation of animations) animation.cancel();
       observer.disconnect();
       inertObserver.disconnect();
-      window.removeEventListener('resize', resize);
-      panels.forEach(remove);
+      scene?.removeEventListener('pointerdown', deselect);
+      window.removeEventListener('resize', sync);
+      for (const id of views.keys()) remove(id);
       area.remove();
     },
   };

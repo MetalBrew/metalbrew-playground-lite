@@ -3,7 +3,7 @@
 <p>想让机器人站在门口迎接来宾？先点动作左侧的播放键，在 3D 视图里看看它怎样抬手、转头和收势。再点<strong>新动作</strong>，试着为它编排一段自己的开场白。</p>
 <a class="guide-card" href="#library"><i data-icon="PlayOne"></i><span><strong>打开动作列表</strong></span><i data-icon="Right"></i></a>
 
-<p>点<strong>重置</strong>旁的机器人图标，给左右两侧分别选择灵巧手或夹爪。切换到夹爪后，已有动作会按手指弯曲程度控制开合。</p>
+<p>机器人双手均使用 Wuji Hand 2 灵巧手。</p>
 
 <h2><i data-icon="Magic"></i>写一段能演出来的动作</h2>
 
@@ -15,6 +15,6 @@
 
 <p>播放时打开关节数据，观察手腕在哪一刻换向。觉得动作太急，可以让模型只延长挥手间隔，保留转头和收势。自选循环会按你选择的顺序播放，适合检查两段动作能否自然衔接。</p>
 
-<p>工作区的 <a class="guide-inline" href="#workspace"><code>actions</code></a> 目录保存已下载的示例和生成文件，修改后可回到动作列表重新生成。每段动作都会生成 100 Hz 的 <code>.npz</code> 轨迹并在 MuJoCo 中验证。仿真不检查灵巧手和夹爪碰撞，真机运行由设备控制程序负责。</p>
+<p>工作区的 <a class="guide-inline" href="#workspace"><code>actions</code></a> 目录保存已下载的示例和生成文件，修改后可回到动作列表重新生成。每段动作都会生成 100 Hz 的 <code>.npz</code> 轨迹并在 MuJoCo 中验证。仿真不检查灵巧手碰撞，真机运行由设备控制程序负责。</p>
 
 <aside class="guide-note"><i data-icon="Download"></i><p><strong>刷新前记得导出动作包。</strong> 刷新或关闭页面会清空工作区和会话。</p></aside>

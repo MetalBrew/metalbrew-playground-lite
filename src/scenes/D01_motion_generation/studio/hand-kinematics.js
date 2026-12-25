@@ -46,18 +46,12 @@ export function studioRobot(mj, { model, data, meta: { robot, controlled_q } }) 
   const hands = Object.fromEntries(
     ['left', 'right'].map((side) => {
       const prefix = `${side}/${side[0]}_`;
-      const drive = `dm_${side}_gripper_drive_joint`;
-      const jaw = indices.has(drive);
-      const palm_body = jaw ? `${side}/dm_${side}_gripper_base` : `${prefix}wrist`;
+      const palm_body = `${prefix}wrist`;
       const palm = lookup(mjOBJ_BODY, palm_body);
       palmIds[side] = palm;
       tipIds[side] = {};
       landmarks[`${side}_shoulder`] = lookup(mjOBJ_BODY, `${side}_shoulder_pitch_link`);
       landmarks[`${side}_elbow`] = lookup(mjOBJ_BODY, `${side}_elbow_link`);
-      if (jaw) {
-        tipIds[side].tcp = lookup(mjOBJ_SITE, side + '_tcp');
-        return [side, { palm_body, drive, column: indices.get(drive) }];
-      }
       const origin = vector(data.xpos, palm);
       const worldToPalm = new Matrix3().fromArray(data.xmat, 9 * palm);
       const digits = Object.fromEntries(
@@ -129,8 +123,6 @@ export function studioRobot(mj, { model, data, meta: { robot, controlled_q } }) 
     };
     const sides = Object.fromEntries(
       Object.entries(palmIds).map(([side, palm]) => {
-        if (hands[side].drive)
-          return [side, { tcp: position(site_xpos, tipIds[side].tcp), drive: pose[hands[side].column] }];
         const worldToPalm = new Matrix3().fromArray(xmat, 9 * palm);
         const palmToWorld = worldToPalm.clone().transpose();
         const origin = vector(xpos, palm);

@@ -18,7 +18,6 @@ import {
   keyikWeights,
   runtimeResources,
   sceneResources,
-  modelRoot,
   scenePhysicsFiles,
   scenePhysicsGroups,
   resourceIdentity,
@@ -993,7 +992,7 @@ export async function handlePhysicsMessage({ data: message }) {
     downloads.cancel();
     loadTask = loadTask.then(async () => {
       await ikTask;
-      const sceneId = message.sceneId ?? modelRoot(message.name ?? '');
+      const sceneId = message.sceneId ?? message.name ?? '';
       const resources = message.type === 'load' ? sceneResources(message.name, sceneId) : [];
       const environment = sceneId + resourceIdentity(resources);
       const groups = message.type === 'load' ? scenePhysicsGroups(message.name, sceneId) : [];
@@ -1152,7 +1151,7 @@ export async function createMotionBackend(name, id) {
     ...groups.flatMap(({ resources }) => resources.filter((key) => !retainedResources.has(key))),
   ];
   await Promise.all([initialize(id, null), downloads.load(keys)]);
-  const extension = await loadSceneModule(scriptSources(modelRoot(name)), 'physics');
+  const extension = await loadSceneModule(scriptSources(name), 'physics');
   const runtime = await prepare(name, id, extension, groups);
   progress('simulation', 'done', id);
   return {

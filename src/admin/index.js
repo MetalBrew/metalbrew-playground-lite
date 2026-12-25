@@ -12,6 +12,7 @@ import { moderation } from '../workshop/moderation.js';
 import { giftRequest } from '../authoring/gifts.js';
 import { giftManager } from './gifts.js';
 import '../ui/workspace.css';
+import '../ui/theme.js';
 import '../workshop/style.css';
 import './style.css';
 

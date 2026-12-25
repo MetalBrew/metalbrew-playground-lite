@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { strFromU8, unzipSync } from 'fflate';
+import { sourceModel, adaptFrames, travel } from '../../../authoring/motion-joints.js';
+import { adaptSource } from '../studio/direct.js';
 import { packageVersion } from '../studio/package-format.js';
 
 test('D01 presets match the sources and the validated physics model', () => {
@@ -31,5 +33,37 @@ test('D01 presets match the sources and the validated physics model', () => {
     assert.equal(strFromU8(files['motion.json']), JSON.stringify(source), id);
     assert.equal(report.passed, true, id);
     assert.equal(report.checks.tracking, 'passed', id);
+  }
+});
+
+test('older single and dual gripper clips map to the same hand poses in JSON and NPZ', () => {
+  const { robot } = JSON.parse(readFileSync(new URL('../runtime/physics.json', import.meta.url)));
+  assert.equal(robot.end_effector, 'wuji_hand2');
+  const { joint_names: joints } = robot;
+  for (const sides of [['right'], ['left'], ['left', 'right']]) {
+    const names = joints.slice(0, 19);
+    const tracks = {};
+    for (const side of ['right', 'left']) {
+      if (sides.includes(side)) {
+        const drive = 'dm_' + side + '_gripper_drive_joint';
+        names.push(drive);
+        tracks[drive] = [
+          [0, 0],
+          [1, travel],
+        ];
+      } else names.push(...joints.filter((name) => name.startsWith(side + '/')));
+    }
+    const original = sourceModel(names, robot);
+    assert.deepEqual(original.joint_names, names);
+    assert.equal(sourceModel(names.toReversed(), robot), null);
+    const angles = original.home.map((v, i) => (names[i] in tracks ? travel : v));
+    const pose = adaptFrames(names, angles, robot);
+    const source = adaptSource(JSON.stringify({ duration: 1, loop: false, tracks }));
+    const converted = JSON.parse(source).tracks;
+    assert.equal(Object.keys(converted).length, sides.length * 15);
+    assert.deepEqual(
+      [...pose],
+      joints.map((name, i) => converted[name]?.[1][1] ?? robot.home[i]),
+    );
   }
 });

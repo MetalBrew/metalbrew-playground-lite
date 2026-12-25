@@ -2,6 +2,10 @@
 
 [返回 AGENTS.md](../../AGENTS.md)
 
+## Lite 字标
+
+所有页面复用 [createWordmark](../../src/ui/wordmark.js) 和[公共样式](../../src/ui/wordmark.css)。字标只允许两种形式，完整组合为 LOGO + MetalBrew 官方 SVG 字标 + Playground Lite，空间不足时只显示 LOGO。不得用字体重排 MetalBrew，也不得省略组合中的部分文字。检查窄屏与手机横屏时，以容器可用宽度决定显示哪种形式。
+
 ## 目录结构
 
 | 路径 | 当前职责与新增内容归属 |
@@ -24,7 +28,7 @@
 `ui/` 保存双语首页与样式，`models/` 放可读的 MJCF，`scripts/` 放运行脚本，`teleop/` 保存录制，`build/` 放离线生成源，`runtime/` 放生成模型、图像和专属网格。
 构建时将 build/assets/ 的 OBJ、CAD 和预编译缓存按版本提供给工作区 scene/assets/。
 Vite 将 runtime 和 teleop 直接映射到部署路径 `scenes/<ID>/` 和 `scenes/<ID>/teleop/`，无需在 public 下再维护副本。
-同一例程的末端变体使用 `hand/`，多文件功能可以在该例程内再分目录。新增共享代码按功能放入现有公共目录，例程之间避免互相导入私有实现。
+一个工位只维护一份环境，机器人节点通过 `robots[].effector` 选择公共末端。多文件功能可以在该例程内再分目录。新增共享代码按功能放入现有公共目录，例程之间避免互相导入私有实现。
 文件名描述职责，JS 文件沿用所在模块的 kebab-case，Python 模块用 snake_case，例程目录遵循 [编号规则](new-scene.md#2-归类与编号)。
 
 例程 ID 管理页面、脚本和录制，配置中的 `model` 指定模型归属。私有模型与例程同名。
@@ -75,7 +79,7 @@ uv run --project ../metalbrew_os_beta --no-sync --with mujoco==4.2.0 python reso
 uv run --project ../metalbrew_os_beta --no-sync --with mujoco==4.2.0 python resources/native.py resources.notebook.model
 ```
 
-[模型导出器](../../resources/models/export.py) 从工作区配置汇总工位和末端变体，按模型键去重。
+[模型导出器](../../resources/models/export.py) 从工作区配置汇总工位，按模型键去重。
 单独构建、更新部署文件和生成可编辑 XML 的步骤见[工位构建](new-scene.md#工位构建)。
 
 源模型、场景导出、预览、录制以及 Python 或 XR 发布资源变更时，提交与代码匹配的部署输入。

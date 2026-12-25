@@ -17,7 +17,7 @@ notebook.ipynb                  可选
 scene/
   ui/                          home_zh.html、home_en.html，可选 panel.css、preview.webp
   models/                      world.xml、objects.xml、robot.json、scene.gltf、camera.json
-    hand/                      可选灵巧手变体，共用同级目录外的物体和网格
+    mounts.xml、poses.json      可选的任务附件及初始姿态差异
   assets/                      原始几何、图片、许可、meshes/ 和 textures/
   scripts/                     页面、物理、视觉或录制脚本
   teleop/                      可选 demo.json 和 demo.mbxr
@@ -28,7 +28,7 @@ scene/
   双语首页始终随包导出，Notebook 作为独立用户文件保留当前内容。
 - `model` 用于内置安装源和模型标识。导入后可改名。工作区内 `scene` 指向主 XML，`objects` 指向附加文件。
   主 XML 的 include 相对 `scene/models/`，网格 file 相对 `scene/`。附加文件的网格和纹理相对于该文件。
-  主模型扩展引用示例为 `<include file="/assets/models/robot/gripper.xml#left_shoulder_pitch_link" />`。
+  例如 `<include file="meshes.xml" />` 引用同目录下的网格定义。
   仅机器人、标准桌等通用资源在只读挂载中。Agent 可用 `list_files`、`read_file`、`copy_file` 访问 `/assets/index.json` 列出的内容。
   视觉缓存按资源哈希共享，ZIP 仍需兼容的 Lite 运行时。
 - `robots` 描述实例。省略时创建一台 Cyan，设为 `[]` 可只保留环境。所有 ID 地位相同，包括 `main`。ID 以英文字母开头，后接字母、数字、下划线或短横线，在场景内唯一。
@@ -36,21 +36,21 @@ scene/
   机型还可选 `semi_lv1_lift`，升降版使用夹爪。根节点位置单位为米，旋转按 wxyz。颜色可用六位十六进制 RGB 指定。ZIP 保留布局，REAL 配对和运行期身份只在当前会话中有效。
 - 点击顶栏的机器人头像，同时打开「机器人」列表和模拟交互屏。机器人型号和执行器分别由 `model` 和 `effector` 指定。可在列表中点选、添加、编辑或移除一行。
   位置和朝向在 `playground.json` 中设置。多机时可点头顶的名字切换当前视图。标签位于场景图层，拍摄的图片中不含标签。
-- 主 XML 可只含环境，例如 `<mujoco><compiler angle="radian"/><worldbody/></mujoco>`。装配器从共享模型加载所需机型。
-  内含机器人的工作站 XML 提供带工具和约束的局部模板，模板本身不占用实例。每台机器人在编译时获得 `ID/` 前缀，SDK 使用实例内的关节名。
+- 主 XML 只描述环境，例如 `<mujoco><compiler angle="radian"/><worldbody/></mujoco>`。装配器从共享模型加载所需机型。
+  工作站附件和任务约束放入 `mounts.xml`，按机器人实例绑定。每台机器人在编译时获得 `ID/` 前缀，SDK 使用实例内的关节名。
   时钟、场景脚本、物体和传感器按世界运行，控制器、遥操目标和升降目标按实例保存。重编译会使旧的实验快照失效。
 - 物理脚本可在 `bind(meta, indices, tools, scoped, model)` 中解析当前场景的引用。
-  按工具访问 `tool.profile`、`tool.body(name)` 并用 `scoped(ref, tool.id)` 限定具名引用。工具列表可能为空。
+  按工具访问 `tool.effector`、`tool.body(name)` 和 `tool.fingers(tips)` 并用 `scoped(ref, tool.id)` 限定具名引用。工具列表可能为空。
   视觉脚本的帧回调接收 `(frame, nodes)`，用 `nodes.body(id)` 和 `nodes.geom(id)` 从当前物理 ID 查找原始 glTF 节点。
-- 模型装配给各实例的关节、相机、末端和约束分配独立名称，复用网格。已有道具可在 world.xml 内移除、调整或重排，同步维护脚本引用、装饰网格和手部变体。新增道具优先放入 objects.xml。
+- 模型装配给各实例的关节、相机、末端和约束分配独立名称，复用网格。已有道具可在 world.xml 内移除、调整或重排，同步维护脚本引用和装饰网格。新增道具优先放入 objects.xml。
   Agent 先用 `inspect_environment` 查看运行实例，再读取工作区配置。
   将一组布局和 MJCF 修改写入文件后，调用 `scene(action="reload")`，核对生效的实例、位置和场景。
   重载后重新创建 [SDK 句柄](notebook-api.md#在同一场景中控制多台机器人)。
 - `mode` 为升降机器人 `dynamics` 或带场景控制器的 `workcell`。两者均由 MuJoCo 推进，并支持工作区内的 `scene/scripts/physics.js`。
   升降版须关闭 `teleop`。重载时先在候选 Worker 验证初始化和首帧，失败时保留当前场景。`teleop` 和 `real` 独立声明。
-  遥操要求工作站模型与匹配的 IK，`solver` 选 KeyIK、DAQP 或 SuperSonicLite。`effectors` 和 `effector` 定义支持集合与默认末端。
-  夹爪用 models/，灵巧手用 models/hand/。相同的物体及自由关节须保留稳定名称。
-- `engines` 可声明 Jolt。每个变体附加的 JSON 放入 `resources` 文件名列表，对应 `runtime.resources` 中去掉后缀的键。
+  遥操要求工作站模型与匹配的 IK，`solver` 选 KeyIK、DAQP 或 SuperSonicLite。
+  工作区从 `robots[].effector` 读取每个实例的末端，默认为 `gripper`。两种末端共用同一工位。起始姿态存在差异时，`poses.json` 按末端提供关节初值和 IK 目标。
+- `engines` 可声明 Jolt。工位附加的 JSON 放入 `resources` 文件名列表，对应 `runtime.resources` 中去掉后缀的键。
   `assets` 是安装时额外复制到私有目录的站点资源键。`recording` 声明独立演示的录制能力，例程可提供 scripts/recording.js 校验帧。
   `demo` 指向录制清单，清单的 file 为工作区内的轨迹路径。
 - 执行器切换按名称迁移关节、道具状态和时钟并更新相机及渲染绑定。工作区、聊天和 Python 保持。修改主模型、脚本、相机或配置后重置场景，应用修改时会重建运行时。重置工作区会回到初始或导入时的文件版本。
@@ -165,6 +165,21 @@ Agent 在普通聊天的 SIM 中也能用以下参数导出网格。
   原有碰撞几何由 MJCF 独立定义，改变尺寸时需同步修改。
 - 位姿精修。使用 [RUA.model 和 RUA.pose](notebook-api.md#rua-机器人直推)。CAD WASM 以局部三角网格做边缘对齐，不会推断 CAD 草图、约束或参数历史。
 
+## 摄像机节点
+
+`playground.json` 的可选 `cameras` 数组定义 SIM 环境相机。省略时提供一台俯视相机 Top，显式空数组不创建。例子中只有 Cyan 的 RUA 默认能读取 Desk。
+
+```json
+{
+  "cameras": [
+    {"id":"Top","position":[0.4,0,1.32],"target":[0.4,0,0.74],"fov":84},
+    {"id":"Desk","position":[1.2,-0.65,1.35],"target":[0.4,0,0.74],"fov":60,"note":"桌子前方","robots":["Cyan"]}
+  ]
+}
+```
+
+坐标单位为米，Z 向上。position 为镜头位置，target 为注视点。fov 为垂直视场角，取值 1 到 179 度，默认 60。ID 以英文字母开头，后续可用英文字母、数字、下划线和连字符。可通过相机面板、例程 JSON 或普通 Agent 的 `camera_node` 增删和编辑 SIM 相机。面板内的滑块和数值输入同步调整视场角。拖动时吸附到默认角度，普通相机为 60°，内置 Top 为 84°。方向键和数值输入保留微调。已打开的浮窗及视场线框实时预览，保存后写入例程。REAL 的配对镜头仅在当前页面连接期间存在，不写入例程。接入步骤见[设备与录制开发](devices.md#摄像机节点与浮窗)。
+
 ## 为 RUA 授权物体几何
 
 在 playground.json 增加可选的 models。每个 ID 指一种已知形状。SIM 和 REAL 用相同声明，真机请先核对型号、装配和实际尺寸。
@@ -194,7 +209,7 @@ Agent 在普通聊天的 SIM 中也能用以下参数导出网格。
 
 ## 加载与生命周期
 
-- [配置解析](../../src/workspace/config.js) 从同一份配置派生模型键、执行器列表、遥操、真机和运行环境。
+- [配置解析](../../src/workspace/config.js) 从同一份配置派生工位键、机器人布局、遥操、真机和运行环境。
   [文件状态](../../src/workspace/store.js) 保存当前页面内的项目差异，聊天记录由 [会话模块](../../src/create/storage.js) 管理。
 - 同一例程并发打开时共享安装任务，完成或失败后释放任务。切换到首个支持遥操的桌面例程时才初始化输入模块。播放当前例程的演示可直接读取活动工作区。播放时收起左右侧栏和顶栏，按演示栏的实际宽度取景。
   退出时先移除演示栏，工作区挂载完成再显示右栏。
@@ -203,7 +218,7 @@ Agent 在普通聊天的 SIM 中也能用以下参数导出网格。
 ## 实验室
 
 D01 动作生成和 D03 视频模仿通过 playground.json 的 lab 入口载入各自的 index.js。
-两者共享创作侧栏、工作区、聊天、NumPy 执行环境及动作精修技能，保留专用播放器和动作通道。D03 的顶栏计时和倍率来自视频播放进度和播放速率，关闭视频或重置后回到零点。
+两者共享创作侧栏、工作区、聊天、NumPy 执行环境及动作精修技能，保留专用播放器和动作通道。两者均使用双 Wuji Hand 2。旧夹爪动作在读取时转换为手指关节。顶栏显示当前动作或视频进度，未载入和重置后显示 `--:--`。
 空闲预览采样框架的 [OS 桌面呼吸](../../src/simulation/idle.js)，不覆盖选中的时间轴，不向真机发送预览帧。
 
 D03 初始化只取首段。其余示例由列表选择或 show_motion 按需下载。
@@ -265,7 +280,7 @@ MJCF、视觉 JSON、`visual.js` 的 `root`、`observe` 和视觉 JSON 相机共
 
 ### 模型引用
 
-将需要引用 MuJoCo 对象的扩展数据写入各变体的 `robot.json` 的 `bindings`。
+将需要引用 MuJoCo 对象的扩展数据写入工位的 `robot.json` 的 `bindings`。
 例如 `{"task":{"pad":{"$mj":"geom","name":"objects/pad"}}}` 会在编译后将几何体当前编号写入 `runtime.meta.task.pad`。
 可引用 body、joint、geom、site、actuator、pair 和 equality。使用关节名与 `qpos` 或 `dof` 取得位置或速度起始地址。
 优先给接触几何体命名，匿名接触面只能通过 `contact`、刚体名与该刚体内唯一的 `contype` 组合引用。缺失或歧义会在加载时报告。

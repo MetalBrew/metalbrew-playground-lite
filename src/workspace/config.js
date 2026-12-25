@@ -1,14 +1,12 @@
+import { cameraLayout } from './cameras.js';
 import { layout } from './layout.js';
 import { locale } from '../locales/index.js';
 
-export function modelKey(config, effector = config.effector) {
-  return config.model + (effector === 'hand' ? '/hand' : '');
-}
 export function projectEnvironment(config) {
   return {
     workspace: true,
     mode: config.mode,
-    scene: modelKey(config),
+    scene: config.model,
     packages: ['numpy'],
     robot: { dynamics: 'semi_lv1_lift', workcell: 'semi_lv1' }[config.mode],
     teleop: config.teleop,
@@ -39,24 +37,17 @@ export function configuredEntry(base, source) {
     );
   if (config.solver && !['KeyIK', 'DAQP', 'SuperSonicLite'].includes(config.solver))
     throw Error('Invalid solver');
-  if (config.effectors || config.effector) {
-    if (
-      !Array.isArray(config.effectors) ||
-      !config.effectors.includes(config.effector) ||
-      config.effectors.some((name) => !['hand', 'gripper'].includes(name) || config.mode !== 'workcell')
-    )
-      throw Error('Invalid end effector');
-  }
   layout(config);
+  cameraLayout(config);
   return describeEntry(base, config);
 }
 
 export function describeEntry(base, config) {
-  const entry = {
+  return {
     ...base,
     config,
     engines: config.engines,
-    preview: modelKey(config),
+    preview: config.model,
     teleop: config.teleop,
     sim2real: config.real,
     get title() {
@@ -66,15 +57,19 @@ export function describeEntry(base, config) {
       return config.summary?.[locale] ?? base.summary;
     },
   };
-  if (config.effectors)
-    entry.endEffectors = Object.fromEntries(config.effectors.map((e) => [e, modelKey(config, e)]));
-  else delete entry.endEffectors;
-  return entry;
 }
 
 const runtimeKeys = [
-  'scene', 'model', 'mode', 'effector', 'teleop', 'real', 'effectors', 'solver',
-  'engines', 'stereo', 'demo', 'title',
+  'scene',
+  'model',
+  'mode',
+  'teleop',
+  'real',
+  'solver',
+  'engines',
+  'stereo',
+  'demo',
+  'title',
 ];
 
 export function sameConfig(a, b) {
@@ -85,4 +80,5 @@ export function sameConfig(a, b) {
   return keys.length === Object.keys(b).length && keys.every((key) => sameConfig(a[key], b[key]));
 }
 
-export const runtimeChanged = (current, next) => runtimeKeys.some((key) => !sameConfig(current[key], next[key]));
+export const runtimeChanged = (current, next) =>
+  runtimeKeys.some((key) => !sameConfig(current[key], next[key]));

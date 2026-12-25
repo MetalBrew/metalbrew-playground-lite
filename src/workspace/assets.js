@@ -23,46 +23,40 @@ for (const name of shared) {
   );
 }
 
-export function modelFolder(key) {
-  return key.endsWith('/hand') ? 'scene/models/hand/' : 'scene/models/';
-}
-
-export async function modelSource(project, key) {
-  const path = JSON.parse(project.files.get('playground.json')).scene.replace(
-    /^scene\/models\//,
-    modelFolder(key),
-  );
+export const modelFolder = 'scene/models/';
+async function modelSource(project) {
+  const path = JSON.parse(project.files.get('playground.json')).scene;
   const template = project.files.get(path);
   if (typeof template !== 'string') throw Error('Missing ' + path);
-  async function expand(text, stack) {
-    const includes = [...text.matchAll(/<include\s+file="([^"]+)"\s*\/>/g)];
-    const parts = await Promise.all(
-      includes.map(async ([, file]) => {
-        if (stack.includes(file)) throw Error('Recursive include ' + file);
-        const [name, selector] = file.split('#');
-        const source = name.startsWith('/assets/')
-          ? await models.get(name)?.()
-          : project.files.get('scene/models/' + name);
-        if (typeof source !== 'string') throw Error('Missing ' + name);
-        if (selector) {
-          const doc = new DOMParser().parseFromString(source, 'application/xml');
-          const body = [...doc.querySelectorAll('body')].find(
-            (node) => node.getAttribute('name') === selector,
-          );
-          if (!body) throw Error('Missing robot body ' + selector);
-          return new XMLSerializer().serializeToString(body);
-        }
-        return expand(source.replace(/<\/?mujocoinclude>/g, ''), [...stack, file]);
-      }),
-    );
-    let i = 0;
-    return text.replace(/<include\s+file="[^"]+"\s*\/>/g, () => parts[i++]);
-  }
-  return expand(template, []);
+  return expand(project, template, []);
 }
 
-export async function modelInputs(project, key) {
-  let xml = await modelSource(project, key);
+async function expand(project, text, stack) {
+  const includes = [...text.matchAll(/<include\s+file="([^"]+)"\s*\/>/g)];
+  const parts = await Promise.all(
+    includes.map(async ([, file]) => {
+      if (stack.includes(file)) throw Error('Recursive include ' + file);
+
+      const source = file.startsWith('/assets/')
+        ? await models.get(file)?.()
+        : project.files.get(modelFolder + file);
+      if (typeof source !== 'string') throw Error('Missing ' + file);
+      return expand(project, source.replace(/<\/?mujocoinclude>/g, ''), [...stack, file]);
+    }),
+  );
+  let i = 0;
+  return text.replace(/<include\s+file="[^"]+"\s*\/>/g, () => parts[i++]);
+}
+
+export async function robotTemplate(robot) {
+  const file = robot.model === 'semi_lv1_lift' ? 'lift' : 'robot/' + robot.effector;
+  const path = '/assets/models/' + file + '.xml';
+  const xml = await models.get(path)();
+  return expand(null, xml, [path]);
+}
+
+export async function modelInputs(project) {
+  let xml = await modelSource(project);
   const assets = new Map();
   const files = new Set([...xml.matchAll(/\bfile="([^"]+)"/g)].map((match) => match[1]));
   const names = await meshAssets(project, 'scene/', files, assets);

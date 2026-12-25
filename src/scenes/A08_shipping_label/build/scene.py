@@ -230,6 +230,18 @@ class ShippingLabelScene(RobotScene):
 
     box_texture_atlases: ClassVar = {"objects/carton": CARTON_ATLAS}
 
+    def configure_mounts(self, mounts):
+        from xml.etree import ElementTree as ET
+
+        for side in ("left", "right"):
+            for part in ("thumb", "index_finger"):
+                ET.SubElement(
+                    mounts,
+                    "contact-mask",
+                    body=f"{side}/{side[0]}_{part}_tip_sensor_frame",
+                    bits=str(SCISSOR_HANDLE),
+                )
+
     def configure_spec(self, spec):
         for side in ("left", "right"):
             spec.add_equality(

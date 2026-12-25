@@ -18,10 +18,10 @@
 
 | 文件 | 编辑方式 |
 | --- | --- |
-| playground.json | title 和 summary 提供 zh、en。home 使用 scene/ui/home_{lang}.html。scene 和 objects 指向模型入口。mode、model、teleop、real、effectors、effector 只填写当前模型支持的能力。 |
+| playground.json | title 和 summary 提供 zh、en。home 使用 scene/ui/home_{lang}.html。scene 和 objects 指向模型入口。mode、model、teleop、real 描述工位与能力。每台机器人的机型和末端写在 robots[].model 和 robots[].effector。 |
 | README.md、notebook.ipynb | 说明场景目标、复现步骤、依赖、素材作者及许可。Notebook 可选。用稳定的 cell id，重启后从第一格运行。 |
 | scene/models/world.xml、objects.xml | 前者是基础世界，后者放可独立应用的增量物体、灯、相机与约束。主世界网格相对 scene/，增量 CAD、网格和 PNG 相对物体文件所在目录。 |
-| scene/models/robot.json、scene.gltf、camera.json | 动力学关节 home、工作站 initial.qpos 与控制映射随模型而定。同步维护 glTF 节点、网格、关节索引。camera.position 与 target 是渲染器的相机和目标。可选 hand/ 变体也要检查。 |
+| scene/models/robot.json、scene.gltf、camera.json | 动力学关节 home、工作站 initial.qpos 与控制映射随模型而定。同步维护 glTF 节点、网格、关节索引。camera.position 与 target 是渲染器的相机和目标。需要时检查 mounts.xml 中的任务附件和 poses.json 中的起始姿态。 |
 | scene/ui/ | home_zh.html、home_en.html、可选 panel.css 和 preview.webp。预览图随 ZIP 导出。 |
 | scene/assets/ | 例程独有网格、纹理、说明及授权文件。自定义脚本可从 @lite/assets 导入 asset 后调用 asset('label.png')。 |
 | scene/scripts/ | 需要定制时再增加页面、物理、渲染模块或 Python 脚本。 |
@@ -97,11 +97,11 @@ Agent 可查阅 `/examples/A03_parcel/scripts/index.js` 和同目录的 `physics
 
 ## 发布前逐项验收
 
-1. 在空闲 SIM 中重置，检查工作台、物体、灯光、相机、碰撞、关节和两个末端变体。仅声明实际可用的功能。不要用真机测试第三方脚本。
+1. 在空闲 SIM 中重置，检查工作台、物体、灯光、相机、碰撞、关节和各机器人末端。仅声明实际可用的功能。不要用真机测试第三方脚本。
 2. 切换中英文、浅深色，逐个点开入口。检查脚本报错、Notebook 重启运行和资源路径。导出后重新导入独立副本，确认不依赖原槽位或私有缓存。
 3. 整理 README 与许可，逐个核对包内文件。去掉个人信息、设备地址、密钥、未授权图片及私有数据。发布会排除 runs/、聊天和 Notebook 输出。其他工作区文件会进入 ZIP。
    自动检查无法判断文件内容是否含秘密。
-4. Agent 用 workshop 的 check 操作检查文件、配置、导入和各变体的模型编译，检查返回的路径与体积。ZIP 最多 4 MiB，展开最多 128 MiB、3000 项。
+4. Agent 用 workshop 的 check 操作检查文件、配置、导入和当前机器人布局的模型编译，检查返回的路径与体积。ZIP 最多 4 MiB，展开最多 128 MiB、3000 项。
    过大时精简网格、图片或录制，保留依赖和许可。
 5. 点击工作区「发布」，选择「我自己发布」或「Agent 帮我发布」。后者打开聊天并填入可编辑的发布任务，发送后开始检查。默认从场景相机取景，已有自定义封面可复用。
    可拍摄当前视角、上传 PNG/JPEG/WebP 或恢复默认视角。图片会裁为 16:9，保存到 scene/ui/preview.webp。

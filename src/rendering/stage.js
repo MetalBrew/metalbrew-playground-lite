@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { Downloads, manifest } from '../scenes/downloads.js';
 import { scriptSources, loadSceneModule } from '../workspace/modules.js';
-import { modelResources, modelRoot, sceneAsset } from '../scenes/resources.js';
+import { modelResources, sceneAsset } from '../scenes/resources.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -192,19 +192,29 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   leftAccent.position.set(-1.5, 1.8, 1);
   leftAccent.target.position.set(0.2, 1.1, 0);
   scene.add(leftAccent, leftAccent.target);
-  const rightAccent = new THREE.DirectionalLight(
-    new THREE.Color().setHSL(h, s / 2, l, THREE.SRGBColorSpace),
-    2.2,
-  );
+  const rightTint = new THREE.Color().setHSL(h, s / 2, l, THREE.SRGBColorSpace);
+  const rightAccent = new THREE.DirectionalLight(rightTint, 2.2);
   rightAccent.position.set(1.5, 1.6, -1.8);
   rightAccent.target.position.set(0.2, 1.1, 0);
   scene.add(rightAccent, rightAccent.target);
 
+  // Two 0.4 m squares per repeat. Mipmaps soften the pattern towards the horizon.
+  const tile = 206;
+  const checker = new THREE.DataTexture(
+    new Uint8Array([255, 255, 255, 255, tile, tile, tile, 255, tile, tile, tile, 255, 255, 255, 255, 255]),
+    2,
+    2,
+  );
+  checker.wrapS = checker.wrapT = THREE.RepeatWrapping;
+  checker.repeat.set(150, 150);
+  checker.generateMipmaps = true;
+  checker.minFilter = THREE.NearestMipmapLinearFilter;
+  checker.needsUpdate = true;
   const floorGeometry = new THREE.PlaneGeometry(120, 120);
   const floor = new THREE.Mesh(
     floorGeometry,
     new THREE.MeshStandardMaterial({
-      color: '#151515',
+      map: checker,
       roughness: 0.92,
       metalness: 0.08,
     }),
@@ -213,29 +223,6 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   floor.position.y = -0.012;
   floor.receiveShadow = true;
   scene.add(floor);
-
-  const grids = [];
-  for (const [divisions, opacity] of [
-    [120, 0.08],
-    [30, 0.16],
-  ]) {
-    const grid = new THREE.GridHelper(30, divisions, '#8c8c8c', '#8c8c8c');
-    grid.position.y = -0.004;
-    grid.material.transparent = true;
-    grid.material.vertexColors = false;
-    grid.material.toneMapped = true;
-    grid.material.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <fog_fragment>',
-        '#include <fog_fragment>\n#ifdef USE_FOG\ngl_FragColor.a *= 1.0 - fogFactor;\n#endif',
-      );
-    };
-    grid.material.opacity = opacity;
-    grid.material.depthWrite = false;
-    grid.renderOrder = 2;
-    scene.add(grid);
-    grids.push(grid);
-  }
 
   const camera = new THREE.PerspectiveCamera(38, 1, 0.03, 100);
   let winter;
@@ -271,7 +258,8 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   let active = null;
   let tick = null;
   let onTarget = null;
-  let handlesEnabled = false;
+  let handlesEnabled = false,
+    placement;
   let wristMarkers;
   let loading = false;
   let handleMode = 'mixed',
@@ -370,6 +358,10 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
       handle.addEventListener('change', invalidate);
       handle.addEventListener('objectChange', () => {
         target.updateMatrixWorld();
+        if (placement) {
+          placement.change();
+          return;
+        }
         handleMatrix.copy(worldToStation).multiply(inverseBasis).multiply(target.matrixWorld).multiply(basis);
         const e = handleMatrix.elements;
         onTarget?.(side, [
@@ -388,13 +380,14 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   let handlesVisible = false;
   function refreshHandles() {
     handlesVisible = false;
-    handles.forEach(({ transforms }) =>
+    handles.forEach(({ transforms }, side) =>
       transforms.forEach(({ handle, helper, mode }) => {
         helper.visible =
           !loading &&
-          handlesEnabled &&
           !!active &&
-          (handleMode === 'mixed' || handleMode === mode) &&
+          (placement
+            ? side === 0 && placement.mode === mode
+            : handlesEnabled && (handleMode === 'mixed' || handleMode === mode)) &&
           (!dragged || dragged === handle);
         if (helper.visible && !helper.parent) scene.add(helper);
         else if (!helper.visible && helper.parent) helper.removeFromParent();
@@ -530,6 +523,7 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
         viewportHeight,
       );
     else camera.clearViewOffset();
+    camera.dispatchEvent({ type: 'projectionchange' });
     invalidate();
   }
   function setViewInsets(value) {
@@ -664,7 +658,51 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     invalidate();
   }
 
+  // Placement borrows the first teleoperation handle. Its local axes use the
+  // simulation's Z-up basis, independent of the selected robot's IK frame.
+  function editPlacement({ position, quaternion, camera: lens, change }) {
+    setHandles(false);
+    cancelHandle();
+    const { target, transforms } = handles[0];
+    const orientation = new Quaternion().setFromRotationMatrix(basis);
+    placement = {
+      change() {
+        if (placement.mode === 'translate') position.copy(target.position).applyMatrix4(inverseBasis);
+        else quaternion.copy(target.quaternion).premultiply(cameraToWorld).normalize();
+        change();
+      },
+    };
+    function mode(value) {
+      cancelHandle();
+      placement.mode = value;
+      target.position.copy(position).applyMatrix4(basis);
+      target.quaternion.copy(orientation);
+      if (value === 'rotate') target.quaternion.multiply(quaternion);
+      target.updateMatrixWorld();
+      for (const { handle, mode, resize } of transforms) {
+        const translate = mode === 'translate';
+        handle.showX = handle.showY = translate || lens;
+        handle.showZ = translate || !lens;
+        handle.showXY = handle.showYZ = handle.showXZ = translate;
+        handle.showE = handle.showXYZE = false;
+        resize(translate ? 0.76 : 0.64);
+      }
+      refreshHandles();
+      invalidate();
+    }
+    return {
+      mode,
+      dispose() {
+        cancelHandle();
+        placement = null;
+        for (const { handle } of transforms) handle.showX = handle.showY = handle.showZ = true;
+        setHandleMode(handleMode);
+      },
+    };
+  }
+
   function showWristMarkers(bodies, { wrists, render_bodies }) {
+    if (placement) return;
     if (handlesEnabled) setHandles(false);
     wristMarkers ??= [
       createWristMarker('L', '#2474df', '#12388c'),
@@ -683,6 +721,7 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   }
 
   function setHandles(enabled, targets, callback) {
+    if (placement) return;
     if (wristMarkers?.[0].parent) {
       wristMarkers.forEach((marker) => marker.removeFromParent());
       invalidate();
@@ -710,6 +749,7 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   }
 
   function setHandleMode(mode) {
+    if (placement) return;
     if (dragged) cancelHandle();
     handleMode = mode;
     hovered = null;
@@ -787,11 +827,10 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     syncDecorations();
     invalidate();
   });
-  const unobserveTheme = observeTheme((theme) => {
-    const light = theme === 'light';
-    scene.background.set(light ? '#ced7d8' : '#141414');
+  function setLighting(light) {
+    scene.background.set(light ? '#d5dddc' : '#191a1d');
     scene.fog.color.copy(scene.background);
-    floor.material.color.set(light ? '#657373' : '#151515');
+    floor.material.color.set(light ? '#727d7c' : '#26272a');
     scene.environmentIntensity = light ? 0.45 : 0.3;
     key.color.set(light ? '#ffffff' : '#f4f6f5');
     key.intensity = light ? 1.55 : 1.4;
@@ -799,15 +838,38 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     ambient.groundColor.set(light ? '#929a99' : '#5b5b5b');
     ambient.intensity = light ? 0.75 : 0.65;
     leftAccent.color.set(light ? '#ffffff' : '#00b992');
-    rightAccent.color.copy(
-      light ? leftAccent.color : new THREE.Color().setHSL(h, s / 2, l, THREE.SRGBColorSpace),
-    );
+    rightAccent.color.copy(light ? leftAccent.color : rightTint);
     leftAccent.intensity = light ? 0.4 : 1.5;
     rightAccent.intensity = light ? 0.3 : 1.2;
-    grids.forEach((grid, index) => {
-      grid.material.color.set(light ? '#183c40' : '#8c8c8c');
-      grid.material.opacity = index ? 0.16 : 0.08;
+  }
+
+  // Issue camera draws synchronously. Restore the viewport before any GPU readback resolves.
+  function withCameraScene(render) {
+    const target = renderer.getRenderTarget();
+    const background = scene.background;
+    const dark = currentTheme() === 'dark';
+    const hidden = [];
+    scene.traverseVisible((object) => {
+      if (object.isReflector || object.layers.mask === 1 << overlayLayer) {
+        hidden.push(object);
+        object.visible = false;
+      }
     });
+    try {
+      if (dark) setLighting(true);
+      return render();
+    } finally {
+      scene.background = background;
+      if (dark) setLighting(false);
+      for (const object of hidden) object.visible = true;
+      renderer.setRenderTarget(target);
+    }
+  }
+
+  const unobserveTheme = observeTheme((theme) => {
+    const light = theme === 'light';
+    setLighting(light);
+    canvas.parentElement?.style.setProperty('--scene-sky', '#' + scene.background.getHexString());
     winter?.setTheme(light);
     teleopRuler.setTheme(theme);
     occlusion?.setTheme(theme);
@@ -821,6 +883,10 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     transitionCamera,
     updateTeleopFrame,
     setHandles,
+    editPlacement,
+    get viewInsets() {
+      return viewInsets ?? {};
+    },
     showWristMarkers,
     setHandleMode,
     setLoading,
@@ -829,6 +895,7 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     update,
     invalidate,
     renderFrame,
+    withCameraScene,
     scene,
     camera,
     renderer,
@@ -965,14 +1032,7 @@ async function simplifyRobot(originals) {
   return geometries;
 }
 
-export async function loadModel(
-  key,
-  downloads,
-  progress = () => {},
-  invalidate,
-  project,
-  sceneId = modelRoot(key),
-) {
+export async function loadModel(key, downloads, progress = () => {}, invalidate, project, sceneId = key) {
   const keys = project ? [] : modelResources(key);
   const bytes = await downloads.load(keys);
   progress('active');
@@ -1242,9 +1302,9 @@ export async function loadModel(
       const ghost = original.clone();
       ghost.onBeforeCompile = original.onBeforeCompile;
       ghost.customProgramCacheKey = original.customProgramCacheKey;
+      // Preserve depth writes so later overlays respect the SIM silhouette.
       ghost.transparent = true;
       ghost.opacity *= opacity;
-      ghost.depthWrite = false;
       ghosts.set(original, ghost);
       return ghost;
     }
@@ -1279,19 +1339,16 @@ export async function loadModel(
     fade(start);
   }
   const templates = new Map();
+  const attachments = bodies.filter((body) => body?.userData.name?.startsWith('held/'));
   const robotKey = (spec) =>
     spec.model === 'semi_lv1_lift'
       ? 'shared/lift'
       : spec.effector === 'hand'
-        ? 'shared/tabletop/hand'
-        : 'shared/tabletop';
-  const ownKey = robotKey({
-    model: bodies.some((b) => b?.userData.name === 'lift_mast') ? 'semi_lv1_lift' : 'semi_lv1',
-    effector: key.endsWith('/hand') ? 'hand' : 'gripper',
-  });
+        ? 'shared/wuji'
+        : 'shared/position';
   async function prepareRobots(robots = []) {
     const keys = new Set(robots.map(robotKey));
-    keys.delete(ownKey);
+    keys.delete(key);
     await Promise.all(
       [...keys].map((id) => {
         if (!templates.has(id)) {
@@ -1316,7 +1373,11 @@ export async function loadModel(
   }
   function robotBodies(spec) {
     const id = robotKey(spec);
-    return id === ownKey ? bodies : templates.get(id)?.bodies;
+    const robot = id === key ? bodies : templates.get(id).bodies;
+    if (spec.model === 'semi_lv1_lift') return robot;
+    const base = bodies.find((body) => body?.userData.name === 'base_link');
+    if (!base || key === 'shared/lift') return robot;
+    return robot.map((body) => (body?.userData.name === 'base_link' ? base : body)).concat(attachments);
   }
   progress('done');
   return {

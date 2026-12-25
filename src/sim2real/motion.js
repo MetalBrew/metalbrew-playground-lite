@@ -1,3 +1,4 @@
+import { disconnectButton } from '../ui/disconnect.js';
 import { msg } from '../locales/index.js';
 import { mobileDevice } from '../ui/mobile-layout.js';
 import { createRobotPanel, takePairing } from './panel.js';
@@ -53,9 +54,7 @@ function park() {
   parked.dataset.languageGroup = 'robot';
   parked.className = 'sim2real-parked glass';
   const label = document.createElement('span'),
-    button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = msg.robot.disconnect;
+    button = disconnectButton();
   button.onclick = async () => {
     button.disabled = true;
     await panel.disconnect();
