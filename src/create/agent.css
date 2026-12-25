@@ -161,18 +161,11 @@
 .cr-chat .studio-compose-row :is([data-studio=attach],.studio-send) { width:32px; height:32px; padding:0 }
 .cr-chat .studio-compose-row [data-studio=attach] { background:transparent }
 .cr-chat .studio-compose-row [data-studio=attach]:is(:hover,[aria-expanded=true]) { background:var(--surface-hover) }
-.cr-chat .rua-keyik {
-  flex:none; gap:4px; min-height:32px; padding:0 7px; background:transparent; color:var(--muted); white-space:nowrap;
-}
-.cr-chat .rua-keyik:hover { background:var(--surface-hover); color:var(--ink) }
-.cr-chat .rua-keyik:has(:checked) { background:var(--surface-active); color:var(--accent-ink) }
-.rua-keyik .toggle-field-mark { order:-1; margin:0 -3px; scale:.75 }
-.mobile-workspace .rua-keyik { min-height:40px }
 @container (width < 420px) {
   .is-rua .studio-compose-row:has(.agent-access:not([hidden])),
   .mobile-workspace .is-rua .studio-compose-row:has(.studio-stop) {
     flex-wrap:wrap;
-    & > :is([data-studio=attach],.rua-keyik,.agent-access) { order:-1 }
+    & > :is([data-studio=attach],.agent-access) { order:-1 }
     &::before { content:""; flex-basis:100% }
   }
 }

@@ -10,7 +10,6 @@ const actions = {
   watch_hand: ['hand', '监测手指与抓持', 'Watch hand'],
   hand_pose: ['hand', '生成手形', 'Shape fingers'],
   hand_geometry: ['target', '预演指尖位置', 'Preview fingertips'],
-  hand_ik: ['target', '求解指尖目标', 'Solve fingertip targets'],
   watch_grip: ['hand', '监测抓持', 'Watch grip'],
   track: ['target', '跟踪目标', 'Track target'],
   monitor: ['read', '读取实时反馈', 'Read live feedback'],
@@ -114,9 +113,8 @@ export function describeAction({ method, args = {} }, locale) {
     const name = en
       ? (preview ? 'Preview ' + hand + ' arm motion' : 'Move ' + hand + ' arm') + (arc ? ' in an arc' : '')
       : (preview ? '预演' : '') + (arc ? '沿圆弧移动' : '移动') + hand + '臂';
-    const waist = args.waist && (en ? 'With waist' : '腰臂联动');
     const grip = args.grip == null ? args.hand : jaw(args.grip, en, '');
-    return [name, arc ? 'rotation' : 'move', [waist, movement(args, en), grip].filter(Boolean).join(' · ')];
+    return [name, arc ? 'rotation' : 'move', [movement(args, en), grip].filter(Boolean).join(' · ')];
   }
   if (method === 'gripper') {
     const hint = opening !== 0 && Number.isFinite(opening) ? round(opening * 1000) + ' mm' : '';
@@ -126,7 +124,7 @@ export function describeAction({ method, args = {} }, locale) {
   const [icon, zh, english] = actions[method];
   let hint = args.peer || args.name || args.model || args.action || args.id;
   if (method === 'broadcast') hint = args.text;
-  if (['hand', 'hand_geometry', 'hand_ik', 'watch_hand', 'watch_grip'].includes(method)) hint = hand;
+  if (['hand', 'hand_geometry', 'watch_hand', 'watch_grip'].includes(method)) hint = hand;
   if (method === 'hand_pose') hint = [hand, args.name].filter(Boolean).join(' ');
   if (method === 'hands')
     hint =

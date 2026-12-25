@@ -4,7 +4,6 @@
   "scene": "scene/models/world.xml",
   "teleop": true,
   "real": false,
-  "solver": "KeyIK",
   "mode": "workcell",
   "title": {
     "zh": "插座插接",

@@ -203,7 +203,6 @@ export function createUI(actions, { standalone = true } = {}) {
       [0, 0],
       [0, 0],
     ],
-    backend: 'KeyIK',
     handle: 'mixed',
     fullKeyboard: false,
   };
@@ -884,7 +883,6 @@ export function createUI(actions, { standalone = true } = {}) {
     detail.replaceChildren(staticPage.content);
   }
   function setupTeleop(config) {
-    state.backend = config.solver || 'KeyIK';
   }
   function setReady(value) {
     ready = value;
@@ -1101,10 +1099,6 @@ export function createUI(actions, { standalone = true } = {}) {
       return;
     }
     definition?.change?.(target, { state, root, command: actions.command });
-    if (target.id === 'solver') {
-      state.backend = target.value;
-      actions.command('backend', { value: target.value });
-    }
   });
   root.addEventListener('input', ({ target }) => {
     if (target.id === 'xr-scale' || target.id === 'gesture-scale') {
@@ -1220,13 +1214,11 @@ export function createUI(actions, { standalone = true } = {}) {
         configureTeleop,
         setupTeleop,
         hasDemo: () => !!demoFor(current.id),
-        solver: () => state.backend,
         progress,
         configureSimulation,
         configurePython: information.configurePython,
         observeSimulation,
         animateLayout,
-        enhanceSelect: overlays.enhanceSelect,
       },
     };
   }

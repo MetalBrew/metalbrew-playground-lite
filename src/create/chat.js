@@ -752,7 +752,6 @@ export function createChat() {
       branch.modelChoice = chat.modelChoice;
       if (chat.binding) {
         branch.binding = chat.binding;
-        branch.keyik = chat.keyik;
       }
       branch.media = mediaThrough(chat.media, branch.length);
       const id = chat.binding ? activeId : randomUUID();
@@ -795,7 +794,6 @@ export function createChat() {
     if (conversation.binding) {
       item.executions = [];
       item.skills = conversation.at(-1)?.skills;
-      item.solver = conversation.keyik ? 'keyik' : 'ik';
     }
     item.model = config.model;
     item.debug = startDebug(conversation);

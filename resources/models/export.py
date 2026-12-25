@@ -738,8 +738,6 @@ def export_keyik():
                         "lower",
                         "upper",
                         "joints",
-                        "dofs",
-                        "task_weights",
                     )
                 },
             },

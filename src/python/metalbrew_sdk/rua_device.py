@@ -8,7 +8,7 @@ from functools import lru_cache
 import numpy as np
 from metalbrew_bridge import bridge
 
-from .arm import CLOSED, IKError, JAW_SPEED, jaw_angle, target_pose
+from .arm import CLOSED, JAW_SPEED, jaw_angle, target_pose
 from .browser import SelfCollision, wait
 from .camera import CameraFrame
 from .geometry import Pose, rotation_error, rotation_vector
@@ -199,7 +199,7 @@ def dispatch(op, *, instance, side="right", **args):
     arm = getattr(robot, side)
     if op == "hand_pose":
         return HandModel(arm).pose(**args)
-    if op in ("hand_geometry", "hand_ik"):
+    if op == "hand_geometry":
         return HandModel(arm).geometry(**args)
     if op == "hand":
         return arm.hand.feedback()
@@ -208,14 +208,7 @@ def dispatch(op, *, instance, side="right", **args):
         return arm.gripper.drive(jaw_goal(opening))
     if op not in ("goto", "arc"):
         raise ValueError("Unknown robot operation")
-    solver = args["solver"]
-    if solver not in ("keyik", "key_ik", "ik"):
-        raise ValueError("Expected solver='keyik' or 'ik'")
-    keyik = solver != "ik"
-    waist = args.get("waist", False)
-    axes = robot.body_axes if keyik else arm.chain if waist else arm.axes
-    if args.get("other") is not None and not keyik:
-        raise ValueError("Two TCP targets require KeyIK")
+    axes = robot.body_axes
     jaw = None if opening is None else jaw_goal(opening)
     gripper = robot.connect().tool(side) == "gripper"
     if jaw is not None and not gripper:
@@ -252,8 +245,8 @@ def dispatch(op, *, instance, side="right", **args):
         ) as state
     ):
         start = robot.angles(side=side, required=not preview)
-        if start is None:
-            return {"ok": False, "solver": solver, "why": "Incomplete joint feedback"}
+        if start is None or not np.isfinite(start[axes]).all():
+            return {"ok": False, "submitted": False, "why": "KeyIK requires waist and both arm positions"}
         current = arm.pose_at(start)
         arc = None
         if op == "arc":
@@ -304,11 +297,9 @@ def dispatch(op, *, instance, side="right", **args):
                 goal,
                 args["speed"],
                 args["linear"],
-                axes,
                 arc=arc,
                 anchor_path=anchor_path,
                 jaw=grip,
-                keyik=keyik,
                 other_goal=other,
             )
             robot.backend.check_path(
@@ -319,14 +310,7 @@ def dispatch(op, *, instance, side="right", **args):
                 jaw=(arm.index, jaw, JAW_SPEED, duration) if jaw is not None else None,
             )
         except (ValueError, RuntimeError) as exc:
-            result = {"ok": False, "submitted": False, "solver": solver, "why": str(exc)}
-            if isinstance(exc, IKError):
-                result.update(
-                    ik_error={side: {"error_m": exc.error_m, "err_deg": exc.err_deg}},
-                    segment=exc.segment,
-                    segments=exc.segments,
-                )
-            return result
+            return {"ok": False, "submitted": False, "why": str(exc)}
         if preview:
             names = robot.backend.metadata["joints"]
             q = start.copy()
@@ -334,7 +318,6 @@ def dispatch(op, *, instance, side="right", **args):
             predicted = arm.pose_at(q)
             result = {
                 "ok": True,
-                "solver": solver,
                 "target": pack_pose(goal),
                 "ik_error": {side: pose_error(predicted, goal)},
                 "joints": {
@@ -342,10 +325,6 @@ def dispatch(op, *, instance, side="right", **args):
                 },
                 "duration": duration,
             }
-            if waist and not keyik:
-                opposite = robot.left if arm.index else robot.right
-                if opposite.kinematic_angles(q, required=False) is not None:
-                    result["opposite_wrist"] = pack_pose(opposite.pose_at(q, wrist=True))
             if anchor is not None:
                 result["anchor_target"] = target_point.tolist()
                 point = predicted.position + predicted.rotation @ end_offset
@@ -373,7 +352,6 @@ def dispatch(op, *, instance, side="right", **args):
         result = {
             "ok": True,
             "submitted": True,
-            "solver": solver,
             "at": None,
             "tcp": None,
         }

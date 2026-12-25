@@ -32,7 +32,6 @@ function simulationRows(entry, config) {
       ? [['Jolt', project.dependencies['jolt-physics'], 'https://jrouwe.github.io/JoltPhysics/']]
       : []),
     [msg.ui.timestep, `${Number((config.timestep * 1000).toFixed(3))} ms`],
-    [msg.ui.solver, config.solver],
     [msg.ui.integrator, config.integrator],
     [msg.ui.iterations, String(config.iterations)],
     [msg.ui.tolerance, config.tolerance.toExponential()],

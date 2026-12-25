@@ -95,7 +95,7 @@ def exercise(page):
       if (rt.status().selected !== 'R1') throw Error(JSON.stringify(rt.status()));
       const signal=window.signal=new AbortController().signal;
       const ctx=await host.readyRuntime(rt.project.id, signal, Object.assign([],{binding,robots:new Map()}));
-      window.h=(await import('/src/create/rua/harness.js')).createHarness(ctx, signal, binding, window.options = {solver:"ik"});
+      window.h=(await import('/src/create/rua/harness.js')).createHarness(ctx, signal, binding, {});
     }""")
 
     def check(code):
@@ -159,7 +159,6 @@ for action in ("goto","write","launch"):
     else:
         raise AssertionError(action)""")
     assert page.evaluate("!window.lastRows")
-    page.evaluate("options.solver='keyik'")
     check("""observe()
 assert set(views)=={'left','right','head'}
 r=robot.goto(by=[0,0,.01],side="left")
@@ -171,7 +170,6 @@ print(s.chains["left"])""")
       requested.some(n=>n.startsWith('right_')) && requested.length===17 &&
       requested.length===lastRows.length &&
       requested.some((n,i)=>n.startsWith('waist_') && Math.abs(lastRows[i][2])>.00001)""")
-    page.evaluate("options.solver='ik'")
     check("""robot.watch_grip("left")
 robot.track("left",(40,20,85,100))
 for _ in range(40):
@@ -271,15 +269,13 @@ assert list(r2.look("all", raw=True))==["head"]`);
     page.evaluate("""async () => {
       const main = performance.getEntriesByType('resource').find(e => e.name.includes('/src/main.js'));
       const { app } = await import(main.name);
+      await host.runtime().selectRobot('real', 'R1');
       await app.select('B02_joints');
       const live = host.runtime(), status = live.status();
-      if (live.project.id !== 'B02_joints' || status.backend !== 'sim' ||
+      if (live.project.id !== 'B02_joints' || status.backend !== 'real' ||
           status.available.real.join() !== 'R1,R2' || window.pairCount !== 2)
-        throw Error('Changing examples must preserve both paired devices in SIM');
+        throw Error('Changing examples must preserve REAL and both paired devices');
     }""")
-    page.locator(
-        ".cr-topbar:not([inert]) .notebook-environment [data-mode=real]"
-    ).click()
     page.wait_for_function(
         "host.runtime().status().selected==='R1' && host.runtime().status().ready"
     )

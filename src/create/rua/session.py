@@ -26,8 +26,6 @@ MOTIONS = ("goto", "arc", "hands", "gripper", "write", "lift")
 
 def call(op, *, channel=None, **args):
     global moved
-    if "solver" in args and args["solver"] != active_solver:
-        raise ValueError("Use the solver selected in RUA")
     payload = json.dumps(
         dict(op=op, **args), allow_nan=False, default=lambda x: x.tolist()
     )
@@ -180,11 +178,11 @@ def feedback(value):
         return {"camera": value.camera, "resolution": value.rgb.shape[1::-1]}
     if isinstance(value, dict):
         result = {}
-        keys = "ok solver pitch duration segment segments at width_m effort position center extent error_m anchor_at anchor_error_m err_deg warning error"
+        keys = "ok pitch duration segment segments at width_m effort position center extent error_m anchor_at anchor_error_m err_deg warning error"
         for key in keys.split():
             if (item := compact(value.get(key))) is not None:
                 result[key] = item
-        for key in ("tcps", "ik_error", "opposite_wrist"):
+        for key in ("tcps", "ik_error"):
             if key in value:
                 result[key] = value[key]
         return result or None
@@ -622,9 +620,8 @@ prefix = ""
 last_value = None
 
 
-def execute(code, partial=False, solver="ik"):
-    global prefix, last_value, active_solver
-    active_solver = scope["robot"].solver = solver
+def execute(code, partial=False):
+    global prefix, last_value
     try:
         if prefix is None:
             return None

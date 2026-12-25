@@ -915,7 +915,6 @@ async function loadSelection(
     updateHandles();
     stage?.setTick(draw);
     worker.postMessage({ type: 'activate', id });
-    worker.postMessage({ type: 'backend', id, value: ui.state.backend });
   } catch (error) {
     if (generation === id) stage?.setModel(null);
     cancelPreparation();

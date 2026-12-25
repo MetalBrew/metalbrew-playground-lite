@@ -16,9 +16,7 @@ class Result(dict):
 
 
 class RUA(Vision):
-    def __init__(self, *, instance=None, solver="ik", call=None, display=None):
-        """Use numerical IK by default. Select solver='keyik' to coordinate waist and arms."""
-        self.solver = solver
+    def __init__(self, *, instance=None, call=None, display=None):
         if call is None:
             from metalbrew_bridge import bridge
 
@@ -42,7 +40,6 @@ class RUA(Vision):
                         "tags",
                         "hand",
                         "hand_geometry",
-                        "hand_ik",
                         "raw_views",
                     )
                     or kwargs.get("dry_run")
@@ -347,9 +344,7 @@ class RUA(Vision):
         side="right",
         speed=0.15,
         linear=True,
-        waist=False,
         dry_run=False,
-        solver=None,
     ):
         """Move TCP or a hand anchor in base metres. Use hand=pose or hands={side: pose}."""
         angles = [yaw, pitch, roll]
@@ -391,9 +386,7 @@ class RUA(Vision):
             hand=hand,
             speed=speed,
             linear=linear,
-            waist=waist,
             dry_run=dry_run,
-            solver=self.solver if solver is None else solver,
         )
         if np.ndim(pitch) == 0:
             return Result(self.request("goto", angles=angles, **options))
@@ -420,7 +413,6 @@ class RUA(Vision):
         grip=None,
         hand=None,
         dry_run=False,
-        solver=None,
     ):
         """Rotate TCP and orientation around a base-frame line. Right-hand degrees."""
         if isinstance(axis, str):
@@ -439,7 +431,6 @@ class RUA(Vision):
                 grip=grip,
                 hand=hand,
                 dry_run=dry_run,
-                solver=self.solver if solver is None else solver,
                 linear=True,
             )
         )
@@ -491,14 +482,6 @@ class RUA(Vision):
     def hand_geometry(self, side="right", pose=None):
         """Predict tips in base and palm metres, palm orientation and thumb gaps without moving."""
         return self._hand_result(self.request("hand_geometry", side=side, pose=pose))
-
-    def hand_ik(self, *, tips, side="right", frame="palm", seed=None):
-        """Solve named fingertip targets without moving. Inspect .angles, .error_m and .residuals."""
-        if not tips:
-            raise ValueError("Supply fingertip targets")
-        return self._hand_result(
-            self.request("hand_ik", side=side, pose=seed, tips=tips, frame=frame)
-        )
 
     def hand(self, side="right"):
         """Read 5 × 4 joint angles and efforts, limits and five base-frame fingertip positions."""

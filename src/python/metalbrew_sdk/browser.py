@@ -211,8 +211,8 @@ class BrowserBackend:
         if error:
             raise SelfCollision(error)
 
-    def pose(self, site, q, *, jacobian=False):
-        return np.asarray(self.transport.pose(site, q.tolist(), jacobian).to_py())
+    def pose(self, site, q):
+        return np.asarray(self.transport.pose(site, q.tolist()).to_py())
 
     def capture(self, name, *, depth=True, resolution=None, ev=0):
         return wait(self.transport.camera, name, depth, resolution, ev).to_py()

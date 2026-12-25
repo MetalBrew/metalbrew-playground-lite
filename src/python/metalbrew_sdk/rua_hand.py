@@ -108,18 +108,9 @@ class HandModel:
             raise ValueError("Expected finite finger angles")
         return q
 
-    def local(self, q, jacobian=False):
-        # Isolated MuJoCo query. The local result does not require arm feedback.
-        values = self.transport.handKinematics(
-            self.arm.index, q.ravel().tolist(), jacobian
-        ).to_py()
-        palm, points = np.asarray(values[0]), np.asarray(values[1]).reshape(5, 3)
-        basis = palm[3:].reshape(3, 3)
-        tips = (points - palm[:3]) @ basis
-        if not jacobian:
-            return tips
-        pivots, axes = np.asarray(values[2:]).reshape(2, 5, 4, 3)
-        return tips, np.cross(axes, points[:, None] - pivots) @ basis
+    def local(self, q):
+        palm, tips = self.transport.handKinematics(self.arm.index, q.ravel().tolist()).to_py()
+        return (np.asarray(tips).reshape(5, 3) - palm[:3]) @ np.asarray(palm[3:]).reshape(3, 3)
 
     def pose(self, name, amount, spread, gap_m, fingers):
         def shape(u):
@@ -182,32 +173,13 @@ class HandModel:
 
         return target, end, (palm_at, np.linalg.norm(travel), span)
 
-    def geometry(self, pose, tips=None, frame="palm"):
+    def geometry(self, pose):
         q = self.angles(self.hand.shape(pose) if pose is not None else None)
         joints = self.arm.robot.angles(side=self.arm.name, required=False)
         palm = self.arm.pose_at(joints) if joints is not None else None
-        result = {}
-        if tips is not None:
-            if not tips or frame not in ("palm", "base"):
-                raise ValueError("Supply named fingertip targets in palm or base frame")
-            indices = [Hand.fingers.index(f) for f in tips]
-            target = np.asarray(list(tips.values()), float)
-            if target.shape != (len(indices), 3) or not np.isfinite(target).all():
-                raise ValueError("Expected finite xyz per fingertip")
-            if frame == "base":
-                if palm is None:
-                    raise ValueError("Base targets require waist and arm feedback")
-                target = (target - palm.position) @ palm.rotation
-            q = self.solve(q, indices, target)
         local = self.local(q)
-        if tips is not None:
-            errors = np.linalg.norm(local[indices] - target, axis=1)
-            result.update(
-                error_m=float(errors.max()),
-                residuals=dict(zip(tips, errors.tolist(), strict=True)),
-            )
         gaps = np.linalg.norm(local[1:] - local[0], axis=1)
-        result.update(
+        result = dict(
             angles=q,
             local_tips=local,
             gaps=dict(zip(Hand.fingers[1:], gaps.tolist(), strict=True)),
@@ -225,25 +197,3 @@ class HandModel:
                 tips=palm.position + local @ rotation.T,
             )
         return result
-
-    def solve(self, q, indices, target):
-        # Independent 3x4 fingertip Jacobians. Keep the best bounded iterate per finger.
-        q = np.clip(q, self.low, self.high)
-        best, errors = q.copy(), np.full(len(indices), np.inf)
-        for _ in range(36):
-            points, rows = self.local(q, True)
-            delta = target - points[indices]
-            distance = np.linalg.norm(delta, axis=1)
-            for i, finger in enumerate(indices):
-                if distance[i] < errors[i]:
-                    best[finger], errors[i] = q[finger], distance[i]
-            if errors.max() < 0.0001:
-                break
-            jt = rows[indices]
-            j = jt.transpose(0, 2, 1)
-            step = jt @ np.linalg.solve(j @ jt + 0.000025 * np.eye(3), delta[..., None])
-            # Scale each digit as a unit. Clipping each joint can reverse tip travel near extension.
-            scale = np.maximum(1, np.max(abs(step), axis=1) / 0.3)
-            q[indices] += step[..., 0] / scale
-            np.clip(q, self.low, self.high, out=q)
-        return best

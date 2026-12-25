@@ -306,8 +306,6 @@ export default {
     openRua: '与当前机器人对话',
     resetRua: '重置 RUA 会话',
     resetRuaConfirm: (id) => `清空与 ${id} 的对话和草稿？正在执行的任务也会停止，其他会话不受影响。`,
-    useKeyIK: '使用 keyIK',
-    keyIKHint: '从下一轮起，使用腰部与双臂联合逆解',
     ruaPrompt: (id) => `告诉 ${id} 你想做什么`,
     ruaTitle: (id) => `想让 ${id} 做什么？`,
     ruaIntro: 'RUA（Robot Use Agent）是从第一人称操作机器人的智能体框架。',
@@ -606,14 +604,13 @@ export default {
     stateChanged: '场景状态已改变，请重新按住操控',
   },
   physics: {
-    ik: 'DAQP 逆运动学',
+    ik: 'KeyIK 逆运动学',
     invalidConstraints: '碰撞约束收到非有限位置或速度',
     avoidance: '碰撞避让',
     keyikFailed: 'MuJoCo 无法载入 KeyIK 本体模型',
     loadFailed: (reason) => `MuJoCo 模型无法载入：${reason}`,
     stopped: (reason) => `仿真已停止：${reason}`,
-    missingJoint: (name) => `SuperSonicLite 缺少关节 ${name}`,
-    incompleteMap: 'SuperSonicLite 关节映射不完整',
+    incompleteMap: 'KeyIK 关节映射不完整',
     noTools: '当前环境未加载逆运动学工具',
   },
   playback: {
@@ -864,7 +861,6 @@ export default {
     invalidPose: '3D 姿态包含无效坐标，请换一段视频。',
     modelFailed: '动作模仿模型无法载入',
     invalidData: '预生成动作数据格式有误',
-    missingJoint: (joint) => `动作模仿模型缺少关节 ${joint}`,
   },
   contact: {
     thumb: '拇指',
@@ -1184,11 +1180,6 @@ export default {
     tooLong: '台词总时间不能超过 120 秒',
     overlap: (index, end) => `第 ${index} 句与上一句重叠。上句音频在 ${end} 秒结束`,
   },
-  sonic: {
-    checksum: 'SuperSonicLite 权重校验失败',
-    interface: 'SuperSonicLite 权重接口不匹配',
-    position: 'SuperSonicLite 返回无效的关节位置',
-  },
   controls: {
     selectHand: '选择控制的手，快捷键 W',
     space: '空格键',
@@ -1327,7 +1318,6 @@ export default {
     drag: (action) => `拖动 3D 手柄${action}末端。`,
     thumbPosition: (x, y) => `横向 ${x}%，纵向 ${y}%`,
     application: (separator, number, title) => `应用场景 ${separator} ${number} ${title}`,
-    namedSolver: (icon) => `${icon} 逆运动学求解器`,
     ik: '逆运动学求解器',
     collapse: '收起',
     expand: '展开',

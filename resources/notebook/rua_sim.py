@@ -41,7 +41,7 @@ def exercise(page):
         chat.robots = new Map();
         const signal = new AbortController().signal;
         const scoped = await host.readyRuntime(rt.project.id, signal, chat);
-        window.h = (await import('/src/create/rua/harness.js')).createHarness(scoped, signal, chat.binding, window.options = {solver:"ik"});
+        window.h = (await import('/src/create/rua/harness.js')).createHarness(scoped, signal, chat.binding, {});
         window.endTask = () => { h.close(); rt.endAgentTask(signal); };
     }""",
         [tower, scene],
@@ -90,20 +90,10 @@ for side in hands:
     for name in "open relax pinch tripod lateral wrap sphere hook point fist".split():
         q=robot.hand_pose(name,side=side)
         assert np.all(q>=h.limits[:,:,0]) and np.all(q<=h.limits[:,:,1])
-    closed=robot.hand_geometry(side,robot.hand_pose("fist",side=side))
-    names=["thumb","index","middle","ring","little"]
-    ik=robot.hand_ik(side=side,seed=np.zeros((5,4)),tips=dict(zip(names,closed.local_tips)))
-    assert ik.error_m<.0005,ik.residuals
     p=robot.hand_pose("pinch",side=side,gap_m=.035)
     g=robot.hand_geometry(side,p)
     print(side,g.gaps,g.local_tips)
     assert abs(g.gaps['index']-.035)<.0001
-    seed=robot.hand_pose("pinch",side=side,amount=.65)
-    ik=robot.hand_ik(side=side,seed=seed,tips=dict(thumb=g.local_tips[0],index=g.local_tips[1]))
-    print("residuals",ik.residuals)
-    assert ik.error_m<.0005 and np.allclose(ik.angles[2:],seed[2:])
-    assert robot.hand_ik(side=side,frame="base",seed=p,tips=dict(index=g.tips[1])).error_m<.001
-    assert robot.hand_ik(side=side,seed=p,tips=dict(index=[1,1,1])).error_m>1
     assert robot.hand_pose("open",side=side,index=dict(bend=.6,curl=.3),thumb=dict(oppose=.8,curl=.4))[1,0]>.8
     current=robot.hand_geometry(side)
     target=current.tips[1]+[0,0,.01]
@@ -137,7 +127,6 @@ robot.hands(frames=[dict(right={"index":.45},duration=.25),dict(right=robot.hand
 observe(None)
 """)
         )
-        page.evaluate("options.solver='keyik'")
         print(
             run("""s=robot.state()
 both=robot.goto(left=np.array(s.arms["left"]["tcp"][:3])+[0,0,.015],right=np.array(s.arms["right"]["tcp"][:3])+[0,0,.015],hands={side:robot.hand_pose("relax",side=side) for side in hands},speed=.035)
@@ -207,7 +196,6 @@ except ValueError:
 
     error = run("robot.write({'left_shoulder_roll_joint':-1.0})", success=False)
     assert "Self-collision" in error and "rejected before motion" in error, error
-    page.evaluate("options.solver='keyik'")
     run("""s = robot.state()
 t = np.array(s['arms']['right']['tcp'])
 chain=s.chains["right"]
@@ -223,7 +211,6 @@ measured=robot.state()
 assert max(abs(measured.joints[n][0]-s.joints[n][0]) for n in chain if n.startswith('waist'))>.001
 robot.write_chain([s.joints[n][0] for n in chain],side="right")
 robot.home()""")
-    page.evaluate("options.solver='ik'")
     run("""center = t[:3] + [.06,0,0]
 assert robot.arc(center, 5, dry_run=True).ok
 assert robot.arc(center, 5, grip='open')['error_m'] < .001

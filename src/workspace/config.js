@@ -35,8 +35,6 @@ export function configuredEntry(base, source) {
     throw Error(
       'playground.json · dynamics requires teleop=false. Teleoperation needs a workcell model with IK targets.',
     );
-  if (config.solver && !['KeyIK', 'DAQP', 'SuperSonicLite'].includes(config.solver))
-    throw Error('Invalid solver');
   layout(config);
   cameraLayout(config);
   return describeEntry(base, config);
@@ -65,7 +63,6 @@ const runtimeKeys = [
   'mode',
   'teleop',
   'real',
-  'solver',
   'engines',
   'stereo',
   'demo',

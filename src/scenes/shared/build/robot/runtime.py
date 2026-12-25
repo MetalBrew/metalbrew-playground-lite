@@ -142,10 +142,7 @@ def run_simulation(scene, args, automatic_factory=None):
             81: "退出",
             **scene.action_labels,
         }
-        choices = (
-            ("IK 解算器", {"KeyIK": 87, "QP": 77}, "KeyIK"),
-            *scene.viewer_choices,
-        )
+        choices = scene.viewer_choices
         for _, options, _ in choices:
             keys.update({code: label for label, code in options.items()})
         if scene.start_key is not None:
@@ -191,8 +188,6 @@ def run_simulation(scene, args, automatic_factory=None):
                             automatic.reset()
                         if relative is not None:
                             relative.space = None
-                    elif code in (87, 77):
-                        scene.ik.backend = "keyik" if code == 87 else "qp"
                         scene.target[:] = scene.data.qpos[scene.controlled_q]
                     elif code == scene.start_key and automatic_factory is not None:
                         commands[code]()
@@ -256,7 +251,7 @@ def run_simulation(scene, args, automatic_factory=None):
                     if relative is not None
                     else "desktop"
                 )
-                message = f"{scene.title}\n{scene.instructions}\n{scene.viewer_text()}\nMode: {mode} | Realtime: {realtime:.2f}x | IK: {scene.ik.backend.upper()} {scene.error}"
+                message = f"{scene.title}\n{scene.instructions}\n{scene.viewer_text()}\nMode: {mode} | Realtime: {realtime:.2f}x | IK: KeyIK {scene.error}"
                 viewer.publish(message, images)
                 published = now
             deadline += scene.model.opt.timestep

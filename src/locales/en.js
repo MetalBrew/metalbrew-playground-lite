@@ -308,8 +308,6 @@ export default {
     resetRua: 'Reset RUA chat',
     resetRuaConfirm: (id) =>
       `Clear your conversation and draft with ${id}? This also stops its current task. Other chats are unaffected.`,
-    useKeyIK: 'Use keyIK',
-    keyIKHint: 'Solve the waist and both arms together starting next turn',
     ruaPrompt: (id) => `Give ${id} a task`,
     ruaTitle: (id) => `What should ${id} do?`,
     ruaIntro: 'RUA (Robot Use Agent) is a framework for operating a robot from its own point of view.',
@@ -611,14 +609,13 @@ export default {
     stateChanged: 'Scene state changed. Press and hold again.',
   },
   physics: {
-    ik: 'DAQP inverse kinematics',
+    ik: 'KeyIK inverse kinematics',
     invalidConstraints: 'Non-finite position or velocity in collision constraints',
     avoidance: 'Collision avoidance',
     keyikFailed: 'MuJoCo could not load the KeyIK robot model.',
     loadFailed: (reason) => `MuJoCo model failed to load: ${reason}`,
     stopped: (reason) => `Simulation stopped: ${reason}`,
-    missingJoint: (name) => `SuperSonicLite is missing joint ${name}`,
-    incompleteMap: 'Incomplete SuperSonicLite joint map',
+    incompleteMap: 'Incomplete KeyIK joint map',
     noTools: 'IK tools are unavailable in this environment.',
   },
   playback: {
@@ -873,7 +870,6 @@ export default {
     invalidPose: 'Invalid 3D pose coordinates. Try another video.',
     modelFailed: 'Could not load the motion imitation model',
     invalidData: 'Invalid precomputed motion data',
-    missingJoint: (joint) => `Motion imitation model is missing joint ${joint}`,
   },
   contact: {
     thumb: 'Thumb',
@@ -1198,11 +1194,6 @@ export default {
     tooLong: 'Total speech duration cannot exceed 120 seconds',
     overlap: (index, end) => `Line ${index} overlaps the previous line, which ends at ${end} s`,
   },
-  sonic: {
-    checksum: 'SuperSonicLite weight verification failed',
-    interface: 'SuperSonicLite weight interface mismatch',
-    position: 'SuperSonicLite returned invalid joint positions',
-  },
   controls: {
     selectHand: 'Select the active hand (W)',
     space: 'Space',
@@ -1342,7 +1333,6 @@ export default {
     drag: (action) => `Drag the 3D gizmo to ${action} the end effector.`,
     thumbPosition: (x, y) => `Horizontal ${x}%, vertical ${y}%`,
     application: (separator, number, title) => `Application ${separator} ${number} ${title}`,
-    namedSolver: (icon) => `${icon} IK solver`,
     ik: 'IK solver',
     collapse: 'Collapse',
     expand: 'Expand',

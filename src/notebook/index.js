@@ -65,6 +65,7 @@ const button = (action, text, symbol, cls = '') =>
   `<button type="button" class="${cls}" data-nb="${action}" aria-label="${text}" title="${text}">${glyph(symbol, action === 'run-cell' ? 19 : 18)}<span>${text}</span></button>`;
 
 const widgetStateMime = 'application/vnd.jupyter.widget-state+json';
+let preferReal = false;
 
 const environmentSource = `import os
 
@@ -268,6 +269,7 @@ export function createNotebook({
     finishReset({ error: 'Backend changed' });
     create?.leaveTeleop();
     switching = next;
+    preferReal = next === 'real';
     forceInput?.cancel();
     resetting = false;
     execution.finish(false, 'Backend changed to ' + next);
@@ -936,7 +938,6 @@ export function createNotebook({
         const result = config && (await sendLab({ action: 'apply', ...config }));
         if (!current()) return;
         refreshHome(settings);
-        if (entry.teleop) control({ type: 'backend', value: elements.ui.solver() });
         const file = settings.visual;
         if (file && current()) {
           const { bodies } = result ?? (await sendLab({ action: 'inspect' }));
@@ -1609,9 +1610,11 @@ export function createNotebook({
     control,
     resetScene,
     reselect,
-    enableInputs() {
+    async enableInputs() {
       updateInputs();
-      return startScene();
+      const result = await startScene();
+      if (preferReal && sim2real) await setBackend('real');
+      return result;
     },
     attach(model) {
       visual = model;

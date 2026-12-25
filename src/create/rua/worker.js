@@ -84,12 +84,12 @@ self.onmessage = ({ data }) => {
   queue = queue.then(async () => {
     const execute = await ready;
     if (!execute) return;
-    if (data.skills && (await execute.callPromising(data.skills, false, data.solver)) == null)
+    if (data.skills && (await execute.callPromising(data.skills, false)) == null)
       throw Error(output);
     if (data.partial) prefix += data.code;
     const code = data.partial ? prefix : data.code;
     sourceEnd = code.length;
-    const saved = await execute.callPromising(code, !!data.partial, data.solver);
+    const saved = await execute.callPromising(code, !!data.partial);
     sourceEnd = 0;
     if (data.partial) return;
     prefix = '';

@@ -10,7 +10,6 @@ CLOSED = 2.5290127834954
 JAW_SPEED = 3.0
 POSITION_STEP = 0.008
 ANGLE_STEP = 0.06
-DAMPING = 0.0001 * np.eye(6)
 
 
 def jaw_width(drive):
@@ -42,17 +41,6 @@ def target_pose(goal, current):
     if values.shape == (7,):
         return Pose(values[:3], values[3:])
     raise ValueError("Expected Pose, xyz or xyz + wxyz")
-
-
-class IKError(ValueError):
-    def __init__(self, side, position, v, w, segment, segments):
-        self.segment, self.segments = segment, segments
-        self.error_m = float(np.linalg.norm(v))
-        self.err_deg = math.degrees(np.linalg.norm(w))
-        super().__init__(
-            f"{side} IK step {segment}/{segments} did not converge at {position.round(4)} "
-            f"({self.error_m * 1000:.1f} mm, {self.err_deg:.2f} deg)"
-        )
 
 
 class Arm:
@@ -104,47 +92,6 @@ class Arm:
         rotation = tcp.rotation.T
         return rotation @ (wrist.position - tcp.position), rotation @ wrist.rotation
 
-    def ik_frame(self, axes):
-        backend = self.robot.backend
-        lo, hi = (np.asarray(backend.metadata[key])[axes] for key in ("lower", "upper"))
-        return self.site(False), axes, lo, hi, *backend.base()
-
-    def solve(self, start, position, rotation, frame, segment, segments):
-        backend = self.robot.backend
-        site, axes, lo, hi, origin, R = frame
-        pos = origin + R @ position
-        rot = R @ rotation
-        q = start.copy()
-        for iteration in range(61):
-            frame = backend.pose(site, q, jacobian=True)
-            v = pos - frame[:3]
-            w = rotation_error(frame[3:12].reshape(3, 3), rot)
-            error = max(
-                np.linalg.norm(v) / POSITION_STEP, np.linalg.norm(w) / ANGLE_STEP
-            )
-            if error < 0.01:
-                return q
-            if iteration == 60:
-                break
-            J = frame[12:].reshape(6, -1)[:, axes]
-            residual = np.r_[v, w]
-            for _ in range(len(axes)):
-                system = J @ J.T + DAMPING
-                step = J.T @ np.linalg.solve(system, residual)
-                locked = ((q[axes] <= lo + 1e-7) & (step < 0)) | (
-                    (q[axes] >= hi - 1e-7) & (step > 0)
-                )
-                if not locked.any():
-                    break
-                J[:, locked] = 0
-            next_q = np.clip(q[axes] + step / max(1, np.max(abs(step)) / 0.15), lo, hi)
-            if np.max(abs(next_q - q[axes])) < 1e-8:
-                break
-            q[axes] = next_q
-        if error <= 1:
-            return q
-        raise IKError(self.name, position, v, w, segment, segments)
-
     def plan(
         self,
         start,
@@ -152,12 +99,10 @@ class Arm:
         goal,
         speed,
         linear,
-        axes,
         *,
         arc=None,
         anchor_path=None,
         jaw=None,
-        keyik=False,
         other_goal=None,
         acceleration=0.8,
     ):
@@ -178,23 +123,21 @@ class Arm:
             angle = max(angle, span)
         robot = self.robot
         backend = robot.backend
-        if keyik:
-            if not np.isfinite(start[axes]).all():
-                raise RuntimeError("KeyIK requires waist and both arm positions")
-            other = robot.left if self.index else robot.right
-            offset, basis = self.wrist_transform(start, initial)
-            fixed = other.pose_at(start, wrist=True)
-            fixed = np.c_[fixed.rotation, fixed.position].tolist()
-            if other_goal is not None:
-                second = other.pose_at(start)
-                shift, mount = other.wrist_transform(start, second)
-                second_delta = other_goal.position - second.position
-                second_rot = rotation_error(second.rotation, other_goal.rotation)
-                distance = max(distance, np.linalg.norm(second_delta))
-                angle = max(angle, np.linalg.norm(second_rot))
-            targets = []
-        else:
-            frame = self.ik_frame(axes)
+        axes = robot.body_axes
+        if not np.isfinite(start[axes]).all():
+            raise RuntimeError("KeyIK requires waist and both arm positions")
+        other = robot.left if self.index else robot.right
+        offset, basis = self.wrist_transform(start, initial)
+        fixed = other.pose_at(start, wrist=True)
+        fixed = np.c_[fixed.rotation, fixed.position].tolist()
+        if other_goal is not None:
+            second = other.pose_at(start)
+            shift, mount = other.wrist_transform(start, second)
+            second_delta = other_goal.position - second.position
+            second_rot = rotation_error(second.rotation, other_goal.rotation)
+            distance = max(distance, np.linalg.norm(second_delta))
+            angle = max(angle, np.linalg.norm(second_rot))
+        targets = []
         n = (
             max(1, math.ceil(max(distance / POSITION_STEP, angle / ANGLE_STEP)))
             if linear
@@ -202,7 +145,6 @@ class Arm:
         )
         path = np.empty((n + 1, len(axes)))
         path[0] = start[axes]
-        a = start
         for segment in range(1, n + 1):
             u = segment / n
             turn = rotation_vector(u * rot)
@@ -213,21 +155,16 @@ class Arm:
                 position = center + turn @ (initial.position - center)
             else:
                 position = initial.position + u * delta
-            if keyik:
-                moving = np.c_[
-                    orientation @ basis, position + orientation @ offset
+            moving = np.c_[
+                orientation @ basis, position + orientation @ offset
+            ].tolist()
+            if other_goal is not None:
+                r = rotation_vector(u * second_rot) @ second.rotation
+                fixed = np.c_[
+                    r @ mount, second.position + u * second_delta + r @ shift
                 ].tolist()
-                if other_goal is not None:
-                    r = rotation_vector(u * second_rot) @ second.rotation
-                    fixed = np.c_[
-                        r @ mount, second.position + u * second_delta + r @ shift
-                    ].tolist()
-                targets.append([fixed, moving] if self.index else [moving, fixed])
-            else:
-                a = self.solve(a, position, orientation, frame, segment, n)
-                path[segment] = a[axes]
-        if keyik:
-            path[1:] = robot.keyik_path(start, targets)
+            targets.append([fixed, moving] if self.index else [moving, fixed])
+        path[1:] = robot.keyik_path(start, targets)
         max_step = np.max(abs(np.diff(path, axis=0)))
         if backend.environment == "sim" and not backend.rua:
             backend.check_path(start, axes, path)
@@ -243,8 +180,8 @@ class Arm:
         dt = robot.control.dt if robot.active else 1 / robot.control_hz
         return path, max(1, math.ceil(duration / dt)) * dt
 
-    def move(self, target, *, speed=0.15, acceleration=0.8, linear=True, keyik=False):
-        axes = self.robot.body_axes if keyik else self.axes
+    def move(self, target, *, speed=0.15, acceleration=0.8, linear=True):
+        axes = self.robot.body_axes
         with self.robot.control_session(axes=axes) as state:
             start = self.robot.angles(side=self.name)
             initial = self.pose_at(start)
@@ -254,13 +191,11 @@ class Arm:
                 target_pose(target, initial),
                 speed,
                 linear,
-                axes,
                 acceleration=acceleration,
-                keyik=keyik,
             )
             return self.follow(state, path, duration, axes)
 
-    def pick_place(self, pick, place, *, clearance=0.055, keyik=False):
+    def pick_place(self, pick, place, *, clearance=0.055):
         """Grip at base XYZ. Supply a place XYZ or locate it after lifting."""
 
         def point(value):
@@ -279,23 +214,23 @@ class Arm:
         above_pick = [pick[0], pick[1], z]
         self.gripper.device()
         with self.robot.control_session(
-            axes=self.robot.body_axes if keyik else self.axes, gripper=True
+            axes=self.robot.body_axes, gripper=True
         ) as state:
             self.gripper.open()
-            self.move(above_pick, keyik=keyik)
-            self.move(pick, keyik=keyik)
+            self.move(above_pick)
+            self.move(pick)
             closed = self.gripper.drive(CLOSED)
-            self.move(above_pick, keyik=keyik)
+            self.move(above_pick)
             lifted = self.gripper.feedback()
             if locate is not None:
                 place = point(locate())
                 state.sample()
             above_place = [place[0], place[1], max(z, place[2] + clearance)]
-            self.move(above_place, keyik=keyik)
-            actual = self.move(place, keyik=keyik)
+            self.move(above_place)
+            actual = self.move(place)
             placed = self.gripper.feedback()
             released = self.gripper.drive(0)
-            self.move(above_place, keyik=keyik)
+            self.move(above_place)
             return {
                 "ok": True,
                 "width_m": closed["width_m"],

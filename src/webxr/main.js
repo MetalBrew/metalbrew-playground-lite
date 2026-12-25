@@ -80,8 +80,7 @@ let session,
   failure = '',
   message = msg.webxr.preparing,
   resetPhase = '';
-let backend = 'KeyIK',
-  lastUI = 0,
+let lastUI = 0,
   lastTime = 0,
   renderFrames = 0,
   rateStarted = 0,
@@ -317,7 +316,6 @@ async function select(name) {
     stage.setModel(visual.scene, { frameCamera: false });
     if (!session) stage.setCamera(camera);
     ready = true;
-    post('backend', { value: backend });
     steps.set('model', 'done');
     steps.set('simulation', 'done');
     steps.set('ik', 'done');
@@ -376,12 +374,6 @@ function action(id) {
   if (id === 'mapping') {
     inputs.clear();
     mapping.setMode(mapping.mode === 'absolute' ? 'relative' : 'absolute');
-    refresh();
-    return;
-  }
-  if (id === 'solver') {
-    backend = { KeyIK: 'SuperSonicLite', SuperSonicLite: 'DAQP', DAQP: 'KeyIK' }[backend];
-    post('backend', { value: backend });
     refresh();
     return;
   }
@@ -498,7 +490,6 @@ function renderUI(time) {
             { id: 'eef', text: endEffectorChoice.value === 'hand' ? msg.webxr.hand : msg.webxr.gripper },
           ],
         },
-        { label: msg.ui.ik, buttons: [{ id: 'solver', text: backend }] },
         {
           buttons: [
             { id: 'reference', text: msg.webxr.realign, disabled: !!resetPhase },

@@ -150,8 +150,6 @@ function contextFor(model) {
     data: new mj.MjData(model),
     query: new mj.MjData(model),
     buffers: {
-      jp: new mj.DoubleBuffer(3 * model.nv),
-      jr: new mj.DoubleBuffer(3 * model.nv),
       force: new mj.DoubleBuffer(model.nv),
     },
   };
@@ -259,7 +257,6 @@ async function switchModel(input, preserve = false, startup = false, request) {
     states.clear();
     drag?.dispose();
     application?.dispose();
-    for (const old of simulations.values()) old.policy?.dispose();
     simulations.clear();
     for (const [id, slot] of slots) simulations.set(id, slot);
     ({ model, data, query, buffers } = next);
@@ -626,7 +623,7 @@ function updateTeleop(slot) {
   slot.solving = true;
   const q = slot.meta.qadr.slice(0, 17).map((i) => data.qpos[i]);
   app
-    .solveTeleop(poses, q, yaw, slot, data)
+    .solveTeleop(poses, q, yaw)
     .then((result) => {
       if (simulations.get(selected) !== slot || slot.robot.task !== 'teleop' || slot.targets !== poses)
         return;
@@ -978,14 +975,10 @@ function createTransport(slot, owner) {
         return [query.site_xpos[i], query.site_xpos[i + 1], query.site_xpos[i + 2]];
       });
     },
-    handKinematics(side, fingers, jacobian) {
+    handKinematics(side, fingers) {
       const tips = this.fingerTips(side, null, fingers);
       const palm = sitePose(meta, query, meta.sites[side ? 'right_tcp' : 'left_tcp']);
-      if (!jacobian) return [palm, tips];
-      const joints = meta.hand_a[side].map((id) => model.actuator_trnid[2 * id]);
-      const vectors = (values) =>
-        joints.flatMap((j) => [values[3 * j], values[3 * j + 1], values[3 * j + 2]]);
-      return [palm, tips, vectors(query.xanchor), vectors(query.xaxis)];
+      return [palm, tips];
     },
     handFeedback(side) {
       if (remote) return remote.handFeedback(side);
@@ -1107,48 +1100,16 @@ function createTransport(slot, owner) {
       await new Promise((resolve, reject) => waits.set(owner, { resolve, reject, time: owner.deadline }));
       if (owner.stopped) throw new Error(msg.kernel.stopped);
     },
-    async solve(solver, payload) {
-      const { solveKeyIK, solvePolicy } = await import('../simulation/physics.js');
-      const { targets, wrists, angles, velocity } = JSON.parse(payload);
-      if (solver === 'keyik')
-        return solveKeyIK(mj, targets, angles, () => {
-          if (performance.now() - lastYield > 8) return yieldControl(owner);
-        });
-      if (solver !== 'supersonic_lite') throw Error('Unknown pose solver');
-      const qpos = meta.joints.map((name) => angles[name]);
-      forward(qpos);
-      const prefix = meta.id + '/';
-      const head = mj.mj_name2id(model, 1, prefix + 'head_pitch_link');
-      const shoulders = ['left', 'right'].map((side) =>
-        mj.mj_name2id(model, 3, prefix + side + '_shoulder_pitch_joint'),
-      );
-      if (head < 0 || shoulders.includes(-1)) throw Error('Incomplete SuperSonicLite model');
-      const point = (values, index) => Array.from(values.subarray(index * 3, index * 3 + 3));
-      const rotation = (i) => Array.from(query.xquat.subarray(i * 4, i * 4 + 4));
-      return solvePolicy(
-        slot,
-        wrists,
-        { qpos, qvel: velocity },
-        {
-          origin: point(query.xpos, meta.base),
-          base: rotation(meta.base),
-          head: point(query.xpos, head),
-          rotation: rotation(head),
-          shoulders: shoulders.map((i) => point(query.xanchor, i)),
-        },
-      );
+    async solve(payload) {
+      const { solveKeyIK } = await import('../simulation/physics.js');
+      const { targets, angles } = JSON.parse(payload);
+      return solveKeyIK(mj, targets, angles, () => {
+        if (performance.now() - lastYield > 8) return yieldControl(owner);
+      });
     },
-    pose(site, q, jacobian) {
+    pose(site, q) {
       forward(toArray(q));
-      const pose = sitePose(meta, query, site);
-      if (!jacobian) return pose;
-      mj.mj_comPos(model, query);
-      if (site < 0) mj.mj_jacBody(model, query, buffers.jp, buffers.jr, meta.wrists[-site - 1]);
-      else mj.mj_jacSite(model, query, buffers.jp, buffers.jr, site);
-      for (const J of [buffers.jp.GetView(), buffers.jr.GetView()]) {
-        for (let row = 0; row < 3; row++) for (const dof of meta.dofs) pose.push(J[row * model.nv + dof]);
-      }
-      return pose;
+      return sitePose(meta, query, site);
     },
     base() {
       const i = meta.base;
@@ -1166,7 +1127,6 @@ function updateDevices(added, removed, focus) {
   for (const id of removed) {
     const slot = devices.get(id);
     if (!slot) continue;
-    slot.policy?.dispose();
     stopSlot(slot, false);
     slot.port.close();
     devices.delete(id);

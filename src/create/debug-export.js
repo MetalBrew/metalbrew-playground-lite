@@ -3,7 +3,7 @@ import { toBase64 } from '../authoring/base64.js';
 import { privateField, redact } from './debug.js';
 
 const fields =
-  'prompt sender userTask photo sent directory paths previews attachments scene backend model answer final finalAt reason outcome elapsed error notes skills solver undone'.split(
+  'prompt sender userTask photo sent directory paths previews attachments scene backend model answer final finalAt reason outcome elapsed error notes skills undone'.split(
     ' ',
   );
 
