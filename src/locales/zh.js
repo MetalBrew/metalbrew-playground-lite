@@ -306,7 +306,7 @@ export default {
     resetRua: '重置 RUA 会话',
     resetRuaConfirm: (id) => `清空与 ${id} 的对话和草稿？正在执行的任务也会停止，其他会话不受影响。`,
     useKeyIK: '使用 KeyIK',
-    keyIKHint: '从下一轮起，开启使用 KeyIK，关闭使用数值逆解',
+    keyIKHint: '默认直接控制关节角，开启后从下一轮起可指定末端目标',
     ruaPrompt: (id) => `告诉 ${id} 你想做什么`,
     ruaTitle: (id) => `想让 ${id} 做什么？`,
     ruaIntro: 'RUA（Robot Use Agent）是从第一人称操作机器人的智能体框架。',

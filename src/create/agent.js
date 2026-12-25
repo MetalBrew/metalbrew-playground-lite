@@ -73,7 +73,7 @@ async function runTurn(ctx, config, signal, report, text) {
       signal,
       action,
       z.string().regex(/\S/),
-      skillText('rua', live, chat.binding),
+      skillText('rua', live, chat.binding, item.keyik),
       chat.binding,
       item,
     );

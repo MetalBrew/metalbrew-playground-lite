@@ -46,13 +46,15 @@ for i, hits in enumerate(plucks):
 
 press = [[(0, 0)] for _ in fingers]
 neck = []
-for at, end, fret in frets:
+for j, (at, end, fret) in enumerate(frets):
     if not fret:
         continue
     finger = {2: 1, 3: 2, 5: 4, 7: 3, 8: 1, 10: 3, 12: 4}[fret]
     position = (fret - finger - 3) / 10
     neck.extend([(at - 0.045, position), (end, position)])
-    press[finger].extend([(at - 0.18, 0), (at - 0.035, 1), (end, 1), (end + 0.14, 0)])
+    prepare = max(at - 0.18, frets[j - 1][1]) if j else at - 0.18
+    release = min(end + 0.14, frets[j + 1][0]) if j + 1 < len(frets) else end + 0.14
+    press[finger].extend([(prepare, 0), (at - 0.035, 1), (end, 1), (release, 0)])
 for i in range(1, 5):
     prefix = "left/l_" + fingers[i] + "_"
     put(prefix + "mcp_flex", press[i], 0.32, 0.39)

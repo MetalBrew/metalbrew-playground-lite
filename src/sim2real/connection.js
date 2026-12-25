@@ -101,7 +101,7 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
     for (const channel of channels) channel.onclose = () => close(new Error(msg.robot.disconnected));
   }
 
-  function request(op, args = {}) {
+  function sendRequest(op, args = {}) {
     if (op === 'release' || op === 'exit') {
       pendingCommand = undefined;
       if (op === 'release' && !args.rows && lastCommand?.lease === args.lease) args = lastCommand;
@@ -127,16 +127,15 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
   }
 
   async function nextImage(name, stream) {
-    const capture = (after) => request('camera', { name, after, timeout: 2, preview: true });
-    if (stream.sequence == null || performance.now() - stream.updated > imageIdleMs) {
-      const baseline = await capture();
-      if (!baseline) return null;
-      stream.sequence = baseline.sequence;
+    const capture = (after) => sendRequest('camera', { name, after, timeout: 2, preview: true });
+    if (stream.sequence == null || performance.now() > stream.expires) {
+      stream.sequence = (await capture())?.sequence;
+      if (stream.sequence == null) return null;
     }
     const frame = await capture(stream.sequence);
+    stream.expires = performance.now() + imageIdleMs;
     if (!frame || frame.sequence === stream.sequence) return null;
     stream.sequence = frame.sequence;
-    stream.updated = performance.now();
     return frame;
   }
 
@@ -271,7 +270,7 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
           for (const channel of channels) channel.onopen = check;
           check();
         });
-        info = await request('hello', { verify: proof });
+        info = await sendRequest('hello', { verify: proof });
         if (cameraNode && info.cameraNode) {
           await pc.setRemoteDescription({ type: 'offer', sdp: info.sdp });
           await pc.setLocalDescription(await pc.createAnswer());
@@ -279,7 +278,7 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
           for (const camera of info.cameras) {
             camera.track = pc.getTransceivers().find((t) => t.mid === camera.mid).receiver.track;
           }
-          await request('answer', { sdp: pc.localDescription.sdp });
+          await sendRequest('answer', { sdp: pc.localDescription.sdp });
         }
       } finally {
         signal.onabort = null;
@@ -302,13 +301,14 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
     disconnect,
     close,
     request(op, args) {
-      if (op !== 'camera' || !args.preview) return request(op, args);
+      if (op !== 'camera' || !args.preview) return sendRequest(op, args);
       const { name } = args;
       if (!previews.has(name)) previews.set(name, {});
       const stream = previews.get(name);
-      return stream.pending ??= nextImage(name, stream).finally(() => {
+      stream.pending ??= nextImage(name, stream).finally(() => {
         stream.pending = null;
       });
+      return stream.pending;
     },
     command(value) {
       if (state.readyState !== 'open') return close(Error(msg.robot.disconnected));

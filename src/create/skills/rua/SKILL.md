@@ -7,14 +7,8 @@ SIM enters its working pose on first use. REAL reads do not acquire control.
 
 - Base metres: +x forward, +y left, +z up.
   Default side='right'. Choose a mounted tool by side from s.arms.
-- robot.goto(xyz, speed=.15) keeps orientation. Add by=delta, relative to current TCP if xyz omitted.
-  Set quaternion=wxyz or yaw,pitch,roll in degrees (Z-Y-X, positive pitch down).
-  robot.arc(center, angle, axis='z') rotates TCP and orientation, right-hand degrees up to 180.
-  robot.goto(left=xyz, right=xyz) accepts xyz or xyz+wxyz per side and returns .tcps.
-  dry_run=True on goto, arc, write or write_chain returns a plan without motion (.ok, optional .why and .warning). Collision checks cover measured links, not prop contact.
-  With dry_run=True, goto accepts yaw and pitch lists and returns the first feasible .yaw and .pitch (yaw varies slowest). Execution accepts scalar angles only.
-  A rejected move raises ValueError before motion.
-- .ok reports command completion. .ik_error and .duration are estimates. Measured .at, .tcp, .error_m and .err_deg may lag. Compare fresh samples before correcting.
+<!-- keyik -->
+- dry_run=True on write or write_chain returns a plan without motion (.ok, optional .why and .warning). Collision checks cover measured links, not prop contact.
   For transfers, locate objects using tags or visible geometry. Track the actual grip offset. Align the held footprint inside the support before opening. After retreat, inspect the base from another angle if the rim is hidden.
 - With s.lift, plan the work height for approach, contact and retreat together. Raising the base brings a high target down in base coordinates; lowering it brings a low target up. Consider available travel before stretching an arm or bending the waist. Both arms and any held object move with the base, so check clearance first.
   Read s.lift["height"] and s.lift["range"] in metres. robot.lift(height) takes an absolute stroke and returns the measured height. Reobserve after moving. A stationary target's new base z is old_z + old_height - measured_height; the observation shows this signed change since the previous sample as stationary_target_dz. Do not apply it to a held object.
@@ -28,6 +22,7 @@ SIM enters its working pose on first use. REAL reads do not acquire control.
 <!-- gripper_session -->
 
 <!-- wuji_hand2 -->
+<!-- wuji_hand2_keyik -->
 <!-- wuji_hand2_session -->
 
 ## Observe

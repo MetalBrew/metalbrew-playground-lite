@@ -131,7 +131,7 @@ export function createHarness(live, signal, binding, item) {
       message.skills = skills;
       skills = '';
     }
-    message.solver = item.solver ?? 'ik';
+    message.keyik = !!item.keyik;
     worker.postMessage(message);
   }
   function stream(code, progress) {
@@ -212,11 +212,11 @@ export function episode(live, signal, action, schema, skill, binding, item) {
     'observe() and robot.look("all") include one view per onboard channel and all permitted SIM or REAL external cameras (external/<id>). Frames are not synchronized. robot.onboard(name) reads RGB from a card.cameras name. robot.external_cameras() lists enabled external cameras (id, note, vertical fov if known). Use robot.external(id) for one frame. For repeated close-ups request only the region with robot.external(id,crop=(x,y,w,h)) in original pixels. Extra lenses and external views start without extrinsics or depth. Tags are optional. Use shape, color, robot.segment or robot.match across RGB views. With unknown geometry these matches are pixels only. Use a clearer view if blurred.',
     'Choose side= from live tools and target objects from current observations. Save reusable functions with @skill alone on a self-contained top-level def (literal defaults, no annotations, short docstring). Save definitions only, without measured object positions.',
     binding.backend === 'real'
-      ? 'REAL runs under on-site supervision. Body joint readings in s.joints and watch_joints are [rad] only. Allow positions to settle before correcting residual errors. The OS holds the last target across tasks. Automatic views are raw RGB. Use calibrated full frames for rays and select pixels after rectification.'
+      ? 'REAL runs under on-site supervision. Body joint readings in s.joints and watch_joints are [rad] only. Allow positions to settle before correcting residual errors. The OS holds the last target across tasks. Automatic views are raw RGB. Use current views by name. Missing or stalled cameras provide no visual evidence. Never infer success from old images or a substitute angle. If the required detail is hidden, get a fresh view or report what remains unknown. Use calibrated full frames for rays and select pixels after rectification.'
       : 'SIM reads do not take control. observe() shows the raw 210-degree head fisheye and both wrists. Use views["head"].calibrated() before projecting, or robot.camera("head") for the separate RGB-D view.',
     session.receive ? '' : 'team.sleep() waits for a new message. Use only as the final call when idle.',
     'history holds the last four observations, oldest first; start and before are initial and previous snapshots. Compare s.time and frame sequences. s.error_rad is commanded minus measured angle, not a completion test.',
-    'Subscribe with robot.watch_joints(names) or track, then robot.launch("goto", xyz, side=side) (also arc/write/lift). robot.join(stop_if=predicate) evaluates predicate(m) locally on updates. Return true to interrupt this action, inspect .motion and reobserve. Use a pure predicate; check age_ms, missing readings and errors. Read measured radians at m["sensors"]["joints"]["joints"][name][0]. Cancel with robot.watch_joints().',
+    'Subscribe with robot.watch_joints(names) or track, then robot.launch("write", joints, duration=1.). robot.join(stop_if=predicate) evaluates predicate(m) locally on updates. Return true to interrupt this action, inspect .motion and reobserve. Use a pure predicate; check age_ms, missing readings and errors. Read measured radians at m["sensors"]["joints"]["joints"][name][0]. Cancel with robot.watch_joints().',
     'Alternatively m=robot.monitor(timeout=.25,history=True) gives sensors and events. Call robot.join() or robot.interrupt() before other robot operations.',
     'robot.track(cam,(x,y,w,h)) follows a textured patch of the current raw full camera image. Read m["sensors"]["track."+cam] for raw box, score and lost. Allow for camera motion. Pass None as box to cancel.',
     skill,

@@ -53,13 +53,17 @@ function settings(ctx, input = {}) {
   };
 }
 
-export function skillText(id, ctx, binding) {
+export function skillText(id, ctx, binding, keyik = !binding) {
   const skill = skills.find((skill) => skill.id === id);
   if (id === 'rua') {
     const robots = (ctx.status().robots ?? []).filter((r) => !binding || r.id === binding.id);
     const mounted = new Set(robots.flatMap((r) => Object.values(r.tools)));
     if (binding) {
       for (const type of ['gripper', 'wuji_hand2']) if (mounted.has(type)) mounted.add(type + '_session');
+    }
+    if (keyik) {
+      mounted.add('keyik');
+      if (mounted.has('wuji_hand2')) mounted.add('wuji_hand2_keyik');
     }
     const guide = skill.render(mounted);
     return binding

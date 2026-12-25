@@ -273,15 +273,15 @@ test('An isolated robot worker cannot continue after a backend change or cancell
   const controller = new AbortController();
   const session = createHarness(live, controller.signal, binding, {});
   const pending = session.python({ code: 'robot.state()' });
-  assert.deepEqual(worker.data, { code: 'robot.state()', solver: 'ik' });
+  assert.deepEqual(worker.data, { code: 'robot.state()', keyik: false });
   backend = 'real';
   await worker.onmessage({ data: { payload: '{}' } });
   await assert.rejects(pending, /Robot changed/);
   assert(worker.closed && !stopped);
   backend = 'sim';
-  const second = createHarness(live, controller.signal, binding, { solver: 'keyik' });
+  const second = createHarness(live, controller.signal, binding, { keyik: true });
   const running = second.python({ code: 'robot.state()' });
-  assert.deepEqual(worker.data, { code: 'robot.state()', solver: 'keyik' });
+  assert.deepEqual(worker.data, { code: 'robot.state()', keyik: true });
   const message = worker.onmessage({ data: { payload: '{}' } });
   controller.abort();
   await message;

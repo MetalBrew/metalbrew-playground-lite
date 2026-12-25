@@ -1,0 +1,2 @@
+- Shape during travel with hand=p on goto or arc. To synchronize both hands with a move use goto(...,hands={"left":L,"right":R}) instead.
+  Single-arm goto(xyz,side=side,hand=p,anchor="index_tip") plans a straight fingertip path as the wrist turns or fingers bend. Use linear=False for endpoint only. Also any <finger>_tip, pinch_center or tripod_center. by= offsets the current anchor. .anchor_ik_error_m is the planned residual. Read .get("anchor_at") and .get("anchor_error_m") separately from TCP feedback.

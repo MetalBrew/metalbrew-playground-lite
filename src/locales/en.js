@@ -309,7 +309,7 @@ export default {
     resetRuaConfirm: (id) =>
       `Clear your conversation and draft with ${id}? This also stops its current task. Other chats are unaffected.`,
     useKeyIK: 'Use KeyIK',
-    keyIKHint: 'Starting next turn, use KeyIK when on and numerical IK when off',
+    keyIKHint: 'Direct joint control by default. Enable end-effector targets starting next turn.',
     ruaPrompt: (id) => `Give ${id} a task`,
     ruaTitle: (id) => `What should ${id} do?`,
     ruaIntro: 'RUA (Robot Use Agent) is a framework for operating a robot from its own point of view.',

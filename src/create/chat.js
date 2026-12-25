@@ -876,7 +876,7 @@ export function createChat() {
     if (conversation.binding) {
       item.executions = [];
       item.skills = conversation.at(-1)?.skills;
-      item.solver = conversation.keyik ? 'keyik' : 'ik';
+      item.keyik = !!conversation.keyik;
     }
     item.model = config.model;
     item.debug = startDebug(conversation);

@@ -23,6 +23,7 @@ from rua_session import activity, invoke, publish, reserve
 
 moved = False
 launching = False
+keyik_enabled = False
 MOTIONS = ("goto", "arc", "hands", "gripper", "write", "lift")
 
 
@@ -31,10 +32,14 @@ class Rejected(ValueError):
         super().__init__(f"{op} rejected before motion: {why}")
 
 
+def check_motion(op):
+    if op in ("goto", "arc") and not keyik_enabled:
+        raise ValueError(f"{op} requires KeyIK")
+
+
 def call(op, *, channel=None, **args):
     global moved
-    if "solver" in args and args["solver"] != active_solver:
-        raise ValueError("Use the solver selected in RUA")
+    check_motion(op)
     payload = json.dumps(
         dict(op=op, **args), allow_nan=False, default=lambda x: x.tolist()
     )
@@ -196,11 +201,11 @@ def feedback(value):
         return {"camera": value.camera, "resolution": value.rgb.shape[1::-1]}
     if isinstance(value, dict):
         result = {}
-        keys = "ok solver yaw pitch time duration segment segments at jaw_state width_m effort delta_width_m delta_effort position center extent error_m anchor_at anchor_error_m err_deg warning error"
+        keys = "ok yaw pitch time duration segment segments at jaw_state width_m effort delta_width_m delta_effort position center extent error_m anchor_at anchor_error_m err_deg warning error"
         for key in keys.split():
             if (item := compact(value.get(key))) is not None:
                 result[key] = item
-        for key in ("tcps", "ik_error", "opposite_wrist"):
+        for key in ("tcps", "ik_error"):
             if key in value:
                 result[key] = value[key]
         return result or None
@@ -409,6 +414,7 @@ class SessionRobot(RUA):
 
     def launch(self, action, *args, **kwargs):
         global launching, moved
+        check_motion(action)
         if action not in MOTIONS or kwargs.get("dry_run"):
             raise ValueError("Expected goto, arc, gripper, hands, write or lift")
         launching = True
@@ -685,9 +691,9 @@ prefix = ""
 last_value = None
 
 
-def execute(code, partial=False, solver="ik"):
-    global prefix, last_value, active_solver
-    active_solver = scope["robot"].solver = solver
+def execute(code, partial=False, keyik=False):
+    global prefix, last_value, keyik_enabled
+    keyik_enabled = keyik
     try:
         if prefix is None:
             return None
