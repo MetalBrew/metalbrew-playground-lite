@@ -392,6 +392,7 @@ export function createChat() {
       rua.classList.toggle('is-idle', !active);
       rua.title = locale === 'zh' ? (active ? '控制中' : '空闲') : active ? 'In control' : 'Idle';
     }
+    if (task) updateSend();
     updateBadges(badges, chat, runtime()?.status().backend, node);
     menus.updateHistory();
   }
@@ -516,14 +517,21 @@ export function createChat() {
       actions.insertAdjacentHTML('beforeend', sendButton(true));
       form.querySelector('.studio-stop').onclick = () => stop();
     }
-    actions.insertAdjacentHTML(
-      'beforeend',
-      sendButton(false, task && !chat.binding ? msg.createMode.steer : msg.studio.send),
-    );
+    actions.insertAdjacentHTML('beforeend', sendButton(false));
     updateSend();
+  }
+  function interruptsTask() {
+    return task && !task.wake && (chat.binding || chat.robots?.values().next().value?.backend === 'real');
   }
   function updateSend() {
     const send = form.querySelector('.studio-send[type=submit]');
+    let label = msg.studio.send;
+    if (interruptsTask()) label = msg.createMode.interruptAndSend;
+    else if (task && !chat.binding) label = msg.createMode.steer;
+    if (send.title !== label) {
+      send.title = label;
+      send.setAttribute('aria-label', label);
+    }
     send.hidden = !!task && !input.value.trim();
     send.disabled = empty();
   }
@@ -726,7 +734,7 @@ export function createChat() {
     if (!task) return submit(draft);
     const text = draft.trim();
     if (!text) return;
-    if (chat.binding && !task.wake) {
+    if (interruptsTask()) {
       stop();
       return submit(text);
     }

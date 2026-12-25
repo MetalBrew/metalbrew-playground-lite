@@ -101,7 +101,9 @@ export function agentTasks({
     signals.set(signal, task);
     function interruptRua(reason) {
       if (execution.owner !== 'rua') return reason && chat.task?.controlError(reason);
-      if (reason) execution.cancel(reason);
+      execution.cancel(reason);
+      permission.end();
+      release(id, true);
       send('interrupt-rua', { session: id });
     }
     function stop(reason) {

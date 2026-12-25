@@ -13,7 +13,7 @@ export function createRemote(send, info, meta, onState) {
   let jaws = {},
     hands = {},
     endEffector = null;
-  let deadline;
+  let deadline, timer, resume;
   let sample,
     serial = 0,
     lease,
@@ -68,7 +68,17 @@ export function createRemote(send, info, meta, onState) {
     return hands;
   }
 
+  function wake() {
+    const resolve = resume;
+    resume = undefined;
+    resolve();
+  }
+
   function stop() {
+    if (resume) {
+      clearTimeout(timer);
+      wake();
+    }
     const owned = lease;
     deadline = undefined;
     lease = null;
@@ -190,7 +200,10 @@ export function createRemote(send, info, meta, onState) {
     cycle(dt) {
       const now = performance.now();
       deadline = nextDeadline(deadline ?? now, dt * 1000, now);
-      return new Promise((resolve) => setTimeout(resolve, deadline - now));
+      return new Promise((resolve) => {
+        resume = resolve;
+        timer = setTimeout(wake, deadline - now);
+      });
     },
     async observation(name) {
       const frame = await this.camera(name, null, 2);

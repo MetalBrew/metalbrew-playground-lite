@@ -363,6 +363,7 @@ export default {
     deleteChat: 'Delete chat',
     skills: 'Built-in skills',
     autoSkill: 'Load on demand or select here',
+    interruptAndSend: 'Interrupt the current task and send a new instruction',
     steer: 'Add instruction',
     offline: 'No robot connected',
     actions: (n, failed) => `${n} action${n === 1 ? '' : 's'}` + (failed ? `, ${failed} unsuccessful` : ''),

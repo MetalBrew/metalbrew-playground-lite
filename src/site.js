@@ -1,5 +1,6 @@
 import { motion } from './ui/lite-motion.js';
 import { locale, msg } from './locales/index.js';
+import { canTeleop } from './ui/device.js';
 import './ui/workspace.css';
 import './explore/style.css';
 import './workshop/style.css';
@@ -185,8 +186,7 @@ function showWorkspaceLoading(entry) {
     loadingPlan(entry, {
       workspace: true,
       stage: true,
-      teleop: entry.teleop && !mobileDevice,
-      readOnly: entry.teleop && mobileDevice,
+      teleop: canTeleop(entry),
     }),
   );
 }

@@ -6,7 +6,7 @@ import GameHandle from '@icon-park/svg/es/icons/GameHandle';
 import Cube from '@icon-park/svg/es/icons/Cube';
 import { Mujoco } from '../ui/custom-icons.js';
 import { renderGlyph } from '../ui/icon-park.js';
-import { mobileDevice } from '../ui/mobile-layout.js';
+import { canTeleop, mobileDevice } from '../ui/device.js';
 
 const glyphs = { sim2real: Connect, studio: Magic, particles: Cube, teleop: GameHandle };
 let iconId = 0;
@@ -26,7 +26,7 @@ export const featureIcon = (name, size = 20) =>
 export function sceneFeatures(entry) {
   const studio = !!entry.lab;
   return [
-    ...(entry.teleop
+    ...(canTeleop(entry)
       ? [{ kind: 'teleop', label: msg.features.teleoperation, description: msg.features.teleoperationHint }]
       : []),
     ...(studio

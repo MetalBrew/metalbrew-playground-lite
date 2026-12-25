@@ -15,3 +15,5 @@ export const mobileDevice = Boolean(
       (maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches)
     : /Android/i.test(userAgent)),
 );
+
+export const canTeleop = (entry) => entry.teleop && !mobileDevice;

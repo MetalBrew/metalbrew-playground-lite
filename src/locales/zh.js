@@ -359,6 +359,7 @@ export default {
     deleteChat: '删除会话',
     skills: '内建技能',
     autoSkill: '按需加载，也可手动指定',
+    interruptAndSend: '中断当前任务并发送新指令',
     steer: '追加指令',
     offline: '尚未连接真机',
     actions: (n, failed) => `已执行 ${n} 项操作` + (failed ? `，${failed} 项未完成` : ''),

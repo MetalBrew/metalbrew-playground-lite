@@ -15,6 +15,7 @@ import { renderEnvironment } from './environment-view.js';
 import { agentTasks } from './tasks.js';
 import { robotChip, robotTrack } from '../create/occupancy.js';
 import { createPermission } from '../create/permission.js';
+import { canTeleop } from '../ui/device.js';
 import { createTopbar } from '../ui/topbar.js';
 import { createSidebar } from '../create/sidebar.js';
 import { createForceInput } from '../teleop/force-input.js';
@@ -102,7 +103,7 @@ export function createNotebook({
   let initialRender,
     sceneLoaded = true;
   const info = page.notebook?.metadata.metalbrew ?? { title: entry.title };
-  let home, teleop, guide, homeSource, homeStyle;
+  let home, guide, homeSource, homeStyle;
   const books = new Map();
   function readBook(path) {
     if (!path) return { metadata: {}, cells: [] };
@@ -212,8 +213,9 @@ export function createNotebook({
       else [...track.children].find((chip) => chip.dataset.id === robot)?.remove();
     }
   }
-  function releaseSession(session) {
+  function releaseSession(session, retain = false) {
     for (const route of routes.values()) if (route.lease?.session === session) releaseRemote(route);
+    if (retain) return;
     for (const [robot, owner] of owners) if (owner === session) ownership({ session, robot, active: false });
   }
   function interruptControl(session, reason, event) {
@@ -1098,11 +1100,8 @@ export function createNotebook({
       );
       onError(error.message);
     }
-    interaction.hidden = !entry.teleop;
-    if (entry.teleop) {
-      teleop = interaction;
-      ui.setupTeleop(entry.config);
-    }
+    const teleop = canTeleop(entry) ? interaction : null;
+    interaction.hidden = !teleop;
     topbar = createTopbar({
       interaction,
       resetScene,

@@ -882,7 +882,6 @@ export function createUI(actions, { standalone = true } = {}) {
     mountIcons(article);
     detail.replaceChildren(staticPage.content);
   }
-  function setupTeleop(config) {}
   function setReady(value) {
     ready = value;
     wristCameras.setReady(value);
@@ -1211,7 +1210,6 @@ export function createUI(actions, { standalone = true } = {}) {
         startTeleop,
         endTeleop,
         configureTeleop,
-        setupTeleop,
         hasDemo: () => !!demoFor(current.id),
         progress,
         configureSimulation,

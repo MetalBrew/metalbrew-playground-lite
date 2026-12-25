@@ -22,6 +22,7 @@ import {
   previewResource,
   previewZoom,
 } from './scenes/resources.js';
+import { canTeleop } from './ui/device.js';
 import { notebookResources } from './notebook/environment.js';
 import { idleRobots } from './sim2real/session.js';
 import { loadingPlan } from './ui/loading-screen.js';
@@ -468,9 +469,12 @@ function select(name, options = {}) {
     return notebookSession.reselect();
   return loadSelection(name, options);
 }
+function workspaceEnvironment(entry) {
+  return { ...projectEnvironment(entry.config), teleop: canTeleop(entry) };
+}
 function startNotebook(module, page, generation, name) {
   const runtime = module.createNotebookRuntime({
-    ...projectEnvironment(page.entry.config),
+    ...workspaceEnvironment(page.entry),
     physics: page.physics,
   });
   const client = module.createNotebook({
@@ -535,8 +539,7 @@ async function loadSelection(
     demoAssets?.dispose();
     return;
   }
-  const readOnlyTeleop = readOnlyDevice && entry.teleop;
-  if (entry.workspace && !demo && !observer && !readOnlyTeleop) {
+  if (entry.workspace && !demo && !observer) {
     const state = projects.get(name);
     const source = state?.changes.get('playground.json') ?? state?.base?.get('playground.json');
     if (source != null) {
@@ -564,11 +567,7 @@ async function loadSelection(
   ui.setReady(false);
   ui.setGrippers(grippers);
   const notebookEntry =
-    entry.workspace &&
-    !demo &&
-    !readOnlyTeleop &&
-    !(observer && entry.teleop) &&
-    projectEnvironment(entry.config);
+    entry.workspace && !demo && !(observer && entry.teleop) && workspaceEnvironment(entry);
   notebookRuntime?.dispose();
   notebookRuntime = null;
   const key = demo?.model ?? entry.studio?.scene ?? entry.preview;
@@ -707,7 +706,6 @@ async function loadSelection(
       workspace: startup,
       stage: needsStage,
       teleop: needsTeleop,
-      readOnly: readOnlyTeleop,
       observer,
       workerStarted: worker && workerStarted,
     });
@@ -717,7 +715,7 @@ async function loadSelection(
       resources.simulation = simulation.filter((key) => key !== 'jolt');
       if (ik) resources.ik = ik;
       if (simulation.includes('jolt')) resources.particles = ['jolt'];
-    } else if (!readOnlyTeleop) {
+    } else {
       resources.simulation = ['mujoco', ...scenePhysicsFiles(key)];
       resources.ik = runtimeResources.filter((name) => name !== 'mujoco');
       for (const group of scenePhysicsGroups(key, name)) resources[group.id] = group.resources;
@@ -874,19 +872,6 @@ async function loadSelection(
         failScene(error);
       }
       if (prepared) throw error;
-    }
-    return;
-  }
-  if (readOnlyTeleop) {
-    worker?.terminate();
-    worker = null;
-    try {
-      const [nextVisual, commitPanel] = await Promise.all([prepareVisual(key), panel]);
-      if (!enterScene(nextVisual, key, commitPanel, () => nextVisual.reset())) return;
-      pendingVisual = null;
-    } catch (error) {
-      cancelPreparation();
-      if (generation === id) failScene(error);
     }
     return;
   }

@@ -515,7 +515,7 @@ function disturbance() {
   return output;
 }
 function stopSlot(slot, retain, keepGrip = false) {
-  if (!retain || slot.remote?.active) slot.remote?.stop();
+  if (!retain || slot.remote?.active || slot.client?.interrupted) slot.remote?.stop();
   if (!retain) {
     if (slot.client) {
       slot.robot?.release(slot.client.app);
@@ -885,7 +885,7 @@ function createTransport(slot, owner) {
         try {
           await remote.start(endEffector, JSON.parse(options), body, JSON.parse(joints));
         } catch (error) {
-          if (!remote.active && slot.client === owner) stopSlot(slot, false);
+          if (!remote.active && slot.client === owner && !owner.interrupted) stopSlot(slot, false);
           throw error;
         }
       } else {
@@ -906,6 +906,7 @@ function createTransport(slot, owner) {
       return slot.owner;
     },
     stop(session, release) {
+      if (remote && owner.stopped) return;
       if (slot.client !== owner || session !== slot.owner) throw new Error(msg.kernel.expired);
       stopSlot(slot, release, true);
       snapshot();
