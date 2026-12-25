@@ -1,6 +1,6 @@
 import { note, song, stack } from 'walzerjs';
 
-const piano = (part) => part.sound('gm_epiano1').lpf(7200).room(0.19, 2.6);
+const piano = (part) => part.sound('gm_epiano1').room(0.14);
 
 const melody = stack(
   piano(note('c#6 _ f5 g#5 a#5 b5'))
@@ -24,7 +24,8 @@ const melody = stack(
     .release(0.56)
     .during('2-3'),
 )
-  .pan(0.555)
+  .lpf('<8700 9600 6800>')
+  .pan(0.59)
   .gain(0.59);
 
 const lower = piano(note('<[f#2 _ _ c#3 _ _] [b2 _ _ c#3 _ _] [f#2 _ _ f#2 _ ~]>'))
@@ -36,7 +37,9 @@ const lower = piano(note('<[f#2 _ _ c#3 _ _] [b2 _ _ c#3 _ _] [f#2 _ _ f#2 _ ~]>
     '<[0.002 0.002 0.002 0.009 0.009 0.009] [0.004 0.004 0.004 0.008 0.008 0.008] [0.003 0.003 0.003 0.018 0.018 0.018]>',
   )
   .release(0.48)
-  .pan(0.445)
+  .hpf(38)
+  .lpf(3900)
+  .pan(0.43)
   .gain(0.43);
 
 const inner = piano(note('<[c#3 _ _ g#3 _ _] [f#3 _ _ g#3 _ _] [c#3 _ _ c#3 _ ~]>'))
@@ -48,7 +51,8 @@ const inner = piano(note('<[c#3 _ _ g#3 _ _] [f#3 _ _ g#3 _ _] [c#3 _ _ c#3 _ ~]
     '<[0.013 0.013 0.013 0.021 0.021 0.021] [0.017 0.017 0.017 0.019 0.019 0.019] [0.014 0.014 0.014 0.031 0.031 0.031]>',
   )
   .release(0.53)
-  .pan(0.465)
+  .lpf(5100)
+  .pan(0.46)
   .gain(0.37);
 
 const upper = piano(
@@ -62,7 +66,8 @@ const upper = piano(
     '<[0.027 0.027 0.027 0.035 0.035 0.035] [0.031 0.031 0.031 0.033 0.033 0.033] [0.028 0.028 0.028 0.043 0.043 0.043]>',
   )
   .release(0.58)
-  .pan(0.485)
+  .lpf(6400)
+  .pan(0.51)
   .gain(0.34);
 
 const leftHand = stack(lower, inner, upper);
@@ -78,7 +83,7 @@ export default song(
     polyphony: 48,
     each: (track) => track.roomsize(2.6).roomfade(0.92).roomlp(4900).roompredelay(0.019),
     master: {
-      gain: 1,
+      gain: 1.85,
       ceiling: -1.2,
       compressor: {
         threshold: -17,

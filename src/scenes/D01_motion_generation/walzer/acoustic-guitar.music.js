@@ -43,8 +43,8 @@ const guitar = note(`<
   >`,
   )
   .humanize(0.034)
-  .attack(0.002)
-  .release('<.38 .32 .35 .24 .29 .52>')
+  .attack(0.001)
+  .release('<.32 .24 .27 .13 .19 .47>')
   .hpf(105)
   .lpf('<7900 8400 8100 8800 9200 8200>')
   .pan(0.535)
@@ -88,13 +88,13 @@ const fingers = note(`<
   .attack(0.003)
   .release('<.46 .39 .43 .37 .40 .64>')
   .hpf(48)
-  .lpf(5700)
+  .lpf(4700)
   .pan(0.465)
   .room(0.095, 1.65)
   .roomfade(0.82)
   .roomlp(5200)
   .roompredelay(0.012)
-  .gain(0.61);
+  .gain(0.54);
 
 export default song(
   {
@@ -106,7 +106,7 @@ export default song(
     tail: 0,
     polyphony: 16,
     master: {
-      gain: 1.08,
+      gain: 1.65,
       ceiling: -1.2,
       compressor: {
         threshold: -16,
