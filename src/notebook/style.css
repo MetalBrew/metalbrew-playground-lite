@@ -1217,7 +1217,7 @@
   color: var(--sim-ink);
   background: color-mix(in srgb, currentColor 15%, transparent);
 }
-.placement-tools .cr-button:last-child {
+.placement-tools:not(.object-tools) .cr-button:last-child {
   color: var(--action-ink);
   background: var(--action-bg);
   --button-hover-background: var(--action-hover);
@@ -1273,6 +1273,13 @@
   content: '';
   position: absolute;
   inset: 0 100% 0 -9px;
+}
+.scene-label.editor-left .label-editor {
+  left: auto;
+  right: calc(100% + 7px);
+}
+.scene-label.editor-left .label-editor::before {
+  inset: 0 -9px 0 100%;
 }
 .scene-label:hover .label-editor {
   visibility: visible;

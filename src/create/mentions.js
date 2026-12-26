@@ -1,8 +1,7 @@
-import Robot from '@icon-park/svg/es/icons/Robot';
+import { attachmentCommands } from './commands.js';
+import { attachmentFolder } from './attachments.js';
 import { Skill } from '../ui/custom-icons.js';
 import { skillChip } from './draft.js';
-import Upload from '@icon-park/svg/es/icons/Upload';
-import Picture from '@icon-park/svg/es/icons/Picture';
 import FileText from '@icon-park/svg/es/icons/FileText';
 import { locale, msg } from '../locales/index.js';
 import { element, button } from '../ui/controls.js';
@@ -87,19 +86,17 @@ export function createMentions(form, input, selectFile, command) {
       rows.push(row);
       list.append(row);
     }
-    if (matches('RUA ' + t.openRua)) option(Robot, t.openRua, '/RUA', () => command('rua'));
-    if (matches(msg.studio.attach))
-      option(Picture, msg.studio.attach, locale === 'zh' ? '对话参考' : 'Chat reference', () => form.querySelector('.studio-media').click());
-    const upload = locale === 'zh' ? '上传到工作区' : 'Upload to workspace';
-    if (matches(upload) || matches(t.attach))
-      option(Upload, upload, 'upload/', () => form.querySelector('.agent-upload').click());
+    for (const [name, key, icon] of attachmentCommands) {
+      if (matches('/' + name + ' ' + t[key]))
+        option(icon, t[key], '/' + name, () => command(name.toLowerCase()));
+    }
     const filtered = skills.filter((s) => matches([s.zh, s.en, '$' + s.id].join(' ')));
     if (filtered.length) list.append(element('strong', '', t.skills));
     for (const skill of filtered) {
       option(Skill, skill[locale], '$' + skill.id, () => input.insertSkill(skill.id));
     }
     for (const uploaded of [true, false]) {
-      const paths = files.filter((path) => path.startsWith('upload/') === uploaded && matches(path));
+      const paths = files.filter((path) => path.startsWith(attachmentFolder) === uploaded && matches(path));
       if (paths.length) list.append(element('strong', '', uploaded ? t.uploads : t.projectFiles));
       for (const path of paths) option(FileText, path, '', () => selectFile(path));
     }

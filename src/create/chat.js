@@ -4,19 +4,20 @@ import LinkBreak from '@icon-park/svg/es/icons/LinkBreak';
 import { createWordmark } from '../ui/wordmark.js';
 import { bridge, bridgeId, bridgeTitle, enableBridge, observeBridge, copyBridgePrompt } from './local-bridge.js';
 import { loadAPI, modelConfigured, observeAPI } from '../authoring/api-config.js';
-import { startDebug } from './debug-mode.js';
+import { createTrace } from './debug.js';
 import Download from '@icon-park/svg/es/icons/Download';
 import Copy from '@icon-park/svg/es/icons/Copy';
 import Check from '@icon-park/svg/es/icons/Check';
 import Edit from '@icon-park/svg/es/icons/Edit';
 import Close from '@icon-park/svg/es/icons/Close';
 import Refresh from '@icon-park/svg/es/icons/Refresh';
-import Scan from '@icon-park/svg/es/icons/Scan';
-import Left from '@icon-park/svg/es/icons/Left';
-import { captureReferences } from './references.js';
+import Camera from '@icon-park/svg/es/icons/Camera';
+import Cube from '@icon-park/svg/es/icons/Cube';
+import { attachmentStrip } from './attachment-strip.js';
+import { captureReferences, previewFrame, videoPoster } from './references.js';
 import { renderGlyph } from '../ui/lite-icons.js';
 import { copyText } from '../ui/scene-controls.js';
-import { imageBytes, mediaThrough } from './media.js';
+import { imageBytes, mediaThrough, videoType } from './media.js';
 import { viewImage } from '../workspace/observation.js';
 import { edgeViewport, observeScrollEdges } from '../ui/list.js';
 import { motion } from '../ui/lite-motion.js';
@@ -40,8 +41,8 @@ import { isGiftCode, decodeCode } from '../authoring/gift-format.js';
 import { redeemGift } from '../authoring/gifts.js';
 import { openSettings } from '../ui/settings.js';
 import { createMentions, highlight, selectedSkills, boundProject } from './mentions.js';
-import { importAttachments, attachmentImages } from './attachments.js';
-import { attachmentComposer, renderAttachments, sendButton } from '../authoring/panels.js';
+import { importAttachments } from './attachments.js';
+import { attachmentComposer, sendButton } from '../authoring/panels.js';
 import { createComposerControls } from './composer.js';
 import { button, element } from '../ui/controls.js';
 import { locale, msg } from '../locales/index.js';
@@ -111,7 +112,7 @@ export function createChat() {
   const actions = form.querySelector('.studio-compose-row');
   actions.before(input.host);
   const plus = actions.querySelector('[data-studio=attach]');
-  const shot = button(locale === 'zh' ? '截图标注' : 'Capture & mark', Scan, () => attach([]));
+  const shot = button(locale === 'zh' ? '相机' : 'Cameras', Camera, () => attach([]));
   shot.classList.add('rua-shot');
   shot.setAttribute('aria-haspopup', 'dialog');
   plus.after(shot);
@@ -121,24 +122,33 @@ export function createChat() {
     picker.click();
   };
   let attachments = [],
-    uploading;
-  const empty = () => !!uploading || (!input.value.trim() && !isGiftCode(input.value) && !attachments.length);
-  async function selectFile(path) {
-    const id = '/workspace/' + directory() + '/' + path;
-    if (chat.binding) return;
-    if (attachments.some((a) => a.id === id)) return;
-    const item = { id, path, folder: directory(), file: { name: path.split('/').pop() } };
-    attachments.push(item);
-    controls();
-    if (!/\.(png|jpe?g|gif|webp)$/i.test(path)) return;
-    try {
-      const project = await boundProject();
-      item.bytes = project.files.get(path);
-      item.preview = (await viewImage(item.bytes, 720)).image;
-      if (attachments.includes(item)) controls();
-    } catch (error) {
-      runtime().ui.toast(error.message);
+    uploading,
+    selectedObject, selectedPreview;
+  function objectLink(object, attach = false) {
+    selectedObject = object;
+    if (attach && !chat.binding && locked()) {
+      runtime().linkedObject = object;
+      if (activeId === bridgeId) renderMessages();
+      else local();
+      return;
     }
+    if (attach && !chat.binding && object && !task && !uploading && !attachments.some(a => a.id === object.id))
+      attachments.push({ id: object.id, file: { name: object.name }, object });
+    controls();
+  }
+  const renderAttachments = attachmentStrip(
+    form,
+    (source, i) => attach([source], i),
+    preview => attach([], undefined, preview),
+    object => objectLink(object, true),
+  );
+  const empty = () => !!uploading || (!input.value.trim() && !isGiftCode(input.value) && !attachments.length);
+  function selectFile(path) {
+    const folder = directory();
+    const id = '/workspace/' + folder + '/' + path;
+    if (chat.binding || attachments.some(a => a.id === id)) return;
+    attachments.push({ id, path, folder, file: { name: path.split('/').pop() } });
+    controls();
   }
   createMentions(form, input, selectFile, (name) => command(name, input.value));
   const hideCommands = commandMenu(form, input, command);
@@ -146,7 +156,10 @@ export function createChat() {
     hideCommands();
     if (bridge.connected && name === 'new') return false;
     input.value = '';
-    if (name === 'delete') void menus.removeChat();
+    if (name === 'media' || (name === 'file' && !chat.binding)) {
+      input.value = draft;
+      if (!task && !uploading && !locked()) (name === 'file' ? upload : picker).click();
+    } else if (name === 'delete') void menus.removeChat();
     else if (name === 'stop') stop();
     else if (['compact', 'reset', 'download'].includes(name)) void executeCommand(name);
     else if (name === 'rua' || name === 'new') {
@@ -185,7 +198,7 @@ export function createChat() {
       const next = await compactHistory(item, await composer.withReasoning(config), !chat.binding);
       if (!next || item.messages !== history || chat.at(-1) !== item || task) return;
       item.debug?.record('context.compacted', { manual: true, before: history.length, after: next.length });
-      if (item.debug && item.debug.recording !== 'off') (item.contexts ??= []).push(history);
+      item.debug?.snapshot(history);
       item.messages = next;
       if (item.usage) delete item.usage.totalTokens;
       composer.refreshUsage();
@@ -196,46 +209,56 @@ export function createChat() {
       compacting = false;
     }
   }
-  const isVideo = file => file.type.startsWith('video/') || /\.(mp4|mov|webm|m4v|ogv)$/i.test(file.name);
-  async function attach(files, editIndex, field) {
+  const isImage = file => /^image\/(png|jpeg|webp|gif)$/.test(file.type) || /\.(png|jpe?g|gif|webp)$/i.test(file.name);
+  async function attach(files, editIndex, preview, mode = 'auto') {
     if (locked() || task || uploading) return;
     uploading = new AbortController();
     const { signal } = uploading;
     const batch = [...files];
     controls();
     try {
-      let projectFiles = [];
-      if (field === upload) projectFiles = batch;
-      else if (!field && !chat.binding && editIndex == null) {
-        projectFiles = batch.filter(file => !isVideo(file) && !/^image\/(png|jpeg|webp|gif)$/.test(file.type) && !/\.(png|jpe?g|gif|webp)$/i.test(file.name));
-      }
-      const paths = projectFiles.length ? await importAttachments(await boundProject(), projectFiles, signal) : [];
-      if (!batch.length) batch.push(null);
+      const asFile = file => !chat.binding && editIndex == null &&
+        (mode === 'file' || (mode === 'auto' && !isImage(file) && !videoType(file)));
+      const uploads = batch.filter(asFile);
+      const paths = uploads.length ? await importAttachments(await boundProject(), uploads, signal) : [];
       let next = 0;
+      if (!batch.length) batch.push(null);
       for (const source of batch) {
         signal.throwIfAborted();
-        if (source === projectFiles[next]) {
+        if (source && asFile(source)) {
           selectFile(paths[next++]);
           continue;
         }
-        const video = source && isVideo(source);
-        const captures = !source || video || editIndex != null
+        const video = source && videoType(source);
+        if (video && editIndex == null) {
+          const poster = await videoPoster(source, signal);
+          signal.throwIfAborted();
+          attachments.push({ id: randomUUID(), file: source, video, poster, original: source });
+          continue;
+        }
+        if (source && !video && !isImage(source)) continue;
+        const captures = preview ? [await previewFrame(preview, runtime(), chat.binding)] : !source || editIndex != null
           ? await captureReferences({
-              live: runtime(), binding: chat.binding, file: source, isVideo: video, signal,
-              previous: attachments[editIndex]?.frame.reference,
+              trigger: shot, live: runtime(), binding: chat.binding, file: source, isVideo: video, signal,
+              previous: attachments[editIndex]?.frame?.reference,
+              offset: attachments.slice(0, editIndex).filter(a => a.preview).length,
               history: [...messages.querySelectorAll('.notebook-output-image img')].filter(img => img.naturalWidth).reverse(),
             })
           : [{ file: source, reference: { kind: 'photo', name: source.name } }];
         signal.throwIfAborted();
+        const additions = [];
         for (const { file, reference, original } of captures) {
           const frame = imageBytes({ data: new Uint8Array(await file.arrayBuffer()) });
           frame.reference = reference;
           const { image } = await viewImage(frame.data, 720);
           signal.throwIfAborted();
           const item = { id: file.name + '-' + randomUUID(), file, frame, preview: image, original: original ?? file };
-          if (editIndex == null) attachments.push(item);
-          else attachments[editIndex] = item;
+          item.previewId = preview?.id ?? attachments[editIndex]?.previewId;
+          additions.push(item);
         }
+        if (!additions.length) continue;
+        if (editIndex == null) attachments.push(...additions);
+        else attachments.splice(editIndex, 1, ...additions);
       }
     } catch (error) {
       if (!signal.aborted) runtime()?.ui.toast(error.message);
@@ -254,10 +277,12 @@ export function createChat() {
       controls();
     }
   };
-  for (const field of [picker, upload]) field.onchange = () => {
-    if (field.files.length) attach(field.files, undefined, field);
-    field.value = '';
-  };
+  for (const field of [picker, upload]) {
+    field.onchange = () => {
+      if (field.files.length) attach(field.files, undefined, undefined, field === upload ? 'file' : 'media');
+      field.value = '';
+    };
+  }
   input.host.addEventListener(
     'paste',
     (event) => {
@@ -510,6 +535,16 @@ export function createChat() {
     diagram.append(terminal, element('i', ''), createWordmark());
     const summary = element('div', 'bridge-summary');
     summary.append(element('h2', '', bridgeTitle()), element('p', '', t.bridgeDetail));
+    const linked = runtime()?.linkedObject;
+    if (linked) {
+      const tag = button(msg.common.delete(linked.name), Cube, () => {
+        delete runtime().linkedObject;
+        renderMessages();
+      }, linked.name);
+      tag.classList.add('scene-link');
+      tag.insertAdjacentHTML('beforeend', renderGlyph(Close, 14));
+      summary.append(tag);
+    }
     const end = button(t.bridgeDisconnect, LinkBreak, () => enableBridge(false), t.bridgeDisconnect);
     panel.append(diagram, summary, element('p', '', t.bridgeMode), end);
     for (const call of chat.cards?.values() ?? []) panel.append(entryCard(call));
@@ -527,46 +562,10 @@ export function createChat() {
     composer.refreshUsage();
     input.placeholder = chat.binding ? msg.createMode.ruaPrompt(chat.binding.id) : msg.createMode.placeholder;
     shot.disabled = !!task || !!uploading;
-    plus.title = chat.binding ? msg.studio.attach : msg.createMode.attach;
+    plus.title = chat.binding ? msg.createMode.attachMedia : msg.createMode.attach;
     plus.setAttribute('aria-label', plus.title);
-    renderAttachments(form, attachments, !!task || !!uploading);
-    let imageNumber = 0;
-    form.querySelectorAll('[data-remove-media]').forEach((button, i) => {
-      const attachment = attachments[i];
-      if (!attachment.preview) return;
-      const thumbnail = element('img', '');
-      thumbnail.src = attachment.preview;
-      thumbnail.alt = attachment.file.name;
-      const number = ++imageNumber;
-      if (!attachment.frame) return button.firstElementChild.replaceWith(thumbnail);
-      const group = element('div', 'rua-reference');
-      button.before(group);
-      button.firstElementChild.remove();
-      const { reference } = attachment.frame;
-      const label = reference.seconds == null ? attachment.file.name : `${reference.name} · ${reference.seconds.toFixed(3)} s`;
-      const mark = element('button', '');
-      mark.type = 'button';
-      mark.disabled = button.disabled;
-      mark.title = `${number} · ${label}`;
-      mark.setAttribute('aria-label', (locale === 'zh' ? '标注图片 ' : 'Mark image ') + number);
-      mark.append(element('b', '', number), thumbnail);
-      if (reference.seconds != null) mark.append(element('small', '', reference.seconds.toFixed(2) + ' s'));
-      mark.onclick = () => attach([attachment.original], i);
-      if (i) {
-        const earlier = element('button', '');
-        earlier.type = 'button';
-        earlier.disabled = button.disabled;
-        earlier.title = locale === 'zh' ? '向前移动' : 'Move earlier';
-        earlier.setAttribute('aria-label', earlier.title);
-        earlier.innerHTML = renderGlyph(Left, 14);
-        earlier.onclick = () => {
-          attachments.splice(i - 1, 0, ...attachments.splice(i, 1));
-          controls();
-        };
-        group.append(earlier);
-      }
-      group.append(mark, button);
-    });
+    plus.disabled = shot.disabled;
+    renderAttachments(attachments, shot.disabled || locked(), selectedPreview, chat.binding ? null : selectedObject);
     form.querySelectorAll('.studio-send').forEach((button) => button.remove());
     if (task) {
       actions.insertAdjacentHTML('beforeend', sendButton(true));
@@ -883,7 +882,7 @@ export function createChat() {
     let pending = attachments;
     if (editing) {
       pending =
-        editing.photos ??
+        editing.references ??
         editing.paths.map((id) => {
           const [, , folder, ...parts] = id.split('/');
           return { id, folder, path: parts.join('/') };
@@ -939,7 +938,7 @@ export function createChat() {
       item.keyik = !!conversation.keyik;
     }
     item.model = config.model;
-    item.debug = startDebug(conversation);
+    item.debug = createTrace(conversation);
     item.debug?.record('turn.start', { model: config.model, editing: !!editing });
     conversation.push(item);
     conversation.activity = item.sent;
@@ -1070,31 +1069,23 @@ export function createChat() {
         signal.throwIfAborted();
       }
       if (pending.length) {
-        if (pending.some(a => a.frame)) item.photos = pending;
-        item.attachments = pending.map(({ id, folder, path, frame, file }) => ({
-          id,
-          name: file?.name ?? path,
-          data: frame?.data ?? workspaces.get(folder).files.get(path),
-          mediaType: frame?.mediaType ?? file?.type,
-          reference: frame?.reference,
+        if (pending.some(a => a.frame || a.object || a.video)) item.references = pending;
+        item.attachments = await Promise.all(pending.map(async ({ id, folder, path, frame, file, object, video }) => {
+          if (object) return { id, object };
+          if (folder) {
+            if (!workspaces.get(folder).files.has(path)) throw Error('File missing: ' + id);
+            return { id, name: path.split('/').pop() };
+          }
+          return {
+            id, name: file.name, data: frame?.data ?? new Uint8Array(await file.arrayBuffer()),
+            mediaType: video ?? frame.mediaType, reference: frame?.reference,
+          };
         }));
       }
-      const images = photo
-        ? [photo]
-        : pending.flatMap(
-            ({ folder, path, frame }) => frame ?? attachmentImages(workspaces.get(folder), [path]),
-          );
-      item.previews = await Promise.all(
-        pending.map(async (attachment) => {
-          if (attachment.frame) return attachment.preview;
-          const bytes = workspaces.get(attachment.folder).files.get(attachment.path);
-          if (!images.some((part) => part.data === bytes)) return null;
-          if (attachment.bytes === bytes && attachment.preview) return attachment.preview;
-          return (await viewImage(bytes, 720)).image;
-        }),
-      );
+      const media = photo ? [photo] : item.attachments?.filter(a => a.mediaType) ?? [];
+      item.previews = pending.map(a => a.preview);
       signal.throwIfAborted();
-      item.paths = pending.map(a => a.frame ? a.file.name : a.id);
+      item.paths = pending.map(a => a.folder || a.object ? a.id : a.file.name);
       showFiles(view.bubble, item);
       const [{ runAgent }, settings] = await Promise.all([
         agent,
@@ -1112,7 +1103,7 @@ export function createChat() {
         if (chat === conversation) composer.refreshUsage();
       }
       await runAgent(
-        { item, chat: conversation, images, usage, selected: selectedSkills(prompt) },
+        { item, chat: conversation, media, usage, selected: selectedSkills(prompt) },
         settings,
         signal,
         report,
@@ -1195,6 +1186,7 @@ export function createChat() {
         return local();
       }
     } else {
+      delete runtime().linkedObject;
       if (activeId === bridgeId) {
         if (conversations.has(previousGlobal) && directories.get(previousGlobal) === runtime().project.id)
           menus.activate(previousGlobal);
@@ -1218,6 +1210,12 @@ export function createChat() {
   render();
   return {
     node,
+    objectLink,
+    preview(value) {
+      if (selectedPreview?.canvas === value?.canvas && selectedPreview?.label === value?.label) return;
+      selectedPreview = value;
+      controls();
+    },
     local(call) {
       local();
       if (!call || activeId !== bridgeId) return;

@@ -252,9 +252,13 @@ export function inspectVideo({ file, id }, signal, { start = 0, end, count = 8 }
     const { duration_seconds: duration, width, height } = video.metadata;
     const label = id + ' · ' + duration.toFixed(3) + ' s';
     if (config && !unsupported.has(endpointKey(config))) {
-      const summary = await nativeVideo(config, video, id, prompt, signal);
-      if (!summary) throw Error(msg.imitation.metadata);
-      return { native: true, parts: [textPart(label + '\n' + summary)] };
+      try {
+        const summary = await nativeVideo(config, video, id, prompt, signal);
+        if (summary) return { native: true, parts: [textPart(label + '\n' + summary)] };
+      } catch (error) {
+        if (signal.aborted || !rejectsVideo(error)) throw error;
+        unsupported.add(endpointKey(config));
+      }
     }
     end = Math.min(duration, end ?? duration);
     if (!(start >= 0 && start < end && Number.isInteger(count) && count >= 1 && count <= 16))

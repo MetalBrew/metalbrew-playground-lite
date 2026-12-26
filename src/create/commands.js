@@ -1,3 +1,5 @@
+import Paperclip from '@icon-park/svg/es/icons/Paperclip';
+import Picture from '@icon-park/svg/es/icons/Picture';
 import Robot from '@icon-park/svg/es/icons/Robot';
 import Message from '@icon-park/svg/es/icons/Message';
 import Delete from '@icon-park/svg/es/icons/Delete';
@@ -12,8 +14,14 @@ import { turns } from './storage.js';
 import { locale, msg } from '../locales/index.js';
 import { button, element } from '../ui/controls.js';
 
-const commands = [
+export const attachmentCommands = [
   ['RUA', 'openRua', Robot],
+  ['file', 'attachFile', Paperclip],
+  ['media', 'attachMedia', Picture],
+];
+
+const commands = [
+  ...attachmentCommands,
   ['new', 'newChat', Message],
   ['compact', 'compact', Compress],
   ['reset', 'resetScene', Refresh],
@@ -68,7 +76,7 @@ export function commandMenu(form, input, run) {
     }
     if (trigger === '/' && input.value.trim() === '/' + raw) {
       for (const [name, key, icon] of commands) {
-        if (turns().binding && name === 'delete') continue;
+        if (turns().binding && ['delete', 'file'].includes(name)) continue;
         if (name.toLowerCase().startsWith(query))
           option('/' + name, msg.createMode[key], icon, () => run(name.toLowerCase()));
       }

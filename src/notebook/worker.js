@@ -9,6 +9,8 @@ import { createRobot, jawLinkage, servoPower } from '../simulation/robot.js';
 import { registerCad } from '../vision/cad-pose.js';
 import {
   inspect,
+  sceneObjects,
+  moveObject,
   geometry,
   saveController,
   restoreController,
@@ -206,6 +208,7 @@ function describeWorld(ctx, robots, world) {
     dt: model.opt.timestep,
     visualBodies,
     movable,
+    sceneObjects: sceneObjects(mj, model, render.robots),
     simulation: simulationConfiguration(mj, model),
     render_bodies: Array.from({ length: model.nbody }, (_, i) => i),
   };
@@ -323,6 +326,19 @@ async function lab(input, request) {
     ['camera', 'inspect', 'preview', 'placement'].includes(action) && !input.hold && !input.resume;
   if (physical || !data || (!reads && (executing() || occupied()))) throw Error('Requires idle SIM');
   if (action === 'placement') return placementBounds();
+  if (action === 'hold_object') {
+    const resume = clock.active;
+    clock.stop();
+    snapshot();
+    return { resume };
+  }
+  if (action === 'move_object') {
+    if (!meta.sceneObjects[input.body]?.free) throw Error('Expected a free object');
+    moveObject(model, data, input.body, input.pose);
+    mj.mj_forward(model, data);
+    snapshot();
+    return;
+  }
   if (input.resume) clock.start();
   if (action === 'camera') return cameraPose(mj, model, data, input.camera, selected);
   if (action === 'preview') {

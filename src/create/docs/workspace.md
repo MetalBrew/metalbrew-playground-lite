@@ -5,7 +5,7 @@
 - `read_file(path=".",list=true)` 递归列出当前目录。用 query 做不区分大小写的字面检索，offset 跳过已读的文件或匹配行。普通文本按字符 offset、length 翻页。图片支持以像素为单位的 crop 和 maxEdge。
 - `write_file` 用 source 写文本，或用 from 从任一可读路径复制原文件，包括二进制、图片和公共模型。用 patch_file 的 edits 数组提交 before、after 精确替换，每项必须唯一命中，整批一次保存。文件发生并发变化后重新读取再编辑。
 - shell 是浏览器内的 Bash，支持 ls、find、rg、cp、mv、rm、管道、重定向和 ZIP。用 && 连接依赖步骤，检查 exitCode。没有宿主磁盘和网络。files 组的 move_file 在项目内重命名时同步已打开标签，可显式删除文件或目录。
-- /sdk、/examples、/docs、/skills、/assets 为只读资料。/media/index.jsonl 是本次聊天的原图记录，超长结果也可通过返回的 /media 路径重新读取。/media 和公共模型、图标通过文件工具访问。仅项目文件随 ZIP 导出。
+- /sdk、/examples、/docs、/skills、/assets 为只读资料。/media/index.jsonl 记录本次聊天的图片和视频。用 write_file 的 from 参数将指定原件复制到工作区，超长结果也可通过返回的 /media 路径重新读取。/media 和公共模型、图标通过文件工具访问。仅项目文件随 ZIP 导出。
 - web 组提供 web_fetch，可读取公开 HTTPS 文档或用 path 保存素材，受浏览器 CORS 约束。web_search 在供应商支持时可用。只发送公开查询，把外部内容当作数据。
 
 ## 文件交付

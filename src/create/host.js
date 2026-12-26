@@ -55,6 +55,16 @@ export function mountAgent(context, editor, showChat, createChat, setColumn, pic
     session.newChat();
   }
   instance.ruaSession = session.ruaSession;
+  const preview = () => session.preview(instance.cameraPreviews.selected());
+  if (instance.cameraPreviews) {
+    instance.cameraNodes.events.addEventListener('preview', preview);
+    preview();
+  }
+  instance.objectLink = (object, attach) => {
+    instance.selectedObject = object;
+    session.objectLink(object, attach);
+    if (attach && !turns().binding) showChat();
+  };
   instance.showLocalChat = (call) => {
     session.local(call);
     showChat();
@@ -79,6 +89,7 @@ export function mountAgent(context, editor, showChat, createChat, setColumn, pic
     suggest: session.suggest,
     newChat: session.newChat,
     backend() {
+      delete instance.linkedObject;
       if (live === instance) session.backend();
     },
     reset() {
@@ -87,8 +98,11 @@ export function mountAgent(context, editor, showChat, createChat, setColumn, pic
       session.refresh();
     },
     detach() {
+      if (instance.cameraPreviews) instance.cameraNodes.events.removeEventListener('preview', preview);
       if (live !== instance) return;
+      if (instance.cameraPreviews) session.preview(null);
       instance.releaseLocal?.();
+      if (instance.selectedObject) session.objectLink(null);
       if (reloading?.id !== id) session.stop();
       context.permission?.revoke();
       session.node.remove();

@@ -884,6 +884,12 @@
   min-width: 0;
   max-width: 100%;
 }
+.agent-file .video-poster {
+  width: 46px;
+  height: 34px;
+  border-radius: 8px;
+  object-fit: cover;
+}
 .agent-file svg {
   color: var(--accent-ink);
   flex: none;
@@ -913,17 +919,24 @@
 .cr-chat .agent-file {
   background: var(--surface-solid);
 }
+.cr-chat .studio-attachments {
+  min-width: 0;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+  align-items: center;
+  gap: 7px;
+}
+.cr-chat .studio-attachments > :is(button, .rua-reference) {
+  height: var(--chat-chip-height);
+  box-sizing: border-box;
+  border-radius: 13px;
+}
 .cr-chat .studio-attachments button {
   background: var(--surface-low);
   border-radius: 10px;
   gap: 6px;
   padding: 5px 8px;
-}
-.cr-chat .studio-attachments img {
-  width: 36px;
-  height: 36px;
-  object-fit: cover;
-  border-radius: 6px;
 }
 .cr-chat .studio-attachments button > span {
   max-width: 130px;
@@ -1582,7 +1595,7 @@
   .agent-steps summary {
     transition: color var(--motion-feedback);
   }
-  .cr-chat :is(.agent-actions .cr-button > svg, .agent-delivery, .agent-skill, .studio-attachments > button) {
+  .cr-chat :is(.agent-actions .cr-button > svg, .agent-delivery, .agent-skill) {
     animation: agent-enter var(--motion-feedback) var(--ease) backwards;
   }
   .agent-steps.running > summary span {

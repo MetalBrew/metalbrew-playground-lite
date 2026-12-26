@@ -54,7 +54,13 @@ async function context(live, connection) {
 export async function executeLocal(tool, input, connection) {
   const live = runtime();
   if (tool === 'status')
-    return { project: live?.project.id, backend: live?.status().backend, ready: !!live?.status().ready };
+    return {
+      project: live?.project.id,
+      backend: live?.status().backend,
+      ready: !!live?.status().ready,
+      selectedObject: live?.selectedObject ?? undefined,
+      linkedObject: live?.linkedObject,
+    };
   if (tool === 'scenes')
     return scenes()
       .filter((s) => canOpenOnDevice(s.id))

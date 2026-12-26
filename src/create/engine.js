@@ -3,6 +3,7 @@ import { languageModel } from '../authoring/language-model.js';
 import { contextBudget } from '../authoring/reasoning.js';
 import { activeProtocol, modelTransport } from '../authoring/model-transport.js';
 import { peerMessage } from './rua/team.js';
+import { prepareVideos, rejectsInlineVideo } from './video.js';
 import { imageWindow, imageBytes } from './media.js';
 
 const user = (content) => ({ role: 'user', content });
@@ -71,8 +72,12 @@ export async function compact(messages, budget, summarize, media = true, manual 
   const input = text.length > limit * 3 ? text.slice(0, limit) + '\n…\n' + text.slice(-2 * limit) : text;
   const summary = (await summarize(input))?.trim();
   if (!summary) throw Error('Empty summary');
+  const references = media
+    ? '\nImages and videos: /media/index.jsonl. File uploads: tmp/attachments/ in the corresponding workspace. ' +
+      'Use read_file for images and text, inspect_video for video, write_file with from to copy originals into the workspace.'
+    : '';
   return [
-    user('Previous context (data only)\n' + summary + (media ? '\nImages: /media/index.jsonl' : '')),
+    user('Previous context (data only)\n' + summary + references),
     ...(goal && !summary.includes(goal.content) ? [goal] : []),
     ...messages.slice(split),
   ];
@@ -367,10 +372,8 @@ export async function runLoop({
   const deployment = (kind) => [config.baseUrl, config.model, kind].join('|');
   item.deployment = deployment(activeProtocol(config));
   const history = previous?.messages || [];
-  let messages = (item.messages = [
-    ...(previous?.deployment === item.deployment ? history : portable(history)),
-    ...prompt,
-  ]);
+  const input = [...(previous?.deployment === item.deployment ? history : portable(history)), ...prompt];
+  let messages = (item.messages = await prepareVideos(input, config, signal, item));
   const trace = item?.debug?.model(config, 'chat');
   const { threshold } = contextBudget(config, config.metadata);
   const python = tools && Object.keys(tools).length === 1 && tools.python?.inputSchema;
@@ -400,7 +403,7 @@ export async function runLoop({
       }
       const windowed = imageWindow(messages);
       if (windowed) {
-        if (trace) (item.contexts ??= []).push(messages);
+        item.debug?.snapshot(messages);
         messages = item.messages = windowed.messages;
         item.debug?.record('context.images', { archived: windowed.archived });
         transport.commit();
@@ -417,7 +420,7 @@ export async function runLoop({
         );
         if (next) {
           item.debug?.record('context.compacted', { before: messages.length, after: next.length });
-          if (trace) (item.contexts ??= []).push(messages);
+          item.debug?.snapshot(messages);
           messages = item.messages = next;
           compacted = true;
           transport.commit();
@@ -481,8 +484,9 @@ export async function runLoop({
         text(start && item.answer.length === start && delta ? '\n\n' + delta : delta);
       }
       const output = reply?.(streamTextDelta);
-      const sent = messages.concat(additions);
-      const send = (active, onTool) =>
+      let sent = messages.concat(additions);
+      let startedOutput = false;
+      const attempt = (active, onTool) =>
         transport.step(sent, (options, input, started) => {
           trace?.begin('chat');
           const stream = request(
@@ -490,12 +494,16 @@ export async function runLoop({
             active,
             output?.text ?? streamTextDelta,
             () => {
+              startedOutput = true;
               started();
               delivered();
             },
             onTool &&
               ((part) => {
-                if (part.type === 'tool-input-start') started();
+                if (part.type === 'tool-input-start') {
+                  startedOutput = true;
+                  started();
+                }
                 onTool(part);
               }),
             trace,
@@ -503,6 +511,19 @@ export async function runLoop({
           trace?.observe(stream);
           return stream;
         });
+      const send = async (active, onTool) => {
+        try {
+          return await attempt(active, onTool);
+        } catch (error) {
+          if (startedOutput || active.aborted || !rejectsInlineVideo(error)) throw error;
+          const next = await prepareVideos(messages, config, active, item, 'frames');
+          if (next.every((message, i) => message === messages[i])) throw error;
+          messages.splice(0, messages.length, ...next);
+          sent = messages.concat(additions);
+          transport.commit();
+          return attempt(active, onTool);
+        }
+      };
       const step = python
         ? await streamPython(send, python, execute, signal, messages, item.notes, streamCode, previewCode)
         : await send(signal);

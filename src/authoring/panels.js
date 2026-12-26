@@ -6,7 +6,6 @@ import Check from '@icon-park/svg/es/icons/CheckOne';
 import Loading from '@icon-park/svg/es/icons/Loading';
 import Caution from '@icon-park/svg/es/icons/Caution';
 import Plus from '@icon-park/svg/es/icons/Plus';
-import Close from '@icon-park/svg/es/icons/Close';
 import Send from '@icon-park/svg/es/icons/ArrowUp';
 import Square from '@icon-park/svg/es/icons/Square';
 import { glyph } from '../ui/lite-icons.js';
@@ -42,22 +41,6 @@ export function attachmentComposer({ attach }) {
   const controls = `<input type="file" class="studio-media" multiple hidden><div class="studio-attachments"></div>`;
   const input = `${button('attach', attach, Plus, 'studio-icon')}<div class="agent-field" data-empty="true"></div>`;
   return composer(input, sendButton(false), controls);
-}
-
-export function renderAttachments(form, attachments, busy) {
-  form.querySelector('[data-studio="attach"]').disabled = busy;
-  const strip = form.querySelector('.studio-attachments');
-  strip.replaceChildren();
-  for (const { file, id } of attachments) {
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.dataset.removeMedia = id;
-    remove.disabled = busy;
-    remove.title = msg.common.delete(file.name);
-    remove.setAttribute('aria-label', remove.title);
-    remove.innerHTML = `<span translate="no">${escape(file.name)}</span>${glyph(Close, 14)}`;
-    strip.append(remove);
-  }
 }
 
 let studioHome;

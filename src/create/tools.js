@@ -1,3 +1,5 @@
+import { videoType } from './media.js';
+import { videoMode } from './video.js';
 import { replay } from './replay.js';
 import { randomUUID } from '../authoring/uuid.js';
 import { z } from 'zod';
@@ -155,8 +157,8 @@ export async function createTools(
   const { file, read, text, editable, write } = files;
   async function video(path) {
     const data = await read(path);
-    const type = { mov: 'quicktime', webm: 'webm', mp4: 'mp4' }[path.split('.').pop().toLowerCase()] || 'mp4';
-    return new File([data], path.split('/').pop(), { type: 'video/' + type });
+    const name = path.split('/').pop();
+    return new File([data], name, { type: videoType({ name }) ?? 'video/mp4' });
   }
 
   await current();
@@ -196,7 +198,7 @@ export async function createTools(
     action(
       ctx.motion ? 'core' : 'video',
       'inspect_video',
-      'Sample video frames between start and end in seconds. An optional prompt requests native video and audio analysis when available.',
+      'Sample frames from a workspace or /media/ video between start and end in seconds. An optional prompt requests native video and audio analysis when available.',
       {
         path,
         prompt: path.optional(),
@@ -212,7 +214,7 @@ export async function createTools(
           { file, id: input.path },
           signal,
           input,
-          input.prompt ? (trace ? { ...config, trace } : config) : undefined,
+          input.prompt && videoMode(config) === 'reader' ? { ...config, trace } : undefined,
           input.prompt,
         );
         return {

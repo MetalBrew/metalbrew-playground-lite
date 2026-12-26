@@ -30,7 +30,7 @@ Worker 空闲 30 秒后释放，已转换结果仍可随工作区复用。
 
 ### 从外部文件开始
 
-工作区导入的模型放在 `scene/models/`。普通聊天附件在 `upload/`，需要给例程使用的源文件可复制到模型目录。先确认尺寸、坐标方向和原点。
+工作区导入的模型放在 `scene/models/`。`/file` 附件在 `tmp/attachments/`，`/media` 图片和视频在会话的 `/media/`，需要给例程使用的源文件可复制到模型目录。先确认尺寸、坐标方向和原点。
 多个零件在转换时会合并成一份静态几何，需要相对运动的零件应分开导入并用 MJCF 设置关节。
 
 | 输入 | 转换后的几何 |
@@ -48,7 +48,7 @@ world.xml 里的路径相对 scene/，写成 `file="models/part.step"`。始终�
 需要编辑顶点时，在文件菜单另存三角 OBJ，或在普通聊天调用 scene。
 
 ```json
-{"action":"export_obj","source":"upload/part.step","path":"scene/models/part.obj"}
+{"action":"export_obj","source":"tmp/attachments/part.step","path":"scene/models/part.obj"}
 ```
 
 返回的 min 和 max 是局部包围盒。带材质、法线或多边面的 OBJ 可先这样生成纯几何副本，再用于减面、视觉图层或定位。另存的文件会随工作区打包。

@@ -44,6 +44,7 @@ export function cameraTile(id, source, options, { remove, redraw, select }) {
   panel.tabIndex = 0;
   const image = element('div', 'camera-image');
   const canvas = element('canvas', 'camera-picture');
+  canvas.width = canvas.height = 0;
   const fill = element('canvas', 'camera-fill');
   const plane = element('div', 'camera-plane');
   plane.append(canvas, fill);

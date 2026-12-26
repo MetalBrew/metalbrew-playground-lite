@@ -63,7 +63,7 @@ async function workspace(t) {
   };
   const editor = { context: () => ({}), run() {} };
   const session = { node: {}, refresh() {}, newChat() {}, ruaSession() {} };
-  async function mount(options = {}, folder = project.id, selected = []) {
+  async function mount(options = {}, folder = project.id, selected = [], media) {
     mountAgent(
       { ...runtime, ...options },
       editor,
@@ -73,7 +73,7 @@ async function workspace(t) {
     const kit = await createTools(
       (name, description, params, run) => [name, { run, schema: z.object(params) }],
       new AbortController().signal,
-      { config: { protocol: 'responses' }, folder, selected },
+      { config: { protocol: 'responses' }, folder, selected, media },
     );
     async function call(name, args = {}) {
       const { run, schema } = (await kit.current())[name];
@@ -83,6 +83,23 @@ async function workspace(t) {
   }
   return { state, project, mount, skillText };
 }
+
+test('write_file copies selected original media into the workspace without changing the session', async (t) => {
+  const { mount, project } = await workspace(t);
+  const media = new Map([
+    ['/media/first.webm', new Uint8Array([0, 1, 2, 3])],
+    ['/media/second.png', new Uint8Array([0, 4, 5, 6])],
+  ]);
+  const { call } = await mount({}, project.id, [], media);
+  for (const [from, data] of media) {
+    const path = 'assets/' + from.split('/').pop();
+    await call('write_file', { from, path });
+    assert.deepEqual(project.files.get(path), data);
+    assert.deepEqual(media.get(from), data);
+  }
+  await assert.rejects(call('write_file', { from: '/media/missing.webm', path: 'assets/unknown.webm' }));
+  assert.ok(!project.files.has('assets/unknown.webm'));
+});
 
 test('Workspace tools are discoverable, runtime scoped and independent of notebook support', async (t) => {
   const { mount, state, project } = await workspace(t);

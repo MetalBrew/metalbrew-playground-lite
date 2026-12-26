@@ -2,6 +2,7 @@ import Message from '@icon-park/svg/es/icons/Message';
 import Motion from '@icon-park/svg/es/icons/AssemblyLine';
 import Play from '@icon-park/svg/es/icons/PlayOne';
 import Camera from '@icon-park/svg/es/icons/Camera';
+import Cube from '@icon-park/svg/es/icons/Cube';
 import FileText from '@icon-park/svg/es/icons/FileText';
 import Edit from '@icon-park/svg/es/icons/FileEditing';
 import Search from '@icon-park/svg/es/icons/Search';
@@ -361,15 +362,24 @@ export function showFiles(user, item) {
     if (item.previews?.[i]) {
       const photo = renderOutputImage(item.previews[i]);
       photo.title = path;
-      if (item.photos) photo.dataset.reference = ++imageNumber;
+      if (item.references) photo.dataset.reference = ++imageNumber;
       photo.querySelector('img').alt = path.split('/').pop();
       files.append(photo);
     } else {
       const tile = element('div', 'agent-file');
-      tile.innerHTML = renderGlyph(FileText, 21);
+      const object = item.attachments?.[i]?.object;
+      const video = item.references?.[i]?.video;
+      const poster = item.references?.[i]?.poster;
+      tile.innerHTML = renderGlyph(object ? Cube : video ? Play : FileText, 21);
+      if (poster) {
+        const image = element('img', 'video-poster');
+        image.src = poster;
+        image.alt = '';
+        tile.prepend(image);
+      }
       tile.title = path;
       tile.translate = false;
-      tile.append(element('span', '', path.split('/').pop()));
+      tile.append(element('span', '', object?.name ?? path.split('/').pop()));
       files.append(tile);
     }
   }

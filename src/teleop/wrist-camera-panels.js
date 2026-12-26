@@ -531,6 +531,13 @@ export function createWristCameraPanels(root, left, right, redraw) {
     selectSource,
     focusSource,
     groupSources,
+    selectedPreview() {
+      if (!active || area.hidden) return;
+      const id = active.cameraId;
+      const view = views.get(id);
+      if (!view?.canvas) return;
+      return { id, label: sources.get(id).label, canvas: view.canvas };
+    },
     selectedSource: (id) => !!active && active === views.get(id)?.panel,
     showing: (id) => views.has(id),
     setReady(value) {

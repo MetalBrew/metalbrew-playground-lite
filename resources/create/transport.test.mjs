@@ -71,7 +71,7 @@ function stream(action, probe) {
   );
 }
 function loop(configOverride = config) {
-  const item = { answer: '', notes: [], debug: createTrace([], () => true) };
+  const item = { answer: '', notes: [], debug: createTrace([]) };
   let calls = 0;
   const run = () =>
     runLoop({

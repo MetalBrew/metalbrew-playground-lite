@@ -4,6 +4,7 @@ export function simulationConfiguration(mj, model) {
   const opt = model.opt;
   const config = {
     timestep: opt.timestep,
+    gravity: Array.from(opt.gravity),
     solver: ['PGS', 'CG', 'Newton'][opt.solver],
     integrator: ['Euler', 'RK4', 'implicit', 'implicitfast', 'discrete'][opt.integrator],
     iterations: opt.iterations,
