@@ -164,8 +164,9 @@ export function renderEnvironment(visual, { geoms, lights, robots }) {
       anchor.style.visibility = visible ? '' : 'hidden';
       if (visible) {
         const radius = anchor.offsetWidth / 2;
-        const inset = right ? 108 : 46;
-        const at = Math.max(left + radius + 8, Math.min(width - right - inset - radius, x));
+        const edge = width - right;
+        const at = Math.max(left + radius + 8, Math.min(edge - radius - 8, x));
+        anchor.classList.toggle('editor-left', at + radius + anchor.offsetHeight + 12 > edge);
         position(Math.round(at), Math.round(y));
       }
     }

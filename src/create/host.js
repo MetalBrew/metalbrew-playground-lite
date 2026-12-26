@@ -55,6 +55,20 @@ export function mountAgent(context, editor, showChat, createChat, setColumn, pic
     session.newChat();
   }
   instance.ruaSession = session.ruaSession;
+  const preview = () => session.preview(instance.cameraPreviews.selected());
+  if (instance.cameraPreviews) {
+    instance.cameraNodes.events.addEventListener('preview', preview);
+    preview();
+  }
+  instance.objectLink = (object, attach) => {
+    instance.selectedObject = object;
+    session.objectLink(object, attach);
+    if (attach && !turns().binding) showChat();
+  };
+  instance.showLocalChat = (call) => {
+    session.local(call);
+    showChat();
+  };
   instance.requestPanel = (title, done, chat = turns()) => {
     if (live !== instance) throw Error('Scene changed');
     if (turns() === chat) showChat();
@@ -66,20 +80,29 @@ export function mountAgent(context, editor, showChat, createChat, setColumn, pic
   session.refresh();
   return {
     node: session.node,
-    stop: session.stop,
+    stop(options) {
+      if (!options?.except || options.except !== instance.localSignal) instance.releaseLocal?.();
+      session.stop(options);
+    },
     restoreChat: reloading?.id === id && reloading.chat,
     show: session.show,
     suggest: session.suggest,
     newChat: session.newChat,
     backend() {
+      delete instance.linkedObject;
       if (live === instance) session.backend();
     },
     reset() {
+      instance.releaseLocal?.();
       session.stop();
       session.refresh();
     },
     detach() {
+      if (instance.cameraPreviews) instance.cameraNodes.events.removeEventListener('preview', preview);
       if (live !== instance) return;
+      if (instance.cameraPreviews) session.preview(null);
+      instance.releaseLocal?.();
+      if (instance.selectedObject) session.objectLink(null);
       if (reloading?.id !== id) session.stop();
       context.permission?.revoke();
       session.node.remove();

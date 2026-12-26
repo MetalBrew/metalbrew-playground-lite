@@ -18,6 +18,7 @@ export function createForceInput(
   {
     bodyId = (body) => Number(body.name.slice(5)),
     allows = (body) => body.userData.name?.startsWith('right_'),
+    objects,
     planar = false,
     fixtures = [],
   } = {},
@@ -69,6 +70,7 @@ export function createForceInput(
     update,
     dispose() {
       cancel();
+      objects?.dispose();
       canvas.removeEventListener('pointerdown', down, true);
       canvas.removeEventListener('pointermove', hover);
       canvas.removeEventListener('pointerleave', leave);
@@ -98,7 +100,12 @@ export function createForceInput(
       if (hit.object.isInstancedMesh) continue;
       let body = hit.object;
       while (body && !/^body_/.test(body.name)) body = body.parent;
-      if (body && allows(body, bodyId(body))) return { hit, body };
+      if (body) {
+        const id = bodyId(body);
+        const object = body.visible && objects?.target(id);
+        const movable = allows(body, id);
+        if (object || movable) return { hit, body, object, movable };
+      }
       if (planar && hit.object.visible) break;
     }
     return null;
@@ -106,7 +113,8 @@ export function createForceInput(
   function hover(event) {
     if (!enabled || drag || event.buttons || event.pointerType === 'touch') return;
     const selected = pick(event);
-    if (!selected) {
+    objects?.hover(selected?.object);
+    if (!selected || selected.object) {
       slime.visible = false;
       stage.invalidate();
       return;
@@ -117,6 +125,7 @@ export function createForceInput(
     stage.invalidate();
   }
   function leave() {
+    objects?.hover(null);
     if (!drag) {
       slime.visible = false;
       stage.invalidate();
@@ -131,11 +140,15 @@ export function createForceInput(
     )
       return;
     const selected = pick(event);
+    objects?.hover(null);
+    if (!selected?.object) objects?.select(null);
     if (!selected) return;
     event.stopImmediatePropagation();
     event.preventDefault();
     const { hit, body } = selected;
     drag = { body: bodyId(body), local: body.worldToLocal(hit.point.clone()), object: body };
+    if (selected.object)
+      drag.pending = { x: event.clientX, y: event.clientY, target: selected.object, movable: selected.movable };
     const fixture = fixtures.includes(drag.body);
     if (fixture && event.shiftKey) drag.rotateFrom = event.clientX;
     cursor.copy(hit.point);
@@ -150,13 +163,20 @@ export function createForceInput(
   }
   function move(event) {
     if (!drag || event.pointerId !== captured) return;
+    if (drag.pending) {
+      const { x, y, movable } = drag.pending;
+      if (Math.hypot(event.clientX - x, event.clientY - y) < 5) return;
+      objects.select(null);
+      if (!movable) return cancel();
+      drag.pending = null;
+    }
     if (drag.rotateFrom != null) drag.rotate = (event.clientX - drag.rotateFrom) * 0.005;
     pointerRay(event);
     ray.ray.intersectPlane(plane, cursor);
     update();
   }
   function update() {
-    if (!drag) return;
+    if (!drag || drag.pending) return;
     const point = drag.object.localToWorld(drag.local.clone());
     const delta = cursor.clone().sub(point),
       distance = delta.length();
@@ -189,10 +209,14 @@ export function createForceInput(
     stage.invalidate();
   }
   function up(event) {
-    if (event.pointerId === captured) cancel();
+    if (event.pointerId !== captured) return;
+    const target = drag.pending?.target;
+    cancel();
+    if (target && event.type === 'pointerup') objects.select(target);
   }
   function cancel() {
-    if (drag) send(null);
+    objects?.hover(null);
+    if (api.value) send(null);
     drag = null;
     api.value = null;
     slime.visible = false;

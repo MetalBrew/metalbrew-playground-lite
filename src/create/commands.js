@@ -1,3 +1,5 @@
+import Paperclip from '@icon-park/svg/es/icons/Paperclip';
+import Picture from '@icon-park/svg/es/icons/Picture';
 import Robot from '@icon-park/svg/es/icons/Robot';
 import Message from '@icon-park/svg/es/icons/Message';
 import Delete from '@icon-park/svg/es/icons/Delete';
@@ -7,12 +9,19 @@ import Download from '@icon-park/svg/es/icons/Download';
 import Refresh from '@icon-park/svg/es/icons/Refresh';
 import Compress from '@icon-park/svg/es/icons/CollapseTextInput';
 import { skills } from './skills.js';
+import { bridge } from './local-bridge.js';
 import { turns } from './storage.js';
 import { locale, msg } from '../locales/index.js';
 import { button, element } from '../ui/controls.js';
 
-const commands = [
+export const attachmentCommands = [
   ['RUA', 'openRua', Robot],
+  ['file', 'attachFile', Paperclip],
+  ['media', 'attachMedia', Picture],
+];
+
+const commands = [
+  ...attachmentCommands,
   ['new', 'newChat', Message],
   ['compact', 'compact', Compress],
   ['reset', 'resetScene', Refresh],
@@ -55,6 +64,7 @@ export function commandMenu(form, input, run) {
         action();
       });
       row.setAttribute('role', 'option');
+      row.disabled = name === '/new' && bridge.connected;
       row.id = 'command-' + list.childElementCount;
       row.append(element('span', '', name), element('small', '', label));
       row.onpointerdown = (event) => event.preventDefault();
@@ -66,7 +76,7 @@ export function commandMenu(form, input, run) {
     }
     if (trigger === '/' && input.value.trim() === '/' + raw) {
       for (const [name, key, icon] of commands) {
-        if (turns().binding && name === 'delete') continue;
+        if (turns().binding && ['delete', 'file'].includes(name)) continue;
         if (name.toLowerCase().startsWith(query))
           option('/' + name, msg.createMode[key], icon, () => run(name.toLowerCase()));
       }

@@ -272,7 +272,7 @@ async function render(scene, demo = false, trigger) {
     controls.inert = view !== 'workspace';
     if (request !== revision) return;
     pending.hidden = true;
-    void app.open(scene, demo, {
+    await app.open(scene, demo, {
       immediateLoading,
       startup: loadWorkspace,
     });
@@ -283,6 +283,12 @@ async function render(scene, demo = false, trigger) {
     pending.hidden = false;
     pending.textContent = msg.site.loadFailed;
   }
+}
+
+export function enterScene(id, trigger) {
+  if (!canOpenOnDevice(id)) return;
+  setURL(id, false, true);
+  return render(id, false, trigger);
 }
 
 function readRoute() {
@@ -321,9 +327,7 @@ document.addEventListener('click', (event) => {
     void render(null);
   } else {
     const scene = link.dataset.openScene || lastScene;
-    if (!canOpenOnDevice(scene)) return;
-    setURL(scene, false, true);
-    void render(scene, false, link);
+    void enterScene(scene, link);
   }
 });
 window.addEventListener('popstate', () => {

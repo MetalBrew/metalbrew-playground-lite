@@ -1,0 +1,111 @@
+.placement-tools.object-tools[inert] {
+  visibility: hidden;
+  opacity: 0;
+  scale: 0.88;
+  pointer-events: none;
+}
+.object-tools.placement-tools .cr-button,
+.object-panel .cr-button {
+  color: var(--ink);
+  background: transparent;
+  --button-hover-background: var(--surface-hover);
+  border-radius: 11px;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  padding: 7px;
+}
+.object-panel header {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--accent-ink);
+}
+.object-panel strong {
+  flex: 1;
+  margin-inline: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+.object-panel.cr-popover {
+  width: min(368px, 100vw - 20px);
+  overflow: auto;
+}
+.object-panel .cr-button.primary {
+  color: var(--action-ink);
+  background: var(--action-bg);
+  --button-hover-background: var(--action-hover);
+}
+.object-tools.placement-tools .cr-button:enabled:hover,
+.object-panel .cr-button:not(.primary):is([aria-pressed='true'], :enabled:hover) {
+  color: var(--accent-ink);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.object-panel .primary:enabled:hover {
+  background: var(--action-hover);
+}
+.object-tools .cr-button:enabled:active,
+.object-panel .cr-button:enabled:active {
+  scale: 0.94;
+}
+.object-fields:not([hidden]) {
+  display: grid;
+  gap: 8px;
+}
+.object-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.object-row span {
+  width: 6em;
+}
+.object-row small {
+  width: 3em;
+  text-align: right;
+}
+.object-panel :is(input, textarea) {
+  padding: 8px;
+  color: var(--ink);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: var(--surface-low);
+  min-width: 0;
+  flex: 1;
+  font: 12px/1.6 var(--font-mono);
+}
+.object-panel input {
+  text-align: right;
+  appearance: textfield;
+}
+.object-panel input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.object-panel :is(input, textarea):hover {
+  border-color: var(--muted);
+}
+.object-panel textarea {
+  height: min(268px, 38dvh);
+  resize: vertical;
+}
+.object-panel .object-error {
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+.object-error:empty {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .placement-tools.object-tools {
+    transition:
+      opacity var(--motion-feedback),
+      scale var(--motion-panel) var(--ease),
+      visibility var(--motion-panel);
+  }
+  .object-panel :is(textarea, .object-fields, .object-error:not(:empty)) {
+    animation: cr-pop var(--motion-feedback) var(--ease);
+  }
+}

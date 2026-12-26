@@ -145,7 +145,7 @@ export async function workspaceTools(folder, media, signal, guard, loadSkill) {
     action(
       'core',
       'write_file',
-      'Create or replace a workspace file with UTF-8 source or copy from any readable path (including binary).',
+      'Create or replace a workspace file with UTF-8 source or copy from any readable path, including original images and videos from /media/index.jsonl. Set from to the media path and path to the workspace destination.',
       { path, source: source.optional(), from: path.optional() },
       async ({ path, source, from }) => {
         if ((source != null) === !!from) throw Error('Specify source or from');

@@ -106,13 +106,13 @@ Retain editable sources and Meshopt glTF for detailed built-in models.
 Preserve distinct parts, joint bindings and collision hulls.
 
 For imported geometry, keep the original.
-Chat attachments arrive under upload/. Use a project-relative path and place assets next to objects.xml for
+File uploads arrive under tmp/attachments/. For chat images and videos, look up /media/index.jsonl and use write_file with from to copy a requested original into the project. Use a project-relative path and place assets next to objects.xml for
 MJCF.
 STEP/STP and IGES/IGS are tessellated in the browser in metres, BREP assumes mm, OBJ/STL retain raw units,
 static self-contained GLB converts from Y up to Z up.
 Check extents and up-axis before placement. Reference CAD directly as a named MJCF mesh or a visual mesh.
 To edit triangles run scene with
-`{"action":"export_obj","source":"upload/part.step","path":"scene/models/part.obj"}`.
+`{"action":"export_obj","source":"tmp/attachments/part.step","path":"scene/models/part.obj"}`.
 This also accepts static GLB, STL or an attributed OBJ. Inspect min/max.
 Conversion merges parts, preserves the source frame and discards materials.
 Retain separate parts for articulated assemblies.

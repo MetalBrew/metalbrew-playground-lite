@@ -11,7 +11,7 @@ import {
   parseDocument,
   uniquePath,
 } from '../../src/workspace/store.js';
-import { importAttachments, attachmentImages } from '../../src/create/attachments.js';
+import { importAttachments } from '../../src/create/attachments.js';
 import { changeSummary } from '../../src/create/change-summary.js';
 import { createExecution } from '../../src/create/session.js';
 
@@ -124,20 +124,20 @@ test('Attachments keep original bytes, avoid overwrites and reset with the examp
   const image = new Uint8Array([137, 80, 78, 71, 0]);
   const file = new File([image], 'shape.png', { type: 'image/png' });
   const note = new File(['中文'], 'note.txt');
-  project.write('upload/shape.png', 'existing');
+  project.write('tmp/attachments/shape.png', 'existing');
   const paths = await importAttachments(project, [file, note, file], controller.signal);
-  const images = attachmentImages(project, paths);
-  assert.deepEqual(paths, ['upload/shape-2.png', 'upload/note.txt', 'upload/shape-3.png']);
-  assert.equal(project.files.get('upload/shape.png'), 'existing');
+  assert.deepEqual(paths, ['tmp/attachments/shape-2.png', 'tmp/attachments/note.txt', 'tmp/attachments/shape-3.png']);
+  assert.equal(project.files.get('tmp/attachments/shape.png'), 'existing');
   assert.deepEqual(project.files.get(paths[0]), image);
   assert.equal(project.files.get(paths[1]), '中文');
-  assert.deepEqual(
-    images.map((part) => part.mediaType),
-    ['image/png', 'image/png'],
-  );
+  const raw = new File([image], 'untyped', { type: 'image/png' });
+  const clip = new File([image], 'clip.mp4', { type: 'video/mp4' });
+  const extra = await importAttachments(project, [raw, clip], controller.signal);
+  assert.deepEqual(extra, ['tmp/attachments/untyped', 'tmp/attachments/clip.mp4']);
+  for (const path of extra) assert.deepEqual(project.files.get(path), image);
   controller.abort();
   await assert.rejects(importAttachments(project, [note], controller.signal), { name: 'AbortError' });
-  assert.equal(project.files.has('upload/note-2.txt'), false);
+  assert.equal(project.files.has('tmp/attachments/note-2.txt'), false);
   project.reset();
   assert.deepEqual(project.files, base);
 });

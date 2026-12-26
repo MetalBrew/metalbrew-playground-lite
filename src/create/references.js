@@ -1,312 +1,484 @@
+import Camera from '@icon-park/svg/es/icons/Camera';
 import Close from '@icon-park/svg/es/icons/Close';
-import Refresh from '@icon-park/svg/es/icons/Refresh';
+import Undo from '@icon-park/svg/es/icons/Undo';
+import Check from '@icon-park/svg/es/icons/Check';
+import AddPicture from '@icon-park/svg/es/icons/AddPicture';
+import { mediaEvent } from '../scenes/shared/media-event.js';
 import { button, element } from '../ui/controls.js';
-import { bindDialog } from '../ui/dialog.js';
-import { lensName } from '../ui/camera-info.js';
+import { showPanel } from '../ui/floating-panel.js';
+import { setPressed } from '../ui/choice-state.js';
+import { cameraInfo, lensName } from '../ui/camera-info.js';
+import { glyph } from '../ui/lite-icons.js';
 import { locale, msg } from '../locales/index.js';
 import './references.css';
 
 const t = (zh, en) => (locale === 'zh' ? zh : en);
+const color = (index) => 'hsl(' + ((index * 137.508 + 43) % 360) + ' 96% 66%)';
+const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 
-function paint(canvas, source, marks) {
+function paint(canvas, shot, marks, active) {
   const { width, height } = canvas;
   const ctx = canvas.getContext('2d');
-  ctx.drawImage(source, 0, 0, width, height);
-  const unit = Math.max(2, Math.min(width, height) / 250);
-  ctx.font = `bold ${unit * 5}px sans-serif`;
+  ctx.drawImage(shot, 0, 0);
+  const scale = width / (canvas.clientWidth || Math.min(width, 860));
+  const radius = 11 * scale;
+  ctx.font = 'bold ' + 12 * scale + 'px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const [i, { point, box }] of marks.entries()) {
+  for (const mark of marks) {
+    const { point, box, number, color } = mark;
     const [x, y] = box ?? point;
-    const radius = unit * 4;
     ctx.beginPath();
     if (box) ctx.rect(...box);
-    else ctx.arc(x, y, unit * 2, 0, Math.PI * 2);
-    ctx.lineWidth = unit * 1.8;
-    ctx.strokeStyle = '#10141d';
+    else ctx.arc(x, y, scale * 4, 0, Math.PI * 2);
+    if (mark === active || point) {
+      ctx.fillStyle = color;
+      ctx.globalAlpha = point ? 1 : 0.18;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.lineWidth = (mark === active ? 5 : 3.5) * scale;
+    ctx.strokeStyle = '#10141db0';
     ctx.stroke();
-    ctx.lineWidth = unit;
-    ctx.strokeStyle = '#ffe14c';
+    ctx.lineWidth -= 1.6 * scale;
+    ctx.strokeStyle = color;
     ctx.stroke();
-    const cx = Math.min(width - radius, Math.max(radius, x + (box ? 0 : radius * 1.5)));
-    const cy = Math.min(height - radius, y < radius * 2 ? y + radius * 1.5 : y - radius * 1.5);
+    if (!number) continue;
+    const cx = clamp(x + (box ? 0 : radius * 1.5), radius, width - radius);
+    const cy = clamp(y - (box ? 0 : radius * 1.5), radius, height - radius);
+    mark.badge = [cx, cy];
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffe14c';
+    ctx.fillStyle = color;
     ctx.fill();
-    ctx.lineWidth = unit / 2;
+    ctx.lineWidth = scale;
     ctx.strokeStyle = ctx.fillStyle = '#10141d';
     ctx.stroke();
-    ctx.fillText(String(i + 1), cx, cy);
+    ctx.fillText(String(number), cx, cy);
   }
 }
 
-export function captureReferences({ live, binding, file, isVideo, history, signal, previous }) {
-  const dialog = element('dialog', 'rua-capture cr-dialog');
-  const header = element('header', '');
-  const source = element('select', '');
-  const title = t('截图标注', 'Capture & mark');
-  dialog.setAttribute('aria-label', title);
-  source.setAttribute('aria-label', t('画面来源', 'Source'));
-  const refresh = button(t('重新截图', 'Recapture'), Refresh, () => selected()?.tile ? captureCameras() : load());
-  const strip = element('div', 'rua-cameras');
-  header.append(source, refresh, button(msg.createMode.cancel, Close, cancel));
-  const area = element('div', 'rua-capture-area');
+function sourcesFor(live, binding, history) {
+  const { cameraNodes, stage } = live;
+  const { backend, robots, switching } = live.status();
+  const sources = [];
+  if (switching || (binding && binding.backend !== backend)) return sources;
+  for (const { robot, id, lens, key } of cameraNodes?.previews(backend) ?? []) {
+    if (binding && robot !== binding.id) continue;
+    const camera = key === 'head' ? lens : key;
+    sources.push({
+      identity: { label: lensName(lens), device: robot, robot: robots.find((r) => r.id === robot), backend },
+      info: { kind: 'onboard', camera, robot, id, backend, scene: live.project.id },
+      read: () => cameraNodes.snapshot(id, robot),
+    });
+  }
+  const external = binding ? cameraNodes?.visible(binding.id) : cameraNodes?.list(backend);
+  for (const { id, note, label, fov } of external ?? []) {
+    sources.push({
+      identity: { label: note || label || id, device: note || label ? id : '', fov, backend },
+      info: { kind: 'external', camera: id, id, backend, scene: live.project.id },
+      read: () => cameraNodes.snapshot(id, binding?.id),
+    });
+  }
+  if (binding) return sources;
+  if (stage && backend === 'sim')
+    sources.push({
+      identity: { label: t('当前场景', 'Scene'), backend },
+      info: { kind: 'scene' },
+      read() {
+        stage.renderFrame();
+        return createImageBitmap(stage.renderer.domElement);
+      },
+    });
+  for (const [i, image] of history.entries())
+    sources.push({
+      identity: { label: t('对话图片 ', 'Chat image ') + (i + 1), badge: '' },
+      info: { kind: 'history' },
+      read: () => createImageBitmap(image),
+    });
+  return sources;
+}
+
+function encode(shot, marks = []) {
   const canvas = element('canvas', '');
-  const error = element('span', '');
-  error.role = 'status';
-  area.append(canvas, error);
-  const help = element('div', 'rua-capture-help', binding
-    ? t('点选或拖框，先选物体，再选目标。可直接添加整张图。', 'Tap or drag a box. Select the object first, then its target. Leave unmarked for the whole image.')
-    : t('点选或拖框标记参考细节，也可直接添加整张图。', 'Tap or drag a box to highlight details, or add the whole image.'));
-  const footer = element('footer', '');
-  const undo = button(t('撤销', 'Undo'), null, () => { marks.pop(); draw(); });
-  const crop = button(t('仅截框内', 'Crop only'), null, () => save(true));
-  const more = button(t('再截一帧', 'Keep frame'), null, () => save(false, true));
-  const done = button(t('添加', 'Add'), null, () => {
-    if (video && frames.at(-1)?.reference.seconds === video.currentTime && !marks.length) close(frames);
-    else save(false);
-  });
+  canvas.width = shot.width;
+  canvas.height = shot.height;
+  paint(canvas, shot, marks);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(Error(msg.notebook.encodingFailed))),
+      'image/jpeg',
+      0.94,
+    ),
+  );
+}
+
+export async function videoPoster(file, signal) {
+  const video = document.createElement('video');
+  const url = URL.createObjectURL(file);
+  video.muted = video.playsInline = true;
+  try {
+    const loading = AbortSignal.any([signal, AbortSignal.timeout(3000)]);
+    await mediaEvent(video, 'loadeddata', loading, () => {
+      video.src = url;
+    });
+    if (Number.isFinite(video.duration) && video.duration > 0.1) {
+      await mediaEvent(video, 'seeked', loading, () => {
+        video.currentTime = Math.min(0.5, video.duration / 2);
+      });
+    }
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 160 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.85);
+  } catch {
+    // A native model can still accept a codec the browser cannot preview.
+    signal.throwIfAborted();
+  } finally {
+    video.removeAttribute('src');
+    video.load();
+    URL.revokeObjectURL(url);
+  }
+}
+
+export async function previewFrame({ canvas, id }, live, binding) {
+  if (!canvas.width || !canvas.height) throw Error(t('等待相机画面', 'Waiting for camera'));
+  const reference = { kind: 'photo', capturedAt: new Date().toISOString() };
+  if (!binding) {
+    const { backend } = live.status();
+    const lens = live.cameraNodes.previews(backend).find((c) => c.id === id);
+    Object.assign(
+      reference,
+      { scene: live.project.id, backend, id },
+      lens ? { kind: 'onboard', robot: lens.robot, camera: lens.lens } : { kind: 'external', camera: id },
+    );
+  }
+  const image = await encode(canvas);
+  return { file: new File([image], 'snapshot.jpg', { type: image.type }), reference };
+}
+
+export function captureReferences({
+  trigger,
+  live,
+  binding,
+  file,
+  isVideo,
+  history,
+  signal,
+  previous,
+  offset,
+}) {
+  const dialog = element('section', 'capture-panel');
+  const title = file
+    ? previous?.camera || previous?.name || file.name || msg.notebook.preview
+    : t('相机', 'Cameras');
+  dialog.setAttribute('aria-label', title);
+  const header = element('header', '');
+  header.innerHTML = glyph(Camera, 20);
+  header.append(
+    element('strong', '', title),
+    element('small', '', t('点选或拖框标注', 'Tap or drag to mark')),
+    button(msg.createMode.cancel, Close, cancel),
+  );
+  const body = element('div', 'capture-body');
+  const list = element('nav', 'capture-sources');
+  const area = element('div', 'capture-area');
+  const canvas = element('canvas', '');
+  const note = element('input', 'capture-note');
+  note.placeholder = t('添加备注…', 'Add a note…');
+  note.setAttribute('aria-label', note.placeholder);
+  canvas.hidden = true;
+  note.inert = true;
+  const status = element('span', '');
+  status.role = 'status';
+  area.append(canvas, note, status);
+  const toolbar = element('div', 'capture-actions');
+  const undoLabel = t('撤销', 'Undo');
+  const undo = button(undoLabel, Undo, remove, undoLabel);
+  const count = element('output', '');
+  count.title = t('已标注', 'Selections');
+  count.setAttribute('aria-label', count.title);
+  const doneLabel = t('附加', 'Attach');
+  const done = button(doneLabel, Check, () => save(false), doneLabel);
   done.classList.add('primary');
-  const all = button(t('添加全部相机', 'Add all cameras'), null, () => save(false, false, cameras.filter(c => c.shot)));
-  footer.append(undo, crop, more, all, done);
-  const modal = bindDialog(dialog, cancel);
+  const summary = element('span', '');
+  summary.append(t('已选', 'Selected'), count);
   const video = isVideo && element('video', '');
-  const timeline = element('div', 'rua-frame-time');
-  const seek = element('input', '');
-  const time = element('output', '');
-  const frames = [], sources = [];
-  const selected = () => sources[source.selectedIndex];
-  let marks = [], original, reference, start, resolve, url, revision = 0, batch = 0;
-  function add(label, info, read) {
-    source.add(new Option(label, sources.length));
-    sources.push({ info, read });
-  }
-  if (file) {
-    add(previous?.name ?? file.name ?? title, previous ?? { kind: video ? 'video' : 'photo', name: file.name }, () => createImageBitmap(file));
-    source.disabled = true;
-  } else {
-    const { cameraNodes, stage } = live;
-    const { backend, selected } = live.status();
-    const robot = binding?.id ?? selected;
-    if (cameraNodes && robot && (!binding || binding.backend === backend)) {
-      for (const camera of cameraNodes.previews(backend)) {
-        if (camera.robot !== robot) continue;
-        const key = camera.key === 'head' ? camera.lens : camera.key;
-        add(lensName(key), { kind: 'onboard', camera: key, robot }, () => cameraNodes.snapshot(camera.id, robot));
-      }
-      for (const { id, note } of cameraNodes.visible(robot)) {
-        add(note || id, { kind: 'external', camera: id }, () => cameraNodes.snapshot(id, robot));
-      }
-    }
-    if (stage && backend === 'sim' && binding?.backend !== 'real') add(t('当前场景', 'Scene'), { kind: 'scene' }, () => {
-      stage.renderFrame();
-      return createImageBitmap(stage.renderer.domElement);
-    });
-    for (const [i, image] of history.entries()) {
-      add(t(`对话图片 ${i + 1}（从新到旧）`, `Chat image ${i + 1} (newest first)`), { kind: 'history' }, () => createImageBitmap(image));
-    }
-  }
-  const cameras = file ? [] : sources.filter(s => s.info.camera);
-  cameras.forEach((camera, index) => {
-    camera.tile = button(source.options[index].text, null, () => {
-      source.selectedIndex = index;
-      load();
-    });
-    camera.preview = element('canvas', '');
-    camera.preview.width = 192;
-    camera.preview.height = 108;
-    camera.tile.prepend(camera.preview);
-    strip.append(camera.tile);
-  });
-  strip.hidden = all.hidden = cameras.length < 2;
-  function captureCameras() {
-    const version = ++batch;
-    refresh.disabled = all.disabled = true;
-    for (const camera of cameras) {
-      camera.shot?.close();
-      camera.shot = camera.error = null;
-      camera.marks = [];
-      camera.preview.width = 192;
-    }
-    load();
-    Promise.all(cameras.map(async camera => {
-      try {
-        const shot = await camera.read();
-        if (batch !== version) return shot.close();
-        camera.shot = shot;
-        camera.info.capturedAt = new Date().toISOString();
-        const scale = Math.min(192 / shot.width, 108 / shot.height);
-        const w = shot.width * scale, h = shot.height * scale;
-        camera.preview.getContext('2d').drawImage(shot, (192-w)/2, (108-h)/2, w, h);
-      } catch (e) {
-        if (batch !== version) return;
-        camera.error = e.message;
-      }
-      if (selected() === camera) load();
-    })).then(() => {
-      if (batch !== version) return;
-      refresh.disabled = false;
-      const count = cameras.filter(c => c.shot).length;
-      all.disabled = !count;
-      all.textContent = t(`添加相机图 (${count})`, `Add camera views (${count})`);
-    });
-  }
+  const frames = [];
+  const marks = [];
+  const sources = file
+    ? [
+        {
+          info: previous ?? { kind: video ? 'video' : 'photo', name: file.name },
+          read: () => createImageBitmap(file),
+        },
+      ]
+    : sourcesFor(live, binding, history);
+  toolbar.append(summary, undo, done);
+  if (!file) body.append(list);
+  body.append(area, toolbar);
+  dialog.append(header, body);
+  const hide = showPanel(trigger, dialog, cancel);
+  const { promise, resolve } = Promise.withResolvers();
+  let current,
+    active,
+    start,
+    closed,
+    url,
+    version = 0;
   function close(result) {
-    revision++;
-    batch++;
+    if (closed) return;
+    closed = true;
+    version++;
     signal.removeEventListener('abort', cancel);
-    for (const camera of cameras) camera.shot?.close();
-    if (!reference?.camera || file) original?.close();
-    if (url) {
+    live.cameraNodes?.events.removeEventListener('change', cancel);
+    observer.disconnect();
+    for (const source of sources) source.shot?.close();
+    if (video) {
+      video.onloadeddata = video.onseeked = video.onerror = null;
       video.removeAttribute('src');
       video.load();
       URL.revokeObjectURL(url);
     }
-    modal.close({ remove: true }).then(() => resolve(result));
+    hide();
+    resolve(result);
   }
-  function cancel() { close([]); }
-  function waiting(message) {
-    error.textContent = message;
-    canvas.hidden = undo.disabled = done.disabled = more.disabled = true;
-    crop.hidden = true;
+  function cancel() {
+    close([]);
+  }
+  function select(mark) {
+    active = mark;
+    note.inert = !mark;
+    if (mark) note.value = mark.note ?? '';
+    else note.blur();
+    draw();
   }
   function draw() {
-    paint(canvas, original, marks);
     undo.disabled = !marks.length;
-    crop.hidden = marks.length !== 1 || !marks[0].box;
+    done.disabled = !current?.shot && !marks.length;
+    const total = String(marks.length + frames.length);
+    if (count.textContent !== total) count.textContent = total;
+    for (const source of sources) {
+      if (!source.row) continue;
+      setPressed(source.row, current === source);
+      const n = marks.filter((m) => m.source === source).length;
+      if (source.badge.textContent !== String(n || '')) source.badge.textContent = n || '';
+    }
+    if (!current?.shot || canvas.hidden) return;
+    marks.forEach((mark, i) => {
+      mark.number = offset + frames.length + i + 1;
+      mark.color = color(mark.number - 1);
+    });
+    paint(
+      canvas,
+      current.shot,
+      marks.filter((m) => m.source === current),
+      active,
+    );
+    if (!active) return;
+    const [x, y, w = 0, h = 0] = active.box ?? active.point;
+    const scale = canvas.clientWidth / canvas.width;
+    const cx = canvas.offsetLeft + (x + w / 2) * scale;
+    const gap = active.box ? 5 : 10;
+    const bottom = canvas.offsetTop + (y + h) * scale + gap;
+    note.style.left = clamp(cx - note.offsetWidth / 2, 6, area.clientWidth - note.offsetWidth - 6) + 'px';
+    note.style.top =
+      (bottom + note.offsetHeight < area.clientHeight - 6
+        ? bottom
+        : Math.max(6, canvas.offsetTop + y * scale - note.offsetHeight - gap)) + 'px';
+    note.style.setProperty('--mark', active.color);
   }
-  async function load() {
-    const version = ++revision;
+  const observer = new ResizeObserver(draw);
+  observer.observe(canvas);
+  note.oninput = () => {
+    if (active) active.note = note.value;
+  };
+  dialog.addEventListener('pointerdown', (event) => {
+    if (active && event.target !== note && event.target !== canvas) select(null);
+  });
+  note.addEventListener('blur', () => {
+    if (active && !start) select(null);
+  });
+  note.onkeydown = (event) => {
+    if (event.isComposing || !['Enter', 'Escape'].includes(event.key)) return;
+    event.preventDefault();
+    select(null);
+  };
+  function remove() {
+    const mark = marks.pop();
+    if (!mark) return;
+    select(null);
+    if (current !== mark.source) void load(mark.source);
+  }
+  function waiting(text) {
+    status.textContent = text;
+    canvas.hidden = true;
+    start = null;
+    select(null);
+  }
+  async function load(source) {
+    const revision = ++version;
+    current = source;
     waiting(t('正在截取…', 'Capturing…'));
-    const current = selected();
-    for (const camera of cameras) camera.tile.setAttribute('aria-pressed', camera === current);
-    if (current?.tile && !current.shot) return waiting(current.error ?? t('正在截取…', 'Capturing…'));
+    if (!source) return waiting(t('没有可用相机', 'No cameras available'));
     try {
-      if (!current) throw Error(t('没有可用画面', 'No available source'));
-      const shot = current.shot ?? await (video ? createImageBitmap(video) : current.read());
-      if (version !== revision) return shot.close();
-      if (!reference?.camera || file) original?.close();
-      original = shot;
-      reference = { capturedAt: new Date().toISOString(), ...current.info };
-      if (video) reference.seconds = video.currentTime;
-      canvas.width = shot.width;
-      canvas.height = shot.height;
-      start = null;
-      marks = current.marks ?? [...(previous?.marks ?? [])];
-      error.textContent = '';
-      canvas.hidden = done.disabled = more.disabled = false;
-      draw();
-    } catch (e) {
-      if (version === revision) waiting(e.message);
+      if (!source.shot) {
+        const shot = await (video ? createImageBitmap(video) : source.read());
+        if (revision !== version) return shot.close();
+        source.shot = shot;
+        source.info = { capturedAt: new Date().toISOString(), ...source.info };
+        if (video) source.info.seconds = video.currentTime;
+      }
+      canvas.width = source.shot.width;
+      canvas.height = source.shot.height;
+      canvas.style.setProperty('--ratio', canvas.width / canvas.height);
+      status.textContent = '';
+      canvas.hidden = false;
+      select(file ? marks.at(-1) : null);
+    } catch (error) {
+      if (revision === version) waiting(error.message);
     }
   }
   function point(e) {
-    const rect = canvas.getBoundingClientRect();
-    const pixel = (v, size) => Math.min(size - 1, Math.max(0, Math.floor(v * size)));
-    return [pixel((e.clientX - rect.left) / rect.width, canvas.width), pixel((e.clientY - rect.top) / rect.height, canvas.height)];
+    const r = canvas.getBoundingClientRect();
+    return [
+      clamp(Math.floor(((e.clientX - r.left) * canvas.width) / r.width), 0, canvas.width - 1),
+      clamp(Math.floor(((e.clientY - r.top) * canvas.height) / r.height), 0, canvas.height - 1),
+    ];
   }
-  canvas.onpointerdown = e => {
+  canvas.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
-    start = point(e);
-    marks.push({ point: start });
-    draw();
+    const [x, y] = point(e);
+    const near = ([u, v]) => (Math.hypot(x - u, y - v) * canvas.clientWidth) / canvas.width < 13;
+    const hit = marks.findLast((m) => {
+      if (m.source !== current) return false;
+      if (m.badge && near(m.badge)) return true;
+      if (m.point) return near(m.point);
+      const [u, v, w, h] = m.box;
+      return x >= u && x <= u + w && y >= v && y <= v + h;
+    });
+    start = { x, y, hit, dismiss: !!active };
+    if (active && active !== hit) select(null);
   };
-  canvas.onpointermove = e => {
+  canvas.onpointermove = (e) => {
     if (!start || !canvas.hasPointerCapture(e.pointerId)) return;
-    const [x, y] = point(e), [u, v] = start;
-    marks[marks.length - 1] = Math.hypot(x - u, y - v) * canvas.clientWidth / canvas.width < 6
-      ? { point: start }
-      : { box: [Math.min(x,u), Math.min(y,v), Math.abs(x-u)+1, Math.abs(y-v)+1] };
+    const [x, y] = point(e),
+      { x: u, y: v } = start;
+    if (!start.mark && (Math.hypot(x - u, y - v) * canvas.clientWidth) / canvas.width < 5) return;
+    if (!start.mark) {
+      if (active) select(null);
+      marks.push((start.mark = { source: current }));
+    }
+    start.mark.box = [Math.min(x, u), Math.min(y, v), Math.abs(x - u) + 1, Math.abs(y - v) + 1];
     draw();
   };
-  canvas.onpointerup = e => { canvas.onpointermove(e); if (e.isPrimary) start = null; };
-  canvas.onpointercancel = e => { if (start && e.isPrimary) { start = null; marks.pop(); draw(); } };
-  async function save(only, keep = false, views = [{ info: reference, shot: original, marks }]) {
-    const version = revision;
+  canvas.onpointerup = (e) => {
+    if (!start || !e.isPrimary) return;
+    canvas.onpointermove(e);
+    let mark = start.mark ?? start.hit;
+    if (!mark && !start.dismiss) marks.push((mark = { source: current, point: [start.x, start.y] }));
+    start = null;
+    select(mark);
+  };
+  canvas.onpointercancel = () => {
+    if (start?.mark) marks.pop();
+    start = null;
+    select(null);
+  };
+  async function save(keep) {
+    if (dialog.inert) return;
     dialog.inert = true;
-    const saved = [];
-    const output = element('canvas', '');
-    for (const view of views) {
-      const frame = await encodeFrame(output, view, only, frames.length + saved.length + 1);
-      if (version !== revision) return;
-      if (!frame) {
-        dialog.inert = false;
-        return waiting(msg.notebook.encodingFailed);
+    try {
+      const chosen = marks.length
+        ? marks
+        : frames.length && frames.at(-1).reference.seconds === video.currentTime
+          ? []
+          : [{ source: current }];
+      for (const { source, box, point, note, color } of chosen) {
+        const selection =
+          box || point
+            ? [{ ...(box ? { box } : { point }), color, ...(note?.trim() && { note: note.trim() }) }]
+            : [];
+        const reference =
+          binding && source.info.camera
+            ? { kind: 'photo', capturedAt: source.info.capturedAt, marks: selection }
+            : { ...source.info, marks: selection };
+        source.original ??= file && !video ? file : await encode(source.shot);
+        const image = selection.length ? await encode(source.shot, selection) : source.original;
+        if (closed) return;
+        const name =
+          image === file && file.name
+            ? file.name
+            : (reference.camera ?? 'capture') + '-' + (offset + frames.length + 1) + '.jpg';
+        frames.push({
+          file: new File([image], name, { type: image.type }),
+          original: source.original,
+          reference,
+        });
       }
-      saved.push(frame);
+      if (!keep) return close(frames);
+      marks.length = 0;
+      select(null);
+    } catch (error) {
+      live.ui.toast(error.message);
+    } finally {
+      if (!closed) dialog.inert = false;
     }
-    frames.push(...saved);
-    if (!keep) return close(frames);
-    dialog.inert = false;
-    marks.length = 0;
-    draw();
-    help.textContent = t(`已保留 ${frames.length} 帧，拖动时间轴选择下一帧。`, `${frames.length} saved. Scrub to the next frame.`);
   }
-  async function encodeFrame(output, { info: reference, shot, marks }, only, index) {
-    const info = { ...reference, marks: marks.slice() };
-    if (only) {
-      const [x, y, w, h] = marks[0].box;
-      info.originalSize ??= [shot.width, shot.height];
-      info.crop = [x + (info.crop?.[0] ?? 0), y + (info.crop?.[1] ?? 0), w, h];
-      delete info.marks;
-      output.width = w;
-      output.height = h;
-      output.getContext('2d').drawImage(shot, x,y,w,h,0,0,w,h);
-    } else {
-      if (output.width !== shot.width) output.width = shot.width;
-      if (output.height !== shot.height) output.height = shot.height;
-      paint(output, shot, marks);
-    }
-    const encode = () => new Promise(resolve => output.toBlob(resolve, 'image/jpeg', .94));
-    const blob = encode();
-    let clean;
-    if (!only && marks.length) {
-      if (file && !video) clean = file;
-      else {
-        paint(output, shot, []);
-        clean = await encode();
-      }
-    }
-    const data = await blob;
-    if (!data || clean === null) return;
-    const name = (info.camera ?? 'capture') + '-' + index + '.jpg';
-    return { file: new File([data], name, { type: data.type }), original: clean, reference: info };
+  for (const source of file ? [] : sources) {
+    const row = (source.row = button(source.identity.label, null, () => load(source)));
+    source.badge = element('b', '');
+    const info = cameraInfo(source.identity);
+    row.title = info.title;
+    row.replaceChildren(info, source.badge);
+    list.append(row);
   }
-  source.onchange = load;
-  refresh.hidden = !!file;
-  more.hidden = !video;
-  dialog.append(header, strip, area, timeline, help, footer);
-  const result = new Promise(r => { resolve = r; });
+  for (const mark of previous?.marks ?? []) marks.push({ ...mark, source: sources[0] });
   signal.addEventListener('abort', cancel, { once: true });
-  modal.open();
-  if (video) {
-    waiting(t('正在载入视频…', 'Loading video…'));
+  if (!file) live.cameraNodes?.events.addEventListener('change', cancel);
+  if (!video) void load(sources[0]);
+  else {
+    waiting(t('载入视频…', 'Loading video…'));
+    const timeline = element('div', 'capture-time');
+    const seek = element('input', '');
+    const time = element('output', '');
+    const more = button(t('保留此帧', 'Keep frame'), AddPicture, () => save(true));
     seek.type = 'range';
     seek.min = seek.value = '0';
     seek.step = '0.001';
     seek.setAttribute('aria-label', t('视频时间', 'Video time'));
-    timeline.append(seek, time);
+    timeline.append(seek, time, more);
+    dialog.append(timeline);
     video.muted = video.playsInline = true;
     video.preload = 'auto';
-    seek.disabled = true;
+    seek.disabled = more.disabled = true;
     video.onloadeddata = () => {
       seek.max = video.duration;
       seek.disabled = false;
       time.textContent = '0.000 s';
-      load();
+      video.onseeked();
     };
     video.onerror = () => waiting(t('浏览器无法解码此视频', 'Cannot decode this video'));
     seek.oninput = () => {
-      revision++;
+      version++;
+      marks.length = 0;
+      current?.shot?.close();
+      current = null;
+      more.disabled = true;
       waiting(t('正在定位…', 'Seeking…'));
       time.textContent = seek.valueAsNumber.toFixed(3) + ' s';
       video.currentTime = seek.valueAsNumber;
     };
-    video.onseeked = load;
+    video.onseeked = async () => {
+      current?.shot?.close();
+      sources[0] = { info: { kind: 'video', name: file.name } };
+      await load(sources[0]);
+      more.disabled = !current?.shot;
+    };
     video.src = url = URL.createObjectURL(file);
-  } else if (cameras.length) captureCameras();
-  else load();
-  return result;
+  }
+  return promise;
 }

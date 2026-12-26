@@ -300,6 +300,7 @@ body.is-notebook #playground > .cr-sidebar > .cr-chat {
 .cr-chat {
   position: relative;
   --chat-header: 64px;
+  --chat-chip-height: 44px;
   border-radius: var(--panel-radius);
   display: flex;
   flex-direction: column;

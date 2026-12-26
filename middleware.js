@@ -11,7 +11,8 @@ export async function middleware({ request, next, env }) {
   }
   if (env?.PLAYGROUND_PASSWORD && url.pathname === '/__access' && request.method === 'POST')
     return login(request, env);
-  if (!robotDeviceSignal.test(url.pathname) && !(await authorized(request, env))) {
+  const guide = url.pathname === '/bridge.md' && ['GET', 'HEAD'].includes(request.method);
+  if (!guide && !robotDeviceSignal.test(url.pathname) && !(await authorized(request, env))) {
     if (
       request.method === 'GET' &&
       (url.pathname === '/__access' || request.headers.get('accept')?.includes('text/html'))
@@ -31,6 +32,7 @@ export async function middleware({ request, next, env }) {
   if (url.pathname === '/__access') return Response.redirect(new URL('/', url), 303);
   const response = await next();
   const headers = new Headers(response.headers);
+  if (guide) headers.set('Content-Type', 'text/markdown; charset=utf-8');
   const versioned =
     /^[a-f0-9]{16}$/.test(url.searchParams.get('asset') || '') || /^\/(assets|encoded)\//.test(url.pathname);
   headers.set(

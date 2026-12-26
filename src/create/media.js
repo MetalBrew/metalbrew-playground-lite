@@ -1,6 +1,35 @@
 import { randomUUID } from '../authoring/uuid.js';
 import { fromBase64 } from '../authoring/base64.js';
 
+const videos = {
+  mp4: 'mp4',
+  m4v: 'mp4',
+  mov: 'quicktime',
+  webm: 'webm',
+  ogv: 'ogg',
+  mkv: 'x-matroska',
+  avi: 'x-msvideo',
+  '3gp': '3gpp',
+  m2ts: 'mp2t',
+  flv: 'x-flv',
+  mpeg: 'mpeg',
+  mpg: 'mpeg',
+};
+
+export function videoType({ type, name }) {
+  if (type?.startsWith('video/')) return type.split(';')[0].toLowerCase();
+  const ext = /\.([^.]+)$/.exec(name ?? '')?.[1].toLowerCase();
+  if (Object.hasOwn(videos, ext)) return 'video/' + videos[ext];
+}
+
+function videoExtension(type) {
+  const subtype = type.slice(6);
+  return (
+    Object.keys(videos).find((key) => videos[key] === subtype) ??
+    (/^[a-z0-9-]+$/.test(subtype) ? subtype : 'video')
+  );
+}
+
 const types = { png: '89504e470d0a1a0a', jpeg: 'ffd8ff', gif: '47494638', webp: '52494646' };
 const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -52,34 +81,42 @@ export function mediaThrough(files, turn) {
   return kept;
 }
 
-export async function collectImages(files, frames, origin, signal) {
+export async function collectMedia(files, items, origin, signal) {
   const content = [],
     previews = [],
     assets = [];
-  for (const [i, frame] of frames.entries()) {
+  let number = 0;
+  const { times, ...source } = origin;
+  for (const item of items) {
     signal.throwIfAborted();
-    const { data, mediaType } = imageBytes(frame);
-    let { width, height } = frame;
-    if (!width || !height) {
-      const bitmap = await createImageBitmap(new Blob([data], { type: mediaType }));
-      ({ width, height } = bitmap);
-      bitmap.close();
+    const video = item.mediaType?.startsWith('video/');
+    const { data, mediaType } = video ? item : imageBytes(item);
+    if (video && (!(data instanceof Uint8Array) || !data.length)) throw Error('Empty video');
+    const frame = {};
+    if (!video) {
+      let { width, height } = item;
+      if (!width || !height) {
+        const bitmap = await createImageBitmap(new Blob([data], { type: mediaType }));
+        ({ width, height } = bitmap);
+        bitmap.close();
+      }
+      if (!width || !height) throw Error('Empty frame');
+      frame.width = width;
+      frame.height = height;
+      frame.frame = number++;
+      frame.reference = item.reference && { ...item.reference, number };
+      frame.timestamp = times?.[number];
     }
-    if (!width || !height) throw Error('Empty frame');
     const digest = crypto.subtle
       ? hex(new Uint8Array(await crypto.subtle.digest('SHA-256', data))).slice(0, 24)
       : randomUUID();
-    const path = '/media/' + digest + '.' + mediaType.split('/')[1];
-    const { times, ...source } = origin;
+    const ext = video ? videoExtension(mediaType) : mediaType.split('/')[1];
+    const path = '/media/' + digest + '.' + ext;
     const info = {
       ...source,
-      frame: i,
-      reference: frame.reference && { ...frame.reference, number: i + 1 },
-      timestamp: times?.[i + 1],
-      name: frame.name ?? origin.name,
+      ...frame,
+      name: item.name ?? origin.name,
       path,
-      width,
-      height,
       mediaType,
       time: new Date().toISOString(),
     };
@@ -87,13 +124,20 @@ export async function collectImages(files, frames, origin, signal) {
     if (!files.has(path)) files.set(path, data);
     files.set(index, (files.get(index) || '') + JSON.stringify(info) + '\n');
     assets.push(info);
-    previews.push({ data: files.get(path), mediaType, width, height, shared: frame.shared });
+    if (!video)
+      previews.push({
+        data: files.get(path),
+        mediaType,
+        width: frame.width,
+        height: frame.height,
+        shared: item.shared,
+      });
     content.push(
       { type: 'text', text: JSON.stringify(info) },
       {
         type: 'file',
-        data: frame.preview ?? files.get(path),
-        mediaType: frame.preview ? 'image/jpeg' : mediaType,
+        data: item.preview ?? files.get(path),
+        mediaType: item.preview ? 'image/jpeg' : mediaType,
         filename: path,
         observation: !!origin.source,
       },

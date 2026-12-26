@@ -2,6 +2,42 @@ import { cameraOptics } from '../simulation/wrist-camera-mounts.js';
 
 const slice = (array, i, n) => Array.from(array.subarray(i * n, (i + 1) * n));
 const name = (mj, model, type, id) => mj.mj_id2name(model, type, id);
+// Match render IDs to simulation bodies, including subparts of free objects.
+export function sceneObjects(mj, model, robots) {
+  const robot = new Set(robots.flatMap(({ bodies }) => Object.values(bodies)));
+  const objects = [];
+  for (let id = 1; id < model.nbody; id++) {
+    if (robot.has(id) || model.body_mocapid[id] >= 0) continue;
+    const parent = model.body_parentid[id];
+    const root = objects[parent];
+    if (root?.free) {
+      objects[id] = root;
+      continue;
+    }
+    const joint = model.body_jntadr[id];
+    objects[id] = {
+      body: id,
+      name: name(mj, model, 1, id),
+      mass: model.body_mass[id],
+      gravcomp: model.body_gravcomp[id],
+      free: joint >= 0 && model.jnt_type[joint] === 0,
+      fixed: !parent && model.body_jntnum[id] === 0,
+    };
+  }
+  return objects;
+}
+
+export function moveObject(model, data, body, pose) {
+  const joint = model.body_jntadr[body];
+  if (!(body > 0 && joint >= 0 && model.jnt_type[joint] === 0))
+    throw Error('Expected a free body');
+  if (pose.length !== 7 || !pose.every(Number.isFinite) || Math.abs(Math.hypot(...pose.slice(3)) - 1) > 1e-5)
+    throw Error('Invalid pose');
+  const dof = model.jnt_dofadr[joint];
+  data.qpos.set(pose, model.jnt_qposadr[joint]);
+  data.qvel.fill(0, dof, dof + 6);
+}
+
 export function inspect(mj, model, data, full = true) {
   const contacts = [],
     list = data.contact;

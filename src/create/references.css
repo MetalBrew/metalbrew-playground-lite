@@ -1,81 +1,323 @@
-.rua-capture[open] {
+.capture-panel.cr-popover:popover-open {
   display: flex;
   flex-direction: column;
-  width: min(960px, 94vw);
-  padding: 16px;
-  gap: 12px;
+  gap: 10px;
+  padding: 12px;
+  width: min(906px, 100vw - 24px);
+  height: min(486px, 72dvh);
 }
-.rua-capture :is(header, footer, .rua-frame-time) {
+.capture-panel :is(header, .capture-time, .capture-actions) {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 9px;
 }
-.rua-capture :is(select, input) {
-  flex: 1;
-  min-width: 0;
-  accent-color: var(--accent);
+.capture-panel header {
+  padding-left: 6px;
+  color: var(--accent-ink);
 }
-.rua-capture select {
-  color: inherit;
-  border: 0;
-  border-radius: 12px;
-  background: var(--surface-low);
-  font: inherit;
-  padding: 10px;
+.capture-panel header strong {
+  color: var(--ink);
+  max-width: 55%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.rua-cameras {
-  display: flex;
+.capture-panel header small {
+  font-size: var(--text-caption);
+  color: var(--muted);
+}
+.capture-panel header button {
+  margin-left: auto;
+}
+.capture-panel .cr-button {
+  width: 38px;
+  height: 38px;
   flex: none;
-  gap: 8px;
-  overflow-x: auto;
+  border-radius: 12px;
+  transition:
+    background var(--motion-feedback),
+    color var(--motion-feedback),
+    scale var(--motion-feedback);
 }
-.rua-capture .rua-cameras button {
-  flex: 0 0 clamp(92px, 17vw, 136px);
-  min-width: 0;
-  display: grid;
-  grid-template-columns: 100%;
-  gap: 4px;
-  padding: 5px;
-  font-size: 12px;
-  overflow: hidden;
-  background: var(--surface-low);
-}
-.rua-cameras canvas { width: 100%; border-radius: 9px; background: #111318; }
-.rua-cameras [aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--accent); }
-.rua-capture-area {
-  min-height: 0;
-  flex: auto;
+.capture-body {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #111318;
-  border-radius: 14px;
-  overflow: hidden;
-  color: white;
+  gap: 14px;
+  min-height: 0;
+  flex: 1;
 }
-.rua-capture-area canvas {
-  max-width: 100%;
-  max-height: min(58dvh, max(96px, 100dvh - 220px));
+.capture-sources {
+  width: clamp(166px, 16vw, 189px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px;
+}
+.capture-sources .cr-button {
+  width: 100%;
+  height: auto;
+  padding: 9px;
+  gap: 4px;
+  min-height: 46px;
+}
+.capture-sources .camera-mode:empty,
+.capture-sources .camera-identity small:empty,
+.capture-sources b:empty,
+.capture-sources button:has(b:not(:empty)) :is(.camera-mode, .camera-fov) {
+  display: none;
+}
+.capture-sources .camera-info .robot-avatar {
+  width: 24px;
+  height: 24px;
+}
+.capture-sources .camera-identity bdi {
+  font-size: var(--text-compact);
+}
+.capture-sources .camera-identity small {
+  font-size: var(--text-caption);
+  color: var(--muted);
+}
+.capture-sources .cr-button:is([aria-pressed='true'], :has(b:not(:empty))) {
+  color: var(--accent-ink);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.capture-sources .cr-button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--accent-ink);
+}
+.capture-sources .cr-button:has(b:not(:empty)) bdi {
+  color: var(--accent-ink);
+}
+.capture-sources b,
+.capture-actions output {
+  min-width: 22px;
+  text-align: center;
+  font: 600 12px/22px var(--font-mono);
+  color: var(--action-ink);
+  background: var(--action-bg);
+  border-radius: 20px;
+}
+.capture-area {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
   min-width: 0;
+  min-height: 0;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  container-type: size;
+  border-radius: 17px;
+  background: #111417;
+  overflow: hidden;
+  color: #f2f3f5;
+  font-size: var(--text-compact);
+}
+.capture-area span:empty,
+.capture-area [hidden] {
+  display: none;
+}
+.capture-area canvas {
+  width: min(100cqw, 100cqh * var(--ratio));
+  height: auto;
   touch-action: none;
   cursor: crosshair;
 }
-.rua-cameras:not([hidden]) + .rua-capture-area canvas {
-  max-height: min(53dvh, max(96px, 90dvh - 315px));
+.capture-panel .capture-note:focus-visible {
+  outline: none;
 }
-.rua-capture [hidden] { display: none !important; }
-.rua-capture-area span:not(:empty) { padding: 32px; }
-.rua-capture-area span:empty, .rua-frame-time:empty { display: none; }
-.rua-capture-help { color: var(--ink-muted); font-size: 13px; }
-.rua-capture .cr-button { min-height: 40px; padding: 0 12px; border-radius: 14px; }
-.rua-capture footer .primary { margin-left: auto; color: var(--on-accent); background: var(--accent); }
-.rua-capture output { font-variant-numeric: tabular-nums; }
-.cr-chat .rua-shot { flex: none; width: 32px; height: 32px; padding: 0; }
-.cr-chat .rua-reference { display: flex; align-items: center; flex: none; border-radius: 10px; background: var(--surface-low); }
-.cr-chat .rua-reference button { padding: 4px; background: transparent; }
-.cr-chat .rua-reference img { width: 52px; object-fit: contain; }
-.cr-chat .rua-reference b, .agent-files [data-reference]::before {
+.capture-note {
+  position: absolute;
+  width: min(220px, 95%);
+  min-height: 42px;
+  padding: 10px 13px;
+  border: 0;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 0 0 1.5px var(--mark),
+    0 4px 18px #0004;
+  color: var(--ink);
+  background: var(--surface-solid);
+  font: inherit;
+}
+.capture-note[inert] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  translate: 0 -4px;
+  scale: 0.98;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .capture-note {
+    transition:
+      opacity var(--motion-feedback),
+      visibility var(--motion-feedback),
+      translate var(--motion-feedback) var(--ease),
+      scale var(--motion-feedback) var(--ease);
+  }
+}
+.capture-actions {
+  flex-direction: column;
+  align-self: flex-end;
+  min-width: 88px;
+  border-radius: 16px;
+  padding: 5px;
+  background: var(--surface-low);
+}
+.capture-panel .capture-actions .cr-button {
+  width: 100%;
+  gap: 6px;
+  padding-inline: 11px;
+}
+.capture-actions > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 0 3px;
+  color: var(--muted);
+  font-size: var(--text-caption);
+}
+.capture-actions output {
+  background: var(--surface-solid);
+  color: var(--accent-ink);
+  padding-inline: 5px;
+}
+.capture-actions button:last-child {
+  background: var(--action-bg);
+  color: var(--action-ink);
+}
+.capture-panel .cr-button:enabled:hover {
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent-ink) 14%, var(--surface-low));
+}
+.capture-panel .capture-actions button:last-child:enabled:hover {
+  background: var(--action-hover);
+  color: var(--action-ink);
+}
+.capture-panel .cr-button:enabled:active {
+  scale: 0.96;
+}
+.capture-time input {
+  min-width: 0;
+  flex: 1;
+  accent-color: var(--accent);
+}
+.capture-time output {
+  font: 12px var(--font-mono);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .capture-area canvas,
+  .capture-sources b:not(:empty),
+  .bridge-summary .scene-link {
+    animation: agent-arrive var(--motion-feedback) var(--ease) backwards;
+  }
+}
+@media (max-width: 1052px) {
+  body .capture-panel.cr-popover:popover-open {
+    padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    gap: 6px;
+  }
+  .capture-panel .cr-button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .capture-body {
+    gap: 8px;
+  }
+}
+@media (max-width: 559px), (max-width: 1052px) and (orientation: portrait) {
+  .capture-panel.cr-popover:popover-open {
+    height: min(510px, 66dvh);
+  }
+  .capture-body {
+    flex-direction: column;
+  }
+  .capture-sources {
+    flex-direction: row;
+    width: 100%;
+    flex: none;
+  }
+  .capture-sources .cr-button {
+    width: auto;
+    max-width: 180px;
+  }
+  .capture-sources .camera-info :is(.camera-mode, .camera-fov) {
+    display: none;
+  }
+  .capture-panel .capture-actions {
+    flex-direction: row;
+    align-self: stretch;
+    gap: 6px;
+  }
+  .capture-panel .capture-actions .cr-button {
+    width: auto;
+    padding-inline: 16px;
+  }
+  .capture-actions > span {
+    padding: 0 8px;
+    margin-right: auto;
+  }
+}
+.bridge-summary .scene-link {
+  margin-top: 10px;
+  padding: 6px 10px;
+}
+.cr-chat .rua-shot {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+.cr-chat .rua-reference {
+  display: flex;
+  align-items: center;
+  flex: none;
+  background: var(--surface-low);
+  padding: 3px;
+}
+.cr-chat .studio-attachments .rua-reference button {
+  height: 100%;
+  padding: 3px 5px 3px 8px;
+  background: transparent;
+  color: var(--ink);
+  border-radius: 9px;
+}
+.cr-chat .studio-attachments .rua-reference .reference-thumbnail {
+  position: relative;
+  padding: 2px;
+  gap: 7px;
+}
+.cr-chat .studio-attachments .reference-thumbnail:has(b) {
+  padding-right: 5px;
+}
+.reference-thumbnail img {
+  width: 46px;
+  height: 34px;
+  border-radius: 8px;
+  object-fit: cover;
+  transition: filter var(--motion-feedback) var(--ease);
+}
+.reference-thumbnail > svg {
+  position: absolute;
+  left: 25px;
+  top: 50%;
+  translate: -50% -50%;
+  color: white;
+  filter: drop-shadow(0 1px 3px #000a);
+}
+.reference-thumbnail:enabled:hover img {
+  filter: brightness(1.12);
+}
+.cr-chat .studio-attachments .rua-reference button:last-child {
+  color: var(--muted);
+  padding-inline: 6px;
+}
+.cr-chat .studio-attachments .rua-reference button:last-child:enabled:hover {
+  background: var(--danger-bg);
+  color: var(--error-ink);
+}
+.cr-chat .rua-reference b,
+.agent-files [data-reference]::before {
   font-size: 12px;
   font-weight: 600;
   color: var(--on-accent);
@@ -85,7 +327,44 @@
   line-height: 20px;
   text-align: center;
 }
-.agent-files [data-reference]::before { content: attr(data-reference); position: absolute; top: 5px; left: 5px; pointer-events: none; }
+.agent-files [data-reference]::before {
+  content: attr(data-reference);
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  pointer-events: none;
+}
 @container (width < 420px) {
-  .cr-chat .studio-compose-row:has(.agent-access:not([hidden])) .rua-shot { order: -1; }
+  .cr-chat .studio-compose-row:has(.agent-access:not([hidden])) .rua-shot {
+    order: -1;
+  }
+}
+.studio-attachments .scene-link span {
+  max-width: 9em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.studio-attachments .scene-link {
+  background: var(--surface-active);
+  color: var(--accent-ink);
+  border-radius: 11px;
+  gap: 6px;
+  align-self: center;
+}
+.cr-chat .studio-attachments .scene-link.suggested {
+  border: 1px dashed var(--muted);
+  color: var(--muted);
+  background: transparent;
+}
+.cr-chat .studio-attachments .scene-link:enabled:hover,
+.cr-chat .studio-attachments .rua-reference button:first-child:enabled:hover,
+.cr-chat .bridge-summary .scene-link:enabled:hover,
+.cr-chat .rua-shot:enabled:hover {
+  background: color-mix(in srgb, var(--accent-ink) 12%, var(--card));
+  color: var(--accent-ink);
+  border-color: currentColor;
+}
+.cr-chat .studio-attachments button:enabled:active {
+  background: var(--surface-active);
 }

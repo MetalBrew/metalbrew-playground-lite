@@ -1,6 +1,5 @@
 import { pack } from '../../resources/workshop/archive.mjs';
-import { fromBase64, toBase64 } from '../authoring/base64.js';
-import { privateField, redact } from './debug.js';
+import { byteIndex, inlineMedia, privateField, redact, TraceMedia } from './debug.js';
 
 const fields =
   'prompt sender userTask photo sent directory paths previews attachments scene backend model answer final finalAt reason outcome elapsed error notes skills keyik undone'.split(
@@ -18,48 +17,68 @@ function category(type) {
 
 export function debugFile(chat, id, apiKey) {
   const files = new Map(),
-    media = new Map(),
+    media = byteIndex(),
+    blocks = new Map(),
+    results = new Map(),
     paths = new Map(),
     messages = new Map();
   for (const [path, data] of chat.media ?? []) {
     const name = path.slice(1);
     if (data instanceof Uint8Array) {
-      const base64 = toBase64(data);
-      media.set(base64, name);
       files.set(name, data);
-      paths.set(data, name);
-    } else files.set(name, redact(data, apiKey));
+      paths.set(media(data), name);
+    } else {
+      if (name.startsWith('media/result-')) results.set(data, name);
+      files.set(name, redact(data, apiKey));
+    }
   }
 
-  function reference(base64, prefix, mime, bytes) {
-    if (!media.has(base64)) {
+  function reference(bytes, prefix, mime) {
+    const data = media(bytes);
+    if (!paths.has(data)) {
       const ext = /^(?:image|audio|video)\/(\w+)$/.exec(mime)?.[1] ?? 'bin';
-      const name = 'media/attachment-' + media.size + '.' + ext;
-      try {
-        bytes ??= fromBase64(base64);
-      } catch {
-        return redact((prefix ?? '') + base64, apiKey);
-      }
-      media.set(base64, name);
-      files.set(name, bytes);
+      const name = 'media/attachment-' + paths.size + '.' + ext;
+      paths.set(data, name);
+      files.set(name, data);
     }
-    return { $media: media.get(base64), prefix };
+    return { $media: paths.get(data), prefix };
   }
   function encode(name, value) {
-    if (privateField.test(name) || name === 'providerOptions' || name === 'providerMetadata') return;
-    if (value instanceof Uint8Array)
-      return paths.has(value)
-        ? { $media: paths.get(value) }
-        : reference(toBase64(value), undefined, this.mediaType, value);
+    if (privateField.test(name)) return;
+    if (value instanceof Uint8Array) return reference(value, undefined, this.mediaType);
+    if (value instanceof TraceMedia) return reference(value.bytes, value.prefix, value.mime);
     if (typeof value !== 'string') return value;
-    const prefix = /^data:([^;,]+);base64,(?=.)/.exec(value);
-    if (prefix) return reference(value.slice(prefix[0].length), prefix[0], prefix[1]);
-    if (name === 'data' && (this.type === 'base64' || this.mimeType))
-      return reference(value, undefined, this.mimeType ?? this.media_type);
+    if (name === 'output' && this.type === 'tool.result' && results.has(value))
+      return { $media: results.get(value) };
+    // Mask a key across delta boundaries without shifting the saved offsets.
+    if (name === 'text' && (this.parts || this.type === 'api.response')) {
+      if (apiKey && (apiKey.length > 6 || value === apiKey))
+        return value.replaceAll(apiKey, '*'.repeat(apiKey.length));
+      return value;
+    }
+    const inline = inlineMedia(name, value, this, media);
+    if (inline) return reference(inline.bytes, inline.prefix, inline.mime);
     return redact(value, apiKey);
   }
   function write(name, data) {
-    files.set(name + '.json', JSON.stringify(data, encode, 2));
+    files.set(name + '.json', JSON.stringify(data, encode));
+  }
+
+  function block(entry) {
+    const json = typeof entry === 'string' ? entry : JSON.stringify(entry.value, encode);
+    if (!blocks.has(json)) blocks.set(json, blocks.size);
+    return blocks.get(json);
+  }
+  function request(event) {
+    const { fields, raw } = event.body;
+    if (!fields) return { ...event, body: raw };
+    const body = Object.fromEntries(
+      Object.entries(fields).map(([name, entry]) => [
+        name,
+        Array.isArray(entry) ? { $blocks: entry.flat().map(block) } : { $block: block(entry) },
+      ]),
+    );
+    return { ...event, body };
   }
   const context = (message) => {
     if (!messages.has(message)) messages.set(message, messages.size);
@@ -88,7 +107,9 @@ export function debugFile(chat, id, apiKey) {
       );
     const changes = running ? chat.task.diff : (item.changes ?? item.diff);
     if (changes?.size) save('workspace/changes', Object.fromEntries(changes));
-    for (const [group, entries] of Map.groupBy(events, (event) => category(event.type))) save(group, entries);
+    for (const [group, entries] of Map.groupBy(events, (event) => category(event.type))) {
+      save(group, group === 'api/requests' ? entries.map(request) : entries);
+    }
     return {
       turn,
       ...Object.fromEntries(fields.map((key) => [key, item[key]])),
@@ -99,7 +120,7 @@ export function debugFile(chat, id, apiKey) {
         totalTokens: usage.totalTokens,
       },
       running,
-      contexts: item.contexts?.map((history) => history.map(context)),
+      contexts: item.debug?.contexts.map((chunks) => chunks.flat().map(context)),
       context: item.messages?.map(context),
       recording: item.debug?.recording ?? 'off',
       records,
@@ -116,8 +137,15 @@ export function debugFile(chat, id, apiKey) {
           : content.filter((p) => ['text', 'file', 'image', 'tool-call', 'tool-result'].includes(p.type)),
     })),
   );
+  write('api/blocks', Array.from(blocks.keys(), (json) => JSON.parse(json)));
   write('session', {
-    format: 'lite-agent-debug-v2',
+    format: 'lite-agent-debug-v3',
+    blocks: 'api/blocks.json',
+    requestBody: 'Replace top-level $block with blocks[index] and $blocks with indices.map(i => blocks[i]).',
+    stream:
+      'For text.$response use that response event ID in this turn. Slice text by parts pairs [ms from time, UTF-16 length], incrementing id per part.',
+    mediaRefs:
+      'Read tool.result output.$media as UTF-8. In request bodies use prefix (default empty) + base64(file).',
     exportedAt: Date.now(),
     timeUnit: 'unix-ms',
     id,

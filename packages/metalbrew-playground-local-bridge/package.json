@@ -1,0 +1,19 @@
+{
+  "name": "metalbrew-playground-local-bridge",
+  "version": "1.0.0",
+  "type": "module",
+  "bin": {
+    "metalbrew-playground-local-bridge": "bridge.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "bridge.mjs",
+    "SKILL.md",
+    "INSTALL.md"
+  ],
+  "scripts": {
+    "test": "node --test bridge.test.mjs"
+  }
+}

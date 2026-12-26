@@ -1,3 +1,117 @@
+.settings-dialog .bridge-prompt {
+  position: relative;
+  background: var(--surface-low);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  margin-bottom: 16px;
+}
+.bridge-prompt [role='textbox'] {
+  padding: 13px 50px 13px 15px;
+  font-size: var(--text-compact);
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  cursor: text;
+  border-radius: inherit;
+  color: var(--text);
+}
+.settings-dialog [data-bridge-copy] {
+  position: absolute;
+  inset: 6px 6px auto auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  border-radius: 10px;
+  padding: 0;
+}
+.settings-dialog [data-bridge-jump],
+.settings-dialog [data-disconnect]:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--text-compact);
+}
+.settings-dialog .bridge-status {
+  margin: 0 0 10px;
+  padding: 5px 6px 5px 14px;
+  line-height: 36px;
+  overflow-wrap: anywhere;
+}
+.settings-dialog .bridge-status:has([data-disconnect][hidden]) {
+  background: var(--surface-low);
+  color: var(--muted);
+}
+.settings-dialog [data-disconnect]:enabled:hover {
+  color: var(--error-ink);
+  background: var(--danger-bg);
+}
+.settings-dialog [data-bridge-jump] {
+  margin: 12px 0 16px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--surface-low);
+  text-align: start;
+  width: 100%;
+}
+.settings-dialog [data-bridge-jump] span:nth-child(2) {
+  flex: 1;
+}
+.settings-dialog [data-bridge-jump] b,
+.settings-dialog [data-bridge-jump] .icon {
+  color: var(--accent-ink);
+  font-weight: var(--weight-control);
+}
+.settings-dialog :is([data-bridge-jump], [data-bridge-copy]):hover:enabled {
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent-ink) 12%, var(--surface-low));
+}
+.bridge-tab .xr-dot,
+.bridge-status .xr-dot.green {
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 14%, transparent);
+  margin-inline: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .settings-dialog [data-bridge-jump] .icon:last-child {
+    transition: transform var(--motion-feedback) var(--ease);
+  }
+  .settings-dialog [data-bridge-jump]:hover .icon:last-child {
+    transform: translateX(3px);
+  }
+  .settings-dialog .bridge-status {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    transition:
+      height var(--motion-panel) var(--ease),
+      padding var(--motion-panel) var(--ease),
+      margin var(--motion-panel) var(--ease),
+      opacity var(--motion-panel) var(--ease),
+      display var(--motion-panel) allow-discrete;
+  }
+  .settings-dialog .bridge-status[hidden] {
+    height: 0;
+    margin: 0;
+    padding-block: 0;
+    opacity: 0;
+  }
+  @starting-style {
+    .settings-dialog .bridge-status {
+      height: 0;
+      margin: 0;
+      padding-block: 0;
+      opacity: 0;
+    }
+  }
+  .bridge-tab .xr-dot,
+  .settings-dialog [data-panel]:not([hidden]),
+  .settings-dialog [data-bridge-copy] svg {
+    animation: bridge-enter var(--motion-panel) var(--ease) backwards;
+  }
+  @keyframes bridge-enter {
+    from { opacity: 0; translate: 0 5px; }
+  }
+}
 .settings-trigger .icon {
   transition: transform var(--motion-panel) var(--ease);
 }

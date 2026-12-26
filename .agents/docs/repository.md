@@ -17,6 +17,7 @@
 | [src/workspace/](../../src/workspace/) | 项目配置、安装、文件状态与撤销、导入导出、模型、场景模块和 Worker 文件同步。公共物体片段在 props/，RUA 的授权模型由[例程声明](workspace-runtime-plan.md#为-rua-授权物体几何)，按需解析。 |
 | [src/notebook/](../../src/notebook/)、[src/create/](../../src/create/)、[src/python/](../../src/python/)、[src/authoring/](../../src/authoring/) | Notebook 窗口和运行环境、聊天、文件编辑界面与 Agent，Python SDK 与运行时，以及创作型页面共用的面板、API 和编辑控件。 |
 | [src/teleop/](../../src/teleop/)、[src/gesture/](../../src/gesture/)、[src/imu/](../../src/imu/)、[src/phone/](../../src/phone/)、[src/webxr/](../../src/webxr/)、[src/sim2real/](../../src/sim2real/) | 遥操输入适配、手势和传感器、手机与 XR 接入、真机连接与会话。跨任务视觉处理归 [src/vision/](../../src/vision/)。 |
+| [metalbrew-playground-local-bridge](../../packages/metalbrew-playground-local-bridge/INSTALL.md) | 本地 Agent 的 Skill、CLI 与 MCP 服务。浏览器连接和工具适配在 src/create/local-bridge.js 与 local-tools.js。 |
 | [resources/](../../resources/) | 离线输入、资源生成和维护工具，按用途分目录，例如 `models/`、`notebook/`、`previews/` 和 `recorder/`。私有模型源文件、素材、导出和辅助脚本随例程。 |
 | [public/](../../public/) | 部署时按 URL 读取的资源。`models/`、`physics/`、`notebook/`、`python/` 为公共模型和运行依赖。 |
 | [src/admin/](../../src/admin/)、[resources/gifts/](../../resources/gifts/) | 独立管理后台、礼物码存储与发放。聊天在创建消息前识别五位码，临时与持久配置由 [api-config.js](../../src/authoring/api-config.js) 统一管理。部署见[礼物码](deployment.md#礼物码)。 |

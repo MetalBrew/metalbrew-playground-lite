@@ -4,7 +4,7 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "test": "node --test resources/*/*.test.mjs src/scenes/D*/build/*.test.mjs",
+    "test": "node --test packages/*/*.test.mjs resources/*/*.test.mjs src/scenes/D*/build/*.test.mjs",
     "dev": "vite --host 127.0.0.1",
     "dev:record": "node resources/recorder/server.mjs",
     "build:record": "vite build --mode recorder",

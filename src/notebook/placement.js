@@ -1,5 +1,4 @@
 import { Quaternion, Vector3 } from 'three';
-import Move from '@icon-park/svg/es/icons/Move';
 import Rotate from '@icon-park/svg/es/icons/Rotate';
 import Check from '@icon-park/svg/es/icons/Check';
 import Close from '@icon-park/svg/es/icons/Close';
@@ -51,7 +50,7 @@ export function cameraPlacement(node, preview, edit) {
 export function editPlacement(stage, pose, done, toast) {
   const { position } = pose;
   const bar = element('div', 'placement-tools');
-  const move = button(t('移动', 'Move'), Move, () => mode('translate'));
+  const move = button(t('移动', 'Move'), PositionHandle, () => mode('translate'));
   const rotate = button(t('旋转', 'Rotate'), Rotate, () => mode('rotate'));
   const cancel = button(t('取消', 'Cancel'), Close, finish);
   const apply = button(t('确认', 'Apply'), Check, submit);

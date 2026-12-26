@@ -38,6 +38,7 @@ GitHub App 的仓库权限须包含组织中的私有仓库。配置自定义域
 在需要的 Production 和 Preview 环境设置[服务端变量](../../.env.example)，修改后重新部署。访问凭据和存储密钥禁止使用 `VITE_` 前缀、写入前端或提交到仓库。
 变更管理员密码不会影响已配置的礼物码。请单独备份存储密钥，丢失或直接更换会导致旧记录无法读取。
 
+`/bridge.md` 是公开的本地 Agent 安装说明，仅开放 GET 和 HEAD。构建时从工具包的 INSTALL.md 生成，下载链接指向同一版本的 GitHub 源码。
 密码许可覆盖页面、脚本、模型、WASM、Python、APK 和受保护 API，也覆盖对应部署的 Makers 默认域名。
 登录保留原链接参数和手机配对 fragment，使用同域的 Secure、HttpOnly、SameSite=Lax 签名 Cookie。
 内部回源域名与外部访问域名不同时，配对函数按平台提供的外部 Host 报头校验站点许可和 Origin。

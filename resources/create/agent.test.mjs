@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { conversationModel } from '../../src/create/storage.js';
 import { ruaReply } from '../../src/create/rua/outcome.js';
 import { runLoop, compact } from '../../src/create/engine.js';
-import { imageBytes, collectImages, mediaThrough } from '../../src/create/media.js';
+import { imageBytes, collectMedia, mediaThrough } from '../../src/create/media.js';
 import { contextBudget, protocol } from '../../src/authoring/reasoning.js';
 
 const png =
@@ -287,8 +287,8 @@ test('Normalize raw and prefixed PNG including Python newlines, reject invalid f
   });
   const files = new Map();
   const { signal } = new AbortController();
-  await assert.rejects(collectImages(files, ['broken'], {}, signal), /Invalid/);
-  const { content, assets, previews } = await collectImages(files, [url, png], { toolCallId: 'a' }, signal);
+  await assert.rejects(collectMedia(files, ['broken'], {}, signal), /Invalid/);
+  const { content, assets, previews } = await collectMedia(files, [url, png], { toolCallId: 'a' }, signal);
   assert.equal(previews.length, 2);
   assert.equal(previews[0].data, files.get(assets[0].path));
   assert.equal(previews[0].data, previews[1].data);
@@ -304,6 +304,27 @@ test('Normalize raw and prefixed PNG including Python newlines, reject invalid f
   );
   assert.match(next[0].content, /media\/index.jsonl/);
   assert.equal(Buffer.from(files.get(assets[0].path)).toString('base64'), png);
+});
+
+test('Media index retains mixed attachment order, original videos and image-only numbering across branches', async () => {
+  const files = new Map();
+  const { signal } = new AbortController();
+  const photo = { ...imageBytes(png), width: 32, height: 32, reference: { kind: 'photo' } };
+  const clip = { name: 'demo.mov', data: new Uint8Array([1, 2, 3]), mediaType: 'video/quicktime' };
+  const { content, assets, previews } = await collectMedia(files, [photo, clip, photo], { turn: 1 }, signal);
+  assert.deepEqual(content.filter(p => p.type === 'file').map(p => p.mediaType), ['image/png', 'video/quicktime', 'image/png']);
+  assert.deepEqual(assets.map(a => a.reference?.number), [1, undefined, 2]);
+  assert.equal(previews.length, 2);
+  const path = assets[1].path;
+  assert.match(path, /^\/media\/.+\.mov$/);
+  assert.equal(files.get(path), clip.data);
+  const again = await collectMedia(files, [clip], { turn: 2 }, signal);
+  assert.equal(again.assets[0].path, path);
+  const branch = mediaThrough(files, 1);
+  assert.equal(branch.get(path), clip.data);
+  assert.deepEqual(branch.get('/media/index.jsonl').trim().split('\n').map(JSON.parse), JSON.parse(JSON.stringify(assets)));
+  assert.equal(mediaThrough(files, 0).size, 0);
+  await assert.rejects(collectMedia(files, [{ ...clip, data: new Uint8Array() }], {}, signal), /Empty video/);
 });
 
 test('Protocol and usable context follow deployment and explicit settings', () => {
@@ -624,6 +645,9 @@ test('manual compaction preserves the last instruction and requires a summary', 
   );
   const result = await compact(messages, 500, async () => 'Project setup complete', true, true);
   assert.match(result[0].content, /Project setup complete/);
+  assert.match(result[0].content, /tmp\/attachments\/.*inspect_video/);
+  const rua = await compact(messages, 500, async () => 'Reference', false, true);
+  assert.doesNotMatch(rua[0].content, /tmp\/attachments|read_file/);
   assert.deepEqual(result[1], messages[0]);
 });
 
@@ -785,7 +809,7 @@ test('Debugging preserves model requests and tool execution, including streaming
   for (const enabled of [false, true]) {
     const item = { answer: '', calls: [], notes: [] };
     if (enabled) {
-      item.debug = createTrace(turns, () => true);
+      item.debug = createTrace(turns);
       item.debug.record('turn.start');
     }
     turns.push(item);
@@ -810,7 +834,7 @@ test('Debugging preserves model requests and tool execution, including streaming
   assert.equal(on.final, 'done');
   for (const path of on.records) assert(files[path]);
   assert.deepEqual(
-    json(files, 'api/requests/0002.json').map((e) => e.body),
+    requestBodies(files, '0002'),
     requests.slice(2),
   );
   assert.equal(
@@ -819,6 +843,18 @@ test('Debugging preserves model requests and tool execution, including streaming
   );
   assert(json(files, 'api/stream/0002.json').length);
 });
+
+function requestBodies(files, turn) {
+  const blocks = json(files, json(files, 'session.json').blocks);
+  return json(files, 'api/requests/' + turn + '.json').map(({ body }) =>
+    Object.fromEntries(
+      Object.entries(body).map(([name, ref]) => [
+        name,
+        ref.$blocks ? ref.$blocks.map((index) => blocks[index]) : blocks[ref.$block],
+      ]),
+    ),
+  );
+}
 
 function json(files, path) {
   return JSON.parse(new TextDecoder().decode(files[path]));
@@ -831,13 +867,10 @@ test('Debug export shares camera frames and drops private model data and runtime
   chat.binding = { id: 'A', connection: chat };
   const image = imageBytes({ data: png });
   chat.media = new Map([['/media/one.png', image.data]]);
-  let active = true;
-  const debug = createTrace(chat, () => active);
+  const debug = createTrace(chat);
   debug.record('turn.start');
   debug.record('tool.result', { output: 'key-of-stub', encrypted_content: 'opaque' });
   debug.record('rua.reply', { operation: 1 });
-  active = false;
-  debug.record('ignored');
   const file = { ...image, type: 'file', providerOptions: { value: 'opaque' } };
   chat.push({
     photo: 'data:image/png;base64,' + png,
@@ -847,7 +880,7 @@ test('Debug export shares camera frames and drops private model data and runtime
   });
   const files = unpack(debugFile(chat, 'id', 'key-of-stub'));
   assert(
-    !Object.values(files).some((data) => /key-of-stub|opaque|ignored/.test(Buffer.from(data).toString())),
+    !Object.values(files).some((data) => /key-of-stub|opaque/.test(Buffer.from(data).toString())),
   );
   const [turn] = json(files, 'conversation/turns.json');
   assert.equal(turn.recording, 'partial');
@@ -857,6 +890,126 @@ test('Debug export shares camera frames and drops private model data and runtime
   assert.equal(turn.photo.$media, 'media/one.png');
   assert.equal(json(files, 'tools/events/0001.json')[0].output, '[key]');
   assert.equal(json(files, 'rua/events/0001.json')[0].type, 'rua.reply');
+});
+
+test('Request blocks preserve changing context, incremental input, previews and branches', async () => {
+  const { createTrace } = await import('../../src/create/debug.js');
+  const { debugFile } = await import('../../src/create/debug-export.js');
+  const original = Uint8Array.of(1, 2, 3);
+  const preview = Uint8Array.of(1, 2, 4);
+  const photo = { role: 'user', content: [{ type: 'file', data: preview, mediaType: 'image/jpeg' }] };
+  const summary = { role: 'user', content: 'summary' };
+  const chat = [{ calls: [], messages: [summary] }];
+  chat.media = new Map([['/media/original.jpg', original], ['/media/result-1-a.txt', 'long result']]);
+  const debug = createTrace(chat);
+  chat[0].debug = debug;
+  const before = Array(33).fill(photo);
+  debug.snapshot(before);
+  before.push(summary);
+  debug.snapshot(before);
+  debug.record('tool.result', { output: 'long result' });
+  const trace = debug.model({ ...config, apiKey: 'secret-api-key' }, 'chat');
+  const tools = [{ name: 'python', schema: { required: ['code'] } }];
+  const image = { type: 'input_image', image_url: 'data:image/jpeg;base64,AQIE' };
+  const goal = { role: 'user', content: [image, { type: 'text', text: 'look' }] };
+  const base = { instructions: 'system '.repeat(500), tools, input: [goal] };
+  const history = Array.from({ length: 65 }, (_, i) => ({ role: 'assistant', content: String(i) }));
+  const bodies = [
+    base,
+    { input: history },
+    { input: history.with(33, goal) },
+    { ...base, input: [goal, { role: 'assistant', content: 'next' }, goal] },
+    { ...base, input: [], previous_response_id: 'old-id' },
+    { contents: [{ parts: [{ inlineData: { mimeType: 'image/jpeg', data: 'AQID' } }] }] },
+    { messages: [{ content: [{ source: { type: 'base64', data: 'AQIE', media_type: 'image/jpeg' } }] }] },
+  ];
+  const send = async () => new Response();
+  for (const body of bodies)
+    await trace.fetch('https://example.org/model?key=secret-api-key', { body: JSON.stringify(body) }, send);
+  const branch = chat.slice();
+  branch.media = chat.media;
+  const next = createTrace(branch);
+  branch.push({ debug: next, calls: [] });
+  await next.model(config, 'chat').fetch('https://example.org/model', { body: JSON.stringify(base) }, send);
+  const files = unpack(debugFile(branch, 'id', 'secret-api-key'));
+  const session = json(files, 'session.json');
+  assert.equal(session.format, 'lite-agent-debug-v3');
+  assert.equal(session.media.length, 3);
+  assert(!Object.values(files).some((data) => Buffer.from(data).includes('secret-api-key')));
+  const blocks = json(files, session.blocks);
+  assert.equal(blocks.filter((entry) => entry === base.instructions).length, 1);
+  assert.equal(blocks.filter((entry) => entry?.name === 'python').length, 1);
+  assert.equal(blocks.filter((entry) => entry?.role === 'user').length, 1);
+  const decoded = JSON.parse(JSON.stringify(requestBodies(files, '0001')), (_, value) =>
+    value?.$media ? (value.prefix ?? '') + Buffer.from(files[value.$media]).toString('base64') : value,
+  );
+  assert.deepEqual(decoded, bodies);
+  assert.deepEqual(requestBodies(files, '0002')[0], requestBodies(files, '0001')[0]);
+  const [turn] = json(files, session.turns);
+  assert.deepEqual(turn.contexts, [Array(33).fill(0), [...Array(33).fill(0), 1]]);
+  assert.deepEqual(turn.context, [1]);
+  const [result] = json(files, 'tools/events/0001.json');
+  assert.equal(Buffer.from(files[result.output.$media]).toString(), 'long result');
+});
+
+test('Stream runs recover every fragment, timestamp and ID during and after a request', async (t) => {
+  const { createTrace } = await import('../../src/create/debug.js');
+  const { debugFile } = await import('../../src/create/debug-export.js');
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const chat = [{ calls: [] }];
+  const debug = createTrace(chat);
+  chat[0].debug = debug;
+  const trace = debug.model({ ...config, apiKey: 'secret-api-key' }, 'chat');
+  const body = { input: ['secret-api-key', { type: 'reasoning', text: 'private' }], apiKey: 'private' };
+  await trace.fetch('https://example.org', { body: JSON.stringify(body) }, async () => new Response());
+  const expected = [];
+  function append(text, id) {
+    now += 7;
+    trace.part(id ? { type: 'tool-input-delta', id, delta: text } : { type: 'text-delta', text });
+    expected.push({ time: now, text, toolCallId: id });
+  }
+  append('one', 'a');
+  append('', 'a');
+  append('two', 'b');
+  append('three', 'a');
+  const marker = debug.record('rua.stream', { code: 'run()' });
+  function verify(completed) {
+    const files = unpack(debugFile(chat, 'id', 'secret-api-key'));
+    assert(!Object.values(files).some((data) => /secret-api-key|private/.test(Buffer.from(data).toString())));
+    assert.deepEqual(requestBodies(files, '0001'), [{ input: ['[key]', null] }]);
+    const streams = json(files, 'api/stream/0001.json');
+    const responses = json(files, 'api/responses/0001.json');
+    const actual = [], ids = [];
+    for (const run of streams) {
+      assert.equal(run.request, 1);
+      const content = run.text.$response ? responses.find((e) => e.id === run.text.$response).text : run.text;
+      let start = 0;
+      for (let i = 0; i < run.parts.length; i += 2) {
+        const end = start + run.parts[i + 1];
+        actual.push({
+          time: run.time + run.parts[i],
+          text: content.slice(start, end),
+          toolCallId: run.toolCallId,
+        });
+        ids.push(run.id + i / 2);
+        start = end;
+      }
+      assert.equal(start, content.length);
+    }
+    assert.deepEqual(actual, expected);
+    assert.deepEqual(ids, expected.map((_, i) => i + 4 + Number(i >= 4)));
+    assert.equal(marker, 8);
+    assert.equal(Boolean(streams.at(-1).text.$response), completed);
+  }
+  append('A');
+  verify(false);
+  append('\u{1F642}');
+  append('B');
+  trace.observe(Promise.resolve({ text: 'A\u{1F642}B', finishReason: 'stop' }));
+  await Promise.resolve();
+  debug.record('turn.end');
+  verify(true);
 });
 
 test('Explicit conversation models override only the matching provider and survive a missing catalog', () => {

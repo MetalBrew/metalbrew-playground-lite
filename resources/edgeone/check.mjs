@@ -7,7 +7,7 @@ const dist = join(root, 'dist');
 const files = readdirSync(dist, { recursive: true }).filter((name) => statSync(join(dist, name)).isFile());
 const oversized = files.filter((name) => statSync(join(dist, name)).size > 25 * 1024 * 1024);
 if (oversized.length) throw new Error(`超出 Makers 单文件 25 MiB 限制：${oversized.join(', ')}`);
-for (const name of ['index.html', 'xr.html', 'phone/index.html', 'xr/metalbrew-xr.apk'])
+for (const name of ['index.html', 'bridge.md', 'xr.html', 'phone/index.html', 'xr/metalbrew-xr.apk'])
   readFileSync(join(dist, name));
 const publicAssets = join(root, 'public', 'assets');
 for (const name of readdirSync(publicAssets, { recursive: true })) {
@@ -32,7 +32,7 @@ const guides = new Set([
   '../python/index.jsonl',
   ...readdirSync(join(root, 'src/create/docs'), { recursive: true })
     .filter((path) => path.endsWith('.md'))
-    .map((path) => './docs/' + path),
+    .map((path) => './docs/' + path.replaceAll('\\', '/')),
 ]);
 for (const name of files) {
   if (!name.endsWith('.js') || !guides.size) continue;

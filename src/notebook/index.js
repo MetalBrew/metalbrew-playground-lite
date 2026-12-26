@@ -1,4 +1,5 @@
 import { cameraPlacement, robotPlacement, editPlacement } from './placement.js';
+import { bodyPose, objectControls } from './object-controls.js';
 import { deviceRoutes } from '../sim2real/routes.js';
 import { frameBuffers } from './frame-buffers.js';
 import { prepareModel, realRobot } from '../sim2real/devices.js';
@@ -368,7 +369,7 @@ export function createNotebook({
     overdue = false,
     resetPending = false;
   let selected;
-  let latestFrame, latestMeta, visual, elements, forceInput, follow;
+  let latestFrame, latestMeta, visual, elements, forceInput, objects, follow;
   let dragEnabled = info.inputs?.external_force ?? true;
   const cellsById = new Map(notebook.cells.map((cell) => [cell.id, cell]));
   const editors = new Map(),
@@ -533,6 +534,7 @@ export function createNotebook({
     onError(message);
   }
   function mountWorld(render) {
+    objects?.select(null);
     cancelPlacement?.();
     if (!switching) create?.backend();
     visual.applyLayout(latestMeta);
@@ -873,6 +875,10 @@ export function createNotebook({
     const pose = camera
       ? cameraPlacement(camera, cameraUI.previewPose, cameraNodes.edit)
       : robotPlacement(custom.placement(id, latestFrame.poses), id, applyEdit);
+    beginPlacement(pose);
+  }
+  function beginPlacement(pose) {
+    objects?.select(null);
     cancelPlacement = editPlacement(
       stage,
       pose,
@@ -883,6 +889,24 @@ export function createNotebook({
       elements.ui.toast,
     );
     updateInputs();
+  }
+  async function applyObject(changes) {
+    if (!canControl()) throw Error(msg.studio.busy);
+    project.validate(changes);
+    const files = new Map(project.files);
+    const before = new Map([...changes.keys()].map(path => [path, files.get(path)]));
+    for (const [file, content] of changes) files.set(file, content);
+    const config = await prepareScene({ files }, JSON.parse(files.get(sceneManifest)).objects);
+    if (!canControl() || [...before].some(([path, value]) => value !== project.files.get(path)))
+      throw Error(msg.studio.busy);
+    resetting = true;
+    try {
+      await sendLab({ action: 'apply', ...config, preserve: true });
+      project.apply(changes, 'user');
+    } finally {
+      resetting = false;
+      setBusy(false);
+    }
   }
   async function applyEdit(edit) {
     const robot = latestMeta.robots.find((r) => r.id === edit.id);
@@ -1004,6 +1028,7 @@ export function createNotebook({
       return;
     }
     if (busy) return;
+    cancelPlacement?.();
     follow?.cancel();
     if (restart) {
       clearOutputs();
@@ -1055,6 +1080,7 @@ export function createNotebook({
   function renderFrame(frame) {
     visual.update(frame, false, latestMeta.visualBodies);
     custom?.update(frame.poses);
+    objects?.update();
     guide?.update(frame.status);
     if (frameMeta && frame.selected === selected) onFrame(frame, frameMeta);
   }
@@ -1401,6 +1427,22 @@ export function createNotebook({
       }
     };
     imagePreview = createImagePreview(detail, () => follow.cancel());
+    objects = objectControls(stage, project, () => latestMeta, () => visual, {
+      toast: ui.toast,
+      apply: applyObject,
+      origin: body => bodyPose(latestFrame.poses, body),
+      move: (body, pose) => lab({ action: 'move_object', body, pose }),
+      async hold() {
+        if (!canControl() || cancelPlacement) throw Error(msg.studio.busy);
+        create?.leaveTeleop();
+        forceInput.cancel();
+        const { resume } = await lab({ action: 'hold_object' });
+        return () => {
+          if (!disposed && resume && backend === 'sim') send('activate');
+        };
+      },
+      place: beginPlacement,
+    });
     forceInput = createForceInput(
       stage,
       () => visual,
@@ -1411,7 +1453,8 @@ export function createNotebook({
           if (visual.added?.get(id) === body) return id;
           return latestMeta.visualBodies[id];
         },
-        allows: (body, id) => body.visible && latestMeta.movable?.[id],
+        objects,
+        allows: (body, id) => dragEnabled && body.visible && latestMeta.movable?.[id],
       },
     );
     if (sim2real) {
@@ -1461,7 +1504,7 @@ export function createNotebook({
       },
       roster: () => roster(true),
       cameraNodes,
-      cameraPreviews: { toggle: wristCameras.toggleSource, showing: wristCameras.showing },
+      cameraPreviews: { toggle: wristCameras.toggleSource, showing: wristCameras.showing, selected: wristCameras.selectedPreview },
       openConnection: robotPanel?.open,
       workspaceSettings({ drag, strength, horizon, camera, visible = true } = {}) {
         if (drag != null || strength != null) {
@@ -1502,7 +1545,10 @@ export function createNotebook({
           cameras: robot?.cameras ?? [],
         };
       },
-      beginAgentTask: tasks.begin,
+      beginAgentTask(...args) {
+        cancelPlacement?.();
+        return tasks.begin(...args);
+      },
       endAgentTask: tasks.end,
       warmRua: tasks.warmRua,
       vision,
@@ -1591,12 +1637,12 @@ export function createNotebook({
     if (!forceInput) return;
     forceInput.enabled =
       !cancelPlacement &&
-      dragEnabled &&
       backend === 'sim' &&
       loaded &&
       !switching &&
       !resetting &&
       !resetPending;
+    if (!forceInput.enabled) objects.select(null);
     forceInput.strength = forceStrength;
   }
   function control(message) {

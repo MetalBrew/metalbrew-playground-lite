@@ -1,3 +1,5 @@
+import Terminal from '@icon-park/svg/es/icons/Terminal';
+import { bridge, bridgeId, bridgeTitle } from './local-bridge.js';
 import Close from '@icon-park/svg/es/icons/Close';
 import Delete from '@icon-park/svg/es/icons/Delete';
 import Message from '@icon-park/svg/es/icons/Message';
@@ -8,6 +10,7 @@ import { msg } from '../locales/index.js';
 import { sceneEntry } from '../scenes/index.js';
 import { button, element } from '../ui/controls.js';
 import { edgeViewport, horizontalList, observeScrollEdges, updateKeyedList } from '../ui/list.js';
+import { statusDot } from '../ui/lite-icons.js';
 import { motion } from '../ui/lite-motion.js';
 import { robotAvatar } from '../ui/robot-avatar.js';
 import { runtime } from './host.js';
@@ -66,13 +69,15 @@ export function chatNavigation(header, activate, newChat, remove) {
   function entry(id, previous, short) {
     if (!id) {
       const start = previous?.title === t.newChat ? previous : button(t.newChat, Plus, startChat, t.newChat);
-      start.setAttribute('aria-pressed', String(newPage));
+      start.disabled = bridge.connected;
+      start.setAttribute('aria-pressed', String(newPage && !bridge.connected));
       start.classList.add('chat-start');
       return start;
     }
     const chat = conversations.get(id),
       robot = chat.binding;
-    const title = (
+    const local = id === bridgeId;
+    const title = local ? msg.settings.bridgeTitle : (
       chat[0]?.subject ||
       chat[0]?.prompt ||
       chat.draft ||
@@ -82,11 +87,12 @@ export function chatNavigation(header, activate, newChat, remove) {
     const row = previous ?? element('div', 'chat-row');
     let open = row.firstChild;
     if (!open) {
-      open = button(name, robot ? null : Message, () => {
+      open = button(name, local ? Terminal : robot ? null : Message, () => {
         if (activeId !== id) activate(id);
         runtime().picked();
       });
       open.classList.add('chat-open');
+      if (local) open.classList.add('bridge-tab');
       if (robot) {
         row.classList.add('chat-robot');
         open.replaceChildren(robotAvatar(robot.color, robot.backend === 'real'));
@@ -105,8 +111,9 @@ export function chatNavigation(header, activate, newChat, remove) {
         titles.observe(subject.firstChild);
       }
       open.append(copy);
+      if (local) open.insertAdjacentHTML('beforeend', statusDot('green'));
       row.append(open);
-      if (!short) {
+      if (!short && !local) {
         const action = button(robot ? t.resetRua : t.deleteChat, robot ? Refresh : Delete, () => remove(id));
         action.classList.add('chat-action');
         row.append(action);
@@ -121,6 +128,12 @@ export function chatNavigation(header, activate, newChat, remove) {
     open.title = name;
     open.setAttribute('aria-label', name);
     open.setAttribute('aria-pressed', String(id === activeId));
+    if (local) {
+      open.dataset.status = 'busy';
+      open.title = bridgeTitle();
+      open.setAttribute('aria-label', name + ' · ' + open.title);
+      return row;
+    }
     const status = chat.task?.wake ? 'sleeping' : chat.task ? 'busy' : chat.unread ? 'unread' : '';
     if (open.dataset.status !== status) {
       open.dataset.status = status;
@@ -157,12 +170,14 @@ export function chatNavigation(header, activate, newChat, remove) {
     let unread = false;
     for (const [id, chat] of conversations) {
       if (chat.unread) unread = true;
+      if (id === bridgeId) continue;
       if (chat.binding) rua.push(id);
       else if (chat.length || chat.draft || chat.attachments?.length) agents.push(id);
     }
     const current = turns();
     newPage = !current?.binding && !agents.includes(activeId);
-    add.hidden = !!current?.binding || !current?.length;
+    add.hidden = !!current?.binding || (!current?.length && !bridge.connected);
+    add.disabled = bridge.connected;
     reset.hidden = !current?.binding;
     history.toggleAttribute('data-unread', unread);
     document.getElementById('create-tab-0')?.toggleAttribute('data-unread', unread);
@@ -170,6 +185,7 @@ export function chatNavigation(header, activate, newChat, remove) {
     agents.reverse();
     const time = (id) => conversations.get(id).activity ?? 0;
     const shortcuts = [null, ...agents.toSorted((a, b) => time(b) - time(a)), ...rua];
+    if (conversations.has(bridgeId)) shortcuts.unshift(bridgeId);
     release(tabs);
     updateKeyedList(
       track,
@@ -179,8 +195,8 @@ export function chatNavigation(header, activate, newChat, remove) {
       (id, row) => entry(id, row, true),
       'x',
     );
-    const selected = tabs.get(activeId) ?? tabs.get(null);
-    const status = !!current?.task;
+    const selected = tabs.get(activeId) ?? tabs.get(bridgeId) ?? tabs.get(null);
+    const status = activeId === bridgeId || !!current?.task;
     if ((selected !== last || status !== lastStatus) && scroller.clientWidth) {
       lastStatus = status;
       last = selected;
@@ -191,7 +207,7 @@ export function chatNavigation(header, activate, newChat, remove) {
     }
 
     if (history.getAttribute('aria-expanded') !== 'true') return;
-    const items = [];
+    const items = conversations.has(bridgeId) ? [{ id: bridgeId }] : [];
     if (rua.length)
       items.push({ heading: t.ruaAgents, hint: t.ruaDescription }, ...rua.map((id) => ({ id })));
     items.push({ heading: t.globalChat, hint: t.agentDescription }, { start: true });
