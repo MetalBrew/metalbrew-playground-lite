@@ -1,4 +1,9 @@
-import { loadAPI, modelConfigured } from '../authoring/api-config.js';
+import Terminal from '@icon-park/svg/es/icons/Terminal';
+import Brain from '@icon-park/svg/es/icons/Brain';
+import LinkBreak from '@icon-park/svg/es/icons/LinkBreak';
+import { createWordmark } from '../ui/wordmark.js';
+import { bridge, bridgeId, bridgeTitle, enableBridge, observeBridge, copyBridgePrompt } from './local-bridge.js';
+import { loadAPI, modelConfigured, observeAPI } from '../authoring/api-config.js';
 import { startDebug } from './debug-mode.js';
 import Download from '@icon-park/svg/es/icons/Download';
 import Copy from '@icon-park/svg/es/icons/Copy';
@@ -18,13 +23,13 @@ import { motion } from '../ui/lite-motion.js';
 import { welcome } from './welcome.js';
 import { createImagePreview } from '../notebook/image-preview.js';
 import { recordActivity, finishActivity, completeMotion } from './rua/activity.js';
-import { timeline, showFiles } from './timeline.js';
+import { timeline, showFiles, entryCard } from './timeline.js';
 import { taskQuote } from './rua/team-panel.js';
 import { syncPreviews } from './rua/camera-panel.js';
 import { commandMenu } from './commands.js';
 import { updateBadges } from './occupancy.js';
 import { chatControls } from './chat-controls.js';
-import { conversations, activeId, turns, directory, chooseChat, resetChat, ruaId } from './storage.js';
+import { conversations, directories, activeId, turns, directory, chooseChat, resetChat, ruaId } from './storage.js';
 import { showChanges } from './diff.js';
 import { activeProject, runtime } from './host.js';
 import { sceneEntry } from '../scenes/index.js';
@@ -66,6 +71,7 @@ function copyButton(label, value) {
 export function createChat() {
   let chat = turns();
   const title = () => sceneEntry(directory())?.title ?? 'Playground';
+  const locked = () => bridge.connected && !chat.binding;
   const node = element('aside', 'cr-chat glass');
   const header = element('header', 'cr-heading');
   const badges = element('div', 'agent-badges');
@@ -138,6 +144,7 @@ export function createChat() {
   const hideCommands = commandMenu(form, input, command);
   function command(name, draft = '') {
     hideCommands();
+    if (bridge.connected && name === 'new') return false;
     input.value = '';
     if (name === 'delete') void menus.removeChat();
     else if (name === 'stop') stop();
@@ -191,7 +198,7 @@ export function createChat() {
   }
   const isVideo = file => file.type.startsWith('video/') || /\.(mp4|mov|webm|m4v|ogv)$/i.test(file.name);
   async function attach(files, editIndex, field) {
-    if (task || uploading) return;
+    if (locked() || task || uploading) return;
     uploading = new AbortController();
     const { signal } = uploading;
     const batch = [...files];
@@ -265,7 +272,7 @@ export function createChat() {
   node.ondragover = (event) => {
     if (!event.dataTransfer.types.includes('Files')) return;
     event.preventDefault();
-    if (!task) node.classList.add('is-dropping');
+    if (!locked() && !task) node.classList.add('is-dropping');
   };
   node.ondragleave = (event) => {
     if (!node.contains(event.relatedTarget)) node.classList.remove('is-dropping');
@@ -278,6 +285,7 @@ export function createChat() {
   };
   let cancelEdit;
   function edit(item, user, trigger) {
+    if (locked()) return;
     if (task || uploading) return;
     cancelEdit?.();
     const editor = element('form', 'agent-editor');
@@ -408,6 +416,11 @@ export function createChat() {
   document.addEventListener('visibilitychange', markRead);
   function updateSubject() {
     const topic = chat[0]?.subject || (chat[0]?.prompt ?? input.value).trim().slice(0, 64);
+    if (activeId === bridgeId) {
+      subject.textContent = title();
+      heading.title = runtime().project.id;
+      return;
+    }
     subject.textContent = chat.binding?.id || topic || msg.createMode.newChat;
     heading.title = chat.binding
       ? [chat.binding.id, topic].filter(Boolean).join(' · ')
@@ -420,7 +433,7 @@ export function createChat() {
       exportChat.setAttribute('aria-label', exportChat.title);
     }
     updateSubject();
-    tags.hidden = !!chat.binding;
+    tags.hidden = !!chat.binding || activeId === bridgeId;
     global.hidden = !chat.length;
     global.textContent = msg.createMode.globalTag;
     if (!chat.binding) {
@@ -441,6 +454,7 @@ export function createChat() {
       chat.draft = input.value;
       chat.attachments = attachments;
       if (
+        previousId !== bridgeId &&
         !chat.binding &&
         !chat.length &&
         !chat.draft &&
@@ -465,9 +479,50 @@ export function createChat() {
   node.insertAdjacentHTML('beforeend', edgeViewport('agent-stream', ''));
   node.lastElementChild.prepend(messages);
   observeScrollEdges(messages, top);
-  node.append(form);
+  const hint = element('div', 'bridge-hint');
+  const pause = element('div', 'bridge-pause');
+  pause.innerHTML = renderGlyph(Terminal, 16);
+  pause.append(element('span', ''));
+  node.append(hint, pause, form);
+  let firstVisit = true, showHint = false, hintLanguage;
+  function setupHint() {
+    hint.hidden = !showHint || bridge.connected || modelConfigured(loadAPI());
+    if (hint.hidden || hintLanguage === locale) return;
+    hintLanguage = locale;
+    const t = msg.settings;
+    const close = button(t.close, Close, () => {
+      showHint = false;
+      hint.hidden = true;
+    });
+    const copy = button(t.bridgeSend, Copy, () => copyBridgePrompt(copy), t.bridgeSend);
+    const links = element('div', 'bridge-links');
+    links.append(button(t.bridgeModel, Brain, configure, t.bridgeModel), copy);
+    hint.replaceChildren(close, element('strong', '', t.bridgeNotice), element('p', '', t.bridgeAlternative), links);
+  }
+  observeAPI(setupHint);
+  function connectionPage() {
+    const t = msg.settings;
+    const panel = element('section', 'cr-welcome bridge-info');
+    const diagram = element('div', 'bridge-diagram');
+    diagram.setAttribute('aria-hidden', 'true');
+    const terminal = element('div', 'bridge-icon');
+    terminal.innerHTML = renderGlyph(Terminal, 29, { strokeWidth: 3 });
+    diagram.append(terminal, element('i', ''), createWordmark());
+    const summary = element('div', 'bridge-summary');
+    summary.append(element('h2', '', bridgeTitle()), element('p', '', t.bridgeDetail));
+    const end = button(t.bridgeDisconnect, LinkBreak, () => enableBridge(false), t.bridgeDisconnect);
+    panel.append(diagram, summary, element('p', '', t.bridgeMode), end);
+    for (const call of chat.cards?.values() ?? []) panel.append(entryCard(call));
+    return panel;
+  }
   function controls() {
     menus.refresh();
+    form.inert = locked();
+    form.hidden = activeId === bridgeId;
+    pause.hidden = !locked() || activeId === bridgeId;
+    if (!pause.hidden) pause.lastChild.textContent = bridgeTitle() + ' · ' + msg.settings.bridgeMode;
+    node.classList.toggle('bridge-locked', locked());
+    setupHint();
     updateTitle();
     composer.refreshUsage();
     input.placeholder = chat.binding ? msg.createMode.ruaPrompt(chat.binding.id) : msg.createMode.placeholder;
@@ -533,7 +588,7 @@ export function createChat() {
       send.setAttribute('aria-label', label);
     }
     send.hidden = !!task && !input.value.trim();
-    send.disabled = empty();
+    send.disabled = locked() || empty();
   }
   function responseActions(item, box) {
     const actions = element('div', 'agent-actions');
@@ -541,6 +596,7 @@ export function createChat() {
     if (!item.sender) {
       const retry = button(msg.createMode.retryTurn, Refresh, () => submit(item.prompt, item));
       retry.classList.add('agent-retry');
+      retry.disabled = locked();
       actions.append(retry);
     }
     if (actions.childElementCount) box.append(actions);
@@ -571,6 +627,7 @@ export function createChat() {
       showFiles(bubble, item);
       const change = button(msg.createMode.editPrompt, Edit, () => edit(item, user, change));
       change.classList.add('agent-change');
+      change.disabled = locked();
       tools.append(change);
     }
     user.append(bubble, tools);
@@ -613,7 +670,8 @@ export function createChat() {
     }
     following = true;
     messages.replaceChildren();
-    if (!chat.length) {
+    if (activeId === bridgeId) messages.append(connectionPage());
+    else if (!chat.length) {
       messages.append(
         welcome(title(), chat.binding ? null : runtime()?.motion?.welcome, input, chat.binding),
       );
@@ -690,7 +748,7 @@ export function createChat() {
   }
   form.onsubmit = (event) => {
     event.preventDefault();
-    if (empty()) return;
+    if (locked() || empty()) return;
     const code = decodeCode(input.value);
     const slash = input.value.trim().match(/^\/([a-z]*)(?:\s+([\s\S]*))?$/i);
     if (slash && !isGiftCode(code)) {
@@ -731,6 +789,7 @@ export function createChat() {
     return editing ? submit(draft, editing) : send(draft);
   }
   function send(draft) {
+    if (locked()) return;
     if (!task) return submit(draft);
     const text = draft.trim();
     if (!text) return;
@@ -802,7 +861,7 @@ export function createChat() {
     return { robot, status: status(target) };
   }
   async function submit(draft, editing) {
-    if (task || uploading) return;
+    if (locked() || task || uploading) return;
     if (leaving) renderMessages();
     const project = activeProject();
     if (chat.binding) {
@@ -851,6 +910,7 @@ export function createChat() {
     return launch(chat, prompt, config, pending, { editing });
   }
   async function launch(conversation, prompt, config, pending, { editing, sender, photo, userTask }) {
+    if (bridge.connected && !conversation.binding) return;
     const project = activeProject();
     const focused = chat === conversation;
     if (focused) {
@@ -1110,8 +1170,46 @@ export function createChat() {
     },
     true,
   );
+  function local() {
+    if (bridge.connected && activeId !== bridgeId) menus.activate(bridgeId);
+  }
+  let previousGlobal;
+  function syncConnection() {
+    if (!runtime()) return;
+    if (bridge.connected === conversations.has(bridgeId)) {
+      if (bridge.connected) {
+        const heading = messages.querySelector('.bridge-summary h2');
+        if (heading && heading.textContent !== bridgeTitle()) heading.textContent = bridgeTitle();
+        controls();
+      }
+      return;
+    }
+    if (bridge.connected) {
+      conversations.set(bridgeId, Object.assign([], { robots: new Map() }));
+      for (const conversation of conversations.values()) {
+        if (!conversation.binding) conversation.task?.stop();
+      }
+      showHint = false;
+      if (!chat.binding) {
+        previousGlobal = activeId;
+        return local();
+      }
+    } else {
+      if (activeId === bridgeId) {
+        if (conversations.has(previousGlobal) && directories.get(previousGlobal) === runtime().project.id)
+          menus.activate(previousGlobal);
+        else menus.newChat();
+      }
+      resetChat(bridgeId);
+      previousGlobal = undefined;
+    }
+    if (chat.binding) controls();
+    else render();
+  }
+  observeBridge(syncConnection);
   function refresh() {
     if (!runtime()) return;
+    if (bridge.connected !== conversations.has(bridgeId)) syncConnection();
     menus.robots();
     if (!task) render();
     else controls();
@@ -1120,6 +1218,15 @@ export function createChat() {
   render();
   return {
     node,
+    local(call) {
+      local();
+      if (!call || activeId !== bridgeId) return;
+      chat.cards ??= new Map();
+      const { scene, path, id } = call.card;
+      chat.cards.set(JSON.stringify([scene, path ?? id]), call);
+      renderMessages();
+      messages.scrollTop = messages.scrollHeight;
+    },
     stop: stopAll,
     ruaSession,
     async sleep(conversation, signal) {
@@ -1154,6 +1261,7 @@ export function createChat() {
     running: () => !!task,
     refresh,
     suggest(text, general = false) {
+      if (bridge.connected && (general || !chat.binding)) return local();
       if (directory() !== runtime().project.id || (general && chat.binding)) menus.newChat();
       if (text && input.value.trim() !== text) {
         input.value = [input.value.trimEnd(), text].filter(Boolean).join('\n');
@@ -1162,6 +1270,11 @@ export function createChat() {
       input.focus();
     },
     show() {
+      if (firstVisit) {
+        firstVisit = false;
+        showHint = !bridge.connected && !modelConfigured(loadAPI());
+        setupHint();
+      }
       markRead();
       void input.load();
       if (!shown) {

@@ -1,3 +1,4 @@
+import { bridge, bridgeId } from './local-bridge.js';
 import { cameraAccessPanel } from './rua/camera-panel.js';
 import Shield from '@icon-park/svg/es/icons/Shield';
 import { teamPanel } from './rua/team-panel.js';
@@ -27,7 +28,7 @@ export function chatControls(header, actions, change) {
     change(previous);
   }
   function newChat() {
-    activate(randomUUID());
+    activate(bridge.connected ? bridgeId : randomUUID());
   }
   function openRua() {
     const { selected, robots, backend } = runtime().status();
@@ -53,6 +54,7 @@ export function chatControls(header, actions, change) {
     else if (previous !== turns()) change();
   }
   async function removeChat(id = activeId) {
+    if (id === bridgeId) return;
     const chat = conversations.get(id);
     const robot = chat.binding;
     const title = chat[0]?.subject || chat[0]?.prompt || t().newChat;
@@ -63,7 +65,7 @@ export function chatControls(header, actions, change) {
     resetChat(id);
     if (id === activeId) {
       const next = robot ? id : [...conversations.keys()].findLast((key) => !conversations.get(key).binding);
-      activate(next ?? randomUUID());
+      activate(bridge.connected && !robot ? bridgeId : next ?? randomUUID());
     } else navigation.update();
   }
   const refreshCameras = cameraAccessPanel(header);
@@ -105,6 +107,9 @@ export function chatControls(header, actions, change) {
     refreshCameras();
     refreshTeam();
     const { binding, keyik: enabled } = turns();
+    const localReal = activeId === bridgeId && runtime()?.status().backend === 'real';
+    if (localReal && access.parentElement === actions) actions.closest('form').before(access, panel);
+    if (!localReal && access.parentElement !== actions) keyik.after(access, panel);
     keyik.hidden = !binding;
     toggle.checked = !!enabled;
     access.disabled = !!binding;
@@ -118,6 +123,7 @@ export function chatControls(header, actions, change) {
   }
   return {
     refresh,
+    activate,
     newChat,
     openRua,
     robots,

@@ -49,9 +49,10 @@ export function agentTasks({
       permissions.set(
         chat,
         createPermission(confirm, () => {
-          const task = signals.get(chat.task?.controller?.signal);
-          if (task && (task.execution.owner || chat.robots?.size))
-            task.interruptControl('REAL control permission changed');
+          for (const task of tasks.values()) {
+            if (task.chat === chat && (task.execution.owner || chat.robots?.size))
+              task.interruptControl('REAL control permission changed');
+          }
         }),
       );
     return permissions.get(chat);

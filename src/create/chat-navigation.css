@@ -38,6 +38,9 @@
 .chat-tabs .chat-row {
   max-width: clamp(120px, 38cqi, 190px);
 }
+.chat-tabs .chat-row:has(.bridge-tab) {
+  max-width: none;
+}
 .chat-tabs .chat-open {
   width: 100%;
   min-width: 0;
@@ -77,7 +80,7 @@
 .chat-history .chat-start svg {
   color: var(--accent-ink);
 }
-.chat-history .chat-start:hover {
+.chat-history .chat-start:enabled:hover {
   color: var(--accent-ink);
   background: var(--surface-active);
 }

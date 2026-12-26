@@ -156,6 +156,22 @@ test('Control loss returns the cause to global tools and stops only bound RUA tu
   await assert.rejects(pending, /Interrupted/);
 });
 
+test('Revoking control interrupts a local bridge task without a global chat turn', async () => {
+  const { tasks, sent, released } = runtime('real');
+  const { signal } = new AbortController();
+  const chat = { robots: new Map() };
+  const agent = tasks.begin(signal, chat, { status: () => ({ ready: true, backend: 'real' }) });
+  agent.permission.set('full');
+  const run = agent.runCode('move()');
+  const { session } = sent.at(-1);
+  tasks.permissionFor(chat).revoke();
+  assert.equal(sent.at(-1).type, 'stop');
+  assert.deepEqual(released, [session]);
+  tasks.receive({ type: 'finished', session, stopped: true });
+  assert.match((await run).reason, /permission changed/);
+  tasks.dispose();
+});
+
 test('REAL permission changes preserve the global turn and report the interruption reason', async () => {
   const { tasks, start, sent } = runtime('real');
   const agent = start();

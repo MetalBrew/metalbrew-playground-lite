@@ -55,7 +55,7 @@ const operations = {
   replay: ['replay', Experiment],
 };
 
-function entryCard({ name: tool, card }) {
+export function entryCard({ name: tool, card }) {
   const motion = tool !== 'show_run_card';
   const { scene } = card;
   const local = runtime()?.project.id === scene;

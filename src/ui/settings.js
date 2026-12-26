@@ -1,3 +1,8 @@
+import Terminal from '@icon-park/svg/es/icons/Terminal';
+import Copy from '@icon-park/svg/es/icons/Copy';
+import Right from '@icon-park/svg/es/icons/Right';
+import LinkBreak from '@icon-park/svg/es/icons/LinkBreak';
+import { bridge, bridgePrompt, bridgeTitle, enableBridge, observeBridge, copyBridgePrompt } from '../create/local-bridge.js';
 import Bug from '@icon-park/svg/es/icons/Bug';
 import { agentDebug, setAgentDebug } from '../create/debug-mode.js';
 import Shield from '@icon-park/svg/es/icons/Shield';
@@ -14,7 +19,8 @@ import ArrowRightUp from '@icon-park/svg/es/icons/ArrowRightUp';
 import Refresh from '@icon-park/svg/es/icons/Refresh';
 import { locale, msg, switchLanguage } from '../locales/index.js';
 import { resetAPI, temporaryAPI, revokeGift } from '../authoring/api-config.js';
-import { glyph } from './lite-icons.js';
+import { glyph, statusDot } from './lite-icons.js';
+import { motion } from './lite-motion.js';
 import { setPressed } from './choice-state.js';
 import { createUIOverlays } from './overlays.js';
 import { bindDialog } from './dialog.js';
@@ -62,6 +68,19 @@ function generalSettings(t) {
     <label class="settings-row">${glyph(Speed)}<span>${msg.ui.performanceMode}<small>${t.performance}</small></span>
       ${switchInput('performance-mode', performanceMode)}
     </label>
+    <div class="settings-bridge">
+      <label class="settings-row">${glyph(Terminal)}<span>${t.bridgeEnable}<small>${t.bridgeHint}</small></span>
+        ${switchInput('local-bridge', bridge.enabled)}
+      </label>
+      <div class="gift-banner bridge-status" role="status" hidden>
+        ${statusDot('green')}<span class="gift-message"></span>
+        <button data-disconnect>${glyph(LinkBreak, 16)}${t.bridgeDisconnect}</button>
+      </div>
+      <div class="bridge-prompt">
+        <div role="textbox" aria-readonly="true" aria-multiline="true" aria-label="${t.bridgeCopy}" tabindex="0"></div>
+        <button data-bridge-copy aria-label="${t.bridgeCopy}" title="${t.bridgeCopy}">${glyph(Copy, 17)}</button>
+      </div>
+    </div>
     <label class="settings-row">${glyph(Bug)}<span>${t.agentDebug}<small>${t.agentDebugHint}</small></span>
       ${switchInput('agent-debug', agentDebug)}
     </label>
@@ -100,6 +119,7 @@ export function openSettings(section = 'general', provider = 'llm') {
         <section data-panel="models">
           <div class="gift-banner" hidden>${glyph(Gift, 18)}<span class="gift-message"></span><button data-revoke>${msg.gift.revoke}</button></div>
           <div class="settings-choices">${['llm', 'speech'].map((key) => `<button data-provider="${key}">${t[key]}</button>`).join('')}</div>
+          <button data-bridge-jump>${glyph(Terminal, 18)}<span>${t.bridgeJump}</span><b>${t.bridgeSetup}</b>${glyph(Right, 15)}</button>
           <div class="settings-fields"></div>
         </section>
       </div>`,
@@ -125,6 +145,7 @@ export function openSettings(section = 'general', provider = 'llm') {
   async function close() {
     if (dialog.classList.contains('is-closing')) return;
     window.removeEventListener('playground-gift', refreshGift);
+    unwatch();
     overlays.close();
     await modal.close({ remove: true });
     disposeForm();
@@ -183,6 +204,36 @@ export function openSettings(section = 'general', provider = 'llm') {
   function refreshGift() {
     if (section === 'models') void selectProvider(provider);
   }
+  const toggle = find('input[name="local-bridge"]');
+  find('.bridge-prompt [role="textbox"]').textContent = bridgePrompt();
+  function syncBridge() {
+    toggle.checked = bridge.enabled;
+    const status = find('.bridge-status');
+    status.hidden = !bridge.enabled;
+    status.querySelector('.gift-message').textContent = bridge.connected ? bridgeTitle() : t.bridgeWaiting;
+    status.querySelector('.xr-dot').classList.toggle('green', bridge.connected);
+    status.querySelector('[data-disconnect]').hidden = !bridge.connected;
+  }
+  function showBridge() {
+    selectSection('general');
+    toggle.focus({ preventScroll: true });
+    find('.settings-bridge').scrollIntoView({ block: 'center', behavior: motion.reduced() ? 'instant' : 'smooth' });
+  }
+  const unwatch = observeBridge(syncBridge);
+  syncBridge();
+  toggle.onchange = () => {
+    enableBridge(toggle.checked);
+    if (toggle.checked) {
+      scroll.scrollTo({
+        top: scroll.scrollTop + toggle.closest('label').getBoundingClientRect().top -
+          scroll.getBoundingClientRect().top - find('header').offsetHeight,
+        behavior: motion.reduced() ? 'instant' : 'smooth',
+      });
+    }
+  };
+  find('[data-bridge-jump]').onclick = showBridge;
+  find('[data-bridge-copy]').onclick = event => copyBridgePrompt(event.currentTarget);
+  find('[data-disconnect]').onclick = () => enableBridge(false);
   window.addEventListener('playground-gift', refreshGift);
   find('[data-revoke]').onclick = () => {
     revokeGift();
@@ -231,6 +282,7 @@ export function openSettings(section = 'general', provider = 'llm') {
   };
   find('[data-confirm]').onclick = () => {
     resetAPI();
+    enableBridge(false);
     setAgentDebug(false);
     setThemeMode('auto');
     setHolidayDecorations(true);

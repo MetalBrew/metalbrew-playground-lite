@@ -11,6 +11,7 @@ mkdirSync(output, { recursive: true });
 const files = [
   'src',
   'public',
+  'packages',
   'resources',
   'cloud-functions',
   'index.html',

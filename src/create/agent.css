@@ -1,3 +1,191 @@
+.bridge-locked .studio-composer,
+.bridge-locked :is(.agent-change, .agent-retry, .cr-heading button:disabled),
+.agent-commands button:disabled,
+:is(.chat-tabs, .chat-history) .chat-start:disabled {
+  opacity: .48;
+  cursor: not-allowed;
+}
+.bridge-hint,
+.bridge-pause {
+  flex: none;
+  margin: 8px 11px 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  font-size: var(--text-compact);
+  color: var(--ink);
+  line-height: 1.5;
+}
+.bridge-pause {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 9px;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  overflow-wrap: anywhere;
+}
+.bridge-pause svg {
+  flex: none;
+  color: var(--accent-ink);
+}
+.bridge-hint p,
+.bridge-info p {
+  color: var(--muted);
+  margin: 4px 0 0;
+  text-wrap: pretty;
+}
+.bridge-hint > .cr-button {
+  float: right;
+  color: var(--muted);
+  margin: -6px -8px 0 0;
+}
+.bridge-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 10px;
+}
+.bridge-links .cr-button {
+  min-height: 34px;
+  padding: 0 9px;
+  gap: 5px;
+  color: var(--accent-ink);
+  font-size: var(--text-caption);
+  background: var(--surface-hover);
+}
+.bridge-links .cr-button:first-child {
+  background: var(--action-bg);
+  color: var(--action-ink);
+}
+.bridge-links .cr-button:enabled:hover,
+.chat-tabs .bridge-tab:enabled:hover {
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent-ink) 14%, var(--card));
+}
+.bridge-links .cr-button:first-child:enabled:hover {
+  background: var(--action-hover);
+  color: var(--action-ink);
+}
+.bridge-links .cr-button svg {
+  width: 16px;
+  height: 16px;
+}
+.cr-chat .studio-messages > .bridge-info {
+  margin-block: auto;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 18px;
+  line-height: 1.65;
+  font-size: var(--text-compact);
+  overflow-wrap: anywhere;
+}
+.bridge-diagram,
+.bridge-icon,
+.cr-chat .bridge-diagram .brand-wordmark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bridge-icon,
+.bridge-diagram .brand-wordmark {
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent-ink) 8%, var(--card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-ink) 18%, transparent);
+}
+.bridge-diagram .brand-logo {
+  width: 32px;
+  height: 24px;
+  grid-template-columns: 1fr;
+}
+.bridge-diagram :is(.brand-name, .brand-playground, .lite) {
+  display: none;
+}
+.bridge-diagram i {
+  width: 68px;
+  height: 4px;
+  background: radial-gradient(circle, var(--accent-ink) 1.4px, transparent 1.9px) center / 12px 4px repeat-x;
+  margin-inline: 8px;
+  opacity: .6;
+}
+.bridge-summary h2 {
+  color: var(--ink);
+  font-size: clamp(20px, 5cqi, 24px);
+  margin: 4px 0 8px;
+  letter-spacing: -.02em;
+  line-height: 1.35;
+}
+.bridge-info > .agent-card {
+  justify-self: stretch;
+  min-width: 0;
+}
+.bridge-info > p {
+  margin: 0;
+  font-size: var(--text-caption);
+}
+.bridge-info > .cr-button {
+  gap: 7px;
+  padding: 0 16px;
+  min-height: 40px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+  color: var(--ink);
+}
+.bridge-info > .cr-button:enabled:hover,
+.bridge-hint > .cr-button:enabled:hover {
+  color: var(--error-ink);
+  background: var(--danger-bg);
+}
+.mobile-workspace .cr-chat .bridge-info {
+  gap: 12px;
+  padding-block: 8px;
+}
+.mobile-workspace :is(.bridge-info, .bridge-links) .cr-button {
+  min-height: 44px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bridge-diagram i { animation: bridge-flow 1.5s linear infinite; }
+  .bridge-info > *,
+  .bridge-links button:last-child svg {
+    animation: agent-arrive var(--motion-panel) var(--ease) backwards;
+  }
+  .bridge-info > :nth-child(2) { animation-delay: 45ms; }
+  .bridge-info > :nth-child(3) { animation-delay: 80ms; }
+  .bridge-info > :last-child { animation-delay: 115ms; }
+  .cr-chat :is(.bridge-hint, .bridge-pause, .studio-composer) {
+    interpolate-size: allow-keywords;
+    transition:
+      height var(--motion-panel) var(--ease),
+      padding var(--motion-panel) var(--ease),
+      margin var(--motion-panel) var(--ease),
+      opacity var(--motion-feedback),
+      display var(--motion-panel) allow-discrete;
+  }
+  .cr-chat :is(.bridge-hint, .bridge-pause, .studio-composer)[hidden] {
+    height: 0;
+    padding-block: 0;
+    margin-block: 0;
+    opacity: 0;
+    overflow: clip;
+  }
+  @starting-style {
+    .cr-chat :is(.bridge-hint, .bridge-pause, .studio-composer) {
+      height: 0;
+      padding-block: 0;
+      margin-block: 0;
+      opacity: 0;
+    }
+  }
+}
+@keyframes bridge-flow {
+  to { background-position-x: calc(50% + 12px); }
+}
 .cr-chat [hidden] {
   display: none !important;
 }
@@ -223,7 +411,7 @@
   height: 16px;
 }
 @media (hover: hover) and (pointer: fine) {
-  .studio-message:not(:hover, :has(:focus-visible)) > .agent-actions > :not(.agent-delivery) {
+  .studio-message:not(:hover, :has(:focus-visible)) > .agent-actions > :not(.agent-delivery, :disabled) {
     opacity: 0;
     pointer-events: none;
   }

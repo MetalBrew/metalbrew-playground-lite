@@ -7,6 +7,7 @@ import Download from '@icon-park/svg/es/icons/Download';
 import Refresh from '@icon-park/svg/es/icons/Refresh';
 import Compress from '@icon-park/svg/es/icons/CollapseTextInput';
 import { skills } from './skills.js';
+import { bridge } from './local-bridge.js';
 import { turns } from './storage.js';
 import { locale, msg } from '../locales/index.js';
 import { button, element } from '../ui/controls.js';
@@ -55,6 +56,7 @@ export function commandMenu(form, input, run) {
         action();
       });
       row.setAttribute('role', 'option');
+      row.disabled = name === '/new' && bridge.connected;
       row.id = 'command-' + list.childElementCount;
       row.append(element('span', '', name), element('small', '', label));
       row.onpointerdown = (event) => event.preventDefault();

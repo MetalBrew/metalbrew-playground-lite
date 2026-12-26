@@ -241,6 +241,7 @@ function resourceManifest(files, worker = false) {
   };
 }
 
+const bridgeGuide = join(root, 'packages/metalbrew-playground-local-bridge/INSTALL.md');
 const files = sceneFiles();
 let compressed;
 export default defineConfig(({ command, mode }) => ({
@@ -269,6 +270,22 @@ export default defineConfig(({ command, mode }) => ({
     command === 'serve' &&
       apiDevelopment(loadEnv(mode, root, ['ADMIN_PASSWORD', 'PLAYGROUND_SIM2REAL_DEVICE_KEY'])),
     iconPark(),
+    {
+      name: 'bridge-guide',
+      configureServer(server) {
+        server.middlewares.use((request, response, next) => {
+          if (request.url !== '/bridge.md') return next();
+          response.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+          response.end(readFileSync(bridgeGuide));
+        });
+      },
+      generateBundle() {
+        if (mode === 'recorder') return;
+        const revision = buildDetails().commit ?? 'master';
+        const source = readFileSync(bridgeGuide, 'utf8').replaceAll('/master/packages/', '/' + revision + '/packages/');
+        this.emitFile({ type: 'asset', fileName: 'bridge.md', source });
+      },
+    },
     sceneDistribution(files),
     resourceManifest(files),
     {

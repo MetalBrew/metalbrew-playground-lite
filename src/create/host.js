@@ -55,6 +55,10 @@ export function mountAgent(context, editor, showChat, createChat, setColumn, pic
     session.newChat();
   }
   instance.ruaSession = session.ruaSession;
+  instance.showLocalChat = (call) => {
+    session.local(call);
+    showChat();
+  };
   instance.requestPanel = (title, done, chat = turns()) => {
     if (live !== instance) throw Error('Scene changed');
     if (turns() === chat) showChat();
@@ -66,7 +70,10 @@ export function mountAgent(context, editor, showChat, createChat, setColumn, pic
   session.refresh();
   return {
     node: session.node,
-    stop: session.stop,
+    stop(options) {
+      if (!options?.except || options.except !== instance.localSignal) instance.releaseLocal?.();
+      session.stop(options);
+    },
     restoreChat: reloading?.id === id && reloading.chat,
     show: session.show,
     suggest: session.suggest,
@@ -75,11 +82,13 @@ export function mountAgent(context, editor, showChat, createChat, setColumn, pic
       if (live === instance) session.backend();
     },
     reset() {
+      instance.releaseLocal?.();
       session.stop();
       session.refresh();
     },
     detach() {
       if (live !== instance) return;
+      instance.releaseLocal?.();
       if (reloading?.id !== id) session.stop();
       context.permission?.revoke();
       session.node.remove();

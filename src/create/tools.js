@@ -160,7 +160,7 @@ export async function createTools(
   }
 
   await current();
-  return { current, snapshot };
+  return { current, snapshot, activate, files };
 
   function definitions(state, search) {
     const sim = state.backend === 'sim';

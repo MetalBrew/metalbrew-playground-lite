@@ -702,7 +702,7 @@ test('REAL uses one latest frame and the available joint state unless a sequence
     requests = [];
   const device = createRemote(
     (type, data) => {
-      requests.push(data.args.after);
+      requests.push(data.args);
       queueMicrotask(() => device.response({ request: data.request, result: { sequence: requests.length } }));
     },
     { joints },
@@ -713,7 +713,10 @@ test('REAL uses one latest frame and the available joint state unless a sequence
   assert.equal(frame.sequence, 1);
   assert.deepEqual(frame.q, [0]);
   await device.camera('observation.images.global', frame.sequence, 1);
-  assert.deepEqual(requests, [null, 1]);
+  assert.deepEqual(requests, [
+    { name: 'observation.images.global', preview: true },
+    { name: 'observation.images.global', after: 1, timeout: 1 },
+  ]);
 });
 
 test('A fixed SIM head cannot supply a REAL extrinsic without both measured head joints', async () => {
