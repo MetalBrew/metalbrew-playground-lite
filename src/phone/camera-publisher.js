@@ -7,6 +7,7 @@ async function offerVideo(peer, cameras) {
   const sources = [...cameras.values()].map((camera) => {
     const { track } = camera;
     if (!track || track.readyState !== 'live') throw Error(msg.robot.offline);
+    track.contentHint = 'motion';
     const transceiver = peer.addTransceiver(track, { direction: 'sendonly' });
     return { camera, transceiver };
   });

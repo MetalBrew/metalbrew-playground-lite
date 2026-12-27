@@ -1,5 +1,5 @@
 import { streamText, tool } from 'ai';
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { modelTransport } from './model-transport.js';
 
 export async function probeModel(config, abortSignal) {

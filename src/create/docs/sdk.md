@@ -3,6 +3,19 @@
 用 `read_file(path="/sdk/index.jsonl", query="Arm.move")` 查询签名、实现路径和行号。查看完整源码可用 `shell` 的 `rg -n` 或 `sed -n`。
 [运行环境](runtime.md) 和 [Notebook 格式](formats/notebook.md) 分别说明执行边界和文件约定。参考 [反馈例程](../../scenes/B01_feedback/zh/notebook.ipynb) 和 [自动化例程](../../scenes/C01_tag_pick/zh/notebook.ipynb)。
 
+## 跨项目复用
+
+Lite 已内置 `metalbrew`。桌面 Python 3.12 至 3.14 可用 `pip install metalbrew==0.0.1.dev0` 安装。两端共用位姿、旋转、夹爪开度换算和相机帧。桌面端使用 OpenCV 或 Pillow 处理图像时安装 `metalbrew[vision]`。
+
+```python
+import metalbrew as mb
+
+pose = mb.Pose([0.3, 0, 0.2]).offset(z=0.05)
+angle = mb.jaw_angle(0.04)
+```
+
+`Robot`、`real` 和 `sim` 依赖各自的运行环境，桌面 pip 包提供远程通信与相机订阅。
+
 ## 选择机器人
 
 先核对 [例程配置及 REAL 支持范围](devices.md)。例程、聊天和工作区使用同一个活动后端。切换执行器后重新创建与旧模型绑定的 SDK 对象。
@@ -179,7 +192,7 @@ f = robot.look("head", grid=True)
 - 点选或拖框，按顺序标记物体和目标，再说「把 1 放到 2 上面」。单个框也可以只截框内。
 - 用「+」添加照片或视频。点击缩略图可重新标注；视频拖动时间轴选帧，「再截一帧」保留当前帧并继续，最后点「添加」。只发送选中的帧，不发送整段视频。附件按显示顺序编号，用左箭头前移。截图仅供指代，机器人执行前应核对当前画面。
 - RUA 聊天的 `observe()` 更新 `s`、`views`、`f` 和灵巧手反馈 `hands`。
-  `start` 和 `before` 分别保存本轮首次和上一次观测的 `s`、`views`、`hands`。`history` 按时间顺序保留最近四次。历史位置不是当前定位结果。
+  `start` 和 `before` 分别保存本轮首次和上一次观测的 `s`、`views`、`hands`。`history` 按时间顺序保留最近 10 次。历史位置不是当前定位结果。
   `s.time` 是 SIM 仿真时间或 REAL 网关快照时间（秒）。`s.targets` 为最近一次关节或 TCP 运动的指令角，`s.error_rad` 为指令角减实测角，仅含有反馈的目标关节。指令不是执行回执。
 - RUA 会话标题的「相机」数字按当前机器人可用的本体通道和已开放的环境相机计数。本体通道合并为一个始终开放的列表项。SIM 外部相机默认关闭，可通过例程 `cameras[].robots` 或会话菜单开放，REAL 默认开放已添加镜头。可以在运行中调整。
 - RUA 会话的 `observe()` 和 `robot.look("all")` 只自动读取每个本体通道一次，另加已开放的环境相机。其他镜头按需用 `robot.onboard(镜头名)` 读取。环境镜头用 `external/<ID>`，例如 `views["external/Top"]`。这两类画面在 tile 模式下合并为另一张拼图，只有 RGB 和可用的内参信息，不提供外参和深度。用 `robot.onboard(name)` 按卡片名称读取本体镜头。用 `robot.external_cameras()` 查看已开放的环境镜头 ID、备注和可用的垂直视场角。用 `e = robot.external("Top")` 单独取一帧，`robot.look(e.resized(640))` 显示，无需标定。反复观察局部时可用 `robot.external("Top", crop=(x,y,w,h))`，按原图像素裁剪后传输。
@@ -188,7 +201,7 @@ f = robot.look("head", grid=True)
 - `robot.state().cameras` 按 head、left、right 给出 depth、calibrated、resolution 和 configurable。
   真机 `s.arms[side]["tool"]` 表示安装工具，电动工具的 `online` 表示网关已注册相应通道。动力学与自碰撞按安装侧装配夹爪、灵巧手、球拍或空腕。旧网关只能按在线通道推断安装配置。
   REAL 下 `robot.image()` 和 `robot.camera("head", raw=True)` 直接读取最新 RGB。
-  `g = views["head"].calibrated()` 可直接校正已有完整原帧，再在 `g` 中选点和裁剪。已校正帧直接返回自身。SIM 的 `observe()` 取 1920 × 1080 头部广角原帧和左右腕图像。读取状态和观测不接管仿真控制，不执行回位。
+  `g = views["head"].calibrated()` 可直接校正已有完整原帧，再在 `g` 中选点和裁剪。已校正帧直接返回自身。SIM 的 `observe()` 默认取 1280 × 720 头部广角原帧、左右腕和已开放的环境相机图像。读取状态和观测不接管仿真控制，不执行回位。
   默认标定帧用当前关节估计外参，`sync="current-state-estimate"`，不保证与曝光同步。缺少外参仍能读 RGB。
   `h = g.resized(640)` 等比缩放画面，同步更新主点及已有的焦距和深度。需要几何测量时先标定完整原帧，再缩放。用 `robot.look(h, grid=True)` 选点后，将同一个 h 传给 `robot.to_world`。z 为该点在基座系的高度，未知时用标签或双视图定位。
   SIM 可指定 `robot.camera("right", resolution=(2304,2304), depth=False)`。
@@ -214,7 +227,7 @@ f = robot.look("head", grid=True)
   传入该帧实例 `mask=` 时改与掩码边界比较并返回 iou。
 - `robot.remember("cup-A",id,r)` 把结果追加到 `robot.objects["cup-A"]`。按实例自行命名，记录模型、位姿、帧号和收敛状态。历史观测不会自动跟随物体运动。
   记录仅属于当前 RUA 对象，RUA 会话每轮重新创建。
-- `s = robot.state()` 的 `s.targets` 是最近一次完成的本体动作目标角，`s.error_rad` 为目标减实测角。REAL 的 `s.joints[name]` 只返回实测角 `[q]`（rad），不提供 `s.command`。SIM 保留实测 `[q,dq,tau]` 和末帧指令 `s.command[name] = [kp,kd,q,dq,tau]`。
+- `s = robot.state()` 的 `s.targets` 是最近一次完成的本体动作目标角，`s.error_rad` 为目标减实测角。REAL 和 SIM 的 `s.joints[name]` 按 `[q,dq,tau]` 返回关节位置（rad）、角速度（rad/s）和力矩（N·m），缺测项可能为空或省略。仅 SIM 提供末帧指令 `s.command[name] = [kp,kd,q,dq,tau]`。
 - RUA 聊天默认直接用 `write`、`write_chain` 下发关节角。「使用 KeyIK」从下一轮生效，开启后可另用 `goto`、`arc` 指定末端目标。升降杆、夹爪和灵巧手不受开关影响。
   KeyIK 联合求解腰和双臂。单目标保持对侧腕部在基座坐标系的位姿。`goto(left=xyz, right=xyz)` 同步移动两个 TCP，两侧均可传 xyz 或 xyz+wxyz，返回 `tcps`。
 - `robot.goto(xyz, by=delta, side="right")` 的 `by` 用米，省略 xyz 时相对当前 TCP。
@@ -250,8 +263,9 @@ f = robot.look("head", grid=True)
   - `robot.watch_grip("left", window_s=1, drop_m=.002, closed_m=.002)` 订阅实测开度和驱动力矩。抓稳后启用，可用 `enabled=False` 取消。窗口至多 20 秒或 512 个样本。开度低于闭合阈值或窗口内至少三个有效样本且下降区间占比达到 60% 并累计缩小到阈值时提醒。反馈缺失另报。告警本身不会中断或收紧夹爪。
   - `robot.launch("goto", xyz, side="left")` 异步提交一个动作，也支持 `arc`、`write`、`gripper`、`hands` 和 `lift`。`m=robot.monitor(timeout=.25, history=True)` 读取最近状态和未消费事件，有事件即返回。用 `m["sensors"]["grip.left"]["history"]` 查看时间、开度与力矩。未消费的事件随下一次推理发送。需要快速干预时让模型在本地 Python 写判断。
   - `robot.join(stop_if=判断函数)` 在本地对当前监测快照及后续传感器更新调用判断函数，返回真则中断当前动作并返回状态。判断函数只读快照，不调用机器人。未订阅或未收到新样本时不能靠它检测停更。
-  - 再发设备请求前用 `robot.join()` 等待结果或 `robot.interrupt()` 中断本任务的当前异步动作。检查 `.motion` 和 `.get("result")`。等待失败时抛出异常，已有运动不回滚。结束任务会释放订阅。
-- 仅在 RUA 聊天里，可用 `@skill` 标记独立的顶层函数（无其他装饰器、类型注解或动态默认值）。整格成功才保存，同名替换。下一轮只恢复函数定义，不自动执行；实测结果可用于改写函数。
+  - 动作执行期间可做本地计算，或用 `robot.onboard(name)`、`robot.external(id)` 读取单路图像。用 `v = robot.look("all", live=True, tile=True)` 并发读取本体和已授权环境相机，按卡片中的本体通道名和 `external/<ID>` 取帧。只提供原始 RGB，不提供深度和外参。各帧不同步，缺失镜头不会用旧帧补齐。可以先结束代码单元，让模型在动作期间继续判断。动作结束后用新观测核实结果。
+  - 读取 SDK 状态、调用 `observe()` 或下发下一动作前用 `robot.join()` 等待结果或 `robot.interrupt()` 中断本任务的当前异步动作。检查 `.motion` 和 `.get("result")`。等待失败时抛出异常，已有运动不回滚。结束任务会释放订阅。
+- 仅在 RUA 聊天里，可用 `@skill` 标记独立的顶层函数（无其他装饰器、类型注解或动态默认值）。整格成功才保存，同名替换。下一轮只恢复函数定义，不自动执行。优先调用已有技能，把目标作为参数传入，在函数内读取最新反馈。执行成功只表示代码没有报错，动作结果仍需核实。
   技能不得依赖本轮临时全局变量。编辑历史消息时，技能回退到该轮之前。重置会话清空技能，切换项目重建 SIM 会话，REAL 会话和技能跟随本页同一连接。`/new` 开普通聊天，`/delete` 删除普通聊天或请求重置当前 RUA 会话。
 
 #### 按安装侧使用末端
@@ -268,12 +282,14 @@ measured = robot.hand_geometry("right")
 print(predicted.gaps["index"], measured.gaps["index"])
 ```
 
-- `hand_pose` 返回 5×4 弧度矩阵，依次是拇指、食指、中指、无名指、小指。可选 `open`、`relax`、`pinch`、`tripod`、`lateral`、`wrap`、`sphere`、`hook`、`point` 和 `fist`。用 `amount` 从零位插值到完整手形，范围 0 到 1，默认 1。也可用 `gap_m` 在该手形路径上搜索拇指到食指的目标距离，找不到时抛错。标记间距与指腹净空有差异，重力和接触也会影响实测值。
+- `hand_pose` 返回 5×4 弧度矩阵，依次是拇指、食指、中指、无名指、小指。可选 `open`、`relax`、`pinch`、`tripod`、`lateral`、`wrap`、`sphere`、`hook`、`point` 和 `fist`。用 `amount` 从零位插值到完整手形，范围 0 到 1，默认 1。也可用 `gap_m` 在该手形路径上搜索拇指到食指的目标距离，找不到时抛错。也可传 `gap_m={"index":.035,"middle":.035}`，按手形路径搜索各指到拇指间距均满足下限的第一个边界。可指定 index、middle、ring、little，通常只有一个间距触及下限，用 `hand_geometry` 核实其余间距。标记间距与指腹净空有差异，重力和接触也会影响实测值。
 - `robot.hand_pose("wrap", amount=.7, spread=.1, index=dict(bend=.15, curl=0), thumb=dict(oppose=.8, curl=.4))` 将食指伸出，其余手指保持包握。整体 `spread` 控制四指张开，单指 `spread` 控制侧摆，范围 −1 到 1。四指负侧摆朝拇指。屈曲、卷曲、拇指对掌均用 0 到 1。单指给标量时按该指的包握姿态缩放。精确角度仍可传给 `hands`，例如 `right={"index": [None, None, .4, .2]}`，此处的单指标量是末两轴的弧度。
 - `g=robot.hand_geometry(side, pose)` 省略 pose 时使用当前手指反馈。读 `g.local_tips`、`g.tips`、`g.gaps`、`g.palm`、`g.palm_normal` 和 `g.finger_direction`。掌坐标与灵巧手 TCP 一致，+X 指向拇指，−Z 沿伸直的四指，右手掌心朝 +Y，左手朝 −Y。缺少腰臂反馈时，基座系几何为 None。没有手指反馈仍可传完整候选手形预演。
 - 单臂 `goto(xyz, side=side, anchor="index_tip", hand=p)` 可用 `palm`（默认 TCP）、任一 `<finger>_tip`、`pinch_center` 或 `tripod_center`。后两者取前两指或前三指的标记均值。省略 xyz 时 `by` 从当前参考点起算。默认 `linear=True` 按参考点走直线，每个规划点按当前插值手形和朝向反推掌心位置，需要起始手指角度。`linear=False` 只换算终点。预演另返 `anchor_target`、`anchor_ik_error_m`，执行后反馈可用时另返 `anchor_at`、`anchor_error_m`。
 - `robot.hands(frames=[dict(left=L, right=R, duration=.4), dict(left=L2, duration=.3)])` 支持双手同步关键帧。`goto(..., hands={"left": L, "right": R})` 可在手臂运动期间同时改变两手手形，支持 KeyIK 双臂目标。与 `hand=`、`grip=` 互斥。
-- RUA 聊天中，`observe()` 首次显示手指角度，此后给出各指最大角度变化、峰值 effort、指距和捏合中心。用 `hands[side]` 读取完整反馈。也可用 `robot.state(hands=True).hands` 一次获取双手和本体状态。`robot.watch_hand("right", fingers=["thumb","index"], window_s=.8, drop_m=.003, error_rad=.12)` 订阅保持期间的反馈，传 `enabled=False` 取消。用 `robot.monitor(history=True)["sensors"]["hand.right"]` 查看各指与拇指距离、角度偏差和 effort。连续保持目标 150 毫秒后统计三个以上样本。持续偏差提示可能接触，偏差回落提示接触消失，间距持续或突然缩小提示闭合，伴随接触线索时提示可能滑落。无目标时只报告可测变化。effort 不等于指尖接触力。事件只供模型判断，不自动中断或收紧。
+- RUA 聊天中，`observe()` 首次显示手指角度，此后给出各指最大角度变化、峰值 effort、指距、捏合中心和三指中心。用 `hands[side]` 读取完整反馈。也可用 `robot.state(hands=True).hands` 一次获取双手和本体状态。`robot.watch_hand("right", fingers=["thumb","index"], window_s=.8, drop_m=.003, error_rad=.12)` 订阅保持期间的反馈，传 `enabled=False` 取消。用 `robot.monitor(history=True)["sensors"]["hand.right"]` 查看各指与拇指距离、角度偏差和 effort。连续保持目标 150 毫秒后统计三个以上样本。持续偏差提示可能接触，偏差回落提示接触消失，间距持续或突然缩小提示闭合，伴随接触线索时提示可能滑落。无目标时只报告可测变化。effort 不等于指尖接触力。事件只供模型判断，不自动中断或收紧。
+
+- 可选空手标定仅用于当前订阅。确认空手且周围有净空后，先 `robot.watch_hand("right")`，按计划抓取的完整目标手形空合。确认停稳且 `robot.monitor()["sensors"]["hand.right"]["baseline_ready"]` 为真，调用 `robot.watch_hand("right", empty=True)` 记录最新样本。自定义监测手指时两次传入相同的 fingers。标定不会发动作。再次抓取时整手目标与基线各轴相差不超过 0.001 弧度且反馈齐全才有 `calibrated=True`。此时接触候选使用 `excess_rad`，即各关节绝对跟随误差减去空载误差后取各指最大正值。`extra_gap_m` 为实测指距减空手指距。目标不匹配时暂停接触判断，仍可读原始偏差。取消或重新订阅会清除标定。结合试提画面核实物体是否随手移动。
 
 ### RUA 会话协作
 
@@ -335,7 +351,7 @@ Notebook 和原生 SDK 不提供页面会话工具。
 - [升降台](../../python/metalbrew_sdk/lift/lift.py)用 `LiftControl("can2")` 创建对象，`height` 返回行程（m）。
   可动仿真模型用 `enable()`、`control_height(height)` 和 `disable()`，调节期间需要推进仿真。
 - [原始相机](../../python/metalbrew_sdk/camera/camera.py)可从 `metalbrew_sdk.camera.camera` 导入 `Cameras`，用 `with Cameras(name) as cameras` 和 `cameras.next_frame(name, after_sequence=None, timeout=None)` 读取序号及 JPEG。
-  等待超时（秒）或已关闭时返回 `None`。REAL 可指定上次序号，SIM 每次请求渲染。SIM 原始头部流为 1920 × 1080、水平 210° 的等距鱼眼单帧。REAL 按设备输出，视场角未经标定。
+  等待超时（秒）或已关闭时返回 `None`。REAL 可指定上次序号，SIM 每次请求渲染。SIM 原始头部流为 1280 × 720、水平 210° 的等距鱼眼单帧。REAL 按设备输出，视场角未经标定。
   `decode_jpeg(data)` 返回 BGR，高层 `capture()` 返回 RGB。
 - REAL 诊断入口有 `client.available_devices()`、`motor.DM_CANFD.MotorControl` 和 `waist_encoder.waist_encoder.WaistEncoder`。
   详见[设备说明](devices.md)。

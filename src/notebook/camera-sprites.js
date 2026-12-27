@@ -2,6 +2,7 @@ import { labelEditor } from './placement.js';
 import { BufferGeometry, Group, LineBasicMaterial, LineSegments, Vector3 } from 'three';
 import { overlayLayer } from '../rendering/render-state.js';
 import { cameraOrientation } from '../workspace/observation.js';
+import { cameraResolution } from '../simulation/wrist-camera-mounts.js';
 import { button, element } from '../ui/controls.js';
 import { setPressed } from '../ui/choice-state.js';
 import Camera from '@icon-park/svg/es/icons/Camera';
@@ -51,7 +52,7 @@ function frustum(stage) {
       frame.quaternion.setFromRotationMatrix(cameraOrientation(position, target));
       const tangent = Math.tan((fov * Math.PI) / 360);
       const depth = Math.min(frame.position.distanceTo(new Vector3(...target)), 0.55, 0.36 / tangent);
-      outline.scale.set((depth * tangent * 4) / 3, depth * tangent, depth);
+      outline.scale.set(depth * tangent * cameraResolution[0] / cameraResolution[1], depth * tangent, depth);
       if (root.visible) stage.invalidate();
     },
     show(value) {

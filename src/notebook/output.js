@@ -1,10 +1,33 @@
 import DOMPurify from 'dompurify';
 import { Marked } from 'marked';
-import markedKatex from 'marked-katex-extension';
+import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { renderOutputImage } from './image-preview.js';
 
-const marked = new Marked(markedKatex({ throwOnError: false }));
+function math(level, pattern) {
+  const name = level + 'Math';
+  return {
+    name,
+    level,
+    start: (source) => level === 'inline' ? source.indexOf('$') : source.search(/\n\${1,2}[ \t]*\n/),
+    tokenizer(source) {
+      const match = pattern.exec(source);
+      if (!match) return;
+      const [raw, delimiter, text] = match;
+      return { type: name, raw, text: text.trim(), displayMode: delimiter === '$$' };
+    },
+    renderer({ text, displayMode }) {
+      return katex.renderToString(text, { displayMode, throwOnError: false });
+    },
+  };
+}
+
+const marked = new Marked({
+  extensions: [
+    math('inline', /^(\${1,2})(?![\s$])((?:\\.|[^\\$\n])+?)(?<!\s)\1(?![\w$])/),
+    math('block', /^(\${1,2})[ \t]*\n([\s\S]+?)\n\1[ \t]*(?:\n|$)/),
+  ],
+});
 const sanitize = (html) =>
   DOMPurify.sanitize(html, { ALLOW_DATA_ATTR: false, FORBID_TAGS: ['style', 'form', 'iframe'] });
 export const renderMarkdown = (source) => sanitize(marked.parse(source));

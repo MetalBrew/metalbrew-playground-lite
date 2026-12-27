@@ -1,6 +1,3 @@
-import busboy from 'busboy';
-import { Blob } from 'node:buffer';
-import { finished } from 'node:stream/promises';
 import { randomUUID, createHash } from 'node:crypto';
 import { authorized, sameOrigin, json } from '../edgeone/access.mjs';
 import { limitWrites } from '../edgeone/limits.mjs';
@@ -39,41 +36,23 @@ async function fields(request, limit) {
     if (bytes.byteLength > limit) reject('Upload too large', 413);
     chunks.push(new Uint8Array(bytes));
   }
-  const form = new Map();
-  let invalid = false;
+  let form;
   try {
-    const parser = busboy({
-      headers: { 'content-type': type },
-      limits: { fields: 16, files: 1, fieldSize: 8192 },
-    });
-    const put = (key, value) => {
-      if (form.has(key)) invalid = true;
-      form.set(key, value);
-    };
-    parser.on('field', (key, value, info) => {
-      if (info.valueTruncated) invalid = true;
-      put(key, value);
-    });
-    parser.on('file', (key, file) => {
-      if (key !== 'archive') invalid = true;
-      const parts = [];
-      file.on('data', (part) => parts.push(part));
-      file.on('error', () => {
-        invalid = true;
-      });
-      file.on('end', () => put(key, new Blob(parts)));
-    });
-    for (const event of ['filesLimit', 'fieldsLimit'])
-      parser.on(event, () => {
-        invalid = true;
-      });
-    const done = finished(parser);
-    parser.end(Buffer.concat(chunks));
-    await done;
+    form = await new Response(Buffer.concat(chunks), {
+      headers: { 'Content-Type': type },
+    }).formData();
   } catch {
     reject('Invalid form data');
   }
-  if (invalid) reject('Invalid form fields');
+  const keys = new Set();
+  let count = 0;
+  for (const [key, value] of form) {
+    if (keys.has(key)) reject('Invalid form fields');
+    keys.add(key);
+    if (typeof value === 'string') {
+      if (++count > 16 || Buffer.byteLength(value) > 8192) reject('Invalid form fields');
+    } else if (key !== 'archive') reject('Invalid form fields');
+  }
   return form;
 }
 const sha = (value) => createHash('sha256').update(value).digest('hex');

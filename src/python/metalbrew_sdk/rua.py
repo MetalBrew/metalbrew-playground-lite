@@ -472,7 +472,7 @@ class RUA(Vision):
     def hand_pose(
         self, name, *, side="right", amount=None, spread=0, gap_m=None, **fingers
     ):
-        """Build a 5×4 Wuji posture without moving. Use amount or thumb-index gap_m."""
+        """Build a 5×4 Wuji posture without moving. Use amount, thumb-index gap_m or a dict of minimum thumb gaps by finger."""
         return np.asarray(
             self.request(
                 "hand_pose",

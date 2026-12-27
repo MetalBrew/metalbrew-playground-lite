@@ -6,7 +6,7 @@ import { glyph, icon } from '../../ui/lite-icons.js';
 import { bindPlaybackControls, playbackControls, playbackTime } from '../../ui/playback-controls.js';
 import { loadingStepContent, updateLoadingStep } from '../../ui/loading-step.js';
 import { key } from '../../teleop/controls.js';
-import { cameraAccessError } from '../../vision/camera-access.js';
+import { cameraAccessError, openCamera } from '../../vision/camera-access.js';
 
 async function finalizeRecording(blob) {
   const {
@@ -139,9 +139,7 @@ export function createVideoCamera(onConfirm, onClose) {
       return;
     }
     try {
-      const camera = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-      });
+      const camera = await openCamera({ facingMode: 'user' });
       if (current !== request) {
         camera.getTracks().forEach((track) => track.stop());
         return;

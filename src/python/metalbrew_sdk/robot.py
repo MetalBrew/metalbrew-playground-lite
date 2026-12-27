@@ -9,11 +9,11 @@ import numpy as np
 from metalbrew_sdk.messages import messages
 from pyodide.ffi import jsnull
 
-from .arm import Arm, target_pose
+from .arm import Arm
 from .browser import BrowserBackend, require_sync, wait
 from .camera import Camera
 from .eef import EEF_SPECS, SIDES, EndEffector
-from .geometry import Pose
+from .geometry import Pose, target_pose
 from .lift.lift import Lift
 
 __all__ = ["Pose", "Robot", "real", "sim"]

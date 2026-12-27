@@ -1,5 +1,5 @@
 import { openRobot } from './connection.js';
-import { openCamera } from './browser-camera.js';
+import { openCamera } from '../vision/camera-access.js';
 import { locale, msg } from '../locales/index.js';
 
 const connected = new Map();
@@ -80,7 +80,7 @@ export function localCamera(deviceId) {
     if (camera.connection === local && camera.name === deviceId) return camera;
 }
 export async function addLocalCamera(deviceId, signal) {
-  const stream = await openCamera(deviceId);
+  const stream = await openCamera({ deviceId });
   const [track] = stream.getVideoTracks();
   if (signal.aborted || localCamera(deviceId)) return track.stop();
   attach(local, locale === 'zh' ? '本机' : 'This device', {

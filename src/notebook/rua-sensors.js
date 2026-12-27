@@ -15,10 +15,7 @@ export function sampleSensor(spec, transport, emit) {
         const time = transport.sampleTime;
         if (time === last) return next();
         const joints = {};
-        for (const name of spec.names) {
-          const row = transport.joint(name);
-          joints[name] = transport.environment === 'real' ? [row[0]] : row;
-        }
+        for (const name of spec.names) joints[name] = transport.joint(name);
         last = time;
         next({ time, joints });
       } else if (spec.kind === 'hand') {

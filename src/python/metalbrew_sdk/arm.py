@@ -4,9 +4,9 @@ import numpy as np
 
 from .camera import Camera
 from .eef.wuji_hand2 import SIDES
-from .geometry import Pose, rotation_error, rotation_vector
+from .geometry import Pose, rotation_error, rotation_vector, target_pose
+from .jaw import CLOSED, jaw_width
 
-CLOSED = 2.5290127834954
 JAW_SPEED = 3.0
 POSITION_STEP = 0.008
 ANGLE_STEP = 0.06
@@ -22,37 +22,6 @@ def fresh_samples(state):
         if now > last:
             last = now
             yield now
-
-
-def jaw_width(drive):
-    angle = min(CLOSED, max(0, drive)) + 0.309662353589851
-    rod = math.asin((0.012947250003 - 0.02752 * math.sin(angle)) / 0.037815)
-    travel = 0.06375 - 0.02752 * math.cos(angle) - 0.037815 * math.cos(rod)
-    return min(0.105, max(0.0, 0.105 - 2 * travel))
-
-
-def jaw_angle(width):
-    if not math.isfinite(width) or not 0 <= width <= 0.105:
-        raise ValueError("Jaw opening in metres, 0 to 0.105")
-    lo, hi = 0.0, CLOSED
-    for _ in range(28):
-        mid = (lo + hi) / 2
-        if jaw_width(mid) > width:
-            lo = mid
-        else:
-            hi = mid
-    return (lo + hi) / 2
-
-
-def target_pose(goal, current):
-    if isinstance(goal, Pose):
-        return goal
-    values = np.asarray(goal, dtype=float)
-    if values.shape == (3,):
-        return Pose(values, current.quaternion)
-    if values.shape == (7,):
-        return Pose(values[:3], values[3:])
-    raise ValueError("Expected Pose, xyz or xyz + wxyz")
 
 
 class Arm:

@@ -1,5 +1,8 @@
+export const cameraResolution = [1280, 720];
+export const cameraPeriod = 1000 / 30;
+
 export function cameraOptics(model, id) {
-  const resolution = Array.from(model.cam_resolution.subarray(2 * id, 2 * id + 2));
+  const resolution = cameraResolution;
   return model.cam_projection[id] === 2
     ? { resolution, fisheye: model.cam_sensorsize[2 * id] / model.cam_intrinsic[4 * id] }
     : { resolution, fov: model.cam_fovy[id] };

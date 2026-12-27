@@ -24,7 +24,7 @@ import { createMuJoCoDrag } from '../simulation/mujoco-drag.js';
 import { PhysicsClock } from '../simulation/physics-clock.js';
 import kernelSource from '../python/metalbrew_playground/notebook/kernel.py?raw';
 const pythonSources = import.meta.glob(
-  ['../python/metalbrew_sdk/**/*.py', '../python/metalbrew_playground/scene.py'],
+  ['../python/metalbrew.py', '../python/metalbrew_sdk/**/*.py', '../python/metalbrew_playground/scene.py'],
   { query: '?raw', import: 'default', eager: true },
 );
 import { notebookResources } from './environment.js';
@@ -1057,10 +1057,10 @@ function createTransport(slot, owner) {
       const [position, effort] = this.deviceState(side === 'left' ? 0 : 1, 'gripper');
       return { time: this.sampleTime, drive: position[0], effort: effort[0] };
     },
-    async trackFrame(cam, after) {
+    async trackFrame(cam) {
       const name = channels[cam];
       if (!name) throw Error('Camera unavailable');
-      if (remote) return remote.camera(name, after, 2);
+      if (remote) return remote.preview(name);
       const [sourceWidth, sourceHeight] = this.cameraInfo[cam].resolution;
       const frame = await requestCamera(owner, meta, name, false, false, undefined, [
         320,

@@ -165,9 +165,9 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   key.position.set(2.5, 5, 2);
   key.target.position.set(0.3, 0.7, 0);
   key.castShadow = true;
-  let studio = false;
+  let studio = false, previewing = false;
   function setShadowSize() {
-    const size = immersive ? 1024 : performanceMode || studio ? 1536 : 2048;
+    const size = immersive ? 1024 : performanceMode || studio || previewing ? 1536 : 2048;
     key.shadow.mapSize.setScalar(size);
     key.shadow.map?.setSize(size, size);
   }
@@ -479,7 +479,7 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     const autoUpdate = scene.matrixWorldAutoUpdate;
     scene.matrixWorldAutoUpdate = false;
     try {
-      if (active && occlusion && !studio) occlusion.render(revision);
+      if (active && occlusion && !studio && !previewing) occlusion.render(revision);
       else renderer.render(scene, camera);
       shadowRevision = revision.scene;
       if (!renderer.getRenderTarget()) afterRender?.(revision);
@@ -535,7 +535,7 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     const pixels = width * height;
-    const maxRatio = performanceMode
+    const maxRatio = performanceMode || previewing
       ? Math.min(1.75, Math.sqrt(1_100_000 / pixels))
       : studio
         ? Math.sqrt(2_073_600 / pixels)
@@ -625,6 +625,14 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     });
   }
 
+  function setPreviewing(enabled) {
+    if (previewing === enabled) return;
+    previewing = enabled;
+    setShadowSize();
+    renderState.invalidate();
+    resize();
+  }
+
   function setModel(model, { frameCamera = true, studio: nextStudio = false } = {}) {
     if (model && studio !== nextStudio) {
       studio = nextStudio;
@@ -635,6 +643,7 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
       update();
       return;
     }
+    setPreviewing(false);
     if (active) active.removeFromParent();
     active = model;
     teleopRuler.setSurface(active);
@@ -878,6 +887,7 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
       return loadModel(key, downloads, progress, invalidate, project, sceneId);
     },
     setModel,
+    setPreviewing,
     setCamera,
     transitionCamera,
     updateTeleopFrame,
@@ -1100,14 +1110,15 @@ async function loadModel(key, downloads, progress = () => {}, invalidate, projec
     groups.get(key).push(object);
   });
   let simplified,
+    previewing = false,
     disposed = false;
-  async function updateDetail(enabled) {
+  async function updateDetail() {
     if (!robotGeometries.size) return;
     let indices = robotGeometries;
-    if (enabled) {
+    if (performanceMode || previewing) {
       simplified ??= simplifyRobot(robotGeometries);
       indices = await simplified;
-      if (disposed || !performanceMode) return;
+      if (disposed || !(performanceMode || previewing)) return;
     }
     for (const [geometry, index] of indices) {
       if (geometry.index === index) continue;
@@ -1116,7 +1127,7 @@ async function loadModel(key, downloads, progress = () => {}, invalidate, projec
     }
     invalidate?.();
   }
-  if (performanceMode) await updateDetail(true);
+  if (performanceMode) await updateDetail();
   const unobserveDetail = observePerformanceMode(updateDetail);
   const batches = [];
   const hidden = new Set(),
@@ -1358,6 +1369,7 @@ async function loadModel(key, downloads, progress = () => {}, invalidate, projec
                 return;
               }
               templates.set(id, view);
+              view.setPreviewing(previewing);
               return view;
             })
             .catch((error) => {
@@ -1385,6 +1397,12 @@ async function loadModel(key, downloads, progress = () => {}, invalidate, projec
     bodies,
     skins,
     prepareRobots,
+    setPreviewing(enabled) {
+      if (previewing === enabled) return;
+      previewing = enabled;
+      if (!performanceMode) void updateDetail();
+      for (const view of templates.values()) view.setPreviewing?.(enabled);
+    },
     robotBodies,
     syncTransforms: updateInstances,
     applyLayout,

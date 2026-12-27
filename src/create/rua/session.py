@@ -289,25 +289,36 @@ class SessionRobot(RUA):
     @functools.wraps(RUA.look)
     def look(self, cam="head", **settings):
         if isinstance(cam, str):
-            self._plan_views(cam, **settings)
-            try:
-                if cam != "all":
+            if cam != "all":
+                self._plan_views(cam, **settings)
+                try:
                     return super().look(cam, **settings)
-                if not hasattr(self, "backend"):
-                    self.state()
-                frames = super().look(cam, **settings) if self.cameras else {}
+                finally:
+                    reserve([])
+            live = settings.pop("live", False)
+            if live and settings.keys() - {"grid", "marks", "crop", "tile"}:
+                raise ValueError("Live views are raw RGB only")
+            capture = invoke(json.dumps({"op": "views", "live": live}), "views")
+            frames = {}
+            try:
+                if not live:
+                    if not hasattr(self, "backend"):
+                        self.state()
+                    if self.cameras:
+                        self._plan_views(cam, **settings)
+                        frames = super().look(cam, **settings)
             except (RuntimeError, ValueError, OSError) as exc:
-                if cam != "all":
-                    raise
                 print("Onboard views unavailable:", exc)
-                frames = {}
             finally:
                 reserve([])
+                result = run_sync(capture).to_py()
+            if "error" in result:
+                raise RuntimeError(result["error"])
             options = {
                 k: settings[k] for k in ("grid", "marks", "crop") if k in settings
             }
             extra = {}
-            for key, packet in call("views", channel="environment").items():
+            for key, packet in result["views"].items():
                 if "error" in packet:
                     print(key, "unavailable:", packet["error"])
                     continue
@@ -379,6 +390,7 @@ class SessionRobot(RUA):
         window_s=0.8,
         drop_m=0.003,
         error_rad=0.12,
+        empty=False,
         enabled=True,
     ):
         if (
@@ -395,6 +407,7 @@ class SessionRobot(RUA):
             window_s=window_s,
             drop_m=drop_m,
             error_rad=error_rad,
+            empty=empty,
             enabled=enabled,
         )
 
@@ -527,24 +540,12 @@ def load(name, globals=None, locals=None, fromlist=(), level=0):
     return __import__(name, fromlist=fromlist)
 
 
-names = """abs all any bool bytes dict divmod enumerate filter float frozenset int isinstance
+names = """abs all any bool bytes dict dir divmod enumerate filter float frozenset int isinstance
 len list map max min next iter print range repr reversed round set slice sorted str sum tuple zip
 Exception ArithmeticError IndexError KeyError RuntimeError ValueError TypeError TimeoutError"""
 allowed = {name: getattr(builtins, name) for name in names.split()}
 allowed["__import__"] = load
 allowed["type"] = lambda value: type(value)
-scope = {
-    "__builtins__": allowed,
-    "robot": SessionRobot(call=call, display=preview),
-    "np": np,
-    "math": math,
-    "display": display,
-    "team": Team(),
-}
-history = deque(maxlen=4)
-reserved = frozenset(scope).union(
-    ("s", "views", "f", "observe", "start", "before", "hands", "history")
-)
 
 
 def brief(value):
@@ -615,7 +616,12 @@ def observe(cam="all", crop=None):
             print("Views unavailable:", exc)
         else:
             scope["views"].update(views)
-            scope["f"] = next(iter(views.values()), None)
+            first = next(iter(views), None)
+            scope["f"] = views.get(first)
+            if cam == "all" and robot.backend == "real":
+                missing = state.cameras.keys() - views.keys()
+                if missing:
+                    print("Missing current views", sorted(missing), "f source", first)
             for key, frame in views.items():
                 prior = before["views"].get(key)
                 repeated = prior is not None and (
@@ -656,7 +662,11 @@ def observe(cam="all", crop=None):
                 summary["angles"] = hand.angles.round(3).tolist()
             else:
                 delta = np.abs(hand.angles - prior.angles).max(axis=1)
-                if delta.max() < 0.001 and np.array_equal(hand.effort, prior.effort):
+                if (
+                    delta.max() < 0.001
+                    and np.array_equal(hand.effort, prior.effort)
+                    and np.array_equal(hand.tips, prior.tips)
+                ):
                     continue
                 summary["max_delta_rad"] = delta.round(3).tolist()
             summary["peak_effort"] = (
@@ -668,15 +678,36 @@ def observe(cam="all", crop=None):
                 gaps = np.linalg.norm(hand.tips[1:] - hand.tips[0], axis=1)
                 summary["thumb_gaps_m"] = gaps.round(4).tolist()
                 summary["pinch_center"] = hand.tips[:2].mean(axis=0).round(4).tolist()
+                summary["tripod_center"] = hand.tips[:3].mean(axis=0).round(4).tolist()
             else:
                 summary["tips"] = None
             print(side, "hand", summary)
 
 
-scope["observe"] = observe
-
-
+scope = {}
+history = deque(maxlen=10)
 saved_names = set()
+
+
+def reset():
+    global moved
+    moved = False
+    history.clear()
+    saved_names.clear()
+    scope.clear()
+    scope.update(
+        __builtins__=allowed,
+        robot=SessionRobot(call=call, display=preview),
+        np=np,
+        math=math,
+        display=display,
+        team=Team(),
+        observe=observe,
+    )
+
+
+reset()
+reserved = frozenset(scope).union(("s", "views", "f", "start", "before", "hands", "history"))
 
 
 def skill_globals(table):
@@ -713,6 +744,10 @@ def execute(code, partial=False, keyik=False):
         for node in ast.walk(tree):
             if partial and isinstance(node, ast.Name) and node.id == "team":
                 return
+            if isinstance(node, ast.Attribute) and (
+                isinstance(node.ctx, ast.Load) and node.attr == "__doc__"
+            ):
+                continue
             if isinstance(node, ast.Attribute) and (
                 node.attr.startswith("_")
                 or node.attr

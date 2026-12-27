@@ -6,7 +6,8 @@ import { createPeer } from '../phone/peer.js';
 import { POSE_BYTES, STALE_MS, writePose } from '../phone/pose.js';
 import { createMobileShell, mobileConnection, mobileEnded } from '../phone/mobile-shell.js';
 import { readPhonePairing, phoneDeviceName } from '../phone/pairing.js';
-import { cameraError, openGestureCamera, stopStream } from './camera.js';
+import { cameraError, stopStream } from './camera.js';
+import { openCamera } from '../vision/camera-access.js';
 import { cameraPreview, bindCameraPreview } from './camera-preview.js';
 import { gestureGlyph } from './graphics.js';
 import { handPreviewBytes, writeHandPreview } from './hand-preview-packet.js';
@@ -132,7 +133,7 @@ async function selectCamera(value) {
   peer.send({ type: 'camera', state: 'loading', sequence: attempt, mirrored: value === 'user' });
   let next;
   try {
-    next = await openGestureCamera({ exact: value });
+    next = await openCamera({ facingMode: { exact: value } });
     if (sequence !== attempt) return;
     const [track] = next.getVideoTracks();
     stream = video.srcObject = next;

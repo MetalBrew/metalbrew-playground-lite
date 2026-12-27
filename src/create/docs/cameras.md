@@ -19,7 +19,9 @@
 
 ## SIM 头部广角
 
-浮窗默认的 `head_camera` 和 `robot.head.capture(raw=True)` 使用 1920 × 1080、水平 210° 等距鱼眼，光轴左右各 105°，像圈外为黑色。原帧只有 RGB，可用 `frame.calibrated(yaw=65)` 查看右侧。默认 `robot.head.capture()` 仍取独立双目的左目，供 RGB-D 定位使用。210° 是仿真设定，不是真机标定值。
+仿真本体和环境相机默认输出 1280 × 720，浮窗目标刷新率为 30 Hz。SDK 按需抓图，可显式指定分辨率。
+
+浮窗默认的 `head_camera` 和 `robot.head.capture(raw=True)` 使用水平 210° 等距鱼眼，光轴左右各 105°，像圈外为黑色。原帧只有 RGB，可用 `frame.calibrated(yaw=65)` 查看右侧。默认 `robot.head.capture()` 仍取独立双目的左目，供 RGB-D 定位使用。210° 是仿真设定，不是真机标定值。
 
 ## REAL 相机标定
 

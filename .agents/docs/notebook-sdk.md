@@ -5,6 +5,7 @@
 ## 接入和职责
 
 以 OS Beta 的 `metalbrew_sdk` 为接口基准。
+`npm run prepare:python` 从 PyPI 获取并校验锁定的 metalbrew wheel，提取入口、位姿、夹爪换算、相机帧和 AprilTag 模块。共享源码在 OS 的 metalbrew_sdk 维护。升级时同步 resources/notebook/python-runtime.mjs 中的文件名、下载地址与 SHA-256，再生成检索索引。
 可移植的关节、设备、相机和控制会话归 [metalbrew_sdk](../../src/python/metalbrew_sdk/)，浏览器数据转换集中在包内的 `browser.py`。
 位姿、逆解、TCP 运动、夹爪和 RGB-D 定位也在 SDK 内实现。
 [metalbrew_playground](../../src/python/metalbrew_playground/) 提供 Notebook 内核及 Lite 仿真扩展。
@@ -40,8 +41,8 @@ RUA 会话进入工作姿态和执行动作均跟随 SIM 实时时钟。普通�
 REAL 不快进。
 
 一次脚本、一次运行全部或一轮聊天构成一个任务。工作区使用常驻 Python 内核，全局会话每轮按需建立独立内核。
-在机器人会话输入任务时预热独立 Python 环境，不拍照、不申请控制；清空草稿或切换会话即释放。
-每轮开始和有实际动作的代码单元结束后自动执行 `observe()`，保留各视角原帧。
+在机器人会话输入任务时预热独立 Python 环境，不拍照、不申请控制。轮次结束后最多保留一个空闲 Worker，供同一机器人会话复用。清空草稿或切换会话释放预热环境。
+每轮开始时 REAL 用 `observe(None)` 仅读状态，SIM 用 `observe()`。有实际动作的代码单元结束后自动执行 `observe()`，保留各视角原帧。
 显式在最后一次动作后调用 `observe()` 可复用该次观察。自动观察更新 `s`、`views` 和 `f`，同时报告夹爪反馈或灵巧手关节、力矩和可用的指尖位置。
 自动推理强度优先选模型支持的 minimal 或 low，手动选择优先。
 模型流中已完成的简单语句按序执行；变量和观测只保留一轮，显式保存的 [@skill 函数](../../src/create/docs/sdk.md#rua-机器人直推)可在同一机器人会话跨轮复用。

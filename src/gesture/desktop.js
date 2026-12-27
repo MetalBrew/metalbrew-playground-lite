@@ -5,7 +5,8 @@ import { icon, statusDot } from '../ui/lite-icons.js';
 import { POSE_BYTES, readPose, STALE_MS } from '../phone/pose.js';
 import { createPhonePairing } from '../phone/pairing.js';
 import { pairingView, updatePairingView } from '../phone/pairing-view.js';
-import { cameraError, stopStream, openGestureCamera } from './camera.js';
+import { cameraError, stopStream } from './camera.js';
+import { openCamera } from '../vision/camera-access.js';
 import { createGestureGuide } from './guide.js';
 import { cameraPreview, bindCameraPreview } from './camera-preview.js';
 import { handPreviewBytes, readHandPreview } from './hand-preview-packet.js';
@@ -137,7 +138,7 @@ export function createGestureDesktop(actions) {
     if (!panel || phoneMode || run) return;
     const current = prepare(local, true);
     try {
-      current.local = await openGestureCamera('user');
+      current.local = await openCamera({ facingMode: 'user' });
       if (current !== run) {
         stopStream(current.local);
         return;

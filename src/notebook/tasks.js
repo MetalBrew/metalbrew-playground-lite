@@ -29,20 +29,22 @@ export function agentTasks({
   function prepare({ id, interrupt }, binding) {
     send('prepare-rua', { session: id, target: binding.id, interrupt: interrupt?.buffer });
   }
-  function warmRua(binding) {
-    if (draft?.binding === binding) return;
-    if (draft) {
-      draft.worker.terminate();
-      send('end-task', { session: draft.id });
-      draft = undefined;
-    }
-    if (!binding) return;
-    const worker = createRuaWorker();
-    draft = { ...allocate(), binding, worker };
+  function keepRua(binding, worker) {
+    draft = { ...allocate(), binding, worker, submitted: false };
     worker.onerror = worker.onmessage = () => {
       if (draft?.worker === worker) warmRua();
     };
+  }
+  function warmRua(binding) {
+    if (draft && draft.binding !== binding) {
+      draft.worker.terminate();
+      if (draft.submitted) send('end-task', { session: draft.id });
+      draft = undefined;
+    }
+    if (!binding || draft?.submitted) return;
+    if (!draft) keepRua(binding, createRuaWorker());
     prepare(draft, binding);
+    draft.submitted = true;
   }
   function permissionFor(chat) {
     if (!permissions.has(chat))
@@ -72,7 +74,7 @@ export function agentTasks({
   }
   function begin(signal, chat, live) {
     const prepared = draft && draft.binding === chat.binding;
-    const { id, interrupt, worker } = prepared ? draft : allocate();
+    const { id, interrupt, worker, submitted = false } = prepared ? draft : allocate();
     if (prepared) draft = undefined;
     const permission = permissionFor(chat);
     const execution = createExecution(project, report, chat.binding ? 'rua' : 'agent');
@@ -94,7 +96,7 @@ export function agentTasks({
         release(id);
         if (!execution.owner || (execution.job && !execution.job.result)) chat.task?.controlError(error);
       },
-      submitted: prepared,
+      submitted,
       selected: chat.binding?.id ?? live.status().selected,
     };
     tasks.set(id, task);
@@ -181,6 +183,11 @@ export function agentTasks({
         const worker = task.worker;
         task.worker = undefined;
         return worker;
+      },
+      recycleRua(worker) {
+        if (draft || !tasks.has(id)) return worker.terminate();
+        keepRua(chat.binding, worker);
+        worker.postMessage({ reset: true });
       },
       resetScene() {
         releaseForEdit();

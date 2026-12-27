@@ -11,9 +11,9 @@ import {
 } from 'three';
 import { createCameraOutput } from '../rendering/camera-output.js';
 import { emissionLayer } from '../rendering/render-state.js';
+import { cameraResolution } from '../simulation/wrist-camera-mounts.js';
 export function createCameraCapture(stage) {
-  const width = 320,
-    height = 240,
+  const [width, height] = cameraResolution,
     near = 0.005,
     far = 10;
   const camera = new PerspectiveCamera(60, width / height, near, far),
@@ -34,7 +34,11 @@ export function createCameraCapture(stage) {
   const standard = createSource(width, height, 0);
   let inspection, wide, depthTarget;
   const capture = (pose) => run(() => read(() => renderFrame(pose)));
-  capture.batch = (poses) => run(() => Promise.all(poses.map((pose, i) => read(() => renderFrame(pose, i)))));
+  capture.batch = (poses, partial = false) =>
+    run(() => {
+      const frames = poses.map((pose, i) => read(() => renderFrame(pose, i)));
+      return partial ? Promise.allSettled(frames) : Promise.all(frames);
+    });
   async function renderFrame(pose, index = 0) {
     const source = sourceFor(pose);
     if (!Number.isFinite(pose.ev ?? 0)) throw Error('Invalid exposure compensation');
@@ -119,8 +123,8 @@ export function createCameraCapture(stage) {
   }
 
   function sourceFor(pose) {
-    if (!pose.resolution) return standard;
-    const [w, h] = pose.resolution;
+    const [w, h] = pose.resolution ?? cameraResolution;
+    if (w === width && h === height) return standard;
     if (![w, h].every((x) => Number.isInteger(x) && x >= 1 && x <= 4096) || w * h > 8388608)
       throw Error('Invalid camera dimensions');
     const source = pose.fisheye ? wide : inspection;

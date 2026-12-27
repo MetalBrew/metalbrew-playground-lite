@@ -287,7 +287,10 @@
   position: absolute;
   inset: 0;
 }
-.camera-image canvas {
+.camera-plane.quarter-turn {
+  inset: -25% 16.666667%;
+}
+.camera-plane > :is(canvas, video) {
   position: absolute;
   display: block;
 }
@@ -298,6 +301,8 @@
   height: 100%;
 }
 .camera-fill:not([hidden]) {
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
   filter: blur(10px);
 }
 .camera-fill[hidden] {

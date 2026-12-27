@@ -62,7 +62,10 @@ export function createStudio({ page, stage, environment, generation, resource, p
   const speech = createSpeechRuntime((file) => {
     if (!disposed) resource({ id: generation, ...file });
   });
-  const audio = createSpeechPlayback(onError);
+  const audio = createSpeechPlayback((error) => {
+    if (playback.audioClock) stopPlayback();
+    onError(error);
+  });
   const runtime = createStudioRuntime(environment, generation, {
     message(data) {
       if (disposed) return;
@@ -478,6 +481,7 @@ export function createStudio({ page, stage, environment, generation, resource, p
       positions: clip.positions,
       loop: !cycling && loopEnabled(clip),
       continuous: clip.loop,
+      audioClock: !!clip.music && !!clip.mix && !motionStream.tracking,
       time,
       sequence: ++sequence,
     });
@@ -699,7 +703,10 @@ export function createStudio({ page, stage, environment, generation, resource, p
       stage.setTick(() => {
         if (!pendingFrame) return;
         const { idle, animating, status } = pendingFrame;
-        if (animating) runtime.send('next-frame');
+        if (animating) {
+          const clock = playback.audioClock && playback.advancing;
+          runtime.send('next-frame', clock ? { sequence, time: audio.time(playback) } : undefined);
+        }
         visual.update(pendingFrame);
         pendingFrame = null;
         if (!idle) speed = elements.ui.observeSimulation(status);

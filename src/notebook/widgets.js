@@ -3,14 +3,23 @@ import { msg } from '../locales/index.js';
 import * as base from '@jupyter-widgets/base';
 import * as controls from '@jupyter-widgets/controls';
 import { ManagerBase } from '@jupyter-widgets/base-manager';
-import * as output from '@jupyter-widgets/output';
 import { Widget } from '@lumino/widgets';
 import '@jupyter-widgets/controls/css/widgets.built.css';
 import { notebookOutput, renderBundle, renderTextOutput, widgetViewMime } from './output.js';
 
-class OutputModel extends output.OutputModel {
+class OutputModel extends base.DOMWidgetModel {
   defaults() {
-    return { ...super.defaults(), msg_id: '', outputs: [] };
+    return {
+      ...super.defaults(),
+      _model_name: 'OutputModel',
+      _view_name: 'OutputView',
+      _model_module: '@jupyter-widgets/output',
+      _view_module: '@jupyter-widgets/output',
+      _model_module_version: '1.0.0',
+      _view_module_version: '1.0.0',
+      msg_id: '',
+      outputs: [],
+    };
   }
   capture(message) {
     if (message.kind === 'clear_output') {
@@ -39,7 +48,7 @@ class OutputModel extends output.OutputModel {
   }
 }
 
-class OutputView extends output.OutputView {
+class OutputView extends base.DOMWidgetView {
   render() {
     this.el.classList.add('jupyter-widgets', 'widget-output');
     this.listenTo(this.model, 'change:outputs', this.update);

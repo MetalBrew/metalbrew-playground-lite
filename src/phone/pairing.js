@@ -1,6 +1,6 @@
 import { appleMobile, harmony } from '../ui/device.js';
 import { locale, msg } from '../locales/index.js';
-import qrcode from 'qrcode-generator';
+import { renderSVG } from 'uqr';
 
 export async function createPhonePairing(signal, mode) {
   const base = new URL('api/phone/', new URL(import.meta.env.BASE_URL, location.origin));
@@ -24,10 +24,8 @@ export async function createPhonePairing(signal, mode) {
 }
 
 export function pairingQR(url) {
-  const code = qrcode(0, 'M');
-  code.addData(url.href);
-  code.make();
-  return code.createDataURL(5, 20);
+  const svg = renderSVG(url.href, { ecc: 'M', border: 4 });
+  return 'data:image/svg+xml,' + encodeURIComponent(svg);
 }
 
 export function readPhonePairing() {

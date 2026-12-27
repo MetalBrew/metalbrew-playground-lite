@@ -1,7 +1,5 @@
 """Wuji Hand 2 posture primitives and read-only queries against the mounted model."""
 
-import math
-
 import numpy as np
 
 from .arm import Hand
@@ -117,17 +115,25 @@ class HandModel:
         ).reshape(3, 3)
 
     def pose(self, name, amount, spread, gap_m, fingers):
-        def shape(u):
-            return np.clip(_shape(name, u, spread, fingers), self.low, self.high)
-
         if gap_m is None:
-            return shape(1 if amount is None else amount)
-        if amount is not None or not math.isfinite(gap_m) or gap_m < 0:
-            raise ValueError("Use either amount or a non-negative gap_m")
+            q = _shape(name, 1 if amount is None else amount, spread, fingers)
+            return np.clip(q, self.low, self.high)
+        gaps = gap_m if isinstance(gap_m, dict) else {"index": gap_m}
+        if amount is not None or not gaps or gaps.keys() - set(Hand.fingers[1:]):
+            raise ValueError("Use amount or gap_m for index, middle, ring or little")
+        distances = np.asarray(list(gaps.values()), float)
+        if distances.ndim != 1 or not np.isfinite(distances).all() or (distances < 0).any():
+            raise ValueError("Expected non-negative fingertip distances in metres")
+        indices = [Hand.fingers.index(f) for f in gaps]
+        start = _shape(name, 0, spread, fingers)
+        delta = _shape(name, 1, spread, fingers) - start
+
+        def shape(u):
+            return np.clip(start + u * delta, self.low, self.high)
 
         def error(u):
             tips = self.local(shape(u))
-            return np.linalg.norm(tips[1] - tips[0]) - gap_m
+            return (np.linalg.norm(tips[indices] - tips[0], axis=1) - distances).min()
 
         lo, a = 0, error(0)
         for hi in np.linspace(0.0625, 1, 16):
@@ -139,9 +145,9 @@ class HandModel:
                         lo = mid
                     else:
                         hi = mid
-                return shape((hi + lo) / 2)
+                return shape(lo if a >= 0 else hi)
             lo, a = hi, b
-        raise ValueError(f"Thumb-index gap {gap_m:g} m outside this {name} path")
+        raise ValueError(f"Thumb gaps {gaps} m outside this {name} path")
 
     def anchor(self, name, q):
         tips = self.local(q)

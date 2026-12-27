@@ -19,7 +19,8 @@ export function createWristCameraPanels(root, left, right, redraw) {
   root.append(area);
   const views = new Map(),
     groups = new Map();
-  let preferences = new Map(),
+  let draft,
+    preferences = new Map(),
     saved,
     sources = new Map(),
     primary = [],
@@ -380,6 +381,7 @@ export function createWristCameraPanels(root, left, right, redraw) {
     const group = owner(view.panel);
     if (drag?.group === group) finish();
     if (active === view.panel) active = null;
+    if (draft === view) draft = null;
     views.delete(id);
     if (animate) leave(view.panel, area);
     function close() {
@@ -394,7 +396,7 @@ export function createWristCameraPanels(root, left, right, redraw) {
     if (!source) throw Error('Camera unavailable');
     const options = preferences.get(id) ?? {
       crop: true,
-      level: source.mount.stream ? false : level,
+      level: source.mount.video || source.mount.stream || source.mount.matrix ? false : level,
       angle: 0,
     };
     preferences.set(id, options);
@@ -476,7 +478,7 @@ export function createWristCameraPanels(root, left, right, redraw) {
       if (switching || !source) remove(id);
       else {
         view.update(source);
-        if (!view.mount.stream) view.mount = source.mount;
+        view.mount = source.mount;
       }
     }
     for (const id of preferences.keys()) if (!available.has(id)) preferences.delete(id);
@@ -531,6 +533,13 @@ export function createWristCameraPanels(root, left, right, redraw) {
     selectSource,
     focusSource,
     groupSources,
+    selectedPreview() {
+      if (!active || area.hidden) return;
+      const id = active.cameraId;
+      const view = views.get(id);
+      if (!view) return;
+      return { id, label: sources.get(id).label, shot: view.canvas ?? view.mount };
+    },
     selectedSource: (id) => !!active && active === views.get(id)?.panel,
     showing: (id) => views.has(id),
     setReady(value) {
@@ -555,12 +564,18 @@ export function createWristCameraPanels(root, left, right, redraw) {
     },
     setLevel(value) {
       level = value;
-      for (const view of views.values()) if (!view.mount.stream) view.setLevel(value);
+      for (const view of views.values()) if (!view.manual) view.setLevel(value);
       sync();
       redraw();
     },
     get level() {
       return level;
+    },
+    previewPose(mount) {
+      if (draft) draft.mount = sources.get(draft.panel.cameraId).mount;
+      draft = mount && views.get(mount.id);
+      if (draft) draft.mount = mount;
+      redraw();
     },
     preview(canvas, mount) {
       if (preview) preview.canvas = null;
@@ -568,7 +583,7 @@ export function createWristCameraPanels(root, left, right, redraw) {
       redraw();
     },
     get views() {
-      const items = area.hidden ? [] : [...views.values()].filter((view) => !view.mount.stream);
+      const items = area.hidden ? [] : [...views.values()].filter((view) => view.mount.matrix || !view.manual);
       if (preview) items.push(preview);
       return items;
     },

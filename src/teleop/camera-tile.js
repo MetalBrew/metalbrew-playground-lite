@@ -1,4 +1,5 @@
 import { cameraInfo } from '../ui/camera-info.js';
+import { watchVideo } from '../sim2real/browser-camera.js';
 import SettingConfig from '@icon-park/svg/es/icons/SettingConfig';
 import Ungroup from '@icon-park/svg/es/icons/Ungroup';
 import Close from '@icon-park/svg/es/icons/Close';
@@ -43,10 +44,15 @@ export function cameraTile(id, source, options, { remove, redraw, select }) {
   panel.dataset.cameraId = id;
   panel.tabIndex = 0;
   const image = element('div', 'camera-image');
-  const canvas = element('canvas', 'camera-picture');
+  const { video } = source.mount;
+  const picture = element(video ? 'video' : 'canvas', 'camera-picture');
+  if (video) {
+    picture.muted = picture.autoplay = picture.playsInline = true;
+    picture.srcObject = video.srcObject;
+  } else picture.width = picture.height = 0;
   const fill = element('canvas', 'camera-fill');
   const plane = element('div', 'camera-plane');
-  plane.append(canvas, fill);
+  plane.append(picture, fill);
   image.append(plane);
   const caption = element('div', 'camera-caption');
   image.append(caption);
@@ -62,14 +68,14 @@ export function cameraTile(id, source, options, { remove, redraw, select }) {
     remove,
     caption,
     title: cameraInfo(source),
-    canvas,
+    canvas: video ? null : picture,
+    manual: Boolean(video || source.mount.stream || source.mount.matrix),
     mount: source.mount,
     painted,
     get level() {
       return options.level;
     },
   };
-  const manual = !!source.mount.stream;
   function toggle(text, name) {
     const row = element('label', 'notebook-input', text);
     const input = element('input', '');
@@ -86,7 +92,7 @@ export function cameraTile(id, source, options, { remove, redraw, select }) {
   }
   const horizon = toggle(msg.wrist.horizon, 'level');
   const angle = element('label', 'camera-angle');
-  if (manual) {
+  if (view.manual) {
     const input = element('input', '');
     input.type = 'range';
     input.min = -180;
@@ -105,45 +111,60 @@ export function cameraTile(id, source, options, { remove, redraw, select }) {
   const dismiss = button(t('关闭浮窗', 'Close window'), Close, remove, t('关闭浮窗', 'Close window'));
   menu.append(dismiss);
   view.dismiss = dismiss;
-  let lastFill = -Infinity;
+  let lastFill = -Infinity, unwatch, w, h;
   function painted() {
     const now = performance.now();
-    if (options.crop || now - lastFill < 65 || !canvas.width || !canvas.height) return;
+    if (options.crop || now - lastFill < 65) return;
+    const width = video ? picture.videoWidth : picture.width;
+    const height = video ? picture.videoHeight : picture.height;
+    if (!width || !height) return;
     lastFill = now;
-    const w = 336,
-      h = 224;
-    const picture = contain(w, h, canvas.width, canvas.height);
-    mirrorFill(fill.getContext('2d'), canvas, picture, w, h);
+    mirrorFill(fill.getContext('2d'), picture, contain(w, h, width, height), w, h);
+  }
+  function orient() {
+    const rotation = video ? view.mount.rotation : 0;
+    const turned = rotation % 180;
+    w = turned ? 224 : 336;
+    h = turned ? 336 : 224;
+    plane.style.rotate = rotation + 'deg';
+    plane.classList.toggle('quarter-turn', Boolean(turned));
+    fill.style.width = 100 + (200 * fillBleed) / w + '%';
+    fill.style.height = 100 + (200 * fillBleed) / h + '%';
   }
   function apply() {
     angle.hidden = !horizon.checked;
-    const degrees = manual && options.level ? options.angle : 0;
+    const degrees = view.manual && options.level ? options.angle : 0;
     const radians = (degrees * Math.PI) / 180;
     const scale = Math.abs(Math.cos(radians)) + 1.5 * Math.abs(Math.sin(radians));
     plane.style.transform = 'rotate(' + degrees + 'deg) scale(' + (options.crop ? scale : 1 / scale) + ')';
     fill.style.transform = 'scale(' + (options.crop ? 1 : scale * scale) + ')';
-    canvas.style.objectFit = options.crop ? 'cover' : 'contain';
+    picture.style.objectFit = options.crop ? 'cover' : 'contain';
     fill.hidden = options.crop;
-    fill.style.inset = (-fillBleed / 224) * 100 + '% ' + (-fillBleed / 336) * 100 + '%';
-    fill.style.width = 100 + (200 * fillBleed) / 336 + '%';
-    fill.style.height = 100 + (200 * fillBleed) / 224 + '%';
     lastFill = -Infinity;
-    painted();
+    if (video && !options.crop) unwatch ??= watchVideo(picture, painted);
+    else {
+      unwatch?.();
+      unwatch = null;
+      painted();
+    }
     redraw();
   }
   view.update = (next) => {
     menu.setAttribute('aria-label', next.label);
     view.title = cameraInfo(next);
+    if (video) orient();
   };
   view.setLevel = (value) => {
     options.level = horizon.checked = value;
     apply();
   };
+  orient();
   apply();
-  const stop = source.mount.stream?.(canvas, painted);
+  const stop = source.mount.stream?.(picture, painted);
   view.dispose = () => {
     if (menu.matches(':popover-open')) menu.hidePopover();
     stop?.();
+    unwatch?.();
     view.canvas = null;
     panel.remove();
   };

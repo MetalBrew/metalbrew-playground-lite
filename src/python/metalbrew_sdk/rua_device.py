@@ -9,10 +9,10 @@ from itertools import product
 import numpy as np
 from metalbrew_bridge import bridge
 
-from .arm import CLOSED, jaw_angle, target_pose
 from .browser import SelfCollision, wait
 from .camera import CameraFrame
-from .geometry import Pose, rotation_error, rotation_vector
+from .geometry import Pose, rotation_error, rotation_vector, target_pose
+from .jaw import CLOSED, jaw_angle
 from .robot import KeyIKError, Robot, joint_vector
 from .rua_hand import HandModel
 
@@ -51,9 +51,7 @@ def robot_state(robot, hands=False):
         "arms": {},
         "chains": {},
     }
-    if backend.environment == "real":
-        result["joints"] = {name: row[:1] for name, row in result["joints"].items()}
-    else:
+    if backend.environment == "sim":
         result["command"] = robot.rua_command
     result["targets"] = {name: row[2] for name, row in robot.rua_command.items()}
     result["error_rad"] = {

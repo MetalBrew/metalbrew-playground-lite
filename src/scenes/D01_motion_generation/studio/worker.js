@@ -13,14 +13,14 @@ const runClock = motionClock(tick);
 const send = (type, value = {}, transfer = []) => self.postMessage({ type, id: token, ...value }, transfer);
 const runtime = () => backend.runtime;
 
-function advance() {
+function advance(index) {
   const { target } = runtime();
   if (transition) {
     if (advancePoseTransition(transition, 0.01, target)) transition = null;
     return;
   }
   const { positions, last, loop, continuous } = playback;
-  playback.index++;
+  playback.index = index ?? playback.index + 1;
   if (playback.index >= last) {
     if (!loop) {
       playback.index = last;
@@ -48,7 +48,7 @@ function sendMotion(done, stationary = done) {
 }
 
 function tick() {
-  if (transition || playback?.playing) advance();
+  if (transition || (playback?.playing && !playback.audioClock)) advance();
   applyTarget();
   runtime().data.time += 0.01;
   const stopped = !transition && !playback?.playing;
@@ -57,7 +57,7 @@ function tick() {
     if (stopped) motionSequence = null;
   }
   if (stopped) frame();
-  return !stopped;
+  return !!transition || (!stopped && !playback.audioClock);
 }
 
 function snapshot() {
@@ -77,6 +77,7 @@ function frame(sequence = playback?.sequence) {
     time: playback ? playback.index / 100 : 0,
     playing: !!playback?.playing,
     advancing: !!playback?.playing && !transition,
+    audioClock: playback?.audioClock,
     loop: playback?.loop,
     finished: playback?.finished,
     sequence,
@@ -281,7 +282,16 @@ async function request(message) {
   if (message.id !== token) return;
   if (message.type === 'next-frame') {
     if (idle) snapshot();
-    else if (transition || playback?.playing) frame();
+    else if (transition || playback?.playing) {
+      if (playback?.audioClock && !transition && message.sequence === playback.sequence) {
+        const index = Math.round(message.time * 100);
+        runtime().data.time += (index - playback.index) / 100;
+        advance(index);
+        applyTarget();
+        if (transition) runClock(true);
+      }
+      frame();
+    }
     return;
   }
   if (message.type === 'compiler') {
@@ -335,6 +345,7 @@ async function request(message) {
       track: message.track,
       loop: message.loop,
       continuous: message.continuous ?? message.loop,
+      audioClock: message.audioClock && !message.real,
       sequence: message.sequence,
       playing: message.type === 'play',
       index,

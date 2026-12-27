@@ -185,15 +185,15 @@ def exercise(browser):
     menu.locator("button[type=submit]").click()
     page.evaluate("""async () => {
       const list = await nodes.agent({action:'edit',id:'Desk',name:'Front',fov:35});
-      const {image,width} = await nodes.agent({action:'read',id:'Cyan/head'});
-      if(width!==640 || list.mounted.length!==3)throw Error('Head camera');
+      const {image,width,height} = await nodes.agent({action:'read',id:'Cyan/head'});
+      if(width!==1280 || height!==720 || list.mounted.length!==3)throw Error('Head camera');
       if(!image.startsWith('data:image/jpeg')||list.nodes[1].note!=='侧面'||list.nodes[1].fov!==35)throw Error('Camera edit');
       await nodes.agent({action:'remove',id:'Front'});
       if(JSON.parse(rt.project.files.get('playground.json')).cameras.length!==1)throw Error('Camera manifest');
     }""")
     head = menu.locator('[data-wrist-camera-side="2"]')
     head.click()
-    page.wait_for_function("document.querySelector('.camera-picture')?.width===336")
+    page.wait_for_function("document.querySelector('.camera-picture')?.width===1280")
     assert "头部广角" in page.locator(".camera-group").text_content()
     menu.locator(".camera-head > button").last.click()
     page.locator(".camera-lenses label").filter(has_text="左目").click()
@@ -309,8 +309,8 @@ def exercise(browser):
         const result=await h.python({code:[
           "assert robot.external_cameras()[0]['id']=='Top'",
           "e=robot.external('Top')",
-          "assert e.rgb.shape==(480,640,3) and e.focal>0 and e.position is None and e.rotation is None",
-          "assert robot.onboard('head').rgb.shape==(480,640,3)",
+          "assert e.rgb.shape==(720,1280,3) and e.focal>0 and e.position is None and e.rotation is None",
+          "assert robot.onboard('head').rgb.shape==(720,1280,3)",
           "robot.look(e)"
         ].join('\\n')});
         if(!result.success||result.framesForChat.length!==1)throw Error(result.output);
@@ -383,8 +383,8 @@ def exercise(browser):
     assert menu.is_visible() and page.locator("#sim2real-code").is_visible()
     assert page.locator(".cr-robot-name").inner_text() == "暂无机器人"
     assert menu.locator(".nb-robot-row[data-backend=sim][inert]").count() >= 2
-    page.wait_for_function("""()=>{const views=document.querySelectorAll('.camera-picture');
-      return views.length===2 && [...views].every(c=>c.width>300 && c.height!==150)}""")
+    page.wait_for_function("""()=>{const views=document.querySelectorAll('video.camera-picture');
+      return views.length===2 && [...views].every(v=>v.videoWidth>300 && v.videoHeight>0 && !v.paused)}""")
     page.evaluate("""async()=>{
       const {nodes:[camera,top]}=await nodes.agent({action:'list'});
       if(top.nodeName!=='工作台'||top.note!=='顶部'||top.fov!==70||nodes.visible('R1').length!==2)throw Error('Second camera metadata');
@@ -418,7 +418,7 @@ def exercise(browser):
         """async()=>{const image=await nodes.agent({action:'read',id:nodes.visible('R1')[0].id}); return image.width < image.height}"""
     )
     page.wait_for_function(
-        "[...document.querySelectorAll('.camera-picture')].some(c=>c.height>c.width)"
+        "[...document.querySelectorAll('video.camera-picture')].some(v=>v.clientHeight>v.clientWidth)"
     )
     node.locator("video").last.evaluate(
         "v => v.srcObject.getVideoTracks()[0].dispatchEvent(new Event('ended'))"
@@ -456,7 +456,7 @@ def exercise(browser):
     local.locator(":scope > button").click()
     local.locator(".local-lenses button").first.click()
     page.wait_for_function("rt.status().backend==='real'&&!rt.status().switching")
-    page.wait_for_function("document.querySelector('.camera-picture')?.width>300")
+    page.wait_for_function("document.querySelector('video.camera-picture')?.videoWidth>300")
     assert menu.is_visible() and "本机" in menu.locator(".sim2real-row").inner_text()
     assert page.evaluate("""async()=>{const id=nodes.visible('R1')[0].id;
       const frame=await nodes.rua({op:'read',id},'R1');return frame.rgb.length>0}""")

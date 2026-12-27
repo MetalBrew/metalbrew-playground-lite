@@ -1,21 +1,5 @@
 import { msg } from '../locales/index.js';
 
-export async function openCamera(deviceId) {
-  if (!navigator.mediaDevices?.getUserMedia) throw Error(msg.camera.secureContext);
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: {
-      ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'environment' }),
-      width: { ideal: 1280, max: 1280 },
-      height: { ideal: 720, max: 720 },
-      frameRate: { ideal: 30, max: 30 },
-    },
-  });
-  const [track] = stream.getVideoTracks();
-  track.contentHint = 'motion';
-  return stream;
-}
-
 export async function cameraInputs() {
   if (!navigator.mediaDevices?.enumerateDevices) throw Error(msg.camera.secureContext);
   return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');

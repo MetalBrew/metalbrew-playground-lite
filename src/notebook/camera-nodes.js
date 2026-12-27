@@ -1,4 +1,4 @@
-import { drawCamera, watchVideo } from '../sim2real/browser-camera.js';
+import { drawCamera } from '../sim2real/browser-camera.js';
 import { realCameraKey } from '../sim2real/devices.js';
 import { streamCamera } from '../sim2real/camera-preview.js';
 import { cameraLayout, cameraChannels } from '../workspace/cameras.js';
@@ -18,9 +18,8 @@ function pixels(width, height) {
   canvas.height = height;
   return canvas.getContext('2d');
 }
-function draw({ width, height, rgb }, ctx = pixels(width, height)) {
-  if (ctx.canvas.width !== width) ctx.canvas.width = width;
-  if (ctx.canvas.height !== height) ctx.canvas.height = height;
+function draw({ width, height, rgb }) {
+  const ctx = pixels(width, height);
   const image = ctx.createImageData(width, height);
   for (let i = 0, j = 0; i < rgb.length;) {
     image.data[j++] = rgb[i++];
@@ -76,12 +75,11 @@ async function readReal(camera, crop) {
     rgb[j++] = data[i++];
     i++;
   }
-  return { ...view, width, height, rgb, sequence };
+  return { ...view, width, height, rgb, sequence, fov: camera.fov };
 }
 
 export function createCameraNodes({ project, entry, stage, lab, state, changed }) {
   const events = new EventTarget();
-  let draft;
   const sim = () => cameraLayout(entry.config);
   const backend = () => {
     const { mode, switching } = state();
@@ -188,13 +186,13 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
       refresh();
     } else cameraEvents.dispatchEvent(new Event('change'));
   }
-  async function read(id, robot, preview = false, crop) {
+  async function read(id, robot, crop) {
     const mode = backend(),
       version = revision;
     const node = (mode === 'sim' ? sim() : realCameras()).find((c) => c.id === id);
     const body =
       !node &&
-      (preview || robot ? previews(mode) : mounted(mode)).find(
+      (robot ? previews(mode) : mounted(mode)).find(
         (c) => c.id === id && (!robot || c.robot === robot),
       );
     if (!body && (!node || (robot && !allowed(node, robot, mode)))) throw Error('Camera unavailable: ' + id);
@@ -202,8 +200,8 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     if (mode === 'sim') {
       const pose = body
         ? await lab({ action: 'camera', camera: body.robot + '/' + body.name })
-        : virtualCamera(preview && draft?.id === id ? draft : node);
-      frame = await stage.captureCamera(pose.resolution || preview ? pose : { ...pose, resolution: [640, 480] });
+        : virtualCamera(node);
+      frame = await stage.captureCamera(pose);
       if (crop) {
         const { width, height, rgb } = frame;
         const view = region(width, height, crop);
@@ -215,25 +213,45 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
         frame = { ...frame, ...view, rgb: pixels };
       }
     } else frame = await readReal(body || node, crop);
-    if (backend() !== mode || (!preview && revision !== version)) throw Error('Camera changed');
+    if (backend() !== mode || revision !== version) throw Error('Camera changed');
     const { rgb, width, height, sequence, principal, fullHeight } = frame;
     return { rgb, width, height, sequence, principal, fullHeight, fov: node?.fov ?? frame.fov, fisheye: frame.fisheye };
   }
-  async function rua({ op, id, crop }, robot) {
+  async function rua({ op, id, crop, live }, robot) {
     if (op === 'list') return { json: JSON.stringify(visible(robot)) };
     if (op === 'views') {
-      const sources = [];
-      for (const node of visible(robot)) sources.push(['external/' + node.id, node.id, 'external']);
-      const entries = await Promise.all(
-        sources.map(async ([key, source, sync]) => {
-          try {
-            return [key, await cameraFrame(source, robot, sync)];
-          } catch (error) {
-            return [key, { error: error.message }];
-          }
-        }),
-      );
-      return { views: Object.fromEntries(entries) };
+      const mode = backend(),
+        version = revision;
+      const sources = live ? mounted(mode).filter((c) => c.robot === robot) : [];
+      for (const node of mode === 'sim' ? sim() : realCameras())
+        if (allowed(node, robot, mode)) sources.push(node);
+      if (!sources.length) return { views: {} };
+      let frames;
+      if (mode === 'sim') {
+        const poses = await Promise.allSettled(
+          sources.map(async (c) =>
+            c.robot ? lab({ action: 'camera', camera: c.robot + '/' + c.name }) : virtualCamera(c),
+          ),
+        );
+        const ready = poses.filter((p) => p.status === 'fulfilled').map((p) => p.value);
+        const rendered = [];
+        for (let i = 0; i < ready.length; i += 3)
+          rendered.push(...await stage.captureCamera.batch(ready.slice(i, i + 3), true));
+        let i = 0;
+        frames = poses.map((p) => (p.status === 'fulfilled' ? rendered[i++] : p));
+      } else {
+        frames = await Promise.allSettled(sources.map((c) => readReal(c)));
+      }
+      const changed = backend() !== mode || revision !== version;
+      const views = {};
+      sources.forEach((c, i) => {
+        const { status, value, reason } = frames[i];
+        const key = c.robot ? c.key : 'external/' + c.id;
+        if (changed) views[key] = { error: 'Camera changed' };
+        else if (status === 'rejected') views[key] = { error: reason.message };
+        else views[key] = cameraFrame(c.id, c.robot ? 'onboard' : 'external', value);
+      });
+      return { views };
     }
     if (op === 'onboard') {
       const match = previews(backend()).find((c) => c.robot === robot && (c.key === id || c.lens === id));
@@ -241,10 +259,10 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
       id = match.id;
     } else if (op !== 'read' || typeof id !== 'string' || id.includes('/'))
       throw Error('Unknown camera operation');
-    return cameraFrame(id, robot, op === 'onboard' ? 'onboard' : 'external', crop);
+    return cameraFrame(id, op === 'onboard' ? 'onboard' : 'external', await read(id, robot, crop), crop);
   }
-  async function cameraFrame(id, robot, sync, crop) {
-    const { width, height, rgb, sequence, fov, principal, fullHeight, fisheye } = await read(id, robot, false, crop);
+  function cameraFrame(id, sync, frame, crop) {
+    const { width, height, rgb, sequence, fov, principal, fullHeight, fisheye } = frame;
     const focal = fov ? (fullHeight ?? height) / (2 * Math.tan((fov * Math.PI) / 360)) : null;
     return {
       rgb,
@@ -292,51 +310,11 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
       })),
     };
   }
-  function stream(id, canvas, onError, painted) {
-    if (backend() === 'real') {
-      const camera = [...realCameras(), ...previews('real')].find((c) => c.id === id);
-      if (!camera) throw Error('Camera unavailable');
-      if (camera.video) {
-        const context = canvas.getContext('2d');
-        return watchVideo(camera.video, () => {
-          drawCamera(camera, context);
-          painted?.();
-        });
-      }
-      return streamCamera(camera.connection, camera.name, canvas, onError, painted);
-    }
-    let stopped = false,
-      timer;
-    async function tick() {
-      if (stopped) return;
-
-      if (!document.hidden && !state().switching)
-        try {
-          const frame = await read(id, null, true);
-          if (!stopped) {
-            draw(frame, canvas.getContext('2d'));
-            painted?.();
-          }
-        } catch (e) {
-          if (stopped) return;
-          if (!state().switching) return onError(e);
-        }
-      if (!stopped) timer = setTimeout(tick, 85);
-    }
-    void tick();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
-  }
   return {
     events,
     list,
     mounted,
     previews,
-    previewPose(value) {
-      draft = value;
-    },
     onboard,
     edit,
     access,
@@ -346,7 +324,10 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     },
     agent,
     rua,
-    stream,
+    stream(id, canvas, onError, painted) {
+      const { connection, name } = previews('real').find((c) => c.id === id);
+      return streamCamera(connection, name, canvas, onError, painted);
+    },
     refresh,
     dispose() {
       disposed = true;

@@ -255,7 +255,6 @@ export default defineConfig(({ command, mode }) => ({
       '@jupyter-widgets/base',
       '@jupyter-widgets/base-manager',
       '@jupyter-widgets/controls',
-      '@jupyter-widgets/output',
       '@lumino/widgets',
     ],
   },

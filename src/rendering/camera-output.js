@@ -47,10 +47,10 @@ export function createCameraOutput({ renderer, scene }, camera, width, height, s
     return output;
   }
   return {
-    render(fisheye) {
+    render(fisheye, live = false) {
       if (fisheye) return renderFisheye(fisheye);
       renderer.setRenderTarget(output);
-      if (performanceMode) {
+      if (live || performanceMode) {
         occlusion?.dispose();
         occlusion = null;
         renderer.render(scene, camera);

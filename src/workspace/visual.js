@@ -15,48 +15,44 @@ import {
   TextureLoader,
 } from 'three';
 import { embeddedGLB } from './glb.js';
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { normalizePath } from './store.js';
 import { parseOBJ } from './obj.js';
 import { virtualCamera } from './observation.js';
 
-const xyz = z.array(z.number()).length(3);
-const id = z.string().min(1);
+const xyz = z.array(z.number()).check(z.length(3));
+const id = z.string().check(z.minLength(1));
 const meshData = z.object({
-  vertices: z.array(xyz).min(3),
-  triangles: z.array(z.array(z.number().int().nonnegative()).length(3)).min(1),
+  vertices: z.array(xyz).check(z.minLength(3)),
+  triangles: z.array(z.array(z.int().check(z.nonnegative())).check(z.length(3))).check(z.minLength(1)),
 });
-const camera = z
-  .object({
-    id,
-    position: xyz,
-    target: xyz,
-    fov: z.number().min(8).max(140).optional(),
-    resolution: z.array(z.number().int().positive().max(4096)).length(2).optional(),
-    ev: z.number().optional(),
-  })
-  .strict();
-const node = z
-  .object({
-    id,
-    parent: id.optional(),
-    body: id.optional(),
-    replace: z.boolean().optional(),
-    position: xyz.optional(),
-    rotation: xyz.optional(),
-    scale: xyz.optional(),
-    type: z.enum(['group', 'box', 'plane', 'sphere', 'cylinder', 'mesh', 'glb', 'light']),
-    size: z.array(z.number().positive()).optional(),
-    color: z.string().optional(),
-    intensity: z.number().nonnegative().optional(),
-    metalness: z.number().min(0).max(1).optional(),
-    roughness: z.number().min(0).max(1).optional(),
-    ...meshData.partial().shape,
-    file: id.optional(),
-    texture: id.optional(),
-  })
-  .strict();
-const schema = z.object({ nodes: z.array(node), cameras: z.array(camera).default([]) }).strict();
+const camera = z.strictObject({
+  id,
+  position: xyz,
+  target: xyz,
+  fov: z.optional(z.number().check(z.gte(8), z.lte(140))),
+  resolution: z.optional(z.array(z.int().check(z.positive(), z.lte(4096))).check(z.length(2))),
+  ev: z.optional(z.number()),
+});
+const node = z.strictObject({
+  id,
+  parent: z.optional(id),
+  body: z.optional(id),
+  replace: z.optional(z.boolean()),
+  position: z.optional(xyz),
+  rotation: z.optional(xyz),
+  scale: z.optional(xyz),
+  type: z.enum(['group', 'box', 'plane', 'sphere', 'cylinder', 'mesh', 'glb', 'light']),
+  size: z.optional(z.array(z.number().check(z.positive()))),
+  color: z.optional(z.string()),
+  intensity: z.optional(z.number().check(z.nonnegative())),
+  metalness: z.optional(z.number().check(z.gte(0), z.lte(1))),
+  roughness: z.optional(z.number().check(z.gte(0), z.lte(1))),
+  ...z.partial(meshData).shape,
+  file: z.optional(id),
+  texture: z.optional(id),
+});
+const schema = z.strictObject({ nodes: z.array(node), cameras: z._default(z.array(camera), []) });
 
 async function build(spec, project) {
   const { type, size = [], color } = spec;

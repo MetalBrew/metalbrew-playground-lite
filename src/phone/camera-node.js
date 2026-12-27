@@ -8,7 +8,8 @@ import { toggleField } from '../ui/toggle-field.js';
 import { createMobileShell } from './mobile-shell.js';
 import { phoneDeviceName } from './pairing.js';
 import { publishCameras } from './camera-publisher.js';
-import { cameraInputs, openCamera, watchVideo } from '../sim2real/browser-camera.js';
+import { cameraInputs, watchVideo } from '../sim2real/browser-camera.js';
+import { openCamera } from '../vision/camera-access.js';
 import { cameraError, stopStream } from '../gesture/camera.js';
 import { bindCameraPreview, cameraPreview } from '../gesture/camera-preview.js';
 import { calibrateCamera } from '../gesture/focal-calibration.js';
@@ -250,7 +251,7 @@ function add(device, i, initial) {
     cameras.set(camera.name, camera);
     update();
     try {
-      const media = stream ?? (await openCamera(device.deviceId));
+      const media = stream ?? (await openCamera(device));
       if (!row.isConnected) return stopStream(media);
       row.hidden = false;
       preview = bindCameraPreview(frame);

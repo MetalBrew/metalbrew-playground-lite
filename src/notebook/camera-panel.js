@@ -3,6 +3,9 @@ import Plus from '@icon-park/svg/es/icons/Plus';
 import Down from '@icon-park/svg/es/icons/Down';
 import { toggleField } from '../ui/toggle-field.js';
 import { cameraSprites } from './camera-sprites.js';
+import { Matrix4 } from 'three';
+import { cameraOrientation } from '../workspace/observation.js';
+import { realCameras } from '../sim2real/camera-nodes.js';
 import { positionButton } from './placement.js';
 import Edit from '@icon-park/svg/es/icons/Edit';
 import Close from '@icon-park/svg/es/icons/Close';
@@ -19,6 +22,11 @@ import { lensName, cameraInfo } from '../ui/camera-info.js';
 import './camera-panel.css';
 
 const t = (zh, en) => (locale === 'zh' ? zh : en);
+const basis = new Matrix4().makeRotationX(-Math.PI / 2);
+function environmentMount({ position, target, fov }) {
+  const matrix = cameraOrientation(position, target).setPosition(...position).premultiply(basis);
+  return { matrix, fov };
+}
 export function cameraPanel({
   menu,
   nodes,
@@ -46,7 +54,7 @@ export function cameraPanel({
     previewPose(null);
   }
   function previewPose(value, placement = true) {
-    nodes.previewPose(value);
+    wristCameras.previewPose(value && { id: value.id, ...environmentMount(value) });
     markers.preview(value, placement);
   }
   const addLabel = t('添加相机', 'Add camera');
@@ -124,7 +132,7 @@ export function cameraPanel({
     actions.hidden = physical && !connect;
     items.replaceChildren();
     const modes = [mode(), physical ? 'sim' : 'real'];
-    const external = nodes.list(mode());
+    const external = physical ? realCameras() : nodes.list(mode());
     const sources = new Map();
     const primary = [];
     function source(id, info, mount) {
@@ -231,7 +239,7 @@ export function cameraPanel({
         const item = row(backend);
         const display = note || label || id;
         const data = { label: display, device: nodeName ?? t('仿真场景', 'Simulation'), backend, fov };
-        if (!item.inert) source(id, data);
+        if (!item.inert) source(id, data, physical ? node : environmentMount(node));
         const info = cameraInfo(data);
         const name = info.querySelector('bdi');
         const identity = element('strong', '');

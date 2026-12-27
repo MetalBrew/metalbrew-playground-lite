@@ -46,7 +46,9 @@ export function createSpeechPlayback(onError) {
       player.muted = value;
     },
     time(state) {
-      return wanted && state.track === track ? player.currentTime : state.time;
+      return state.track === track && (wanted || (state.audioClock && player.ended))
+        ? player.currentTime
+        : state.time;
     },
     sync(state, action) {
       if (!state.track || !(action?.mix ?? action?.audio)) {
@@ -61,10 +63,11 @@ export function createSpeechPlayback(onError) {
       if (state.track !== track || wrapped) cue(state.track, action, Math.min(state.time, duration));
       const playing = state.advancing && (wanted || state.time < duration) && !player.ended;
       if (playing) {
-        const drift = state.time - player.currentTime;
-        const rate = state.rate ?? 1;
-        const correction = Math.abs(drift) < 0.035 ? 0 : (drift / rate) * 1.6;
-        player.playbackRate = Math.max(0.0625, rate * Math.max(0.4, Math.min(1.2, 1 + correction)));
+        if (!state.audioClock) {
+          const drift = state.time - player.currentTime;
+          const rate = Math.abs(drift) < 0.035 ? 1 : Math.max(0.96, Math.min(1.04, 1 + drift * 0.5));
+          if (player.playbackRate !== rate) player.playbackRate = rate;
+        } else if (player.playbackRate !== 1) player.playbackRate = 1;
         if (!wanted) {
           const snapshot = revision;
           wanted = true;

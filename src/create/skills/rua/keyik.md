@@ -1,5 +1,5 @@
-- robot.goto(xyz, speed=.15) keeps orientation. Add by=delta, relative to current TCP if xyz omitted. Set quaternion=wxyz or yaw,pitch,roll in degrees (Z-Y-X, positive pitch down).
-  robot.arc(center, angle, axis='z') rotates TCP and orientation, right-hand degrees up to 180. On gripper sides grip= overlaps opening with travel.
-  robot.goto(left=xyz, right=xyz) accepts xyz or xyz+wxyz per side and returns .tcps.
-  dry_run=True returns a plan without motion. With dry_run=True, goto accepts yaw and pitch lists and returns the first feasible .yaw and .pitch (yaw varies slowest). Execution accepts scalar angles only. A rejected move raises ValueError before motion.
-  .ok reports command completion. .ik_error and .duration are estimates. Measured .at, .tcp, .error_m and .err_deg may lag. Compare fresh samples before correcting.
+- robot.goto(xyz,speed=.15) 保持朝向，by=delta 叠加偏移，省略 xyz 时相对当前 TCP。用 quaternion=wxyz 或 yaw、pitch、roll 指定朝向（度，按 Z-Y-X 顺序旋转，零姿态下正偏航向左、正俯仰向下）。
+  robot.arc(center,angle,axis='z') 绕基座系指定轴同步旋转 TCP 位置和朝向，角度范围 ±180°。夹爪侧用 grip= 同步调节开度。
+  robot.goto(left=xyz,right=xyz) 每侧可传 xyz 或 xyz+wxyz，返回 .tcps。
+  dry_run=True 只规划，此时 goto 可传 yaw 和 pitch 列表，返回首组可行的 .yaw 和 .pitch（外层遍历 yaw）。执行时角度只传标量，拒绝的动作在运动前抛出 ValueError。
+  .ok 表示命令完成，.ik_error 和 .duration 为估计值，实测 .at、.tcp、.error_m、.err_deg 可能滞后。

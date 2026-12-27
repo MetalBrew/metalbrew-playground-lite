@@ -1,13 +1,13 @@
 import { randomUUID } from '../../../authoring/uuid.js';
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { loadSpeechKey } from '../../../authoring/api-config.js';
 import { studioState as state } from './store.js';
 import { motionPath } from './workspace.js';
 import { speechTiming } from './speech-data.js';
 import { synthesizeMinimax } from './minimax.js';
 
-const path = z.string().min(1);
-const seconds = z.number().min(0).max(120);
+const path = z.string().check(z.minLength(1));
+const seconds = z.number().check(z.gte(0), z.lte(120));
 const number = z.number();
 const base = '/examples/D01_motion_generation/';
 function summary({ id, metadata, report, example }) {
@@ -73,12 +73,12 @@ export function motionTools({ action, active, access, signal, media, text, edita
     'Compile a workspace JSON, validate in MuJoCo, publish to the library and display its card. For instrumental performances, check_sync against the final draft and measure_pose before delivery. Choose version and optional target id. Empty audio ID removes a track. Never plays it.',
     {
       path,
-      name: path.max(60),
-      id: path.optional(),
-      version: z.number().int().positive(),
-      scripts: z.array(path).optional(),
-      music_id: z.string().optional(),
-      speech_id: z.string().optional(),
+      name: path.check(z.maxLength(60)),
+      id: z.optional(path),
+      version: z.int().check(z.positive()),
+      scripts: z.optional(z.array(path)),
+      music_id: z.optional(z.string()),
+      speech_id: z.optional(z.string()),
     },
     async (input, progress) => {
       const { name, id, version } = input;
@@ -107,9 +107,9 @@ export function motionTools({ action, active, access, signal, media, text, edita
     'measure_pose',
     'Measure head position and forward direction, palms and fingertips for joint maps in radians, or sample a motion JSON at times in seconds.',
     {
-      poses: z.array(z.record(z.string(), number)).min(1).max(8).optional(),
-      path: path.optional(),
-      times: z.array(seconds).min(1).max(8).optional(),
+      poses: z.optional(z.array(z.record(z.string(), number)).check(z.minLength(1), z.maxLength(8))),
+      path: z.optional(path),
+      times: z.optional(z.array(seconds).check(z.minLength(1), z.maxLength(8))),
     },
     async ({ poses, path, times }) => {
       if (poses) return { poses: await motion.call('measure_pose', poses) };
@@ -131,8 +131,8 @@ export function motionTools({ action, active, access, signal, media, text, edita
     'Read the Walzer guide and a relevant example first. Render a saved .music.js file. Inspect counts, levels and timing. Use the full saved events for note-by-note sync.',
     {
       path,
-      intensity: number.min(0).max(1).optional(),
-      output: path.optional(),
+      intensity: z.optional(number.check(z.gte(0), z.lte(1))),
+      output: z.optional(path),
     },
     async ({ path, intensity, output = 'work/music.json' }) => {
       const ref = await editable(output);
@@ -161,7 +161,7 @@ export function motionTools({ action, active, access, signal, media, text, edita
     'Synthesize lines from a workspace JSON array or {lines}. Read the speech guide returned by list_motions. Returns speech_id and timing JSON.',
     {
       path,
-      output: path.optional(),
+      output: z.optional(path),
     },
     async ({ path, output = 'work/speech.json' }) => {
       const ref = await editable(output);
@@ -182,8 +182,8 @@ export function motionTools({ action, active, access, signal, media, text, edita
     'Estimate and retarget video joint poses into workspace JSON.',
     {
       path,
-      mirrored: z.boolean().optional(),
-      output: path.optional(),
+      mirrored: z.optional(z.boolean()),
+      output: z.optional(path),
     },
     async ({ path, mirrored, output = 'work/reference.json' }) => {
       const { analyzeVideo } = await import('./references.js');

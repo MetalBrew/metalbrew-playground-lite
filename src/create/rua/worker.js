@@ -4,7 +4,10 @@ import { Downloads } from '../../scenes/downloads.js';
 import session from './session.py?raw';
 
 const sources = import.meta.glob(
-  '../../python/metalbrew_sdk/{geometry,rua,browser,messages,camera/frame,camera/camera,camera/vision,camera/tags}.py',
+  [
+    '../../python/metalbrew.py',
+    '../../python/metalbrew_sdk/{geometry,jaw,rua,browser,messages,camera/frame,camera/camera,camera/vision,camera/tags}.py',
+  ],
   { eager: true, query: '?raw', import: 'default' },
 );
 
@@ -18,8 +21,8 @@ function reserve(sizes, currentOnly = false) {
   self.postMessage({ planned });
 }
 
-let request,
-  output = '',
+const requests = new Map();
+let output = '',
   sourceEnd = 0;
 function print(line) {
   output += line + '\n';
@@ -47,9 +50,10 @@ async function init() {
       self.postMessage({ activity });
     },
     invoke(payload, type) {
-      if (!sourceEnd || request) throw Error('Robot busy');
+      const views = type === 'views';
+      if (!sourceEnd || requests.has(views)) throw Error('Robot busy');
       return new Promise((resolve) => {
-        request = resolve;
+        requests.set(views, resolve);
         self.postMessage({ payload, type });
       });
     },
@@ -64,7 +68,7 @@ async function init() {
   });
   py.setStdout({ batched: print });
   py.setStderr({ batched: print });
-  return py.runPython(session + '\nexecute');
+  return { py, execute: py.runPython(session + '\nexecute') };
 }
 
 const ready = init().catch((error) => self.postMessage({ error: error.message }));
@@ -72,14 +76,16 @@ let queue = Promise.resolve(),
   prefix = '';
 self.onmessage = ({ data }) => {
   if (data.reply) {
-    const resolve = request;
-    request = null;
+    const resolve = requests.get(data.views);
+    requests.delete(data.views);
     resolve?.(data.reply);
     return;
   }
   queue = queue.then(async () => {
-    const execute = await ready;
-    if (!execute) return;
+    const runtime = await ready;
+    if (!runtime) return;
+    if (data.reset) return runtime.py.runPython('reset()');
+    const { execute } = runtime;
     if (data.skills && (await execute.callPromising(data.skills, false, data.keyik)) == null) prefix = null;
     let saved;
     if (prefix !== null) {

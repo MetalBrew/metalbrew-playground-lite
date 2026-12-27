@@ -3,15 +3,14 @@ import { msg } from '../locales/index.js';
 import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { createCameraOutput } from './camera-output.js';
 import { emissionLayer } from './render-state.js';
-
-const preview = [336, 224];
-
+import { cameraPeriod, cameraResolution } from '../simulation/wrist-camera-mounts.js';
 
 export function createWristCameraView(stage, reportError) {
   const { renderer, invalidate } = stage;
-  const camera = new PerspectiveCamera(100, preview[0] / preview[1], 0.005, 100);
+  const [width, height] = cameraResolution;
+  const camera = new PerspectiveCamera(100, width / height, 0.005, 100);
   camera.layers.enable(emissionLayer);
-  const pipelines = new Map();
+  const pipeline = createCameraOutput(stage, camera, width, height);
   const matrix = new Matrix4(),
     upright = new Matrix4();
   const localPosition = new Vector3(),
@@ -21,11 +20,11 @@ export function createWristCameraView(stage, reportError) {
     lookAt = new Vector3(),
     worldUp = new Vector3(0, 1, 0);
   const buffers = new WeakMap();
-  let lastFrame = -Infinity,
+  const slots = [0, 1];
+  let nextFrame = 0,
     lastRevision = -1,
     failed = false;
-  let pending = false,
-    refresh = false,
+  let refresh = false,
     disposed = false;
   let correction = 1,
     from = 1,
@@ -33,16 +32,19 @@ export function createWristCameraView(stage, reportError) {
     correctionTime = 0,
     lastCorrectionFrame = 0;
 
-  function capture(visual, view) {
+  function capture(visual, view, slot, time) {
     const { mount, canvas } = view;
-    const body = visual.added?.get(mount.body) ?? visual.bodies[mount.body];
-    if (!body) throw new Error(msg.wrist.mount);
-    const { position, quaternion, fov } = mount;
-    localPosition.fromArray(position);
-    localRotation.set(quaternion[1], quaternion[2], quaternion[3], quaternion[0]);
-    matrix.makeRotationFromQuaternion(localRotation).setPosition(localPosition).premultiply(body.matrixWorld);
-    matrix.decompose(camera.position, camera.quaternion, camera.scale);
-    const amount = view.level ?? correction;
+    if (mount.matrix) mount.matrix.decompose(camera.position, camera.quaternion, camera.scale);
+    else {
+      const body = visual.added?.get(mount.body) ?? visual.bodies[mount.body];
+      if (!body) throw new Error(msg.wrist.mount);
+      const { position, quaternion } = mount;
+      localPosition.fromArray(position);
+      localRotation.set(quaternion[1], quaternion[2], quaternion[3], quaternion[0]);
+      matrix.makeRotationFromQuaternion(localRotation).setPosition(localPosition).premultiply(body.matrixWorld);
+      matrix.decompose(camera.position, camera.quaternion, camera.scale);
+    }
+    const amount = mount.matrix ? 0 : view.level ?? correction;
     if (amount) {
       forward.set(0, 0, -1).applyQuaternion(camera.quaternion);
       if (Math.abs(forward.dot(worldUp)) < 0.999) {
@@ -52,19 +54,11 @@ export function createWristCameraView(stage, reportError) {
       }
     }
     camera.near = mount.near ?? 0.005;
-    const [width, height] = mount.resolution ?? preview;
     if (!mount.fisheye) {
-      camera.aspect = width / height;
-      camera.fov = fov;
+      camera.fov = mount.fov;
       camera.updateProjectionMatrix();
     }
-    const key = width * 65536 + height;
-    let pipeline = pipelines.get(key);
-    if (!pipeline) {
-      pipeline = createCameraOutput(stage, camera, width, height);
-      pipelines.set(key, pipeline);
-    }
-    const output = pipeline.render(mount.fisheye);
+    const output = pipeline.render(mount.fisheye, true);
     let buffer = buffers.get(canvas);
     if (!buffer || canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
@@ -73,13 +67,16 @@ export function createWristCameraView(stage, reportError) {
       buffer = {
         context,
         image: context.createImageData(width, height),
-        pixels: new Uint8Array(width * height * 4),
+        pixels: [],
+        time: -Infinity,
       };
       buffers.set(canvas, buffer);
     }
-    const { context, image, pixels } = buffer;
+    const { context, image } = buffer;
+    const pixels = buffer.pixels[slot] ??= new Uint8Array(image.data.length);
     return renderer.readRenderTargetPixelsAsync(output, 0, 0, width, height, pixels).then(() => {
-      if (disposed || view.canvas !== canvas || view.mount !== mount) return;
+      if (disposed || view.canvas !== canvas || view.mount !== mount || buffer.time > time) return;
+      buffer.time = time;
       const row = width * 4;
       for (let y = 0; y < height; y++)
         image.data.set(pixels.subarray((height - 1 - y) * row, (height - y) * row), y * row);
@@ -91,6 +88,8 @@ export function createWristCameraView(stage, reportError) {
   return {
     update(visual, views, level, revision, force) {
       if (disposed) return;
+      stage.setPreviewing(views.length > 0);
+      visual.setPreviewing(views.length > 0);
       const now = performance.now();
       const target = Number(level);
       if (!views.length || motion.reduced()) {
@@ -107,10 +106,13 @@ export function createWristCameraView(stage, reportError) {
         return;
       }
       refresh ||= force;
-      if (pending) return;
+      if (!slots.length) return;
       const changing = correction !== to;
-      if (!refresh && (failed || (!changing && (revision.scene === lastRevision || now - lastFrame < 50))))
+      if (!refresh && (failed || (!changing && revision.scene === lastRevision))) return;
+      if (!refresh && now < nextFrame) {
+        invalidate();
         return;
+      }
       if (changing) {
         correctionTime += Math.min(45, now - lastCorrectionFrame);
         lastCorrectionFrame = now;
@@ -118,29 +120,29 @@ export function createWristCameraView(stage, reportError) {
         correction = to + (from - to) * (1 - progress) ** 3;
       }
       const tasks = [];
+      nextFrame = refresh ? now + cameraPeriod : Math.max(now, nextFrame + cameraPeriod);
       refresh = false;
-      pending = true;
-      lastFrame = now;
+      const slot = slots.pop();
       lastRevision = revision.scene;
       try {
         stage.withCameraScene(() => {
-          for (const view of views) tasks.push(capture(visual, view));
+          for (const view of views) tasks.push(capture(visual, view, slot, now));
         });
       } catch (error) {
         tasks.push(Promise.reject(error));
       }
       void Promise.allSettled(tasks).then((results) => {
-        pending = false;
+        slots.push(slot);
         if (disposed) return;
         const failure = results.find(({ status }) => status === 'rejected');
         failed = Boolean(failure);
         if (failure) reportError(msg.wrist.capture(failure.reason.message));
-        if (refresh || (correction !== to && !failed)) invalidate();
+        if (refresh || (!failed && (correction !== to || revision.scene !== lastRevision))) invalidate();
       });
     },
     dispose() {
       disposed = true;
-      for (const pipeline of pipelines.values()) pipeline.dispose();
+      pipeline.dispose();
     },
   };
 }

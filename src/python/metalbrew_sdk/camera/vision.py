@@ -4,15 +4,9 @@ import json
 
 import numpy as np
 
-from ..browser import ensure_package, wait
+from ..browser import wait
 from ..geometry import Pose, rotation_vector
-
-
-def opencv():
-    ensure_package("cv2")
-    import cv2
-
-    return cv2
+from .frame import opencv
 
 
 def mesh_arrays(mesh):

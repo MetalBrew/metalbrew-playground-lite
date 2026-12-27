@@ -26,13 +26,14 @@ export function gripCurve({ window_s, drop_m, closed_m }) {
 
 const digits = ['thumb', 'index', 'middle', 'ring', 'little'];
 
-export function handCurve({ fingers, window_s, drop_m, error_rad }) {
+export function handCurve({ fingers, window_s, drop_m, error_rad }, empty) {
   if (!Array.isArray(fingers) || !fingers.length || !fingers.every((f) => digits.includes(f)))
     throw Error('Expected a selection of thumb, index, middle, ring, little');
   const selected = [...new Set(fingers)];
   const peak = (values) => Math.max(...values.map(Math.abs));
   const history = [];
-  let since,
+  let reference,
+    since,
     previous,
     contacts = [],
     prior;
@@ -40,25 +41,44 @@ export function handCurve({ fingers, window_s, drop_m, error_rad }) {
     if (!Number.isFinite(time) || time <= history.at(-1)?.time) return;
     const point = { time, gaps_m: {}, error_rad: {}, effort: {} };
     const warnings = [];
+    const matched =
+      empty && target && angles && tips &&
+      target.length === empty.target.length &&
+      target.every((q, i) => Math.abs(q - empty.target[i]) <= 0.001);
+    if (empty) point.calibrated = !!matched;
+    if (matched) {
+      point.excess_rad = {};
+      point.extra_gap_m = {};
+    }
 
-    const commands = target && !selected.includes('thumb') ? target.slice(0, 4) : [];
+    const commands = target ?? [];
     for (const finger of selected) {
       const index = digits.indexOf(finger);
       const start = index * 4;
       if (angles && target) {
-        const goal = target.slice(start, start + 4);
-        commands.push(...goal);
-        point.error_rad[finger] = peak(goal.map((q, i) => q - angles[start + i]));
+        let error = 0, excess = 0;
+        for (let i = start; i < start + 4; i++) {
+          const delta = Math.abs(target[i] - angles[i]);
+          error = Math.max(error, delta);
+          if (matched) excess = Math.max(excess, delta - Math.abs(empty.target[i] - empty.angles[i]));
+        }
+        point.error_rad[finger] = error;
+        if (matched) point.excess_rad[finger] = excess;
       }
       if (effort) point.effort[finger] = peak(effort.slice(start, start + 4));
-      if (tips && index)
-        point.gaps_m[finger] = Math.hypot(...tips.slice(3 * index, 3 * index + 3).map((v, i) => v - tips[i]));
+      if (tips && index) {
+        const i = 3 * index;
+        const gap = Math.hypot(tips[i] - tips[0], tips[i + 1] - tips[1], tips[i + 2] - tips[2]);
+        point.gaps_m[finger] = gap;
+        if (matched) point.extra_gap_m[finger] = gap - empty.gaps_m[finger];
+      }
     }
 
     if (
       !angles ||
       !tips ||
       !previous ||
+      point.calibrated !== history.at(-1)?.calibrated ||
       commands.length !== previous.length ||
       commands.some((v, i) => Math.abs(v - previous[i]) > 0.001) ||
       time - history.at(-1)?.time > window_s
@@ -70,14 +90,22 @@ export function handCurve({ fingers, window_s, drop_m, error_rad }) {
     history.push(point);
     while (history[0].time < time - window_s || history.length > 512) history.shift();
     const held = history.filter((p) => p.time >= since + 0.15);
+    reference = null;
     const drop = {};
     if (!angles || !tips) warnings.push('feedback_missing');
     else if (held.length >= 3) {
       const last = held.slice(-3);
-      const next = selected.filter(
+      if (
+        target &&
+        selected.every((f) =>
+          f === 'thumb' || last.every((p) => Math.abs(p.gaps_m[f] - point.gaps_m[f]) < drop_m),
+        )
+      ) reference = { target, angles, gaps_m: point.gaps_m, fingers: selected };
+      const metric = matched ? 'excess_rad' : 'error_rad';
+      const next = empty && !matched ? [] : selected.filter(
         (f) =>
-          last.every((p) => p.error_rad[f] >= error_rad) ||
-          (contacts.includes(f) && last.some((p) => p.error_rad[f] > error_rad * 0.65)),
+          last.every((p) => p[metric][f] >= error_rad) ||
+          (contacts.includes(f) && last.some((p) => p[metric][f] > error_rad * 0.65)),
       );
       const lost = contacts.some((f) => !next.includes(f));
       let closing = false;
@@ -95,9 +123,18 @@ export function handCurve({ fingers, window_s, drop_m, error_rad }) {
     }
     const alert = warnings.find((event) => !prior?.includes(event));
     prior = warnings;
-    return { value: { ...point, drop_m: drop, contact_candidates: contacts, warnings }, alert };
+    return {
+      value: { ...point, drop_m: drop, contact_candidates: contacts, warnings, baseline_ready: !!reference },
+      alert,
+    };
   }
-  return { history, sample };
+  return {
+    history,
+    sample,
+    get reference() {
+      return reference;
+    },
+  };
 }
 
 export function monitor(live, binding, debug, signal) {
@@ -161,9 +198,21 @@ export function monitor(live, binding, debug, signal) {
         !(spec.threshold > 0 && spec.threshold <= 1)
       )
         throw Error('Expected a raw pixel box xywh and threshold in (0,1]');
+      let empty;
+      if (kind === 'hand' && spec.empty) {
+        const sensor = sensors.get(key);
+        empty = sensor?.curve.reference;
+        if (
+          !empty ||
+          sensor.latest.error ||
+          performance.now() - sensor.at > spec.window_s * 1000 ||
+          !spec.fingers.every((f) => empty.fingers.includes(f))
+        )
+          throw Error('Watch the same fingers through a settled empty close before calibration');
+      }
       sensors.set(key, {
         revision: ++revision,
-        curve: kind === 'grip' ? gripCurve(spec) : kind === 'hand' ? handCurve(spec) : null,
+        curve: kind === 'grip' ? gripCurve(spec) : kind === 'hand' ? handCurve(spec, empty) : null,
       });
     } else sensors.delete(key);
     live.ruaSensor(key, spec.enabled ? spec : null, revision, sample);

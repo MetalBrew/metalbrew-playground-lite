@@ -162,8 +162,8 @@ observe(None)""")
 
     run('''observe()
 assert set(views) == {"head", "left", "right"}
-assert all(c["resolution"] == [1920, 1080] for c in s.cameras.values())
-assert all(f.rgb.shape == (1080, 1920, 3) for f in views.values())
+assert all(c["resolution"] == [1280, 720] for c in s.cameras.values())
+assert all(f.rgb.shape == (720, 1280, 3) for f in views.values())
 assert views["head"].sync == "raw"''')
     state = page.evaluate("host.runtime().status().simulation.robot")
     assert state["state"] == "IDLE" and state["task"] is None, state

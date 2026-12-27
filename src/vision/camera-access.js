@@ -1,4 +1,18 @@
 import { msg } from '../locales/index.js';
+
+export function openCamera({ deviceId, facingMode = 'environment' } = {}) {
+  if (!navigator.mediaDevices?.getUserMedia) throw Error(msg.camera.secureContext);
+  return navigator.mediaDevices.getUserMedia({
+    video: {
+      ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode }),
+      width: { exact: 1280 },
+      height: { exact: 720 },
+      frameRate: { exact: 30 },
+      resizeMode: { exact: 'none' },
+    },
+  });
+}
+
 export function cameraAccessError(error, fallback = msg.camera.openFailed) {
   switch (error.name) {
     case 'NotAllowedError':
