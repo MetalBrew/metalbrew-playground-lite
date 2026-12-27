@@ -2,6 +2,7 @@ import { layout } from '../../src/workspace/layout.js';
 import { unzipSync, strFromU8, zipSync, strToU8 } from 'fflate';
 
 export const coverPath = 'scene/ui/preview.webp';
+export const motionCover = 'preview.webp';
 export const maxPackage = 4 * 1024 * 1024;
 export const agreement = '2026-12-22.1';
 
@@ -41,7 +42,7 @@ export function pack(files) {
   return zipSync(entries, { level: 4 });
 }
 
-export function unpack(data) {
+export function unpack(data, maxBytes = 128 * 1024 * 1024) {
   const names = new Set();
   let total = 0;
   return unzipSync(data, {
@@ -53,8 +54,7 @@ export function unpack(data) {
       if (names.has(path)) throw Error('Duplicate ZIP path');
       names.add(path);
       total += originalSize;
-      if (names.size > 3000 || total > 128 * 1024 * 1024)
-        throw Error('Workspace exceeds 128 MiB or 3000 entries');
+      if (names.size > 3000 || total > maxBytes) throw Error('Archive exceeds size or entry limit');
       return true;
     },
   });
@@ -99,6 +99,57 @@ export function checkModel(mode, folder, robot, view, gltf) {
   }
 }
 
+function checkMotion(files, read) {
+  const allowed = ['motion.json', 'motion.npz', 'metadata.json', 'speech.flac', motionCover];
+  if (
+    Object.keys(files).some((path) => !allowed.includes(path)) ||
+    Object.values(files).reduce((sum, file) => sum + file.length, 0) > 32 * 1024 * 1024
+  )
+    throw Error('Invalid motion files');
+  const meta = JSON.parse(read('metadata.json'));
+  const clip = JSON.parse(read('motion.json'));
+  if (
+    typeof meta.name !== 'string' ||
+    !meta.name.trim() ||
+    meta.name.length > 60 ||
+    !Number.isSafeInteger(meta.version) ||
+    meta.version < 1 ||
+    meta.interfaceVersion !== 1 ||
+    !meta.robot ||
+    meta.modelVersion == null ||
+    meta.validation?.passed !== true ||
+    (meta.speech != null) !== !!files['speech.flac']?.length ||
+    (files['speech.flac']?.length ?? 0) > 44 + 120 * 24000 * 2
+  )
+    throw Error('Invalid motion metadata');
+  if (
+    !Number.isFinite(clip.duration) ||
+    clip.duration <= 0 ||
+    clip.duration > 120 ||
+    typeof clip.loop !== 'boolean' ||
+    !clip.tracks ||
+    typeof clip.tracks !== 'object' ||
+    Array.isArray(clip.tracks) ||
+    !Object.keys(clip.tracks).length ||
+    Object.values(clip.tracks).some(
+      (track) => !Array.isArray(track) || track.length < 2 || track.some((point) => !vector(point, 2)),
+    )
+  )
+    throw Error('Invalid motion tracks');
+  // The studio additionally recompiles and compares every joint sample before import.
+  const arrays = unpack(files['motion.npz'], 32 * 1024 * 1024);
+  const required = ['joint_pos.npy', 'joint_names.npy', 'fps.npy', 'loop.npy', 'robot.npy'];
+  if (
+    Object.keys(arrays).some((name) => !required.includes(name) && name !== 'source.npy') ||
+    required.some(
+      (name) =>
+        !arrays[name] || arrays[name][0] !== 147 || strFromU8(arrays[name].subarray(1, 6)) !== 'NUMPY',
+    )
+  )
+    throw Error('Invalid motion NPZ');
+  return meta;
+}
+
 export function checkPackage(bytes) {
   if (bytes.length > maxPackage) throw Error('WorkShop ZIP > 4 MiB');
   const files = unpack(bytes);
@@ -112,6 +163,17 @@ export function checkPackage(bytes) {
     if (!files[path]?.length) throw Error('Missing ' + path);
     return strFromU8(files[path]);
   }
+  const kind = files['playground.json'] ? 'project' : 'motion';
+  const cover = files[kind === 'motion' ? motionCover : coverPath];
+  if (
+    cover &&
+    (cover.length > 300000 ||
+      strFromU8(cover.slice(0, 4)) !== 'RIFF' ||
+      strFromU8(cover.slice(8, 12)) !== 'WEBP')
+  )
+    throw Error('Invalid preview');
+  const info = { kind, paths: Object.keys(files), cover };
+  if (kind === 'motion') return { ...info, config: checkMotion(files, read) };
   if (files['playground.json']?.length > 256 * 1024) throw Error('Invalid manifest size');
   const config = JSON.parse(read('playground.json'));
   layout(config);
@@ -132,13 +194,5 @@ export function checkPackage(bytes) {
   const folder = 'scene/models/';
   const get = (file) => JSON.parse(read(folder + file));
   checkModel(config.mode, folder, get('robot.json'), get('camera.json'), get('scene.gltf'));
-  const cover = files[coverPath];
-  if (
-    cover &&
-    (cover.length > 300000 ||
-      strFromU8(cover.slice(0, 4)) !== 'RIFF' ||
-      strFromU8(cover.slice(8, 12)) !== 'WEBP')
-  )
-    throw Error('Invalid preview');
-  return { config, paths: Object.keys(files), cover };
+  return { ...info, config };
 }

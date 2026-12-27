@@ -8,6 +8,7 @@ import { button, element } from '../ui/controls.js';
 import { showPanel } from '../ui/floating-panel.js';
 import { setPressed } from '../ui/choice-state.js';
 import { cameraInfo, lensName } from '../ui/camera-info.js';
+import { drawCamera } from '../sim2real/browser-camera.js';
 import { glyph } from '../ui/lite-icons.js';
 import { locale, msg } from '../locales/index.js';
 import './references.css';
@@ -101,9 +102,12 @@ function sourcesFor(live, binding, history) {
 
 function encode(shot, marks = []) {
   const canvas = element('canvas', '');
-  canvas.width = shot.width;
-  canvas.height = shot.height;
-  paint(canvas, shot, marks);
+  if (shot.video) drawCamera(shot, canvas.getContext('2d'));
+  else {
+    canvas.width = shot.width;
+    canvas.height = shot.height;
+    paint(canvas, shot, marks);
+  }
   return new Promise((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(Error(msg.notebook.encodingFailed))),
@@ -143,8 +147,8 @@ export async function videoPoster(file, signal) {
   }
 }
 
-export async function previewFrame({ canvas, id }, live, binding) {
-  if (!canvas.width || !canvas.height) throw Error(t('等待相机画面', 'Waiting for camera'));
+export async function previewFrame({ shot, id }, live, binding) {
+  if (!(shot.video?.videoWidth ?? shot.width)) throw Error(t('等待相机画面', 'Waiting for camera'));
   const reference = { kind: 'photo', capturedAt: new Date().toISOString() };
   if (!binding) {
     const { backend } = live.status();
@@ -155,7 +159,7 @@ export async function previewFrame({ canvas, id }, live, binding) {
       lens ? { kind: 'onboard', robot: lens.robot, camera: lens.lens } : { kind: 'external', camera: id },
     );
   }
-  const image = await encode(canvas);
+  const image = await encode(shot);
   return { file: new File([image], 'snapshot.jpg', { type: image.type }), reference };
 }
 

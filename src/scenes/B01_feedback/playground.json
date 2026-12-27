@@ -11,8 +11,8 @@
   },
   "objects": "scene/models/objects.xml",
   "summary": {
-    "zh": "查看模型和关节反馈，比较 SIM 与 REAL 的读数。",
-    "en": "Inspect the model and compare joint feedback in SIM and REAL."
+    "zh": "读取手肘的角度、速度和力矩，看看手臂静止时是否还在用力。",
+    "en": "Read elbow angle, speed and torque to see how much effort it takes to hold still."
   },
   "gallery": {
     "galleryCamera": "simulation"

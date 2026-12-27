@@ -7,7 +7,7 @@ import { createUI } from './ui/workspace.js';
 import { projects } from './workspace/store.js';
 import { layout } from './workspace/layout.js';
 import { configuredEntry, projectEnvironment } from './workspace/config.js';
-import { workshop, sceneEntry, sceneCategory, firstScene } from './scenes/index.js';
+import { workshop, sceneEntry, sceneCategory, firstScene, routeScene, setSceneRoute } from './scenes/index.js';
 import { loadDemo, demoFor, controllerResources } from './demos/index.js';
 import { currentTheme, observeTheme } from './ui/theme.js';
 import observer from 'virtual:playground-observer';
@@ -55,7 +55,7 @@ function setWorkspaceURL(name, demo) {
     return;
   }
   const url = new URL(location.href);
-  url.searchParams.set('scene', name);
+  setSceneRoute(url.searchParams, name);
   if (demo) url.searchParams.set('demo', '1');
   else url.searchParams.delete('demo');
   history.replaceState(history.state, '', url);
@@ -1249,7 +1249,7 @@ function leaveWorkspace({ preserveUI = false } = {}) {
 
 if (observer) {
   const params = new URLSearchParams(location.search);
-  void openWorkspace(sceneEntry(params.get('scene'))?.id || firstScene, params.has('demo'));
+  void openWorkspace(routeScene(params) || firstScene, params.has('demo'));
 }
 window.addEventListener('pageshow', (event) => {
   if (event.persisted && ui.method === 'gesture') ui.setMethod('gesture');

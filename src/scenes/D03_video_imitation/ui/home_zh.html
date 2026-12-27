@@ -1,9 +1,7 @@
-<h1>视频模仿</h1>
+<h1>视频模仿工作室</h1>
 
 <p>
-  一段无声电影，机器人能学到多少？在
-  <strong>《溜冰场》</strong>
-  里，卓别林用身体的倾斜和手臂的摆动保持平衡。打开视频列表，点第一段影片，对照画面中的骨架和机器人的动作。拖动进度条，看看手腕换向时，肩膀和腰是怎样配合的。
+  打开视频列表，播放<strong>《溜冰场》</strong>。拖动进度条，对照画面里的骨架和机器人，看看卓别林转动手腕时，肩膀和腰怎样配合。
 </p>
 
 <a class="guide-card" href="#library"
@@ -12,25 +10,25 @@
   ><i data-icon="Right"></i
 ></a>
 
-<p>机器人双手均使用 Wuji Hand 2 灵巧手。</p>
-
 <h2><i data-icon="Camera"></i>让机器人模仿你</h2>
 
 <ol class="guide-steps">
-  <li>在视频列表中点 <strong>拍摄</strong> 或 <strong>导入</strong>。让头、腰、双肘和指尖都留在画面里。</li>
+  <li>
+    在视频列表中点<strong>录制视频</strong>或<strong>导入视频</strong>。让头、腰、双肘和指尖都留在画面里。
+  </li>
   <li>面向镜头慢慢举手，停一拍，张开五指再握拢。视频在浏览器内处理。</li>
-  <li>打开骨架叠加，找到手指张得最开的一帧。再拍一次侧手，比较遮挡怎样影响指尖的位置。</li>
+  <li>点「显示骨架」，找到手指张得最开的一帧。再把手侧过来拍一次，看看哪些手指容易被挡住。</li>
 </ol>
 
-<p>机器人会按自己的身体比例映射躯干和双臂。碰撞检查覆盖躯干和手臂，双手末端不参与求解。</p>
+<p>机器人会根据自己的身材调整动作。仿真会检查躯干和手臂的碰撞，请在预览中另外检查双手有没有相撞。</p>
 
 <h2><i data-icon="Edit"></i>把一个动作打磨到位</h2>
 
 <p>
-  首次在<a class="guide-inline" href="#library">视频列表</a>中选择影片时，视频、配置文件
-  <code>metadata.json</code> 和轨迹 <code>motion.npz</code> 会载入<a class="guide-inline" href="#workspace"
+  从<a class="guide-inline" href="#library">视频列表</a>选一段影片，再让 Agent
+  只调整一个关节。回放时对照原片，就能看出区别。视频和动作保存在<a class="guide-inline" href="#workspace"
     >工作区</a
-  >的 <code>videos/</code> 目录。打开聊天，试试让 Agent 只改动一个关节，再回到视频列表对照原片。
+  >的 <code>videos</code> 文件夹里。
 </p>
 
 <a class="guide-card" href="#chat"
@@ -41,5 +39,5 @@
 
 <aside class="guide-note">
   <i data-icon="Download"></i>
-  <p>刷新页面会清空工作区。想保存精修结果，请先导出工作区。</p>
+  <p>刷新后修改会丢失。要保留视频和动作，请先选择<strong>下载工作区</strong>。</p>
 </aside>

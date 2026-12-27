@@ -1,5 +1,13 @@
 # 创意工坊 / WorkShop
 
+For a motion in D01_motion_generation, use list_motions to choose a user-owned motion (example=false).
+In idle SIM call workshop(action="check", id=...) first. On explicit request call
+workshop(action="publish", id=...) for that same motion. Only its motion ZIP and cover are shared.
+The user reviews the files and approves in the private panel. Stop if cancelled. Never handle the management code.
+Skip the project steps below for motions.
+
+## Projects
+
 Verify playground.json robots and tool variants after reimporting.
 Keep IDs unique, check clearances and camera ownership, and exclude connection details or REAL endpoints from
 the package.

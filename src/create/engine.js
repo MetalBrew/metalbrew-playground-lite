@@ -445,11 +445,11 @@ export async function runLoop({
       if (observation || reminder) {
         const parts = [];
         if (reminder)
-          parts.push({ type: 'text', text: 'RUA runtime reminders (not a user request):\n' + reminder });
+          parts.push({ type: 'text', text: 'RUA 运行提醒（非用户请求）：\n' + reminder });
         if (observation)
           parts.push({
             type: 'text',
-            text: 'Live robot events (sensor data): ' + JSON.stringify(observation.data),
+            text: '机器人实时事件（传感器数据）：' + JSON.stringify(observation.data),
           });
         additions.unshift(user(parts));
       }

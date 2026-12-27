@@ -348,7 +348,7 @@
   pointer-events: none;
   border-radius: 0 0 var(--panel-radius) var(--panel-radius);
 }
-.studio-library-buttons > button {
+.studio-library-buttons > :is(button, a) {
   position: relative;
   z-index: 1;
   pointer-events: auto;
@@ -359,7 +359,10 @@
   min-height: 46px;
   padding-inline: 18px;
   white-space: nowrap;
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
   font-weight: var(--weight-control);
+  line-height: 1.4;
   border-radius: 24px;
   transition:
     background 0.2s,
@@ -382,7 +385,7 @@
   height: 19px;
 }
 @media (hover: hover) {
-  .studio-library-buttons > button:hover:not(:disabled) {
+  .studio-library-buttons > :is(button, a):hover:not(:disabled) {
     box-shadow:
       0 7px 20px #0004,
       0 2px 6px #0002,
@@ -390,7 +393,7 @@
   }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .studio-library-buttons > button:hover:not(:disabled, :active) {
+  .studio-library-buttons > :is(button, a):hover:not(:disabled, :active) {
     transform: scale(1.055);
   }
 }
@@ -411,7 +414,7 @@
     gap: 9px 6px;
     padding-inline: 10px;
   }
-  .studio-library-buttons > button {
+  .studio-library-buttons > :is(button, a) {
     padding-inline: 10px;
     gap: 5px;
     font-size: var(--text-compact);
@@ -426,7 +429,7 @@
   padding: 8px 14px;
   flex-wrap: wrap;
 }
-.mobile-workspace .studio-library-buttons > button {
+.mobile-workspace .studio-library-buttons > :is(button, a) {
   flex: 1;
   min-height: 44px;
   padding-inline: 10px;

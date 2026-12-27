@@ -2,7 +2,15 @@ import { locale } from '../locales/index.js';
 import { element as el, button } from '../ui/controls.js';
 import { archiveWorkspace, documentSource, parseDocument } from '../workspace/store.js';
 import { readArchive } from '../workspace/archive.js';
-import { agreement, unpack, checkPackage, coverPath, maxPackage } from '../../resources/workshop/archive.mjs';
+import {
+  agreement,
+  pack,
+  motionCover,
+  unpack,
+  checkPackage,
+  coverPath,
+  maxPackage,
+} from '../../resources/workshop/archive.mjs';
 import { randomUUID } from '../authoring/uuid.js';
 import { api, popup, t, field, terms, showFiles, handleSubmit } from './common.js';
 import Camera from '@icon-park/svg/es/icons/Camera';
@@ -11,23 +19,33 @@ import Refresh from '@icon-park/svg/es/icons/Refresh';
 import { geometryReview, publishFiles } from './optimize.js';
 import { captureCover } from './cover.js';
 
-async function snapshot(ctx) {
+async function snapshot(ctx, id, cover) {
   const state = ctx.status();
   if (state.busy || !state.ready || state.backend !== 'sim')
-    throw Error(t('请在空闲的仿真中检查例程。', 'Check projects in idle SIM.'));
+    throw Error(
+      t(
+        '请切到 SIM，等当前任务结束后再检查作品。',
+        'Switch to SIM and wait for the current task to finish before checking your work.',
+      ),
+    );
+  if (id) {
+    const { files, name } = await ctx.motion.publication(id);
+    if (cover) files.set(motionCover, cover);
+    return { name, files, bytes: pack(files) };
+  }
   const files = publishFiles(ctx.project.files);
   const bytes = await archiveWorkspace({ files }, (name) => documentSource(parseDocument(files.get(name))));
   return { files, bytes };
 }
 
 async function prepare({ bytes }) {
-  const { config, paths } = checkPackage(bytes);
-  await readArchive(bytes);
-  return { bytes, config, paths };
+  const { kind, paths } = checkPackage(bytes);
+  if (kind === 'project') await readArchive(bytes);
+  return { bytes, paths };
 }
 
-export async function check(ctx) {
-  const snapshotData = await snapshot(ctx);
+export async function check(ctx, id) {
+  const snapshotData = await snapshot(ctx, id);
   const { bytes, files } = snapshotData;
   const encode = new TextEncoder();
   const sizes = [...files].map(([path, value]) => ({
@@ -39,28 +57,31 @@ export async function check(ctx) {
     size: bytes.length,
     maxPackage,
     largest: sizes.slice(0, 15),
-    geometry: geometryReview(sizes),
+    ...(!id && { geometry: geometryReview(sizes) }),
   };
   if (bytes.length > maxPackage) return { ...summary, passed: false, error: 'ZIP exceeds 4 MiB' };
   const { paths } = await prepare(snapshotData);
   return { ...summary, passed: true, paths };
 }
 
-export async function publish(ctx, signal, agent = false) {
+export async function publish(ctx, signal, agent = false, id) {
+  signal?.throwIfAborted();
+  const coverLabel = id ? t('动作封面', 'Motion cover') : t('例程封面', 'Project cover');
   const { files } = ctx.project;
-  const config = JSON.parse(files.get('playground.json'));
+  const config = id ? null : JSON.parse(files.get('playground.json'));
   let url,
     result = { cancelled: true };
   const original = ctx.project.files.get(coverPath);
   const auto =
+    id ||
     agent ||
     !original ||
     ((!ctx.project.state.imported || ctx.project.state.template) &&
       !ctx.project.state.changes.has(coverPath));
   const initial = auto
-    ? await captureCover(ctx, { signal, current: agent, origin: agent ? 'agent' : 'user' })
+    ? await captureCover(ctx, { signal, current: !!id || agent, save: !id, origin: agent ? 'agent' : 'user' })
     : original;
-  let reviewed = await snapshot(ctx);
+  let reviewed = await snapshot(ctx, id, initial);
   if (agent) await prepare(reviewed);
   signal?.throwIfAborted();
   return new Promise((resolve) => {
@@ -78,7 +99,7 @@ export async function publish(ctx, signal, agent = false) {
     const left = el('section', 'ws-stack');
     const right = el('section', 'ws-stack');
     const img = el('img', 'ws-cover');
-    img.alt = t('例程封面', 'Project cover');
+    img.alt = coverLabel;
     function show(bytes) {
       if (url) URL.revokeObjectURL(url);
       url = URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }));
@@ -93,9 +114,10 @@ export async function publish(ctx, signal, agent = false) {
       error.textContent = '';
       controls.inert = send.disabled = true;
       try {
-        show(await captureCover(ctx, { ...options, signal }));
-        const next = await snapshot(ctx);
+        const cover = await captureCover(ctx, { ...options, signal, save: !id });
+        const next = await snapshot(ctx, id, cover);
         if (agent) await prepare(next);
+        show(cover);
         reviewed = next;
         measure();
       } catch (err) {
@@ -114,14 +136,11 @@ export async function publish(ctx, signal, agent = false) {
     controls.append(
       button(current, Camera, () => change({ current: true }), current),
       button(upload, Upload, () => picker.click(), upload),
-      button(t('恢复默认视角', 'Default view'), Refresh, () => change({})),
     );
-    left.append(
-      el('strong', '', t('例程封面', 'Project cover')),
-      img,
-      controls,
-      el('small', '', t('封面会保存到工作区', 'Saved in your workspace') + ' · ' + coverPath),
-    );
+    if (!id) controls.append(button(t('恢复默认视角', 'Default view'), Refresh, () => change({})));
+    left.append(el('strong', '', coverLabel), img, controls);
+    if (!id)
+      left.append(el('small', '', t('封面会保存到工作区', 'Saved in your workspace') + ' · ' + coverPath));
     const list = el('details', 'ws-terms');
     const size = el('small', '');
     let agreed = false;
@@ -145,27 +164,28 @@ export async function publish(ctx, signal, agent = false) {
       el(
         'small',
         '',
-        t(
-          '请移除密钥和私人文件。聊天、runs/ 和 Notebook 输出不会上传。',
-          'Remove private files and secrets. Chats, runs/ and notebook outputs are excluded.',
-        ),
+        id
+          ? t(
+              '仅公开此动作及封面，请检查内含的脚本和音频。',
+              'Only this motion and cover will be shared. Review any scripts and audio.',
+            )
+          : t(
+              '请移除密钥和私人文件。聊天、运行记录和 Notebook 输出不会上传。',
+              'Remove private files and secrets. Chats, run history and notebook outputs are excluded.',
+            ),
       ),
     );
-    field(right, 'title', t('例程名称', 'Project name'), 80, config.title[locale]);
-    field(right, 'summary', t('简介', 'Description'), 600, config.summary[locale], true);
+    field(
+      right,
+      'title',
+      id ? t('动作名称', 'Motion name') : t('例程名称', 'Project name'),
+      80,
+      reviewed.name ?? config.title[locale],
+    );
+    field(right, 'summary', t('简介', 'Description'), 600, config?.summary[locale] ?? '', true);
     field(right, 'author', t('用户名', 'Username'), 40);
     const email = field(right, 'email', t('公开邮箱（选填）', 'Public email (optional)'), 256);
     email.autocomplete = 'off';
-    email.parentElement.append(
-      el(
-        'small',
-        '',
-        t(
-          '仅在希望其他人看到邮箱并联系你时填写。',
-          'Only fill this in if you want others to see your email and contact you.',
-        ),
-      ),
-    );
     const { check: consent } = terms(right, true);
     consent.onclick = (event) => {
       agreed = event.isTrusted && consent.checked;
@@ -194,7 +214,9 @@ export async function publish(ctx, signal, agent = false) {
       }
       const { bytes } = agent ? reviewed : await prepare(reviewed);
       signal?.throwIfAborted();
-      const current = [...publishFiles(ctx.project.files)];
+      const current = id
+        ? [...(await ctx.motion.publication(id)).files, [motionCover, reviewed.files.get(motionCover)]]
+        : [...publishFiles(ctx.project.files)];
       if (
         current.length !== reviewed.files.size ||
         current.some(([key, value]) => reviewed.files.get(key) !== value)
@@ -224,7 +246,7 @@ export async function publish(ctx, signal, agent = false) {
           'p',
           '',
           t(
-            '请私下保存管理码。可在创意工坊「管理我的投稿」查看审核结果或撤回投稿，刷新后此码不再显示。',
+            '请妥善保存管理码，刷新后无法再次查看。凭此码可在「管理我的投稿」查看审核结果或撤回作品。',
             'Save this private code before refreshing. Use Manage submissions in WorkShop to see the decision or withdraw.',
           ),
         ),

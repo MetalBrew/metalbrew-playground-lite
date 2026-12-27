@@ -11,8 +11,8 @@
   },
   "objects": "scene/models/objects.xml",
   "summary": {
-    "zh": "从关节角求腕部位姿，再反求并检查关节解。",
-    "en": "Compute wrist poses from angles and verify an inverse solution."
+    "zh": "算出手腕的位置和朝向，再找出抬高手腕 2 厘米所需的关节角。",
+    "en": "Find the wrist position and orientation, then work out the joint angles to raise it by 2 cm."
   },
   "gallery": {
     "galleryCamera": "simulation"

@@ -152,7 +152,8 @@ body:not(.is-workshop) .site-tabs [data-explore-link] {
   margin-bottom: 17px;
 }
 .catalog-destinations a.catalog-item {
-  flex: 1;
+  flex: 1 1 auto;
+  white-space: nowrap;
   padding: 0 3px;
   margin: 0;
   min-height: 41px;
@@ -295,6 +296,33 @@ body:not(.is-workshop) .site-tabs [data-explore-link] {
 .ws-modal button:hover {
   filter: brightness(0.92);
 }
+.ws-create {
+  justify-content: flex-start;
+}
+.ws-filters {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: 24px;
+  background: var(--surface-soft);
+}
+#workshop-page .ws-filters .cr-button {
+  gap: 6px;
+  padding: 8px clamp(9px, 1.4vw, 18px);
+  font-size: var(--text-compact);
+  border-radius: 20px;
+  transition:
+    color var(--motion-panel) var(--ease),
+    background var(--motion-panel) var(--ease);
+}
+#workshop-page .ws-filters button[aria-pressed='false'] {
+  color: var(--muted);
+  background: transparent;
+}
+#workshop-page .ws-filters button[aria-pressed='false']:hover {
+  color: var(--ink);
+  background: var(--ws-wash);
+}
 .ws-bar {
   margin: 38px 0 18px;
 }
@@ -374,7 +402,26 @@ body:not(.is-workshop) .site-tabs [data-explore-link] {
 .ws-empty .icon {
   color: var(--ws-orange);
 }
+.ws-kind .icon {
+  color: var(--ws-orange);
+}
+.ws-kind {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 20px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface-solid) 86%, transparent);
+  backdrop-filter: blur(12px);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-control);
+}
 .ws-preview {
+  position: relative;
   display: grid;
   place-items: center;
   width: 100%;
@@ -564,6 +611,9 @@ body:not(.is-workshop) .site-tabs [data-explore-link] {
   }
   .ws-bar {
     margin-top: 26px;
+  }
+  #workshop-page .ws-filters .cr-button {
+    min-height: 44px;
   }
   .ws-search {
     width: 100%;
@@ -1003,14 +1053,18 @@ body:not(.is-workshop) .site-tabs [data-explore-link] {
   }
 }
 
+.catalog-studios,
+.is-studio :is(.right-panels, .example-dock, .studio-player, .cr-dialog),
 :is(#workshop-page, .ws-modal, .ws-approval, .is-workshop .cr-dialog, .cr-warning) {
   --focus: var(--ws-orange);
   --action-bg: var(--ws-fill);
   --action-ink: var(--ws-ink);
-  --action-hover: var(--ws-orange);
+  --action-hover: color-mix(in srgb, var(--ws-fill) 88%, var(--ink));
+  --accent-hover: var(--action-hover);
   --selected: var(--ws-fill);
   --selected-ink: var(--ws-ink);
-  --selected-hover: var(--ws-fill);
+  --selected-hover: color-mix(in srgb, var(--ws-fill) 92%, var(--ink));
+  --on-accent: var(--ws-ink);
   --accent: var(--ws-fill);
   --accent-ink: var(--ws-orange);
   --accent-soft: var(--ws-wash);

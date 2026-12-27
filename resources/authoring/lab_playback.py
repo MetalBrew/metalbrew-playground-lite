@@ -117,9 +117,9 @@ if __name__ == "__main__":
             executable_path=os.getenv("CHROMIUM"),
             args=["--enable-unsafe-swiftshader"],
         )
-        for scene, check in [
-            ("D01_motion_generation", check_motion),
-            ("D03_video_imitation", check_video),
+        for studio, check in [
+            ("motion", check_motion),
+            ("video", check_video),
         ]:
             page = browser.new_page(
                 viewport={"width": 1420, "height": 820}, device_scale_factor=0.55
@@ -133,7 +133,7 @@ if __name__ == "__main__":
             errors = []
             page.on("pageerror", errors.append)
             page.set_default_timeout(60000)
-            page.goto(f"{origin}/?lang=zh&scene={scene}", wait_until="domcontentloaded")
+            page.goto(f"{origin}/?lang=zh&studio={studio}", wait_until="domcontentloaded")
             page.wait_for_function("""document.querySelector('.cr-time')
                 && !document.body.matches('.is-loading,.is-finishing-load')""")
             assert page.locator(".cr-time").inner_text() == "--:--"
@@ -143,5 +143,5 @@ if __name__ == "__main__":
             page.goto("about:blank")
             assert not errors, errors
             page.close()
-            print(scene, "passed")
+            print(studio, "passed")
         browser.close()

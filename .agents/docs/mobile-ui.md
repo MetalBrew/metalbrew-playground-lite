@@ -1,6 +1,6 @@
 # 手机与窄屏 UI 规范
 
-[返回 AGENTS.md](../../AGENTS.md) · [新例程工作流](new-scene.md) · [公共实现索引](shared-resources.md)
+[返回 AGENTS.md](../../AGENTS.md) · [Lite UI 设计与实现规范](ui.md) · [新例程工作流](new-scene.md) · [公共实现索引](shared-resources.md)
 
 ## 布局、输入与设备能力
 

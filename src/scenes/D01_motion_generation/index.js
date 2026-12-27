@@ -471,8 +471,4 @@ const shows = [
   },
 ];
 
-export const examples = [...performances, ...theatre];
-for (const [group, items] of Object.entries({ basics, gestures, movement, shows })) {
-  for (const item of items) item.group = group;
-  examples.push(...items);
-}
+export const examples = [...performances, ...theatre, ...basics, ...gestures, ...movement, ...shows];

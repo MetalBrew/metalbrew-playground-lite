@@ -1,5 +1,5 @@
 import { fragments, models } from '../workspace/assets.js';
-import { catalog, sceneEntry, workshop } from '../scenes/index.js';
+import { entries as builtins, sceneEntry, workshop } from '../scenes/index.js';
 import { directory } from './storage.js';
 import { projectFor } from '../workspace/bundle.js';
 import { activeProject } from './host.js';
@@ -8,7 +8,7 @@ import { update } from '../workspace/filesystem.js';
 import { skills } from './skills.js';
 
 export const scenes = () =>
-  [...catalog, workshop].flatMap((group) => group.items).filter((scene) => scene.workspace || scene.studio);
+  [...builtins, ...workshop.items].filter((scene) => scene.workspace || scene.studio);
 const guides = import.meta.glob(
   [
     '../scenes/D01_motion_generation/{robot,motion-design}.md',
@@ -68,7 +68,14 @@ export function absolute(path, folder) {
 }
 export async function resolveProject(id) {
   if (id === activeProject()?.id) return activeProject();
-  if (sceneEntry(id)?.studio) return openWorkspace(id, new Map());
+  if (sceneEntry(id)?.studio) {
+    const base =
+      projects.get(id)?.base ??
+      (id === 'D01_motion_generation'
+        ? (await import('../scenes/D01_motion_generation/studio/library.js')).libraryBase()
+        : new Map());
+    return openWorkspace(id, base);
+  }
   if (sceneEntry(id)?.workspace) {
     return projectFor(sceneEntry(id));
   }

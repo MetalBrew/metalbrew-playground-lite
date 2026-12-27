@@ -29,8 +29,12 @@ function frame(ctx, current) {
   }
 }
 
-export async function captureCover(ctx, { current = false, file, origin = 'user', signal } = {}) {
-  if (ctx.status().backend !== 'sim') throw Error('Requires SIM');
+export async function captureCover(
+  ctx,
+  { current = false, file, save = true, origin = 'user', signal } = {},
+) {
+  if (ctx.status().backend !== 'sim')
+    throw Error(t('请切到 SIM 后再拍摄封面。', 'Switch to SIM to capture the cover.'));
   let canvas;
   if (file) {
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
@@ -50,6 +54,6 @@ export async function captureCover(ctx, { current = false, file, origin = 'user'
     throw Error(t('封面生成失败，请尝试其他图片。', 'Could not create cover. Try another image.'));
   const bytes = new Uint8Array(await blob.arrayBuffer());
   signal?.throwIfAborted();
-  ctx.project.write(coverPath, bytes, origin);
+  if (save) ctx.project.write(coverPath, bytes, origin);
   return bytes;
 }

@@ -65,6 +65,7 @@ export function commitMotion({
     id = previous?.id ?? newId ?? randomUUID();
   const action = {
     id,
+    dir: previous?.dir,
     source,
     positions: result.positions,
     npz: result.npz,

@@ -6,7 +6,7 @@
   "real": true,
   "mode": "dynamics",
   "title": {
-    "zh": "多实例",
+    "zh": "多机器人协作",
     "en": "Multiple robots"
   },
   "objects": "scene/models/objects.xml",

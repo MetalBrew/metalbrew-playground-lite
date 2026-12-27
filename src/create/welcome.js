@@ -54,18 +54,18 @@ export function welcome(title, profile, input, robot) {
   const shelf = element('div', 'agent-skills');
   const choices = robot
     ? [
-        [Camera, '看看你面前有什么，给我标出来', 'Show me what you see and label the objects'],
-        [Robot, '用右手指向离你最近的物体，别碰到它', 'Point at the nearest object without touching it'],
+        [Camera, '你面前有什么？', 'What’s in front of you?'],
+        [Robot, '你现在是什么姿势？', 'What pose are you in?'],
         teams[robot.backend].available(robot)
           ? [
               Comments,
-              '看看队友的留言，把你的观察也发到公共留言板',
-              'Read team messages and post what you see on the board',
+              '叫醒队友一起完成任务。',
+              'Wake up your teammates and finish the task together.',
             ]
           : [
               Magic,
-              '挑一个你能抓稳的物体，拿起来给我看',
-              'Pick up something you can hold securely and show me',
+              '你的手边有什么？',
+              'What’s near your hands?',
             ],
       ]
     : Object.values(hints);
@@ -96,7 +96,6 @@ export function welcome(title, profile, input, robot) {
       art,
       element('h2', '', msg.createMode.ruaTitle(robot.id)),
       element('p', 'rua-intro', msg.createMode.ruaIntro),
-      element('p', '', msg.createMode.ruaScope),
       list,
     );
     if (robot.backend === 'real') node.append(element('small', '', msg.createMode.ruaHint));

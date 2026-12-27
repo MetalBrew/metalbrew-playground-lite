@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { viewImage } from '../workspace/observation.js';
 import { patchCells } from './cells.js';
 import { absolute as resolvePath, cwd, reference, target, tree, lazyFiles, resolveProject } from './tree.js';
@@ -15,9 +15,9 @@ import { shell } from './shell.js';
 import { readIcon } from '../ui/icon-park.js';
 import { models } from '../workspace/assets.js';
 
-const path = z.string().min(1),
+const path = z.string().check(z.minLength(1)),
   source = z.string(),
-  index = z.number().int().nonnegative();
+  index = z.int().check(z.nonnegative());
 
 export async function workspaceTools(folder, media, signal, guard, loadSkill) {
   const absolute = (path) => resolvePath(path, folder);
@@ -85,13 +85,13 @@ export async function workspaceTools(folder, media, signal, guard, loadSkill) {
       'Read text by character range, image (crop x,y,w,h in pixels), or .ipynb as cells (raw for JSON). Use list for a directory or query for literal search under path. / spans all mounts.',
       {
         path,
-        list: z.boolean().optional(),
-        query: path.optional(),
-        raw: z.boolean().optional(),
-        offset: index.optional(),
-        length: index.positive().max(30000).optional(),
-        crop: z.array(index).length(4).optional(),
-        maxEdge: index.positive().optional(),
+        list: z.optional(z.boolean()),
+        query: z.optional(path),
+        raw: z.optional(z.boolean()),
+        offset: z.optional(index),
+        length: z.optional(index.check(z.positive(), z.lte(30000))),
+        crop: z.optional(z.array(index).check(z.length(4))),
+        maxEdge: z.optional(index.check(z.positive())),
       },
       async ({ path, list, query, raw, offset = 0, length = 16000, maxEdge, crop }) => {
         if (list || query) {
@@ -146,7 +146,7 @@ export async function workspaceTools(folder, media, signal, guard, loadSkill) {
       'core',
       'write_file',
       'Create or replace a workspace file with UTF-8 source or copy from any readable path, including original images and videos from /media/index.jsonl. Set from to the media path and path to the workspace destination.',
-      { path, source: source.optional(), from: path.optional() },
+      { path, source: z.optional(source), from: z.optional(path) },
       async ({ path, source, from }) => {
         if ((source != null) === !!from) throw Error('Specify source or from');
         const ref = await editable(path);
@@ -159,22 +159,20 @@ export async function workspaceTools(folder, media, signal, guard, loadSkill) {
       'Apply one atomic batch of unique text replacements or .ipynb cell operations by ID (zero-based index).',
       {
         path,
-        edits: z
-          .array(z.object({ before: path, after: source }))
-          .min(1)
-          .optional(),
-        cells: z
-          .array(
-            z.object({
-              action: z.enum(['insert', 'edit', 'move', 'delete']),
-              id: path.optional(),
-              index: index.optional(),
-              type: z.enum(['code', 'markdown']).optional(),
-              source: source.optional(),
-            }),
-          )
-          .min(1)
-          .optional(),
+        edits: z.optional(z.array(z.object({ before: path, after: source })).check(z.minLength(1))),
+        cells: z.optional(
+          z
+            .array(
+              z.object({
+                action: z.enum(['insert', 'edit', 'move', 'delete']),
+                id: z.optional(path),
+                index: z.optional(index),
+                type: z.optional(z.enum(['code', 'markdown'])),
+                source: z.optional(source),
+              }),
+            )
+            .check(z.minLength(1)),
+        ),
       },
       async ({ path, edits, cells }) => {
         if (!!edits === !!cells) throw Error('Specify edits or cells');
@@ -200,7 +198,7 @@ export async function workspaceTools(folder, media, signal, guard, loadSkill) {
       {
         path,
         action: z.enum(['move', 'delete']),
-        destination: path.optional(),
+        destination: z.optional(path),
       },
       async (input) => {
         if ((input.action === 'move') !== !!input.destination)
@@ -237,9 +235,9 @@ export async function workspaceTools(folder, media, signal, guard, loadSkill) {
       'pack: ZIP selected project files/folders (paths) to a new relative .zip path. import: extract ZIP path to a new relative folder. download: request browser download of one readable file at path. export: download the whole project ZIP. Only request browser downloads for user-requested files.',
       {
         action: z.enum(['pack', 'import', 'download', 'export']),
-        path: path.optional(),
-        paths: z.array(path).min(1).optional(),
-        folder: path.optional(),
+        path: z.optional(path),
+        paths: z.optional(z.array(path).check(z.minLength(1))),
+        folder: z.optional(path),
       },
       async (input) => {
         const project = await resolveProject(folder);

@@ -1,9 +1,8 @@
-<h1>Video imitation</h1>
+<h1>Video Imitation Studio</h1>
 
 <p>
-  How much can a robot learn from a silent film? In <strong>The Rink</strong>, Charlie Chaplin balances by
-  leaning and swinging his arms. Play the first clip and compare the skeleton with the robot. Scrub to a wrist
-  reversal and watch how the waist and shoulder work together.
+  Open the video list and play <strong>The Rink</strong>. Drag the timeline to compare the skeleton with the
+  robot. When Chaplin turns his wrist, how do his shoulder and waist move?
 </p>
 
 <a class="guide-card" href="#library"
@@ -12,14 +11,12 @@
   ><i data-icon="Right"></i
 ></a>
 
-<p>The robot uses Wuji Hand 2 on both arms.</p>
-
 <h2><i data-icon="Camera"></i>Let the robot imitate you</h2>
 
 <ol class="guide-steps">
   <li>
-    Choose <strong>Record</strong> or <strong>Import</strong>. Keep your head, waist, elbows and fingertips in
-    frame.
+    Choose <strong>Record video</strong> or <strong>Import video</strong>. Keep your head, waist, elbows and
+    fingertips in frame.
   </li>
   <li>
     Face the camera, raise one hand slowly, pause, then spread and close your fingers. Processing runs in your
@@ -32,17 +29,16 @@
 </ol>
 
 <p>
-  Torso and arm movements are mapped to the robot’s proportions. Collision checks cover the torso and arms.
-  Hands are excluded.
+  The robot adapts the motion to its proportions. Simulation checks the torso and arms for collisions. Check
+  the hands for collisions in the preview.
 </p>
 
 <h2><i data-icon="Edit"></i>Refine the movement</h2>
 
 <p>
-  The first time you select a clip in the <a class="guide-inline" href="#library">video library</a>, its
-  video, settings (<code>metadata.json</code>) and trajectory (<code>motion.npz</code>) load into
-  <a class="guide-inline" href="#workspace">videos in the workspace</a>. Ask the Agent to edit just one joint,
-  then replay the result alongside the original video.
+  Choose a clip from the <a class="guide-inline" href="#library">video list</a> and ask the Agent to adjust
+  just one joint. Replay the result alongside the original. Find the video and motion in the
+  <code>videos</code> folder in <a class="guide-inline" href="#workspace">Workspace</a>.
 </p>
 
 <a class="guide-card" href="#chat"
@@ -57,5 +53,8 @@
 
 <aside class="guide-note">
   <i data-icon="Download"></i>
-  <p>Export the workspace before refreshing to keep your edits.</p>
+  <p>
+    Reloading clears your edits. Choose <strong>Download workspace</strong> first to keep your videos and
+    motions.
+  </p>
 </aside>

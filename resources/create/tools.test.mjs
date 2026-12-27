@@ -81,7 +81,7 @@ async function workspace(t) {
     }
     return { ...kit, call };
   }
-  return { state, project, mount, skillText };
+  return { state, project, mount, skillText, server };
 }
 
 test('write_file copies selected original media into the workspace without changing the session', async (t) => {
@@ -260,4 +260,59 @@ test('RUA guidance follows the bound tools, including mixed and bare wrists', as
   assert.match(notebook, /robot.hand_pose/);
   assert.match(notebook, /robot.gripper/);
   assert.doesNotMatch(notebook, /watch_hand|watch_grip|robot.launch/);
+});
+
+test('D01 reads categories from the workspace and only exposes motion publishing in SIM', async (t) => {
+  const { project, server, mount, state } = await workspace(t);
+  const { creativeStudios, catalog, routeScene, setSceneRoute, firstScene } =
+    await server.ssrLoadModule('/src/scenes/index.js');
+  const params = new URLSearchParams('scene=' + firstScene);
+  assert.equal(
+    catalog.some((group) => group.items.some((item) => item.studio)),
+    false,
+  );
+  assert.deepEqual(
+    creativeStudios.items.map((item) => item.lab),
+    ['motion', 'video'],
+  );
+  for (const item of creativeStudios.items) {
+    setSceneRoute(params, item.id);
+    assert.equal(params.toString(), 'studio=' + item.lab);
+    assert.equal(routeScene(params), item.id);
+    assert.equal(routeScene(new URLSearchParams('scene=' + item.id)), undefined);
+  }
+  setSceneRoute(params, firstScene);
+  assert.equal(params.toString(), 'scene=' + firstScene);
+  assert.equal(routeScene(params), firstScene);
+  const base = '/src/scenes/D01_motion_generation/';
+  const { libraryBase, categories, inbox } = await server.ssrLoadModule(base + 'studio/library.js');
+  const { syncMotions, motionPath } = await server.ssrLoadModule(base + 'studio/workspace.js');
+  const { studioState } = await server.ssrLoadModule(base + 'studio/store.js');
+  const { examples } = await server.ssrLoadModule(base + 'index.js');
+  project.apply(libraryBase());
+  const groups = categories(project.files);
+  assert.deepEqual(
+    groups.filter((c) => c.expanded).map((c) => c.dir),
+    ['actions/inbox', 'actions/recommended'],
+  );
+  assert.deepEqual(groups.flatMap((c) => [...c.ids]).sort(), examples.map((e) => e.id).sort());
+  const presets = examples.map((example) => ({ id: example.id, example, metadata: {} }));
+  syncMotions(project, presets, true);
+  const id = 'demo-vanishing-coin';
+  const find = () => studioState.actions.find((item) => item.id === id);
+  assert.equal(motionPath(find()), 'actions/recommended/' + id + '/motion.json');
+  project.move('actions/recommended/' + id, 'actions/custom/' + id);
+  project.move('actions/inbox', 'actions/mine');
+  assert.equal(inbox(syncMotions(project, presets)), 'actions/mine');
+  assert.equal(motionPath(find()), 'actions/custom/' + id + '/motion.json');
+  project.move('actions/custom');
+  syncMotions(project, presets);
+  assert.equal(find(), undefined);
+  const { current } = await mount({ entry: {}, motion: { publication() {} } }, project.id, ['workshop']);
+  const schema = (await current()).workshop.schema;
+  assert.equal(schema.safeParse({ action: 'check', id: 'mine' }).success, true);
+  assert.equal(schema.safeParse({ action: 'publish' }).success, false);
+  assert.equal(schema.safeParse({ action: 'create', id: 'mine' }).success, false);
+  state.backend = 'real';
+  assert.equal((await current()).workshop, undefined);
 });

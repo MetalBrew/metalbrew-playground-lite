@@ -263,3 +263,56 @@ test('comment pages count only reviews visible to the current reader', async () 
   assert.equal(new Set([...first.comments, ...last.comments].map((row) => row.id)).size, 9);
   await call('detail/' + id, { page: 0 }, 400);
 });
+
+test('Workshop detects a single motion, moderates it, then serves the original archive', async () => {
+  const call = setup();
+  const npy = Uint8Array.of(147, 78, 85, 77, 80, 89);
+  const entries = {
+    'metadata.json': strToU8(
+      JSON.stringify({
+        name: 'Nod',
+        version: 1,
+        robot: 'D01',
+        modelVersion: 1,
+        interfaceVersion: 1,
+        validation: { passed: true },
+      }),
+    ),
+    'motion.json': strToU8(
+      JSON.stringify({
+        duration: 1,
+        loop: false,
+        tracks: {
+          head: [
+            [0, 0],
+            [1, 0],
+          ],
+        },
+      }),
+    ),
+    'motion.npz': zipSync(
+      Object.fromEntries(
+        ['joint_pos', 'joint_names', 'robot', 'fps', 'loop'].map((name) => [name + '.npy', npy]),
+      ),
+    ),
+    'preview.webp': readFileSync(new URL('../../src/workshop/benchy.webp', import.meta.url)),
+  };
+  for (const invalid of [
+    { 'other.py': strToU8('private') },
+    { 'motion.npz': zipSync({}) },
+    { 'metadata.json': strToU8('{}') },
+    { 'motion.json': strToU8('{}') },
+    { 'speech.flac': npy },
+  ])
+    assert.throws(() => checkPackage(zipSync({ ...entries, ...invalid })));
+  const data = zipSync(entries);
+  const { id } = await call('publish', { ...submit, archive: new Blob([data]), kind: 'project' }, 201);
+  assert.deepEqual(await call('list'), []);
+  await call('review/' + id, { password, status: 'approved' });
+  const [post] = await call('list');
+  assert.equal(post.kind, 'motion');
+  assert.equal(post.cover, true);
+  assert.deepEqual(await call('download/' + id), data);
+  await call('remove/' + id, {});
+  assert.deepEqual(await call('list'), []);
+});

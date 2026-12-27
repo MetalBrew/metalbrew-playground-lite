@@ -10,14 +10,15 @@ const path = z.string().check(z.minLength(1));
 const seconds = z.number().check(z.gte(0), z.lte(120));
 const number = z.number();
 const base = '/examples/D01_motion_generation/';
-function summary({ id, metadata, report, example }) {
+function summary(clip) {
+  const { id, metadata, report, example } = clip;
   return {
     id,
     scene: 'D01_motion_generation',
     name: metadata.name,
     version: metadata.version,
     example: !!example,
-    path: motionPath(id),
+    path: motionPath(clip),
     duration: report?.metrics.duration,
     frames: report?.metrics.frames,
   };
@@ -49,7 +50,7 @@ export function motionTools({ action, active, access, signal, media, text, edita
       speech_ids: [...speech.keys()],
       motions: state.actions.map((clip) => ({
         ...summary(clip),
-        downloaded: ctx.project.files.has(motionPath(clip.id)),
+        downloaded: ctx.project.files.has(motionPath(clip)),
       })),
       selected: state.selected,
       playlist: state.playlist,

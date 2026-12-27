@@ -11,7 +11,7 @@ import { toggleField } from '../ui/toggle-field.js';
 import { runtime } from './host.js';
 import { conversations, activeId, chooseChat, resetChat, ruaId, syncRua, turns } from './storage.js';
 
-export function chatControls(header, actions, change) {
+export function chatControls(header, actions, change, notice) {
   const t = () => msg.createMode;
   function activate(id) {
     const live = runtime(),
@@ -20,7 +20,8 @@ export function chatControls(header, actions, change) {
       const state = live.status();
       if (state.switching) return;
       if (state.backend !== binding.backend || state.selected !== binding.id) {
-        live.selectRobot(binding.backend, binding.id).catch((error) => live.ui.toast(error.message));
+        const conversation = conversations.get(id);
+        live.selectRobot(binding.backend, binding.id).catch((error) => notice(error.message, conversation));
       }
     }
     const previous = activeId;
@@ -34,7 +35,7 @@ export function chatControls(header, actions, change) {
     const { selected, robots, backend } = runtime().status();
     const id = ruaId(selected ?? robots?.[0]?.id, backend);
     if (!conversations.has(id)) {
-      runtime().ui.toast(t().ruaUnavailable);
+      notice(t().ruaUnavailable);
       return false;
     }
     if (activeId !== id) activate(id);

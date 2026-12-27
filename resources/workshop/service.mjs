@@ -298,9 +298,9 @@ export async function workshopRequest({ request, env, clientIp }, store) {
     const bytes = await file.arrayBuffer();
     let cover;
     try {
-      ({ cover } = checkPackage(new Uint8Array(bytes)));
+      ({ cover, kind: item.kind } = checkPackage(new Uint8Array(bytes)));
     } catch {
-      reject('Invalid workspace ZIP');
+      reject('Invalid Workshop ZIP');
     }
     item.size = file.size;
     if (cover) {

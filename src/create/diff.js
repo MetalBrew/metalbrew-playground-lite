@@ -53,7 +53,7 @@ export function showChanges(item, box, undo) {
   list.append(header);
   for (const file of summary.files) {
     const { key, id, path, before, after, from, target } = file;
-    const display = path.replace(/^(actions\/)([a-f0-9]{8})-[a-f0-9-]{27}\//, '$1$2…/');
+    const display = path.replace(/^(actions\/[^/]+\/)([a-f0-9]{8})-[a-f0-9-]{27}\//, '$1$2…/');
     const name = (runtime()?.project.id === id ? '' : id + '/') + display;
     const title = (from && before !== undefined ? from + ' → ' : '') + name;
     const row = element('details', 'disclosure');

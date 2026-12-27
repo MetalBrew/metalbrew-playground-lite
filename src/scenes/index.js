@@ -60,18 +60,16 @@ export const catalog = [
     },
     items: groupItems('C'),
   },
-  {
-    letter: 'D',
-    get title() {
-      return msg.catalog.creative;
-    },
-    get summary() {
-      return msg.catalog.creativeHint;
-    },
-    items: groupItems('D'),
-  },
 ];
-export const entries = catalog.flatMap((group) => group.items);
+export const creativeStudios = {
+  letter: 'studios',
+  get title() {
+    return msg.catalog.creative;
+  },
+  items: groupItems('D'),
+};
+const collections = [...catalog, creativeStudios];
+export const entries = collections.flatMap((group) => group.items);
 export const firstScene = entries[0].id;
 export const highlightedScenes = entries
   .filter(({ highlight }) => highlight)
@@ -86,4 +84,19 @@ export const workshop = {
 export const sceneEntry = (name) =>
   entries.find((item) => item.id === name) ?? workshop.items.find((item) => item.id === name);
 export const sceneCategory = (name) =>
-  [...catalog, workshop].findIndex((group) => group.items.some((item) => item.id === name));
+  collections.find((group) => group.items.some((item) => item.id === name)) ?? workshop;
+
+export function routeScene(params) {
+  if (params.has('studio'))
+    return creativeStudios.items.find((item) => item.lab === params.get('studio'))?.id;
+  const entry = sceneEntry(params.get('scene'));
+  return entry?.studio ? undefined : entry?.id;
+}
+
+export function setSceneRoute(params, id) {
+  params.delete('scene');
+  params.delete('studio');
+  if (!id) return;
+  const studio = sceneEntry(id)?.lab;
+  params.set(studio ? 'studio' : 'scene', studio || id);
+}

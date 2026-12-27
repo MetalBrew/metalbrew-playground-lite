@@ -4,8 +4,8 @@
   "teleop": false,
   "real": true,
   "title": {
-    "zh": "动作生成",
-    "en": "Motion Generation"
+    "zh": "动作工作室",
+    "en": "Motion Studio"
   },
   "summary": {
     "zh": "用文字、图片或视频生成机器人动作，在仿真中播放和验证。",

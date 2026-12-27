@@ -2,16 +2,18 @@ import { adaptSource } from './direct.js';
 import { msg } from '../../../locales/index.js';
 import { speechTiming, speechScript } from './speech-data.js';
 import { studioState as state, deliverMotion } from './store.js';
+import { categories, inbox } from './library.js';
 
-export const folder = (id) => 'actions/' + id + '/';
-export const motionPath = (id) => folder(id) + 'motion.json';
+export const folder = ({ dir, id }) => dir + '/' + id + '/';
+export const motionPath = (action) => folder(action) + 'motion.json';
 const json = (value) => JSON.stringify(value, null, 2);
 
 export function saveMotion(project, action, origin, overwrite = true) {
-  const { id, source, metadata, npz, report, audio, music } = action;
+  action.dir ??= inbox(categories(project.files));
+  const { source, metadata, npz, report, audio, music } = action;
   const changes = new Map();
   function put(name, data) {
-    const path = folder(id) + name;
+    const path = folder(action) + name;
     if (!overwrite && project.files.has(path)) return;
     changes.set(path, typeof data === 'string' || data instanceof Uint8Array ? data : json(data));
   }
@@ -32,11 +34,12 @@ export function saveMotion(project, action, origin, overwrite = true) {
   project.apply(changes, origin);
 }
 
-export function motionRecord(project, id) {
-  const source = project.files.get(motionPath(id));
+function motionRecord(project, action) {
+  const { id, dir } = action;
+  const source = project.files.get(motionPath(action));
   if (typeof source !== 'string') return;
   try {
-    const metadata = JSON.parse(project.files.get(folder(id) + 'metadata.json'));
+    const metadata = JSON.parse(project.files.get(folder(action) + 'metadata.json'));
     if (
       typeof metadata.name !== 'string' ||
       !metadata.name.trim() ||
@@ -50,33 +53,63 @@ export function motionRecord(project, id) {
       (!Array.isArray(metadata.scripts) || metadata.scripts.some((s) => typeof s !== 'string'))
     )
       return;
-    return { id, metadata, source, audio: project.files.get(folder(id) + 'speech.flac') };
+    return { id, dir, metadata, source, audio: project.files.get(folder(action) + 'speech.flac') };
   } catch {}
 }
 
-export function restoreMotions(project, presets) {
-  const rows = [];
-  for (const path of project.files.keys()) {
-    const id = /^actions\/([^/]+)\/metadata\.json$/.exec(path)?.[1];
-    if (!id) continue;
-    const record = motionRecord(project, id);
-    if (!record || (presets.some((p) => p.id === id) && !record.metadata.updatedAt)) continue;
-    rows.push(record);
+export function syncMotions(project, presets, reset = false) {
+  if (reset) {
+    state.selected = null;
+    state.panel = 'none';
+    state.playlist = [];
   }
-  state.actions = [...rows.reverse(), ...presets.filter((p) => !rows.some((r) => r.id === p.id))];
-  state.selected = null;
-  state.panel = 'none';
-  state.playlist = [];
+  const previous = new Map(reset ? [] : state.actions.map((item) => [item.id, item]));
+  const examples = new Map(presets.map((item) => [item.id, item]));
+  const rows = new Map();
+  const groups = categories(project.files);
+  for (const group of groups) {
+    const { dir } = group;
+    for (const id of group.ids) {
+      if (rows.has(id)) continue;
+      const path = folder({ dir, id });
+      const current = previous.get(id);
+      const preset = project.files.has(path + 'preset.json') && examples.get(id);
+      const record = motionRecord(project, { dir, id });
+      // Keep the compiled source while the editor has a newer draft.
+      let row;
+      if (preset && !record?.metadata.updatedAt) row = preset;
+      else if (
+        current &&
+        !current.example &&
+        project.files.has(path + 'metadata.json') &&
+        project.files.has(path + 'motion.json')
+      ) {
+        row = current;
+        if (record) {
+          row.metadata.name = record.metadata.name;
+          row.metadata.version = record.metadata.version;
+        }
+      } else row = record;
+      if (row) {
+        row.dir = dir;
+        rows.set(id, row);
+      }
+    }
+  }
+  state.actions = [...rows.values()].sort((a, b) =>
+    String(b.metadata.createdAt ?? '').localeCompare(String(a.metadata.createdAt ?? '')),
+  );
+  return groups;
 }
 
 export async function rebuild(action, project, runtime, signal) {
   const { id, metadata } = action;
-  const current = project.files.get(motionPath(id));
+  const current = project.files.get(motionPath(action));
   if (typeof current !== 'string') throw Error(msg.direct.draft);
   const source = adaptSource(current);
   const result = await runtime.call('compile', { source });
   if (!result.report.passed) throw Error(JSON.stringify(result.report.errors).slice(0, 500));
-  const song = project.files.get(folder(id) + 'song.music.js');
+  const song = project.files.get(folder(action) + 'song.music.js');
   const music =
     song &&
     (await runtime.call('music', {
@@ -91,7 +124,7 @@ export async function rebuild(action, project, runtime, signal) {
     });
   }
   signal.throwIfAborted();
-  if (current !== project.files.get(motionPath(id)) || !state.actions.includes(action))
+  if (current !== project.files.get(motionPath(action)) || !state.actions.includes(action))
     throw Error(msg.studio.updated);
   return deliverMotion(
     { actionId: id, version: metadata.version, source, result, name: metadata.name, music },

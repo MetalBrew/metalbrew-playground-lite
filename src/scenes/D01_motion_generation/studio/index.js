@@ -1,4 +1,10 @@
 import { escape } from '../../../ui/escape.js';
+import { mobileDevice } from '../../../ui/device.js';
+import Shop from '@icon-park/svg/es/icons/Shop';
+import More from '@icon-park/svg/es/icons/More';
+import { menuButton, button as menuItem } from '../../../ui/controls.js';
+import { t } from '../../../workshop/common.js';
+import { libraryBase, inbox, libraryLabel } from './library.js';
 import Share from '@icon-park/svg/es/icons/Share';
 import { zipImport } from '../../../ui/zip-import.js';
 import { setPressed } from '../../../ui/choice-state.js';
@@ -25,10 +31,10 @@ import { createPresetLoader, presetRow } from './presets.js';
 import { createSpeechPlayback } from './speech-playback.js';
 
 import { button, insertStudioLibrary, mountStudioPanels } from '../../../authoring/panels.js';
-import { download, openWorkspace } from '../../../workspace/store.js';
+import { download, openWorkspace, equal } from '../../../workspace/store.js';
 import { createTopbar } from '../../../ui/topbar.js';
 import { mountWorkspace } from '../../../authoring/workspace.js';
-import { motionPath, folder, saveMotion, restoreMotions, motionRecord, rebuild } from './workspace.js';
+import { motionPath, folder, saveMotion, syncMotions, rebuild } from './workspace.js';
 
 export function createStudio({ page, stage, environment, generation, resource, progress, onError }) {
   let player,
@@ -43,11 +49,13 @@ export function createStudio({ page, stage, environment, generation, resource, p
     busy = false;
   let topbar, sidebar, releasePanelEdges, reportProgress;
   const lifecycle = new AbortController();
-  const project = openWorkspace('D01_motion_generation', new Map());
+  const project = openWorkspace('D01_motion_generation', libraryBase());
   const examples = page.examples.map(presetRow);
   const actionRows = new Map(),
     loopOverrides = new WeakMap();
-  let importing = [];
+  let importing = [],
+    groups = [];
+  const sections = new Map();
   const inPlaylist = () => state.panel === 'playlist';
   const loopEnabled = (clip) => loopOverrides.get(clip) ?? clip.loop;
   let sequence = 0,
@@ -113,7 +121,7 @@ export function createStudio({ page, stage, environment, generation, resource, p
   });
   const ready = runtime.ready.then((data) => {
     presets = createPresetLoader(project.id, data.robot, runtime);
-    restoreMotions(project, examples);
+    groups = syncMotions(project, examples, true);
     project.write('robot.json', JSON.stringify(data.robot, null, 2), 'runtime');
     return data;
   });
@@ -130,6 +138,7 @@ export function createStudio({ page, stage, environment, generation, resource, p
       visual?.setEnvironmentGhosted(real);
       sidebar?.backend();
       topbar?.environment(real);
+      renderList();
       updatePlayback();
     },
   });
@@ -153,6 +162,29 @@ export function createStudio({ page, stage, environment, generation, resource, p
     openConnection: () => motionStream.openConnection(),
     reset() {
       resetPlayback();
+    },
+    importMotion,
+    folderLabel: (path) => libraryLabel(project.files, path, examples),
+    async publication(id) {
+      if (disposed || busy || motionStream.tracking) throw Error(msg.studio.busy);
+      const action = state.actions.find((item) => item.id === id);
+      if (mobileDevice || !action || action.readonly) throw Error(msg.studio.invalidTarget);
+      const loaded = await bridge.load(id);
+      const dir = folder(loaded);
+      const files = new Map();
+      for (const path of ['metadata.json', 'motion.json', 'motion.npz', 'speech.flac']) {
+        const value = project.files.get(dir + path);
+        if (value != null) files.set(path, value);
+      }
+      if (
+        files.get('motion.json') !== loaded.source ||
+        !equal(files.get('motion.npz'), loaded.npz) ||
+        !equal(files.get('speech.flac') ?? null, loaded.audio ?? null) ||
+        project.files.get(dir + 'song.music.js') !== loaded.music?.meta.source ||
+        files.get('metadata.json') !== JSON.stringify(loaded.metadata, null, 2)
+      )
+        throw Error(t('动作文件已更改，请先重新生成。', 'Regenerate this motion before publishing.'));
+      return { files, name: loaded.metadata.name };
     },
     welcome: createMotionWelcome(() => state.actions),
     call: runtime.call,
@@ -195,21 +227,17 @@ export function createStudio({ page, stage, environment, generation, resource, p
       }
     },
   };
-  const expanded = new Set();
-  function renderRow(action, previous) {
-    if (action.group) {
-      const { group, items } = action;
-      const button = previous ?? document.createElement('button');
-      button.type = 'button';
-      button.className = 'catalog-item studio-group';
-      button.dataset.group = group;
-      const open = expanded.has(group);
-      button.setAttribute('aria-expanded', String(open));
-      const count = inPlaylist() ? items.filter((item) => state.playlist.includes(item.id)).length : 0;
-      const total = count ? `${count} / ${items.length}` : items.length;
-      button.innerHTML = `${icon(open ? 'down' : 'right', 16)}${msg.studio.groups[group]}<span>${total}</span>`;
-      return button;
+  async function publishMotion(id) {
+    if (busy || motionStream.tracking) return;
+    try {
+      const { publish } = await import('../../../workshop/publish.js');
+      await publish({ project, stage, status, motion: bridge }, lifecycle.signal, false, id);
+    } catch (error) {
+      if (!disposed) onError(error.message);
     }
+  }
+
+  function renderRow(action, previous) {
     const row = previous ?? document.createElement('div');
     const order = state.playlist.indexOf(action.id);
     const active = inPlaylist() ? order >= 0 : state.selected === action.id;
@@ -237,10 +265,11 @@ export function createStudio({ page, stage, environment, generation, resource, p
       item.innerHTML = content;
       item.content = content;
     }
-    if (inPlaylist() || action.readonly || loading) {
+    if (inPlaylist() || action.readonly) {
       while (item.nextElementSibling) item.nextElementSibling.remove();
     }
     if (loading) {
+      for (const control of row.querySelectorAll('.studio-share,.studio-more')) control.disabled = true;
       item.disabled = true;
       item.setAttribute('aria-busy', 'true');
       return row;
@@ -257,20 +286,35 @@ export function createStudio({ page, stage, environment, generation, resource, p
     setPressed(item, active);
     if (!inPlaylist() && !action.readonly) {
       if (!item.nextElementSibling) {
-        item.insertAdjacentHTML(
-          'afterend',
-          `<button type="button" class="studio-icon studio-danger">${glyph(Delete, 15)}</button><button type="button" class="studio-share">${glyph(Share, 17)}</button>`,
-        );
+        const id = action.id;
+        const menu = menuButton(t('动作选项', 'Motion options'), More, () => {
+          const current = state.actions.find((clip) => clip.id === id);
+          if (!current || current.readonly || busy) return [];
+          return [
+            menuItem(msg.studio.export, Import, () => exportMotion(current), msg.studio.export),
+            menuItem(
+              msg.common.delete(current.metadata.name),
+              Delete,
+              () => project.move(folder(current).slice(0, -1)),
+              msg.createMode.delete,
+            ),
+          ];
+        });
+        menu.firstChild.className = 'studio-more';
+        if (!mobileDevice) {
+          const share = menuItem(
+            t('发布到创意工坊', 'Publish to Workshop'),
+            Share,
+            () => publishMotion(id),
+            t('发布', 'Publish'),
+          );
+          share.className = 'studio-share';
+          row.append(share);
+        }
+        row.append(menu);
       }
-      const [, , remove, save] = row.children;
-      remove.dataset.deleteMotion = action.id;
-      save.dataset.exportMotion = action.id;
-      remove.title = msg.common.delete(action.metadata.name);
-      save.title = msg.studio.export + ' · ' + action.metadata.name;
-      for (const control of [remove, save]) {
-        control.setAttribute('aria-label', control.title);
-        control.disabled = busy;
-      }
+      if (!mobileDevice) item.nextElementSibling.disabled = busy || motionStream.tracking;
+      row.lastElementChild.firstChild.disabled = busy;
     }
     return row;
   }
@@ -282,12 +326,35 @@ export function createStudio({ page, stage, environment, generation, resource, p
     if (!elements) return;
     elements.updateDraft?.();
     const list = elements.library.querySelector('.studio-actions');
-    const rows = importing.toReversed();
-    for (const [group, items] of Map.groupBy(state.actions, (action) => action.example?.group)) {
-      if (group) rows.push({ group, items });
-      if (!group || expanded.has(group)) rows.push(...items);
-    }
-    updateKeyedList(list, actionRows, rows, (row) => row.group ?? row.id, renderRow);
+    const byDir = Map.groupBy(state.actions, (action) => action.dir);
+    const target = inbox(groups);
+    const pending = importing.filter((item) => !state.actions.some((a) => a.id === item.id));
+    actionRows.clear();
+    const visible = groups.filter(
+      (group) => byDir.has(group.dir) || (pending.length && target === group.dir),
+    );
+    updateKeyedList(
+      list,
+      sections,
+      visible,
+      (group) => group.dir,
+      (group, existing) => {
+        const node = existing ?? document.createElement('details');
+        if (!existing) {
+          node.className = 'catalog-group';
+          node.open = group.expanded;
+          node.innerHTML = `<summary aria-expanded="${node.open}"><span></span>${icon('up', 16)}</summary><div class="catalog-items"></div>`;
+          node.rows = new Map();
+        }
+        const [summary, items] = node.children;
+        summary.firstChild.textContent = group.title;
+        const rows = byDir.get(group.dir) ?? [];
+        if (target === group.dir) rows.unshift(...pending.toReversed());
+        updateKeyedList(items, node.rows, rows, (row) => row.id, renderRow);
+        for (const [id, row] of node.rows) actionRows.set(id, row);
+        return node;
+      },
+    );
     elements.library.querySelector('.studio-library-buttons').hidden = inPlaylist();
     const playlist = elements.library.querySelector('[data-studio="playlist"]');
     setPressed(playlist, inPlaylist());
@@ -297,9 +364,14 @@ export function createStudio({ page, stage, environment, generation, resource, p
     elements.library.querySelector('[data-studio="import"]').disabled = busy || inPlaylist();
   }
 
+  function revealGroup(dir) {
+    const summary = sections.get(dir)?.firstElementChild;
+    if (summary?.getAttribute('aria-expanded') === 'false') summary.click();
+  }
+
   function showSource(action) {
     if (!action) return;
-    sidebar.reveal(motionPath(action.id));
+    sidebar.reveal(motionPath(action));
   }
   async function regenerate() {
     const action = selected();
@@ -381,7 +453,7 @@ export function createStudio({ page, stage, environment, generation, resource, p
   async function ensureReady(action, propagate = false) {
     if (!action || disposed) return false;
     if (action.positions) {
-      if (action.example && !project.files.has(motionPath(action.id)))
+      if (action.example && !project.files.has(motionPath(action)))
         saveMotion(project, action, 'runtime', false);
       return true;
     }
@@ -391,7 +463,7 @@ export function createStudio({ page, stage, environment, generation, resource, p
       if (action.example) {
         await presets.load(action);
         if (!disposed && state.actions.includes(action))
-          saveMotion(project, action, 'runtime', !project.state.changes.has(motionPath(action.id)));
+          saveMotion(project, action, 'runtime', !project.state.changes.has(motionPath(action)));
       } else {
         const loaded = await rebuild(action, project, runtime, lifecycle.signal);
         if (!disposed) saveMotion(project, loaded, 'retarget');
@@ -409,22 +481,17 @@ export function createStudio({ page, stage, environment, generation, resource, p
   async function openAction(id, autoplay = false) {
     const ticket = ++selection,
       epoch = motionEpoch;
-    if (id === state.selected && !autoplay) return;
+    if (id === state.selected && !autoplay) return revealGroup(selected()?.dir);
     if (activeClip && playback.playing && activeClip.id !== id) stopPlayback();
     const action = state.actions.find((a) => a.id === id);
     if (!action || !(await ensureReady(action)) || ticket !== selection) return;
     const previous = selected();
     state.selected = id;
     if (autoplay && epoch === motionEpoch) playMotion(id, true);
-    const group = action.example?.group;
-    if (group && !expanded.has(group)) {
-      expanded.add(group);
-      renderList();
-    } else {
-      refreshRow(previous);
-      refreshRow(selected());
-      elements.updateDraft();
-    }
+    revealGroup(action.dir);
+    refreshRow(previous);
+    refreshRow(selected());
+    elements.updateDraft();
     renderPlayer();
   }
   const matchesPlayback = (clip, playlist = inPlaylist()) =>
@@ -504,10 +571,17 @@ export function createStudio({ page, stage, environment, generation, resource, p
     elements = panels;
     elements.ui.configureSimulation(simulation);
     mountStudioPanels(elements, 'D01_motion_generation', page.intro);
+    const workshop = t('创意工坊', 'Workshop');
     elements.library = insertStudioLibrary(
       elements.interaction,
       msg.studio.motions,
-      `${edgeViewport('edge-composite library-viewport', '<div class="catalog-items studio-actions"></div>', { blur: false })}<div class="studio-library-buttons">${button('import', msg.studio.import, Import, 'studio-import-button')}${button('new', msg.studio.newMotion, FileEditing, 'primary')}</div>`,
+      `${edgeViewport('library-viewport', '<div class="catalog-items studio-actions"></div>')}
+       <div class="studio-library-buttons">
+         ${button('regenerate', msg.studio.regenerate, Refresh, 'studio-regenerate')}
+         ${button('import', msg.studio.import, Import, 'studio-import-button')}
+         <a class="studio-workshop" data-workshop-link="motion" href="?workshop=motion" title="${workshop}" aria-label="${workshop}">${glyph(Shop)}<span>${workshop}</span></a>
+         ${button('new', msg.studio.newMotion, FileEditing, 'primary')}
+       </div>`,
       `<div class="studio-heading-actions">${button('clear-list', msg.studio.clearPlaylist, Delete, 'studio-icon')}${button('playlist', msg.studio.playlist, List, 'studio-playlist-button')}</div>`,
     );
     player = createMotionPlayer(elements.detail.parentElement);
@@ -525,55 +599,27 @@ export function createStudio({ page, stage, environment, generation, resource, p
       elements.library.querySelector('.studio-actions'),
       elements.library.querySelector('header'),
     );
-    const regenerateButton = document.createElement('div');
-    regenerateButton.innerHTML = button('regenerate', msg.studio.regenerate, Refresh, 'studio-regenerate');
-    const apply = regenerateButton.firstElementChild;
-    elements.library.querySelector('.studio-library-buttons').prepend(apply);
+    const apply = elements.library.querySelector('.studio-regenerate');
     function updateDraft() {
       const action = selected();
       apply.hidden =
         !action ||
-        project.files.get(motionPath(action.id)) == null ||
-        (project.files.get(motionPath(action.id)) === action.source &&
-          project.files.get(folder(action.id) + 'song.music.js') === action.music?.meta.source);
+        project.files.get(motionPath(action)) == null ||
+        (project.files.get(motionPath(action)) === action.source &&
+          project.files.get(folder(action) + 'song.music.js') === action.music?.meta.source);
       apply.disabled = busy;
     }
     elements.updateDraft = updateDraft;
     const unsubscribe = project.subscribe((changes, origin) => {
       if (origin === 'runtime') return updateDraft();
-      const affected = new Set();
-      for (const path of changes.keys()) {
-        const id = /^actions\/([^/]+)\/(?:motion|metadata)\.json$/.exec(path)?.[1];
-        if (id) affected.add(id);
-      }
-      for (const id of affected) {
-        const index = state.actions.findIndex((action) => action.id === id);
-        const current = state.actions[index];
-        const record = motionRecord(project, id);
-        if (!record) {
-          if (
-            !current ||
-            current.example ||
-            (project.files.has(motionPath(id)) && project.files.has(folder(id) + 'metadata.json'))
-          )
-            continue;
-          if (activeClip?.id === id) stopPlayback();
-          removeFromQueue(state.playlist.indexOf(id));
-          if (state.selected === id) state.selected = null;
-          const preset = examples.find((item) => item.id === id);
-          state.actions.splice(index, 1, ...(preset ? [preset] : []));
-        } else if (!current) state.actions.unshift(record);
-        else if (!current.example) {
-          const { name, version } = record.metadata;
-          if (current.metadata.name !== name || current.metadata.version !== version) {
-            current.metadata = { ...current.metadata, name, version };
-          }
-        }
-      }
-      if (affected.size) {
-        renderList();
-        renderPlayer();
-      } else updateDraft();
+      if (![...changes.keys()].some((path) => path.startsWith('actions/'))) return;
+      groups = syncMotions(project, examples);
+      const ids = new Set(state.actions.map((action) => action.id));
+      if (activeClip && !ids.has(activeClip.id)) stopPlayback();
+      for (const id of [...state.playlist]) if (!ids.has(id)) removeFromQueue(state.playlist.indexOf(id));
+      if (!ids.has(state.selected)) state.selected = null;
+      renderList();
+      renderPlayer();
     });
     lifecycle.signal.addEventListener('abort', unsubscribe, { once: true });
     renderList();
@@ -581,22 +627,6 @@ export function createStudio({ page, stage, environment, generation, resource, p
     const click = async (event) => {
       if (event.target.closest('.demo-toggle')) {
         playMotion(currentMotion()?.id);
-        return;
-      }
-      const save = event.target.closest('[data-export-motion]');
-      if (save) return exportMotion(state.actions.find((item) => item.id === save.dataset.exportMotion));
-      const deletion = event.target.closest('[data-delete-motion]');
-      if (deletion && !busy) {
-        const id = deletion.dataset.deleteMotion;
-        if (state.actions.find((a) => a.id === id)?.readonly) return;
-        if (project.occupied('actions/' + id)) project.move('actions/' + id);
-        return;
-      }
-      const group = event.target.closest('.studio-group')?.dataset.group;
-      if (group) {
-        if (expanded.has(group)) expanded.delete(group);
-        else expanded.add(group);
-        renderList();
         return;
       }
       const play = event.target.closest('.studio-play');
@@ -655,43 +685,47 @@ export function createStudio({ page, stage, environment, generation, resource, p
     };
     const pick = zipImport(
       elements.library,
-      async (file) => {
-        if (file.size > 16 * 1024 * 1024) {
-          onError(msg.studio.size);
-          return;
-        }
-        selection++;
-        importing = [
-          { id: randomUUID(), loading: true, metadata: { name: file.name.replace(/\.zip$/i, '') } },
-        ];
-        elements.library.querySelector('.studio-actions').scrollTop = 0;
-        setBusy(true);
-        try {
-          const records = await runtime.call('import', new Uint8Array(await file.arrayBuffer()));
-          if (disposed) return;
-          for (const [index, record] of records.entries()) {
-            const source = formatDirect(JSON.parse(record.source));
-            const action = commitMotion({
-              newId: importing[index].id,
-              source,
-              result: record,
-              name: uniqueName(record.metadata.name),
-            });
-            saveMotion(project, action, 'user');
-            state.selected = action.id;
-          }
-          stopPlayback();
-        } catch (error) {
-          const reason = error.message.match(/(?:^|\n)ValueError: ([^\n]+)/)?.[1];
-          if (!disposed) onError(reason || msg.common.badMotion);
-        } finally {
-          importing = [];
-          if (!disposed) setBusy(false);
-        }
-      },
+      (file) =>
+        importMotion(file).catch((error) => {
+          if (!disposed) onError(error.message);
+        }),
       onError,
       () => busy || inPlaylist() || disposed,
     );
+  }
+
+  async function importMotion(file) {
+    if (disposed || busy) throw Error(msg.studio.busy);
+    if (file.size > 16 * 1024 * 1024) throw Error(msg.studio.size);
+    if (inPlaylist()) togglePlaylist();
+    sidebar.showLibrary();
+    selection++;
+    importing = [{ id: randomUUID(), loading: true, metadata: { name: file.name.replace(/\.zip$/i, '') } }];
+    elements.library.querySelector('.studio-actions').scrollTop = 0;
+    setBusy(true);
+    revealGroup(inbox(groups));
+    try {
+      const records = await runtime.call('import', new Uint8Array(await file.arrayBuffer()));
+      lifecycle.signal.throwIfAborted();
+      for (const [index, record] of records.entries()) {
+        const source = formatDirect(JSON.parse(record.source));
+        const action = commitMotion({
+          newId: importing[index].id,
+          source,
+          result: record,
+          name: uniqueName(record.metadata.name),
+        });
+        saveMotion(project, action, 'user');
+        state.selected = action.id;
+      }
+      stopPlayback();
+    } catch (error) {
+      const reason = error.message.match(/(?:^|\n)ValueError: ([^\n]+)/)?.[1];
+      throw Error(reason || msg.common.badMotion);
+    } finally {
+      importing = [];
+      if (!disposed) setBusy(false);
+    }
   }
   return {
     ready,

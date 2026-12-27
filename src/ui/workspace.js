@@ -1,3 +1,4 @@
+import { toast } from './toast.js';
 import { attachProjects } from '../workshop/catalog.js';
 import { mountIcons } from './icon-park.js';
 import './home.css';
@@ -6,7 +7,7 @@ import { switchInput } from './toggle-field.js';
 import { createKeyboardMotion, handKeys, tap, hold } from '../teleop/keyboard.js';
 import { setCurrent } from './choice-state.js';
 import { msg } from '../locales/index.js';
-import { catalog, entries, sceneEntry } from '../scenes/index.js';
+import { catalog, creativeStudios, entries, sceneEntry } from '../scenes/index.js';
 import { demoFor } from '../demos/index.js';
 import {
   scaleText,
@@ -19,7 +20,7 @@ import {
 } from '../teleop/controls.js';
 import { mountCatalogFold } from './catalog-motion.js';
 import { anchorSidebarBottom, createSidebarResize, mountExampleSidebar } from './sidebar.js';
-import { featureTags } from '../scenes/features.js';
+import { featureTags, studioIcons } from '../scenes/features.js';
 import { createUIOverlays } from './overlays.js';
 import { loadingStepRows, updateLoadingSteps } from './loading-step.js';
 import {
@@ -118,7 +119,20 @@ function mountCatalogDialog(root, catalogPanel, dock) {
 export function createUI(actions, { standalone = true } = {}) {
   const root = document.createElement('div');
   root.id = 'playground';
-  const catalogContent = `<div class="catalog-scroll">${catalog.map((group) => `<details class="catalog-group" open><summary>${group.title}${icon('up', 16)}</summary><div class="catalog-items">${group.items.map((item) => `<button class="catalog-item" data-scene="${item.id}" title="${item.title}" type="button"><span class="catalog-number">${item.number}</span><span class="catalog-label">${item.title}</span>${featureTags(item)}</button>`).join('')}</div></details>`).join('')}</div>`;
+  function catalogItem(item) {
+    const marker = item.studio
+      ? glyph(studioIcons[item.lab], 18)
+      : `<span class="catalog-number">${item.number}</span>`;
+    return `<button class="catalog-item" data-scene="${item.id}" title="${item.title}" type="button">${marker}<span class="catalog-label">${item.title}</span>${featureTags(item)}</button>`;
+  }
+  const catalogContent = `<div class="catalog-scroll">${[creativeStudios, ...catalog]
+    .map(
+      (group) => `<details class="catalog-group" open>
+      <summary>${group.title}${icon('up', 16)}</summary>
+      <div class="catalog-items${group === creativeStudios ? ' catalog-studios' : ''}">${group.items.map(catalogItem).join('')}</div>
+    </details>`,
+    )
+    .join('')}</div>`;
   root.innerHTML = `<aside class="left-panels" aria-label="${msg.ui.environment}">
     <button type="button" class="catalog-summary glass" aria-expanded="false" aria-controls="example-browser" title="${msg.ui.expandCatalog}" inert>
       <strong></strong>${glyph(LeftBar, 22)}<span class="catalog-abstract"></span>
@@ -132,7 +146,7 @@ export function createUI(actions, { standalone = true } = {}) {
     </div>
     ${edgeViewport('catalog-viewport', catalogContent)}</nav>${edgeViewport('example-viewport', '<section class="example-dock"></section>')}<button type="button" class="catalog-picker" aria-controls="example-catalog" aria-label="${msg.ui.catalog}">${glyph(AllApplication, 19)}${msg.ui.examples}${icon('down', 15)}</button></div></aside>
     <aside id="workspace-panels" class="right-panels mobile-sheet-panels" aria-label="${msg.ui.details}"><section id="interaction" class="glass panel"></section><section id="detail" class="glass panel"></section></aside>
-    <div id="scene-state" class="scene-state" role="status" aria-live="polite"></div><div id="toast" role="status" aria-live="polite"></div>`;
+    <div id="scene-state" class="scene-state" role="status" aria-live="polite"></div>`;
   const loadingScreen = document.getElementById('loading-screen') || createLoadingScreen();
   root.insertBefore(loadingScreen, root.querySelector('#scene-state'));
   document.body.append(root);
@@ -223,7 +237,6 @@ export function createUI(actions, { standalone = true } = {}) {
   const directions = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0] };
   let thumbFrame = 0,
     thumbTime = 0;
-  let toastTimer;
   const layoutAnimations = new WeakMap();
   const measuringLayout = new Set();
   function releaseLoadingBackdrop() {
@@ -389,12 +402,7 @@ export function createUI(actions, { standalone = true } = {}) {
     sceneState.innerHTML = `<div class="loading-card glass error-card">${icon('caution', 30)}<strong>${msg.ui.error}</strong><span></span>${button('retry', msg.ui.retry, 'primary')}</div>`;
     sceneState.querySelector('span:not(.icon)')?.append(document.createTextNode(text));
   }
-  function toast(message) {
-    root.querySelector('#toast').textContent = message;
-    root.querySelector('#toast').classList.add('visible');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => root.querySelector('#toast').classList.remove('visible'), 4000);
-  }
+
   function animateHeight(element, before, after, onFinish) {
     if (!before || Math.abs(before - after) < 0.5 || motion.reduced()) {
       onFinish?.();
@@ -1181,7 +1189,7 @@ export function createUI(actions, { standalone = true } = {}) {
   window.addEventListener('languagechange', () => {
     renderSummary(current);
     for (const row of catalogueList.querySelectorAll('[data-scene]')) {
-      row.querySelector('.catalog-label').textContent = sceneEntry(row.dataset.scene).title;
+      row.title = row.querySelector('.catalog-label').textContent = sceneEntry(row.dataset.scene).title;
     }
     if (interaction.querySelector('.keyboard-guide')) renderInteraction();
   });

@@ -1,0 +1,98 @@
+.toast-stack[popover] {
+  position: fixed;
+  inset: max(var(--workspace-top) - 12px, env(safe-area-inset-top)) 0 auto;
+  width: min(540px, 100vw);
+  max-height: 65dvh;
+  margin: 0 auto;
+  padding: 12px 0;
+  border: none;
+  color: var(--ink);
+  background: transparent;
+  overflow: auto;
+  pointer-events: none;
+}
+.toast-row {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows var(--motion-panel) var(--ease),
+    opacity var(--motion-feedback),
+    translate var(--motion-panel) var(--ease);
+}
+.toast-row[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  translate: 0 -6px;
+}
+@starting-style {
+  .toast-row {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    translate: 0 -10px;
+  }
+}
+.toast-clip {
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 14px;
+}
+.toast-card.glass {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin: 4px auto;
+  padding: 7px 14px;
+  min-height: 42px;
+  gap: 9px;
+  border-radius: var(--radius-card);
+  font-size: var(--text-body);
+  line-height: 1.5;
+  background: var(--toast-bg);
+  pointer-events: auto;
+}
+.toast-card > .icon {
+  color: var(--accent-ink);
+}
+.toast-card[data-type='error'] > .icon {
+  color: var(--error-ink);
+}
+.toast-text {
+  overflow-wrap: anywhere;
+  max-height: 24dvh;
+  overflow: auto;
+  user-select: text;
+}
+.toast-card :is(.toast-action, .toast-close) {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: var(--text-compact);
+  font-weight: var(--weight-control);
+  text-decoration: none;
+  border-radius: 9px;
+  color: var(--accent-ink);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  transition: background var(--motion-feedback), transform var(--motion-feedback) var(--ease);
+}
+.toast-card .toast-close {
+  width: 30px;
+  margin: 0 -7px 0 -4px;
+  padding: 0;
+  color: var(--soft-ink);
+  background: transparent;
+}
+.toast-card :is(.toast-action, .toast-close):is(:hover, :focus-visible):not(:disabled) {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.toast-card :is(.toast-action, .toast-close):active:not(:disabled) {
+  transform: scale(0.96);
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast-row {
+    transition: none;
+  }
+}

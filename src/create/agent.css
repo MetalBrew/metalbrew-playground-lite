@@ -340,6 +340,23 @@
   margin-inline: 5px;
   font-size: var(--text-compact);
 }
+.agent-feedback {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  padding: 6px 8px;
+  color: var(--muted);
+  font-size: var(--text-compact);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.agent-feedback[data-state='caution'] .icon {
+  color: var(--error-ink);
+}
+.agent-feedback[data-state='check'] .icon {
+  color: var(--accent-ink);
+}
 .agent-turn {
   display: flex;
   flex-direction: column;
@@ -417,7 +434,7 @@
   }
 }
 .cr-chat:has(.studio-stop) :is(.agent-change, .agent-retry),
-.agent-turn:not(:last-child) .agent-retry {
+.agent-turn:has(~ .agent-turn) .agent-retry {
   display: none;
 }
 .cr-chat .user:has(.agent-editor) {
@@ -1255,6 +1272,7 @@
       .agent-steps,
       .agent-editor,
       .agent-duration,
+      .agent-feedback,
       .agent-thinking,
       .notebook-markdown,
       .agent-card,

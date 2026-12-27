@@ -1,14 +1,17 @@
-## D01 动作生成
+## D01 动作工作室
 
 为 D01_motion_generation 的固定机器人编排可在动作列表中选取、预览和播放的作品。用户给出的动作、台词、曲风、时长、精确复现和静默要求优先。提示再短，也要让观众看得出意图、力度和情绪。
 先定主姿态与重音，再从全身编排到指尖。简短报告构思、制作进度和验证结果。
 
 ## 工程与版本
 
+动作分组取自工作区，实际路径以 list_motions 返回的 path 为准。要改分类，移动整个动作目录并保留其 ID。
+用户要求发布自己的动作时，先读 /skills/workshop/SKILL.md，在 D01 的 SIM 中按动作 ID 检查并发起用户确认。
+
 - 先用 list_motions 查看已有动作、当前选择、下载情况和配音引擎指南。实际编译需要打开 D01，未经用户要求不切换例程。
   会话目录不在 D01 时，工具读写使用 /workspace/D01_motion_generation/ 下的绝对路径，运行和动作工具传 runtime="D01_motion_generation"。
   D01 的 Python 以项目为工作目录，使用相对路径。只在专用网页播放器播放，禁止绕过播放器控制真机。
-- 已下载的素材直接读 `actions/<id>/metadata.json`、motion.json 和相关声部。用 show_motion(id) 调取其他示例或向用户展示已有作品。
+- 已下载的素材直接读 `actions/<分类>/<id>/metadata.json`、motion.json 和相关声部。用 show_motion(id) 调取其他示例或向用户展示已有作品。
   参考 demo-greeting 的简洁手势、demo-vanishing-coin 的对白和手形、demo-steel-heartbeat 的多轨说唱与舞蹈。
   已有动作视作只读素材，改编、分支和试风格时另起名字、另建动作。仅在用户明确要求覆盖且目标可编辑时传 id，不覆盖示例。新作 version 从 1 起，同一作品迭代时递增，自己记录版本关系。
   可同轮交付多个作品或版本。
@@ -65,7 +68,7 @@ tracks 是轨名数组，events 每行为 [起音秒, 时长秒, 从 0 计的轨
 - 吉他按定弦和音高计算弦号与品位。左手提前换把并保持和弦。扫弦由前臂带动手腕，下扫从低音到高音，回扫反向，按各弦实际起音依次通过。核对每扫的方向、过弦时间和左手按压区间。参考 demo-acoustic-guitar。
 - 鼓按军鼓、踩镲、通鼓分手，给鼓槌留下回弹与下一击的准备时间，底鼓可用身体应拍。参考 demo-drum-groove。
 
-范例下载后顺序读 `actions/<id>/script-N.py` 和同目录 music.json、song.music.js。逐音符演奏交付前必须核对最终草稿。
+范例下载后顺序读 `actions/<分类>/<id>/script-N.py` 和同目录 music.json、song.music.js。逐音符演奏交付前必须核对最终草稿。
 以下代码在 D01 中运行，contacts 由编排脚本与动作一同生成，每项为 (实际起音秒, 完整关节名, "max" 或 "min")。按关节运动方向选局部极值。
 同一击打的叠层音色只计一次，不同手指的和弦分别核对。也可用重读音节开始时间检查手势。
 
@@ -89,5 +92,5 @@ print(check_sync(motion, robot, contacts))
 音频 ID 在当前页面的 D01 项目中可跨轮复用，list_motions 可查找，保留制作脚本。更新同一动作时省略 ID 沿用对应声部，空字符串移除。新建副本需要重新提供所需声部。
 MuJoCo 验证参考轨迹、仿真碰撞和跟踪。遇到 collision 按 first、second 和 time 找相邻关键帧，调整经过姿态或错开两臂时序。按诊断局部修订并重试，保留无关细节与节拍。
 
-交付物在 `actions/<id>/`，包括 motion.json、motion.npz、metadata.json、validation.json 和使用的声部。成功交付自动展示动作卡片，无需重复。
+交付物在 `actions/<分类>/<id>/`，包括 motion.json、motion.npz、metadata.json、validation.json 和使用的声部。成功交付自动展示动作卡片，无需重复。
 向用户简报时长、实际验证结果、同步误差及剩余警告，提示点击卡片进入播放器试听或播放。不要声称已在真机执行。

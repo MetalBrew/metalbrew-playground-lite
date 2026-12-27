@@ -12,11 +12,11 @@ export async function confirmRealRua(signal) {
   } catch {}
   const zh = locale === 'zh';
   pending ??= ask(
-    zh ? '首次使用 REAL RUA' : 'First use of REAL RUA',
+    zh ? '允许 RUA 操控真机？' : 'Allow RUA to control the robot?',
     zh
-      ? 'RUA 将自主控制真机，可能连续移动腰部、双臂和末端。定位误差或抓持失效可能导致碰撞、掉落或人身伤害。请确认工作区已清空，现场人员全程监督并手握急停。继续即表示你负责现场安全。本浏览器后续任务将直接执行。'
-      : 'RUA can move the physical waist, arms and tools in sequence. Position errors or lost grips can cause collisions, drops or injuries. Clear the workspace and supervise in person with the emergency stop in hand. By continuing you accept responsibility for site safety. Future tasks in this browser will start directly.',
-    zh ? '我已阅读，下次不再提醒' : 'I understand. Don’t show again',
+      ? 'RUA 会直接操作真机，机器人可能连续移动，其中非预期的运动可能伤人。请亲自确保活动范围内环境安全。确认后，后续将不再提醒。'
+      : 'RUA controls the real robot directly. It may move continuously, and unexpected movements can cause injury. Make sure the work area is safe. Once confirmed, you won’t be asked again.',
+    zh ? '允许并记住选择' : 'Allow and remember',
     { warning: true, readSeconds: 3, signal },
   ).finally(() => {
     pending = undefined;

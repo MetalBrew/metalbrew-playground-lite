@@ -84,7 +84,7 @@ test('Built-in downloads are clean and edited projects warn until all changes ar
     else delete globalThis.indexedDB;
   });
   const studio = open('studio-test', new Map());
-  const path = 'actions/demo/motion.json';
+  const path = 'actions/recommended/demo/motion.json';
   studio.write(path, '{}', 'runtime');
   assert.equal(unloading(), false);
   const reopened = open('studio-test', new Map());

@@ -14,7 +14,8 @@ Playground Lite 在本仓库独立开发和部署。生产分支为 `master`。
 | 编写例程首页、引导链接或动态控件 | [首页样式与示例](src/create/docs/scene-home.md) |
 | 浏览器内创建、精简、检查和发布工坊例程 | [MetalBrew WorkShop](src/create/docs/workshop.md) |
 | 创建新例程，开工前和交付前各过一遍清单 | [新例程检查清单](.agents/docs/new-scene.md#创建检查清单) · [新例程工作流](.agents/docs/new-scene.md) |
-| 新增或修改 UI、缩窄布局，或决定手机允许的操作 | [手机与窄屏 UI 规范](.agents/docs/mobile-ui.md) |
+| 新增或修改 UI、交互和动效，开工前查公共实现，交付前逐项检查 | [Lite UI 设计与实现规范](.agents/docs/ui.md) · [交付检查](.agents/docs/ui.md#交付检查) |
+| 适配窄屏、触控和横竖屏，或决定手机允许的操作 | [手机与窄屏 UI 规范](.agents/docs/mobile-ui.md) |
 | 准备写 UI、动画、创作、物理或资源工具前，先查现有入口 | [公共实现和资源索引](.agents/docs/shared-resources.md) |
 | 写 Notebook、接 Python 模块或修改浏览器 SDK | [Notebook 与 SDK 开发指南](.agents/docs/notebook-sdk.md) · [Notebook 语法与风格](.agents/docs/notebook-sdk.md#notebook-语法与风格最小抽象) · [Lite SDK 速查](src/create/docs/sdk.md) · [Lite 新增接口](src/create/docs/sdk.md#lite-新增接口) · [自动化例程](.agents/docs/sim2real-workcells.md) |
 | 修改真机连接、手机或 XR 输入、录制和整合 | [设备与录制开发](.agents/docs/devices.md) · [头部双目相机参考](.agents/docs/head-stereo-camera.md) |

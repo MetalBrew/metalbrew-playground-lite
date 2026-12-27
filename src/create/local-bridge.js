@@ -1,3 +1,4 @@
+import { routeScene } from '../scenes/index.js';
 import Check from '@icon-park/svg/es/icons/Check';
 import Copy from '@icon-park/svg/es/icons/Copy';
 import Close from '@icon-park/svg/es/icons/Close';
@@ -30,7 +31,7 @@ async function post(session, path, body, timeout = 25000) {
   const response = await fetch(endpoint + path, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ ...body, scene: new URLSearchParams(location.search).get('scene') }),
+    body: JSON.stringify({ ...body, scene: routeScene(new URLSearchParams(location.search)) ?? null }),
     redirect: 'error',
     credentials: 'omit',
     referrerPolicy: 'no-referrer',

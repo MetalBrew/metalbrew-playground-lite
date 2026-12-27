@@ -6,6 +6,8 @@
 
 ## UI 和动画
 
+先按 [Lite UI 设计与实现规范](ui.md) 确定信息层级、操作状态和动效，再从下表查找可复用的组件和实际调用方。
+
 主站和手机连接页使用同一套控件和状态样式。新增入口先复用 [button](../../src/ui/controls.js)、[toggleField](../../src/ui/toggle-field.js)、[disconnectButton](../../src/ui/disconnect.js)、[sessionEndButton](../../src/teleop/controls.js) 和[手机连接页布局](../../src/phone/mobile-shell.js)。配对、等待和断开状态都要检查窄屏与横屏，字标遵循[统一规则](repository.md#lite-字标)。
 
 | 需要 | 入口与用法 |

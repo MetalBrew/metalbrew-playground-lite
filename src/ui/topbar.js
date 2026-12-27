@@ -207,7 +207,7 @@ export function createTopbar({
     },
     instances(items, id, real = false) {
       const target = items.find((r) => r.id === id);
-      picker?.target(real ? null : target);
+      picker?.target(real || robot.disabled ? null : target);
       if (selected === target || (real && selected?.deviceId && selected.id === id)) return;
       const animate = selected && !motion.reduced();
       const width = robot.offsetWidth;
@@ -220,7 +220,8 @@ export function createTopbar({
       hmi.reset();
       if (!target) badge.textContent = '';
       else if (real) badge.textContent = 'REAL';
-      else if (target) hmi.update(states?.[target.id]);
+      else if (robot.disabled) badge.textContent = copy.robotUnavailable;
+      else hmi.update(states?.[target.id]);
       if (animate) {
         const after = robot.offsetWidth;
         if (width !== after) robot.animate([{ width: width + 'px' }, { width: after + 'px' }], motion.panel);
@@ -235,9 +236,27 @@ export function createTopbar({
         }
       }
     },
+    sceneError(message) {
+      const stopped = !!message;
+      robot.disabled = stopped;
+      picker?.target(stopped || physical ? null : selected);
+      if (settings) settings.disabled = stopped;
+      robot.title = message || copy.robot;
+      hmi.reset();
+      if (stopped) {
+        picker?.close();
+        for (const panel of [consolePanel, menu]) {
+          if (panel?.matches(':popover-open')) panel.hidePopover();
+        }
+        if (selected) badge.textContent = copy.robotUnavailable;
+        rate.textContent = '—';
+      } else if (selected && !physical) hmi.update(states?.[selected.id]);
+      fitControls();
+    },
     frame(status, speed) {
       if (physical) return;
       states = status.robots;
+      if (robot.disabled) return;
       if (selected) hmi.update(states?.[selected.id]);
       const seconds = Math.floor(status.time);
       const stamp = Number.isFinite(status.time)

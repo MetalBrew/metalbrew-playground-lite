@@ -42,11 +42,11 @@ export async function api(path, data, token = visitor) {
 export function confirmThirdParty(download = false) {
   return ask(
     download
-      ? t('下载第三方例程？', 'Download a third-party project?')
-      : t('导入第三方例程？', 'Import a third-party project?'),
+      ? t('下载第三方作品？', 'Download a third-party submission?')
+      : t('导入第三方作品？', 'Import a third-party submission?'),
     t(
-      '第三方例程可能包含未经审查的恶意代码。脚本运行时可以访问当前页面和网络。即使作品已通过社区审核，也请确认来源可信。',
-      'Third-party projects may contain unreviewed malicious code. Scripts can access this page and the network. Only trust known sources, even after community moderation.',
+      '作品中的脚本运行时可以访问页面数据和网络。请只运行来源可信的作品。',
+      'Scripts in this submission can access page data and the network when run. Only run work from sources you trust.',
     ),
     download ? t('继续下载', 'Continue download') : t('继续导入', 'Continue import'),
     { warning: true },
@@ -94,33 +94,49 @@ export function field(form, key, name, length, value = '', multiline = false) {
 
 export function terms(form, publishing = false) {
   const details = element('details', 'ws-terms');
-  details.append(
-    element('summary', '', t('MetalBrew 社区约定与隐私说明', 'MetalBrew community terms & privacy')),
-    element(
-      'p',
-      '',
+  details.append(element('summary', '', t('社区约定与隐私说明', 'Community terms and privacy')));
+  const sections = [
+    [
+      t('分享前', 'Before sharing'),
       t(
-        '仅分享有权公开的内容。请勿上传隐私、密钥、侵权或违法内容、恶意脚本及危险的机器人指令。尊重他人，禁止冒名、骚扰和刷屏。',
-        'Share only material you may publish. No private data, secrets, infringement, unlawful content, malicious scripts or unsafe robot commands. No impersonation, harassment or spam.',
+        '只发布你有权公开的内容。请勿上传隐私、密钥、侵权或违法内容、恶意脚本和危险指令。禁止冒名、骚扰和刷屏。',
+        'Share only what you have the right to publish. No private data, secrets, infringing or illegal content, malicious scripts, unsafe commands, impersonation, harassment or spam.',
       ),
-    ),
-    element(
-      'p',
-      '',
+    ],
+    [
+      t('作品授权', 'Your rights'),
       t(
-        '你保留作品权利，并允许平台托管、展示和分发，允许他人下载、导入和修改供个人学习。其他用途遵循作品许可。用户名、发布内容、填写的公开邮箱和时间将公开存储在腾讯云 EdgeOne，直至撤回或被移除。他人已下载的副本无法收回。',
-        'You retain your rights and allow hosting, display and distribution, including downloads and edits for personal study. Other uses follow your license. Your name, content, optional public email and time are public on Tencent Cloud EdgeOne until removal. Downloaded copies cannot be recalled.',
+        '你保留作品权利，授权平台托管、展示和分发作品，并允许他人下载、导入和修改作品供个人学习。其他用途遵循作品许可。',
+        'You keep your rights and allow us to host, display and distribute your work. Others may download, import and edit it for personal study. Your license governs other uses.',
       ),
-    ),
-    element(
-      'p',
-      '',
+    ],
+    [
+      t('公开信息', 'What becomes public'),
       t(
-        '本标签页在会话期间保留随机标识，用来查看自己的待审评论。点赞和导入按会话去重统计。平台使用会话和网络地址摘要限流，保存同意版本及举报以处理违规。请保存投稿管理码，可在「管理我的投稿」撤回例程。评论发布后无法自行撤回，可通过举报申请移除。违规内容可能被移除。',
-        'This tab keeps a random session ID to show your pending comments. Likes and imports are counted once per session. Session and network address hashes limit abuse. Agreement versions and reports are stored for moderation. Keep your private project code to withdraw a project in Manage submissions. Comments cannot be withdrawn directly. Use Report to request removal. Violations may be removed.',
+        '用户名、内容、发布时间和选填的公开邮箱会在腾讯云 EdgeOne 上公开保存，直至撤回或移除。',
+        'Your name, content, posting time and optional public email are stored publicly on Tencent Cloud EdgeOne until withdrawal or removal.',
       ),
-    ),
-  );
+    ],
+    [
+      t('撤回与移除', 'Withdrawal and removal'),
+      t(
+        '凭管理码在「管理我的投稿」撤回作品，已下载的副本无法收回。评论不能自行撤回，可通过举报申请移除。违规内容可能被移除。',
+        'Use your private code in Manage submissions to withdraw a submission. Downloaded copies remain. To request removal of a comment, use Report. We may remove violations.',
+      ),
+    ],
+    [
+      t('会话与审核', 'Sessions and moderation'),
+      t(
+        '此标签页在会话期间保留随机标识，让你查看待审评论。点赞和导入按会话去重。平台用会话和网络地址的摘要限制请求频率，保存你同意的条款版本和举报记录以处理违规。',
+        'This tab keeps a random ID for the session to show pending comments. Likes and imports count once per session. We use session and network address hashes to limit requests and retain reports and accepted terms versions for moderation.',
+      ),
+    ],
+  ];
+  for (const [heading, text] of sections) {
+    const paragraph = element('p', '');
+    paragraph.append(element('strong', '', heading), ' ', text);
+    details.append(paragraph);
+  }
   const label = element('label', 'ws-consent');
   const check = element('input', '');
   check.type = 'checkbox';
@@ -129,12 +145,12 @@ export function terms(form, publishing = false) {
     check,
     publishing
       ? t(
-          '我已阅读将公开的文件列表，并同意社区约定与隐私说明，确认公开以上内容。',
-          'I have reviewed the file list, agree to the community terms and privacy notice, and confirm publication.',
+          '我已核对文件，同意社区约定和隐私说明，确认公开以上内容。',
+          'I reviewed the files, agree to the terms and privacy notice, and consent to publication.',
         )
       : t(
-          '我已阅读并同意社区约定，确认公开以上内容',
-          'I agree to the community terms and public sharing above',
+          '我同意社区约定和隐私说明，确认公开评论。',
+          'I agree to the terms and privacy notice and consent to posting this comment publicly.',
         ),
   );
   form.append(details, label);

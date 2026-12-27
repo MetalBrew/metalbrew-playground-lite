@@ -175,7 +175,7 @@ function localCameras(signal, activate) {
 
 function cameraPairLink() {
   const zh = locale === 'zh';
-  const title = zh ? '将手机或电脑用作摄像机' : 'Use a phone or computer as a camera';
+  const title = zh ? '用手机或其他电脑作相机' : 'Use a phone or computer as a camera';
   const qr = element('img', '');
   const copy = element('div', '');
   const hint = element('small', '');
@@ -193,11 +193,11 @@ function cameraPairLink() {
     hint.textContent =
       url.protocol !== 'https:' || (local && origin === location.origin)
         ? zh
-          ? '跨设备扫码请先在局域网 HTTPS 站点打开 Lite。'
+          ? '请用两台设备都能访问的 HTTPS 地址打开 Lite，再扫码。'
           : 'For other devices, open Lite on a shared HTTPS site first.'
         : zh
-          ? '同一局域网扫码，选择镜头后在上方输入四位配对码。'
-          : 'Scan on the same network, select a camera and enter the four-character code above.';
+          ? '用另一台设备扫码并选择镜头，再把四位配对码填到上方。'
+          : 'Scan with the other device, choose a camera and enter its code above.';
   }
   return cameraSection('camera-remote', Camera, title, async (body) => {
     if (qr.src) return;
@@ -268,7 +268,7 @@ export function createRobotPanel({
     <div class="sim2real-expanded" id="sim2real-options" inert><div><div class="sim2real-body">
       <div class="sim2real-status" role="status"><span></span><strong>${msg.robot.offline}</strong></div>
       <div class="sim2real-devices" hidden></div>
-      <p>${msg.robot.notebook}</p>
+      <p class="sim2real-hint"></p>
       <div class="sim2real-section"><div><form class="sim2real-form">
         <label for="sim2real-code">${msg.robot.network}<br><span>${msg.robot.pairing}</span></label>
         <div class="sim2real-inputs">
@@ -313,6 +313,7 @@ export function createRobotPanel({
     submit = form.querySelector('[type=submit]');
   const disconnect = disconnectButton();
   panel.querySelector('.sim2real-end').append(disconnect);
+  const hint = panel.querySelector('.sim2real-hint');
   const stopControl = panel.querySelector('.sim2real-run button');
   const mode = panel.querySelector('.notebook-environment');
   const title = entry.querySelector('strong');
@@ -338,7 +339,7 @@ export function createRobotPanel({
   }
   function mountPanel(anchor) {
     if (hasCamera) cameraEvents.addEventListener('change', renderDevices);
-    renderDevices();
+    renderForm();
     if (host) host.node.prepend(panel);
     else {
       sidebar = anchor.parentElement;
@@ -411,8 +412,13 @@ export function createRobotPanel({
     pathChoice;
   const { devices } = pool;
   function refresh() {
-    stopControl.closest('.sim2real-section').inert =
-      pending || !remote || !(selected?.running || selected?.acquiring);
+    const controlling = !pending && remote && (selected?.running || selected?.acquiring);
+    stopControl.closest('.sim2real-section').inert = !controlling;
+    const copy = msg.robot;
+    const guidance = hasCamera ? copy.notebook : copy.studio;
+    if (controlling) hint.textContent = copy.holding;
+    else if (!remote || pending) hint.textContent = guidance;
+    else hint.textContent = copy.connectedHint;
     stopControl.disabled = !!selected?.stopping;
   }
   const listener = { state, control, closed, refresh, error };

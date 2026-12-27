@@ -1,0 +1,121 @@
+{
+  "inbox": {
+    "name": {
+      "zh": "创意工坊与导入",
+      "en": "Workshop & imports"
+    },
+    "order": 0,
+    "expanded": true,
+    "presets": [],
+    "inbox": true
+  },
+  "recommended": {
+    "name": {
+      "zh": "推荐动作",
+      "en": "Recommended"
+    },
+    "order": 1,
+    "expanded": true,
+    "presets": [
+      "demo-steel-heartbeat",
+      "demo-electric-piano",
+      "demo-drum-groove",
+      "demo-acoustic-guitar",
+      "demo-symphony-finale",
+      "demo-origami-phoenix",
+      "demo-robot-locking",
+      "demo-interstellar-dj",
+      "demo-silent-movie-surprise",
+      "demo-vanishing-coin",
+      "demo-last-percent",
+      "demo-sneeze-symphony",
+      "demo-product-launch",
+      "demo-lottery-win",
+      "demo-road-rage"
+    ]
+  },
+  "basics": {
+    "name": {
+      "zh": "负载与呼吸",
+      "en": "Load & breathing"
+    },
+    "order": 2,
+    "expanded": false,
+    "presets": [
+      "demo-load-shoulders",
+      "demo-load-elbows",
+      "demo-load-waist",
+      "demo-relaxed-idle",
+      "demo-breathing-clamp",
+      "demo-breathing-desk"
+    ]
+  },
+  "gestures": {
+    "name": {
+      "zh": "日常互动",
+      "en": "Everyday gestures"
+    },
+    "order": 3,
+    "expanded": false,
+    "presets": [
+      "demo-cheer",
+      "demo-peekaboo",
+      "demo-stretch",
+      "demo-sneeze",
+      "demo-basketball-shot",
+      "demo-ok-gesture",
+      "demo-thumbs-up",
+      "demo-send-heart",
+      "demo-belly-laugh",
+      "demo-greeting",
+      "demo-greeting-left"
+    ]
+  },
+  "movement": {
+    "name": {
+      "zh": "身体运动与关节巡检",
+      "en": "Movement & joint checks"
+    },
+    "order": 4,
+    "expanded": false,
+    "presets": [
+      "demo-sway",
+      "demo-waist-circle",
+      "demo-waist-circle-left",
+      "demo-walk-to-sprint",
+      "demo-stand-up",
+      "demo-stand-up-back",
+      "demo-stand-up-left",
+      "demo-stand-up-right",
+      "demo-joint-limits",
+      "demo-joint-limits-left"
+    ]
+  },
+  "shows": {
+    "name": {
+      "zh": "创意表演",
+      "en": "Creative acts"
+    },
+    "order": 5,
+    "expanded": false,
+    "presets": [
+      "demo-meteor-catch",
+      "demo-neon-drum-fill",
+      "demo-roller-coaster-drop",
+      "demo-ribbon-fountain",
+      "demo-wind-up-mech",
+      "demo-invisible-orbit",
+      "demo-storm-window",
+      "demo-finger-light-show",
+      "demo-alien-broadcast",
+      "demo-juggling-comets",
+      "demo-magic-portal",
+      "demo-paint-aurora",
+      "demo-coffee-rush",
+      "demo-ghost-orchestra",
+      "demo-zero-gravity-swim",
+      "demo-firework-countdown",
+      "demo-curtain-call"
+    ]
+  }
+}

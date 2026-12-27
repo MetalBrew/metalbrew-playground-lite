@@ -8,8 +8,8 @@ import Right from '@icon-park/svg/es/icons/Right';
 import Play from '@icon-park/svg/es/icons/PlayOne';
 import Pause from '@icon-park/svg/es/icons/Pause';
 import manifest from 'virtual:scene-resources';
-import { catalog, highlightedScenes } from '../scenes/index.js';
-import { featureTags } from '../scenes/features.js';
+import { catalog, creativeStudios, highlightedScenes, sceneEntry } from '../scenes/index.js';
+import { featureTags, studioIcons } from '../scenes/features.js';
 import { observeTheme } from '../ui/theme.js';
 import { canOpenOnDevice } from '../ui/mobile-layout.js';
 
@@ -29,6 +29,14 @@ function featuredCard(entry, index, sceneURL) {
     </a>
     <button class="highlight-play" type="button" data-play aria-label="${msg.explore.playClip}" inert${sceneAsset(id, 'highlight.webm') ? '' : ' hidden'}><span class="highlight-play-icon" aria-hidden="true">${playIcon}</span><span class="highlight-pause-icon" aria-hidden="true">${pauseIcon}</span></button>
   </article>`;
+}
+
+function studioLink(entry, sceneURL) {
+  return `<a class="explore-studio" href="${sceneURL(entry.id)}" data-open-scene="${entry.id}">
+    ${exploreIcon(studioIcons[entry.lab], 26)}
+    <div><h3>${entry.title}</h3><p>${entry.summary}</p></div>
+    ${exploreIcon(Right, 19)}
+  </a>`;
 }
 
 function galleryCard(entry, group, sceneURL) {
@@ -53,25 +61,26 @@ export function createExplore(sceneURL) {
       <div class="highlight-arrows"><button type="button" data-highlight-step="-1" aria-label="${msg.explore.previous}">${exploreIcon(Left, 19)}</button><button type="button" data-highlight-step="1" aria-label="${msg.explore.next}">${exploreIcon(Right, 19)}</button></div>
     </div>
   </section>
-  <div class="explore-collection explore-content">${catalog
-    .map(
-      (group) => `<section class="explore-group" aria-labelledby="explore-group-${group.letter}">
+  <div class="explore-collection explore-content">
+    <nav class="explore-studios" aria-label="${creativeStudios.title}">${creativeStudios.items.map((item) => studioLink(item, sceneURL)).join('')}</nav>
+    ${catalog
+      .map(
+        (group) => `<section class="explore-group" aria-labelledby="explore-group-${group.letter}">
     <h2 id="explore-group-${group.letter}">${group.title} <span class="explore-count">${group.items.length}</span></h2>
     <p>${group.summary}</p>
     <div class="explore-grid">${group.items.map((item) => galleryCard(item, group, sceneURL)).join('')}</div>
   </section>`,
-    )
-    .join('')}</div>`;
+      )
+      .join('')}</div>`;
   window.addEventListener('languagechange', () => {
     for (const label of root.querySelectorAll('.explore-desktop-only'))
       label.textContent = msg.mobile.desktopOnly;
-    const cards = root.querySelectorAll('.explore-card-copy');
-    catalog
-      .flatMap((group) => group.items)
-      .forEach((entry, i) => {
-        cards[i].querySelector('h3').textContent = entry.title;
-        cards[i].querySelector('p').textContent = entry.summary;
-      });
+    root.querySelector('.explore-studios').setAttribute('aria-label', creativeStudios.title);
+    for (const card of root.querySelectorAll('.explore-card, .explore-studio')) {
+      const entry = sceneEntry(card.dataset.openScene);
+      card.querySelector('h3').textContent = entry.title;
+      card.querySelector('p').textContent = entry.summary;
+    }
     root.querySelectorAll('.highlight-slide').forEach((slide, i) => {
       const { title, summary } = highlightedScenes[i];
       slide.setAttribute('aria-label', [i + 1, highlightedScenes.length].join(' / ') + ' · ' + title);
@@ -100,7 +109,7 @@ export function createExplore(sceneURL) {
   );
   const revealItems = [
     ...root.querySelectorAll(
-      '.explore-intro > *, .highlight-track, .highlight-nav, .explore-group > :is(h2, p), .explore-card-slot',
+      '.explore-intro > *, .highlight-track, .highlight-nav, .explore-studios, .explore-group > :is(h2, p), .explore-card-slot',
     ),
   ];
 

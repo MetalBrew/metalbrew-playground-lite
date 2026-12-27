@@ -57,6 +57,7 @@ const waits = new Map(),
   captures = new Map();
 const teleopInputs = new Map();
 let teleopRequested = false;
+let sceneError = '';
 let lastSnapshot = 0;
 const pendingComms = [];
 let requestSerial = 0;
@@ -291,7 +292,7 @@ async function switchModel(input, preserve = false, startup = false, request) {
     }
     throw error;
   } finally {
-    if (active) clock.start();
+    if (active) startClock();
   }
 }
 function refreshInstances() {
@@ -321,6 +322,7 @@ function restore(saved) {
 }
 
 async function lab(input, request) {
+  if (sceneError) throw Error(sceneError);
   const { action, key = 'default', steps = 1, stride = 10 } = input;
   const reads =
     ['camera', 'inspect', 'preview', 'placement'].includes(action) && !input.hold && !input.resume;
@@ -339,7 +341,7 @@ async function lab(input, request) {
     snapshot();
     return;
   }
-  if (input.resume) clock.start();
+  if (input.resume) startClock();
   if (action === 'camera') return cameraPose(mj, model, data, input.camera, selected);
   if (action === 'preview') {
     const [compiled] = loadModels(mj, input, 'Invalid world.xml');
@@ -388,14 +390,14 @@ async function lab(input, request) {
     }
     try {
       for (let i = 0; i < steps; i++) {
-        stepPhysics();
+        advance(stepPhysics);
         if ((i + 1) % stride === 0 && trajectory.length < 500)
           trajectory.push({ time: data.time, qpos: Array.from(data.qpos) });
       }
     } finally {
       data.xfrc_applied.fill(0);
     }
-    mj.mj_forward(model, data);
+    advance(forwardPhysics);
   }
   if (input.hold) clock.stop();
   if (action !== 'inspect') snapshot();
@@ -479,7 +481,7 @@ function robotStatuses() {
 }
 let lastCheckpoint = -Infinity;
 function snapshot(periodic = false) {
-  if (!data || physical) return;
+  if (!data || physical || sceneError) return;
   if (!periodic || performance.now() - lastCheckpoint >= 200) {
     send('checkpoint', { value: checkpoint() });
     lastCheckpoint = performance.now();
@@ -608,6 +610,7 @@ function reset(publish = true) {
   teleopRequested = false;
   teleopInputs.clear();
   mj.mj_forward(model, data);
+  sceneError = '';
   if (publish) snapshot();
 }
 function driveJoints({ meta, motors, commands, running }, positions, velocities) {
@@ -719,10 +722,13 @@ function stepPhysics() {
   if (application) application.stepWorld();
   else mj.mj_step(model, data);
 }
-function afterSteps(elapsed) {
+function forwardPhysics() {
   if (!data.qpos.every(Number.isFinite) || data.qvel.some((v) => !Number.isFinite(v) || Math.abs(v) > 1000))
     throw new Error(msg.kernel.unstable);
   mj.mj_forward(model, data);
+}
+function afterSteps(elapsed) {
+  forwardPhysics();
   application?.afterSteps(elapsed);
   if (performance.now() - lastSnapshot >= 30) snapshot(true);
   for (const [owner, wait] of waits)
@@ -742,13 +748,35 @@ const clock = new PhysicsClock({
   canStep: () => waits.size > 0 || (!transitioning && !controlling()),
   step: stepPhysics,
   afterSteps,
-  error(error) {
-    for (const wait of waits.values()) wait.reject(error);
-    clearControl();
-    for (const slot of simulations.values()) slot.robot.fault(error.message);
-    send('error', { message: error.message });
-  },
+  error: failScene,
 });
+function startClock() {
+  if (!sceneError && !physical) clock.start();
+}
+// Script and lab steps run outside the clock's error handler.
+function advance(step, elapsed) {
+  if (sceneError) throw Error(sceneError);
+  try {
+    step(elapsed);
+  } catch (error) {
+    throw failScene(error);
+  }
+}
+function failScene(error) {
+  if (sceneError || physical) return error;
+  sceneError = error.message || String(error);
+  for (const wait of waits.values()) wait.reject(error);
+  suspend();
+  drag?.set(null);
+  teleopRequested = false;
+  teleopInputs.clear();
+  for (const slot of simulations.values()) {
+    slot.targets = undefined;
+    slot.robot.release('teleop');
+  }
+  send('scene-error', { message: sceneError });
+  return error;
+}
 function suspend() {
   clock.stop();
   for (const owner of clients.values()) owner.stopped = true;
@@ -762,7 +790,7 @@ async function yieldControl(owner) {
 async function acquireSimulation(slot, owner) {
   reserve(slot, owner);
   try {
-    if (owner.target) clock.start();
+    if (owner.target) startClock();
     await enterSimulation(slot, owner);
   } catch (error) {
     if (slot.client === owner) stopSlot(slot, false);
@@ -785,8 +813,8 @@ async function finishTransition(robot, owner) {
     if (accelerated || (!owner.target && simulations.size === 1)) {
       while (robot.state === 'BUSY') {
         const start = data.time;
-        for (let i = 0; i < 64 && robot.state === 'BUSY'; i++) stepPhysics();
-        afterSteps(data.time - start);
+        for (let i = 0; i < 64 && robot.state === 'BUSY'; i++) advance(stepPhysics);
+        advance(afterSteps, data.time - start);
         if (robot.state === 'BUSY' && performance.now() - lastYield > 16) await yieldControl(owner);
       }
     } else if (robot.state === 'BUSY') {
@@ -1116,13 +1144,12 @@ function createTransport(slot, owner) {
         let steps = 0;
         while (data.time + 1e-9 < owner.deadline) {
           const previous = data.time;
-          stepPhysics();
+          advance(stepPhysics);
           if (!(data.time > previous) || !Number.isFinite(owner.deadline) || ++steps > 100000)
-            throw Error(msg.kernel.unstable);
+            throw failScene(Error(msg.kernel.unstable));
           if (steps % 128 === 0) await yieldControl(owner);
         }
-        if (accelerated) mj.mj_forward(model, data);
-        else afterSteps(data.time - start);
+        advance(accelerated ? forwardPhysics : afterSteps, data.time - start);
         if (performance.now() - lastYield > 16) await yieldControl(owner);
         return;
       }
@@ -1506,7 +1533,7 @@ async function execute(owner, message) {
   if (fast) {
     accelerated = true;
     clock.stop();
-  } else if (!physical && !owner.target) clock.start();
+  } else if (!physical && !owner.target) startClock();
   let success = true,
     reply;
   try {
@@ -1550,7 +1577,7 @@ async function execute(owner, message) {
   } finally {
     if (fast) {
       accelerated = false;
-      clock.start();
+      startClock();
     }
     finishControl(
       owner,
@@ -1629,7 +1656,7 @@ self.onmessage = async ({ data: message }) => {
       snapshot();
       return;
     }
-    if (message.type === 'control' && !physical) {
+    if (message.type === 'control' && !physical && !sceneError) {
       const input = message.message;
       if (input.type === 'select-robot') {
         if (simulations.has(input.id) && selected !== input.id) {
@@ -1700,6 +1727,7 @@ self.onmessage = async ({ data: message }) => {
       updateDevices([], [...devices.keys()]);
       states.clear();
       physical = message.backend === 'real';
+      if (physical) sceneError = '';
       updateDevices(message.devices, [], message.selected);
       if (!physical && data) reset();
       generation++;
@@ -1730,6 +1758,10 @@ self.onmessage = async ({ data: message }) => {
       return;
     }
     if (message.type === 'prepare-rua' || message.type === 'run') {
+      if (sceneError) {
+        send('finished', { session, success: false, reason: sceneError });
+        return;
+      }
       const prepare = message.type === 'prepare-rua';
       let owner = clients.get(session);
       if (
@@ -1760,7 +1792,7 @@ self.onmessage = async ({ data: message }) => {
       }
       return;
     }
-    if (message.type === 'activate' && data && !physical) clock.start();
+    if (message.type === 'activate' && data) startClock();
     else if (message.type === 'suspend') suspend();
     else if (message.type === 'stop') {
       const owner = clients.get(session);
@@ -1781,6 +1813,10 @@ self.onmessage = async ({ data: message }) => {
       send('reset');
     }
   } catch (error) {
+    if (message.type === 'reset-scene') {
+      send('scene-reset-failed', { message: error.message || String(error) });
+      return;
+    }
     self.postMessage({ type: 'error', id: message.id, message: error.message || String(error) });
   }
 };

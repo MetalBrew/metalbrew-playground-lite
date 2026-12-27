@@ -17,7 +17,7 @@ import {
   setLoadingScreenVisible,
   loadingPlan,
 } from './ui/loading-screen.js';
-import { sceneEntry, firstScene } from './scenes/index.js';
+import { sceneEntry, firstScene, routeScene, setSceneRoute } from './scenes/index.js';
 import { demoFor } from './demos/index.js';
 import {
   canOpenOnDevice,
@@ -32,7 +32,11 @@ const sceneView = document.querySelector('#scene-view');
 const sceneCanvas = sceneView.querySelector('#scene');
 const desktopSceneLabel = sceneCanvas.getAttribute('aria-label');
 const loadingScreen = createLoadingScreen();
-const sceneURL = (name) => `${location.pathname}?scene=${encodeURIComponent(name)}`;
+function sceneURL(name) {
+  const params = new URLSearchParams();
+  setSceneRoute(params, name);
+  return location.pathname + '?' + params;
+}
 const homeURL = location.pathname;
 const brand = createBrand(homeURL);
 brand.classList.add('site-brand');
@@ -100,11 +104,10 @@ function syncMobileLayout() {
 
 function setURL(scene, demo, push = false, workshop = false) {
   const url = new URL(location.href);
-  if (workshop) url.searchParams.set('workshop', '');
+  if (workshop) url.searchParams.set('workshop', workshop === true ? '' : workshop);
   else url.searchParams.delete('workshop');
   url.hash = '';
-  if (scene) url.searchParams.set('scene', scene);
-  else url.searchParams.delete('scene');
+  setSceneRoute(url.searchParams, scene);
   if (demo) url.searchParams.set('demo', '1');
   else url.searchParams.delete('demo');
   if (scene) {
@@ -157,10 +160,14 @@ function switchView(next, animate) {
   if (showShop)
     void import('./workshop/gallery.js').then(({ browse }) => {
       if (shop.inert) return;
-      browse(shop, (id) => {
-        setURL(id, false, true);
-        void render(id);
-      });
+      browse(
+        shop,
+        (id) => {
+          setURL(id, false, true);
+          return render(id);
+        },
+        (kind) => setURL(null, false, false, kind || true),
+      );
     });
   const body = document.body;
   if (animate && !motion.reduced()) body.classList.add('view-transition');
@@ -298,7 +305,7 @@ function readRoute() {
   renderedURL = location.href;
   const params = new URLSearchParams(location.search);
   const demo = params.has('demo');
-  const scene = params.has('scene') ? sceneEntry(params.get('scene'))?.id : demo ? firstScene : null;
+  const scene = routeScene(params) ?? (demo ? firstScene : null);
   void render(scene, demo);
 }
 
@@ -319,7 +326,7 @@ document.addEventListener('click', (event) => {
   event.preventDefault();
   if (link.hasAttribute('data-workshop-link')) {
     if (view === 'workshop') return;
-    setURL(null, false, true, true);
+    setURL(null, false, true, link.dataset.workshopLink || true);
     void render(null);
   } else if (link.hasAttribute('data-explore-link')) {
     if (view === 'explore') return;

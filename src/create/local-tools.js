@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { fromBase64, toBase64 } from '../authoring/base64.js';
 import { archiveWorkspace } from '../workspace/store.js';
 import { canOpenOnDevice } from '../ui/mobile-layout.js';
@@ -66,7 +66,7 @@ export async function executeLocal(tool, input, connection) {
       .filter((s) => canOpenOnDevice(s.id))
       .map(({ id, title }) => ({ id, title }));
   if (tool === 'open_scene') {
-    const { id } = z.object({ id: z.string().min(1) }).parse(input);
+    const { id } = z.object({ id: z.string().check(z.minLength(1)) }).parse(input);
     if (!scenes().some((s) => s.id === id) || !canOpenOnDevice(id))
       throw Error('Unknown or unavailable scene');
     if (live) await openScene(id, connection);
@@ -92,13 +92,13 @@ export async function executeLocal(tool, input, connection) {
   if (tool === 'export')
     return { base64: toBase64(await archiveWorkspace(live.project, live.exportNotebook)) };
   if (tool === 'pull') {
-    const data = await files.read(z.string().min(1).parse(input.path));
+    const data = await files.read(z.string().check(z.minLength(1)).parse(input.path));
     if (data == null) throw Error('Not a file');
     return { base64: toBase64(typeof data === 'string' ? new TextEncoder().encode(data) : data) };
   }
   if (tool === 'push') {
     const { path, base64, binary } = z
-      .object({ path: z.string().min(1), base64: z.string(), binary: z.boolean() })
+      .object({ path: z.string().check(z.minLength(1)), base64: z.string(), binary: z.boolean() })
       .parse(input);
     const ref = await files.editable(path);
     const bytes = fromBase64(base64, true);

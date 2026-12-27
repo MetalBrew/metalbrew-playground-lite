@@ -27,7 +27,8 @@ export function attachProjects(panel, list, select, toast) {
   async function add(file) {
     footer.inert = true;
     try {
-      if (file?.size > 130 * 1024 * 1024) throw Error('ZIP > 130 MiB');
+      if (file?.size > 130 * 1024 * 1024)
+        throw Error(t('请选择不超过 130 MiB 的 ZIP 文件。', 'Choose a ZIP file up to 130 MiB.'));
       const api = await import('./projects.js');
       const id = file
         ? await api.importExample(async () => new Uint8Array(await file.arrayBuffer()))

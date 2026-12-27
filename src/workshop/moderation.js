@@ -1,7 +1,7 @@
 import CheckOne from '@icon-park/svg/es/icons/CheckOne';
 import { glyph } from '../ui/lite-icons.js';
 import { ask } from '../ui/prompt.js';
-import { unpack, coverPath } from '../../resources/workshop/archive.mjs';
+import { unpack, coverPath, motionCover } from '../../resources/workshop/archive.mjs';
 import { button, element as el } from '../ui/controls.js';
 import { t, api, field, popup, showFiles } from './common.js';
 import { downloadPackage, info, statusText } from './gallery.js';
@@ -27,7 +27,11 @@ export function moderation(root, password) {
         list.replaceChildren();
         for (const item of rows) {
           const row = el('button', 'ws-row ws-review');
-          const type = item.project ? t('评论', 'Comment') : t('例程', 'Project');
+          const type = item.project
+            ? t('评论', 'Comment')
+            : item.kind === 'motion'
+              ? t('动作', 'Motion')
+              : t('例程', 'Project');
           const main = el('div', 'ws-review-content');
           main.append(el('strong', '', item.title));
           if (item.project) main.append(el('p', '', item.text));
@@ -132,9 +136,10 @@ export function moderation(root, password) {
         async () => {
           const archive = unpack(await request('inspect/' + id, { archive: true }));
           if (!modal.dialog.open || modal.dialog.inert) return;
-          if (archive[coverPath]) {
+          const preview = archive[item.kind === 'motion' ? motionCover : coverPath];
+          if (preview) {
             const img = el('img', 'ws-cover');
-            img.src = url = URL.createObjectURL(new Blob([archive[coverPath]], { type: 'image/webp' }));
+            img.src = url = URL.createObjectURL(new Blob([preview], { type: 'image/webp' }));
             body.prepend(img);
           }
           showFiles(files, archive, true);

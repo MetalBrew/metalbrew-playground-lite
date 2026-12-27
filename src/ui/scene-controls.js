@@ -2,12 +2,12 @@ import { escape } from './escape.js';
 import { msg } from '../locales/index.js';
 import { icon } from './lite-icons.js';
 import { featureTags } from '../scenes/features.js';
-import { catalog, sceneCategory, workshop } from '../scenes/index.js';
+import { sceneCategory } from '../scenes/index.js';
 
 export const button = (action, text, cls = '', extra = '') =>
   `<button type="button" data-action="${action}" class="${cls}" ${extra}>${text}</button>`;
 const sceneBreadcrumb = (entry) =>
-  `<div class="breadcrumb"><span>${(catalog[sceneCategory(entry.id)] ?? workshop).title}</span>${icon('right', 14)}<bdi>${entry.number} <span>${escape(entry.title)}</span></bdi></div>`;
+  `<div class="breadcrumb"><span>${sceneCategory(entry.id).title}</span>${icon('right', 14)}<bdi>${entry.studio ? '' : entry.number + ' '}<span>${escape(entry.title)}</span></bdi></div>`;
 export function sceneIntroduction(entry, content, id = 'scene-introduction') {
   return `<section class="scene-introduction" aria-labelledby="scene-heading">
     ${sceneBreadcrumb(entry)}

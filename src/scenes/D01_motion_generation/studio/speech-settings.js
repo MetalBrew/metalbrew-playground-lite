@@ -60,18 +60,8 @@ export function createSpeechSettings() {
       url = URL.createObjectURL(soundBlob(result.audio));
       audio.src = url;
       audio.hidden = false;
-      const {
-        lines: [line],
-        sampleCount,
-        sampleRate,
-      } = result.meta;
-      indicator(
-        'success',
-        msg.speech.generated(
-          (sampleCount / sampleRate).toFixed(2),
-          line.words.length || line.sentences.length,
-        ),
-      );
+      const { sampleCount, sampleRate } = result.meta;
+      indicator('success', msg.speech.generated((sampleCount / sampleRate).toFixed(2)));
       audio.scrollIntoView({ block: 'nearest' });
     } catch (error) {
       if (current !== request) return;

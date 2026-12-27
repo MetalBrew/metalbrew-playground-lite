@@ -68,8 +68,9 @@ test('SIM returns to idle when an app releases control', () => {
   assert.equal(robot.task, 'teleop');
   robot.release('teleop');
   assert.equal(robot.task, null);
-  robot.fault('unstable');
-  assert.equal(robot.status().error, 'unstable');
+  robot.fault('Invalid torque');
+  assert.equal(robot.state, 'FAULT');
+  assert.equal(robot.status().error, 'Invalid torque');
   assert.equal(robot.acquire('playground'), false);
 });
 

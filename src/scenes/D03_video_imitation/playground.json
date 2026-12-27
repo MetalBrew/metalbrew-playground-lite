@@ -4,8 +4,8 @@
   "teleop": false,
   "real": true,
   "title": {
-    "zh": "视频模仿",
-    "en": "Video Imitation"
+    "zh": "视频模仿工作室",
+    "en": "Video Imitation Studio"
   },
   "summary": {
     "zh": "让机器人模仿视频中的上半身和手部动作。",

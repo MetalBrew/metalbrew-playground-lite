@@ -128,8 +128,8 @@ export function createFiles(context, setColumn, picked, suggest) {
           () =>
             suggest(
               t(
-                '请按创意工坊技能检查当前例程，核对引用、隐私和授权。优先保留可公开的 CAD 源件、生成脚本和可编辑模型，核对派生副本，按需减面和压缩图片，保留原有外观和功能。验证仿真与双语首页，拍摄封面，在聊天中展示公开文件与社区约定，等我确认后再提交审核。',
-                'Use the WorkShop skill to check this project, references, privacy and licenses. Prefer redistributable CAD sources, generators and editable models. Review derived copies, simplify meshes and images where useful, and preserve appearance and behavior. Verify SIM and both home pages, capture a cover and show the publication panel in chat for my review and consent.',
+                '请用创意工坊技能帮我发布当前例程。检查隐私和授权，尽量保留可编辑的源文件，验证仿真和中英文首页。把封面、公开文件和社区约定给我确认后，再提交审核。',
+                'Help me publish this project using the Workshop skill. Check privacy and licenses, preserve editable sources where possible, and test the simulation and both home pages. Show me the cover, files and terms for approval before submitting.',
               ),
             ),
           assisted,
@@ -236,7 +236,21 @@ export function createFiles(context, setColumn, picked, suggest) {
   };
   const pathLabel = (path) => path.split('/').at(-1);
   const expanded = new Set();
-  const actionFolder = (path) => library && /^actions\/[^/]+$/.test(path);
+  const converting = new Map();
+  async function convert(path, tools, run) {
+    if (converting.has(path)) return;
+    const spinner = element('i', 'agent-spinner');
+    converting.set(path, spinner);
+    tools.replaceWith(spinner);
+    try {
+      await run();
+    } catch (error) {
+      if (!signal.aborted) ui.toast(error.message, { type: 'error' });
+    } finally {
+      converting.delete(path);
+      if (!signal.aborted) spinner.replaceWith(tools);
+    }
+  }
   function renderTree() {
     tree.replaceChildren();
     const paths = new Map(files);
@@ -264,14 +278,8 @@ export function createFiles(context, setColumn, picked, suggest) {
         else expanded.add(path);
         renderTree();
       });
-      let label = pathLabel(path);
-      if (folder && actionFolder(path)) {
-        try {
-          const { name } = JSON.parse(files.get(path + '/metadata.json'));
-          if (typeof name === 'string' && name) label = name;
-        } catch {}
-      }
-      item.append(element('span', '', label));
+      const label = folder && context.motion?.folderLabel?.(path);
+      item.append(element('span', '', label || pathLabel(path)));
       if (folder) item.setAttribute('aria-expanded', String(expanded.has(path)));
       row.append(item);
       const tools = menuButton(msg.createMode.fileActions, More, () => {
@@ -290,27 +298,33 @@ export function createFiles(context, setColumn, picked, suggest) {
           });
         if (!folder && context.getVisual && isGeometry(path)) {
           if (isCAD(path))
-            addItem(t('预编译压缩网格', 'Precompile mesh'), DataFile, async () => {
-              try {
-                ui.toast(t('正在预编译…', 'Precompiling…'));
+            addItem(t('预编译压缩网格', 'Precompile mesh'), DataFile, () =>
+              convert(path, tools, async () => {
                 const result = await precompileCAD(project, path, 'user', signal);
-                ui.toast(t('已生成 ', 'Created ') + pathLabel(result.path));
-              } catch (error) {
-                if (!signal.aborted) ui.toast(error.message);
-              }
-            });
-          addItem(t('另存为三角网格 OBJ', 'Save as triangle OBJ'), DataFile, async () => {
-            const stem = pathLabel(path).replace(/\.[^.]+$/, '');
-            const output = uniquePath('scene/models/' + stem + '.obj', project.occupied);
-            try {
-              ui.toast(t('正在转换模型…', 'Converting model…'));
+                if (signal.aborted) return;
+                ui.toast(t('已生成 ', 'Created ') + pathLabel(result.path), {
+                  signal,
+                  type: 'success',
+                  action: {
+                    label: msg.createMode.openFile,
+                    run() {
+                      open(result.path);
+                      picked();
+                    },
+                  },
+                });
+              }),
+            );
+          addItem(t('另存为三角网格 OBJ', 'Save as triangle OBJ'), DataFile, () =>
+            convert(path, tools, async () => {
+              const stem = pathLabel(path).replace(/\.[^.]+$/, '');
+              const output = uniquePath('scene/models/' + stem + '.obj', project.occupied);
               await exportOBJ(context, { source: path, path: output }, 'user', signal);
+              if (signal.aborted) return;
               open(output);
               picked();
-            } catch (error) {
-              if (!signal.aborted) ui.toast(error.message);
-            }
-          });
+            }),
+          );
         }
         addItem(msg.createMode.renameOrMove, Edit, async () => {
           const name = await ask(msg.createMode.newPath, msg.createMode.pathHint, msg.createMode.save, {
@@ -332,7 +346,7 @@ export function createFiles(context, setColumn, picked, suggest) {
         });
         return items;
       });
-      row.append(tools);
+      row.append(converting.get(path) ?? tools);
       tree.append(row);
     }
   }

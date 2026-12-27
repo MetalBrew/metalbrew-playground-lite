@@ -1,7 +1,7 @@
 import { confirmRealRua } from './rua/consent.js';
 import { randomUUID } from '../authoring/uuid.js';
 import { tool } from 'ai';
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { createTools, skillText } from './tools.js';
 import { readyRuntime, runtime } from './host.js';
 import { skills, selectSkills } from './skills.js';
@@ -77,20 +77,19 @@ async function runTurn(ctx, config, signal, report, text) {
       live,
       signal,
       action,
-      z.string().regex(/\S/),
+      z.string().check(z.regex(/\S/)),
       skillText('rua', live, chat.binding, item.keyik),
       chat.binding,
       item,
     );
     try {
       tools = session.tools;
-      const { card, receive, instructions } = session;
-      const code = chat.binding.backend === 'real' ? 'observe(None)' : 'observe()';
+      const { card, receive, instructions, initialCode } = session;
       const [initial, attachments] = await Promise.all([
-        execute({ toolName: 'python', input: { code } }, signal),
+        execute({ toolName: 'python', input: { code: initialCode } }, signal),
         attachmentsContent(),
       ]);
-      const source = item.sender ? peerMessage(item) : 'Task: ' + item.prompt;
+      const source = item.sender ? peerMessage(item) : '任务：' + item.prompt;
       const prompt = [
         {
           role: 'user',
@@ -98,7 +97,7 @@ async function runTurn(ctx, config, signal, report, text) {
         },
         {
           role: 'user',
-          content: [{ type: 'text', text: 'Robot: ' + card + '\nInitial observation: ' + initial.value }],
+          content: [{ type: 'text', text: '机器人：' + card + '\n初始观测：' + initial.value }],
         },
       ];
       if (initial.content.length) prompt.push({ role: 'user', content: initial.content });

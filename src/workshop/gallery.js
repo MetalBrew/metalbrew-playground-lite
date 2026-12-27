@@ -1,3 +1,7 @@
+import All from '@icon-park/svg/es/icons/AllApplication';
+import Cube from '@icon-park/svg/es/icons/Cube';
+import Motion from '@icon-park/svg/es/icons/PlayCycle';
+import { setPressed } from '../ui/choice-state.js';
 import Comment from '@icon-park/svg/es/icons/Comment';
 import Send from '@icon-park/svg/es/icons/Send';
 import { ask } from '../ui/prompt.js';
@@ -48,6 +52,14 @@ export async function downloadPackage(path, data) {
   const { download } = await import('../workspace/store.js');
   download('workshop.zip', await api(path, data));
 }
+const studio = 'D01_motion_generation';
+const kindOf = (post) => (post.kind === 'motion' ? 'motion' : 'project');
+const kinds = {
+  '': [All, t('全部', 'All')],
+  project: [Cube, t('例程', 'Projects')],
+  motion: [Motion, t('动作', 'Motions')],
+};
+
 function preview(post) {
   const node = el('div', 'ws-preview');
   if (post.cover) {
@@ -56,7 +68,12 @@ function preview(post) {
     img.alt = '';
     img.loading = 'lazy';
     node.append(img);
-  } else node.innerHTML = glyph(Sailboat, 48);
+  } else node.innerHTML = glyph(kindOf(post) === 'motion' ? Motion : Sailboat, 48);
+  const [icon, title] = kinds[kindOf(post)];
+  const badge = el('span', 'ws-kind');
+  badge.innerHTML = glyph(icon, 15);
+  badge.append(title);
+  node.append(badge);
   return node;
 }
 
@@ -74,7 +91,8 @@ function authorTools(reload) {
   handleSubmit(form, modal, async ({ token }) => {
     result.replaceChildren();
     const [id, code] = token.trim().split('.');
-    if (!/^[0-9a-f-]{36}$/.test(id) || !code) throw Error(t('管理码无效', 'Invalid code'));
+    if (!/^[0-9a-f-]{36}$/.test(id) || !code)
+      throw Error(t('请粘贴提交时保存的完整管理码。', 'Paste the full code you saved when you submitted.'));
     const post = await api('status/' + id, {}, code);
     result.append(el('strong', '', post.title + ' · ' + statusText(post.status)));
     if (post.reason) result.append(el('p', '', post.reason));
@@ -83,7 +101,10 @@ function authorTools(reload) {
         if (
           !(await ask(
             t('撤回投稿', 'Withdraw'),
-            t('永久删除这份投稿及其评论？', 'Delete this submission and its comments?'),
+            t(
+              '撤回会永久删除投稿和评论，无法收回他人已下载的副本。',
+              'This permanently deletes the submission and comments. Others will keep any copies they downloaded.',
+            ),
             t('撤回', 'Withdraw'),
           ))
         )
@@ -196,23 +217,40 @@ async function detail(post, open, stats) {
     if (!mobileDevice)
       actions.append(
         primary(
-          t('导入例程', 'Import project'),
+          kindOf(post) === 'motion' ? t('导入动作', 'Import motion') : t('导入例程', 'Import project'),
           Plus,
           attempt(async () => {
-            const { importExample } = await import('./projects.js');
-            const project = await importExample(() => api('download/' + id));
-            if (project) {
+            if (kindOf(post) === 'motion') {
+              if (!(await confirmThirdParty())) return;
+              const bytes = await api('download/' + id);
+              if (!modal.dialog.open) return;
+              modal.close();
+              await open(studio);
+              const { runtime } = await import('../create/host.js');
+              const ctx = runtime();
+              if (ctx?.project.id !== studio || !ctx.motion?.importMotion) return;
+              try {
+                await ctx.motion.importMotion(new File([bytes], post.title + '.zip'));
+              } catch (error) {
+                if (ctx === runtime())
+                  popup(t('导入失败', 'Import failed')).error.textContent = error.message;
+                return;
+              }
+            } else {
+              const { importExample } = await import('./projects.js');
+              const project = await importExample(() => api('download/' + id));
+              if (!project) return;
               modal.close();
               open(project);
-              void api('import/' + id, {}, commentSession())
-                .then(({ imports }) => {
-                  post.imports = imports;
-                  stats();
-                })
-                .catch(() => {
-                  expires = 0;
-                });
             }
+            void api('import/' + id, {}, commentSession())
+              .then(({ imports }) => {
+                post.imports = imports;
+                stats();
+              })
+              .catch(() => {
+                expires = 0;
+              });
           }),
         ),
       );
@@ -312,7 +350,9 @@ async function detail(post, open, stats) {
   }
 }
 
-export function browse(root, open) {
+export function browse(root, open, setKind) {
+  const query = new URLSearchParams(location.search).get('workshop');
+  let kind = Object.hasOwn(kinds, query) ? query : '';
   root.onscroll = () => !root.inert && document.body.classList.toggle('explore-scrolled', root.scrollTop > 0);
   const hero = el('section', 'ws-hero');
   const copy = el('div', 'ws-copy');
@@ -326,8 +366,8 @@ export function browse(root, open) {
       'p',
       '',
       t(
-        '发现社区搭建的机器人场景，导入一份，动手改造。也可以从一艘小船开始，和 Agent 一起创造你的第一个例程。',
-        'Explore robot scenes by the community and remix a project. Or start with a little boat and build your first scene with the Agent.',
+        '探索社区分享的例程与动作，导入到 Playground，和 Agent 一起创作。',
+        'Explore community projects and motions. Import one into Playground and make it your own with the Agent.',
       ),
     ),
   );
@@ -342,13 +382,20 @@ export function browse(root, open) {
       publish.disabled = false;
     }
   });
-  if (!mobileDevice) copy.append(publish);
-  else
+  if (!mobileDevice) {
+    const actions = el('div', 'ws-row ws-create');
+    const label = t('动作工作室', 'Motion Studio');
+    actions.append(
+      publish,
+      button(label, Motion, () => open(studio), label),
+    );
+    copy.append(actions);
+  } else
     copy.append(
       el(
         'small',
         '',
-        t('在电脑上打开即可创建、导入和发布例程。', 'Open on desktop to build, import and publish.'),
+        t('在电脑上打开即可创建、导入和发布作品。', 'Open on desktop to build, import and publish.'),
       ),
     );
   hero.append(copy, art);
@@ -357,9 +404,28 @@ export function browse(root, open) {
   search.innerHTML = glyph(Search, 18);
   const input = el('input', '');
   input.type = 'search';
-  input.placeholder = t('搜索例程或作者', 'Search projects or authors');
+  input.placeholder = t('搜索作品或作者', 'Search works or authors');
   search.append(input);
-  bar.append(el('h2', '', t('社区例程', 'Community projects')), search);
+  const filters = el('div', 'ws-filters');
+  filters.setAttribute('role', 'group');
+  filters.setAttribute('aria-label', t('作品类型', 'Type'));
+  for (const [key, [icon, title]] of Object.entries(kinds)) {
+    const option = button(
+      title,
+      icon,
+      () => {
+        if (kind === key) return;
+        kind = key;
+        setKind(kind);
+        for (const child of filters.children) setPressed(child, child === option);
+        input.oninput?.();
+      },
+      title,
+    );
+    setPressed(option, kind === key);
+    filters.append(option);
+  }
+  bar.append(filters, search);
   const grid = el('section', 'ws-grid');
   const error = el('div', 'ws-error');
   const footer = el('footer', 'ws-row');
@@ -378,6 +444,7 @@ export function browse(root, open) {
       const render = () => {
         grid.replaceChildren();
         for (const post of posts) {
+          if (kind && kindOf(post) !== kind) continue;
           if (
             ![post.title, post.summary, post.author]
               .join(' ')
@@ -417,11 +484,8 @@ export function browse(root, open) {
           empty.innerHTML = glyph(Sailboat, 34);
           empty.append(
             posts.length
-              ? t('没有匹配的例程', 'No matches')
-              : t(
-                  '这里还没有公开的例程。第一份作品通过审核后就会出现在这里。',
-                  'The first approved project will appear here.',
-                ),
+              ? t('没有符合当前条件的作品。', 'No matching works.')
+              : t('首件作品通过审核后会出现在这里。', 'The first approved submission will appear here.'),
           );
           grid.append(empty);
         }

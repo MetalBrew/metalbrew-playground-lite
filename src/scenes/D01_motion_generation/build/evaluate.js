@@ -550,7 +550,7 @@ export async function evaluate(config, notify = () => {}, prepare = false) {
       'agent:python-json-delivery',
       mixed.card && JSON.parse(action.source).tracks.head_pitch_joint[1][1] === 0.04,
     );
-    const timing = await call('read_file', { path: 'actions/' + action.id + '/music.json' });
+    const timing = await call('read_file', { path: mixed.card.path.replace(/motion\.json$/, 'music.json') });
     check('agent:draft-music-context', JSON.parse(timing.text).tracks[0] === 'keys');
     const [restored] = await runtime.call('import', await runtime.call('export', [pack(action)]));
     const mix = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(restored.mix.slice().buffer);

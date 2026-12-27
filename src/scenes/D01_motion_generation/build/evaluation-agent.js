@@ -6,11 +6,12 @@ import { openWorkspace } from '../../../workspace/store.js';
 import { chooseChat } from '../../../create/storage.js';
 import { deliverMotion, studioState } from '../studio/store.js';
 import { motionExecution } from '../../../authoring/workspace.js';
+import { libraryBase } from '../studio/library.js';
 import { saveMotion } from '../studio/workspace.js';
 
 export async function evaluationAgent(id, robot, runtime, speech) {
   chooseChat(randomUUID(), id);
-  const project = openWorkspace(id, new Map([['robot.json', JSON.stringify(robot)]]));
+  const project = openWorkspace(id, libraryBase().set('robot.json', JSON.stringify(robot)));
   project.reset();
   const status = () => ({ ready: true, busy: false, backend: 'sim' });
   const motion = {
@@ -83,7 +84,7 @@ export async function evaluationAgent(id, robot, runtime, speech) {
         return finish;
       }
       await runAgent(
-        { chat, item, turn: {}, selected: [], images: [], usage() {} },
+        { chat, item, turn: {}, selected: [], media: [], usage() {} },
         config,
         signal,
         report,

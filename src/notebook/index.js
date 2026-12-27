@@ -44,6 +44,7 @@ import { createPythonEditor, codeFoldButton, updateCodeFold } from '../python/ed
 import Play from '@icon-park/svg/es/icons/PlayOne';
 import Download from '@icon-park/svg/es/icons/Download';
 import Refresh from '@icon-park/svg/es/icons/Refresh';
+import Check from '@icon-park/svg/es/icons/Check';
 import Copy from '@icon-park/svg/es/icons/Copy';
 import Info from '@icon-park/svg/es/icons/Info';
 import Square from '@icon-park/svg/es/icons/Square';
@@ -113,6 +114,8 @@ export function createNotebook({
   }
   let notebook = readBook(project.book),
     executing;
+  let sceneError = '',
+    dismissSceneError;
   let resetting = false,
     topbar,
     sceneReset;
@@ -326,9 +329,9 @@ export function createNotebook({
     }
     paired = devices;
     remote = value;
-    const disconnected = reason?.message || 'Robot disconnected';
+    const disconnected = reason?.message || msg.robot.disconnected;
     if (!value && !hasCamera() && (switching || backend) === 'real')
-      return setBackend('sim', true, undefined, disconnected + ' (switched to SIM)');
+      return setBackend('sim', true, undefined, disconnected + ' · ' + msg.robot.switchedToSim);
     if (switching === 'real') return setBackend('real', true);
     if (backend === 'real' && !switching) {
       const removed = [];
@@ -420,7 +423,7 @@ export function createNotebook({
         el.setAttribute('aria-hidden', String(value));
       });
     elements.detail.querySelectorAll('[data-nb="run-all"],[data-nb="run-cell"]').forEach((el) => {
-      el.disabled = value || !loaded;
+      el.disabled = value || !loaded || !!sceneError;
     });
     elements.detail.querySelectorAll('.cell-output').forEach((el) => {
       el.inert = value;
@@ -489,6 +492,7 @@ export function createNotebook({
   let pendingLayout, frameMeta;
   const pending = new Map();
   function lab(input) {
+    if (sceneError) throw Error(sceneError);
     if (disposed || !loaded || switching || resetting || backend !== 'sim') throw Error('Requires idle SIM');
     return sendLab(input);
   }
@@ -512,11 +516,30 @@ export function createNotebook({
     sceneReset?.resolve(result);
     sceneReset = undefined;
   }
+  function setSceneError(message) {
+    if (sceneError === message) return;
+    sceneError = message;
+    topbar?.sceneError(message);
+    dismissSceneError?.();
+    dismissSceneError = message
+      ? elements?.ui.toast(message, {
+          type: 'error',
+          persistent: true,
+          action: { label: msg.createMode.resetScene, run: resetScene },
+        })
+      : undefined;
+    if (message) {
+      cancelPlacement?.();
+      create?.leaveTeleop();
+      forceInput?.cancel();
+    }
+  }
   function runtimeError(error) {
     switched?.();
     switched = switching = null;
     finishReset({ error: error.message });
-    clearLab(error.message);
+    if (error.type === 'scene-error') setSceneError(error.message);
+    else clearLab(error.message);
     const message = error.message || msg.notebook.pythonFailed;
     resetting = false;
     cancelRecovery();
@@ -530,6 +553,7 @@ export function createNotebook({
     setBusy(false);
     finishCells('error');
     if (!elements) return readyReject(new Error(message));
+    if (error.type === 'scene-error') return;
     setStatus(loaded ? msg.notebook.runtimeError : msg.notebook.startupFailed);
     onError(message);
   }
@@ -562,6 +586,9 @@ export function createNotebook({
         }
         if (data.type === 'scene-reset-failed') {
           resetting = false;
+          if (sceneError) setSceneError(data.message);
+          else onError(data.message);
+          setBusy(false);
           return finishReset({ error: data.message });
         }
         if (data.session && data.session !== 'workspace' && data.type !== 'layout-applied')
@@ -582,13 +609,14 @@ export function createNotebook({
         } else if (data.type === 'selection') {
           focusRobot(data.selected);
         } else if (data.type === 'robot-error') {
-          elements.ui.toast(data.robot + ' · ' + data.message);
+          elements.ui.toast(data.robot + ' · ' + data.message, { type: 'error' });
         } else if (data.type === 'download') resource(data);
         else if (data.type === 'package' && busy)
           setStatus(data.name ? msg.notebook.installing(data.name) : msg.notebook.runningPython);
         else if (data.type === 'progress') progress(data.step, data.status);
         else if (data.type === 'backend-ready') {
           if (data.route !== workerRoute || data.backend !== switching) return;
+          setSceneError('');
           backend = switching;
           switching = null;
           loaded = true;
@@ -616,6 +644,7 @@ export function createNotebook({
           }
           if (elements) topbar.frame(data.status, elements.ui.observeSimulation(data.status));
         } else if (data.type === 'loaded') {
+          setSceneError('');
           clearLab('Runtime reloaded');
           loaded = true;
           latestMeta = data.meta;
@@ -689,14 +718,18 @@ export function createNotebook({
         } else if (data.type === 'kernel' || data.type === 'comm-done') {
           queueOutput(data);
         } else if (data.type === 'scene-reset') {
+          setSceneError('');
           resetting = false;
-          startScene().then(finishReset, runtimeError);
-          setStatus(msg.notebook.reset);
+          startScene().then((result) => {
+            if (result?.reloaded) setStatus(msg.notebook.reset);
+            finishReset(result);
+          }, runtimeError);
         } else if (data.type === 'reset') {
+          setSceneError('');
           resetPending = false;
           setBusy(false);
           startScene();
-          elements.ui.toast(msg.notebook.restored);
+          elements.ui.toast(msg.notebook.restored, { type: 'success' });
         } else if (data.type === 'output') {
           queueOutput({ cell: data.cell, kind: 'stream', content: { name: data.name, text: data.text } });
         } else if (data.type === 'finished') {
@@ -721,6 +754,8 @@ export function createNotebook({
             );
             forceInput?.cancel();
           });
+        } else if (data.type === 'scene-error') {
+          if (!switching && backend === 'sim') runtimeError(data);
         } else if (data.type === 'error') runtimeError(data);
       },
     },
@@ -949,7 +984,6 @@ export function createNotebook({
   }
   async function startScene() {
     if (backend !== 'sim' || disposed || switching || resetting || !loaded) return;
-    let problem;
     const manifest = project.files.get(sceneManifest);
     if (manifest != null) {
       const route = workerRoute;
@@ -972,8 +1006,12 @@ export function createNotebook({
           else next.dispose();
         } else if (current() && layer) setLayer(null);
       } catch (error) {
-        problem = error.message;
-        if (current()) elements.ui.toast(sceneManifest + ' · ' + problem);
+        if (!current()) return;
+        send('suspend');
+        resetting = false;
+        setSceneError(error.message);
+        setBusy(false);
+        return { error: error.message };
       }
       if (!current()) return;
       resetting = false;
@@ -983,7 +1021,6 @@ export function createNotebook({
     const startup = await run(
       notebook.cells.filter((c) => c.cell_type === 'code' && hasCellDirective(c, 'run_on_startup')),
     );
-    if (problem) return { error: problem };
     if (startup && !startup.success) return { error: startup.reason || startup.output || 'Startup failed' };
     return { reloaded: true, scene: project.id };
   }
@@ -1023,6 +1060,7 @@ export function createNotebook({
   }
   function run(cells, { batch = false, restart = false, owner = 'user', name, fast = false } = {}) {
     if (!cells.length || switching || resetting || disposed) return;
+    if (sceneError) return { success: false, reason: sceneError };
     if (!loaded) {
       setStatus(msg.notebook.preparing);
       return;
@@ -1140,6 +1178,7 @@ export function createNotebook({
           const robot = focused();
           if (
             !robot ||
+            sceneError ||
             latestFrame.selected !== selected ||
             backend !== 'sim' ||
             switching ||
@@ -1227,7 +1266,7 @@ export function createNotebook({
     focusRobot(selected);
     wristCameras.setReady(true);
     const realNotice = sim2real
-      ? `<div class="notebook-real-notice" inert><div><div><span class="icon">${glyph(Info, 17)}</span><span>${msg.notebook.confirmPrefix} <strong data-real-id></strong> ${msg.notebook.confirmSuffix}</span><button type="button" data-nb="dismiss-real">OK</button></div></div></div>`
+      ? `<div class="notebook-real-notice" inert><div><div><span class="icon">${glyph(Info, 17)}</span><span>${msg.notebook.confirmPrefix} <strong data-real-id></strong>${msg.notebook.confirmSuffix}</span><button type="button" data-nb="dismiss-real">OK</button></div></div></div>`
       : '';
     const parameterNotice = `<div class="cell-parameter-notice" inert><div><div class="cell-parameter-notice-body">
       <span class="icon" aria-hidden="true">${glyph(Info, 17)}</span><span role="status">${msg.notebook.changed}</span>
@@ -1294,7 +1333,7 @@ export function createNotebook({
         output.hidden = false;
         for (const item of c.outputs) output.append(outputBlock(item));
       }
-      row.querySelector('[data-nb="run-cell"]').disabled = busy || !loaded;
+      row.querySelector('[data-nb="run-cell"]').disabled = busy || !loaded || !!sceneError;
       row.querySelector('.cell-output').inert = busy;
       editors.set(c.id, editor);
       foldObserver.observe(editor.dom);
@@ -1391,9 +1430,14 @@ export function createNotebook({
         const text = editors.get(id).state.doc.toString();
         try {
           await copyText(text);
-          ui.toast(msg.notebook.copied);
+          const copy = event.target.closest('[data-nb]');
+          copy.innerHTML = glyph(Check, 18) + '<span>' + msg.notebook.copied + '</span>';
+          clearTimeout(copy.feedbackTimer);
+          copy.feedbackTimer = setTimeout(() => {
+            copy.innerHTML = glyph(Copy, 18) + '<span>' + msg.notebook.copy + '</span>';
+          }, 1400);
         } catch {
-          ui.toast(msg.notebook.copyFailed);
+          setStatus(msg.notebook.copyFailed);
         }
       } else if (action === 'download') {
         try {
@@ -1531,7 +1575,7 @@ export function createNotebook({
           backend: switching || backend,
           busy,
           switching: !!switching,
-          ready: !disposed && loaded && !resetting,
+          ready: !disposed && loaded && !resetting && !sceneError,
           robots,
           selected: id,
           available: { sim: sim.map((r) => r.id), real: real.map((r) => r.id) },
@@ -1541,13 +1585,15 @@ export function createNotebook({
           permission: permission.mode,
           notebook: project.book,
           joints: (physical ? remote?.info.joints : focused()?.joints) ?? [],
-          simulation: physical ? undefined : latestFrame?.status,
+          simulation: physical || sceneError ? undefined : latestFrame?.status,
+          sceneError: sceneError || undefined,
           cameras: robot?.cameras ?? [],
         };
       },
-      beginAgentTask(...args) {
+      beginAgentTask(signal, chat, live) {
+        if (sceneError && chat.binding) throw Error(sceneError);
         cancelPlacement?.();
-        return tasks.begin(...args);
+        return tasks.begin(signal, chat, live);
       },
       endAgentTask: tasks.end,
       warmRua: tasks.warmRua,
@@ -1590,9 +1636,12 @@ export function createNotebook({
     return { effector: name };
   }
   function updateReset() {
-    if (topbar) topbar.reset.disabled = !canControl();
+    if (topbar) topbar.reset.disabled = !canReset();
   }
   function canControl() {
+    return !sceneError && canReset();
+  }
+  function canReset() {
     return !disposed && loaded && !busy && !tasks.busy && !switching && !resetting && backend === 'sim';
   }
   function resetScene() {
@@ -1604,7 +1653,7 @@ export function createNotebook({
     return resetScene();
   }
   async function applyReset() {
-    if (!canControl()) return { error: 'Requires idle SIM' };
+    if (!canReset()) return { error: 'Requires idle SIM' };
     try {
       const settings = configuredEntry(page.entry, project.files.get(sceneManifest)).config;
       if (
@@ -1637,6 +1686,7 @@ export function createNotebook({
     if (!forceInput) return;
     forceInput.enabled =
       !cancelPlacement &&
+      !sceneError &&
       backend === 'sim' &&
       loaded &&
       !switching &&
@@ -1646,7 +1696,7 @@ export function createNotebook({
     forceInput.strength = forceStrength;
   }
   function control(message) {
-    if (backend === 'sim' && !switching) send('control', { message });
+    if (backend === 'sim' && !switching && !sceneError) send('control', { message });
   }
   return {
     project,
@@ -1684,6 +1734,7 @@ export function createNotebook({
       releaseSession('workspace');
       permission.end();
       releaseRemote();
+      dismissSceneError?.();
       topbar?.dispose();
       execution.finish(false, 'Scene changed');
       execution.dispose();

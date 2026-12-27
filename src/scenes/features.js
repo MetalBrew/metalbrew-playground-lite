@@ -2,12 +2,14 @@ import { msg } from '../locales/index.js';
 import Connect from '@icon-park/svg/es/icons/Connect';
 import '../sim2real/style.css';
 import Magic from '@icon-park/svg/es/icons/Magic';
+import MovieBoard from '@icon-park/svg/es/icons/MovieBoard';
 import GameHandle from '@icon-park/svg/es/icons/GameHandle';
 import Cube from '@icon-park/svg/es/icons/Cube';
 import { Mujoco } from '../ui/custom-icons.js';
 import { renderGlyph } from '../ui/icon-park.js';
 import { canTeleop, mobileDevice } from '../ui/device.js';
 
+export const studioIcons = { motion: Magic, video: MovieBoard };
 const glyphs = { sim2real: Connect, studio: Magic, particles: Cube, teleop: GameHandle };
 let iconId = 0;
 function filledIcon(name, size) {

@@ -1,4 +1,4 @@
-## D03 视频模仿
+## D03 视频模仿工作室
 
 使用 list_motions 查看片段，show_motion(id) 下载未载入的片段并展示预览卡。
 先读 robot.json 与 `videos/<id>/metadata.json`，用 inspect_video 看原片。视频保存在同目录的 source.*。

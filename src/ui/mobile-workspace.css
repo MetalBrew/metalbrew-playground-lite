@@ -178,12 +178,6 @@ body.split-workspace #playground > .mobile-sheet-panels {
   width: min(340px, calc(100% - 36px));
   transform: translate(-50%, -50%);
 }
-.mobile-workspace #toast {
-  z-index: 12;
-  bottom: calc(80px + var(--mobile-bottom));
-  max-width: calc(100vw - 28px);
-}
-
 .mobile-workspace .demo-panel,
 .mobile-workspace .demo-panel.demo-loading {
   position: relative;

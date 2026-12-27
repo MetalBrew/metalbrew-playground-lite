@@ -15,7 +15,7 @@ import Camera from '@icon-park/svg/es/icons/Camera';
 import Cube from '@icon-park/svg/es/icons/Cube';
 import { attachmentStrip } from './attachment-strip.js';
 import { captureReferences, previewFrame, videoPoster } from './references.js';
-import { renderGlyph } from '../ui/lite-icons.js';
+import { icon, renderGlyph } from '../ui/lite-icons.js';
 import { copyText } from '../ui/scene-controls.js';
 import { imageBytes, mediaThrough, videoType } from './media.js';
 import { viewImage } from '../workspace/observation.js';
@@ -52,9 +52,10 @@ import { ask } from '../ui/prompt.js';
 import { draftField } from './draft.js';
 import { download, downloadWorkspace, beginChanges, finishChanges, undoChanges } from '../workspace/store.js';
 
-function copyButton(label, value) {
+function copyButton(label, value, notice) {
   let timer;
   const copy = button(label, Copy, async () => {
+    const owner = turns();
     try {
       await copyText(value);
       copy.innerHTML = renderGlyph(Check, 16);
@@ -63,7 +64,7 @@ function copyButton(label, value) {
         copy.innerHTML = renderGlyph(Copy, 16);
       }, 1400);
     } catch {
-      runtime().ui.toast(msg.ui.copyFailed);
+      notice(msg.ui.copyFailed, owner);
     }
   });
   return copy;
@@ -103,7 +104,7 @@ export function createChat() {
   const template = document.createElement('template');
   template.innerHTML = attachmentComposer({ attach: msg.createMode.attach });
   const form = template.content.firstElementChild;
-  const input = draftField(form.querySelector('.agent-field'), (message) => runtime()?.ui.toast(message));
+  const input = draftField(form.querySelector('.agent-field'), (message) => notice(message));
   const picker = form.querySelector('.studio-media');
   const upload = picker.cloneNode();
   upload.className = 'agent-upload';
@@ -169,44 +170,68 @@ export function createChat() {
         return false;
       }
       if (draft) input.value = draft;
-    } else runtime().ui.toast(msg.createMode.unknownCommand);
+    } else notice(msg.createMode.unknownCommand);
     controls();
     input.focus();
   }
   const anyEditing = () => [...conversations.values()].some((c) => !c.binding && c.task);
-  let compacting = false;
+  const notices = new WeakMap();
+  const compacting = new WeakSet();
+  function notice(text, conversation = chat, state = 'caution') {
+    let row = notices.get(conversation);
+    if (!text) {
+      row?.remove();
+      notices.delete(conversation);
+      return;
+    }
+    if (!row) {
+      row = element('div', 'agent-feedback');
+      notices.set(conversation, row);
+    }
+    row.dataset.state = state;
+    row.innerHTML = state === 'busy' ? '<i class="agent-spinner"></i>' : icon(state, 16);
+    row.append(element('span', '', text));
+    if (conversation !== chat) return;
+    if (row.parentNode !== messages) messages.append(row);
+    follow(conversation);
+  }
   async function executeCommand(name) {
-    if (compacting) return runtime().ui.toast(msg.createMode.compacting);
     const ctx = runtime(),
-      item = chat.findLast((entry) => entry.messages);
+      conversation = chat,
+      item = conversation.findLast((entry) => entry.messages);
+    const last = conversation.at(-1);
+    const manual = name === 'compact';
+    if (manual && compacting.has(conversation)) return;
     try {
       if (name === 'download') return await downloadWorkspace(ctx.project, ctx.exportNotebook);
       if (task || ctx.status().busy) throw Error(msg.studio.busy);
       if (name === 'reset') {
         if (!ctx.resetScene) throw Error(msg.kernel.resetSim);
         const result = await ctx.resetScene();
-        if (result?.error) throw Error(result.error);
+        if (result?.error && !ctx.status().sceneError) throw Error(result.error);
         return;
       }
-      if (!item) return ctx.ui.toast(msg.createMode.noContext);
+      if (!item?.messages?.length) return notice(msg.createMode.noContext, conversation, 'tips');
       const config = composer.config();
       if (!modelConfigured(config)) return configure();
       const history = item.messages;
-      compacting = true;
-      ctx.ui.toast(msg.createMode.compacting);
+      compacting.add(conversation);
+      notice(msg.createMode.compacting, conversation, 'busy');
       const { compactHistory } = await import('./engine.js');
-      const next = await compactHistory(item, await composer.withReasoning(config), !chat.binding);
-      if (!next || item.messages !== history || chat.at(-1) !== item || task) return;
+      const next = await compactHistory(item, await composer.withReasoning(config), !conversation.binding);
+      if (conversation.at(-1) !== last || conversation.task) return;
+      if (!next || item.messages !== history) return notice(null, conversation);
       item.debug?.record('context.compacted', { manual: true, before: history.length, after: next.length });
       item.debug?.snapshot(history);
       item.messages = next;
       if (item.usage) delete item.usage.totalTokens;
-      composer.refreshUsage();
-      ctx.ui.toast(msg.createMode.compacted);
+      if (chat === conversation) composer.refreshUsage();
+      notice(msg.createMode.compacted, conversation, 'check');
     } catch (error) {
-      ctx.ui.toast(error.message.replaceAll(loadAPI().apiKey || '\0', '[key]'));
+      if (conversation.at(-1) === last)
+        notice(error.message.replaceAll(loadAPI().apiKey || '\0', '[key]'), conversation);
     } finally {
-      compacting = false;
+      if (manual) compacting.delete(conversation);
     }
   }
   const isImage = file => /^image\/(png|jpeg|webp|gif)$/.test(file.type) || /\.(png|jpe?g|gif|webp)$/i.test(file.name);
@@ -261,7 +286,7 @@ export function createChat() {
         else attachments.splice(editIndex, 1, ...additions);
       }
     } catch (error) {
-      if (!signal.aborted) runtime()?.ui.toast(error.message);
+      if (!signal.aborted) notice(error.message);
     } finally {
       if (!signal.aborted) {
         uploading = null;
@@ -314,7 +339,7 @@ export function createChat() {
     if (task || uploading) return;
     cancelEdit?.();
     const editor = element('form', 'agent-editor');
-    const field = draftField(element('div', 'agent-field'), (message) => runtime()?.ui.toast(message));
+    const field = draftField(element('div', 'agent-field'), (message) => notice(message));
     field.value = item.prompt;
     field.placeholder = msg.createMode.editPrompt;
     const buttons = element('div', '');
@@ -357,6 +382,7 @@ export function createChat() {
   }
   function changes(item, box) {
     showChanges(item, box, async () => {
+      const conversation = chat;
       const current = runtime();
       if (
         anyEditing() ||
@@ -381,7 +407,7 @@ export function createChat() {
         });
         render();
       } catch (error) {
-        current.ui.toast(error.message);
+        notice(error.message, conversation);
       }
     });
   }
@@ -412,7 +438,7 @@ export function createChat() {
       const name = id.replace(/[^a-zA-Z0-9_-]/g, '-');
       download('lite-' + name + '-' + Date.now() + '.zip', debugFile(conversation, id, loadAPI().apiKey));
     } catch (error) {
-      runtime()?.ui.toast(error.message);
+      notice(error.message, conversation);
     }
   });
   exportChat.classList.add('agent-export');
@@ -496,7 +522,7 @@ export function createChat() {
       for (const panel of node.querySelectorAll('.cr-request')) panel.hidden = panel !== chat.request;
     }
     render(true);
-  });
+  }, notice);
   const composer = createComposerControls({ actions, configure });
   const top = element('div', 'chat-top');
   top.append(header, menus.shortcuts);
@@ -591,7 +617,7 @@ export function createChat() {
   }
   function responseActions(item, box) {
     const actions = element('div', 'agent-actions');
-    if (item.answer.trim()) actions.append(copyButton(msg.createMode.copyAnswer, item.answer));
+    if (item.answer.trim()) actions.append(copyButton(msg.createMode.copyAnswer, item.answer, notice));
     if (!item.sender) {
       const retry = button(msg.createMode.retryTurn, Refresh, () => submit(item.prompt, item));
       retry.classList.add('agent-retry');
@@ -613,7 +639,7 @@ export function createChat() {
     const time = element('time', '', sent.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }));
     time.dateTime = sent.toISOString();
     time.title = sent.toLocaleString(locale);
-    tools.append(time, copyButton(msg.createMode.copyPrompt, prompt));
+    tools.append(time, copyButton(msg.createMode.copyPrompt, prompt, notice));
     if (item.state) {
       const status = element('span', 'agent-delivery', msg.createMode[item.state]);
       if (item.state === 'queued')
@@ -679,8 +705,10 @@ export function createChat() {
         if (item === task?.item) messages.append(task.view.user, task.view.turn);
         else message(item);
       }
+    const feedback = notices.get(chat);
+    if (feedback) messages.append(feedback);
     if (chat.binding && task) syncPreviews(messages);
-    messages.scrollTop = chat.length ? messages.scrollHeight : 0;
+    messages.scrollTop = chat.length || feedback ? messages.scrollHeight : 0;
   }
   function finish(turn, error) {
     const { item, view, conversation } = turn;
@@ -752,7 +780,7 @@ export function createChat() {
     const slash = input.value.trim().match(/^\/([a-z]*)(?:\s+([\s\S]*))?$/i);
     if (slash && !isGiftCode(code)) {
       const [, name, draft] = slash;
-      if (draft && !/^(rua|new)$/i.test(name)) return runtime().ui.toast(msg.createMode.unknownCommand);
+      if (draft && !/^(rua|new)$/i.test(name)) return notice(msg.createMode.unknownCommand);
       if (command(name.toLowerCase(), draft) === false) return;
       if (draft) send(draft);
       return;
@@ -871,7 +899,7 @@ export function createChat() {
         project.id !== chat.binding.project ||
         !robots?.some((r) => r.id === id && r.identity === identity)
       )
-        return runtime().ui.toast(msg.createMode.ruaUnavailable);
+        return notice(msg.createMode.ruaUnavailable);
     }
     const prompt = draft.trim() || msg.createMode.attachmentPrompt,
       config = composer.config(chat);
@@ -912,6 +940,7 @@ export function createChat() {
     if (bridge.connected && !conversation.binding) return;
     const project = activeProject();
     const focused = chat === conversation;
+    notice(null, conversation);
     if (focused) {
       messages.querySelector('.cr-welcome')?.remove();
       for (const group of messages.querySelectorAll('.agent-steps[open]')) group.open = false;
@@ -952,7 +981,7 @@ export function createChat() {
           if (chat[0] === item) updateTitle();
           else menus.updateHistory();
         })
-        .catch((error) => runtime()?.ui.toast(error.message.replaceAll(config.apiKey, '[key]')));
+        .catch((error) => item.debug?.record('title.failed', { name: error.name }));
     }
     const diff = conversation.binding ? null : beginChanges(!anyEditing());
     const view = message(item, conversation);
@@ -1212,7 +1241,7 @@ export function createChat() {
     node,
     objectLink,
     preview(value) {
-      if (selectedPreview?.canvas === value?.canvas && selectedPreview?.label === value?.label) return;
+      if (selectedPreview?.shot === value?.shot && selectedPreview?.label === value?.label) return;
       selectedPreview = value;
       controls();
     },

@@ -65,7 +65,7 @@ export function createModelSettings({ capability } = {}) {
         ${tokenField('threshold', msg.api.threshold)}
       </div>
       <div class="model-capabilities">
-        <div class="studio-capability">Model Transport<output class="model-transport" aria-live="polite"></output></div>
+        <div class="studio-capability">${msg.api.transport}<output class="model-transport" aria-live="polite"></output></div>
         <small class="model-fallback" hidden></small>
         <label class="model-store"><span></span>${switchInput('storeResponses', false)}</label>
         <div class="studio-capability model-levels" hidden>${msg.createMode.effort}<output></output></div>
@@ -299,14 +299,14 @@ export function createModelSettings({ capability } = {}) {
           showDetails(report, [
             [msg.common.model, result.model],
             [msg.api.protocol, protocolName(result.protocol)],
-            ['Model Transport', channel(result)],
+            [msg.api.transport, channel(result)],
             [msg.api.incremental, continuation],
             [msg.api.fallbackReason, fallback(result) || undefined],
             [msg.api.stream, checked(result.stream)],
             [msg.api.tools, checked(result.tools)],
             [msg.api.image, checked(result.image)],
             [msg.api.cached, result.cached == null ? msg.createMode.notReported : result.cached + ' tokens'],
-            ['Request ID', result.request],
+            [msg.api.requestId, result.request],
           ]);
           status.replaceChildren(report);
           return;
@@ -330,7 +330,10 @@ export function createModelSettings({ capability } = {}) {
             retry.hidden = false;
             if (model.options[0]?.disabled) model.options[0].text = msg.api.selectRequired;
             if (!custom.parentElement) model.append(custom);
-            if (/^API (404|405|501)\b/.test(error.message) || error.message === msg.api.invalidList) return;
+            if (/^API (404|405|501)\b/.test(error.message) || error.message === msg.api.invalidList) {
+              status.textContent = msg.api.manualHint;
+              return;
+            }
           }
           failed = true;
           status.textContent = String(error.message).replaceAll(config.apiKey, '[key]').slice(0, 240);

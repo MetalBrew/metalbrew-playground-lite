@@ -15,9 +15,8 @@
   Cyan. Print both right elbow angles to see when they start to differ.
 </p>
 <p>
-  In SIM, both robots share a clock. Each frame, <code>scene.run</code> reads both states and waits for both
-  targets before advancing the simulation once. Change <code>lag</code> from 0.5 to 1 second in the last cell
-  to make the two arms alternate.
+  In SIM, both robots share a clock. <code>scene.run</code> updates both robots at the same instant. Change
+  <code>lag</code> from 0.5 to 1 second in the last cell to make the two arms alternate.
 </p>
 <p>
   In REAL, pair two devices and check their IDs (such as <code>R1</code> and <code>R2</code>) in the first
@@ -26,9 +25,11 @@
 <h2><i data-icon="Comments"></i>Compare two points of view</h2>
 <p>
   Open Cyan’s RUA chat and ask it to post what it sees on the public board. Switch to Amber and ask it to read
-  Cyan’s post, check the scene from its own side and send Cyan a private reply. Open the chat list in either
-  RUA header to see the public board and that robot’s direct messages. Idle robots read new messages on their
-  next turn.
+  Cyan’s post, check the scene from its own side and send Cyan a private reply.
+</p>
+<p>
+  Open the chat list in either RUA header to see the public board and that robot’s direct messages. Idle
+  robots read new messages on their next turn.
 </p>
 <h2><i data-icon="Robot"></i>Add a third robot</h2>
 <a class="guide-card" href="#chat">
