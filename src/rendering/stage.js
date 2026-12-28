@@ -1,5 +1,3 @@
-import { drawing } from '../sandbox/drawing.js';
-import { sharedDrawing } from './shared.js';
 import { visualInstance, sharedImage } from './templates.js';
 import { sans } from '../ui/typography.js';
 import { motion } from '../ui/lite-motion.js';
@@ -119,7 +117,7 @@ export function createStage(
   scene.add(floor);
 
   const camera = new THREE.PerspectiveCamera(38, 1, 0.03, 100);
-  let winter, viewport, pipeline;
+  let winter, viewport;
   function syncDecorations() {
     const show = !!active && !viewport && holidayDecorations;
     if (show && !winter) {
@@ -399,19 +397,14 @@ export function createStage(
   }
   function renderFrame() {
     if (winter?.group.visible) winter.updateVisibility();
-    // Private scenes draw their own shadows and AO. Wrist previews still need scene revisions.
     const revision = renderState.update(!!viewport && !previewing);
     renderer.shadowMap.needsUpdate = revision.scene !== shadowRevision;
     const autoUpdate = scene.matrixWorldAutoUpdate;
     scene.matrixWorldAutoUpdate = false;
     try {
-      const draw = () => {
-        if (viewport) drawOverlay(revision);
-        else if (active && occlusion && !studio && !previewing) occlusion.render(revision);
-        else renderer.render(scene, camera);
-      };
-      if (pipeline) pipeline(draw);
-      else draw();
+      if (viewport) drawOverlay(revision);
+      else if (active && occlusion && !studio && !previewing) occlusion.render(revision);
+      else renderer.render(scene, camera);
       shadowRevision = revision.scene;
       if (!renderer.getRenderTarget()) afterRender?.(revision);
     } finally {
@@ -843,28 +836,10 @@ export function createStage(
       return createImageBitmap(canvas);
     },
     async loadModel(key, downloads, progress, project, sceneId) {
-      const files = project?.extension?.files;
+      const files = project?.visualFiles;
       const remote = files && openViewport?.(canvas.parentElement, key, project, files);
-      const context = {
-        renderer,
-        scene,
-        camera,
-        controls,
-        setRender: (draw) => {
-          pipeline = draw;
-        },
-      };
       try {
-        const model = await loadModel(
-          key,
-          downloads,
-          progress,
-          invalidate,
-          project,
-          sceneId,
-          context,
-          remote,
-        );
+        const model = await loadModel(key, downloads, progress, invalidate, project, sceneId, remote);
         if (remote) {
           try {
             await remote.loaded;
@@ -1043,7 +1018,6 @@ async function loadModel(
   invalidate = () => {},
   project,
   sceneId = key,
-  context,
   viewport,
 ) {
   const keys = project ? [] : modelResources(key);
@@ -1074,9 +1048,7 @@ async function loadModel(
       downloads.release(keys);
     }
   }
-  // A private realm owns one live scene. A duplicate pristine template there
-  // cannot be reused by the next project and only doubles its geometry memory.
-  const scene = project?.private
+  const scene = project?.extension
     ? await decode()
     : await visualInstance(project?.gltf ?? key, project?.sources ?? new Map(), decode);
   scene.updateMatrixWorld(true);
@@ -1084,28 +1056,15 @@ async function loadModel(
     ? project.extension
     : await loadSceneModule(scriptSources(sceneId), 'visual', (name) => sceneAsset(sceneId, name));
   const root = scene.getObjectByName('mujoco');
-  if (!root && (extension?.initialize || extension?.shared)) throw Error('Missing mujoco root in scene.gltf');
+  if (!root && extension?.initialize) throw Error('Missing mujoco root in scene.gltf');
   const bodies = [];
   let bodyIds, geomIds;
   const nodes = {
-    get bodies() {
-      return bodyIds;
-    },
-    get geoms() {
-      return geomIds;
-    },
     body: (id) => bodies[bodyIds?.get(id) ?? id],
     geom: (id) => scene.getObjectByName(`geom_${geomIds?.get(id) ?? id}`),
   };
-  const local = extension?.initialize && !project?.private && drawing();
-  const updateLocal = await extension?.initialize?.({
-    ...context,
-    THREE,
-    root,
-    nodes,
-    invalidate,
-    visual: local?.visual,
-  });
+  const effect = await extension?.initialize?.(root, invalidate);
+  const updateVisual = typeof effect === 'function' ? effect : effect?.update?.bind(effect);
   const skins = [];
   const groups = new Map();
   const environmentMeshes = new Set();
@@ -1182,19 +1141,10 @@ async function loadModel(
         }
     for (const hat of hats) hat.visible = enabled;
   });
-  const scope = { root, nodes, invalidate, refresh: updateInstances };
-  const effect = await extension?.shared?.(scope);
-  const apply = local && sharedDrawing(scope);
-  const updateVisual = local
-    ? (frame) => {
-        updateLocal?.(frame);
-        apply(local.flush());
-      }
-    : (updateLocal ?? effect?.update);
   let fieldGeom, fieldMesh;
   function update(snapshot, forceTransforms = false, visualBodies) {
     nodes.visualBodies = visualBodies;
-    const drawing = viewport ? viewport.update(snapshot) : updateVisual?.(snapshot);
+    const drawing = viewport ? viewport.update(snapshot) : updateVisual?.(snapshot, nodes);
     const poses = snapshot.poses;
     let transformsChanged = forceTransforms || Boolean(updateVisual);
     for (let i = 0; i < bodies.length; i++) {
@@ -1477,7 +1427,7 @@ async function loadModel(
       if (disposed) return;
       disposed = true;
       viewport?.dispose();
-      effect?.dispose();
+      effect?.dispose?.();
       unobserveDetail();
       unobserveHats();
       for (const view of templates.values()) view.dispose?.();

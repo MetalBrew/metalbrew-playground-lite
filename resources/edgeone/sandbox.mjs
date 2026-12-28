@@ -9,8 +9,6 @@ const entries = {
   motion: 'scenes/D01_motion_generation/studio/compiler-worker.js',
 };
 
-// Opaque origins cannot load the host's module graph. Ship self-contained modules
-// in both development and production, with public assets provided by the host.
 export function sandboxBundles(root) {
   const pending = new Map();
   function bundle(name) {
@@ -33,8 +31,6 @@ export function sandboxBundles(root) {
             },
           },
         ],
-        // WASM binaries are supplied by Downloads. Relative fallback URLs need
-        // a hierarchical base even when the entry module is a blob.
         define: { 'import.meta.url': JSON.stringify('https://sandbox.invalid/runtime.js') },
         build: {
           write: false,

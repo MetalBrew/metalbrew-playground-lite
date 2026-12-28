@@ -788,7 +788,6 @@ const clock = new PhysicsClock({
 function startClock() {
   if (!sceneError && !physical) clock.start();
 }
-// Script and lab steps run outside the clock's error handler.
 function advance(step, elapsed) {
   if (sceneError) throw Error(sceneError);
   try {
@@ -842,8 +841,6 @@ async function enterSimulation(slot, owner) {
   }
   if (robot.task !== owner.app || robot.state !== 'RUN') throw Error(msg.kernel.stopped);
 }
-// Notebook motion follows the simulation clock, including the transition
-// into the working pose. SDK motion helpers can request fast script cycles.
 function canFastForward(owner) {
   return !owner.target && !owner.runningNotebook && simulations.size === 1;
 }
@@ -1788,7 +1785,6 @@ self.onmessage = async ({ data: message }) => {
         }
         teleopRequested = input.type === 'teleop' && input.enabled && !!environment.teleop;
         if (teleopRequested) {
-          // A target joins this request and reports any failure through the normal robot fault path.
           void application.prepareTeleop().catch(() => {});
         } else {
           focus.targets = undefined;

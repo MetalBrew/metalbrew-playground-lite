@@ -8,7 +8,6 @@ export function serveAssets(files) {
     if (!reply) return;
     try {
       if (typeof key !== 'string' || !Object.hasOwn(manifest, key)) throw Error('Unknown public asset');
-      // postMessage copies the bytes. Never transfer or detach the host cache entry.
       const status = { reply };
       const { signal } = downloads.controller;
       const bytes = await downloads.cachedBytes(key, signal, status);

@@ -62,7 +62,6 @@ export function showLoadingSteps(screen, done) {
   const list = screen.querySelector('ol');
   const current = updateLoadingSteps(list.children, done);
   const last = done.length - 1;
-  // Keep a row on either side of the active step, including at the ends of the list.
   const center = Math.max(1, Math.min(last - 1, current < 0 ? last : current));
   list.style.setProperty('--offset', 2 - center);
 }
@@ -76,7 +75,6 @@ export function setLoadingScreenVisible(screen, visible) {
   screen.classList.remove('is-completing', 'visible');
   screen.setAttribute('aria-hidden', 'true');
   if (!visible) return;
-  // Allow the preview and the workspace to appear without flashing a counter.
   const timer = setTimeout(() => {
     pending.delete(screen);
     screen.classList.add('visible');
@@ -99,7 +97,6 @@ export function finishLoadingScreen(screen, onExit) {
     return clear();
   }
 
-  // Hold the backdrop while the displayed value catches up with the first frame.
   const animations = [];
   function fade(node, frames) {
     const animation = node.animate(frames, {
@@ -120,12 +117,9 @@ export function finishLoadingScreen(screen, onExit) {
     document.body.classList.add('is-finishing-load');
   }
   screen.classList.replace('visible', 'is-completing');
-  // Transform composes with the entry scale, even when the scene finishes during entry.
   const exit = fade(bar, { transform: ['scale(1)', 'scale(.82)'], opacity: [1, 0] });
   fade(screen.querySelector('.loading-steps'), { translate: ['0 0', '0 -10px'], opacity: [1, 0] });
   exit.onfinish = clear;
-  // Couple the first quarter of the exit to the last few numbers. Compositor animations
-  // must not finish before a busy main thread gets to draw 100%.
   let overlapStart;
   setLoadingProgress(bar, 100, (value) => {
     if (value < 92) return;

@@ -1,5 +1,4 @@
 {
-  "rendering": "private",
   "model": "A08_shipping_label",
   "home": "scene/ui/home_{lang}.html",
   "scene": "scene/models/world.xml",

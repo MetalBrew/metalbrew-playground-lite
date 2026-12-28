@@ -134,7 +134,6 @@ test('installed CLI and MCP share the selected Lite tab', { timeout: 30000 }, as
   await reply(third, 'status', { project: 'C' });
   assert.deepEqual(await connect, { project: 'C' });
 
-  // Collect both requests before replying, then complete them in reverse order.
   const reads = ['one', 'two'].map((path) => command('call', 'read_file', JSON.stringify({ path })));
   const a = await (await post('next', third)).json();
   const b = await (await post('next', third)).json();

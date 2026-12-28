@@ -2,30 +2,17 @@ import { z } from 'zod/mini';
 import { sceneModules } from '../workspace/modules.js';
 import { validation } from '../demos/recording-format.js';
 import { mountPanel } from './panel.js';
-import { drawing } from './drawing.js';
 
-export async function start(port, { files, panel, demo, shared }) {
+export async function start(port, { files, panel, demo }) {
   const send = port.postMessage.bind(port);
   const modules = sceneModules(files);
-  const code = shared ? {} : await modules.load('scene/scripts/index.js');
+  const code = await modules.load('scene/scripts/index.js');
   const methods = new Map();
   const result = {};
   if (panel) {
     const update = mountPanel(panel, modules.asset, code, send);
     methods.set('status', update);
   } else {
-    if (shared) {
-      const { initialize } = await modules.load('scene/scripts/visual.js');
-      methods.set('initialize', async () => {
-        const { visual, flush } = drawing();
-        const update = await initialize({ visual });
-        methods.set('frame', (snapshot) => {
-          update?.(snapshot);
-          return flush();
-        });
-        return flush();
-      });
-    }
     if (demo) {
       const hooks = (await modules.load('scene/scripts/recording.js')).default;
       const rows = (await modules.load('scene/scripts/demo-status.js')).default ?? [];

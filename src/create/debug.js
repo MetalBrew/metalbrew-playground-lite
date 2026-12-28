@@ -4,7 +4,6 @@ import { fromBase64 } from '../authoring/base64.js';
 const pools = new WeakMap();
 
 export function createTrace(conversation) {
-  // Editing keeps earlier turns. They must not pin the discarded branch or its media.
   const owner = new WeakRef(conversation);
   const events = [];
   const contexts = [];
@@ -80,7 +79,6 @@ export function redact(value, key) {
   return key.length > 6 ? value.replaceAll(key, '[key]') : value;
 }
 
-// Keep only one copy of a frame, including when the model receives a smaller preview.
 export function byteIndex() {
   const buckets = new Map();
   const known = new WeakSet();
@@ -102,7 +100,6 @@ export function byteIndex() {
 export class TraceMedia {
   constructor(bytes, prefix, mime) {
     this.bytes = bytes;
-    // A sliced prefix can otherwise keep the entire serialized request alive.
     this.prefix = prefix && [...prefix].join('');
     this.mime = mime && [...mime].join('');
   }
@@ -115,12 +112,9 @@ export function inlineMedia(name, value, parent, index) {
     const bytes = fromBase64(prefix ? value.slice(prefix[0].length) : value);
     return new TraceMedia(index(bytes), prefix?.[0], prefix?.[1] ?? parent.mimeType ?? parent.media_type);
   } catch {
-    // A malformed data URL is still part of the request.
   }
 }
 
-// Histories usually grow by just a few entries. Share unchanged runs of references
-// without chaining a request to its predecessors (a chat may be branched).
 function history(values, block, previous) {
   const chunks = [];
   for (let start = 0; start < values.length; start += 32) {
@@ -145,12 +139,9 @@ function requestBody(body, { blocks, frames, lists, media }, chat, key) {
     }
     return media(bytes);
   }
-  // Intern each message/schema independently. A serialized block is both the lookup
-  // key and the stored value, so the pool never holds a second parsed message tree.
   const binary = new WeakSet();
   function block(value) {
     if (binary.has(value)) {
-      // Record the locations too, so ordinary values cannot alias media references.
       const locations = [];
       let position = 0;
       const json = JSON.stringify(value, (_, entry) => {

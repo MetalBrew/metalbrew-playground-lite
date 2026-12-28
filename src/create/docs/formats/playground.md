@@ -15,7 +15,7 @@ scene/
 
 - `title` 和 `summary` 分中英文，`gallery` 提供目录构图和推荐顺序。`home` 支持 `{lang}` 占位。路径相对项目根目录。
   双语首页始终随包导出，Notebook 作为独立用户文件保留当前内容。
-- `rendering` 可选 `shared`（默认，公共绘制指令）或 `private`（独立 Three.js 视口）。两者都可用 `visual` 指定 JSON 图层。详见[视觉扩展和重置](../scene.md#视觉扩展和重置)。
+- `visual` 指定 JSON 图层。需要原生 Three.js 时使用 `scene/scripts/visual.js`，详见[视觉扩展和重置](../scene.md#视觉扩展和重置)。
 - `model` 用于内置安装源和模型标识。导入后可改名。工作区内 `scene` 指向主 XML，`objects` 指向附加文件。
   主 XML 的 include 相对 `scene/models/`，网格 file 相对 `scene/`。附加文件的网格和纹理相对于该文件。
   例如 `<include file="meshes.xml" />` 引用同目录下的网格定义。

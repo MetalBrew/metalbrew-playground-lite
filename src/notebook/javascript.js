@@ -1,4 +1,3 @@
-// Synchronous so the simulation cannot advance or change backends during a call.
 export function runJavaScript(code, mj, runtime) {
   let output = '';
   const encode = (value) => JSON.stringify(value, (_, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v));

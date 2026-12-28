@@ -115,13 +115,13 @@ function button(parent, size, drink) {
   };
 }
 
-export function initialize({ root, nodes }) {
+export function initialize(root) {
   const options = { color: 0x5f3621, opacity: 0.95, roughness: 0.16 };
   const puddles = Array.from({ length: 3 }, () => puddleVisual({ ...options, color: 0x4b2b1c }));
   root.add(...puddles.map(({ mesh }) => mesh));
   let display, keys;
   const visuals = new Map();
-  return ({ status, reset }) => {
+  return ({ status, reset }, nodes) => {
     const state = status?.coffee;
     if (!state) return;
     if (!display) {

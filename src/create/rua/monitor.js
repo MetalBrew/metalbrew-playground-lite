@@ -224,7 +224,6 @@ export function monitor(live, binding, debug, signal) {
     live.ruaSensor(key, spec.enabled ? spec : null, revision, sample);
     return { key, enabled: spec.enabled };
   }
-  // Observe completed commands independently of Python stdout. Never change the motion.
   async function execute(payload) {
     const input = JSON.parse(payload);
     const marker = recording.mark(input);
@@ -247,7 +246,6 @@ export function monitor(live, binding, debug, signal) {
     const warnings = [];
     if (error_m > 0.012) warnings.push('position_error');
     if (goal != null) {
-      // A user-configured watch has its own thresholds and lifetime.
       if (!sensor || sensor.grasp != null) {
         const closing = goal === 'close' || (Number.isFinite(goal) && goal < width_m);
         const enabled = closing && width_m > 0.002;
@@ -258,7 +256,6 @@ export function monitor(live, binding, debug, signal) {
       const drop = Math.max(-(delta_width_m ?? 0), (sensor?.grasp ?? width_m) - width_m);
       if (drop >= 0.002) {
         warnings.push('possible_slip');
-        // Report a loss once, then look for a further drop during recovery.
         if (sensor?.grasp != null) sensor.grasp = width_m;
       }
     }

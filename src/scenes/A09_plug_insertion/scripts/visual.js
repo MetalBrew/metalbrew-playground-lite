@@ -1,11 +1,17 @@
-export function initialize({ visual }) {
-  let lamp, powered;
-  return ({ status, reset }) => {
+import { indicatorGlow } from '@lite/rendering/indicator-glow.js';
+
+export function initialize() {
+  let lamp, indicator;
+  return ({ status, reset }, nodes) => {
     const state = status?.plugInsertion;
-    if (!reset && state?.lamp === lamp && state?.powered === powered) return;
-    if (lamp != null && lamp !== state?.lamp) visual.indicator(lamp, false);
-    lamp = state?.lamp;
-    powered = state?.powered;
-    if (lamp != null) visual.indicator(lamp, powered);
+    if (state && (reset || !lamp)) {
+      const next = nodes.geom(state.lamp);
+      if (lamp !== next) {
+        indicator?.(false);
+        lamp = next;
+        indicator = indicatorGlow(lamp);
+      }
+    }
+    indicator?.(!!state?.powered);
   };
 }

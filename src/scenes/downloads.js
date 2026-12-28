@@ -5,7 +5,6 @@ import manifest from 'virtual:scene-resources';
 export { manifest };
 
 const resources = typeof document === 'undefined' ? null : cache(112 * 1024 ** 2);
-// Background reads share the same versioned cache and byte budget as foreground reads.
 const pending = new Map();
 const resourceURLs = new Set(Object.values(manifest).map((file) => file.transportURL || file.url));
 const resourceTimings = new Map();
@@ -26,7 +25,6 @@ export class Downloads {
   prefetch(keys) {
     if (!resources) return;
     for (const key of keys) {
-      // Best effort. Foreground reads can retry a failed or cancelled prefetch.
       this.cachedBytes(key, this.controller.signal).catch(() => {});
     }
   }
@@ -87,7 +85,6 @@ export class Downloads {
         if (!done) this.report(status);
       });
     } else if (resources) {
-      // Only pristine bytes are shared. Consumers can mutate or transfer their copy.
       file.bytes = (await this.cachedBytes(key, signal, status)).slice();
     } else {
       file.bytes = await this.fetchBytes(key, signal, status);
@@ -173,7 +170,7 @@ export class Downloads {
   async module(key) {
     const url = URL.createObjectURL(new Blob([this.bytes(key)], { type: 'text/javascript' }));
     try {
-      return await import(/* @vite-ignore */ url);
+      return await import(url);
     } finally {
       URL.revokeObjectURL(url);
     }

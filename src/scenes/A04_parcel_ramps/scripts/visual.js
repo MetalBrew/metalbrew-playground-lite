@@ -1,10 +1,17 @@
-export function initialize({ visual }) {
-  let hidden = new Set();
+export function initialize(root) {
+  const parcels = [];
+  root.traverse((object) => {
+    if (object.userData.name?.startsWith('objects/parcel_') || /^skin_\d+$/.test(object.name))
+      parcels.push(object);
+  });
   return ({ status, reset }) => {
     if (!status?.parkedParcels) return;
-    const next = new Set(status.parkedParcels);
-    for (const name of hidden) if (!next.has(name)) visual.visible(name, true);
-    for (const name of next) if (reset || !hidden.has(name)) visual.visible(name, false);
-    hidden = next;
+    for (const parcel of parcels) {
+      const visible = !status.parkedParcels.includes(parcel.name);
+      if (!reset && parcel.visible === visible) continue;
+      parcel.visible = visible;
+      parcel.scale.setScalar(visible ? 1 : 0);
+      parcel.updateMatrix();
+    }
   };
 }

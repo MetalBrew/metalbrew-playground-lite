@@ -5,8 +5,6 @@ import project from '../../package.json';
 
 const pythonRoot = `python/${project.dependencies.pyodide}/`;
 
-// Only the requested wheels need a head start. Pyodide resolves transitive
-// dependencies from the bundled lock file when it actually loads a package.
 export function pythonResources({ packages }) {
   const wheels = new Set(packages.map((name) => name.replaceAll('-', '_')));
   return Object.keys(manifest).filter(

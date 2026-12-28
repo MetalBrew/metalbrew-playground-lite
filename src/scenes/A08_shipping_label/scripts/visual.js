@@ -89,7 +89,7 @@ class PaperView {
   }
 }
 
-export function initialize({ root, nodes }) {
+export function initialize(root) {
   const updateLaser = scannerLaser(root);
   const pieces = new Map();
   const canvas = document.createElement('canvas');
@@ -112,7 +112,7 @@ export function initialize({ root, nodes }) {
     next = new Vector3(),
     middle = new Vector3(),
     original = new Vector3();
-  return ({ status, reset }) => {
+  return ({ status, reset }, nodes) => {
     if (reset) {
       for (const piece of pieces.values()) piece.remove();
       pieces.clear();

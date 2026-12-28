@@ -1,4 +1,3 @@
-// The document and its styles paint before the project module graph loads.
 const { html, css, theme, replay, teleop, demo } = initial;
 document.documentElement.dataset.theme = theme;
 document.documentElement.lang = initial.lang;

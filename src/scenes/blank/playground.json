@@ -1,5 +1,4 @@
 {
-  "rendering": "shared",
   "model": "shared/lift",
   "models": {
     "benchy": { "source": "scene/models/benchy.obj", "scale": 0.002, "description": "3DBenchy" }

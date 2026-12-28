@@ -17,7 +17,6 @@ function parse(text) {
   return xml;
 }
 
-// Use editable files only. A shared prop becomes local only when its body is edited.
 export function objectSource(project, object) {
   const { scene, objects } = JSON.parse(project.files.get('playground.json'));
   const originals = new Map();

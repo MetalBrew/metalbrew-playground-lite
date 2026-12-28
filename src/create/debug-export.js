@@ -50,7 +50,6 @@ export function debugFile(chat, id, apiKey) {
     if (typeof value !== 'string') return value;
     if (name === 'output' && this.type === 'tool.result' && results.has(value))
       return { $media: results.get(value) };
-    // Mask a key across delta boundaries without shifting the saved offsets.
     if (name === 'text' && (this.parts || this.type === 'api.response')) {
       if (apiKey && (apiKey.length > 6 || value === apiKey))
         return value.replaceAll(apiKey, '*'.repeat(apiKey.length));

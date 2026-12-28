@@ -2,7 +2,6 @@ import panelStart from './panel-start.js?raw';
 import bootstrap from './page-start.js?raw';
 import { createFrame, source } from './frame.js';
 import { locale } from '../locales/index.js';
-import { sharedExtension } from '../rendering/shared.js';
 
 export function connect(files, options, parent, notify, initial, bundle = 'page', transfer = []) {
   const decoration = initial && new MessageChannel();
@@ -95,34 +94,15 @@ function projectAsset(bytes) {
   return assets.get(bytes);
 }
 
-export async function projectPage(snapshot, demo, rendering = 'shared', skipCommand = false) {
+export async function projectPage(snapshot, demo, skipCommand = false) {
   const files = new Map();
   for (const [path, value] of snapshot) {
     if (path.startsWith('scene/scripts/') || path.endsWith('.json')) files.set(path, value);
     else if (path.startsWith('scene/assets/')) files.set(path, projectAsset(value));
   }
-  const visual = {};
-  if (rendering === 'private') visual.files = files;
-  else if (files.has('scene/scripts/visual.js')) {
-    visual.shared = async (context) => {
-      const endpoint = connect(files, { shared: true }, null, () => {});
-      try {
-        await endpoint.loaded;
-        const effect = await sharedExtension(context, endpoint.call);
-        return {
-          update: effect.update,
-          dispose() {
-            effect.dispose();
-            endpoint.dispose();
-          },
-        };
-      } catch (error) {
-        endpoint.dispose();
-        throw error;
-      }
-    };
-  }
-  const page = { visual, files, disposeModules() {} };
+  const visualFiles = files.has('scene/scripts/visual.js') ? files : undefined;
+  if (visualFiles) void source('viewport').catch(() => {});
+  const page = { files, visualFiles, disposeModules() {} };
   if (!demo && (skipCommand || !files.has('scene/scripts/index.js'))) return page;
   const endpoint = connect(files, { demo }, null, () => {});
   try {

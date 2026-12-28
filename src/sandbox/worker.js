@@ -6,8 +6,6 @@ import { manifest } from '../scenes/downloads.js';
 import { scenes } from '../scenes/resources.js';
 import { locale } from '../locales/index.js';
 
-// Runs in a unique, opaque origin. Transfer both ports directly to the child
-// worker so neither physics frames nor camera buffers go through the DOM.
 function bootstrap() {
   window.addEventListener(
     'message',

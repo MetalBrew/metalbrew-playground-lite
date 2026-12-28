@@ -1,4 +1,3 @@
-// BROWSER_BIN=/path/to/chromium node resources/notebook/reload-browser.mjs
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -161,7 +160,6 @@ async function check(call) {
       throw Error('Visual recovery failed');
     delete window.reloadCheck;
   });
-  // Warm both selections before comparing like-for-like GC samples.
   async function round() {
     await evaluate(async () => {
       const { app } = await import('/src/main.js');

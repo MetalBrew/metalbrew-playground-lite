@@ -1,5 +1,3 @@
-// Frame stamps and action boundaries use the same monotonic browser timeline
-// across workers. Device time and frame sequence are retained separately.
 const now = () => performance.timeOrigin + performance.now();
 const seconds = (ms) => Math.round(ms) / 1000;
 
@@ -109,7 +107,6 @@ export function motionRecording(subscribe, signal) {
       to = Math.min(last, anchor + end * 1000);
     const selected = [];
     const step = interval * 1000;
-    // Sample on a fixed grid. A late render must not shift every later frame.
     const candidates = frames.filter((r) => r.at >= from && r.at <= to);
     let limited = false,
       i = 0;

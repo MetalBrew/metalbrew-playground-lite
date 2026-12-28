@@ -63,7 +63,6 @@ function serve(dev) {
   }
   function dispatch(page) {
     if (!page.poll) return;
-    // A mutation waits for earlier reads and blocks subsequent requests.
     let running = 0;
     for (const job of page.jobs.values()) {
       if (job.sent) {
@@ -399,7 +398,6 @@ function install(skill, update) {
 }
 
 async function doctor(skill) {
-  // Only /status is passive. A tool call could select the only registered tab.
   let service;
   try {
     const { name: owner, ...status } = await request('status');

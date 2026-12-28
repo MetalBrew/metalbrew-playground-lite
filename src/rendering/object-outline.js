@@ -12,8 +12,6 @@ import {
 import { overlayLayer } from './render-state.js';
 import { motion } from '../ui/lite-motion.js';
 
-// Mask the full projected union, including recessed and overlapping surfaces.
-// Only the expanded rim tests scene depth so occluders stay in front.
 export function objectOutline(stage) {
   const root = new Group();
   const settings = {

@@ -137,7 +137,6 @@ export async function videoPoster(file, signal) {
     canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL('image/jpeg', 0.85);
   } catch {
-    // A native model can still accept a codec the browser cannot preview.
     signal.throwIfAborted();
   } finally {
     video.removeAttribute('src');

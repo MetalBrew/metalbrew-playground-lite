@@ -13,8 +13,6 @@ self.onmessage = async function start({ data: { code, manifest, scenes, channel,
       };
       assets.postMessage(key, [port2]);
     });
-  // Pyodide resolves wheels relative to indexURL, even after startup.
-  // Only locally bundled wheel names can be resolved via the asset port.
   const wheels = new Map();
   for (const [key, file] of Object.entries(manifest)) {
     if (key.startsWith('python/') && key.endsWith('.whl')) {
@@ -34,7 +32,7 @@ self.onmessage = async function start({ data: { code, manifest, scenes, channel,
   self.postMessage = channel.postMessage.bind(channel);
   const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
   try {
-    await import(/* @vite-ignore */ url);
+    await import(url);
     channel.onmessage = self.onmessage;
   } catch (error) {
     channel.postMessage({ bootError: String(error?.stack || error) });

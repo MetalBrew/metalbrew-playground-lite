@@ -5,7 +5,7 @@ import { waterFlow } from '@lite/shared/liquid/flow-visual.js';
 import { cableVisual } from './cable-visual.js';
 import { bottleSteam } from './steam.js';
 
-export function initialize({ root, nodes, invalidate }) {
+export function initialize(root, invalidate) {
   const cables = ['objects/hose', 'objects/heater_cord']
     .map((name) => cableVisual(root, name))
     .filter(Boolean);
@@ -24,7 +24,7 @@ export function initialize({ root, nodes, invalidate }) {
   const flaskPosition = new Vector3();
   const flaskRotation = new Quaternion();
   let lamps;
-  return ({ status, poses, reset }) => {
+  return ({ status, poses, reset }, nodes) => {
     if (reset) steam.reset();
     for (const updateCable of cables) updateCable(poses, nodes.visualBodies);
     const state = status?.thermos;

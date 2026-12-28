@@ -16,7 +16,6 @@ import { createChat } from './chat.js';
 import { button, element } from '../ui/controls.js';
 import './style.css';
 
-// Creating the abort reason inside dispose can retain the outgoing scene via its stack.
 const closed = new DOMException('Workspace closed', 'AbortError');
 
 export function createSidebar(context) {

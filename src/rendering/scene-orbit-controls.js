@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { motion } from '../ui/lite-motion.js';
 
-// Keep the camera away from the pole, where the azimuth would flip.
 const travel = 0.12;
 const pole = 0.01;
 
@@ -48,7 +47,6 @@ export class SceneOrbitControls extends OrbitControls {
     if (range <= 0) return edge;
     const over = Math.max(0, direction * (angle - edge));
     const pull = Math.abs(next - edge) - over;
-    // Integrate only the part past the edge. Reversing never has to undo accumulated pull.
     return edge + direction * (range - (range - over) * Math.exp((-0.55 * pull) / range));
   }
 

@@ -42,7 +42,6 @@ export async function start(port, input) {
     gltf,
     urls,
     extension,
-    private: true,
   });
   stage.setModel(model.scene, { frameCamera: false });
   let meta, environment, latest, wrist, layer, preview, placement;

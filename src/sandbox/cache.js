@@ -1,4 +1,3 @@
-// Host-only LRU. Values are source data or pristine templates, never live instances.
 export function cache(limit) {
   const entries = new Map();
   let used = 0;
@@ -34,8 +33,6 @@ export function associateModel(physics, key) {
   keys.set(physics, key);
 }
 
-// A private, single-use return port is closed before loading project modules.
-// During hot reload only the immutable compiled bytes need to cross the port.
 export function modelMessage(message, transfer) {
   const environment = message.environment;
   const physics = environment?.physics;

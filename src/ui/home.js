@@ -43,8 +43,6 @@ async function panelIcons(html) {
   );
 }
 
-// Load only the matching subsets of Lite's own fonts. Sandboxed documents never
-// receive a fetch capability, including for user-supplied CSS or font URLs.
 const fonts = new Map();
 function panelFonts(text) {
   const codes = new Set([...text].map((c) => c.codePointAt(0)));
@@ -85,7 +83,6 @@ function panelFonts(text) {
   return Promise.all(subsets);
 }
 
-// Both masks travel the same distance, even when the guide extends below the fold.
 function revealHome(frame, placeholder, height) {
   const span = Math.min(height, window.innerHeight);
   const edge = Math.min(360, span * 0.6);
@@ -149,8 +146,6 @@ export function renderHome(home, entry, source, files, css, command, replay = fa
     if (height && frame.style.height !== height + 'px') frame.style.height = height + 'px';
     if (!frame.classList.contains('pending')) return;
     const oldHeight = parent.offsetHeight;
-    // An offscreen candidate can report zero until its first visible layout.
-    // Keep the occupied space until ResizeObserver delivers that measurement.
     if (!height && previous && oldHeight) frame.style.height = oldHeight + 'px';
     const dock = home.closest('.example-dock');
     const offset = dock?.scrollTop;

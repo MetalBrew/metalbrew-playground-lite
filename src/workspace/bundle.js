@@ -195,8 +195,6 @@ const assemblies = cache(48 * 1024 ** 2);
 
 async function assembledPhysics(id, files, config) {
   const previous = assemblies.get(id);
-  // Only these manifest fields affect MJCF assembly. A new home or a visual
-  // layer must not invalidate the compiled model.
   const { scene: world, objects, mode, robots } = config;
   const manifest = JSON.stringify({ scene: world, objects, mode, robots });
   const snapshot = new Map(files);
@@ -223,10 +221,8 @@ export async function loadProject(base, report, { demo = false, current, previou
   if (typeof html === 'string' && html.includes('assets/'))
     for (const [path, value] of snapshot)
       if (path.startsWith('scene/assets/') && html.includes(path.slice(6))) panelInputs.set(path, value);
-  // An unchanged panel with no command needs no extra realm. A real command
-  // starts fresh on every reset, including module-level variables and timers.
   const skipCommand = !previous?.sceneCommand && sameInputs(previous?.panelInputs, panelInputs);
-  const pageTask = projectPage(snapshot, demo, entry.config.rendering, skipCommand);
+  const pageTask = projectPage(snapshot, demo, skipCommand);
   const prepared = demo ? null : assembledPhysics(project.id, snapshot, entry.config);
   let modules;
   try {
@@ -345,5 +341,5 @@ export async function visualInputs(page, downloads) {
       urls.set(uri, typeof bytes === 'string' ? encode.encode(bytes) : bytes);
     }),
   );
-  return { gltf, urls, sources, extension: page.visual };
+  return { gltf, urls, sources, visualFiles: page.visualFiles };
 }

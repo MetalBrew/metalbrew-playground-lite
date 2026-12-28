@@ -75,7 +75,6 @@ export function syncMotions(project, presets, reset = false) {
       const current = previous.get(id);
       const preset = project.files.has(path + 'preset.json') && examples.get(id);
       const record = motionRecord(project, { dir, id });
-      // Keep the compiled source while the editor has a newer draft.
       let row;
       if (preset && !record?.metadata.updatedAt) row = preset;
       else if (

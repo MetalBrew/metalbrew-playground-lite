@@ -34,7 +34,6 @@ export function transfer(source, target) {
   target.settled = new Map();
 }
 
-// Contacts distinguish resting objects from an item carried past the same pose.
 function contacts(data, model) {
   const touching = new Set();
   const bodies = model.geom_bodyid;
@@ -94,8 +93,6 @@ export function status({ data, model, meta, deskSeed, reference, settled }) {
     drinks += count(item, onCoaster);
   }
 
-  // Any order, and either spine direction. Bound drift relative to the bottom
-  // book as well as requiring actual support from the preceding layer.
   const journals = [desk.journal_1, desk.journal_2, desk.journal_3];
   const stack = [];
   for (const { target } of journals) {

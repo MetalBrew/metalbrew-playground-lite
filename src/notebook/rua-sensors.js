@@ -54,7 +54,6 @@ export function sampleSensor(spec, transport, emit) {
   };
 }
 
-// Keep jaw samples independent of camera latency. Never queue a second render.
 function record({ cam, side }, transport, emit) {
   let timer, closed, busy, sequence, lastJaw, canvas;
   const started = performance.now();

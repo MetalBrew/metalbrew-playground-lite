@@ -506,7 +506,6 @@ function failPhysics(error) {
   self.postMessage({ type: 'error', id: token, message: msg.physics.stopped(error.message) });
 }
 
-// Workspace teleoperation and SDK solves share inference, never joint buffers.
 let inference;
 function workspaceInference() {
   return (inference ??= loadKeyIK(downloads, keyikWeights)
@@ -529,7 +528,6 @@ export function solveKeyIK(engine, path, angles, step) {
 }
 
 async function prepareKeyIK(engine) {
-  // SDK solves already run in sdkQueue. Cache only a successful initialization.
   if (sdkIK) return sdkIK;
   const solver = await loadHands(engine, workspaceInference());
   const targets = Array.from({ length: 2 }, () => Array.from({ length: 3 }, () => new Float64Array(4)));

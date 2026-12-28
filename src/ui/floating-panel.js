@@ -2,7 +2,6 @@ import { createPanelFocus } from './focus-backdrop.js';
 
 let focus;
 
-// Temporary panels share the toolbar's native dismissal, glass and focus animation.
 export function showPanel(trigger, panel, dismiss) {
   focus ??= createPanelFocus(document.body);
   panel.classList.add('cr-popover');

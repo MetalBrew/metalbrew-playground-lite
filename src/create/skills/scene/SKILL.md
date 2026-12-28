@@ -42,10 +42,9 @@ In shell, chain dependent commands with && so an earlier failure cannot be maske
   MJCF and frame.poses use wxyz quaternions. Three.js uses quaternion.set(x,y,z,w).
   Visual JSON rotation is intrinsic XYZ in radians.
   MJCF box sizes are half extents, visual JSON and Three.js box sizes are full lengths.
-- scene/scripts/visual.js exports initialize(context). Shared mode supplies visual for
-  drawing, materials and indicators. Private mode supplies native THREE, root, nodes,
-  renderer and the local scene. See /docs/scene.md for both interfaces.
-  Return a frame callback for dynamic effects. A retained view receives frame.reset
+- scene/scripts/visual.js exports initialize(root, invalidate). Import three directly.
+  Use root.add(mesh) for world coordinates and return (frame, nodes) => { … } for
+  dynamic effects. See /docs/scene.md. A retained view receives frame.reset
   on reload. Retained panels receive context.reset and a fresh context.state.
 - observe and visual JSON cameras use Z-up world coordinates.
   Only the outer viewer camera (scene/models/camera.json) uses Three.js Y-up.

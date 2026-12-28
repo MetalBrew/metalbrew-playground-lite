@@ -31,7 +31,6 @@ export function libraryLabel(files, path, examples) {
   return id;
 }
 
-// Derive the live catalog from directory entries, including empty user folders.
 export function categories(files) {
   const groups = new Map();
   for (const [path, value] of files) {

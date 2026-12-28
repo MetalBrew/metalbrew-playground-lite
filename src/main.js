@@ -524,8 +524,6 @@ function startNotebook(module, page, generation, name) {
       if (cameraChanged) stage.setCamera(next.camera.camera);
       stage.setModel(model.scene, { frameCamera: false });
       wristCamerasDirty = true;
-      // Keep the old private frame as a still until the new viewport has
-      // rendered the selected camera. No readback or new bitmap is needed.
       if (previous !== model) previous.viewport?.show(true);
       const index = workshop.items.findIndex((item) => item.id === name);
       if (index >= 0 && JSON.stringify(workshop.items[index].config) !== JSON.stringify(next.entry.config)) {
@@ -538,7 +536,6 @@ function startNotebook(module, page, generation, name) {
       if (generation !== id) return;
       sceneView.classList.toggle('is-resetting', value);
       sceneView.setAttribute('aria-busy', String(value));
-      // Start the transitions before model preparation can occupy the next frame.
       if (value && document.timeline.currentTime != null)
         for (const animation of sceneView.getAnimations({ subtree: true })) {
           const target = animation.effect?.target;
@@ -594,18 +591,14 @@ async function loadSelection(
         ui.toast(error.message);
       }
     }
-    // Only fetch static code here. No project code runs before the switch.
-    for (const bundle of ['notebook', 'page', ...(entry.config.rendering === 'private' ? ['viewport'] : [])])
-      void sandboxSource(bundle).catch(() => {});
+    for (const bundle of ['notebook', 'page']) void sandboxSource(bundle).catch(() => {});
   }
   const request = ++selectionRequest;
   if (!demo) immediateLoading ||= document.body.classList.contains('workspace-entry');
   const crossCategory = Boolean(current && id > 0 && sceneCategory(current) !== sceneCategory(name));
   let frozen, incoming;
   if (stage?.viewport && !immediateLoading && !demo && !crossCategory) {
-    // A slow or closing sandbox must not delay navigation for a GPU readback.
     if (entry.workspace && current !== name && !observer && !projects.get(name)?.base) {
-      // Start fetching the next immutable bundle while capturing the outgoing frame.
       incoming = import('./workspace/bundle.js').then(({ projectFor }) => projectFor(entry));
       incoming.catch(() => {});
     }
@@ -934,7 +927,6 @@ async function loadSelection(
       if (!studio) ui.setReady(true);
       const result = await client.enableInputs?.();
       if (!observer && !result?.error && !navigator.connection?.saveData) {
-        // Let the first interactive frame paint before starting low-priority I/O.
         requestAnimationFrame(() => {
           if (generation === id && ready) downloads.prefetch(pythonResources(notebookEntry || studio));
         });

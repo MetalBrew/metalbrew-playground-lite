@@ -115,7 +115,7 @@ export function sceneModules(files, resolveAsset) {
     asset,
     async load(path) {
       if (!files.has(path)) return {};
-      return import(/* @vite-ignore */ await link(path));
+      return import(await link(path));
     },
     dispose() {
       delete globalThis[id];

@@ -36,7 +36,6 @@ export function stopLoadingProgress(bar) {
   active.delete(bar);
 }
 
-// Keep pre-reveal reports as targets so even a nearly cached load starts visibly at zero.
 export function startLoadingProgress(bar) {
   stopLoadingProgress(bar);
   active.set(bar, { value: 0, frame: 0, start: document.timeline.currentTime + 45 });
@@ -61,7 +60,6 @@ function advance(bar, target, onSample) {
     onSample?.(target);
     return;
   }
-  // Retarget from the last painted sample. Large jumps speed up within the same time budget.
   const now = document.timeline.currentTime;
   const from = state.value;
   const start = state.frame ? state.last : Math.max(state.start, now);

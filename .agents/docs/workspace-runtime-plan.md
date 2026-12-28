@@ -71,7 +71,7 @@ D03 初始化只取首段。其余示例由列表选择或 show_motion 按需下
 [模块加载器](../../src/workspace/modules.js) 支持相对路径静态导入、再导出、three、jolt-physics/wasm 和已注册的公共模块。
 每个 import 单独起行，避免循环依赖。用 `import { asset } from '@lite/assets'` 获取 scene/assets 中的本地资源 URL。
 共享模块包括 `@lite/shared/status-panel.js`、`@lite/shared/barcode/`、`@lite/shared/liquid/`、`@lite/shared/parcel-pose.js`、`@lite/shared/display-palette.js` 及 [公共索引](shared-resources.md) 中的控件。
-加载器按需建立链接，项目销毁时释放。工作区脚本在隔离的 iframe 或其 Worker 内运行，默认禁止任意网络访问。默认 shared 仅传输绘制指令。private 在例程自己的 iframe 内运行同一套渲染核心和原生 Three.js。场景树、渲染器及回调留在各自环境。Agent 直接写入或修订的场景 JS、CSS 在重载时按文件路径和当前内容自动放行。
+加载器按需建立链接，项目销毁时释放。工作区脚本在隔离的 iframe 或其 Worker 内运行，默认禁止任意网络访问。存在 scene/scripts/visual.js 时，工作区在独立 iframe 内运行渲染核心和原生 Three.js。场景树、渲染器及回调留在各自环境。Agent 直接写入或修订的场景 JS、CSS 在重载时按文件路径和当前内容自动放行。
 手动修改或直接通过网页下载、文件复制、归档解压工具引入的改动仍需确认。导入第三方例程时保留风险提示。例程可修改自身状态和项目数据，仍需审查第三方代码。
 
 内置脚本直接使用工作区支持的静态导入。私有模块使用相对路径，公共模块使用 `@lite/`。安装器原样复制源码。WebXR、录制和移动预览按需读取同一组脚本，通过同一个加载器链接。

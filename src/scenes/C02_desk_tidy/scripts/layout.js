@@ -1,4 +1,3 @@
-// The seed is the only input. All planar dimensions below are in mm.
 export const defaultSeed = 1729;
 export const seedCount = 1000000;
 
@@ -11,7 +10,7 @@ const radii = {
   tape: 33,
   flask: 32,
   coffee: 38,
-  stamp: 47, // Keep the tall handle clear of the gripper housing.
+  stamp: 47,
 };
 
 export function scatter(seed) {
@@ -21,8 +20,6 @@ export function scatter(seed) {
     return state / 4294967296;
   }
 
-  // Start from a feasible packing and perturb it, keeping a finger gap
-  // between silhouettes and clearance from the tray and coasters.
   const names = Object.keys(radii);
   for (let i = names.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
@@ -40,7 +37,6 @@ export function scatter(seed) {
       const x = item.x + (random() - 0.5) * 100;
       const y = item.y + (random() - 0.5) * 100;
       if (x < 170 || x - r < 98 || x + r > 499 || y - r < -182 || y + r > 215) continue;
-      // Reserve clearance even after both drinks have been put away.
       if (Math.hypot(x - 404, y - 270) < 130 || Math.hypot(x - 160, y - 295) < 130) continue;
       if (placed.some((p) => p !== item && Math.hypot(p.x - x, p.y - y) < p.r + r + 20)) continue;
       item.x = x;

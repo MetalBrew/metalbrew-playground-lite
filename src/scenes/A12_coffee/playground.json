@@ -1,5 +1,4 @@
 {
-  "rendering": "private",
   "model": "A12_coffee",
   "home": "scene/ui/home_{lang}.html",
   "scene": "scene/models/world.xml",

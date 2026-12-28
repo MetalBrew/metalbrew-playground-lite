@@ -136,7 +136,6 @@ function checkMotion(files, read) {
     )
   )
     throw Error('Invalid motion tracks');
-  // The studio additionally recompiles and compares every joint sample before import.
   const arrays = unpack(files['motion.npz'], 32 * 1024 * 1024);
   const required = ['joint_pos.npy', 'joint_names.npy', 'fps.npy', 'loop.npy', 'robot.npy'];
   if (

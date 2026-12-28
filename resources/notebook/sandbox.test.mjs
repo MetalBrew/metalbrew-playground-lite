@@ -3,12 +3,9 @@ import assert from 'node:assert/strict';
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Texture } from 'three';
 import loadMujoco from '@mujoco/mujoco';
 import { moduleInputs, reloadPlan, trackFiles, inputsMatch } from '../../src/workspace/reload.js';
-import { layout } from '../../src/workspace/layout.js';
 import { mountPanel } from '../../src/sandbox/panel.js';
 import { cache } from '../../src/sandbox/cache.js';
-import { drawing } from '../../src/sandbox/drawing.js';
 import { createRenderState, overlayLayer } from '../../src/rendering/render-state.js';
-import { sharedExtension, sharedDrawing } from '../../src/rendering/shared.js';
 import { visualInstance } from '../../src/rendering/templates.js';
 import { loadModels, saveCompiledModel } from '../../src/simulation/engine.js';
 
@@ -84,49 +81,6 @@ test('project visual mutations never change the template used on next reset', as
   assert.notEqual(fresh.material.map.source, mesh.material.map.source);
 });
 
-test('shared commands are scoped, batched and never assign application properties', () => {
-  const root = new Group();
-  const body = new Group();
-  root.add(body);
-  const submit = sharedDrawing({ root, nodes: { body: () => body }, invalidate() {}, refresh() {} });
-  const { visual, flush } = drawing();
-  visual.draw('steam', { type: 'points', body: 1, positions: new Float32Array([1, 2, 3]), size: 0.02 });
-  submit(structuredClone(flush()));
-  assert.deepEqual(flush(), []);
-  const points = body.children[0],
-    position = points.geometry.attributes.position;
-  submit([
-    ['draw', 'steam', { positions: new Float32Array([4, 5, 6]), parent: null, onBeforeRender: 'test' }],
-  ]);
-  assert.equal(points.geometry.attributes.position, position);
-  assert.equal(position.getX(0), 4);
-  assert.equal(points.parent, body);
-  assert.equal(typeof points.onBeforeRender, 'function');
-  assert.throws(() => submit([['draw', 'x', { type: 'shader' }]]));
-  assert.throws(() => submit([['draw', 'x', { type: 'points', body: '__proto__' }]]));
-  assert.throws(() => submit([['draw', 'steam', { positions: new Float32Array([Infinity, 0, 0]) }]]));
-  assert.throws(() => submit([['assign', '__proto__', {}]]));
-  assert.equal(body.children.length, 1);
-});
-
-test('repeated dynamic draws reuse buffers and release every removed resource', () => {
-  const root = new Group();
-  const submit = sharedDrawing({ root, invalidate() {} });
-  let disposed = 0;
-  for (let i = 0; i < 100; i++) {
-    submit([['draw', 'fan', { type: 'lines', positions: new Float32Array(600) }]]);
-    const fan = root.children[0];
-    const buffer = fan.geometry.attributes.position.array.buffer;
-    for (const item of [fan.geometry, fan.material]) item.addEventListener('dispose', () => disposed++);
-    submit([['draw', 'fan', { positions: new Float32Array(6) }]]);
-    assert.equal(fan.geometry.attributes.position.array.buffer, buffer);
-    assert.equal(fan.geometry.drawRange.count, 2);
-    submit([['remove', 'fan']]);
-    assert.equal(root.children.length, 0);
-  }
-  assert.equal(disposed, 200);
-});
-
 test('reload only replaces changed render and panel dependencies', () => {
   const files = new Map([
     ['scene/scripts/visual.js', "import { draw } from './effects/index.js';"],
@@ -136,8 +90,8 @@ test('reload only replaces changed render and panel dependencies', () => {
     ['scene/scripts/buttons.js', 'export const title = 1'],
     ['scene/assets/map.png', new Uint8Array(1)],
   ]);
-  const snapshot = (rendering) => ({
-    entry: { config: { rendering } },
+  const snapshot = () => ({
+    entry: { config: {} },
     visualInputs: moduleInputs(files, 'visual'),
     panelInputs: moduleInputs(files, 'index'),
   });
@@ -145,8 +99,7 @@ test('reload only replaces changed render and panel dependencies', () => {
   files.set('scene/scripts/physics.js', 'export const step = () => {}');
   files.set('test.py', 'print(1)');
   files.set('scene/assets/map.png', new Uint8Array(1));
-  assert.deepEqual(reloadPlan(original, snapshot('shared')), { visual: false, panel: false });
-  assert.deepEqual(reloadPlan(original, snapshot('private')), { visual: true, panel: false });
+  assert.deepEqual(reloadPlan(original, snapshot()), { visual: false, panel: false });
   files.set('scene/assets/map.png', new Uint8Array([1]));
   assert.deepEqual(reloadPlan(original, snapshot()), { visual: true, panel: false });
   const next = snapshot();
@@ -154,7 +107,6 @@ test('reload only replaces changed render and panel dependencies', () => {
   assert.deepEqual(reloadPlan(next, snapshot()), { visual: false, panel: true });
   files.set('scene/scripts/effects/draw.js', 'export const draw = 2');
   assert.deepEqual(reloadPlan(next, snapshot()), { visual: true, panel: true });
-  assert.throws(() => layout({ rendering: 'unsafe' }), /Invalid rendering mode/);
 });
 
 test('a retained home receives a fresh state object and a one-frame reset flag', (t) => {
@@ -237,27 +189,4 @@ test('private overlay tracking skips mesh revisions until a camera preview needs
   assert.equal(state.update().scene, first.scene + 1);
   assert.equal(state.update().scene, first.scene + 1);
   state.dispose();
-});
-
-test('a reset waits for the newest visual snapshot and can recover after a failed update', async (t) => {
-  const logged = t.mock.method(console, 'error', () => {});
-  const gate = Promise.withResolvers();
-  const frames = [];
-  const effect = await sharedExtension({ root: new Group() }, async (method, frame) => {
-    if (method === 'initialize') return [];
-    frames.push(frame);
-    if (frame.status === 1) await gate.promise;
-    if (frame.status === 3) throw Error('broken visual');
-    return [];
-  });
-  effect.update({ status: 1 });
-  effect.update({ status: 2 });
-  const reset = effect.update({ status: 3, reset: true });
-  gate.resolve();
-  await assert.rejects(reset, /broken visual/);
-  assert.equal(logged.mock.callCount(), 1);
-  await effect.update({ status: 4, reset: true });
-  assert.deepEqual(frames.map(({ status }) => status), [1, 3, 4]);
-  assert.equal(frames[2].reset, true);
-  effect.dispose();
 });

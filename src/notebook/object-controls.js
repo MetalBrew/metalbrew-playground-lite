@@ -91,7 +91,6 @@ export function objectControls(stage, project, meta, visual, options) {
       if (!node?.visible || target(id) !== object) return;
       parts.push(node);
       node.traverse((mesh) => {
-        // Batched geometry still has a source mesh. Exclude lighting and overlay helpers.
         if (!mesh.isMesh || mesh.isInstancedMesh || !mesh.layers.isEnabled(0)) return;
         if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
         meshes.push(mesh);

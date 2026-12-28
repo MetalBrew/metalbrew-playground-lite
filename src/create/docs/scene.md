@@ -141,7 +141,7 @@ Agent 在普通聊天的 SIM 中也能用以下参数导出网格。
 | 工作区模块 | 入口与职责 |
 | --- | --- |
 | scripts/index.js | 首页在独立 iframe 中运行。可导出 `observe(status, context)`，使用 `context.detail` 查询当前首页。 |
-| scripts/visual.js | 导出可异步的 `initialize(context)`。静态效果可无返回值，动态效果返回单个同步函数 `frame => { … }`。 |
+| scripts/visual.js | 导出可异步的 `initialize(root, invalidate)`。静态效果可无返回值，动态效果返回同步函数 `(frame, nodes) => { … }`。 |
 | scripts/physics.js | Worker 的 initialize、reset、beforeStep、step、status、transfer 等钩子。`status(runtime, status)` 可直接写入 status 或返回对象。按需导出，参考 [保温瓶](../../scenes/A10_thermos_filling/scripts/physics.js)。 |
 
 Worker 中的运行时结构、物理钩子和重载行为见 [JavaScript 运行环境](javascript.md)。
@@ -152,7 +152,7 @@ Worker 中的运行时结构、物理钩子和重载行为见 [JavaScript 运行
 模块加载器支持相对路径静态导入、再导出、three、jolt-physics/wasm 和已注册的公共模块。
 每个 import 单独起行，避免循环依赖。用 `import { asset } from '@lite/assets'` 获取 scene/assets 中的本地资源 URL。
 共享模块包括 `@lite/shared/status-panel.js`、`@lite/shared/barcode/`、`@lite/shared/liquid/`、`@lite/shared/parcel-pose.js`、`@lite/shared/display-palette.js` 及 @lite/ui/ 下的公共控件。
-加载器按需建立链接，项目销毁时释放。工作区脚本在隔离的 iframe 或其 Worker 内运行，默认禁止任意网络访问。默认 shared 仅传输绘制指令。private 在例程自己的 iframe 内运行同一套渲染核心和原生 Three.js。场景树、渲染器及回调留在各自环境。Agent 直接写入或修订的场景 JS、CSS 在重载时按文件路径和当前内容自动放行。
+加载器按需建立链接，项目销毁时释放。工作区脚本在隔离的 iframe 或其 Worker 内运行，默认禁止任意网络访问。存在 scene/scripts/visual.js 时，工作区在独立 iframe 内运行渲染核心和原生 Three.js。场景树、渲染器及回调留在各自环境。Agent 直接写入或修订的场景 JS、CSS 在重载时按文件路径和当前内容自动放行。
 手动修改或直接通过网页下载、文件复制、归档解压工具引入的改动仍需确认。导入第三方例程时保留风险提示。例程可修改自身状态和项目数据，仍需审查第三方代码。
 
 内置脚本直接使用工作区支持的静态导入。私有模块使用相对路径，公共模块使用 `@lite/`。安装器原样复制源码。WebXR、录制和移动预览按需读取同一组脚本，通过同一个加载器链接。
@@ -160,17 +160,11 @@ Worker 中的运行时结构、物理钩子和重载行为见 [JavaScript 运行
 
 ### 视觉扩展和重置
 
-`playground.json` 的 `rendering` 默认为 `"shared"`。两种模式都支持 `visual` 指向的声明式 JSON 图层、相机、选取和截图。视觉脚本可读取 `frame.poses`、`frame.status`、`frame.sceneRevision`。初始化期间可能只有姿态，状态就绪后再读取任务字段。每个刚体从 `7 * id` 开始，依次为 xyz 和 wxyz。
+视觉脚本导出 `initialize(root, invalidate)`，可直接导入 `three`。用 `root.add(mesh)` 放置世界坐标物体。异步更新后可调用 `invalidate()` 请求重绘。声明式 JSON 图层仍由 `playground.json` 的 `visual` 指定。
 
-**shared** 使用 `initialize({ visual })`。例程在沙箱生成绘制指令，宿主按当前模型批量应用。连续帧可能合并。参见 [传送带](../../scenes/A03_parcel/scripts/visual.js) 和 [打印机](../../scenes/A13_printing/scripts/visual.js)。
+动态效果返回 `(frame, nodes) => { … }`，需要释放额外资源时可返回带 `update(frame, nodes)` 和 `dispose()` 的对象。用 `nodes.body(id)`、`nodes.geom(id)` 按物理编号查找节点。初始化期间可能只有姿态，等 `frame.status` 就绪后再读取任务字段。`frame.poses` 中每个刚体从 `7 * id` 开始，依次为 xyz 和 wxyz。参见[保温瓶](../../scenes/A10_thermos_filling/scripts/visual.js)和[打印机](../../scenes/A13_printing/scripts/visual.js)。
 
-- `visual.draw(id, spec)` 首次用字符串 ID 创建对象，再次调用更新属性。首次提供 `type`，可选物理刚体编号 `body`，省略时使用世界坐标。更换类型或父节点前用 `visual.remove(id)` 释放。通用属性有 `position`、`quaternion`（xyzw）、`scale`、`visible`、`color`（#rrggbb）。
-- `plane` 的 `size` 为宽高，`map` 接受二维 Canvas 或 ImageData。`points`、`lines`、`mesh`、`instances` 使用 Float32Array 格式的 `positions` 和可选 `colors`，每点三个分量，线段按点对、三角形按三个顶点排列。实例还需 `count` 与每项 16 个数的列主序 `matrices`。`light` 为点光源，可调 `intensity`。
-- `visual.material(name, spec)` 按材质名修改颜色、发光色、金属度、粗糙度、透明度、贴图偏移和旋转等。`visual.visible(name, bool)` 按节点名切换显示。`visual.indicator(geomId, bool)` 控制指示灯。
-
-**private** 使用 `initialize({ THREE, root, nodes, scene, camera, renderer, controls, invalidate, setRender })`。可直接导入 three，修改本例程的原生场景。用 `root.add(mesh)` 放置世界坐标物体，`nodes.body(id)`、`nodes.geom(id)` 在布局绑定后按物理编号取节点。异步更新后可调用 `invalidate()` 请求重绘。`setRender(draw => { draw() })` 包装主视图绘制，`setRender(null)` 恢复默认绘制。主视角由查看器同步。参见 [保温瓶](../../scenes/A10_thermos_filling/scripts/visual.js)。
-
-**顶栏重置** 始终换用干净的仿真 Worker，保留文件。渲染模式、基础模型、glTF 资源、视觉脚本或其导入变化时才替换对应渲染环境。使用 `@lite/assets` 的模块按整个资源目录判断。MJCF 变化可单独重建物理世界及对应的显示对象。仅修改相机配置会应用新视角。首页 HTML、CSS、页面脚本及依赖单独判断。
+**顶栏重置** 始终换用干净的仿真 Worker，保留文件。基础模型、glTF 资源、视觉脚本或其导入变化时才替换对应渲染环境。使用 `@lite/assets` 的模块按整个资源目录判断。MJCF 变化可单独重建物理世界及对应的显示对象。仅修改相机配置会应用新视角。首页 HTML、CSS、页面脚本及依赖单独判断。
 
 保留的视觉扩展收到 `frame.reset === true` 时应清空粒子、残留轨迹、动画时间和按刚体 ID 缓存的引用。首页 `observe` 此时收到 `context.reset === true` 和新的 `context.state`。重置前旧 `context.signal` 会中止，新的观察周期会获得新信号。面板注册临时事件可传入 `{ signal: context.signal }`，定时器可用 `context.signal.addEventListener("abort", () => clearInterval(timer), { once: true })` 清理。未替换的 iframe 会保留 DOM、模块变量、未清理的定时器和手动改过的材质。跨例程切换和重置工作区会销毁这些环境，重置工作区还会还原文件。
 
@@ -188,7 +182,7 @@ Worker 中的运行时结构、物理钩子和重载行为见 [JavaScript 运行
 
 ### 场景坐标与视角
 
-MJCF、视觉 JSON、shared 绘制坐标、private 的 `root`、`observe` 和视觉 JSON 相机共用以米为单位的右手坐标系，Z 向上。未旋转的机器人朝 +X，左方为 +Y。
+MJCF、视觉 JSON、视觉脚本的 `root`、`observe` 和视觉 JSON 相机共用以米为单位的右手坐标系，Z 向上。未旋转的机器人朝 +X，左方为 +Y。
 多机时先用各自的基座位姿把局部坐标转换到世界坐标。附着在 `nodes.body(id)` 下的对象用该刚体的局部坐标。
 
 - `root.add(mesh)` 直接使用仿真坐标。

@@ -2,7 +2,6 @@ import { cameraOptics } from '../simulation/wrist-camera-mounts.js';
 
 const slice = (array, i, n) => Array.from(array.subarray(i * n, (i + 1) * n));
 const name = (mj, model, type, id) => mj.mj_id2name(model, type, id);
-// Match render IDs to simulation bodies, including subparts of free objects.
 export function sceneObjects(mj, model, robots) {
   const robot = new Set(robots.flatMap(({ bodies }) => Object.values(bodies)));
   const objects = [];

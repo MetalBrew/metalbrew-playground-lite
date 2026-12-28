@@ -7,7 +7,6 @@ export function createPythonRuntime(environment, createWorker) {
     mounted,
     checkpoint;
   function send(type, value = {}, transfer = []) {
-    // Match agent kernels: mount the current files on first use, then send deltas.
     if (type === 'run' && !value.session && !mounted) value = { ...value, files: sources };
     worker?.postMessage({ type, id: current, ...value }, transfer);
   }

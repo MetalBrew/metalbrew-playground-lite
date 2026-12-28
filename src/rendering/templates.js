@@ -2,8 +2,6 @@ import { TextureSource } from 'three';
 import { sameInputs } from '../workspace/reload.js';
 import { cache } from '../sandbox/cache.js';
 
-// Templates never enter a live scene. ImageBitmaps are immutable and kept alive
-// by the template and its instances, so disposing one instance must not close them.
 const templates = cache(128 * 1024 ** 2);
 const sharedImages = new WeakSet();
 export const sharedImage = (image) => sharedImages.has(image);

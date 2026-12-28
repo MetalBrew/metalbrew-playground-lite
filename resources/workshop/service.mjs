@@ -107,8 +107,8 @@ export async function workshopRequest({ request, env, clientIp }, store) {
     const put = (key, value) => store.setJSON(key, value, options);
     const list = async (prefix) => (await store.list({ prefix })).blobs.map((blob) => blob.key);
     const comments = (project) => 'comments/' + project + '/';
-    const likes = (project) => 'likes/' + project + '/';
-    const imports = (project) => 'imports/' + project + '/';
+    const likes = 'likes-v2/';
+    const imports = 'imports-v2/';
     const record = 'posts/' + id;
     const form =
       (write || detailSession) && (await fields(request, action === 'publish' ? maxPackage + 16384 : 10000));
@@ -152,11 +152,13 @@ export async function workshopRequest({ request, env, clientIp }, store) {
         }
         return totals;
       };
-      const [votes, uses] = await Promise.all([counts('likes/'), counts('imports/')]);
+      const [votes, uses] = await Promise.all([counts(likes), counts(imports)]);
       return json(
         items.map((item) => ({ ...item, likes: votes.get(item.id) ?? 0, imports: uses.get(item.id) ?? 0 })),
       );
     }
+    const votePrefix = likes + id + '/';
+    const importPrefix = imports + id + '/';
     const post = id && (await get(record));
     if (id && !post) reject('Not found', 404);
     if (action === 'status') {
@@ -206,7 +208,7 @@ export async function workshopRequest({ request, env, clientIp }, store) {
       return binary(bytes, action === 'cover' ? 'image/webp' : 'application/zip');
     }
     if (action === 'detail' || action === 'inspect') {
-      const [votes, keys] = await Promise.all([list(likes(id)), list(comments(id))]);
+      const [votes, keys] = await Promise.all([list(votePrefix), list(comments(id))]);
       const rows = [];
       for (let start = 0; start < keys.length; start += 12) {
         for (const row of await Promise.all(keys.slice(start, start + 12).map(get))) {
@@ -227,7 +229,7 @@ export async function workshopRequest({ request, env, clientIp }, store) {
       return json({
         ...publicFields(post),
         likes: votes.length,
-        liked: votes.includes(likes(id) + owner),
+        liked: votes.includes(votePrefix + owner),
         total: rows.length,
         page,
         pages,
@@ -255,8 +257,10 @@ export async function workshopRequest({ request, env, clientIp }, store) {
           'download/' + id,
           'cover/' + id,
           ...(await list(comments(id))),
-          ...(await list(likes(id))),
-          ...(await list(imports(id))),
+          ...(await list('likes/' + id + '/')),
+          ...(await list('imports/' + id + '/')),
+          ...(await list(votePrefix)),
+          ...(await list(importPrefix)),
           ...(await list('reports/' + id + '/')),
         ];
         await Promise.all(keys.map((k) => store.delete(k)));
@@ -268,14 +272,14 @@ export async function workshopRequest({ request, env, clientIp }, store) {
       return json({ sent: true });
     }
     if (action === 'import') {
-      await put(imports(id) + owner, { at: Date.now() });
-      return json({ imports: (await list(imports(id))).length });
+      await put(importPrefix + owner, { at: Date.now() });
+      return json({ imports: (await list(importPrefix)).length });
     }
     if (action === 'like') {
-      const key = likes(id) + owner;
+      const key = votePrefix + owner;
       if (form.get('liked') === 'true') await put(key, { at: Date.now() });
       else await store.delete(key);
-      return json({ likes: (await list(likes(id))).length });
+      return json({ likes: (await list(votePrefix)).length });
     }
     if (form.get('consent') !== agreement) reject('Community agreement required', 403);
     const item = { id: uid(), author: text(form, 'author', 40), consent: agreement };

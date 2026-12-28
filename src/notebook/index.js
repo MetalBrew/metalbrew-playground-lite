@@ -1621,8 +1621,6 @@ export function createNotebook({
     topbar.frame(latestFrame.status, ui.observeSimulation(latestFrame.status));
     setBusy(false);
   }
-  // The host UI owns its listeners, editors and scroll positions for the lifetime
-  // of the selection. The Worker always changes. Views follow their inputs.
   let cancelReload;
   async function prepareReload() {
     await validateScripts(project.files, page.physics.scripts);
@@ -1654,7 +1652,6 @@ export function createNotebook({
       if (changes.panel || html !== homeSource || next.css !== homeStyle)
         panel = renderHome(home, next.entry, html, next.files, next.css, control, false, guide);
       worker = createRuntime(next);
-      // Keep the last image and shell mounted, but only one live simulation.
       runtime.disconnect(generation);
       worker.connect(generation, staging, project.files);
       display = changes.visual
@@ -1669,7 +1666,6 @@ export function createNotebook({
       ]);
       if (!current()) throw Error('Scene changed during reload');
 
-      // Ownership transfers together. Before this point only the candidates are disposable.
       cancelRecovery();
       tasks.dispose(false);
       releaseSession('workspace');
