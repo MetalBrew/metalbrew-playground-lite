@@ -53,6 +53,13 @@ function pixels(rgb, width, height, w, h) {
   return new ort.Tensor('float32', values, [1, 3, 1024, 1024]);
 }
 
+function sameImage(rgb, width) {
+  if (previous?.width !== width || previous.rgb.length !== rgb.length) return false;
+  const other = previous.rgb;
+  for (let i = 0; i < rgb.length; i++) if (rgb[i] !== other[i]) return false;
+  return true;
+}
+
 export async function segment(rgb, width, height, params) {
   if (
     !(rgb instanceof Uint8Array) ||
@@ -80,11 +87,7 @@ export async function segment(rgb, width, height, params) {
     labels.push(-1n);
   }
   if (!decoder) await init();
-  if (
-    previous?.width !== width ||
-    previous.rgb.length !== rgb.length ||
-    !rgb.every((v, i) => v === previous.rgb[i])
-  ) {
+  if (!sameImage(rgb, width)) {
     if (previous) for (const tensor of Object.values(previous.embeddings)) tensor.dispose();
     previous = null;
     const embeddings = await encoder.run({ pixel_values: pixels(rgb, width, height, w, h) });
@@ -97,15 +100,27 @@ export async function segment(rgb, width, height, params) {
     input_labels: new ort.Tensor('int64', new BigInt64Array(labels), shape),
   });
   const best = iou_scores.data.indexOf(Math.max(...iou_scores.data));
-  const grid = pred_masks.data.subarray(best * 65536),
+  const grid = pred_masks.data.subarray(best * 65536, (best + 1) * 65536),
     result = new Uint8Array(width * height);
-  for (let y = 0; y < height; y++) {
+  let left = 256, right = -1, topRow = 256, bottomRow = -1;
+  for (let i = 0; i < grid.length; i++) {
+    if (grid[i] <= 0) continue;
+    left = Math.min(left, i % 256);
+    right = Math.max(right, i % 256);
+    topRow = Math.min(topRow, i >> 8);
+    bottomRow = i >> 8;
+  }
+  const x0 = Math.max(0, Math.floor(((left - 0.5) * 4 * width) / w - 0.5)),
+    x1 = Math.min(width, Math.ceil(((right + 1.5) * 4 * width) / w)),
+    y0 = Math.max(0, Math.floor(((topRow - 0.5) * 4 * height) / h - 0.5)),
+    y1 = Math.min(height, Math.ceil(((bottomRow + 1.5) * 4 * height) / h));
+  for (let y = y0; y < y1; y++) {
     const v = Math.max(0, ((y + 0.5) * h) / (4 * height) - 0.5),
       j = Math.floor(v),
       fy = v - j;
     const top = j * 256,
       bottom = Math.min(255, j + 1) * 256;
-    for (let x = 0; x < width; x++) {
+    for (let x = x0; x < x1; x++) {
       const u = Math.max(0, ((x + 0.5) * w) / (4 * width) - 0.5),
         a = Math.floor(u),
         b = Math.min(255, a + 1),

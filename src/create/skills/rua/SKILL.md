@@ -43,5 +43,6 @@
 - robot.match(f,g,mask=mask) 返回两幅 RGB 图的匹配像素和距离，已标定的不同视角还返回三维坐标和重投影误差。光滑物体手动匹配同一特征。
   未知视场角时，用 robot.on_plane(pixels,base_xy,uv) 在局部平坦且无畸变的桌面上用至少 4 对点映射，仅适用于该平面。已知内参时用至少 4 对点调用 f.registered(base_xyz,pixels)，另取独立点检查 f.project。
   robot.triangulate((f,uv),(g,vw)) 用同一静止特征返回 position、error_px、error_m、condition，有第三视角时检查重投影。robot.locate(local_xyz,(f,uvs),...) 拟合至少 4 个按序对应的特征点。
-- robot.models() 列出获准使用的形状，不代表现场物体。r=robot.pose(f,id,position,quaternion) 从近似值细化模型原点位姿。
+- robot.models() 列出获准使用的形状，不代表现场物体。无初值时 r=robot.estimate(id,(f,mask))，可追加同一静止实例的其他标定视角 (g,other_mask)。逐帧检查 iou、depth_error_m。绕 symmetry 轴的角度可能不唯一。
+  相邻帧小幅变化加 initial=r["pose"] 只做局部搜索。已有近似位姿时可直接用 r=robot.pose(f,id,position,quaternion) 做灰度边缘精修。
   检查 residual_px、shift_m、inlier_ratio 或用 robot.outline(g,id,r['pose'],show=True) 查看轮廓。robot.remember('cup-A',id,r) 追加到本轮 robot.objects，旧位姿仅供追溯。

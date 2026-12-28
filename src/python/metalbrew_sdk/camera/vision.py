@@ -4,7 +4,7 @@ import json
 
 import numpy as np
 
-from ..browser import wait
+from ..browser import ensure_package, wait
 from ..geometry import Pose, rotation_vector
 from .frame import opencv
 
@@ -26,10 +26,22 @@ def mesh_arrays(mesh):
     return vertices.ravel(), triangles.astype(np.uint32).ravel()
 
 
-def project_model(op, frame, model, pose):
+def compute_model(op, model, image, width, height, params):
     from rua_cad import compute
 
-    if frame.rotation is None:
+    if isinstance(model, dict) and "id" in model and "vertices" not in model:
+        model = model["id"]
+    buffers = ()
+    if isinstance(model, dict):
+        buffers = mesh_arrays(model)
+        model = None
+    elif not isinstance(model, str):
+        raise TypeError("Expected a model ID or triangle mesh")
+    return wait(compute, op, model, image, width, height, params, *buffers).to_py()
+
+
+def project_model(op, frame, model, pose):
+    if frame.rotation is None or frame.focal is None:
         raise ValueError("Camera calibration required")
     local = Pose.from_rotation(
         frame.rotation.T @ (pose.position - frame.position),
@@ -40,14 +52,6 @@ def project_model(op, frame, model, pose):
     params = np.r_[
         frame.focal, frame.principal, local.position, local.quaternion
     ].tolist()
-    if isinstance(model, dict) and "id" in model and "vertices" not in model:
-        model = model["id"]
-    buffers = ()
-    if isinstance(model, dict):
-        buffers = mesh_arrays(model)
-        model = None
-    elif not isinstance(model, str):
-        raise TypeError("Expected a model ID or triangle mesh")
     gray = None
     if op == "fit":
         gray = (
@@ -56,9 +60,14 @@ def project_model(op, frame, model, pose):
             .astype(np.uint8)
             .ravel()
         )
-    return wait(
-        compute, op, model, gray, *frame.rgb.shape[1::-1], params, *buffers
-    ).to_py()
+    return compute_model(op, model, gray, *frame.rgb.shape[1::-1], params)
+
+
+def instance_mask(frame, mask):
+    m = np.asarray(mask, bool)
+    if m.shape != frame.rgb.shape[:2] or not m.any():
+        raise ValueError("Expected nonempty same-frame mask")
+    return m
 
 
 def intersections(views):
@@ -117,6 +126,54 @@ class Vision:
     def resolve_model(self, model):
         return self.model(model) if isinstance(model, str) and "." in model else model
 
+    def estimate(self, model, *views, initial=None):
+        """Estimate one static CAD pose from calibrated (frame, mask) pairs in base metres."""
+        if not 1 <= len(views) <= 8:
+            raise ValueError("Supply one to eight (frame, mask) pairs")
+        side = 96
+        offsets = np.arange(side) - (side - 1) / 2
+        patches = np.empty((len(views), side, side), np.float32)
+        params = []
+        for patch, (f, mask) in zip(patches, views):
+            if f.rotation is None or f.focal is None or f.position is None:
+                raise ValueError("Camera calibration required")
+            m = instance_mask(f, mask)
+            x = np.flatnonzero(m.any(axis=0))
+            y = np.flatnonzero(m.any(axis=1))
+            center = np.array([x[0] + x[-1], y[0] + y[-1]]) / 2
+            extent = np.array([x[-1] - x[0], y[-1] - y[0]]) + 1
+            scale = 1.5 * extent.max() / side
+            u, v = np.rint(center[:, None] + offsets * scale).astype(int)
+            h, w = m.shape
+            pixels = np.ix_(v.clip(0, h - 1), u.clip(0, w - 1))
+            patch.fill(-1)
+            if f.depth is not None:
+                z = f.depth[pixels]
+                np.copyto(patch, z, where=np.isfinite(z) & (z > 0))
+            patch[~m[pixels]] = 0
+            patch[(v < 0) | (v >= h)] = np.nan
+            patch[:, (u < 0) | (u >= w)] = np.nan
+            camera = Pose.from_rotation(f.position, f.rotation)
+            principal = (f.principal - center) / scale + (side - 1) / 2
+            params.extend(
+                np.r_[
+                    f.focal / scale,
+                    principal,
+                    extent / scale,
+                    camera.position,
+                    camera.quaternion,
+                ].tolist()
+            )
+        if initial is not None:
+            params.extend(np.r_[initial.position, initial.quaternion].tolist())
+        result = compute_model(
+            "estimate", self.resolve_model(model), patches.ravel(), side, side, params
+        )
+        row = result["pose"]
+        result["pose"] = Pose(row[:3], row[3:])
+        result["frames"] = [f.frame_id for f, _ in views]
+        return result
+
     def pose(self, cam, model, position, quaternion):
         """Local Edge-ICP refinement in base metres. Validate in an independent view."""
         f = self.frame(cam)
@@ -154,9 +211,7 @@ class Vision:
         if mask is None:
             edges = cv.Canny(cv.cvtColor(f.rgb, cv.COLOR_RGB2GRAY), 50, 150) > 0
         else:
-            m = np.asarray(mask, bool)
-            if m.shape != area.shape or not m.any():
-                raise ValueError("Expected nonempty same-frame mask")
+            m = instance_mask(f, mask)
             result["iou"] = float(np.sum(m & area) / np.sum(m | area))
             edges = m != cv.erode(m.astype(np.uint8), kernel, borderValue=0)
         if edges.any():
@@ -165,9 +220,12 @@ class Vision:
                 median_px=float(np.median(d)), p90_px=float(np.percentile(d, 90))
             )
         if show:
+            ensure_package("PIL")
+            from PIL import Image
+
             image = f.rgb.copy()
             image[cv.dilate(border.astype(np.uint8), kernel) > 0] = [0, 255, 130]
-            self.display(image)
+            self.display(Image.fromarray(image))
         return result
 
     def segment(self, cam, *, at=None, box=None, exclude=()):
@@ -237,14 +295,30 @@ class Vision:
         def features(f, m):
             if m is not None and np.shape(m) != f.rgb.shape[:2]:
                 raise ValueError("Mask must match frame")
-            return detector.detectAndCompute(
-                cv.cvtColor(f.rgb, cv.COLOR_RGB2GRAY),
-                None if m is None else np.asarray(m, np.uint8),
+            rgb = f.rgb
+            if m is None:
+                return detector.detectAndCompute(
+                    cv.cvtColor(rgb, cv.COLOR_RGB2GRAY), None
+                )
+            m = np.asarray(m, np.uint8)
+            x, y, w, h = cv.boundingRect(m)
+            if not w:
+                return (), None
+            left, top = max(0, x - 16), max(0, y - 16)
+            roi = np.s_[top : y + h + 16, left : x + w + 16]
+            points, descriptors = detector.detectAndCompute(
+                cv.cvtColor(rgb[roi], cv.COLOR_RGB2GRAY), m[roi]
             )
+            for point in points:
+                u, v = point.pt
+                point.pt = (u + left, v + top)
+            return points, descriptors
 
         a, x = features(first, mask)
+        if x is None:
+            return []
         b, y = features(second, other_mask)
-        if x is None or y is None:
+        if y is None:
             return []
         spatial = (
             first.rotation is not None
@@ -282,7 +356,6 @@ class Vision:
 
     def locate(self, points, *views, initial=None):
         """Fit one rigid pose to corresponding local landmarks in one or several frames."""
-        cv = opencv()
         p = np.ascontiguousarray(points, dtype=float)
         if (
             not views
@@ -297,52 +370,74 @@ class Vision:
             uv = np.ascontiguousarray(xy, dtype=float)
             if (
                 f.rotation is None
+                or f.position is None
+                or f.focal is None
                 or uv.shape != (len(p), 2)
                 or not np.isfinite(uv).all()
             ):
                 raise ValueError("Expected calibrated frames and corresponding pixels")
             data.append((f, uv))
-        if initial is None:
-            f, uv = data[0]
-            ok, r, t = cv.solvePnP(p, uv, f.K, None, flags=cv.SOLVEPNP_SQPNP)
-            if not ok:
-                raise ValueError("PnP failed")
-            initial = Pose.from_rotation(
-                f.position + f.rotation @ t.ravel(), f.rotation @ cv.Rodrigues(r)[0]
-            )
+        origins = np.array([f.position for f, _ in data])[:, None]
+        rotations = np.stack([f.rotation for f, _ in data])
+        focals = np.array([f.focal for f, _ in data])[:, None, None]
+        pixels = np.stack([uv - f.principal for f, uv in data])
 
-        def residual(pose):
-            xyz = p @ pose.rotation.T + pose.position
-            return np.stack([f.project(xyz) - uv for f, uv in data])
+        def project(pose):
+            rotated = p @ pose.rotation.T
+            xyz = (rotated + pose.position - origins) @ rotations
+            if np.any(xyz[..., 2] <= 0):
+                return np.inf, None
+            scale = focals / xyz[..., 2:]
+            xy = xyz[..., :2] / xyz[..., 2:]
+            errors = xy * focals - pixels
+            loss = np.sqrt(3.0**2 + np.sum(errors**2, axis=-1))
+            return loss.sum(), (rotated, scale, xy, errors, loss)
 
-        def step(pose, d):
-            return Pose.from_rotation(
-                pose.position + d[:3], rotation_vector(d[3:]) @ pose.rotation
-            )
+        cost, state = np.inf, None
+        if initial is not None:
+            pose = initial
+            cost, state = project(pose)
+        else:
+            cv = opencv()
+            for f, uv in data:
+                ok, r, t = cv.solvePnP(p, uv, f.K, None, flags=cv.SOLVEPNP_SQPNP)
+                if ok:
+                    trial = Pose.from_rotation(
+                        f.position + f.rotation @ t.ravel(),
+                        f.rotation @ cv.Rodrigues(r)[0],
+                    )
+                    score, update = project(trial)
+                    if score < cost:
+                        pose, cost, state = trial, score, update
+        if state is None:
+            raise ValueError("No pose in front of all cameras")
 
-        pose = initial
-        errors = residual(pose)
+        axes = rotations.transpose(0, 2, 1)[:, None]
         for _ in range(15):
-            J = np.stack(
-                [
-                    (residual(step(pose, d)) - errors).ravel() / 1e-6
-                    for d in np.eye(6) * 1e-6
-                ],
-                axis=1,
+            rotated, scale, xy, errors, loss = state
+            weight = 1 / np.sqrt(loss[..., None])
+            gradient = axes[:, :, :2] - xy[..., None] * axes[:, :, 2:]
+            gradient *= (scale * weight)[..., None]
+            J = np.concatenate(
+                (gradient, np.cross(rotated[:, None], gradient)), axis=-1
             )
-            delta, _, rank, _ = np.linalg.lstsq(J, -errors.ravel(), rcond=None)
+            delta, _, rank, _ = np.linalg.lstsq(
+                J.reshape(-1, 6), -(errors * weight).ravel(), rcond=None
+            )
             if rank < 6:
                 raise ValueError("Degenerate landmarks")
             if np.linalg.norm(delta) < 1e-9:
                 break
-            candidate = step(pose, delta)
-            update = residual(candidate)
-            if np.linalg.norm(update) >= np.linalg.norm(errors):
+            trial = Pose.from_rotation(
+                pose.position + delta[:3], rotation_vector(delta[3:]) @ pose.rotation
+            )
+            score, update = project(trial)
+            if score >= cost:
                 break
-            pose, errors = candidate, update
+            pose, cost, state = trial, score, update
         return {
             "pose": pose,
-            "error_px": np.linalg.norm(errors, axis=2),
+            "error_px": np.linalg.norm(state[3], axis=2),
             "frames": [f.frame_id for f, _ in data],
         }
 

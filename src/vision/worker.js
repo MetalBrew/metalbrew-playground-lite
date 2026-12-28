@@ -34,7 +34,7 @@ async function process({ op, id, text, spec, width, height, frame, params, verti
     return {
       id,
       description: spec.description,
-      symmetry: spec.symmetry,
+      symmetry: mesh.symmetry,
       size: mesh.size,
       bounds: mesh.bounds,
     };
@@ -50,10 +50,14 @@ async function process({ op, id, text, spec, width, height, frame, params, verti
     const { segment } = await import('./segment.js');
     return segment(frame, width, height, params);
   }
-  if (params.length !== 10 || params[0] <= 0 || params[5] <= 0) throw Error('Invalid camera or seed');
   const mesh = vertices ? { vertices, triangles } : meshes.get(id);
   if (!mesh) throw Error('Model unavailable');
   if (vertices) checkMesh(mesh);
+  if (op === 'estimate') {
+    const { estimate } = await import('./estimate.js');
+    return estimate(mesh, frame, width, height, params);
+  }
+  if (params.length !== 10 || params[0] <= 0 || params[5] <= 0) throw Error('Invalid camera or seed');
   if (op === 'outline') return silhouette(mesh, width, height, params);
   if (!(frame instanceof Uint8Array) || frame.length !== width * height)
     throw Error('Invalid grayscale image');

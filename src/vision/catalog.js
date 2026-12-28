@@ -113,7 +113,8 @@ export function createVision(project, visual) {
   async function handle({ op, id, frame, width, height, params, vertices, triangles }) {
     if (op === 'list')
       return Array.from(catalog(), ([id, { description, symmetry }]) => ({ id, description, symmetry }));
-    if (!['describe', 'fit', 'outline', 'segment'].includes(op)) throw Error('Unknown vision operation');
+    if (!['describe', 'fit', 'estimate', 'outline', 'segment'].includes(op))
+      throw Error('Unknown vision operation');
     const declared = op !== 'segment' && (!vertices || op === 'describe');
     const item = declared && resolve(id);
     const info = item && (await item.promise);

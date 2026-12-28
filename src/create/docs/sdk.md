@@ -218,14 +218,18 @@ f = robot.look("head", grid=True)
   纯 RGB 下 `robot.find(f,at=xy)` 或 `box=` 使用分割。无标定时用 `robot.tag_pixels(f)` 获取可选的 AprilTag 角点。
   按深度连通区域选取用 `find(f, at=xy)`，水平面加 `horizontal=True`。
 - `robot.match(f,g,mask=None,other_mask=None,max_error=np.inf)` 在缺少内外参或同一机位时用 SIFT 近邻距离比筛选，只返回 pixels、distance。见[无标签与多路 RGB](cameras.md#无标签与多路-rgb)。
-  有标定和基线时用双向 SIFT 匹配，按重投影误差排序。可指定像素误差上限。
+  指定掩码时只在目标附近提取特征，坐标仍为原帧像素。有标定和基线时用双向 SIFT 匹配，按重投影误差排序。可指定像素误差上限。
   结果含 pixels、position、distance、error_px、error_m、condition。
   `robot.triangulate((f,uv),(g,vw),...)` 解多条射线的最近点。平行或落在相机后方的交点不可用。
-- `robot.locate(points,(f,uvs),(g,other_uvs),initial=None)` 对已知物体局部点和各帧对应像素做 PnP 初始化，再联合最小化所有视角的像素重投影误差。
+- `robot.locate(points,(f,uvs),(g,other_uvs),initial=None)` 用各视角的 PnP 解在全部帧上择优，传入 initial 时从该 Pose 开始。联合优化时降低大误差点的权重，返回的像素误差保留原值。
   至少四个非共线点，顺序一致，允许单帧或多帧。返回 pose、frames 和每帧各点的 error_px。多视角观测期间物体与基座的相对位姿须保持不变。
 - `robot.models()` 列出[授权模型](scene.md#为-rua-授权物体几何)，`robot.model(id)` 按需读取拟合句柄，包含局部包围盒 bounds 和尺寸 size（米）。
   同一型号可以有多个实例。RUA 会话不挂载工作区。Notebook 与普通聊天还能通过 `robot.model("scene/models/part.step",scale=1.0)` 读取局部网格。
   支持 STEP、IGES、BREP、OBJ、STL、内嵌静态 GLB。也可直接提供包含米制 vertices、零起始 triangles 的字典，均为 N×3，各最多 50 万行。
+- `r = robot.estimate(id, robot.segment(f, at=xy))` 从实例掩码估计模型原点的基座系位姿（米、wxyz）。有现成掩码时直接传 `(f, mask)`，无需分割模型。传入 `initial=r["pose"]` 仅作局部搜索，适合相邻帧小幅运动。
+  `robot.estimate(id, (f, mask), (g, other_mask))` 联合使用 1–8 个已标定视角。各帧须在同一基座坐标系中指向同一个静止实例，掩码与各自画面同尺寸。可混用 RGB 和 RGB-D。深度按光轴 Z 计，单位米。
+  返回 pose、frames、symmetry、score，以及按输入顺序排列的 iou 和 depth_error_m。后两者是在 96×96 目标区域计算的轮廓重叠率和重叠区有效深度绝对误差中位数（米，无数据为 None）。score 综合轮廓和深度，仅用于同组观测的候选排序。
+  优先搜索常见桌面摆放方向。单视角、遮挡或裁边时可能有多解，轴对称物体绕 symmetry 轴的转角无法由轮廓确定。用独立视角的 `robot.outline` 复核。B09 相机例程末尾有完整示例。
 - `r = robot.pose(f,id,position,quaternion)` 用灰度边缘精修基座系近似位姿，支持模型 ID、句柄或网格。
   检查 pose、shift_m、converged、residual_px 和 inlier_ratio。收敛只描述图像匹配。
   使用不同视角的 `robot.outline(g,id,r["pose"],show=True)` 查看轮廓、clipped、mask、轮廓到图像边缘距离的中位数 median_px 和第 90 百分位 p90_px。

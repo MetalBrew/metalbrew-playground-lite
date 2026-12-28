@@ -78,20 +78,23 @@
 {"path": "/sdk/metalbrew_sdk/camera/camera.py", "line": 69, "signature": "Cameras.next_frame(self, name, after_sequence=None, timeout=None)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/camera/camera.py", "line": 90, "signature": "Cameras.close(self)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 12, "signature": "mesh_arrays(mesh)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 29, "signature": "project_model(op, frame, model, pose)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 64, "signature": "intersections(views)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 95, "signature": "Vision", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 96, "signature": "Vision.models(self)", "doc": "Authorized model types, independent of observed instances."}
-{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 102, "signature": "Vision.model(self, name, *, scale=1.0)", "doc": "An ID returns a fit handle. Source paths are available in the Notebook kernel only."}
-{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 117, "signature": "Vision.resolve_model(self, model)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 120, "signature": "Vision.pose(self, cam, model, position, quaternion)", "doc": "Local Edge-ICP refinement in base metres. Validate in an independent view."}
-{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 138, "signature": "Vision.outline(self, cam, model, pose, *, mask=None, show=False)", "doc": "Compare projected silhouette with real edges or a supplied instance mask."}
-{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 173, "signature": "Vision.segment(self, cam, *, at=None, box=None, exclude=())", "doc": "SlimSAM prompts in original frame pixels. Returns (frame, boolean mask)."}
-{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 200, "signature": "Vision.on_plane(self, pixels, landmarks, uv)", "doc": "Map image pixels to base XY from four or more corresponding planar landmarks."}
-{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 219, "signature": "Vision.triangulate(self, *views)", "doc": "Each view is a (frame, (x,y)) observation of one stationary point."}
-{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 232, "signature": "Vision.match(self, first, second, *, mask=None, other_mask=None, max_error=np.inf)", "doc": "Match RGB features, adding 3D only for distinct calibrated viewpoints."}
-{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 283, "signature": "Vision.locate(self, points, *views, initial=None)", "doc": "Fit one rigid pose to corresponding local landmarks in one or several frames."}
-{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 349, "signature": "Vision.remember(self, name, model, measurement)", "doc": "Record a measured instance in this kernel. No automatic association or tracking."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 29, "signature": "compute_model(op, model, image, width, height, params)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 43, "signature": "project_model(op, frame, model, pose)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 66, "signature": "instance_mask(frame, mask)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 73, "signature": "intersections(views)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 104, "signature": "Vision", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 105, "signature": "Vision.models(self)", "doc": "Authorized model types, independent of observed instances."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 111, "signature": "Vision.model(self, name, *, scale=1.0)", "doc": "An ID returns a fit handle. Source paths are available in the Notebook kernel only."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 126, "signature": "Vision.resolve_model(self, model)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 129, "signature": "Vision.estimate(self, model, *views, initial=None)", "doc": "Estimate one static CAD pose from calibrated (frame, mask) pairs in base metres."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 177, "signature": "Vision.pose(self, cam, model, position, quaternion)", "doc": "Local Edge-ICP refinement in base metres. Validate in an independent view."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 195, "signature": "Vision.outline(self, cam, model, pose, *, mask=None, show=False)", "doc": "Compare projected silhouette with real edges or a supplied instance mask."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 231, "signature": "Vision.segment(self, cam, *, at=None, box=None, exclude=())", "doc": "SlimSAM prompts in original frame pixels. Returns (frame, boolean mask)."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 258, "signature": "Vision.on_plane(self, pixels, landmarks, uv)", "doc": "Map image pixels to base XY from four or more corresponding planar landmarks."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 277, "signature": "Vision.triangulate(self, *views)", "doc": "Each view is a (frame, (x,y)) observation of one stationary point."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 290, "signature": "Vision.match(self, first, second, *, mask=None, other_mask=None, max_error=np.inf)", "doc": "Match RGB features, adding 3D only for distinct calibrated viewpoints."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 357, "signature": "Vision.locate(self, points, *views, initial=None)", "doc": "Fit one rigid pose to corresponding local landmarks in one or several frames."}
+{"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 444, "signature": "Vision.remember(self, name, model, measurement)", "doc": "Record a measured instance in this kernel. No automatic association or tracking."}
 {"path": "/sdk/metalbrew_sdk/client.py", "line": 4, "signature": "available_devices(*, robot=None, instance=None)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/eef/__init__.py", "line": 8, "signature": "jaw_names(side)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/eef/__init__.py", "line": 12, "signature": "hand_names(side)", "doc": ""}
