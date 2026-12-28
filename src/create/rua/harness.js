@@ -23,6 +23,7 @@ export function createHarness(live, signal, binding, item) {
   let skills = Object.values(item.skills ?? {})
     .map(({ source }) => '@skill\n' + source)
     .join('\n');
+  let demo = item.attachments?.find(a => a.demo)?.demo;
   const worker = live.prepareRua();
   const lifetime = new AbortController();
   const sensors = monitor(live, binding, item.debug, lifetime.signal);
@@ -141,6 +142,10 @@ export function createHarness(live, signal, binding, item) {
       item.debug?.record('rua.skills', { code: skills });
       message.skills = skills;
       skills = '';
+    }
+    if (demo) {
+      message.demo = demo;
+      demo = undefined;
     }
     message.keyik = !!item.keyik;
     worker.postMessage(message);

@@ -6,6 +6,7 @@
   "teleop": false,
   "real": true,
   "simGoal": {
+    "title": { "zh": "整理好的桌面", "en": "A tidy desk" },
     "image": "scene/assets/goal.webp",
     "task": {
       "zh": "请按图整理桌面。保温瓶和咖啡杯分别放在两个杯垫上，三本手账封面朝上叠在中间。耳机盒、印章、胶带和订书机放进托盘，键盘前留空。",

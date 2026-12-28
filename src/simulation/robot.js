@@ -1,5 +1,9 @@
 const stopTime = 5,
-  startTime = 5;
+  startTime = 5,
+  waistRamp = 5,
+  armRamp = 10,
+  entryTime = 8,
+  rampTime = waistRamp + armRamp;
 const cubic = (t) => t * t * (3 - 2 * t);
 const stopping = (t) => (1 - t) ** 4 * (1 + t * (4 + t * (10 + 20 * t)));
 
@@ -39,13 +43,14 @@ export function createRobot(meta, data) {
   const sample = { position: new Float64Array(pose.length), velocity: new Float64Array(pose.length) };
   let motion, columns, ticks;
   const waist = meta.joints.map((name) => name.startsWith('waist_'));
-  const staged = waist.includes(true) && waist.includes(false);
+  const waistTime = waist.includes(true) && waist.includes(false) ? waistRamp : 0;
+  const arm = meta.joints.map((name) => (name.startsWith('left_') ? 1 : name.startsWith('right_') ? 2 : 0));
   let state = 'IDLE',
     task = null,
     error;
   let phase = null,
     since = data.time;
-  let armsStarted = false;
+  let lowArms = null;
   function capturePose() {
     meta.qadr.forEach((q, i) => {
       pose[i] = data.qpos[q];
@@ -93,7 +98,7 @@ export function createRobot(meta, data) {
   }
   function rebase() {
     since = data.time;
-    armsStarted = false;
+    lowArms = null;
     capturePose();
   }
   return {
@@ -112,10 +117,10 @@ export function createRobot(meta, data) {
       rebase();
     },
     checkpoint() {
-      return { state, phase, task, error, since, armsStarted, pose, sourceVelocity, fingers };
+      return { state, phase, task, error, since, lowArms, pose, sourceVelocity, fingers };
     },
     restore(saved) {
-      ({ state, phase, task, error, since, armsStarted } = saved);
+      ({ state, phase, task, error, since, lowArms } = saved);
       pose.set(saved.pose);
       sourceVelocity.set(saved.sourceVelocity);
       if (saved.fingers.length === fingers.length) fingers.set(saved.fingers);
@@ -166,7 +171,7 @@ export function createRobot(meta, data) {
     update() {
       const elapsed = data.time - since;
       if (phase === 'ramp_down' && elapsed >= stopTime) enter('STBY');
-      if (phase === 'ramp_up' && elapsed >= startTime * (staged ? 1.5 : 1)) enter('IDLE');
+      if (phase === 'ramp_up' && elapsed >= rampTime) enter('IDLE');
       if (phase === 'enter_app' || phase === 'return_idle') {
         const returning = phase === 'return_idle';
         if (elapsed >= startTime) {
@@ -201,24 +206,41 @@ export function createRobot(meta, data) {
       if (state !== 'BUSY') return 0;
       const elapsed = data.time - since,
         down = phase === 'ramp_down';
-      const first = Math.min(1, elapsed / startTime);
-      const last = staged ? Math.max(0, (elapsed - startTime) / (startTime / 2)) : first;
-      if (!down && staged && !armsStarted && elapsed >= startTime) {
+      if (!down && lowArms === null && elapsed >= waistTime) {
+        const table = data.xpos[3 * meta.base + 2] + motion.desk;
+        lowArms = 0;
+        meta.wrists.forEach((body, i) => {
+          if (data.xpos[3 * body + 2] < table) lowArms |= 1 << i;
+        });
         meta.qadr.forEach((q, i) => {
           if (!waist[i]) pose[i] = data.qpos[q];
         });
-        armsStarted = true;
       }
+      const duration = rampTime - waistTime - (lowArms ? entryTime : 0);
+      const last = Math.min(1, Math.max(0, (elapsed - waistTime) / duration));
+      const waistGain = waistTime ? cubic(Math.min(1, elapsed / waistTime)) : 0;
+      const frameRate = motion.entry / entryTime;
+      const frame = lowArms ? Math.max(0, elapsed - (rampTime - entryTime)) * frameRate : 0;
+      const left = Math.min(Math.floor(frame), motion.entry - 1);
+      const fraction = frame - left;
+      const rate = (6 * last * (1 - last)) / duration;
       const gain = down ? stopping(elapsed / stopTime) : cubic(last);
       if (!down) sampleIdle(0, gain);
       for (let i = 0; i < pose.length; i++) {
         const dof = meta.dofs[i],
           [kp, kd] = meta.gains[i];
-        const scale = !down && waist[i] ? cubic(first) : gain;
+        const scale = !down && waist[i] && waistTime ? waistGain : gain;
+        const lifting = lowArms & arm[i];
+        if (lifting) {
+          const a = left * motion.joints.length + columns[i],
+            b = a + motion.joints.length;
+          sample.position[i] = motion.entryPosition[a] * (1 - fraction) + motion.entryPosition[b] * fraction;
+          sample.velocity[i] = motion.entryVelocity[a] * (1 - fraction) + motion.entryVelocity[b] * fraction;
+        }
         const delta = down ? 0 : sample.position[i] - pose[i];
         const target = pose[i] + scale * delta;
         const speed =
-          down || waist[i] ? 0 : (delta * 6 * last * (1 - last)) / (staged ? startTime / 2 : startTime);
+          lifting && last === 1 ? sample.velocity[i] * (frameRate / motion.fps) : waist[i] ? 0 : delta * rate;
         const torque =
           scale * (kp * (target - data.qpos[meta.qadr[i]]) + data.qfrc_bias[dof]) +
           (down ? 1 : scale) * kd * (speed - data.qvel[dof]);

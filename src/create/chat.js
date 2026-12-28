@@ -289,6 +289,7 @@ export function createChat() {
           signal.throwIfAborted();
           const item = { id: file.name + '-' + randomUUID(), file, frame, preview: image, original: original ?? file };
           item.previewId = preview?.id ?? attachments[editIndex]?.previewId;
+          if (attachments[editIndex]?.goal) item.goal = attachments[editIndex].goal;
           additions.push(item);
         }
         if (!additions.length) continue;
@@ -707,6 +708,11 @@ export function createChat() {
     });
     leaving.onfinish = renderMessages;
   }
+  function addGoal(items) {
+    for (const item of items)
+      if (!attachments.some(a => a.goal && a.demo === item.demo)) attachments.push(item);
+    controls();
+  }
   function renderMessages() {
     if (leaving) {
       leaving.onfinish = null;
@@ -721,7 +727,9 @@ export function createChat() {
       const live = runtime();
       const goal = simulationGoal(live, chat.binding);
       if (!chat.length || goal)
-        messages.append(welcome(title(), chat.binding ? null : live?.motion?.welcome, input, chat.binding, goal));
+        messages.append(
+          welcome(title(), chat.binding ? null : live?.motion?.welcome, input, chat.binding, goal, addGoal),
+        );
       for (const item of chat) {
         if (item === task?.item) messages.append(task.view.user, task.view.turn);
         else message(item);
@@ -1121,9 +1129,10 @@ export function createChat() {
         signal.throwIfAborted();
       }
       if (pending.length) {
-        if (pending.some(a => a.frame || a.object || a.video)) item.references = pending;
-        item.attachments = await Promise.all(pending.map(async ({ id, folder, path, frame, file, object, video }) => {
+        if (pending.some(a => a.frame || a.object || a.video || a.demo)) item.references = pending;
+        item.attachments = await Promise.all(pending.map(async ({ id, folder, path, frame, file, object, video, demo }) => {
           if (object) return { id, object };
+          if (demo) return { id, name: file.name, demo: new Uint8Array(await file.arrayBuffer()) };
           if (folder) {
             if (!workspaces.get(folder).files.has(path)) throw Error('File missing: ' + id);
             return { id, name: path.split('/').pop() };

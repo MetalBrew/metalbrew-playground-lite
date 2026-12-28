@@ -1,4 +1,9 @@
 import Comments from '@icon-park/svg/es/icons/Comments';
+import Download from '@icon-park/svg/es/icons/Download';
+import { zipSync } from 'fflate';
+import { toBase64 } from '../authoring/base64.js';
+import { arrayFile } from '../authoring/numpy.js';
+import { download } from '../workspace/store.js';
 import { renderFrame } from '../notebook/image-preview.js';
 import { teams } from './storage.js';
 import ruaGraphic from './rua/welcome.svg?raw';
@@ -36,7 +41,7 @@ const hints = {
     'Look around with a private camera and describe the scene',
   ],
 };
-export function welcome(title, profile, input, robot, goal) {
+export function welcome(title, profile, input, robot, goal, addGoal) {
   const zh = locale === 'zh';
   const local = (pair) => pair[zh ? 0 : 1];
   const greetings =
@@ -93,15 +98,47 @@ export function welcome(title, profile, input, robot, goal) {
     node.classList.add('rua-welcome');
     if (goal) {
       const image = renderFrame(goal.image);
-      image.firstElementChild.alt = zh ? '俯视、侧面和托盘特写' : 'Overhead, side and tray views';
+      const title = goal.title?.[locale] ?? (zh ? '仿真目标' : 'Simulation goal');
+      image.firstElementChild.alt = title;
       const prompt = goal.task?.[locale] ?? goal.prompt;
       const label = zh ? '用这条提示词' : 'Use prompt';
+      function demoBytes() {
+        const files = {};
+        for (const [key, values] of Object.entries(goal.trajectory))
+          files[key + '.npy'] = arrayFile('<f4', [values.length], Float32Array.from(values));
+        return zipSync(files);
+      }
+      function useGoal() {
+        const { data, mediaType } = goal.image;
+        const file = new File([data], 'goal.' + mediaType.split('/')[1], { type: mediaType });
+        const items = [
+          {
+            id: 'sim-goal',
+            file,
+            original: file,
+            frame: { ...goal.image, reference: { kind: 'photo', name: file.name } },
+            preview: 'data:' + mediaType + ';base64,' + toBase64(data),
+            goal: goal.prompt,
+          },
+        ];
+        if (goal.trajectory)
+          items.push({ id: 'sim-demo', file: new File([demoBytes()], 'demo.npz'), demo: true, goal: goal.prompt });
+        addGoal(items);
+        if (!input.value.includes(prompt)) fill(prompt);
+        else input.focus();
+      }
       node.classList.add('rua-goal');
       heading.append(
-        element('h2', '', zh ? '整理好的桌面' : 'A tidy desk'),
-        button(label, Right, () => fill(prompt), label),
+        element('h2', '', title),
+        button(label, Right, useGoal, label),
       );
       node.append(image, heading, element('p', '', prompt));
+      if (goal.trajectory) {
+        const save = () => download('demo.npz', demoBytes());
+        const count = goal.trajectory.tag_id.length;
+        const name = (zh ? count + ' 帧示教' : count + ' keyframes') + ' · demo.npz';
+        node.append(button(name, Download, save, name));
+      }
       return node;
     }
     const art = element('div', 'rua-art');

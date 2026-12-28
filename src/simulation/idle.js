@@ -18,6 +18,10 @@ export function decodeIdle(bytes) {
   );
   return {
     frames: end - start,
+    entry: start,
+    desk: array('desk', Float64Array)[1],
+    entryPosition: array('joint_pos').subarray(0, (start + 1) * width),
+    entryVelocity: array('joint_vel').subarray(0, (start + 1) * width),
     fps: array('fps')[0],
     joints,
     position: loop('joint_pos', width),
