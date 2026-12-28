@@ -67,6 +67,7 @@ def robot_model():
     spec.body("lift_mast").pos = config["robots"][0]["pos"]
     world = mj.MjSpec.from_file(str(ROOT / "models/world.xml"))
     spec.option.jacobian = world.option.jacobian
+    world.option = spec.option
     spec.attach(world, frame=spec.worldbody.add_frame(), prefix="desk/")
     return spec.compile()
 

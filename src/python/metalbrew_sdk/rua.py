@@ -458,7 +458,7 @@ class RUA(Vision):
         return self.request("lift", height=height)
 
     def measure_pose(self, joints=None):
-        """Measure full-body FK and joint margins with optional radian overrides."""
+        """Evaluate FK with unclamped radian overrides. Negative near_limit_deg means outside limits."""
         return Result(self.request("measure_pose", joints=joints))
 
     def gaze(self, target="between", *, duration=0.6, dry_run=False):

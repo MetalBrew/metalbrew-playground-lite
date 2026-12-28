@@ -228,7 +228,7 @@
 {"path": "/sdk/metalbrew_sdk/rua.py", "line": 446, "signature": "RUA.gripper(self, opening, *, side='right')", "doc": "Desired parallel jaw width in metres, 'open' or 'close'."}
 {"path": "/sdk/metalbrew_sdk/rua.py", "line": 450, "signature": "RUA.home(self, duration=1.0)", "doc": "Return to the joint pose captured at the first state() of this episode."}
 {"path": "/sdk/metalbrew_sdk/rua.py", "line": 457, "signature": "RUA.lift(self, height)", "doc": "Move to an absolute lift height in metres and return measured height."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 461, "signature": "RUA.measure_pose(self, joints=None)", "doc": "Measure full-body FK and joint margins with optional radian overrides."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 460, "signature": "RUA.measure_pose(self, joints=None)", "doc": "Evaluate FK with unclamped radian overrides. Negative near_limit_deg means outside limits."}
 {"path": "/sdk/metalbrew_sdk/rua.py", "line": 465, "signature": "RUA.gaze(self, target='between', *, duration=0.6, dry_run=False)", "doc": "Aim the head camera once at left, right or between using measured FK."}
 {"path": "/sdk/metalbrew_sdk/rua.py", "line": 473, "signature": "RUA.keyframes(self, frames, *, dry_run=False)", "doc": "Smooth [time_s, joint radians] frames from the current measured pose."}
 {"path": "/sdk/metalbrew_sdk/rua.py", "line": 477, "signature": "RUA.write(self, joints, duration=1.0, *, dry_run=False)", "doc": "Move named joints in radians or preview the path without commanding motion."}
@@ -258,11 +258,11 @@
 {"path": "/sdk/metalbrew_sdk/rua_hand.py", "line": 152, "signature": "HandModel.anchor(self, name, q)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/rua_hand.py", "line": 162, "signature": "HandModel.anchor_path(self, name, current, goal, measured, changes, relative, linear)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/rua_hand.py", "line": 185, "signature": "HandModel.geometry(self, pose)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/rua_motion.py", "line": 12, "signature": "targets(robot, joints)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/rua_motion.py", "line": 30, "signature": "margins(meta, start, axes, path)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/rua_motion.py", "line": 48, "signature": "measure_pose(robot, joints=None, *, start=None)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/rua_motion.py", "line": 72, "signature": "gaze_plan(robot, target)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/rua_motion.py", "line": 117, "signature": "keyframes(robot, frames, dry_run)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_motion.py", "line": 12, "signature": "targets(robot, joints, *, fk_only=False)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_motion.py", "line": 32, "signature": "margins(meta, start, axes, path)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_motion.py", "line": 50, "signature": "measure_pose(robot, joints=None, *, start=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_motion.py", "line": 74, "signature": "gaze_plan(robot, target)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_motion.py", "line": 119, "signature": "keyframes(robot, frames, dry_run)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/trajectory.py", "line": 6, "signature": "interpolate_samples(samples, angles, loop)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/waist_encoder/waist_encoder.py", "line": 13, "signature": "EncoderStatus", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/waist_encoder/waist_encoder.py", "line": 24, "signature": "WaistEncoder", "doc": ""}

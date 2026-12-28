@@ -33,14 +33,10 @@ class Rejected(ValueError):
         super().__init__(f"{op} rejected before motion: {why}")
 
 
-def check_motion(op):
-    if op in ("goto", "arc") and not keyik_enabled:
-        raise ValueError(f"{op} requires KeyIK")
-
-
 def call(op, *, channel=None, **args):
     global moved
-    check_motion(op)
+    if op in ("goto", "arc") and not keyik_enabled:
+        raise ValueError(f"{op} requires KeyIK")
     if op == "state" and observing:
         args["observation"] = True
     payload = json.dumps(
@@ -565,7 +561,6 @@ class SessionRobot(RUA):
 
     def launch(self, action, *args, **kwargs):
         global launching, moved
-        check_motion(action)
         if action not in MOTIONS or kwargs.get("dry_run"):
             raise ValueError(
                 "Expected goto, arc, gripper, hands, write, keyframes or lift"
@@ -739,10 +734,10 @@ def observe(cam="all", crop=None):
     print(brief(state.arms))
     if not previous:
         print("waist+arm order", state.chains)
-    print(
-        "waist rad",
-        brief({n: row[0] for n, row in state.joints.items() if n.startswith("waist_")}),
-    )
+    for side, names in state.chains.items():
+        print(side, "rad", brief([state.joints.get(n, (None,))[0] for n in names]))
+        if not previous:
+            print(side, "limits rad", brief([state.limits[n] for n in names]))
     if "posture" in state:
         print("FK", brief(state.posture))
     if cam is not None:

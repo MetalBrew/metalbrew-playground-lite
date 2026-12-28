@@ -148,6 +148,7 @@ class RobotScene:
                 rgba=(0.2, 0.8, 0.4, 0.5),
                 group=4,
             )
+        environment.option = spec.option
         for name, parent, prefix, position, quaternion in body_attachments:
             body = environment.body(name)
             for joint in tuple(body.joints):

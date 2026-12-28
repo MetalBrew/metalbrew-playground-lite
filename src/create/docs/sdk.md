@@ -239,7 +239,7 @@ f = robot.look("head", grid=True)
 - `s = robot.state()` 的 `s.targets` 是最近一次完成的本体动作目标角，`s.error_rad` 为目标减实测角。REAL 和 SIM 的 `s.joints[name]` 按 `[q,dq,tau]` 返回关节位置（rad）、角速度（rad/s）和力矩（N·m），缺测项可能为空或省略。仅 SIM 提供末帧指令 `s.command[name] = [kp,kd,q,dq,tau]`。
 - RUA 聊天默认直接用 `write`、`write_chain` 下发关节角。「使用 KeyIK」从下一轮生效，开启后可另用 `goto`、`arc` 指定末端目标。升降杆、夹爪和灵巧手不受开关影响。
   KeyIK 联合求解腰和双臂。单目标保持对侧腕部在基座坐标系的位姿。`goto(left=xyz, right=xyz)` 同步移动两个 TCP，两侧均可传 xyz 或 xyz+wxyz，返回 `tcps`。
-- `robot.measure_pose(joints=None)` 在实测关节角上覆盖指定弧度，用本机 FK 返回基座系 `landmarks`、头朝向、相机光轴和双臂 `arm_ratio`（6D 雅可比平移分量按 0.30 m 归一后最小与最大奇异值之比）。越接近零越要留意奇异姿态。两轴头可用 `robot.gaze("left", duration=.6, dry_run=True)` 预演一次瞄准左手，另可选 right 或 between。去掉预演参数执行，再用 `robot.look("head")` 核实。
+- `robot.measure_pose(joints=None)` 默认读取实测姿态，可覆盖部分关节角试算。`near_limit_deg` 为负表示越限，运动指令仍检查限位。用本机 FK 返回基座系 `landmarks`、头朝向、相机光轴和双臂 `arm_ratio`（6D 雅可比平移分量按 0.30 m 归一后最小与最大奇异值之比）。越接近零越要留意奇异姿态。两轴头可用 `robot.gaze("left", duration=.6, dry_run=True)` 预演一次瞄准左手，另可选 right 或 between。去掉预演参数执行，再用 `robot.look("head")` 核实。
 - `robot.keyframes([[.4,q1],[1.2,q2]], dry_run=True)` 以实测角为起点，按递增秒数和关节弧度字典做 100 Hz 保形三次插值，缺省沿用前帧。限 1–120 帧、0.01 秒刻度、总长 60 秒。预演检查自碰撞，去掉预演参数执行。可先调整腰、双臂、头部，实测后再用短段 KeyIK 精修。关节和末端路径成功预演的 `posture` 提供相对起点最大的角变化及对应关节、沿途低于 8° 的限位余量。单点 FK 和自碰撞检查都无法判断道具净空。
 - `robot.goto(xyz, by=delta, side="right")` 的 `by` 用米，省略 xyz 时相对当前 TCP。
   `robot.arc(center, angle, axis="z")` 绕轴转动位置和姿态。弧角及 yaw、pitch、roll 用度，关节用弧度，四元数顺序 wxyz。

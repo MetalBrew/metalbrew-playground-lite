@@ -9,7 +9,7 @@ from .robot import joint_vector
 from .trajectory import interpolate_samples
 
 
-def targets(robot, joints):
+def targets(robot, joints, *, fk_only=False):
     meta = robot.connect().metadata
     if (
         not isinstance(joints, dict)
@@ -19,11 +19,13 @@ def targets(robot, joints):
         raise ValueError("Use exact available joint names")
     axes = [meta["joints"].index(name) for name in joints]
     for i, value in zip(axes, joints.values(), strict=True):
-        if (
-            not isinstance(value, (float, int))
-            or not meta["lower"][i] <= value <= meta["upper"][i]
-        ):
-            raise ValueError(f"Target outside joint limits: {meta['joints'][i]}")
+        if not isinstance(value, (float, int)) or not math.isfinite(value):
+            raise ValueError(f"Expected finite radians for {meta['joints'][i]}")
+        if not fk_only and not meta["lower"][i] <= value <= meta["upper"][i]:
+            raise ValueError(
+                f"Target outside joint limits: {meta['joints'][i]} = {value} rad, "
+                f"range [{meta['lower'][i]}, {meta['upper'][i]}]"
+            )
     return axes
 
 
@@ -50,7 +52,7 @@ def measure_pose(robot, joints=None, *, start=None):
         start = robot.angles()
     q = start.copy()
     if joints:
-        q[targets(robot, joints)] = list(joints.values())
+        q[targets(robot, joints, fk_only=True)] = list(joints.values())
     backend = robot.backend
     pose = backend.transport.posture(q).to_py()
     anchors = np.array(pose.pop("anchors"))

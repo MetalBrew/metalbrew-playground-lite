@@ -106,17 +106,7 @@ def attach_end_effector(scene, kind, side, asset_side, mount):
                 geom.contype, geom.conaffinity = arm.contype, arm.conaffinity
     for mesh in end.meshes:
         mesh.maxhullvert = 64
-    for name in (
-        "timestep",
-        "integrator",
-        "cone",
-        "impratio",
-        "jacobian",
-        "solver",
-        "iterations",
-        "tolerance",
-    ):
-        setattr(end.option, name, getattr(scene.option, name))
+    end.option = scene.option
     wrist = scene.body(f"{side}_wrist_pitch_link")
     wrist.mass = 0
     wrist.inertia = np.zeros(3)

@@ -9,7 +9,6 @@
   <asset>
     <material name="mast_mat" rgba="0.78 0.76 0.70 1" specular="0.5" shininess="0.45" />
     <material name="carriage_mat" rgba="0.35 0.37 0.40 1" specular="0.3" shininess="0.3" />
-    <model name="s8_upper" file="Semi_MetalBrew_LV1.xml" />
   </asset>
   <worldbody>
     <body name="lift_mast" pos="0 0 0">
@@ -23,7 +22,7 @@
         <geom name="carriage_connector" type="box" size="0.075 0.075 0.0015" pos="0 0 0.0265" material="carriage_mat" contype="0" conaffinity="0" group="0" />
         <geom name="carriage_slider" type="box" size="0.045 0.075 0.17" pos="0 0 -0.17" material="carriage_mat" contype="0" conaffinity="0" group="0" />
         <frame pos="0 0 0.025">
-          <attach model="s8_upper" body="base_link" prefix="" />
+          <include file="upper_body.xml" />
         </frame>
       </body>
     </body>
@@ -39,4 +38,5 @@
     <jointvel name="lift_vel" joint="lift_joint" />
     <jointactuatorfrc name="lift_force" joint="lift_joint" />
   </sensor>
+  <include file="upper_components.xml" />
 </mujoco>

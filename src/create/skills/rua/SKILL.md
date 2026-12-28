@@ -8,8 +8,8 @@
 - 真机和仿真的所有三维坐标系均为右手系，X × Y = Z，正旋转遵循右手定则。基座系 +X 向前、+Y 向左、+Z 向上，位置用米。跨坐标系先变换到同一参考系。
 - s=robot.state() 提供 .joints、.limits、.arms、.cameras 和可测时的 .at。
   按实际挂载和当前观测选择 side（默认 'right'）。a=s.arms[side] 是字典，a['tool'] 为工具，a.get('tcp') 为工具中心位姿 xyz,wxyz。
-- 大幅移动前、接连求解失败或视野被手臂遮住时，先做全身检查。p=robot.measure_pose() 用实测关节做 FK，p.landmarks 给出腰、头、双肩肘腕和可用的 TCP。传入部分关节角字典可试算候选姿态。
-  比较 p.near_limit_deg（余量不足 8°）、p.arm_ratio（每臂雅可比最小/最大奇异值比，越接近零越难微调）和两肘、腕的位置。让肘保留弯曲和活动空间，避免腕翻转、腰扭到限位和遮挡。该检查只看指定姿态。
+- 大幅移动前、连续预演失败或视野被手臂遮住时，先做全身检查。p=robot.measure_pose() 用实测关节做 FK，p.landmarks 给出腰、头、双肩肘腕和可用的 TCP。传入部分关节角字典可试算候选姿态。
+  比较 p.near_limit_deg（余量不足 8°，负值表示越限）、p.arm_ratio（每臂雅可比最小/最大奇异值比，越接近零越难微调）和两肘、腕的位置。让肘保留弯曲和活动空间，避免腕翻转、腰扭到限位和遮挡。该检查只看指定姿态。
 - robot.keyframes([[.5,pose1],[1.2,pose2]],dry_run=True) 从实测角平滑通过多组关节角字典（弧度），未指定关节沿用前帧。时间为相对起点的递增秒数，步长 .01，最多 120 帧、60 秒。检查 .ok 后去掉 dry_run 执行。预演的 .posture 看 largest_joint、max_delta_deg 和 near_limit_deg。
 <!-- keyik -->
 - robot.write({joint_name:radians},duration=1.) 按完整关节名同步运动。robot.write_chain(angles,side=side,duration=1.) 按 s.chains[side] 顺序传角度，腰部在前。

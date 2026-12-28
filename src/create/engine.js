@@ -103,6 +103,11 @@ async function request(options, signal, text, delivered, onTool, trace) {
   let step;
   const { stream } = experimental_streamTextLowMemory({
     ...options,
+    async repairToolCall({ toolCall, tools }) {
+      if (toolCall.toolName === 'python__sub2api' && tools.python && !toolCall.providerExecuted)
+        return { ...toolCall, toolName: 'python' };
+      return null;
+    },
     abortSignal: signal,
     maxRetries: 0,
     timeout: { firstChunkMs: 120000, chunkMs: 120000 },

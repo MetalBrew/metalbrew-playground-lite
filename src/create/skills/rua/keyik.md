@@ -5,4 +5,4 @@
   robot.goto(left=xyz,right=xyz) 每侧可传 xyz 或 xyz+wxyz，返回 .tcps。
   单臂运动保持对侧腕位姿。接近狭窄区域或长距离转移前先预演，姿态可调时一次搜索多组，例如 r=robot.goto(xyz,side=side,yaw=[0,15,-15],pitch=[90,105],roll=0,dry_run=True)。只选符合抓取几何的角度。
   预演先看 r.ok，失败读 r.why，成功可读 r.duration。仅列表预演按 yaw 外层、pitch 内层搜索，返回 r.rejected 和成功时的 r.yaw、r.pitch。执行时传选定的单个角度，拒绝会在运动前抛 ValueError。自碰撞时换途经点、对侧臂姿态或升降高度。
-  执行 .ok 表示命令完成，.ik_error 是估计值。逐段检查实测 .at、.error_m、.err_deg，缺测或误差超出当前操作容差时先重新观测，勿直接闭爪或沿原路径继续。
+  执行 .ok 表示命令完成，.ik_error 是估计值。检查 goto 和 arc 返回的 .get("warning")。possible_slip 提示疑似失持，position_error 提示末端偏差较大。逐段检查实测 .at、.error_m、.err_deg，缺测或误差超出当前操作容差时先重新观测，勿直接闭爪或沿原路径继续。
