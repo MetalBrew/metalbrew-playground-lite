@@ -209,7 +209,7 @@ def feedback(value):
         return {"camera": value.camera, "resolution": value.rgb.shape[1::-1]}
     if isinstance(value, dict):
         result = {}
-        keys = "ok yaw pitch time duration segment segments at jaw_state width_m effort delta_width_m delta_effort position center extent error_m anchor_at anchor_error_m err_deg warning error"
+        keys = "ok yaw pitch time duration segment segments at width_m effort delta_width_m delta_effort position center extent error_m anchor_at anchor_error_m err_deg warning error"
         for key in keys.split():
             if (item := compact(value.get(key))) is not None:
                 result[key] = item
@@ -769,16 +769,8 @@ def observe(cam="all", crop=None):
                 if missing:
                     print("Missing current views", sorted(missing), "f source", first)
             for key, frame in views.items():
-                prior = before["views"].get(key)
-                repeated = prior is not None and (
-                    frame.sequence is not None
-                    and prior.sequence == frame.sequence
-                    or frame.time is not None
-                    and prior.time == frame.time
-                )
                 print(
                     key,
-                    "same sequence/time" if repeated else "",
                     frame.rgb.shape[1::-1],
                     frame.sync,
                     f"seq={frame.sequence}"

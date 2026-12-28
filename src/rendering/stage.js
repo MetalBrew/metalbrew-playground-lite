@@ -1122,7 +1122,7 @@ async function loadModel(
       skins[Number(skin[1])] = object;
       object.frustumCulled = false;
     }
-    if (!object.isMesh) return;
+    if (!object.isMesh || object.isInstancedMesh) return;
     applyMaterial(object);
     const robot = object.parent?.userData.robot;
     if (robot && !skin && object.geometry.index?.count >= 6_000 && object.geometry.attributes.normal)
@@ -1172,14 +1172,15 @@ async function loadModel(
     batches.push({ instances, meshes, hidden: [] });
   }
   const hats = [];
-  for (const body of bodies)
-    if (body?.userData.name === 'head_pitch_link') {
-      const hat = santaHat();
-      body.add(hat);
-      hats.push(hat.material);
-    }
   const unobserveHats = observeHolidayDecorations((enabled) => {
-    for (const material of hats) material.visible = enabled;
+    if (enabled && !hats.length)
+      for (const body of bodies)
+        if (body?.userData.name === 'head_pitch_link') {
+          const hat = santaHat();
+          body.add(hat);
+          hats.push(hat);
+        }
+    for (const hat of hats) hat.visible = enabled;
   });
   const scope = { root, nodes, invalidate, refresh: updateInstances };
   const effect = await extension?.shared?.(scope);

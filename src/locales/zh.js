@@ -610,7 +610,6 @@ export default {
     pose: '对照手机和机器人手部的朝向',
     waiting: '请等待场景和传感器就绪，并保持电脑页面可见',
     disconnected: '手机已断开，请重新配对',
-    interrupted: '输入中断，请松开后重新按住',
     checkNetwork: '无法连接手机配对服务，请检查网络',
     active: '正在操控',
     release: '松开保持；按住移动或转动',
@@ -993,9 +992,6 @@ export default {
     transportReasons: {
       socket: 'WebSocket 直连不可用',
       continuation: '续接不可用',
-      responses: 'Responses 不可用',
-      interactions: 'Interactions 不可用',
-      cache: '不支持缓存参数',
     },
     declared: '服务商标注',
     image: '图片识别',

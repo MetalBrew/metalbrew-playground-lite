@@ -17,13 +17,11 @@ export async function probeModel(config, abortSignal) {
     check_connection: tool({ inputSchema: z.object({ color: z.string() }), execute: ({ color }) => color }),
   };
   const transport = await modelTransport(config, null, null, abortSignal, true);
-  let vision = true,
-    functions = true,
-    stream = false;
+  let functions = true, stream = false;
   const send = (messages) =>
     transport.step(
       messages,
-      async (options, input, started) => {
+      async (options, input) => {
         const result = streamText({
           ...options,
           abortSignal,
@@ -35,7 +33,6 @@ export async function probeModel(config, abortSignal) {
         for await (const part of result.fullStream) {
           if (part.type === 'error') throw part.error;
           if (part.type.endsWith('-delta')) stream = true;
-          if (part.type.endsWith('-delta') || part.type === 'tool-call') started();
         }
         abortSignal.throwIfAborted();
         const step = (await result.steps)[0];
@@ -45,25 +42,9 @@ export async function probeModel(config, abortSignal) {
       (step) => step.text.includes(code),
     );
   try {
-    let first, messages;
-    for (;;) {
-      const value = vision ? 'the image color in English' : 'the word test';
-      const text = functions
-        ? `Call check_connection once with ${value}. After the tool returns, reply only with the code ${code}.`
-        : `Remember the code ${code}. Reply only with ${value}.`;
-      messages = [{ role: 'user', content: [{ type: 'text', text }, ...(vision ? [image] : [])] }];
-      try {
-        first = await send(messages);
-        break;
-      } catch (error) {
-        abortSignal.throwIfAborted();
-        if (![400, 415, 422].includes(error.statusCode)) throw error;
-        const detail = [error.message, error.responseBody].join(' ');
-        if (vision && /image|vision|multimodal/i.test(detail)) vision = false;
-        else if (functions && /tool|function.call/i.test(detail)) functions = false;
-        else throw error;
-      }
-    }
+    const text = `Call check_connection once with the image color in English. After the tool returns, reply only with the code ${code}.`;
+    const messages = [{ role: 'user', content: [{ type: 'text', text }, image] }];
+    const first = await send(messages);
     const called = first.toolResults[0];
     messages.push(...first.response.messages);
     transport.commit(messages.filter((m) => m.role !== 'tool'));
@@ -80,7 +61,7 @@ export async function probeModel(config, abortSignal) {
       model: last.response.modelId || config.model,
       stream,
       tools: !!called && last.finishReason === 'stop' && !!last.text,
-      image: vision && new RegExp('\\b' + color + '\\b', 'i').test(called?.output ?? first.text),
+      image: new RegExp('\\b' + color + '\\b', 'i').test(called?.output ?? first.text),
       cached: last.usage.inputTokenDetails?.cacheReadTokens,
       ms: Math.round(performance.now() - start),
       request: last.response.headers?.['x-request-id'] ?? last.response.headers?.['request-id'],

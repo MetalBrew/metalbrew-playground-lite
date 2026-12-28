@@ -126,20 +126,6 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
     });
   }
 
-  async function nextImage(name, stream) {
-    const capture = (after) =>
-      sendRequest('camera', { name, after, timeout: imageTimeoutMs / 1000, preview: true });
-    if (stream.sequence == null || performance.now() > stream.expires) {
-      stream.sequence = (await capture())?.sequence;
-      if (stream.sequence == null) return null;
-    }
-    const frame = await capture(stream.sequence);
-    stream.expires = performance.now() + imageTimeoutMs;
-    if (!frame || frame.sequence === stream.sequence) return null;
-    stream.sequence = frame.sequence;
-    return frame;
-  }
-
   async function disconnect() {
     try {
       if (cameraNode && inSync && control.readyState === 'open')
@@ -297,13 +283,13 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
     close,
     request(op, args) {
       if (op !== 'camera' || !args.preview) return sendRequest(op, args);
-      const { name } = args;
-      if (!previews.has(name)) previews.set(name, {});
-      const stream = previews.get(name);
-      stream.pending ??= nextImage(name, stream).finally(() => {
-        stream.pending = null;
-      });
-      return stream.pending;
+      const { name, after } = args;
+      if (after != null) return sendRequest(op, { name, after, timeout: imageTimeoutMs / 1000, preview: true });
+      if (!previews.has(name)) {
+        const frame = sendRequest(op, { name, timeout: imageTimeoutMs / 1000, preview: true });
+        previews.set(name, frame.finally(() => previews.delete(name)));
+      }
+      return previews.get(name);
     },
     command(value) {
       if (state.readyState !== 'open') return close(Error(msg.robot.disconnected));

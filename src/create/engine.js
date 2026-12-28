@@ -1,10 +1,10 @@
 import { generateText, experimental_streamTextLowMemory } from 'ai';
 import { z } from 'zod/mini';
 import { languageModel } from '../authoring/language-model.js';
-import { contextBudget } from '../authoring/reasoning.js';
-import { activeProtocol, modelTransport } from '../authoring/model-transport.js';
+import { contextBudget, protocol } from '../authoring/reasoning.js';
+import { modelTransport } from '../authoring/model-transport.js';
 import { peerMessage } from './rua/team.js';
-import { prepareVideos, rejectsInlineVideo } from './video.js';
+import { prepareVideos } from './video.js';
 import { imageWindow, imageBytes } from './media.js';
 
 const user = (content) => ({ role: 'user', content });
@@ -317,7 +317,6 @@ function generateOnce(adapter, trace, options) {
 }
 
 export async function generate(item, config, purpose, options) {
-  config = { ...config, protocol: activeProtocol(config) };
   const trace = item?.debug?.model(config, purpose);
   const adapter = await languageModel(config, trace?.fetch);
   return generateOnce(adapter, trace, options);
@@ -337,7 +336,6 @@ async function summarizeContext(adapter, trace, signal, budget, input) {
 }
 
 export async function compactHistory(item, config, media) {
-  config = { ...config, protocol: activeProtocol(config) };
   const trace = item.debug?.model(config, 'summary');
   const adapter = await languageModel(config, trace?.fetch);
   const { threshold } = contextBudget(config, config.metadata);
@@ -354,6 +352,7 @@ export async function runLoop({
   item,
   previous,
   prompt,
+  prefix = [],
   instructions,
   tools,
   refreshTools,
@@ -370,8 +369,7 @@ export async function runLoop({
   previewCode,
   reply,
 }) {
-  const deployment = (kind) => [config.baseUrl, config.model, kind].join('|');
-  item.deployment = deployment(activeProtocol(config));
+  item.deployment = [config.baseUrl, config.model, protocol(config)].join('|');
   const history = previous?.messages || [];
   const input = [...(previous?.deployment === item.deployment ? history : portable(history)), ...prompt];
   let messages = (item.messages = await prepareVideos(input, config, signal, item));
@@ -391,7 +389,7 @@ export async function runLoop({
           description: t.description,
           parameters: z.toJSONSchema(t.inputSchema, { io: 'input' }),
         }));
-        overhead = size({ instructions }) + size(schemas);
+        overhead = size({ instructions }) + size(schemas) + estimate(prefix);
         budget = Math.max(512, threshold - overhead);
         measured ??= (last || 0) + estimate(prompt) - overhead;
         item.debug?.record('context.budget', {
@@ -485,52 +483,26 @@ export async function runLoop({
         text(start && item.answer.length === start && delta ? '\n\n' + delta : delta);
       }
       const output = reply?.(streamTextDelta);
-      let sent = messages.concat(additions);
-      let startedOutput = false;
-      const attempt = (active, onTool) =>
-        transport.step(sent, (options, input, started) => {
+      const sent = prefix.concat(messages, additions);
+      const send = (active, onTool) =>
+        transport.step(sent, (options, input) => {
           trace?.begin('chat');
           const stream = request(
             { ...options, instructions, tools, messages: input },
             active,
             output?.text ?? streamTextDelta,
-            () => {
-              startedOutput = true;
-              started();
-              delivered();
-            },
-            onTool &&
-              ((part) => {
-                if (part.type === 'tool-input-start') {
-                  startedOutput = true;
-                  started();
-                }
-                onTool(part);
-              }),
+            delivered,
+            onTool,
             trace,
           );
           trace?.observe(stream);
           return stream;
         });
-      const send = async (active, onTool) => {
-        try {
-          return await attempt(active, onTool);
-        } catch (error) {
-          if (startedOutput || active.aborted || !rejectsInlineVideo(error)) throw error;
-          const next = await prepareVideos(messages, config, active, item, 'frames');
-          if (next.every((message, i) => message === messages[i])) throw error;
-          messages.splice(0, messages.length, ...next);
-          sent = messages.concat(additions);
-          transport.commit();
-          return attempt(active, onTool);
-        }
-      };
       const step = python
         ? await streamPython(send, python, execute, signal, messages, item.notes, streamCode, previewCode)
         : await send(signal);
       signal.throwIfAborted();
       delivered();
-      item.deployment = deployment(transport.status.protocol);
       usage(step.usage);
       const result = output?.finish(step.text);
       item.reason = step.finishReason;
@@ -542,7 +514,9 @@ export async function runLoop({
       const assistant = step.response.messages.filter((m) => m.role === 'assistant');
       if (!python || !calls.length) messages.push(...assistant);
 
-      transport.commit(assistant.length ? messages.slice(0, sent.length + assistant.length) : undefined);
+      const offset = sent.length - prefix.length;
+      if (assistant.length) sent.push(...messages.slice(offset, offset + assistant.length));
+      transport.commit(assistant.length ? sent : undefined);
       measured = (step.usage.totalTokens || 0) - overhead;
       if (!calls.length) {
         const queued = () => item.notes.some((n) => n.state === 'queued') || receive?.() || sensors?.();

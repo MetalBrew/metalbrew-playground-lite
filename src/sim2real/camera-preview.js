@@ -40,10 +40,12 @@ export function streamCamera(connection, name, canvas, onError, painted) {
   async function update() {
     if (running) return;
     running = true;
+    let after;
     try {
       while (!stopped && !document.hidden) {
-        const frame = await connection.request('camera', { name, preview: true });
+        const frame = await connection.request('camera', { name, after, preview: true });
         if (stopped || document.hidden) break;
+        if (frame) after = frame.sequence;
         let bitmap;
         try {
           if (frame) bitmap = await createImageBitmap(new Blob([frame.jpeg], { type: 'image/jpeg' }));

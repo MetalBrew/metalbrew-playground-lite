@@ -17,7 +17,7 @@ import {
   setSceneRoute,
 } from './scenes/index.js';
 import { loadDemo, demoFor, controllerResources } from './demos/index.js';
-import { currentTheme, observeTheme } from './ui/theme.js';
+import { currentTheme, observeTheme, useWorkshopDecorations } from './ui/theme.js';
 import observer from 'virtual:playground-observer';
 import { Downloads, manifest } from './scenes/downloads.js';
 import {
@@ -655,6 +655,7 @@ async function loadSelection(
     ui.endDemo();
   }
   current = name;
+  useWorkshopDecorations(sceneCategory(name) === workshop);
   if (entry.teleop === false || demo) stopInputs();
   const loadingStarted = performance.now();
   sceneView.classList.remove('is-resetting');
@@ -1284,6 +1285,7 @@ function leaveWorkspace({ preserveUI = false } = {}) {
   visual?.dispose();
   visual = null;
   current = modelName = metadata = targets = snapshot = null;
+  useWorkshopDecorations(false);
   if (preserveUI)
     return () => {
       releaseUI?.();

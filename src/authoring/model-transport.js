@@ -9,10 +9,6 @@ const deployment = (c) => [c.baseUrl, c.model, c.protocol || '', protocol(c), !!
 export function transportStatus(config) {
   return latest.get(deployment(config));
 }
-export function activeProtocol(config) {
-  const recent = transportStatus(config);
-  return recent?.retryAfter > Date.now() ? recent.protocol : protocol(config);
-}
 export function observeTransport(update) {
   events.addEventListener('change', update);
   return () => events.removeEventListener('change', update);
@@ -96,43 +92,25 @@ function socketRequest(socket, { body, signal }) {
   });
 }
 
-function alternative(kind, error, detail) {
-  const unsupported =
-    [404, 405, 501].includes(error.statusCode) ||
-    (/endpoint|route|responses api|interactions api|\/responses|\/interactions/i.test(detail) &&
-      /unsupported|unknown|unrecognized|not supported|not implemented|not found/i.test(detail));
-  if (!unsupported || /model[_ ]not[_ ]found/i.test(detail)) return;
-  if (kind === 'responses') return 'chat';
-  if (kind === 'interactions') return 'google';
-}
-
 export async function modelTransport(config, trace, debug, signal, probe = false) {
   signal.throwIfAborted();
   const key = deployment(config);
-  const recent = latest.get(key);
-  const reuse = !probe && recent?.retryAfter > Date.now();
-  let kind = reuse ? recent.protocol : protocol(config);
-  const reasons = new Set(reuse ? recent.reasons : []);
+  const kind = protocol(config);
+  const reasons = probe ? [] : latest.get(key)?.reasons.slice() ?? [];
   let socket, mode, previous, anchor, status;
-  const record = (data) => debug?.record('api.transport', data);
-  function fallback(reason) {
-    reasons.add(reason);
-    record({ protocol: kind, reason });
-  }
   function close() {
     socket?.close();
     socket = undefined;
   }
-  let adapter = await languageModel({ ...config, protocol: kind }, send);
+  const adapter = await languageModel(config, send);
   signal.throwIfAborted();
-  if (kind === 'responses' && !reasons.has('socket')) {
+  if (kind === 'responses' && !reasons.includes('socket')) {
     try {
       socket = await connect(config, signal);
-      if (!socket) fallback('socket');
     } catch {
       signal.throwIfAborted();
-      fallback('socket');
     }
+    if (!socket) reasons.push('socket');
   }
   function send(url, init) {
     const request = mode && socket ? (_, options) => socketRequest(socket, options) : fetch;
@@ -145,91 +123,41 @@ export async function modelTransport(config, trace, debug, signal, probe = false
         providerOptions: { [provider]: { ...adapter.providerOptions?.[provider], ...values } },
       };
     }
-    const store = !socket && config.storeResponses === true && !reasons.has('continuation');
+    const store = !socket && config.storeResponses === true && !reasons.includes('continuation');
     const id = incremental ? previous : undefined;
     if (kind === 'responses') return withOptions('openai', { store, previousResponseId: id });
     if (kind === 'interactions') return withOptions('google', { store, previousInteractionId: id });
-    if (kind === 'anthropic' && !reasons.has('cache'))
-      return withOptions('anthropic', { cacheControl: { type: 'ephemeral' } });
+    if (kind === 'anthropic') return withOptions('anthropic', { cacheControl: { type: 'ephemeral' } });
     return adapter;
   }
   return {
     close,
-    get adapter() {
-      return adapter;
-    },
+    adapter,
     get status() {
       return status;
     },
     async step(messages, invoke, verify) {
-      const offset = anchor && anchor.every((message, i) => message === messages[i]) ? anchor.length : 0;
-      if (!offset) previous = undefined;
-      for (;;) {
-        signal.throwIfAborted();
-        if (socket && socket.readyState !== 1) {
-          close();
-          fallback('socket');
+      signal.throwIfAborted();
+      if (socket && socket.readyState !== 1) throw Error('Responses WebSocket interrupted');
+      const incremental = !!previous && !!anchor?.length && anchor.every((message, i) => message === messages[i]);
+      mode = socket ? 'responses-ws' : incremental ? kind + '-http' : 'http-sse';
+      const attempt = { protocol: kind, mode, incremental, reasons };
+      debug?.record('api.transport', attempt);
+      try {
+        const step = await invoke(options(incremental), incremental ? messages.slice(anchor.length) : messages);
+        const continuation = incremental ? verify?.(step) : undefined;
+        if (continuation === false) reasons.push('continuation');
+        previous = undefined;
+        if (!reasons.includes('continuation')) {
+          if (kind === 'responses') previous = step.providerMetadata?.openai?.responseId;
+          if (kind === 'interactions' && config.storeResponses) previous = step.providerMetadata?.google?.interactionId;
         }
-        const incremental = !!previous && !reasons.has('continuation');
-        mode = socket ? 'responses-ws' : incremental ? kind + '-http' : 'http-sse';
-        const attempt = { protocol: kind, mode, incremental };
-        record({ ...attempt, reasons: [...reasons] });
-        let output = false;
-        try {
-          const step = await invoke(
-            options(incremental),
-            incremental ? messages.slice(offset) : messages,
-            () => {
-              output = true;
-            },
-          );
-          previous =
-            kind === 'responses'
-              ? step.providerMetadata?.openai?.responseId
-              : kind === 'interactions' && config.storeResponses
-                ? step.providerMetadata?.google?.interactionId
-                : undefined;
-          const continuation = incremental ? verify?.(step) : undefined;
-          if (continuation === false) fallback('continuation');
-          const retryAfter = reuse ? recent.retryAfter : reasons.size ? Date.now() + 300000 : 0;
-          status = { ...attempt, continuation, reasons: [...reasons], retryAfter };
-          latest.set(key, status);
-          events.dispatchEvent(new Event('change'));
-          return step;
-        } catch (error) {
-          if (output || signal.aborted || [401, 403, 429].includes(error.statusCode)) throw error;
-          const detail = [error.message, error.responseBody].join(' ');
-          const lost =
-            incremental &&
-            /previous[_ ](response|interaction)|(?:response|interaction)[_ ]not[_ ]found|no tool call found/i.test(
-              detail,
-            );
-          if (socket && (lost || /WebSocket|unsupported.*response.create|upgrade required/i.test(detail))) {
-            close();
-            fallback('socket');
-          } else if (
-            lost ||
-            (config.storeResponses &&
-              !socket &&
-              !reasons.has('continuation') &&
-              /\bstore\b.{0,50}(?:unsupported|false|not supported)/i.test(detail))
-          ) {
-            previous = undefined;
-            fallback('continuation');
-          } else if (kind === 'anthropic' && !reasons.has('cache') && /cache_control/i.test(detail)) {
-            fallback('cache');
-          } else {
-            const next = !config.protocol && alternative(kind, error, detail);
-            if (!next) throw error;
-            close();
-            fallback(kind);
-            kind = next;
-            previous = undefined;
-            adapter = await languageModel({ ...config, protocol: kind }, send);
-          }
-        } finally {
-          mode = undefined;
-        }
+        status = { ...attempt, continuation };
+        latest.set(key, status);
+        events.dispatchEvent(new Event('change'));
+        return step;
+      } finally {
+        mode = undefined;
       }
     },
     commit(prefix) {

@@ -383,18 +383,16 @@ test('A completed step is reused across turns, explicit protocol switch strips i
   assert.equal(previous.messages[1].content.length, 2);
 });
 
-test('Auto falls back to Chat on an unavailable endpoint while pinned Responses stays stateless', async (t) => {
+test('Auto and pinned Responses report an unavailable endpoint without replay', async (t) => {
   const auto = { ...config, baseUrl: 'https://nowcoding.ai/v1', model: 'gpt-6.3-astra', effort: 'low' };
   let attempts = 0;
   const state = setup(t, (body) => {
     attempts++;
-    if (body.messages) return stream('fallback');
     assert.equal(body.store, false);
     assert(body.include.includes('reasoning.encrypted_content'));
     return Response.json({ error: { message: 'Unknown endpoint' } }, { status: 404 });
   });
-  await runLoop({ ...state.options, config: auto });
-  assert.equal(state.item.answer, 'fallback');
+  await assert.rejects(runLoop({ ...state.options, config: auto }), /Unknown endpoint/);
   await assert.rejects(
     runLoop({
       ...state.options,
@@ -403,7 +401,7 @@ test('Auto falls back to Chat on an unavailable endpoint while pinned Responses 
     }),
     /Unknown endpoint/,
   );
-  assert.equal(attempts, 3);
+  assert.equal(attempts, 2);
 });
 
 test('RUA only accepts a leading outcome on a complete final reply, keeping provider history intact', async (t) => {

@@ -383,8 +383,7 @@ def move(arm, op, args, start):
                 )
             return result
         robot.rua_command = {}
-        if gripper and jaw is None:
-            before = arm.gripper.feedback()
+        before = arm.gripper.feedback() if gripper and jaw is None else None
         actual = arm.follow(
             state,
             path,
@@ -393,11 +392,6 @@ def move(arm, op, args, start):
             grip,
             [hand.interpolate(values) for hand, values in shapes.items()],
         )
-        if jaw is not None:
-            feedback = arm.gripper.settle(state, jaw)
-            state.sample()
-            q = arm.kinematic_angles(state.q, required=False)
-            actual = arm.pose_at(q) if q is not None else None
         robot.rua_command = {state.names[i]: state.applied[:, i].tolist() for i in axes}
         result = {
             "ok": True,
@@ -418,10 +412,9 @@ def move(arm, op, args, start):
                 "left": pack_pose(robot.left.pose_at(state.q)),
                 "right": result["tcp"],
             }
-        if jaw is not None:
-            result.update(feedback)
-        elif gripper:
+        if gripper:
             result.update(arm.gripper.feedback())
+        if before is not None:
             for key in ("width_m", "effort"):
                 if before[key] is not None and result[key] is not None:
                     result["delta_" + key] = result[key] - before[key]

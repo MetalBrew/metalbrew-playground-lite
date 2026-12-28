@@ -614,7 +614,6 @@ export default {
     pose: 'Compare the phone’s orientation with the robot’s hand',
     waiting: 'Wait for the scene and sensors and keep this page visible.',
     disconnected: 'Phone disconnected. Pair again.',
-    interrupted: 'Input interrupted. Release and hold again.',
     checkNetwork: 'Cannot reach the pairing service. Check your network.',
     active: 'Controlling',
     release: 'Release to hold position. Press and hold to move or rotate.',
@@ -1006,9 +1005,6 @@ export default {
     transportReasons: {
       socket: 'Direct WebSocket unavailable',
       continuation: 'Continuation unavailable',
-      responses: 'Responses unavailable',
-      interactions: 'Interactions unavailable',
-      cache: 'Cache option unsupported',
     },
     declared: 'Listed by provider',
     image: 'Image recognition',

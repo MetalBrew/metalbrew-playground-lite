@@ -262,17 +262,14 @@ export function createPhone(actions) {
       if (!Number.isSafeInteger(message.request) || message.request <= lastRequest) return;
       lastRequest = message.request;
       stopInput();
-      const q = message.quaternionWXYZ,
-        age = performance.now() - message.time;
+      const q = message.quaternionWXYZ;
       if (
         !sceneReady ||
         paused ||
         !targets ||
         sensor !== 'ready' ||
         message.calibration !== calibration ||
-        !Number.isFinite(age) ||
-        age > STALE_MS ||
-        age < -100 ||
+        !Number.isFinite(message.time) ||
         !Array.isArray(q) ||
         q.length !== 4 ||
         !q.every(Number.isFinite) ||
@@ -290,10 +287,7 @@ export function createPhone(actions) {
         position: new Vector3().setFromMatrixPosition(anchor),
         rotation: new Quaternion().setFromRotationMatrix(anchor),
         reference: new Quaternion(q[1], q[2], q[3], q[0]).normalize().invert(),
-        lastPose: message.time,
       };
-      clearTimeout(timer);
-      watchPose();
       send({ type: 'begin', request: message.request, epoch: active.epoch });
       sendState();
     } else if (message.type === 'stop') {
@@ -302,33 +296,21 @@ export function createPhone(actions) {
   }
   function watchPose() {
     timer = undefined;
-    const now = performance.now();
-    if (active && (now - active.lastPose >= STALE_MS || !peer.connected)) stopInput(msg.phone.interrupted);
-    doll?.state({ side, closed: grips[side], enabled: !!active, stale: now - lastPreview >= STALE_MS });
-    const remaining = STALE_MS - (now - (active?.lastPose ?? lastPreview));
+    const remaining = STALE_MS - (performance.now() - lastPreview);
     if (remaining > 0) timer = setTimeout(watchPose, remaining);
+    else doll?.state({ side, closed: grips[side], enabled: !!active, stale: true });
   }
   function pose(buffer) {
     if (!actions.isActive() || document.hidden || sensor !== 'ready') return;
-    const value = sample,
-      now = performance.now();
-    if (
-      !readPose(buffer, value) ||
-      value.calibration !== calibration ||
-      value.sequence <= previewSequence ||
-      value.time <= lastPreview ||
-      now - value.time > STALE_MS ||
-      value.time - now > 100
-    )
+    const value = sample;
+    if (!readPose(buffer, value) || value.calibration !== calibration || value.sequence <= previewSequence)
       return;
     previewSequence = value.sequence;
-    lastPreview = value.time;
-    timer ??= setTimeout(watchPose, STALE_MS - (now - value.time));
+    lastPreview = performance.now();
+    timer ??= setTimeout(watchPose, STALE_MS);
     doll?.orientation(value.quaternion);
     doll?.state({ side, closed: grips[side], enabled: !!active, stale: false });
-    if (!active || !sceneReady || paused || value.epoch !== active.epoch || value.time <= active.lastPose)
-      return;
-    active.lastPose = value.time;
+    if (!active || !sceneReady || paused || value.epoch !== active.epoch) return;
     delta.copy(value.quaternion).multiply(active.reference);
     rotation.copy(mapping).multiply(delta).multiply(inverseMapping).multiply(active.rotation).normalize();
     position.copy(value.position).applyQuaternion(mapping).add(active.position);

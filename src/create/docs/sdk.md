@@ -245,7 +245,7 @@ f = robot.look("head", grid=True)
   `robot.arc(center, angle, axis="z")` 绕轴转动位置和姿态。弧角及 yaw、pitch、roll 用度，关节用弧度，四元数顺序 wxyz。
   可选 `dry_run=True` 只规划路径，读 `.ok` 和失败时的 `.why`。预演不预测道具接触。
   升降柱上升 Δh 后，静止物体在基座系的 z 减少 Δh，应重新观测。
-  真机单独移动手臂后读取新反馈，关节接近目标或短时稳定即返回，最多约 0.6 秒。指令完成仍需结合实测误差判断。
+  手臂和夹爪按轨迹时长执行，结束时返回当前读数，不等待新反馈或停稳。
   姿态可调时，`goto(..., yaw=[0,-15,-30], pitch=[10,5], dry_run=True)` 一次请求按偏航角顺序逐组预演俯仰角。可只给一个轴传列表。首个可行组合在 `.yaw`、`.pitch`，此前失败原因在 `.rejected`。实际移动只接受单个角度。逆解未收敛时，`segment/segments` 标出失败路径步，`ik_error` 为该步残差。
   KeyIK 需要腰部和双臂的实测关节角。其他关节反馈缺失时跳过受影响的下游连杆，仍检查可测部分，预演返回 `warning`。
   RUA 在 SIM 和 REAL 按关节路径采样估计本机自碰撞，按最大关节变化 0.025 弧度细分，不另加间隙。模型穿透超过 1 毫米会拒绝动作，允许从已有接触中退出。预演返回 `.ok=False` 和 `.why`，实际调用在该动作下发前抛错，需调整目标或增加途经点。检查不涵盖环境、其他机器人或采样点间的连续碰撞。
@@ -256,7 +256,7 @@ f = robot.look("head", grid=True)
   `goto` 和 `arc` 可用 `hand=` 同步改变同侧手型。
 - `robot.write_chain(angles, side="left", duration=1)` 按 `robot.state().chains["left"]` 顺序一次同步写入腰和左臂。用 `write` 字典可选关节或同步双臂，共用腰部目标。两者均可在 SIM 和 REAL 传 `dry_run=True`，从当前反馈检查限位和自碰撞，不申请真机写入权。成功返回 `.ok`、`.joints`、`.duration`（秒），反馈不全时查看 `.get("warning")`，预检失败查看 `.why`。
 - `robot.write(joints, duration=1)`、`robot.hands(left=L, right=R)`、`robot.gripper("open")` 和 `robot.home()` 都会驱动设备。
-  RUA 的 `gripper` 和带 `grip=` 的移动返回 `jaw_state`。开度距目标不超过 1 毫米为 `reached`，连续 120 毫秒内相对参考开度变化不超过 0.5 毫米为 `stationary`，等待约 0.6 秒仍未确认则为 `unconfirmed`。停稳不代表抓牢，结合实测开度和试提时物体是否跟随判断。
+  `gripper` 和带 `grip=` 的移动返回实测 `width_m` 和 `effort`，缺测项为 `None`。结合开度和试提时物体是否跟随判断是否抓牢。
   需要回位时，移动前先用 `robot.state()` 记录本轮起点。REAL 读取状态和相机不申请控制，不用仿真数据补全。SIM 首次使用时进入工作姿态。
   REAL 首次控制进入 Playground RUN。同页任务结束或取消后保留最后目标。离开例程或点击「回到 IDLE」时恢复待机，保留配对，不请求失能。切页回位期间，新控制申请等待机端允许。网关拒绝单帧时，RUA 结束当前动作并返回原因；根据实测状态重新规划，不自动重发被拒动作。
 - `goto` 和 `arc` 的 `dry_run=True` 返回末点关节解的正运动学残差。用 `ik_error[side]` 读取位置误差 `error_m` 和旋转误差 `err_deg`。该值不包含真机跟踪误差。预演时长 `duration` 包含夹爪行程所需时间，向上取整到控制周期。
@@ -273,7 +273,7 @@ f = robot.look("head", grid=True)
   - 闭爪前 `robot.record("left")` 启动单路腕相机与同侧夹爪，可指定不同相机与夹爪，如 `robot.record("head", side="left")`。目标 30 Hz，保留最近 10 秒，最多 300 帧和 300 个夹爪样本，60 秒自动停止。动作后及时 `robot.stop_recording()`，下一次启动替换旧片段，本轮结束释放。用 `robot.recording()` 检查 active、frames、samples、actions。
   - `r=robot.review(-2,0,origin="end",action=-1,interval=.2,count=12,width=256)` 以末次动作结束为零点，按秒偏移显示拼图和曲线。可指定与录制一致的 cam、side。origin 支持 latest（默认，当前或停止时刻）、start/end（按 actions 索引，不含预演）、observe/previous（最近/前次观测，本次首次观测之前以启动为界）。间隔至少 1/30 秒，最多 12 帧，单帧最大 320×180，宽度参数 96–320。读取 r.frames、r.images 和 r.curve（含基座系 tcp_m、width_m 和 effort），按实际采样相对时间 t 比较。迟到帧可能丢失，图像和夹爪采样异步，无物体真值。truncated 提示超出保留范围或帧数上限。
   - `robot.watch_joints(names)` 订阅一组关节，空参取消。`m["sensors"]["joints"]` 中的 `joints` 与 `s.joints` 格式一致；`time` 为快照秒数，`age_ms` 为收到该样本后的毫秒数。检查缺测与 `error`。
-  - RUA 聊天中，夹爪向内闭合、停稳在目标以外且开度大于 2 毫米时，自动订阅该侧夹持监测。下一次成功调爪会重新评估自动订阅。手动订阅优先，直到显式取消或任务结束。
+  - RUA 聊天中，闭爪指令结束时实测开度大于 2 毫米且大于目标开度，自动订阅该侧夹持监测。下一次成功调爪会重新评估自动订阅。手动订阅优先，直到显式取消或任务结束。
   - 聊天中执行 `goto` 或 `arc` 后检查 `.get("warning")`。实测位置误差超过 12 毫米提示 `position_error`。未指定夹爪目标时，开度相对运动前或自动订阅基准缩小至少 2 毫米提示 `possible_slip`，并更新基准。此项动作检查独立于手动监测的窗口和阈值。提醒用空格分隔，也进入传感器事件队列。它们不改变 `.ok`，实际到位和抓稳仍需按任务容差、负载和图像判断。
   - `robot.watch_grip("left", window_s=1, drop_m=.002, closed_m=.002)` 订阅实测开度和驱动力矩。抓稳后启用，可用 `enabled=False` 取消。窗口至多 20 秒或 512 个样本。开度低于闭合阈值或窗口内至少三个有效样本且累计缩小到阈值时检查趋势。下降区间占比达到 60% 或最近三个样本内缩小到阈值均会提醒。反馈缺失另报。告警本身不会中断或收紧夹爪。
   - `robot.launch("goto", xyz, side="left")` 异步提交一个动作，也支持 `arc`、`write`、`keyframes`、`gripper`、`hands` 和 `lift`。`m=robot.monitor(timeout=.25, history=True)` 读取最近状态和未消费事件，有事件即返回。用 `m["sensors"]["grip.left"]["history"]` 查看时间、开度与力矩。未消费的事件随下一次推理发送。需要快速干预时让模型在本地 Python 写判断。

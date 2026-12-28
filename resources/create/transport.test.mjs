@@ -93,13 +93,13 @@ function loop(configOverride = config) {
   return { item, run, calls: () => calls };
 }
 
-for (const fallback of [false, true])
-  test('Responses HTTP only sends new tool results, fallback=' + fallback, async (t) => {
+for (const rejected of [false, true])
+  test('Responses HTTP sends new tool results once, rejected=' + rejected, async (t) => {
     const requests = [];
     t.mock.method(globalThis, 'fetch', async (_, init) => {
       const body = JSON.parse(init.body);
       requests.push(body);
-      if (fallback && body.previous_response_id)
+      if (rejected && body.previous_response_id)
         return Response.json(
           { error: { code: 'previous_response_not_found', message: 'Previous response not found' } },
           { status: 400 },
@@ -107,21 +107,18 @@ for (const fallback of [false, true])
       return stream(requests.length === 1);
     });
     const task = loop();
-    await task.run();
+    if (rejected) await assert.rejects(task.run(), /Previous response not found/);
+    else await task.run();
     assert.equal(task.calls(), 1);
-    assert.equal(requests.length, fallback ? 3 : 2);
+    assert.equal(requests.length, 2);
     assert.equal(requests[1].previous_response_id, 'resp_1');
     assert.deepEqual(
       requests[1].input.filter((i) => i.type).map((i) => i.type),
       ['function_call_output'],
     );
     assert.equal(requests[1].input.at(-1).output, 'result');
-    if (fallback) {
-      assert(!requests[2].previous_response_id);
-      assert(requests[2].input.some((i) => i.type === 'function_call'));
-    }
-    assert.equal(task.item.answer, 'OK');
-    assert.equal(transportStatus(config).incremental, !fallback);
+    assert.equal(task.item.answer, rejected ? '' : 'OK');
+    assert.equal(transportStatus(config).incremental, !rejected);
   });
 test('Responses WS keeps a connection, forwards deltas, closes after the task and never retries live output', async (t) => {
   const requests = [];
@@ -201,7 +198,7 @@ test('image window preserves latest batch, user images and local originals', () 
   assert.equal(imageWindow(win.messages), undefined);
 });
 
-test('WS loss before output tries HTTP continuation then full SSE without repeating the action', async (t) => {
+test('WS loss before output does not replay the action or resend over HTTP', async (t) => {
   const Native = globalThis.WebSocket;
   globalThis.location = new URL('http://localhost:5173');
   t.after(() => {
@@ -227,27 +224,16 @@ test('WS loss before output tries HTTP continuation then full SSE without repeat
       this.onclose?.();
     }
   };
-  const http = [];
-  t.mock.method(globalThis, 'fetch', async (_, init) => {
-    const body = JSON.parse(init.body);
-    http.push(body);
-    if (body.previous_response_id)
-      return Response.json({ error: { message: 'unsupported previous_response_id' } }, { status: 400 });
-    return stream(false);
-  });
+  const http = t.mock.method(globalThis, 'fetch', async () => stream(false));
   const task = loop({ ...config, baseUrl: 'https://compatible.example/custom/v1' });
-  await task.run();
+  await assert.rejects(task.run(), /WebSocket interrupted/);
   assert.equal(task.calls(), 1);
-  assert.equal(task.item.answer, 'OK');
-  assert.equal(http.length, 2);
-  assert.equal(http[0].previous_response_id, 'resp_1');
-  assert.equal(http[1].previous_response_id, undefined);
-  assert.equal(http[1].input.filter((row) => row.type === 'function_call').length, 1);
+  assert.equal(http.mock.callCount(), 0);
   const trace = task.item.debug.events;
   assert(!JSON.stringify(trace).includes(config.apiKey));
   assert.deepEqual(
     trace.filter((e) => e.type === 'api.request').map((e) => e.transport),
-    ['responses-ws', 'responses-ws', 'responses-http', 'http-sse'],
+    ['responses-ws', 'responses-ws'],
   );
 });
 
@@ -342,7 +328,7 @@ for (const storeResponses of [true, false])
     },
   );
 
-test('Unavailable Gemini Interactions falls back to GenerateContent at the same base', async (t) => {
+test('Unavailable Gemini Interactions never replays on another endpoint', async (t) => {
   const google = {
     ...config,
     baseUrl: 'https://gemini.example/custom',
@@ -354,26 +340,13 @@ test('Unavailable Gemini Interactions falls back to GenerateContent at the same 
   const urls = [];
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     urls.push(String(url));
-    if (urls.length === 1) return Response.json({ error: { message: 'Unknown endpoint' } }, { status: 404 });
-    const body = JSON.parse(init.body);
-    assert(!('store' in body));
-    assert(body.contents.length);
-    return sse([
-      { candidates: [{ content: { role: 'model', parts: [{ text: 'OK' }] }, finishReason: 'STOP' }] },
-    ]);
+    return Response.json({ error: { message: 'Unknown endpoint' } }, { status: 404 });
   });
-  const task = loop(google);
-  await task.run();
-  assert.equal(task.item.answer, 'OK');
-  assert.deepEqual(urls, [
-    google.baseUrl + '/interactions',
-    google.baseUrl + '/models/gemini-test:streamGenerateContent?alt=sse',
-  ]);
-  assert.equal(transportStatus(google).protocol, 'google');
-  assert.deepEqual(transportStatus(google).reasons, ['interactions']);
+  await assert.rejects(loop(google).run());
+  assert.deepEqual(urls, [google.baseUrl + '/interactions']);
 });
 
-test('Anthropic Messages retries only the rejected cache option, never sends continuation IDs', async (t) => {
+test('Anthropic Messages reports rejected cache options without replay', async (t) => {
   const anthropic = {
     ...config,
     baseUrl: 'https://claude.example/v1',
@@ -385,37 +358,15 @@ test('Anthropic Messages retries only the rejected cache option, never sends con
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     assert.equal(String(url), anthropic.baseUrl + '/messages');
     requests.push(JSON.parse(init.body));
-    if (requests.length === 1)
-      return Response.json(
-        { type: 'error', error: { type: 'invalid_request_error', message: 'Unexpected cache_control' } },
-        { status: 400 },
-      );
-    return sse([
-      {
-        type: 'message_start',
-        message: {
-          id: 'msg',
-          model: anthropic.model,
-          role: 'assistant',
-          type: 'message',
-          content: [],
-          usage: { input_tokens: 4, output_tokens: 1 },
-        },
-      },
-      { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
-      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'OK' } },
-      { type: 'content_block_stop', index: 0 },
-      { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 1 } },
-      { type: 'message_stop' },
-    ]);
+    return Response.json(
+      { type: 'error', error: { type: 'invalid_request_error', message: 'Unexpected cache_control' } },
+      { status: 400 },
+    );
   });
-  const task = loop(anthropic);
-  await task.run();
-  assert.equal(task.item.answer, 'OK');
+  await assert.rejects(loop(anthropic).run(), /cache_control/);
+  assert.equal(requests.length, 1);
   assert.deepEqual(requests[0].cache_control, { type: 'ephemeral' });
-  assert(!('cache_control' in requests[1]));
-  assert(!('previous_response_id' in requests[1]));
-  assert.deepEqual(transportStatus(anthropic).reasons, ['cache']);
+  assert(!('previous_response_id' in requests[0]));
 });
 
 test('Authentication and quota errors never cause a protocol change or replay', async (t) => {

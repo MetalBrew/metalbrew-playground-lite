@@ -270,7 +270,7 @@ export function openSettings(section = 'general', provider = 'llm') {
     resetAPI();
     enableBridge(false);
     setThemeMode('auto');
-    setHolidayDecorations(true);
+    setHolidayDecorations();
     setPerformanceMode(defaultPerformanceMode);
     if (locale !== 'zh') switchLanguage();
     sync();

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateText } from 'ai';
 import { languageModel } from '../../src/authoring/language-model.js';
-import { prepareVideos, rejectsInlineVideo, videoMode } from '../../src/create/video.js';
+import { prepareVideos, videoMode } from '../../src/create/video.js';
 
 const file = {
   type: 'file',
@@ -20,9 +20,6 @@ test('Native video input respects the configured protocol and declared modalitie
     'frames',
   );
   assert.equal(videoMode({ protocol: 'chat', metadata: { input_modalities: ['video'] } }), 'inline');
-  assert.ok(rejectsInlineVideo({ statusCode: 400, message: 'Unsupported video_url' }));
-  assert.ok(!rejectsInlineVideo({ statusCode: 401, message: 'video service' }));
-  assert.ok(!rejectsInlineVideo({ statusCode: 422, message: 'invalid tool' }));
 });
 
 for (const protocol of ['chat', 'google', 'interactions']) {

@@ -131,7 +131,7 @@ test('a sudden slip after a steady hold does not need a long downward trend', ()
   assert.equal(curve.sample({ time: 0.8, width_m: 0.005 }).alert, 'closing_trend');
 });
 
-test('a stalled close starts a grip watch that survives previews, rejection and idle time', async () => {
+test('a close with a measured gap starts a grip watch that survives previews, rejection and idle time', async () => {
   let callback, result;
   const lifetime = new AbortController();
   const m = monitor({
@@ -148,8 +148,8 @@ test('a stalled close starts a grip watch that survives previews, rejection and 
     return JSON.parse((await m.execute(JSON.stringify({ side: 'left', ...args }))).json);
   };
   const close = { op: 'gripper', opening: 'close' };
-  const held = { jaw_state: 'stationary', width_m: 0.06263, effort: 3 };
-  await send(close, { jaw_state: 'reached', width_m: 0.001 });
+  const held = { width_m: 0.06263, effort: 3 };
+  await send(close, { width_m: 0.001 });
   assert(!callback);
   await send(close, held);
   callback({ time: 1, ...held });
@@ -167,7 +167,7 @@ test('a stalled close starts a grip watch that survives previews, rejection and 
   assert.equal(m.receive().data.events[0].alert, empty.warning);
   const retreat = await send({ op: 'goto' }, { ok: true, width_m: 0, delta_width_m: 0 });
   assert(!retreat.warning);
-  await send({ op: 'gripper', opening: 0.078 }, { jaw_state: 'reached', width_m: 0.078 });
+  await send({ op: 'gripper', opening: 0.078 }, { width_m: 0.078 });
   assert(!callback);
   await m.request({
     op: 'watch', kind: 'grip', side: 'left', enabled: true,
@@ -175,7 +175,7 @@ test('a stalled close starts a grip watch that survives previews, rejection and 
   });
   const manual = callback;
   await send(close, held);
-  await send({ op: 'arc', grip: 'open' }, { jaw_state: 'reached', width_m: 0.104 });
+  await send({ op: 'arc', grip: 'open' }, { width_m: 0.104 });
   assert.equal(callback, manual);
   lifetime.abort();
   assert(!callback);

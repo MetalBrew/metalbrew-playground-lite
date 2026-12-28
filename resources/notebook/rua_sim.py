@@ -138,7 +138,7 @@ robot.gripper(.082, side=side)
 z = .744 - .55 - robot.state().lift['height'] + .025
 step(z)
 grasp = robot.gripper("close", side=side)
-assert grasp.jaw_state == "stationary" and grasp.width_m > .055, grasp
+assert grasp.width_m > .055, grasp
 step(z+.035)
 step(.12)
 step(.12,.31,.25,0)

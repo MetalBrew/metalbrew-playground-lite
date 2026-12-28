@@ -5,19 +5,34 @@ import Sun from '@icon-park/svg/es/icons/Sun';
 import Moon from '@icon-park/svg/es/icons/Moon';
 import Computer from '@icon-park/svg/es/icons/Computer';
 
-const holidayKey = 'metalbrew.holidayDecorations';
 const holidayListeners = new Set();
-export let holidayDecorations = true;
-try {
-  holidayDecorations = localStorage.getItem(holidayKey) !== 'false';
-} catch {}
+function decorations(key, initial) {
+  let enabled = initial;
+  try {
+    const value = localStorage.getItem(key);
+    if (value !== null) enabled = value === 'true';
+  } catch {}
+  return { key, initial, enabled };
+}
+const builtin = decorations('metalbrew.holidayDecorations', true);
+const workshop = decorations('metalbrew.workshop.holidayDecorations', false);
+let preference = builtin;
+export let holidayDecorations = builtin.enabled;
 
-export function setHolidayDecorations(enabled) {
+export function useWorkshopDecorations(active) {
+  preference = active ? workshop : builtin;
+  setHolidayDecorations(preference.enabled);
+}
+
+export function setHolidayDecorations(enabled = preference.initial) {
+  if (preference.enabled !== enabled) {
+    preference.enabled = enabled;
+    try {
+      localStorage.setItem(preference.key, String(enabled));
+    } catch {}
+  }
   if (holidayDecorations === enabled) return;
   holidayDecorations = enabled;
-  try {
-    localStorage.setItem(holidayKey, String(enabled));
-  } catch {}
   for (const listener of holidayListeners) listener(enabled);
 }
 

@@ -53,7 +53,6 @@ export function createGestureDesktop(actions) {
     expiry,
     connection,
     hasShownGuide = false,
-    remoteTimer,
     remoteHandTimer;
   let paused = false,
     scale = 1;
@@ -175,7 +174,6 @@ export function createGestureDesktop(actions) {
   }
 
   function stopRemote() {
-    clearTimeout(remoteTimer);
     remoteInput.anchor = null;
     remoteInput.epoch = 0;
     phone?.preview.active(false);
@@ -195,8 +193,6 @@ export function createGestureDesktop(actions) {
     if (buffer.byteLength === POSE_BYTES + handPreviewBytes) receivePose(buffer.slice(0, POSE_BYTES));
     const hand = readHandPreview(buffer);
     if (!hand || hand.camera !== connection.sequence || hand.sequence <= connection.lastHand) return;
-    const age = performance.now() - hand.time;
-    if (age > STALE_MS || age < -100) return;
     connection.lastHand = hand.sequence;
     phone.preview.drawHand(hand.points, hand.width, hand.height);
     clearTimeout(remoteHandTimer);
@@ -213,8 +209,6 @@ export function createGestureDesktop(actions) {
       value.sequence <= connection.lastPose
     )
       return;
-    const age = performance.now() - value.time;
-    if (age > STALE_MS || age < -100) return;
     connection.lastPose = value.sequence;
     if (value.epoch !== remoteInput.epoch) {
       remoteInput.anchor = null;
@@ -222,8 +216,6 @@ export function createGestureDesktop(actions) {
       phone.preview.active(true);
     }
     target.update(remoteInput, connection.mirrored, scale);
-    clearTimeout(remoteTimer);
-    remoteTimer = setTimeout(stopRemote, STALE_MS);
   }
 
   function phoneControl(message) {

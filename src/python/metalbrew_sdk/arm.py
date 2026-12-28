@@ -12,18 +12,6 @@ POSITION_STEP = 0.008
 ANGLE_STEP = 0.06
 
 
-def fresh_samples(state):
-    backend = state.backend
-    transport = backend.transport
-    last = transport.sampleTime
-    for _ in range(math.ceil(0.6 / state.dt)):
-        backend.cycle(True)
-        now = transport.sampleTime
-        if now > last:
-            last = now
-            yield now
-
-
 class Arm:
     def __init__(self, robot, index):
         self.robot, self.index = robot, index
@@ -270,17 +258,6 @@ class Arm:
             control.target[axes] = sample
 
         self.robot.execute(duration, command, fast=True)
-        if state.backend.rua and not state.simulation and jaw is None:
-            reference = None
-            for now in fresh_samples(state):
-                state.sample()
-                measured = state.q[axes]
-                if np.max(abs(measured - path[-1])) <= 0.02:
-                    break
-                if reference is None or np.max(abs(measured - reference)) > 0.003:
-                    reference, since = measured, now
-                elif now - since >= 0.12:
-                    break
         q = self.kinematic_angles(state.q, required=False)
         return self.pose_at(q) if q is not None else None
 
@@ -443,21 +420,4 @@ class Gripper:
                 lambda c: self.command(goal, start, c.elapsed + c.dt),
                 fast=True,
             )
-            return self.settle(state, goal) if state.backend.rua else self.feedback()
-
-    def settle(self, state, goal):
-        target = jaw_width(goal)
-        reference = None
-        for now in fresh_samples(state):
-            result = self.feedback()
-            width = result["width_m"]
-            if width is None:
-                reference = None
-                continue
-            if abs(width - target) <= 0.001:
-                return dict(result, jaw_state="reached")
-            if reference is None or abs(width - reference) > 0.0005:
-                reference, since = width, now
-            elif now - since >= 0.12:
-                return dict(result, jaw_state="stationary")
-        return dict(self.feedback(), jaw_state="unconfirmed")
+            return self.feedback()

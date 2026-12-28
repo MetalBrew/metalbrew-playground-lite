@@ -1,8 +1,8 @@
-import { activeProtocol } from '../authoring/model-transport.js';
+import { protocol } from '../authoring/reasoning.js';
 import { imageBytes } from './media.js';
 
 export function videoMode(config) {
-  const kind = activeProtocol(config);
+  const kind = protocol(config);
   const meta = config.metadata;
   const inputs = meta?.input_modalities ?? meta?.architecture?.input_modalities ?? meta?.modalities?.input;
   if (
@@ -14,17 +14,12 @@ export function videoMode(config) {
   return kind === 'responses' ? 'reader' : 'inline';
 }
 
-export function rejectsInlineVideo(error) {
-  return (
-    [400, 415, 422].includes(error.statusCode) && /video/i.test([error.message, error.responseBody].join(' '))
-  );
-}
-
 const video = (part) => part.type === 'file' && part.mediaType?.startsWith('video/');
 
 // Keep native file parts in compatible conversations. When switching providers,
 // convert only messages with video, without mutating prior turns or branches.
-export async function prepareVideos(messages, config, signal, item, mode = videoMode(config)) {
+export async function prepareVideos(messages, config, signal, item) {
+  const mode = videoMode(config);
   if (mode === 'inline') return messages;
   const next = [];
   for (const message of messages) {

@@ -4,7 +4,11 @@
   "scene": "scene/models/world.xml",
   "objects": "scene/models/objects.xml",
   "teleop": false,
-  "real": false,
+  "real": true,
+  "simGoal": {
+    "image": "scene/assets/goal.webp",
+    "prompt": "三幅图展示同一张整理好的办公桌。上图是桌面俯视图，左下图展示饮具和手账的侧面，右下图是托盘特写。键盘前留空。保温瓶和咖啡杯直立，各占一个杯垫，杯底中心偏差不超过 22 mm。三本手账封面朝上，顺序不限，摞在两杯垫之间的标记上。底本中心距标记中心不超过 35 mm，其余相对底本错位不超过 16 mm、长边偏角不超过 15°。耳机盒、印章、胶带和订书机底面朝下放进托盘，位置不限。松手后静置 0.35 秒再检查。"
+  },
   "mode": "workcell",
   "robots": [{ "id": "Cyan", "model": "semi_lv1_lift", "effector": "gripper", "pos": [0, 0, 0.185] }],
   "title": { "zh": "整理办公桌", "en": "Tidy the desk" },

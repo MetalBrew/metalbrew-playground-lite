@@ -324,8 +324,7 @@ function control(value) {
     if (value.request === pending) release(value.reason);
   } else if (value.type === 'pong') {
     const now = performance.now();
-    const rtt = now - value.time;
-    if (value.time === lastClockSync && rtt >= 0 && rtt < STALE_MS && Number.isFinite(value.desktop)) {
+    if (value.time === lastClockSync && Number.isFinite(value.desktop)) {
       clockOffset = value.desktop - (value.time + now) / 2;
       update();
     }

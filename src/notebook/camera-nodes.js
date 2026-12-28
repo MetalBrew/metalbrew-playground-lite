@@ -58,7 +58,7 @@ async function readReal(camera, crop) {
     sequence = video.getVideoPlaybackQuality().totalVideoFrames;
   } else {
     const frame = await connection.request('camera', { name, preview: true });
-    if (!frame) throw Error(name + ': no new camera frame');
+    if (!frame) throw Error(name + ': no camera frame');
     const bitmap = await createImageBitmap(new Blob([frame.jpeg], { type: 'image/jpeg' }));
     ctx = pixels(bitmap.width, bitmap.height);
     ctx.drawImage(bitmap, 0, 0);

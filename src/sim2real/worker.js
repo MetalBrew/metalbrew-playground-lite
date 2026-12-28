@@ -104,7 +104,6 @@ export function createRemote(send, info, meta, onState) {
       return jointRow(status(), jointIndices.get(name)).slice(0, 3);
     },
     receive(state) {
-      if (sample && state.t <= sample.t) return;
       sample = state;
       onState?.(state);
     },
@@ -207,7 +206,7 @@ export function createRemote(send, info, meta, onState) {
     },
     async preview(name) {
       const frame = await request('camera', { name, preview: true });
-      if (!frame) throw Error(name + ': no new camera frame');
+      if (!frame) throw Error(name + ': no camera frame');
       return frame;
     },
     async observation(name) {

@@ -3,7 +3,7 @@ import FlipCamera from '@icon-park/svg/es/icons/FlipCamera';
 import Camera from '@icon-park/svg/es/icons/Camera';
 import { icon, statusDot } from '../ui/lite-icons.js';
 import { createPeer } from '../phone/peer.js';
-import { POSE_BYTES, STALE_MS, writePose } from '../phone/pose.js';
+import { POSE_BYTES, writePose } from '../phone/pose.js';
 import { createMobileShell, mobileConnection, mobileEnded } from '../phone/mobile-shell.js';
 import { readPhonePairing, phoneDeviceName } from '../phone/pairing.js';
 import { cameraError, stopStream } from './camera.js';
@@ -172,7 +172,7 @@ async function selectCamera(value) {
           preview.active(pinched);
         }
         const now = performance.now();
-        if (now - lastPing >= (clockOffset === null ? 1000 : 30000)) syncClock(now);
+        if (now - lastPing >= 30000) syncClock(now);
         if (clockOffset === null) return;
         const time = observedAt + clockOffset;
         let pose;
@@ -202,11 +202,8 @@ function control(message) {
   if (message.type === 'bye') finish(msg.mobile.cameraEnded);
   else if (message.type === 'recalibrate' && message.sequence === sequence) vision?.calibrate();
   else if (message.type === 'pong' && message.time === lastPing && Number.isFinite(message.desktop)) {
-    const now = performance.now();
-    if (now - lastPing < STALE_MS) {
-      clockOffset = message.desktop - (lastPing + now) / 2;
-      canPreviewHand = message.handPreview === true;
-    }
+    clockOffset = message.desktop - (lastPing + performance.now()) / 2;
+    canPreviewHand = message.handPreview === true;
   }
 }
 

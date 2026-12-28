@@ -222,6 +222,7 @@ export function createHarness(live, signal, binding, item) {
     reminders,
     settle: sensors.settle,
     receive: mailbox?.receive,
+    goal: backend === 'sim' ? config?.simGoal : undefined,
     card: JSON.stringify(card),
   };
 }

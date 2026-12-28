@@ -149,9 +149,6 @@ export function createPeer({ role, room, token, onOpen, onControl, onPose, onSta
     pose(buffer) {
       if (pose?.readyState === 'open' && pose.bufferedAmount === 0) pose.send(buffer);
     },
-    get connected() {
-      return !closed && opened && pc.connectionState === 'connected';
-    },
     close,
   };
 }

@@ -1,41 +1,39 @@
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 15, "signature": "fresh_samples(state)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 27, "signature": "Arm", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 28, "signature": "Arm.__init__(self, robot, index)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 36, "signature": "Arm.elbow(self)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 40, "signature": "Arm.axes(self)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 44, "signature": "Arm.chain(self)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 47, "signature": "Arm.site(self, wrist)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 54, "signature": "Arm.kinematic_angles(self, q, *, required=True)", "doc": "Only the waist and this arm contribute to this wrist in base coordinates."}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 62, "signature": "Arm.tcp(self)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 65, "signature": "Arm.pose_at(self, q, wrist=False)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 71, "signature": "Arm.wrist_transform(self, start, tcp)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 76, "signature": "Arm.plan(self, start, initial, goal, speed, linear, *, arc=None, anchor_path=None, jaw=None, hands=None, other_goal=None, acceleration=0.8)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 182, "signature": "Arm.move(self, target, *, speed=0.15, acceleration=0.8, linear=True)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 197, "signature": "Arm.pick_place(self, pick, place, *, clearance=0.055)", "doc": "Grip at base XYZ. Supply a place XYZ or locate it after lifting."}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 248, "signature": "Arm.follow(self, state, path, duration, ramp, jaw=None, hands=())", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 288, "signature": "Hand", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 291, "signature": "Hand.__init__(self, robot, index)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 295, "signature": "Hand.device(self)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 302, "signature": "Hand.angles(self)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 306, "signature": "Hand.feedback(self)", "doc": "Joint angles, effort, limits and fingertip positions in base metres, thumb first."}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 310, "signature": "Hand._feedback(self, joints)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 328, "signature": "Hand.shape(self, pose)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 356, "signature": "Hand.interpolate(self, values)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 372, "signature": "Hand.bend(self, finger, angle, *, duration=0.8)", "doc": "Set the last two joints of one finger and return its four angles."}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 377, "signature": "Hand.move(self, angles, *, duration=0.8)", "doc": "Move named fingers or a 5 × 4 pose and return measured angles in radians."}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 382, "signature": "Gripper", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 383, "signature": "Gripper.__init__(self, robot, index)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 386, "signature": "Gripper.device(self)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 392, "signature": "Gripper.sample(self)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 396, "signature": "Gripper.width(self)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 400, "signature": "Gripper.effort(self)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 403, "signature": "Gripper.feedback(self)", "doc": "Measured opening in metres and drive effort."}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 411, "signature": "Gripper.open(self)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 414, "signature": "Gripper.close(self)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 417, "signature": "Gripper.start_angle(self, goal)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 430, "signature": "Gripper.command(self, goal, start, elapsed)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 434, "signature": "Gripper.drive(self, goal)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/arm.py", "line": 448, "signature": "Gripper.settle(self, state, goal)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 15, "signature": "Arm", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 16, "signature": "Arm.__init__(self, robot, index)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 24, "signature": "Arm.elbow(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 28, "signature": "Arm.axes(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 32, "signature": "Arm.chain(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 35, "signature": "Arm.site(self, wrist)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 42, "signature": "Arm.kinematic_angles(self, q, *, required=True)", "doc": "Only the waist and this arm contribute to this wrist in base coordinates."}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 50, "signature": "Arm.tcp(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 53, "signature": "Arm.pose_at(self, q, wrist=False)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 59, "signature": "Arm.wrist_transform(self, start, tcp)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 64, "signature": "Arm.plan(self, start, initial, goal, speed, linear, *, arc=None, anchor_path=None, jaw=None, hands=None, other_goal=None, acceleration=0.8)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 170, "signature": "Arm.move(self, target, *, speed=0.15, acceleration=0.8, linear=True)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 185, "signature": "Arm.pick_place(self, pick, place, *, clearance=0.055)", "doc": "Grip at base XYZ. Supply a place XYZ or locate it after lifting."}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 236, "signature": "Arm.follow(self, state, path, duration, ramp, jaw=None, hands=())", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 265, "signature": "Hand", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 268, "signature": "Hand.__init__(self, robot, index)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 272, "signature": "Hand.device(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 279, "signature": "Hand.angles(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 283, "signature": "Hand.feedback(self)", "doc": "Joint angles, effort, limits and fingertip positions in base metres, thumb first."}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 287, "signature": "Hand._feedback(self, joints)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 305, "signature": "Hand.shape(self, pose)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 333, "signature": "Hand.interpolate(self, values)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 349, "signature": "Hand.bend(self, finger, angle, *, duration=0.8)", "doc": "Set the last two joints of one finger and return its four angles."}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 354, "signature": "Hand.move(self, angles, *, duration=0.8)", "doc": "Move named fingers or a 5 × 4 pose and return measured angles in radians."}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 359, "signature": "Gripper", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 360, "signature": "Gripper.__init__(self, robot, index)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 363, "signature": "Gripper.device(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 369, "signature": "Gripper.sample(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 373, "signature": "Gripper.width(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 377, "signature": "Gripper.effort(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 380, "signature": "Gripper.feedback(self)", "doc": "Measured opening in metres and drive effort."}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 388, "signature": "Gripper.open(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 391, "signature": "Gripper.close(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 394, "signature": "Gripper.start_angle(self, goal)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 407, "signature": "Gripper.command(self, goal, start, elapsed)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/arm.py", "line": 411, "signature": "Gripper.drive(self, goal)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/browser.py", "line": 10, "signature": "require_sync()", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/browser.py", "line": 15, "signature": "wait(method, *args)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/browser.py", "line": 23, "signature": "ensure_package(*modules)", "doc": ""}
@@ -249,7 +247,7 @@
 {"path": "/sdk/metalbrew_sdk/rua_device.py", "line": 132, "signature": "bound_robot(generation, task, instance, serial)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/rua_device.py", "line": 139, "signature": "dispatch(op, *, instance, side='right', **args)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/rua_device.py", "line": 247, "signature": "move(arm, op, args, start)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/rua_device.py", "line": 442, "signature": "request(payload, instance)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua_device.py", "line": 435, "signature": "request(payload, instance)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/rua_hand.py", "line": 54, "signature": "_unit(value, low=0)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/rua_hand.py", "line": 60, "signature": "_shape(name, amount, spread, fingers)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/rua_hand.py", "line": 85, "signature": "HandModel", "doc": ""}

@@ -196,9 +196,9 @@ robot.right.elbow.angle
 
 - 「默认模型」用于设置页测试和未指定模型的会话。在会话栏选定模型后，仅该会话优先使用所选模型。后台唤起 RUA 时沿用目标会话的选择。
 - 在「模型 → 高级」查看同一供应商与模型最近一次 Agent 请求或连接测试的 Model Transport。调试数据中的 `api.transport` 记录通道、增量标记和回退原因，`api.request` 记录对应请求。每轮独立建链，历史压缩或图片窗口变化后重建。
-  浏览器直连配置的供应商，线上、本地开发和预览均无 Lite 转发。Responses 优先通过 WebSocket 子协议鉴权。浏览器握手不可用时走 HTTP，服务端拒绝 `previous_response_id` 后回退完整上下文。WebSocket 始终使用 `store=false`。HTTP 默认不允许保存，勾选后可使用 `store=true`。
-  自动模式按模型和端点声明选择协议。Gemini 允许保存后优先使用 Interactions 和 `previous_interaction_id`。端点不可用时 Responses 回退 Chat Completions，Interactions 回退 GenerateContent。手选协议固定端点。Messages、Chat Completions 和 GenerateContent 发送完整上下文，提示缓存单独统计。收到输出后断流不重试。
-  失败通道在当前页面短暂跳过，点击「测试模型」会重新直连。测试使用合成色块和工具回传，并用首轮随机码校验增量续接。模型列表不可用时可刷新，或在默认模型中选择「自定义」填写模型 ID。
+  浏览器直连供应商。Responses 优先通过 WebSocket 子协议鉴权，握手不可用时走 HTTP。WebSocket 使用 `store=false`。HTTP 默认不允许保存，勾选后可使用 `store=true`。
+  自动模式按模型和端点声明选择协议。Gemini 允许保存后优先使用 Interactions 和 `previous_interaction_id`。请求发出后，端点、续接、缓存或附件被拒及断流均直接报错，不自动换协议或重发。
+  当前页面跳过已失败的握手，点击「测试模型」可重新直连。测试使用合成色块和工具回传，并用首轮随机码校验增量续接。模型列表不可用时可刷新，或在默认模型中选择「自定义」填写模型 ID。
   工具图片超过六张时保留首张、最近三张和最新整批，用户附件一直保留。自动拼图为 JPEG，较大的 RGB 显示图在压缩后更小时用 JPEG 发送，本地保留显示原图。
 - 在运行 Vite 的开发环境中，用 `uv run --with playwright python resources/notebook/rua_sim.py` 验证 C01。
   可设置 `VITE_PORT` 和 `CHROMIUM`。加 `--hand` 可在 B08 验证双手手形、指尖几何、抓持监测和腰臂联动。加 `--hanoi` 可运行[三环汉诺塔](../../resources/notebook/rua_hanoi.py)。

@@ -243,14 +243,14 @@ export function monitor(live, binding, debug, signal) {
     const key = 'grip.' + side;
     const sensor = sensors.get(key);
     const goal = op === 'gripper' ? opening : grip;
-    const { width_m, effort, delta_width_m, error_m, jaw_state } = result;
+    const { width_m, effort, delta_width_m, error_m } = result;
     const warnings = [];
     if (error_m > 0.012) warnings.push('position_error');
     if (goal != null) {
       // A user-configured watch has its own thresholds and lifetime.
       if (!sensor || sensor.grasp != null) {
         const closing = goal === 'close' || (Number.isFinite(goal) && goal < width_m);
-        const enabled = closing && jaw_state === 'stationary' && width_m > 0.002;
+        const enabled = closing && width_m > 0.002;
         if (enabled || sensor)
           configure({ kind: 'grip', side, enabled, window_s: 1, drop_m: 0.002, closed_m: 0.002 }, width_m);
       }
