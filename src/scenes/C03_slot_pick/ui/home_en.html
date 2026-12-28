@@ -1,0 +1,25 @@
+<h1>Retrieve a cartridge through three pipe frames</h1>
+<p>Three pipe frames are staggered sideways and vertically. Their openings narrow from 200 to 182 to 138 mm. How can a gripper about 160 mm wide reach the cartridge beyond the orange frame?</p>
+<a class="guide-card" href="#file/notebook.ipynb">
+  <i data-icon="Notebook"></i>
+  <span><strong>Open Notebook</strong><small>Choose Run all in SIM to watch the pass</small></span>
+  <i data-icon="Right"></i>
+</a>
+<h2><i data-icon="Robot"></i>Watch the turn from above and to one side</h2>
+<p>The right arm bends at the elbow and rolls the gripper 90°. It enters the navy frame from the right, turns left and dips at the teal frame, then rises and turns back toward the centre through the orange frame.</p>
+<p>The gripper turns level, grips the cartridge and lifts it 30 mm. Once clear of the platform it rolls sideways and retraces the path. Check that the cartridge stands on the teal pad to the right. Reset before repeating.</p>
+<details>
+  <summary>Desktop REAL setup</summary>
+  <p>Use a fixed fixture. Zero the LV1 waist axes, fit the right parallel gripper and start with both arms in the mirrored ready poses in the notebook. The path cannot detect fixture shifts.</p>
+  <p>Use millimetres from the base with X forward, Y left and Z up. Table Z = 20. Both platforms are 68 mm across. Top centres are (654, 0, 295) for orange and (315, −280, 70) for teal.</p>
+  <p>Use 24 mm OD tubing with a 34 mm centreline bend radius. Clear height is 256 mm. The table gives each frame plane, clear Y span and centre height.</p>
+  <table>
+    <thead><tr><th>Gate</th><th>X</th><th>Y span</th><th>Z</th></tr></thead>
+    <tbody>
+      <tr><td>Navy</td><td>422</td><td>−126 … 74</td><td>350</td></tr>
+      <tr><td>Teal</td><td>461</td><td>−75 … 107</td><td>302</td></tr>
+      <tr><td>Orange</td><td>500</td><td>−61 … 77</td><td>363</td></tr>
+    </tbody>
+  </table>
+  <p>Centre the 36 g cartridge upright on orange. Its body measures 30 × 44 × 68 along X, Y, Z with two 36 × 58 × 6 caps.</p>
+</details>

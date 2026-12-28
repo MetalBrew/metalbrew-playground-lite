@@ -1,0 +1,18 @@
+{
+  "model": "C03_slot_pick",
+  "mode": "workcell",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "objects": "scene/models/objects.xml",
+  "teleop": false,
+  "real": true,
+  "title": { "zh": "穿过三道管框取件", "en": "Retrieve a cartridge through three pipe frames" },
+  "summary": {
+    "zh": "右臂屈肘翻腕，从右前方斜入，向左下探再抬腕穿过三道窄门，夹住料盒后原路退出。",
+    "en": "Roll the wrist, enter from the right, dip left and rise through the staggered frames and bring the cartridge back along the same path."
+  },
+  "gallery": { "galleryCamera": "worktableOblique" },
+  "models": {
+    "cartridge": { "body": "objects/cartridge", "description": "Upright cartridge, 80 mm tall. Pinch the 44 mm wide body halfway up." }
+  }
+}

@@ -1,0 +1,25 @@
+<h1>穿过三道管框取件</h1>
+<p>机器人前方有三道左右、高低交错的圆管门，净宽依次为 200、182 和 138 mm。夹爪底座宽约 160 mm，怎样穿过最窄的橙门取出料盒？</p>
+<a class="guide-card" href="#file/notebook.ipynb">
+  <i data-icon="Notebook"></i>
+  <span><strong>打开 Notebook</strong><small>在 SIM 中点「从头运行」观察穿门动作</small></span>
+  <i data-icon="Right"></i>
+</a>
+<h2><i data-icon="Robot"></i>从斜上方看夹爪怎样转弯</h2>
+<p>右臂屈肘，翻腕 90°，从右前方斜入深蓝门。夹爪向左转，在青门处下探，再抬起并向右回正，穿出橙门。</p>
+<p>夹爪转平后夹住料盒，提起 30 mm。退离圆台，再次翻腕，沿来路带出。观察料盒能否立在右侧青台上。再次运行前重置场景。</p>
+<details>
+  <summary>桌面端 REAL 工位尺寸</summary>
+  <p>固定轨迹。LV1 腰部三轴归零，右侧装平行夹爪，双臂从 Notebook 中的左右对称准备姿态开始。程序不识别工装移位。</p>
+  <p>基座为原点，单位 mm，X 向前、Y 向左、Z 向上。桌面 Z = 20。两台直径 68，橙台顶面中心 (654, 0, 295)，青台 (315, −280, 70)。</p>
+  <p>圆管外径 24，弯头中心线半径 34，净高 256。下表为各门中心面 X、左右内缘 Y 和门洞中心高度 Z。</p>
+  <table>
+    <thead><tr><th>门框</th><th>X</th><th>Y 范围</th><th>Z</th></tr></thead>
+    <tbody>
+      <tr><td>深蓝</td><td>422</td><td>−126 … 74</td><td>350</td></tr>
+      <tr><td>青色</td><td>461</td><td>−75 … 107</td><td>302</td></tr>
+      <tr><td>橙色</td><td>500</td><td>−61 … 77</td><td>363</td></tr>
+    </tbody>
+  </table>
+  <p>料盒重 36 g，沿 X、Y、Z 为 30 × 44 × 68，上下盖各 36 × 58 × 6。居中立放在橙台。</p>
+</details>
