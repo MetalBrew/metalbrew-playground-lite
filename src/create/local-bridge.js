@@ -4,15 +4,17 @@ import Copy from '@icon-park/svg/es/icons/Copy';
 import Close from '@icon-park/svg/es/icons/Close';
 import { renderGlyph } from '../ui/lite-icons.js';
 import { copyText } from '../ui/scene-controls.js';
+import { mobileDevice } from '../ui/device.js';
 import { msg } from '../locales/index.js';
 
 const endpoint = 'http://127.0.0.1:17321/';
 const preference = 'metalbrew.local-bridge';
 const updates = new EventTarget();
 export const bridgeId = 'local-bridge';
+export const bridgeAvailable = !mobileDevice;
 export const bridge = { enabled: false, connected: false, agent: null };
 try {
-  bridge.enabled = localStorage.getItem(preference) === 'true';
+  bridge.enabled = bridgeAvailable && localStorage.getItem(preference) === 'true';
 } catch {}
 let connection, retry;
 
@@ -54,6 +56,7 @@ function close(leave = true) {
 }
 
 export function enableBridge(enabled) {
+  if (!bridgeAvailable) return;
   bridge.enabled = enabled;
   try {
     localStorage.setItem(preference, String(enabled));
@@ -119,24 +122,43 @@ export function bridgePrompt() {
   return msg.settings.bridgePrompt.replace('{url}', origin + '/bridge.md');
 }
 
-export async function copyBridgePrompt(button) {
+export async function copyBridgePrompt({ currentTarget: button }) {
+  if (!bridgeAvailable) return;
   let copied = false;
   try {
     await copyText(bridgePrompt());
     copied = true;
   } catch {}
-  const update = (icon, title) => {
-    const label = button.classList.contains('cr-button') ? msg.settings.bridgeSend : msg.settings.bridgeCopy;
+  if (copied && !bridge.enabled) enableBridge(true);
+  const t = msg.settings;
+  const feedback = button.querySelector('.bridge-feedback') || button.previousElementSibling;
+  const chat = button.contains(feedback);
+  const update = (icon, message = '') => {
     button.querySelector('svg').outerHTML = renderGlyph(icon, 17, { strokeWidth: 3 });
-    title ??= label;
-    button.title = title;
-    button.setAttribute('aria-label', title);
+    if (message) {
+      feedback.textContent = message;
+      if (copied) {
+        const hint = document.createElement('small');
+        hint.textContent = t.bridgeCopiedHint;
+        feedback.append(hint);
+      }
+    }
+    if (chat) {
+      button.classList.toggle('show-feedback', !!message);
+      button.title = message ? '' : t.bridgeSend;
+      const label = message && copied ? message + ' ' + t.bridgeCopiedHint : message;
+      button.setAttribute('aria-label', label || t.bridgeSend);
+    } else if (!message) {
+      feedback.replaceChildren();
+    }
   };
-  update(copied ? Check : Close, copied ? msg.settings.bridgeCopied : msg.ui.copyFailed);
   clearTimeout(button.copyTimer);
-  button.copyTimer = setTimeout(() => update(Copy), 1600);
+  update(copied ? Check : Close, copied ? t.bridgeCopied : msg.ui.copyFailed);
+  button.copyTimer = setTimeout(() => update(Copy), 4500);
 }
 
-window.addEventListener('pagehide', () => close());
-window.addEventListener('pageshow', listen);
-if (bridge.enabled) void listen();
+if (bridgeAvailable) {
+  window.addEventListener('pagehide', () => close());
+  window.addEventListener('pageshow', listen);
+  if (bridge.enabled) void listen();
+}

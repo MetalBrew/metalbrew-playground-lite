@@ -1,0 +1,19 @@
+.desk-seed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--guide-gap);
+}
+.desk-seed input {
+  width: 9em;
+  padding: 6px 10px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--guide-tint);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+.button-row {
+  flex-wrap: wrap;
+}

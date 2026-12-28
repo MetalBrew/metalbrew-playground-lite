@@ -327,12 +327,14 @@ body.is-notebook #playground > .cr-sidebar > .cr-chat {
 }
 .cr-chat .cr-context {
   margin-left: auto;
+  padding: 0;
   border-radius: 50%;
   flex: none;
   width: 32px;
   height: 32px;
 }
 .cr-context span {
+  flex: none;
   width: 15px;
   height: 15px;
   border-radius: 50%;
@@ -340,12 +342,15 @@ body.is-notebook #playground > .cr-sidebar > .cr-chat {
   mask: radial-gradient(circle, transparent 46%, black 51%);
 }
 .cr-chat .cr-model {
-  min-width: 0;
+  min-width: 32px;
   gap: 6px;
   padding: 6px 10px;
   border-radius: 24px;
   background: var(--surface-low);
   color: var(--ink);
+}
+.cr-model svg {
+  display: none;
 }
 .cr-model span {
   overflow: hidden;

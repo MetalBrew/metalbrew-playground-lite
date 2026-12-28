@@ -1,0 +1,32 @@
+.agent-icons {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  padding-inline-start: 9px;
+  border-inline-start: 1px solid var(--border);
+}
+.agent-icons > * {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  padding: 1px;
+  border-radius: 5px;
+  background: white;
+  box-shadow: 0 0 0 1px var(--surface-solid);
+}
+.agent-icons > span {
+  display: grid;
+  background: #edf0f6;
+  color: #647085;
+}
+@media (hover: hover) {
+  [data-bridge-jump]:not(:hover, :focus-visible) .agent-icons > * {
+    transform: translateX(calc(-10px * var(--index)));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-bridge-jump] .agent-icons > * {
+    transition: transform var(--motion-panel) var(--ease);
+  }
+}

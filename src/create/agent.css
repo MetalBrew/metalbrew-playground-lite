@@ -41,6 +41,12 @@
   color: var(--muted);
   margin: -6px -8px 0 0;
 }
+.bridge-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
 .bridge-links {
   display: flex;
   align-items: center;
@@ -56,7 +62,33 @@
   font-size: var(--text-caption);
   background: var(--surface-hover);
 }
+.bridge-links .cr-button + .cr-button {
+  position: relative;
+  justify-content: start;
+  overflow: clip;
+  height: 34px;
+  line-height: 1.25;
+  max-width: 100%;
+}
+.bridge-links .bridge-feedback {
+  position: absolute;
+  inset-inline: 29px 8px;
+}
+.bridge-links .bridge-feedback small {
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: var(--weight-body);
+}
+.bridge-links .show-feedback {
+  flex-grow: 1;
+}
+.bridge-links .show-feedback > span:first-of-type,
+.bridge-links :not(.show-feedback) > .bridge-feedback {
+  opacity: 0;
+  visibility: hidden;
+}
 .bridge-links .cr-button:first-child {
+  flex: none;
   background: var(--action-bg);
   color: var(--action-ink);
 }
@@ -150,9 +182,14 @@
   min-height: 44px;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .bridge-links .cr-button + .cr-button {
+    transition: flex-grow var(--motion-panel) var(--ease), background var(--motion-feedback);
+  }
+  .bridge-links .cr-button > span {
+    transition: opacity var(--motion-feedback), visibility var(--motion-feedback);
+  }
   .bridge-diagram i { animation: bridge-flow 1.5s linear infinite; }
-  .bridge-info > *,
-  .bridge-links button:last-child svg {
+  .bridge-info > * {
     animation: agent-arrive var(--motion-panel) var(--ease) backwards;
   }
   .bridge-info > :nth-child(2) { animation-delay: 45ms; }
@@ -304,13 +341,6 @@
   gap: 4px;
   white-space: nowrap;
   font-size: var(--text-caption);
-}
-@container (max-width: 390px) {
-  .is-rua .agent-access span {
-    max-width: 20cqi;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
 }
 .agent-access[data-mode='full'],
 .agent-access[data-mode='ask'] {
@@ -717,19 +747,6 @@
 .mobile-workspace .rua-keyik {
   min-height: 40px;
 }
-@container (width < 420px) {
-  .cr-chat .studio-compose-row:has(.agent-access:not([hidden])),
-  .mobile-workspace .cr-chat .studio-compose-row:has(.studio-stop) {
-    flex-wrap: wrap;
-    & > :is([data-studio='attach'], .rua-keyik, .agent-access) {
-      order: -1;
-    }
-    &::before {
-      content: '';
-      flex-basis: 100%;
-    }
-  }
-}
 .cr-chat .agent-access {
   flex: none;
   padding-inline: 5px;
@@ -916,21 +933,36 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@container (max-width: 390px) {
-  .cr-chat .agent-access {
-    font-size: 11px;
-    gap: 2px;
-    padding-inline: 2px;
+@container (width < 520px) {
+  .studio-compose-row .agent-access:lang(en) span,
+  .studio-compose-row:has(.studio-stop) .agent-access span,
+  .is-rua .studio-compose-row .agent-access span {
+    display: none;
   }
-  .cr-chat .cr-model {
-    padding-inline: 5px;
+}
+@container (width < 420px) {
+  .studio-compose-row .agent-access span,
+  .studio-compose-row .rua-keyik > span:first-child {
+    display: none;
   }
-  .cr-chat .cr-context {
-    width: 24px;
-    min-width: 24px;
+  .cr-chat .studio-compose-row .agent-access {
+    width: 32px;
   }
   .cr-chat .studio-send {
     margin-left: 0;
+  }
+}
+@container (width < 380px) {
+  .cr-chat .cr-model {
+    width: 32px;
+    padding: 0;
+    height: 32px;
+  }
+  .cr-model span {
+    display: none;
+  }
+  .cr-model svg {
+    display: block;
   }
 }
 .cr-chat .agent-file {

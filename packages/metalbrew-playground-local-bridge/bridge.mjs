@@ -1,15 +1,17 @@
 #!/usr/bin/env node
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const name = 'metalbrew-playground-local-bridge';
+const version = '1.1.0';
+const protocol = 1;
 const file = fileURLToPath(import.meta.url);
 const home = process.env.METALBREW_BRIDGE_HOME || join(homedir(), '.' + name);
 const secret = join(home, 'key');
@@ -87,7 +89,8 @@ function serve(dev) {
       }
       const body = JSON.parse(Buffer.concat(chunks).toString());
       if (!origin) {
-        if (req.url === '/status') return json(res, { name, dev, connected: !!selected, tabs: list() });
+        if (req.url === '/status')
+          return json(res, { name, version, protocol, dev, connected: !!selected, tabs: list() });
         if (req.url === '/stop') {
           for (const tab of tabs.values()) close(tab);
           json(res, { stopped: true });
@@ -108,7 +111,7 @@ function serve(dev) {
         if (!tab)
           return reject(
             tabs.size
-              ? 'Ask the user which tab to connect to, then use connect with id. ' + JSON.stringify(list())
+              ? 'A valid tab ID is required. Available tabs: ' + JSON.stringify(list())
               : 'Enable local-bridge in Playground Settings → General and wait for the tab to appear.',
             409,
           );
@@ -141,7 +144,7 @@ function serve(dev) {
         return;
       }
       if (req.url === '/register') {
-        if (body.version !== 1) return reject('Version mismatch', 426);
+        if (body.version !== protocol) return reject('Version mismatch', 426);
         const tab = {
           id: randomUUID().slice(0, 8),
           origin,
@@ -239,7 +242,7 @@ async function call(tool, input, agent = process.env.METALBREW_BRIDGE_AGENT, sig
 const definition = {
   name: 'playground',
   description:
-    'Operate MetalBrew Playground Lite. Call tabs to discover enabled tabs. Report your display name in agent, e.g. Codex, Claude Code or DeepSeek Harness. One tab connects automatically. For multiple tabs ask the user and call connect with id. Call tools for live input schemas, status for the active project and scenes for the catalog. Use open_scene with id to switch. Use your native CLI for local work.',
+    'MetalBrew Playground Lite. tabs lists enabled tabs without selecting one. connect accepts a tab id and uses the display name from agent or clientInfo. A single tab connects automatically on a tool call. tools exposes live input schemas, status returns the active project and backend, scenes lists examples and open_scene switches by id.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -275,7 +278,7 @@ async function mcp() {
       reply({
         protocolVersion: supported.includes(params?.protocolVersion) ? params.protocolVersion : supported[0],
         capabilities: { tools: {} },
-        serverInfo: { name, version: '1.0.0' },
+        serverInfo: { name, version },
       });
     } else if (method === 'ping') reply({});
     else if (method === 'tools/list') reply({ tools: [definition] });
@@ -311,6 +314,90 @@ async function mcp() {
   }
 }
 
+const files = ['bridge.mjs', 'SKILL.md'];
+const receipt = '.bridge-install.json';
+const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
+function inspect(dir) {
+  const record = join(dir, receipt);
+  const recordStat = lstatSync(record, { throwIfNoEntry: false });
+  let saved;
+  if (recordStat) {
+    try {
+      if (recordStat.isFile()) saved = JSON.parse(readFileSync(record, 'utf8'));
+    } catch {}
+    if (!saved?.version || !files.every((item) => /^[a-f0-9]{64}$/.test(saved.hashes?.[item])))
+      return { dir, error: 'Invalid install record: ' + record };
+  }
+  const states = {};
+  for (const item of files) {
+    const path = join(dir, item);
+    const stat = lstatSync(path, { throwIfNoEntry: false });
+    if (!stat) states[item] = 'missing';
+    else if (!stat.isFile()) states[item] = 'external';
+    else {
+      const hash = digest(readFileSync(path));
+      const source = join(dirname(file), item);
+      if (saved && saved.hashes[item] !== hash) states[item] = 'modified';
+      else if (existsSync(source) && digest(readFileSync(source)) === hash) states[item] = 'matching';
+      else states[item] = saved ? 'updatable' : 'different';
+    }
+  }
+  return { dir, version: saved?.version, files: states };
+}
+
+function install(skill, update) {
+  if (skill.error) throw Error(skill.error);
+  const { dir, files: states } = skill;
+  const pending = files.filter((item) => states[item] !== 'matching');
+  const conflict = pending.find(
+    (item) => states[item] !== 'missing' && !(update && states[item] === 'updatable'),
+  );
+  if (conflict) throw Error('Existing file differs: ' + join(dir, conflict) + ' (' + states[conflict] + ')');
+  if (pending.length || !skill.version) {
+    const source = Object.fromEntries(files.map((item) => [item, readFileSync(join(dirname(file), item))]));
+    if (!source['SKILL.md'].toString().replaceAll('\r\n', '\n').startsWith(`---\nname: ${name}\n`))
+      throw Error('Unexpected SKILL.md for ' + name);
+    const hashes = Object.fromEntries(files.map((item) => [item, digest(source[item])]));
+    source[receipt] = JSON.stringify({ version, hashes });
+    mkdirSync(dir, { recursive: true });
+    for (const item of [...pending, receipt]) {
+      const path = join(dir, item);
+      if (states[item] === 'missing' || (item === receipt && !skill.version))
+        writeFileSync(path, source[item], { flag: 'wx' });
+      else {
+        const temp = path + '.' + randomUUID();
+        writeFileSync(temp, source[item], { flag: 'wx' });
+        renameSync(temp, path);
+      }
+    }
+  }
+  return { skill: dir, version, changed: pending, mcp: [process.execPath, join(dir, 'bridge.mjs'), 'mcp'] };
+}
+
+async function doctor(skill) {
+  // Only /status is passive. A tool call could select the only registered tab.
+  let service;
+  try {
+    const { name: owner, ...status } = await request('status');
+    if (owner !== name) throw Error('Unexpected service');
+    service = { state: 'running', ...status };
+  } catch (error) {
+    const code = error.cause?.code ?? error.code;
+    service = { state: 'unavailable', reason: code === 'ENOENT' ? 'no-local-key' : (code ?? error.message) };
+  }
+  return {
+    node: process.versions.node,
+    supportedNode: Number(process.versions.node.split('.')[0]) >= 22,
+    platform: process.platform,
+    version,
+    protocol,
+    address,
+    skill,
+    service,
+  };
+}
+
 async function main([command, a, b, c]) {
   if (command === 'serve') return serve(a);
   if (command === 'mcp') {
@@ -326,22 +413,10 @@ async function main([command, a, b, c]) {
   }
   if (command === 'start') return start(a);
   if (['status', 'stop', 'disconnect'].includes(command)) return request(command);
-  if (command === 'install') {
+  if (['doctor', 'install', 'update'].includes(command)) {
     const dir = resolve(a || join(homedir(), '.agents', 'skills', name));
-    mkdirSync(dir, { recursive: true });
-    const files = ['bridge.mjs', 'SKILL.md'];
-    for (const item of files) {
-      const src = join(dirname(file), item),
-        dest = join(dir, item);
-      const content = readFileSync(src);
-      if (existsSync(dest) && !content.equals(readFileSync(dest)))
-        throw Error('Existing file differs: ' + dest);
-    }
-    for (const item of files) {
-      const dest = join(dir, item);
-      if (!existsSync(dest)) copyFileSync(join(dirname(file), item), dest, constants.COPYFILE_EXCL);
-    }
-    return { skill: dir, mcp: [process.execPath, join(dir, 'bridge.mjs'), 'mcp'] };
+    const skill = inspect(dir);
+    return command === 'doctor' ? doctor(skill) : install(skill, command === 'update');
   }
   if (command === 'call' && a) {
     const input = JSON.parse(b === '-' ? readFileSync(0, 'utf8') : b || '{}');
@@ -364,7 +439,7 @@ async function main([command, a, b, c]) {
     const base64 = readFileSync(a).toString('base64');
     return call('push', { path: b, base64, binary: c === '--binary' });
   }
-  return 'install [skill-dir] | start [dev-origin] | connect --agent NAME [tab-id] | status | call TOOL [JSON|-] [image-out] | pull REMOTE LOCAL | push LOCAL REMOTE [--binary] | export FILE.zip | disconnect | stop | mcp';
+  return 'doctor|install|update [skill-dir] | start [dev-origin] | connect --agent NAME [tab-id] | status | call TOOL [JSON|-] [image-out] | pull REMOTE LOCAL | push LOCAL REMOTE [--binary] | export FILE.zip | disconnect | stop | mcp';
 }
 try {
   const result = await main(process.argv.slice(2));

@@ -1,0 +1,29 @@
+<h1>整理办公桌</h1>
+<p>下班前，给键盘前腾出一块空地。先把保温瓶和咖啡杯分别放上两个杯垫，再把三本手账摞在杯垫之间。最后把耳机盒、印章、胶带和订书机收进托盘。</p>
+<section data-panel>
+  <label class="desk-seed">摆放种子
+    <input type="number" min="0" max="999999" step="1" value="1729" required />
+  </label>
+  <div class="button-row">
+    <button type="button" data-command="scatter">按种子摆放</button>
+    <button type="button" data-command="next-seed">换一组</button>
+    <button type="button" data-command="reference">整理参考</button>
+  </div>
+  <div class="scene-status-row">
+    <span>物品就位（种子 <output data-state="deskSeed">—</output>）</span><strong><output data-state="sorted">—</output> / 9</strong>
+  </div>
+  <div class="guide-row">
+    <span>杯垫 <output data-state="drinks">—</output>/2</span>
+    <span>手账 <output data-state="books">—</output>/3</span>
+    <span>托盘 <output data-state="tray">—</output>/4</span>
+  </div>
+</section>
+<p>「整理参考」会直接摆好九件物品。点击「按种子摆放」可重现开局，比较不同的抓取顺序。</p>
+<h2><i data-icon="Box"></i>怎样算整理好？</h2>
+<p>物品放稳 0.35 秒后计入进度。托盘里不分格，杯垫可以互换，杯底中心允许偏离 22 毫米。底本中心距桌垫标记中心不超过 35 毫米。手账不分颜色顺序，和最底下一本相比，中心可以错开 16 毫米，长边可以偏转 15°。</p>
+<a class="guide-card" href="#chat" data-interactive>
+  <i data-icon="Robot"></i>
+  <span>用仿真机器人的相机找到保温瓶和近处杯垫。调整升降和腰部，夹住瓶身上部，放到杯垫上，松开后检查是否站稳。</span>
+  <i data-icon="Right"></i>
+</a>
+<a class="guide-inline" href="#file/scene/scripts/layout.js">查看随机摆放脚本</a>

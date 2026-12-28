@@ -1,4 +1,5 @@
 import { generateText, experimental_streamTextLowMemory } from 'ai';
+import { z } from 'zod/mini';
 import { languageModel } from '../authoring/language-model.js';
 import { contextBudget } from '../authoring/reasoning.js';
 import { activeProtocol, modelTransport } from '../authoring/model-transport.js';
@@ -388,7 +389,7 @@ export async function runLoop({
         const schemas = Object.entries(tools).map(([name, t]) => ({
           name,
           description: t.description,
-          parameters: t.inputSchema.toJSONSchema(),
+          parameters: z.toJSONSchema(t.inputSchema, { io: 'input' }),
         }));
         overhead = size({ instructions }) + size(schemas);
         budget = Math.max(512, threshold - overhead);

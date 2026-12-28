@@ -1,0 +1,30 @@
+{
+  "model": "C02_desk_tidy",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "objects": "scene/models/objects.xml",
+  "teleop": false,
+  "real": false,
+  "mode": "workcell",
+  "robots": [{ "id": "Cyan", "model": "semi_lv1_lift", "effector": "gripper", "pos": [0, 0, 0.185] }],
+  "title": { "zh": "整理办公桌", "en": "Tidy the desk" },
+  "summary": {
+    "zh": "把散落的文具收进托盘，饮具放上杯垫，三本手账摞成一叠。",
+    "en": "Sort the stationery into a tray, place both drinks on coasters and stack three journals."
+  },
+  "gallery": { "galleryCamera": "worktableSide" },
+  "models": {
+    "journal_1": { "body": "objects/journal_1", "description": "Rust notebook. 96 × 64 × 32 mm." },
+    "journal_2": { "body": "objects/journal_2", "description": "Blue notebook. 96 × 64 × 32 mm." },
+    "journal_3": { "body": "objects/journal_3", "description": "Yellow notebook. 96 × 64 × 32 mm." },
+    "flask": { "body": "objects/flask", "symmetry": "z" },
+    "coffee": { "body": "objects/coffee", "symmetry": "z" },
+    "stamp": { "body": "objects/stamp", "symmetry": "z" },
+    "tape": { "body": "objects/tape", "symmetry": "z" },
+    "earbuds": { "body": "objects/earbuds" },
+    "stapler": { "body": "objects/stapler" },
+    "tray": { "body": "objects/tray" },
+    "coaster_a": { "body": "objects/coaster_a", "symmetry": "z" },
+    "coaster_b": { "body": "objects/coaster_b", "symmetry": "z" }
+  }
+}

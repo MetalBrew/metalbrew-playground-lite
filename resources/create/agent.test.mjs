@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { unpack } from '../workshop/archive.mjs';
 import { tool } from 'ai';
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { conversationModel } from '../../src/create/storage.js';
 import { ruaReply } from '../../src/create/rua/outcome.js';
 import { runLoop, compact } from '../../src/create/engine.js';
@@ -15,7 +15,7 @@ const config = { model: 'test', apiKey: 'test', baseUrl: 'https://test.example/v
 const headers = { 'content-type': 'text/event-stream' };
 const line = (delta, finish_reason = null) =>
   'data: ' + JSON.stringify({ model: 'test', choices: [{ index: 0, delta, finish_reason }] }) + '\n\n';
-const python = { python: tool({ inputSchema: z.object({ code: z.string().regex(/\S/) }) }) };
+const python = { python: tool({ inputSchema: z.object({ code: z.string().check(z.regex(/\S/)) }) }) };
 function stream(content, finish_reason = 'stop') {
   const delta = typeof content === 'string' ? { content } : { tool_calls: content };
   return new Response(line(delta) + (finish_reason && line({}, finish_reason) + 'data: [DONE]\n\n'), {

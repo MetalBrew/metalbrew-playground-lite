@@ -9,6 +9,7 @@ import * as customIcons from './src/ui/custom-icons.js';
 import { renderGlyph } from './src/ui/icon-park.js';
 import { normalizeBuildCommit, sourceBuildCommit } from './resources/edgeone/build-commit.mjs';
 import { apiDevelopment } from './resources/edgeone/dev.mjs';
+import { bridgeFiles, bridgeType } from './resources/edgeone/bridge-files.mjs';
 import { prepareCompression, removeRawCopies } from './resources/models/compression.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -241,7 +242,18 @@ function resourceManifest(files, worker = false) {
   };
 }
 
-const bridgeGuide = join(root, 'packages/metalbrew-playground-local-bridge/INSTALL.md');
+const bridgeRoot = join(root, 'packages/metalbrew-playground-local-bridge');
+function bridgeSource(path, revision = 'master') {
+  const source = readFileSync(join(bridgeRoot, bridgeFiles.get(path)));
+  if (path !== '/bridge.md') return source;
+  let guide = source.toString().replaceAll('/master/packages/', '/' + revision + '/packages/');
+  for (const [url, file] of bridgeFiles) {
+    if (url === path) continue;
+    const hash = createHash('sha256').update(readFileSync(join(bridgeRoot, file))).digest('hex');
+    guide = guide.replace(`[sha256:${file}]`, hash);
+  }
+  return guide;
+}
 const files = sceneFiles();
 let compressed;
 export default defineConfig(({ command, mode }) => ({
@@ -273,16 +285,19 @@ export default defineConfig(({ command, mode }) => ({
       name: 'bridge-guide',
       configureServer(server) {
         server.middlewares.use((request, response, next) => {
-          if (request.url !== '/bridge.md') return next();
-          response.setHeader('Content-Type', 'text/markdown; charset=utf-8');
-          response.end(readFileSync(bridgeGuide));
+          const path = request.url.split('?')[0];
+          if (!bridgeFiles.has(path)) return next();
+          if (!['GET', 'HEAD'].includes(request.method)) return response.writeHead(405).end();
+          response.setHeader('Content-Type', bridgeType(path));
+          response.setHeader('X-Content-Type-Options', 'nosniff');
+          response.end(bridgeSource(path));
         });
       },
       generateBundle() {
         if (mode === 'recorder') return;
         const revision = buildDetails().commit ?? 'master';
-        const source = readFileSync(bridgeGuide, 'utf8').replaceAll('/master/packages/', '/' + revision + '/packages/');
-        this.emitFile({ type: 'asset', fileName: 'bridge.md', source });
+        for (const path of bridgeFiles.keys())
+          this.emitFile({ type: 'asset', fileName: path.slice(1), source: bridgeSource(path, revision) });
       },
     },
     sceneDistribution(files),

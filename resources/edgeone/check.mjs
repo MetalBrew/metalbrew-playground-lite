@@ -1,14 +1,27 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { bridgeFiles } from './bridge-files.mjs';
+import { createHash } from 'node:crypto';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const dist = join(root, 'dist');
 const files = readdirSync(dist, { recursive: true }).filter((name) => statSync(join(dist, name)).isFile());
 const oversized = files.filter((name) => statSync(join(dist, name)).size > 25 * 1024 * 1024);
 if (oversized.length) throw new Error(`超出 Makers 单文件 25 MiB 限制：${oversized.join(', ')}`);
-for (const name of ['index.html', 'bridge.md', 'xr.html', 'phone/index.html', 'xr/metalbrew-xr.apk'])
+for (const name of ['index.html', 'xr.html', 'phone/index.html', 'xr/metalbrew-xr.apk'])
   readFileSync(join(dist, name));
+const guide = readFileSync(join(dist, 'bridge.md'), 'utf8');
+for (const [url, name] of bridgeFiles) {
+  if (url === '/bridge.md') continue;
+  const bytes = readFileSync(join(dist, url));
+  if (
+    !bytes.equals(readFileSync(join(root, 'packages/metalbrew-playground-local-bridge', name))) ||
+    !guide.includes(createHash('sha256').update(bytes).digest('hex')) ||
+    !guide.includes('(' + url + ')')
+  )
+    throw Error('Bridge download mismatch: ' + url);
+}
 const publicAssets = join(root, 'public', 'assets');
 for (const name of readdirSync(publicAssets, { recursive: true })) {
   const source = join(publicAssets, name);

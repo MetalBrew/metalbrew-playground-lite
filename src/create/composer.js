@@ -1,4 +1,5 @@
 import Setting from '@icon-park/svg/es/icons/SettingTwo';
+import Brain from '@icon-park/svg/es/icons/Brain';
 import { modelLabel, modelMenu } from './model-menu.js';
 import { contextBudget, reasoningProfile } from '../authoring/reasoning.js';
 import { msg } from '../locales/index.js';
@@ -12,12 +13,12 @@ export function createComposerControls({ actions, configure }) {
   const meter = button(msg.createMode.context);
   meter.classList.add('cr-context');
   meter.replaceChildren(element('span', ''));
-  const select = button(msg.createMode.modelSettings);
+  const select = button(msg.createMode.modelSettings, Brain);
   select.classList.add('cr-model');
   const name = element('span', ''),
     strength = element('small', '');
   name.translate = false;
-  select.replaceChildren(name, strength);
+  select.append(name, strength);
   const context = element('div', 'cr-popover');
   const options = element('div', 'cr-popover');
   for (const panel of [context, options]) panel.setAttribute('role', 'dialog');
@@ -123,7 +124,7 @@ export function createComposerControls({ actions, configure }) {
     models.update([...ids].sort(), settings.model);
     name.textContent = modelLabel(settings.model) || msg.common.model;
     const version = ++revision;
-    select.title = msg.createMode.modelSettings;
+    select.title = settings.model || msg.createMode.modelSettings;
     levels = [''];
     effort = '';
     reasoning(settings, false).then((profile) => {

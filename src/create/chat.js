@@ -2,7 +2,16 @@ import Terminal from '@icon-park/svg/es/icons/Terminal';
 import Brain from '@icon-park/svg/es/icons/Brain';
 import LinkBreak from '@icon-park/svg/es/icons/LinkBreak';
 import { createWordmark } from '../ui/wordmark.js';
-import { bridge, bridgeId, bridgeTitle, enableBridge, observeBridge, copyBridgePrompt } from './local-bridge.js';
+import { agentIcons } from '../ui/agent-icons.js';
+import {
+  bridgeAvailable,
+  bridge,
+  bridgeId,
+  bridgeTitle,
+  enableBridge,
+  observeBridge,
+  copyBridgePrompt,
+} from './local-bridge.js';
 import { loadAPI, modelConfigured, observeAPI } from '../authoring/api-config.js';
 import { createTrace } from './debug.js';
 import Download from '@icon-park/svg/es/icons/Download';
@@ -545,10 +554,20 @@ export function createChat() {
       showHint = false;
       hint.hidden = true;
     });
-    const copy = button(t.bridgeSend, Copy, () => copyBridgePrompt(copy), t.bridgeSend);
+    const heading = element('div', 'bridge-heading');
+    heading.append(element('strong', '', t.bridgeNotice));
     const links = element('div', 'bridge-links');
-    links.append(button(t.bridgeModel, Brain, configure, t.bridgeModel), copy);
-    hint.replaceChildren(close, element('strong', '', t.bridgeNotice), element('p', '', t.bridgeAlternative), links);
+    links.append(button(t.bridgeModel, Brain, configure, t.bridgeModel));
+    hint.replaceChildren(close, heading);
+    if (bridgeAvailable) {
+      heading.insertAdjacentHTML('beforeend', agentIcons(t.bridgeOthers));
+      hint.append(element('p', '', t.bridgeAlternative));
+      const copy = button(t.bridgeSend, Copy, copyBridgePrompt);
+      copy.append(element('span', '', t.bridgeSend), element('span', 'bridge-feedback'));
+      copy.setAttribute('aria-live', 'polite');
+      links.append(copy);
+    }
+    hint.append(links);
   }
   observeAPI(setupHint);
   function connectionPage() {

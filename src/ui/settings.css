@@ -46,16 +46,46 @@
   color: var(--error-ink);
   background: var(--danger-bg);
 }
+.bridge-prompt .bridge-feedback {
+  position: absolute;
+  inset: 1px;
+  padding: 12px 50px 12px 14px;
+  border-radius: inherit;
+  font-size: var(--text-compact);
+  line-height: 1.65;
+  color: var(--accent-ink);
+  overflow: auto;
+}
+.bridge-prompt:has(.bridge-feedback:not(:empty)) [role='textbox'] {
+  visibility: hidden;
+}
+.bridge-prompt .bridge-feedback:empty {
+  display: none;
+}
+.bridge-prompt .bridge-feedback small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-caption);
+}
 .settings-dialog [data-bridge-jump] {
-  margin: 12px 0 16px;
+  flex-wrap: wrap;
+  margin: 12px auto 16px;
   padding: 10px 12px;
   border-radius: 13px;
   background: var(--surface-low);
   text-align: start;
   width: 100%;
 }
-.settings-dialog [data-bridge-jump] span:nth-child(2) {
-  flex: 1;
+.settings-dialog [data-bridge-jump] b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+@media (hover: hover) and (min-width: 800px) {
+  .settings-dialog [data-bridge-jump]:not(:hover, :focus-visible) {
+    width: calc(100% - 36px);
+  }
 }
 .settings-dialog [data-bridge-jump] b,
 .settings-dialog [data-bridge-jump] .icon {
@@ -73,6 +103,9 @@
   margin-inline: 3px;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .settings-dialog [data-bridge-jump] {
+    --control-transition: width var(--motion-panel) var(--ease), background var(--motion-feedback);
+  }
   .settings-dialog [data-bridge-jump] .icon:last-child {
     transition: transform var(--motion-feedback) var(--ease);
   }

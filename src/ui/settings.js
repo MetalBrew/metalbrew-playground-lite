@@ -2,7 +2,16 @@ import Terminal from '@icon-park/svg/es/icons/Terminal';
 import Copy from '@icon-park/svg/es/icons/Copy';
 import Right from '@icon-park/svg/es/icons/Right';
 import LinkBreak from '@icon-park/svg/es/icons/LinkBreak';
-import { bridge, bridgePrompt, bridgeTitle, enableBridge, observeBridge, copyBridgePrompt } from '../create/local-bridge.js';
+import { agentIcons } from './agent-icons.js';
+import {
+  bridgeAvailable,
+  bridge,
+  bridgePrompt,
+  bridgeTitle,
+  enableBridge,
+  observeBridge,
+  copyBridgePrompt,
+} from '../create/local-bridge.js';
 import Shield from '@icon-park/svg/es/icons/Shield';
 import Gift from '@icon-park/svg/es/icons/Gift';
 import SettingConfig from '@icon-park/svg/es/icons/SettingConfig';
@@ -45,6 +54,30 @@ async function modelFactory(provider) {
     });
 }
 
+function bridgeSettings(t) {
+  return `<div class="settings-bridge">
+      <label class="settings-row">${glyph(Terminal)}<span>${t.bridgeEnable}<small>${t.bridgeHint}</small></span>
+        ${switchInput('local-bridge', bridge.enabled)}
+      </label>
+      <div class="gift-banner bridge-status" role="status" hidden>
+        ${statusDot('green')}<span class="gift-message"></span>
+        <button data-disconnect>${glyph(LinkBreak, 16)}${t.bridgeDisconnect}</button>
+      </div>
+      <div class="bridge-prompt">
+        <div role="textbox" aria-readonly="true" aria-multiline="true" aria-label="${t.bridgeCopy}" tabindex="0"></div>
+        <div class="bridge-feedback" role="status"></div>
+        <button data-bridge-copy aria-label="${t.bridgeCopy}" title="${t.bridgeCopy}">${glyph(Copy, 17)}</button>
+      </div>
+    </div>`;
+}
+
+function bridgeBanner(t) {
+  return `<button data-bridge-jump>
+    <span>${t.bridgeJump}</span>${agentIcons(t.bridgeOthers)}
+    <b>${t.bridgeSetup}${glyph(Right, 15)}</b>
+  </button>`;
+}
+
 function generalSettings(t) {
   const previews = ['auto', 'light', 'dark']
     .map(
@@ -66,19 +99,7 @@ function generalSettings(t) {
     <label class="settings-row">${glyph(Speed)}<span>${msg.ui.performanceMode}<small>${t.performance}</small></span>
       ${switchInput('performance-mode', performanceMode)}
     </label>
-    <div class="settings-bridge">
-      <label class="settings-row">${glyph(Terminal)}<span>${t.bridgeEnable}<small>${t.bridgeHint}</small></span>
-        ${switchInput('local-bridge', bridge.enabled)}
-      </label>
-      <div class="gift-banner bridge-status" role="status" hidden>
-        ${statusDot('green')}<span class="gift-message"></span>
-        <button data-disconnect>${glyph(LinkBreak, 16)}${t.bridgeDisconnect}</button>
-      </div>
-      <div class="bridge-prompt">
-        <div role="textbox" aria-readonly="true" aria-multiline="true" aria-label="${t.bridgeCopy}" tabindex="0"></div>
-        <button data-bridge-copy aria-label="${t.bridgeCopy}" title="${t.bridgeCopy}">${glyph(Copy, 17)}</button>
-      </div>
-    </div>
+    ${bridgeAvailable ? bridgeSettings(t) : ''}
     <a class="settings-row" href="https://github.com/MetalBrew/metalbrew-playground-lite" target="_blank" rel="noopener noreferrer">
       ${glyph(Github)}<span>${t.repository}</span>GitHub ${glyph(ArrowRightUp, 16)}
     </a>
@@ -114,7 +135,7 @@ export function openSettings(section = 'general', provider = 'llm') {
         <section data-panel="models">
           <div class="gift-banner" hidden>${glyph(Gift, 18)}<span class="gift-message"></span><button data-revoke>${msg.gift.revoke}</button></div>
           <div class="settings-choices">${['llm', 'speech'].map((key) => `<button data-provider="${key}">${t[key]}</button>`).join('')}</div>
-          <button data-bridge-jump>${glyph(Terminal, 18)}<span>${t.bridgeJump}</span><b>${t.bridgeSetup}</b>${glyph(Right, 15)}</button>
+          ${bridgeAvailable ? bridgeBanner(t) : ''}
           <div class="settings-fields"></div>
         </section>
       </div>`,
@@ -140,7 +161,7 @@ export function openSettings(section = 'general', provider = 'llm') {
   async function close() {
     if (dialog.classList.contains('is-closing')) return;
     window.removeEventListener('playground-gift', refreshGift);
-    unwatch();
+    unwatch?.();
     overlays.close();
     await modal.close({ remove: true });
     disposeForm();
@@ -152,8 +173,8 @@ export function openSettings(section = 'general', provider = 'llm') {
     const names = Object.keys(active)
       .filter((key) => active[key])
       .map((key) => msg.settings[key]);
-    find('.gift-banner').hidden = !names.length;
-    find('.gift-message').textContent = names.join(' / ') + ' · ' + msg.gift.banner;
+    find('[data-panel="models"] .gift-banner').hidden = !names.length;
+    find('[data-panel="models"] .gift-message').textContent = names.join(' / ') + ' · ' + msg.gift.banner;
     find('header small').hidden = active[value];
     disposeForm();
     const current = revision;
@@ -198,36 +219,7 @@ export function openSettings(section = 'general', provider = 'llm') {
   function refreshGift() {
     if (section === 'models') void selectProvider(provider);
   }
-  const toggle = find('input[name="local-bridge"]');
-  find('.bridge-prompt [role="textbox"]').textContent = bridgePrompt();
-  function syncBridge() {
-    toggle.checked = bridge.enabled;
-    const status = find('.bridge-status');
-    status.hidden = !bridge.enabled;
-    status.querySelector('.gift-message').textContent = bridge.connected ? bridgeTitle() : t.bridgeWaiting;
-    status.querySelector('.xr-dot').classList.toggle('green', bridge.connected);
-    status.querySelector('[data-disconnect]').hidden = !bridge.connected;
-  }
-  function showBridge() {
-    selectSection('general');
-    toggle.focus({ preventScroll: true });
-    find('.settings-bridge').scrollIntoView({ block: 'center', behavior: motion.reduced() ? 'instant' : 'smooth' });
-  }
-  const unwatch = observeBridge(syncBridge);
-  syncBridge();
-  toggle.onchange = () => {
-    enableBridge(toggle.checked);
-    if (toggle.checked) {
-      scroll.scrollTo({
-        top: scroll.scrollTop + toggle.closest('label').getBoundingClientRect().top -
-          scroll.getBoundingClientRect().top - find('header').offsetHeight,
-        behavior: motion.reduced() ? 'instant' : 'smooth',
-      });
-    }
-  };
-  find('[data-bridge-jump]').onclick = showBridge;
-  find('[data-bridge-copy]').onclick = event => copyBridgePrompt(event.currentTarget);
-  find('[data-disconnect]').onclick = () => enableBridge(false);
+  const unwatch = bridgeAvailable ? bindBridge(find, scroll, selectSection) : null;
   window.addEventListener('playground-gift', refreshGift);
   find('[data-revoke]').onclick = () => {
     revokeGift();
@@ -288,4 +280,45 @@ export function openSettings(section = 'general', provider = 'llm') {
   selectSection(section);
   find(`[data-section="${section}"]`).autofocus = true;
   modal.open();
+}
+
+function bindBridge(find, scroll, selectSection) {
+  const toggle = find('input[name="local-bridge"]');
+  find('.bridge-prompt [role="textbox"]').textContent = bridgePrompt();
+  function syncBridge() {
+    toggle.checked = bridge.enabled;
+    const status = find('.bridge-status');
+    status.hidden = !bridge.enabled;
+    status.querySelector('.gift-message').textContent = bridge.connected
+      ? bridgeTitle()
+      : msg.settings.bridgeWaiting;
+    status.querySelector('.xr-dot').classList.toggle('green', bridge.connected);
+    status.querySelector('[data-disconnect]').hidden = !bridge.connected;
+  }
+  function showBridge() {
+    selectSection('general');
+    toggle.focus({ preventScroll: true });
+    find('.settings-bridge').scrollIntoView({
+      block: 'center',
+      behavior: motion.reduced() ? 'instant' : 'smooth',
+    });
+  }
+  syncBridge();
+  toggle.onchange = () => {
+    enableBridge(toggle.checked);
+    if (toggle.checked) {
+      scroll.scrollTo({
+        top:
+          scroll.scrollTop +
+          toggle.closest('label').getBoundingClientRect().top -
+          scroll.getBoundingClientRect().top -
+          find('header').offsetHeight,
+        behavior: motion.reduced() ? 'instant' : 'smooth',
+      });
+    }
+  };
+  find('[data-bridge-jump]').onclick = showBridge;
+  find('[data-bridge-copy]').onclick = copyBridgePrompt;
+  find('[data-disconnect]').onclick = () => enableBridge(false);
+  return observeBridge(syncBridge);
 }

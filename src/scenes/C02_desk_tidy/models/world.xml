@@ -1,0 +1,310 @@
+<mujoco model="Semi_MetalBrew_LV1_scene">
+  <compiler angle="radian" />
+  <option timestep="0.001" tolerance="1e-10" integrator="discrete" jacobian="sparse" solver="Newton" iterations="100" />
+  <statistic extent="1" center="0.15 0 0.3" />
+  <visual>
+    <global azimuth="140" elevation="-20" />
+    <headlight ambient="0.4 0.4 0.4" diffuse="0.6 0.6 0.6" specular="0.1 0.1 0.1" />
+    <scale framelength="0.08" framewidth="0.003" />
+    <rgba haze="0.15 0.25 0.35 1" />
+  </visual>
+  <default>
+    <geom condim="1" density="0" />
+    <default class="objects/main">
+      <geom condim="3" density="1000" />
+    </default>
+  </default>
+  <worldbody>
+    <geom name="floor" size="0 0 0.05" type="plane" contype="2" conaffinity="511" condim="4" priority="1" friction="0.8" />
+    <light pos="0 0 2.5" type="directional" />
+    <geom name="objects/tabletop" size="0.41 0.625 0.025" pos="0.49 0 0.715" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg0" size="0.022 0.345" pos="0.14 -0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg1" size="0.022 0.345" pos="0.84 -0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg2" size="0.022 0.345" pos="0.14 0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg3" size="0.022 0.345" pos="0.84 0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/worktable_surface" size="0.001" pos="0.49 0 0.715" contype="0" conaffinity="0" condim="3" density="1000" />
+    <body name="objects/office" pos="0 0 0.744">
+      <geom size="0.001" pos="0.31 0 -0.002" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.22 0.46 0.002" pos="0.31 0 -0.002" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.83 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+      <geom size="0.001" pos="0.752 0 0" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.796 0 0.11" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.76 0 0.237" quat="0.5 0.5 -0.5 -0.5" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.748 0 0.241" quat="0.5 0.5 -0.5 -0.5" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.748 0 0.09" quat="0.5 0.5 -0.5 -0.5" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.09 0.119 0.004" pos="0.752 0 0" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+      <geom size="0.021 0.0275 0.11" pos="0.796 0 0.11" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+      <geom size="0.013 0.261 0.154" pos="0.759 0 0.237" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+      <geom size="0.001" pos="0.598 0 0.003" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0545 0.156 0.014" pos="0.598 0 0.01" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+      <geom size="0.001" pos="0.561 0.134125 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.561 0.106375 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.561 0.078625 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.561 0.00925 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.561 -0.060125 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.561 -0.08325 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.561 -0.10175 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.561 -0.12025 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.561 -0.13875 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.5795 0.1295 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.5795 0.10175 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.5795 0.08325 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.5795 0.06475 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.5795 0.04625 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.5795 0.02775 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.5795 0.00925 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.5795 -0.00925 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.5795 -0.02775 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.5795 -0.04625 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.5795 -0.06475 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.5795 -0.0925 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.5795 -0.12025 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.5795 -0.13875 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.598 0.131812 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.598 0.106375 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.598 0.087875 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.598 0.069375 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.598 0.050875 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.598 0.032375 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.598 0.013875 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.598 -0.004625 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.598 -0.023125 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.598 -0.041625 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.598 -0.060125 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.598 -0.078625 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.598 -0.108688 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.598 -0.13875 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.6165 0.134125 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.6165 0.111 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.6165 0.0925 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.6165 0.074 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.6165 0.0555 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.6165 0.037 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.6165 0.0185 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.6165 0 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.6165 -0.0185 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.6165 -0.037 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.6165 -0.0555 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.6165 -0.074 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.6165 -0.0925 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.6165 -0.115625 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.6165 -0.13875 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.635 0.13875 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.635 0.12025 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.635 0.10175 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.635 0.08325 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.635 0.06475 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.635 0.04625 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.635 0.02775 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.635 0.00925 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.635 -0.00925 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.635 -0.02775 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.635 -0.04625 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.635 -0.06475 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.635 -0.08325 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.635 -0.111 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.635 -0.13875 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.702 0.465 -0.004" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.702 0.49 0.005" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.702 0.424 0.302" quat="0.707107 0.707107 0 0" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.702 0.35 0.237" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.702 0.35 0.238" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.072 0.006" pos="0.702 0.465 0.002" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+      <geom size="0.007 0.15" pos="0.702 0.49 0.153" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+      <geom size="0.066 0.038" pos="0.702 0.35 0.275" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+      <geom size="0.008 0.073 0.008" pos="0.702 0.424 0.302" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+      <geom size="0.001" pos="0.601 -0.237 0" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.601 -0.237 0.004" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.621 -0.237 0.031" quat="0.707107 0.707107 0 0" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.06 0.037 0.019" pos="0.601 -0.237 0.015" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+    </body>
+    <body name="objects/plinth">
+      <geom size="0.001" pos="0 0 0.0925" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.007" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.078 0.14 0.0925" pos="0 0 0.0925" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+    </body>
+    <body name="objects/succulent" pos="0.75 -0.436 0.74">
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.096" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="0.362358 0 0 0.932039" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="-0.737394 0 0 0.675463" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="-0.896758 0 0 -0.44252" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="0.087499 0 0 -0.996165" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="0.96017 0 0 -0.279415" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="0.608351 0 0 0.793668" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="-0.519289 0 0 0.854599" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="-0.984688 0 0 -0.174327" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="-0.19433 0 0 -0.980936" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="0.843854 0 0 -0.536573" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="0.805884 0 0 0.592074" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="-0.259817 0 0 0.965658" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="-0.994178 0 0 0.107754" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="-0.460679 0 0 -0.887567" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="0.660317 0 0 -0.750987" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="0.93922 0 0 0.343315" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="0.0203508 0 0 0.999793" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="-0.924472 0 0 0.38125" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="-0.69033 0 0 -0.723495" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="0.424179 0 0 -0.905578" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="0.997739 0 0 0.0672081" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="0.298898 0 0 0.954285" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="-0.781123 0 0 0.624377" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="-0.86499 0 0 -0.501789" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="0.154251 0 0 -0.988032" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="0.976778 0 0 -0.214253" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="0.553635 0 0 0.832759" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="-0.57555 0 0 0.817766" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="-0.970745 0 0 -0.240112" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="-0.127964 0 0 -0.991779" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="0.878008 0 0 -0.478646" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.098" quat="0.76427 0 0 0.644897" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0625 0.054" pos="0 0 0.054" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+      <geom size="0.091 0.048" pos="0 0 0.149" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+    </body>
+    <body name="objects/tray" pos="0.277 -0.321 0.744">
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.129 0.11 0.0025" pos="0 0 0.0025" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+      <geom size="0.003 0.1085 0.009" pos="-0.129 0 0.014" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+      <geom size="0.128 0.003 0.009" pos="0 -0.11 0.014" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+      <geom size="0.003 0.1085 0.009" pos="0.129 0 0.014" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+      <geom size="0.128 0.003 0.009" pos="0 0.11 0.014" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+    </body>
+    <body name="objects/coaster_a" pos="0.16 0.295 0.744">
+      <geom size="0.001" pos="0 0 0.002" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.05 0.002" pos="0 0 0.002" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="0.9 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+    </body>
+    <body name="objects/coaster_b" pos="0.404 0.27 0.744">
+      <geom size="0.001" pos="0 0 0.002" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.05 0.002" pos="0 0 0.002" type="cylinder" contype="256" conaffinity="511" condim="4" group="3" friction="0.9 0.002" solref="0.005" solimp="0.98 0.995 0.0005" />
+    </body>
+    <body name="objects/journal_1" pos="0.275 0.31 0.7441">
+      <inertial pos="0 0 0.016" mass="0.118" diaginertia="5.03467e-05 0.000100693 0.000130901" />
+      <joint name="objects/journal_1" type="free" />
+      <geom size="0.001" pos="0 0 0.0012" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0308" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0.03 0.016" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.00466667" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0092" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0137333" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0182667" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0228" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0273333" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 -0.022 0.0319" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="-0.047 0.01 0.013" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.048 0.032 0.016" pos="0 0 0.016" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.72 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.118" />
+    </body>
+    <body name="objects/journal_2" pos="0.275 0.31 0.7761">
+      <inertial pos="0 0 0.016" mass="0.118" diaginertia="5.03467e-05 0.000100693 0.000130901" />
+      <joint name="objects/journal_2" type="free" />
+      <geom size="0.001" pos="0 0 0.0012" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0308" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0.03 0.016" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.00466667" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0092" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0137333" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0182667" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0228" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0273333" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 -0.022 0.0319" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="-0.047 0.01 0.013" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.048 0.032 0.016" pos="0 0 0.016" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.72 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.118" />
+    </body>
+    <body name="objects/journal_3" pos="0.275 0.31 0.8081">
+      <inertial pos="0 0 0.016" mass="0.118" diaginertia="5.03467e-05 0.000100693 0.000130901" />
+      <joint name="objects/journal_3" type="free" />
+      <geom size="0.001" pos="0 0 0.0012" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0308" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0.03 0.016" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.00466667" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0092" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0137333" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0182667" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0228" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0273333" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 -0.022 0.0319" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="-0.047 0.01 0.013" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.048 0.032 0.016" pos="0 0 0.016" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.72 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.118" />
+    </body>
+    <body name="objects/stapler" pos="0.34 -0.269 0.7491">
+      <inertial pos="0.0072053 0 0.0224636" quat="0.48812 0.511604 0.511604 0.48812" mass="0.151" diaginertia="0.000164395 0.000145123 5.31844e-05" />
+      <joint name="objects/stapler" type="free" />
+      <geom size="0.001" pos="0 0 0.005" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="-0.024 0 0.01" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.032 0 0.021" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.024" quat="0.998988 0 0.0449848 0" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0.032 0 0.021" quat="0.707107 0.707107 0 0" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.051 0.0195 0.005" pos="0 0 0.005" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.82 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.051" />
+      <geom size="0.0125 0.015 0.0085" pos="0.032 0 0.0185" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.034" />
+      <geom size="0.05 0.019 0.012" pos="0 0 0.038" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.066" />
+    </body>
+    <body name="objects/earbuds" pos="0.214 -0.373 0.7491">
+      <inertial pos="0 0 0.016193" quat="0 0.707107 0 0.707107" mass="0.057" diaginertia="2.51025e-05 2.16075e-05 1.3072e-05" />
+      <joint name="objects/earbuds" type="free" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.0195" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 -0.0225 0.014" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0.0218 0.019" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.023 0.0145 0.003" pos="0 0 0.003" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.01" />
+      <geom size="0.031 0.022 0.013" pos="0 0 0.019" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.52 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.047" />
+    </body>
+    <body name="objects/tape" pos="0.214 -0.269 0.7491">
+      <inertial pos="0 0 0.017" quat="0.5 0.5 -0.5 0.5" mass="0.048" diaginertia="2.801e-05 1.8629e-05 1.8629e-05" />
+      <joint name="objects/tape" type="free" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.0085 0.00465 0.017" pos="0.0235 0 0.017" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.62 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.003" />
+      <geom size="0.0085 0.00465 0.017" pos="0.0217112 0.00899306 0.017" quat="0.980785 0 0 0.19509" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.62 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.003" />
+      <geom size="0.0085 0.00465 0.017" pos="0.016617 0.016617 0.017" quat="0.92388 0 0 0.382683" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.62 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.003" />
+      <geom size="0.0085 0.00465 0.017" pos="0.00899306 0.0217112 0.017" quat="0.83147 0 0 0.55557" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.62 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.003" />
+      <geom size="0.0085 0.00465 0.017" pos="0 0.0235 0.017" quat="0.707107 0 0 0.707107" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.62 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.003" />
+      <geom size="0.0085 0.00465 0.017" pos="-0.00899306 0.0217112 0.017" quat="0.55557 0 0 0.83147" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.62 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.003" />
+      <geom size="0.0085 0.00465 0.017" pos="-0.016617 0.016617 0.017" quat="0.382683 0 0 0.92388" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.62 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.003" />
+      <geom size="0.0085 0.00465 0.017" pos="-0.0217112 0.00899306 0.017" quat="0.19509 0 0 0.980785" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.62 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.003" />
+      <geom size="0.0085 0.00465 0.017" pos="-0.0235 0 0.017" quat="0 0 0 1" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.62 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.003" />
+      <geom size="0.0085 0.00465 0.017" pos="-0.0217112 -0.00899306 0.017" quat="-0.19509 0 0 0.980785" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.62 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.003" />
+      <geom size="0.0085 0.00465 0.017" pos="-0.016617 -0.016617 0.017" quat="-0.382683 0 0 0.92388" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.62 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.003" />
+      <geom size="0.0085 0.00465 0.017" pos="-0.00899306 -0.0217112 0.017" quat="-0.55557 0 0 0.83147" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.62 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.003" />
+      <geom size="0.0085 0.00465 0.017" pos="0 -0.0235 0.017" quat="-0.707107 0 0 0.707107" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.62 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.003" />
+      <geom size="0.0085 0.00465 0.017" pos="0.00899306 -0.0217112 0.017" quat="-0.83147 0 0 0.55557" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.62 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.003" />
+      <geom size="0.0085 0.00465 0.017" pos="0.016617 -0.016617 0.017" quat="-0.92388 0 0 0.382683" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.62 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.003" />
+      <geom size="0.0085 0.00465 0.017" pos="0.0217112 -0.00899306 0.017" quat="-0.980785 0 0 0.19509" type="box" contype="128" conaffinity="511" condim="4" group="3" friction="0.62 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.003" />
+    </body>
+    <body name="objects/stamp" pos="0.34 -0.373 0.7491">
+      <inertial pos="0 0 0.0269048" mass="0.063" diaginertia="3.78664e-05 3.78664e-05 1.3684e-05" />
+      <joint name="objects/stamp" type="free" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.024 0.008" pos="0 0 0.008" type="cylinder" contype="128" conaffinity="511" condim="4" group="3" friction="0.91 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.032" />
+      <geom size="0.011 0.013" pos="0 0 0.029" type="cylinder" contype="128" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.011" />
+      <geom size="0.0195 0.014" pos="0 0 0.056" type="cylinder" contype="128" conaffinity="511" condim="4" group="3" friction="0.65 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.02" />
+    </body>
+    <body name="objects/flask" pos="0.16 0.295 0.7481">
+      <inertial pos="0 0 0.0808784" mass="0.218" diaginertia="0.000524061 0.000524061 0.000100943" />
+      <joint name="objects/flask" type="free" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.16" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.142" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.146" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0 0.15" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.031 0.065" pos="0 0 0.065" type="cylinder" contype="128" conaffinity="511" condim="4" group="3" friction="0.73 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.175" />
+      <geom size="0.028 0.0155" pos="0 0 0.1455" type="cylinder" contype="128" conaffinity="511" condim="4" group="3" friction="0.69 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.043" />
+    </body>
+    <body name="objects/coffee" pos="0.404 0.27 0.7481">
+      <inertial pos="0 0 0.0511585" mass="0.142" diaginertia="0.000191805 0.000191805 7.54085e-05" />
+      <joint name="objects/coffee" type="free" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.001" pos="0 0.028 0.115" contype="0" conaffinity="0" condim="3" />
+      <geom size="0.028 0.012" pos="0 0 0.012" type="cylinder" contype="128" conaffinity="511" condim="4" group="3" friction="0.55 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.041" />
+      <geom size="0.034 0.039" pos="0 0 0.063" type="cylinder" contype="128" conaffinity="511" condim="4" group="3" friction="0.78 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.092" />
+      <geom size="0.037 0.0065" pos="0 0 0.1085" type="cylinder" contype="128" conaffinity="511" condim="4" group="3" friction="0.55 0.002" solref="0.005" solimp="0.98 0.995 0.0005" mass="0.009" />
+    </body>
+  </worldbody>
+</mujoco>

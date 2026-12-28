@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,6 +9,56 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 const cli = fileURLToPath(new URL('./bridge.mjs', import.meta.url));
+
+test('doctor is passive and updates preserve changes to either file', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'bridge-setup-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const env = { ...process.env, METALBREW_BRIDGE_HOME: home };
+  const dir = join(home, 'host skills', 'playground');
+  const run = async (file, command) =>
+    JSON.parse((await promisify(execFile)(process.execPath, [file, command, dir], { env })).stdout);
+  const initial = await run(cli, 'doctor');
+  assert.equal(initial.service.reason, 'no-local-key');
+  assert.equal(
+    initial.version,
+    JSON.parse(await readFile(new URL('./package.json', import.meta.url))).version,
+  );
+  assert.deepEqual(initial.skill.files, { 'bridge.mjs': 'missing', 'SKILL.md': 'missing' });
+  assert.deepEqual(await readdir(home), []);
+  const older = join(home, 'bridge.mjs');
+  const oldSkill = join(home, 'SKILL.md');
+  await writeFile(older, (await readFile(cli, 'utf8')) + '\n// Previous version\n');
+  await writeFile(oldSkill, '<html>File unavailable</html>');
+  await assert.rejects(run(older, 'install'), /Unexpected SKILL.md/);
+  await writeFile(
+    oldSkill,
+    (await readFile(new URL('./SKILL.md', import.meta.url), 'utf8')) + '\nPrevious reference',
+  );
+  assert.equal((await run(older, 'install')).changed.length, 2);
+  assert.deepEqual((await run(older, 'install')).changed, []);
+  assert.equal((await run(cli, 'doctor')).skill.files['bridge.mjs'], 'updatable');
+  await assert.rejects(run(cli, 'install'), /Existing file differs/);
+  const skill = join(dir, 'SKILL.md');
+  await writeFile(skill, 'My edits');
+  assert.equal((await run(cli, 'doctor')).skill.files['SKILL.md'], 'modified');
+  await assert.rejects(run(cli, 'update'), /modified/);
+  assert.equal(await readFile(skill, 'utf8'), 'My edits');
+  assert.deepEqual(await readFile(join(dir, 'bridge.mjs')), await readFile(older));
+  await writeFile(skill, await readFile(oldSkill));
+  assert.equal((await run(cli, 'update')).changed.length, 2);
+  assert.deepEqual((await run(cli, 'doctor')).skill.files, {
+    'bridge.mjs': 'matching',
+    'SKILL.md': 'matching',
+  });
+  await rm(dir, { recursive: true });
+  await mkdir(dir);
+  await writeFile(skill, 'Unknown version');
+  await assert.rejects(run(cli, 'update'), /different/);
+  assert.deepEqual(await readdir(dir), ['SKILL.md']);
+  await writeFile(join(dir, '.bridge-install.json'), 'invalid');
+  assert.match((await run(cli, 'doctor')).skill.error, /Invalid install record/);
+  await assert.rejects(run(cli, 'update'), /Invalid install record/);
+});
 
 test('installed CLI and MCP share the selected Lite tab', { timeout: 30000 }, async (t) => {
   const home = await mkdtemp(join(tmpdir(), 'playground-'));
@@ -53,6 +103,14 @@ test('installed CLI and MCP share the selected Lite tab', { timeout: 30000 }, as
   assert.equal((await post('next', 'unknown')).status, 401);
   const register = async (scene) => (await (await post('register', null, { version: 1, scene })).json()).key;
   const first = await register('A');
+  const report = await command('doctor', path);
+  assert.equal(report.service.state, 'running');
+  assert.equal(report.service.protocol, report.protocol);
+  assert.equal(report.service.connected, false);
+  assert.deepEqual(
+    report.service.tabs.map((tab) => tab.scene),
+    ['A'],
+  );
   assert.equal((await command('status')).connected, false);
   async function reply(key, expected, result, agent = 'Codex') {
     const job = await (await post('next', key)).json();
@@ -65,10 +123,11 @@ test('installed CLI and MCP share the selected Lite tab', { timeout: 30000 }, as
   const single = command('connect', '--agent', 'Codex');
   await reply(first, 'status', { project: 'A' });
   assert.deepEqual(await single, { project: 'A' });
+  assert.equal((await command('doctor', path)).service.tabs[0].agent, 'Codex');
   await command('disconnect');
   const second = await register('B');
   const third = await register('C');
-  await assert.rejects(command('connect', '--agent', 'Codex'), /Ask the user/);
+  await assert.rejects(command('connect', '--agent', 'Codex'), /valid tab ID/);
   const state = await command('status');
   assert.equal(state.connected, false);
   const connect = command('connect', '--agent', 'Codex', state.tabs[1].id);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { tool } from 'ai';
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { runLoop } from '../../src/create/engine.js';
 import { imageWindow } from '../../src/create/media.js';
 import { createTrace } from '../../src/create/debug.js';
