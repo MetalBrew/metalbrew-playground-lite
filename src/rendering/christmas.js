@@ -21,7 +21,7 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { overlayLayer } from './render-state.js';
+import { decorationLayer } from './render-state.js';
 import { motion } from '../ui/lite-motion.js';
 import { performanceMode } from '../ui/performance-mode.js';
 
@@ -86,7 +86,7 @@ export function santaHat() {
   mesh.rotation.x = Math.PI / 2;
   mesh.position.set(-0.014, -0.0235, 0.145);
   mesh.name = 'santa-hat';
-  mesh.layers.set(overlayLayer);
+  mesh.layers.set(decorationLayer);
   return mesh;
 }
 
@@ -414,7 +414,7 @@ export function winterLandscape(camera) {
     groves.push(stand);
   }
   group.add(...trees);
-  group.traverse((node) => node.layers.set(overlayLayer));
+  group.traverse((node) => node.layers.set(decorationLayer));
 
   const view = new Vector3();
   const center = new Vector3();

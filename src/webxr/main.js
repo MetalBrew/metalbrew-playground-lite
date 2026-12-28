@@ -259,6 +259,14 @@ async function select(name) {
     });
     const load = async () => {
       const inputs = await visualInputs(page, downloads);
+      // Immersive sessions own the XR framebuffer. Only packaged visuals may run here.
+      if (inputs.extension.files) {
+        const { scriptSources, loadSceneModule } = await import('../workspace/modules.js');
+        const { sceneAsset } = await import('../scenes/resources.js');
+        inputs.extension = await loadSceneModule(scriptSources(name), 'visual', (file) =>
+          sceneAsset(name, file),
+        );
+      }
       if (id !== generation || failure) return;
       const next = await stage.loadModel(
         entry.preview,

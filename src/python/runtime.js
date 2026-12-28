@@ -1,25 +1,26 @@
 import packagesSource from './metalbrew_packages.py?raw';
 import { manifest } from '../scenes/downloads.js';
-import { locale } from '../locales/index.js';
-import { notebookResources } from '../notebook/environment.js';
+import { locale, msg } from '../locales/index.js';
+import { pythonResources } from '../notebook/environment.js';
+
+let bundledVersions;
 
 export async function loadPython(environment, downloads, progress, jsglobals = self) {
-  const resources = notebookResources(environment);
-  const runtimeKeys = resources.python;
-  const pythonKeys = new Map(
-    [runtimeKeys, ...environment.packages.map((name) => resources[name])]
-      .flat()
-      .map((key) => [new URL(manifest[key].url).pathname, key]),
-  );
-  const packages = Object.fromEntries(
-    environment.packages.map((name) => [name, downloads.load(resources[name])]),
-  );
+  let start = performance.now();
+  const measure = (name) => {
+    performance.measure('Lite Python · ' + name, { start });
+    start = performance.now();
+  };
+  const keys = pythonResources(environment);
+  const pythonKeys = new Map(keys.map((key) => [new URL(manifest[key].url).pathname, key]));
   const fetchOriginal = self.fetch;
   let stdlib;
   try {
-    await downloads.load(runtimeKeys);
+    await downloads.load(keys);
+    measure('resources');
     progress('python', 'active');
-    const loader = runtimeKeys.find((key) => key.endsWith('/pyodide.mjs'));
+    const loader = keys.find((key) => key.endsWith('/pyodide.mjs'));
+    if (!loader) throw Error(msg.notebook.dependenciesMissing);
     const indexURL = new URL('.', manifest[loader].url).href;
     const [{ loadPyodide }, { default: createPyodideModule }] = await Promise.all([
       downloads.module(loader),
@@ -42,13 +43,12 @@ export async function loadPython(environment, downloads, progress, jsglobals = s
         : fetchOriginal(input, options);
     };
     const lockFileContents = downloads.json(loader.replace('pyodide.mjs', 'pyodide-lock.json'));
-    const root = loader.slice(0, loader.lastIndexOf('/') + 1);
-    const version = root.split('/')[1];
-    for (const entry of Object.values(lockFileContents.packages)) {
-      const key = root + entry.file_name;
-      if (!manifest[key])
-        entry.file_name = 'https://cdn.jsdelivr.net/pyodide/v' + version + '/full/' + entry.file_name;
-    }
+    const { packages } = lockFileContents;
+    for (const name of environment.packages)
+      if (!packages[name.replaceAll('_', '-')]) throw Error(msg.notebook.packageMissing(name));
+    bundledVersions ??= Object.fromEntries(
+      Object.entries(packages).map(([name, pkg]) => [name, pkg.version]),
+    );
     const py = await loadPyodide({
       jsglobals,
       indexURL,
@@ -58,14 +58,15 @@ export async function loadPython(environment, downloads, progress, jsglobals = s
       packageBaseUrl: indexURL,
     });
     py.runPython(`__import__('os').environ['PLAYGROUND_LANGUAGE'] = '${locale}'`);
+    measure('Pyodide');
     progress('python', 'done');
     for (const name of environment.packages) {
-      await packages[name];
       progress(name, 'active');
       await py.loadPackage(name);
+      measure(name);
       progress(name, 'done');
     }
-    downloads.release(pythonKeys);
+    downloads.release(keys);
     return py;
   } finally {
     self.fetch = fetchOriginal;
@@ -74,16 +75,28 @@ export async function loadPython(environment, downloads, progress, jsglobals = s
 }
 
 export function registerPackages(py, send, report = false) {
-  let previous;
-  function refresh(force = false) {
-    if (!report) return;
+  let previous, timer;
+  function refresh() {
+    if (!report || timer) return;
+    timer = setTimeout(() => {
+      timer = null;
+      collect();
+    }, 250);
+  }
+  function collect() {
     const names = Object.keys(py.loadedPackages)
       .map((name) => name.toLowerCase().replaceAll('_', '-'))
       .sort();
     const key = names.join(',');
-    if (!force && key === previous) return;
+    if (key === previous) return;
     previous = key;
-    const versions = JSON.parse(py.runPython("__import__('metalbrew_packages').versions()"));
+    const start = performance.now();
+    const versions =
+      names.every((name) => bundledVersions[name]) &&
+      Object.values(py.loadedPackages).every((source) => source === 'default channel')
+        ? bundledVersions
+        : JSON.parse(py.runPython("__import__('metalbrew_packages').versions()"));
+    performance.measure('Lite Python · versions', { start });
     send('environment', {
       python: py.runPython("__import__('sys').version.split()[0]"),
       pyodide: py.version,
@@ -118,6 +131,5 @@ export function registerPackages(py, send, report = false) {
     },
   });
   py.FS.writeFile('/home/pyodide/metalbrew_packages.py', packagesSource);
-  refresh();
   return refresh;
 }

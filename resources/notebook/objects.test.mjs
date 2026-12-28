@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { reset as placeTags } from '../../src/scenes/C01_tag_pick/scripts/physics.js';
 import { moveObject, sceneObjects } from '../../src/notebook/lab.js';
 
 const model = {
@@ -34,4 +35,19 @@ test('SIM placement changes only the selected free joint and its velocity', () =
   assert.throws(() => moveObject(model, data, 1, Array(7).fill(0)));
   assert.deepEqual([...data.qpos], [8, ...pose, 8]);
   assert.deepEqual([...data.qvel], [7, 0, 0, 0, 0, 0, 0, 7]);
+});
+
+test('C01 keeps the coaster in front of the lifted cylinder for every jitter extreme', (t) => {
+  const initial = [0.38, -0.233, 0.77, 1, 0, 0, 0, 0.315, -0.169, 0.743, 1, 0, 0, 0];
+  const meta = { object_q: initial.map((_, i) => i) };
+  let bits;
+  t.mock.method(Math, 'random', () => (bits >>= 1) & 1);
+  for (let mask = 0; mask < 16; mask++) {
+    bits = mask << 1;
+    const qpos = initial.slice();
+    placeTags({ meta, data: { qpos } });
+    assert.ok(qpos[0] - qpos[7] >= 0.044 && qpos[8] - qpos[1] >= 0.043);
+    assert.ok(Math.hypot(qpos[0] - qpos[7], qpos[1] - qpos[8]) > 0.024 + 0.029);
+    for (const i of [2, 3, 4, 5, 6, 9, 10, 11, 12, 13]) assert.equal(qpos[i], initial[i]);
+  }
 });

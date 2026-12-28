@@ -16,6 +16,19 @@ export function sceneIntroduction(entry, content, id = 'scene-introduction') {
     <article id="${id}"><div class="description-text">${content}</div></article>
   </section>`;
 }
+export function prepareHome(home, entry) {
+  home.setAttribute('aria-busy', 'true');
+  home.innerHTML = sceneIntroduction(
+    entry,
+    `
+    <svg class="home-placeholder" aria-hidden="true" fill="currentColor">
+      <rect width="100%" height="29%" rx="16"/>
+      <rect y="32%" width="48%" height="24%" rx="16"/>
+      <rect x="52%" y="32%" width="48%" height="24%" rx="16"/>
+      <rect y="59%" width="100%" height="41%" rx="16"/>
+    </svg>`,
+  );
+}
 export function updateIntroduction(article, content) {
   const body = article.querySelector('.description-text');
   if (content !== undefined) body.innerHTML = content;

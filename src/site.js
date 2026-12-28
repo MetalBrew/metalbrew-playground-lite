@@ -13,9 +13,9 @@ import { createBrand, createHeaderBackdrop } from './ui/brand.js';
 import { createExplore, enterIcon } from './explore/index.js';
 import {
   createLoadingScreen,
-  showLoadingPhase,
-  setLoadingScreenVisible,
   loadingPlan,
+  setLoadingPlan,
+  setLoadingScreenVisible,
 } from './ui/loading-screen.js';
 import { sceneEntry, firstScene, routeScene, setSceneRoute } from './scenes/index.js';
 import { demoFor } from './demos/index.js';
@@ -189,14 +189,11 @@ function switchView(next, animate) {
 function showWorkspaceLoading(entry) {
   document.querySelector('#scene-fade').style.opacity = '';
   document.body.classList.add('is-loading', 'workspace-entry');
-  showLoadingPhase(
+  setLoadingPlan(
     loadingScreen,
-    loadingPlan(entry, {
-      workspace: true,
-      stage: true,
-      teleop: canTeleop(entry),
-    }),
+    loadingPlan(entry, { workspace: true, stage: true, teleop: canTeleop(entry) }),
   );
+  setLoadingScreenVisible(loadingScreen, true);
 }
 
 function resetWorkspaceLoading() {

@@ -8,6 +8,7 @@ import {
   bridge,
   bridgePrompt,
   bridgeTitle,
+  disconnectBridge,
   enableBridge,
   observeBridge,
   copyBridgePrompt,
@@ -319,6 +320,6 @@ function bindBridge(find, scroll, selectSection) {
   };
   find('[data-bridge-jump]').onclick = showBridge;
   find('[data-bridge-copy]').onclick = copyBridgePrompt;
-  find('[data-disconnect]').onclick = () => enableBridge(false);
+  find('[data-disconnect]').onclick = disconnectBridge;
   return observeBridge(syncBridge);
 }

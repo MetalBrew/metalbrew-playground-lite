@@ -1,3 +1,4 @@
+import { pythonStatus } from '../../../notebook/environment.js';
 import { escape } from '../../../ui/escape.js';
 import { mobileDevice } from '../../../ui/device.js';
 import Shop from '@icon-park/svg/es/icons/Shop';
@@ -47,7 +48,7 @@ export function createStudio({ page, stage, environment, generation, resource, p
     simulation,
     disposed = false,
     busy = false;
-  let topbar, sidebar, releasePanelEdges, reportProgress;
+  let disposeIntro, topbar, sidebar, releasePanelEdges, reportProgress;
   const lifecycle = new AbortController();
   const project = openWorkspace('D01_motion_generation', libraryBase());
   const examples = page.examples.map(presetRow);
@@ -81,7 +82,7 @@ export function createStudio({ page, stage, environment, generation, resource, p
       else if (data.type === 'download') resource(data);
       else if (data.type === 'package') {
         const label = elements?.detail.querySelector('.notebook-running-label');
-        if (label) label.textContent = data.name ? msg.notebook.installing(data.name) : '';
+        if (label) label.textContent = pythonStatus(data);
       } else if (data.type === 'import-items') {
         importing = data.names.map((name, index) => ({
           id: importing[index]?.id ?? randomUUID(),
@@ -570,7 +571,7 @@ export function createStudio({ page, stage, environment, generation, resource, p
   function mount(panels) {
     elements = panels;
     elements.ui.configureSimulation(simulation);
-    mountStudioPanels(elements, 'D01_motion_generation', page.intro);
+    disposeIntro = mountStudioPanels(elements, 'D01_motion_generation', page.intro);
     const workshop = t('创意工坊', 'Workshop');
     elements.library = insertStudioLibrary(
       elements.interaction,
@@ -753,6 +754,7 @@ export function createStudio({ page, stage, environment, generation, resource, p
       disposed = true;
       sidebar?.freeze();
       lifecycle.abort();
+      disposeIntro?.();
       topbar?.dispose();
       audio.dispose();
       speech.dispose();

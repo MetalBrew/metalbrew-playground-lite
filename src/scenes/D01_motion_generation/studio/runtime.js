@@ -1,11 +1,9 @@
+import { sandboxWorker } from '../../../sandbox/worker.js';
 import { locale, msg } from '../../../locales/index.js';
 import { createPythonRuntime } from '../../../python/session.js';
 
 export function createStudioRuntime(environment, generation, handlers, robot) {
-  const runtime = createPythonRuntime(
-    environment,
-    () => new Worker(new URL('./compiler-worker.js', import.meta.url), { type: 'module', name: locale }),
-  );
+  const runtime = createPythonRuntime(environment, () => sandboxWorker('motion'));
   const player =
     !robot && new Worker(new URL('./worker.js', import.meta.url), { type: 'module', name: locale });
   let mounted = false;
@@ -118,7 +116,7 @@ export function createStudioRuntime(environment, generation, handlers, robot) {
     fail(new DOMException(msg.studio.executionStopped, 'AbortError'));
     if (!restart) return;
     runtime.dispose();
-    startCompiler();
+    compiler = 'idle';
   }
   return {
     ready,

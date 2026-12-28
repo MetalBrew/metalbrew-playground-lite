@@ -91,6 +91,20 @@ def reset(real=False):
     shell.user_ns.update(__SIM__=not real, __REAL__=real)
 
 
+def adopt():
+    from metalbrew_script import count, module
+
+    # Preserve the dictionary referenced by functions defined before IPython.
+    shell.user_module = module
+    shell.user_ns = module.__dict__
+    shell.ns_table.update(user_global=shell.user_global_ns, user_local=shell.user_ns)
+    shell.init_sys_modules()
+    existing = shell.user_ns.copy()
+    shell.init_user_ns()
+    shell.user_ns.update(existing)
+    shell.execution_count = count
+
+
 def execution_count():
     return shell.execution_count
 

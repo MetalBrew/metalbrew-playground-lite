@@ -6,7 +6,7 @@ const scopes = new WeakMap();
 export const runtime = (signal) => {
   const scope = scopes.get(signal);
   if (!scope) return live;
-  if (scope.live === live) return scope.context;
+  if (scope.live === live && scope.revision === live.revision) return scope.context;
 };
 
 export async function reloadWorkspace(id, rebuild) {
@@ -29,7 +29,7 @@ export async function readyRuntime(id, signal, chat) {
   signal.throwIfAborted();
   if (live?.project.id !== id) throw Error('Scene changed');
   const scope = scopes.get(signal);
-  if (scope?.live === live && scope.backend === live.status().backend) return scope.context;
+  if (scope?.live === live && scope.revision === live.revision && scope.backend === live.status().backend) return scope.context;
   chat ??= scope?.chat;
   if (!chat) return live;
   const current = live;
@@ -39,7 +39,7 @@ export async function readyRuntime(id, signal, chat) {
     requestPanel: (title, done) => current.requestPanel(title, done, chat),
   };
   if (chat.binding) context.sleep = () => session.sleep(chat, signal);
-  scopes.set(signal, { live, context, chat, backend: live.status().backend });
+  scopes.set(signal, { live, context, chat, revision: live.revision, backend: live.status().backend });
   return context;
 }
 
@@ -83,6 +83,12 @@ export function mountAgent(context, editor, showChat, createChat, setColumn, pic
     stop(options) {
       if (!options?.except || options.except !== instance.localSignal) instance.releaseLocal?.();
       session.stop(options);
+    },
+    renew(sceneCommand) {
+      instance.sceneCommand = sceneCommand;
+      instance.revision = (instance.revision ?? 0) + 1;
+      if (instance.selectedObject) instance.objectLink(null);
+      delete instance.linkedObject;
     },
     restoreChat: reloading?.id === id && reloading.chat,
     show: session.show,

@@ -5,7 +5,7 @@ import { waterFlow } from '@lite/shared/liquid/flow-visual.js';
 import { cableVisual } from './cable-visual.js';
 import { bottleSteam } from './steam.js';
 
-export function initialize(root, invalidate) {
+export function initialize({ root, nodes, invalidate }) {
   const cables = ['objects/hose', 'objects/heater_cord']
     .map((name) => cableVisual(root, name))
     .filter(Boolean);
@@ -24,8 +24,9 @@ export function initialize(root, invalidate) {
   const flaskPosition = new Vector3();
   const flaskRotation = new Quaternion();
   let lamps;
-  return ({ status, poses }, nodes) => {
-    for (const updateCable of cables) updateCable(poses);
+  return ({ status, poses, reset }) => {
+    if (reset) steam.reset();
+    for (const updateCable of cables) updateCable(poses, nodes.visualBodies);
     const state = status?.thermos;
     if (!state) {
       for (const effect of effects.children) effect.castShadow = effect.receiveShadow = false;
@@ -36,7 +37,7 @@ export function initialize(root, invalidate) {
     lamps ??= state.lamps.map((id) => indicatorGlow(nodes.geom(id)));
     lamps.forEach((set, index) => set(index === 0 ? state.flow > 0 : state.power));
     flow.update(state, status.time);
-    table.update(state.puddle, state.desk);
+    table.update(state.puddle, state.desk, reset);
     const i = state.flask * 7;
     flaskPosition.fromArray(poses, i);
     flaskRotation.set(poses[i + 4], poses[i + 5], poses[i + 6], poses[i + 3]);
@@ -46,6 +47,6 @@ export function initialize(root, invalidate) {
       surface.quaternion.copy(flaskRotation);
       surface.scale.setScalar(state.surfaceRadius / 0.03);
     }
-    steam.update(state, status.time, poses, flaskPosition, flaskRotation);
+    steam.update(state, status.time, poses, flaskPosition, flaskRotation, nodes.visualBodies);
   };
 }

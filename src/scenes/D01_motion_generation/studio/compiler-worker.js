@@ -2,6 +2,7 @@ import { createFilesystem } from '../../../workspace/filesystem.js';
 import { msg } from '../../../locales/index.js';
 import { Downloads } from '../../downloads.js';
 import { loadPython, registerPackages } from '../../../python/runtime.js';
+import trajectory from '../../../python/metalbrew_sdk/trajectory.py?raw';
 import compiler from './motion.py?raw';
 import { compressWave, renderAudio } from './audio-render.js';
 import { checkSpeech, sampleRate, wave } from './speech-data.js';
@@ -190,6 +191,8 @@ async function request(message) {
     progress('worker', 'done');
     [py] = await Promise.all([loadPython(environment, downloads, progress), modelReady]);
     refreshPackages = registerPackages(py, send, true);
+    py.FS.mkdirTree('/home/pyodide/metalbrew_sdk');
+    py.FS.writeFile('/home/pyodide/metalbrew_sdk/trajectory.py', trajectory);
     py.FS.writeFile('/home/pyodide/studio_motion.py', compiler);
     await py.runPythonAsync(
       'import json, metalbrew_packages\nfrom studio_motion import compile_motion, export_package, import_package',
@@ -213,6 +216,7 @@ async function request(message) {
       return value;
     };
     send('loaded');
+    refreshPackages();
     return;
   }
   if (message.id !== token) return;

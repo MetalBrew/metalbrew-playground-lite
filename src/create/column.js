@@ -8,8 +8,7 @@ const minimum = 164,
 const saved = Number(localStorage.getItem(storageKey));
 let width = saved >= minimum && saved <= maximum ? saved : initial;
 
-export function resizeColumn(panels, column) {
-  const controller = new AbortController();
+export function resizeColumn(panels, column, signal) {
   function measure(pointer) {
     const box = column.getBoundingClientRect();
     const limit = parseFloat(getComputedStyle(panels).maxWidth) || innerWidth;
@@ -33,7 +32,7 @@ export function resizeColumn(panels, column) {
     localStorage.setItem(storageKey, String(width));
   }
   const resize = createResizeHandle(panels, measure, apply, {
-    signal: controller.signal,
+    signal,
     label: msg.sidebar.resizeExplorer,
     isUnavailable: () => column.inert,
   });
@@ -47,7 +46,6 @@ export function resizeColumn(panels, column) {
   observer.observe(document.documentElement);
   layout();
   return () => {
-    controller.abort();
     observer.disconnect();
     resize.handle.remove();
     panels.style.removeProperty('--column-size');

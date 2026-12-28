@@ -15,6 +15,7 @@ from .geometry import Pose, rotation_error, rotation_vector, target_pose
 from .jaw import CLOSED, jaw_angle
 from .robot import KeyIKError, Robot, joint_vector
 from .rua_hand import HandModel
+from .rua_motion import gaze_plan, keyframes, margins, measure_pose, targets
 
 
 def pack_pose(p):
@@ -30,7 +31,7 @@ def pose_error(actual, goal):
     }
 
 
-def robot_state(robot, hands=False):
+def robot_state(robot, hands=False, observation=False):
     backend = robot.connect()
     result = {
         "backend": backend.environment,
@@ -65,6 +66,15 @@ def robot_state(robot, hands=False):
             "range": backend.metadata["lift"]["range"],
         }
     q = joint_vector(backend.metadata["joints"], result["joints"])
+    if observation and np.isfinite(q).all():
+        pose = measure_pose(robot, start=q)
+        result["posture"] = {
+            "elbows_m": [
+                pose["landmarks"].get(s + "_elbow") for s in ("left", "right")
+            ],
+            "arm_ratio": pose["arm_ratio"],
+            "near_limit_deg": pose["near_limit_deg"],
+        }
     for side in ("right", "left"):
         arm = getattr(robot, side)
         result["chains"][side] = [backend.metadata["joints"][i] for i in arm.chain]
@@ -155,18 +165,24 @@ def dispatch(op, *, instance, side="right", **args):
         return robot_state(robot, **args)
     if op == "lift":
         return robot.lift.move(**args)
+    if op == "measure_pose":
+        return measure_pose(robot, args["joints"])
+    if op == "gaze_plan":
+        return gaze_plan(robot, args["target"])
+    if op == "keyframes":
+        try:
+            return keyframes(robot, **args)
+        except ValueError as exc:
+            if not args["dry_run"]:
+                raise
+            return {"ok": False, "why": str(exc)}
     if op == "write":
         joints, duration = args["joints"], args["duration"]
         preview = args.get("dry_run")
         try:
-            if not joints or not set(joints) <= set(robot.available_joints()):
-                raise ValueError("Use exact available joint names")
+            axes = targets(robot, joints)
             meta = robot.backend.metadata
             names = meta["joints"]
-            axes = [names.index(name) for name in joints]
-            for i, target in zip(axes, joints.values(), strict=True):
-                if not meta["lower"][i] <= target <= meta["upper"][i]:
-                    raise ValueError(f"Target outside joint limits: {names[i]}")
             if preview:
                 if not 0 < duration < math.inf:
                     raise ValueError("Expected finite positive duration")
@@ -176,6 +192,7 @@ def dispatch(op, *, instance, side="right", **args):
                 path = [start[axes], list(joints.values())]
                 robot.backend.check_path(start, axes, path)
                 result = {"ok": True, "joints": joints, "duration": duration}
+                result["posture"] = margins(meta, start, axes, path)
                 if not np.isfinite(start).all():
                     result["warning"] = (
                         "Partial joint feedback. Only measured links checked."
@@ -346,6 +363,7 @@ def move(arm, op, args, start):
                 "ok": True,
                 "target": pack_pose(goal),
                 "ik_error": residual,
+                "posture": margins(robot.backend.metadata, start, axes, path),
                 "joints": {
                     names[i]: float(v) for i, v in zip(axes, path[-1], strict=True)
                 },

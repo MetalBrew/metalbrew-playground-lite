@@ -1,15 +1,14 @@
-import { environmentIdentity } from '../notebook/environment.js';
-
 export function createPythonRuntime(environment, createWorker) {
   let worker,
     interrupt,
     connection,
     current,
-    reusable = false,
-    reuseTimer,
-    modules = {},
+    sources,
+    mounted,
     checkpoint;
   function send(type, value = {}, transfer = []) {
+    // Match agent kernels: mount the current files on first use, then send deltas.
+    if (type === 'run' && !value.session && !mounted) value = { ...value, files: sources };
     worker?.postMessage({ type, id: current, ...value }, transfer);
   }
   function stop(type = 'stop') {
@@ -17,52 +16,45 @@ export function createPythonRuntime(environment, createWorker) {
     send(type);
   }
   function fail(error) {
-    clearTimeout(reuseTimer);
     worker.terminate();
     worker = null;
-    reusable = false;
     connection?.message({ type: 'environment' });
     connection?.error(error);
   }
-  function start(preserve = false) {
-    clearTimeout(reuseTimer);
+  function start(preserve = false, route) {
     worker?.terminate();
-    reusable = false;
     interrupt =
       self.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined'
         ? new Uint8Array(new SharedArrayBuffer(1))
         : null;
-    worker = createWorker();
+    mounted = false;
+    const instance = (worker = createWorker(route));
     connection.message({ type: 'environment' });
     worker.onmessage = ({ data }) => {
-      if (data.id !== current) return;
+      if (instance !== worker || data.id !== current) return;
       if (data.type === 'checkpoint') {
         checkpoint = data.value;
         return;
       }
-      if (data.type === 'loaded') {
-        reusable = true;
-        clearTimeout(reuseTimer);
-      }
-      if (data.type === 'package' && data.external) reusable = false;
-      if (data.type === 'error') {
-        reusable = false;
-        clearTimeout(reuseTimer);
-      }
+      if (data.type === 'finished' && data.session === 'workspace' && data.mounted) mounted = true;
       connection?.message(data);
     };
-    worker.onerror = fail;
-    send('load', {
-      environment,
-      modules,
-      checkpoint: preserve ? checkpoint : null,
-      interrupt: interrupt?.buffer,
-    });
+    worker.onerror = (error) => {
+      if (instance === worker) fail(error);
+    };
+    send(
+      'load',
+      {
+        environment:
+          route?.backend === 'real' ? { mode: 'python', packages: environment.packages } : environment,
+        route,
+        checkpoint: preserve ? checkpoint : null,
+        interrupt: interrupt?.buffer,
+      },
+      route?.devices.map((d) => d.port),
+    );
   }
   return {
-    get identity() {
-      return environmentIdentity(environment);
-    },
     send,
     stop,
     updateScene({ xml, assets, robots }) {
@@ -73,35 +65,31 @@ export function createPythonRuntime(environment, createWorker) {
       environment = next;
       checkpoint = null;
     },
-    connect(id, handlers, sources = {}) {
-      modules = sources;
+    connect(id, handlers, files) {
+      sources = files;
       checkpoint = null;
-      stop('suspend');
       connection = handlers;
       current = id;
-      if (!reusable) {
-        start();
-        return;
-      }
-      reusable = false;
-      send('reuse', { modules });
-      reuseTimer = setTimeout(() => fail(new Error('Python worker did not suspend')), 800);
+      start();
+    },
+    switchBackend(route, files) {
+      sources = files;
+      checkpoint = null;
+      start(false, route);
     },
     disconnect(id) {
       if (id !== current) return;
-      stop('suspend');
+      worker?.terminate();
+      worker = null;
       connection = null;
-      clearTimeout(reuseTimer);
     },
     restart() {
       start(true);
     },
     dispose() {
-      clearTimeout(reuseTimer);
       worker?.terminate();
       worker = null;
       connection = null;
-      reusable = false;
     },
   };
 }

@@ -14,6 +14,11 @@ export function updateStatus(runtime, status) {
   Object.assign(status, runtime.extension.status?.(runtime, status));
 }
 
+export function resetObjects({ meta, data }) {
+  for (const i of meta.object_q) data.qpos[i] = meta.initial.qpos[i];
+  for (const i of meta.object_v) data.qvel[i] = data.qacc_warmstart[i] = 0;
+}
+
 export async function createSceneWorld(
   mj,
   downloads,
@@ -55,6 +60,13 @@ export async function createSceneWorld(
       extension.resetAfter?.(runtime);
     },
     control(input) {
+      if (input.type === 'reset' && input.objectsOnly && meta.object_q) {
+        resetObjects(runtime);
+        extension.reset?.(runtime, true, false);
+        mj.mj_forward(model, data);
+        extension.resetAfter?.(runtime);
+        return;
+      }
       extension.message?.(runtime, input);
     },
     stepWorld() {

@@ -115,13 +115,13 @@ function button(parent, size, drink) {
   };
 }
 
-export function initialize(root) {
+export function initialize({ root, nodes }) {
   const options = { color: 0x5f3621, opacity: 0.95, roughness: 0.16 };
   const puddles = Array.from({ length: 3 }, () => puddleVisual({ ...options, color: 0x4b2b1c }));
   root.add(...puddles.map(({ mesh }) => mesh));
   let display, keys;
   const visuals = new Map();
-  return ({ status }, nodes) => {
+  return ({ status, reset }) => {
     const state = status?.coffee;
     if (!state) return;
     if (!display) {
@@ -130,8 +130,8 @@ export function initialize(root) {
     }
     display(state.machine);
     keys.forEach((draw, i) => draw(state.machine.drink === state.buttons[i].drink));
-    puddles[0].update(state.puddle, state.desk);
-    state.spills.forEach((spill, i) => puddles[i + 1].update(spill, spill));
+    puddles[0].update(state.puddle, state.desk, reset);
+    state.spills.forEach((spill, i) => puddles[i + 1].update(spill, spill, reset));
     const cups = state.cups;
     for (const { flow, surface } of visuals.values()) {
       flow.meshes[0].visible = false;

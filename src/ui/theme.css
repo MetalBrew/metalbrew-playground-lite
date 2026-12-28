@@ -87,8 +87,6 @@
   --segmented-selected: var(--surface-active);
   --thumb-grid-ink: #fff;
   --control-shadow: none;
-  --loading-idle: var(--faint-ink);
-  --loading-active: var(--text);
   --menu-bg: #37393bd6;
   --menu-selected: #8ee9d2;
   --menu-shadow: 0 8px 30px #0005;

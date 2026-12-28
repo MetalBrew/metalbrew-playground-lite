@@ -129,11 +129,14 @@ export function renderEnvironment(visual, { geoms, lights, robots }) {
   const labels = new Map(),
     point = new Vector3();
   let stage;
+  function clearMessages() {
+    for (const { stack } of labels.values()) stack.replaceChildren();
+  }
   function onMessage({ detail }) {
     if (detail) {
       const label = labels.get(detail.from);
       if (root.visible && label?.head.visible) label.post(detail);
-    } else for (const { stack } of labels.values()) stack.replaceChildren();
+    } else clearMessages();
   }
   function positionLabels() {
     if (!stage) return;
@@ -174,6 +177,7 @@ export function renderEnvironment(visual, { geoms, lights, robots }) {
   visual.scene.add(root);
   return {
     bodies: [...bodies.values()],
+    clearMessages,
     showLabels(visible) {
       for (const label of labels.values()) label.root.inert = !visible;
       positionLabels();
@@ -216,11 +220,17 @@ export function renderEnvironment(visual, { geoms, lights, robots }) {
         position,
         quaternion,
         change() {
+          visual.viewport?.send('placeRobot', {
+            id,
+            position: position.toArray(),
+            quaternion: quaternion.toArray(),
+          });
           pivot.quaternion.multiplyQuaternions(quaternion, inverse);
           pivot.position.copy(origin).applyQuaternion(pivot.quaternion).negate().add(position);
           positionLabels();
         },
         dispose() {
+          visual.viewport?.send('placeRobot', null);
           root.add(...pivot.children);
           pivot.removeFromParent();
           positionLabels();

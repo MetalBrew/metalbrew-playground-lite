@@ -16,7 +16,12 @@ import { createChat } from './chat.js';
 import { button, element } from '../ui/controls.js';
 import './style.css';
 
+// Creating the abort reason inside dispose can retain the outgoing scene via its stack.
+const closed = new DOMException('Workspace closed', 'AbortError');
+
 export function createSidebar(context) {
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
   const { detail, interaction, project, execution, editors, status } = context;
   const panels = detail.parentElement;
   const tabs = element('div', 'cr-nav glass');
@@ -24,7 +29,7 @@ export function createSidebar(context) {
   const orientation = () =>
     tabs.setAttribute('aria-orientation', mobileWorkspace.matches ? 'horizontal' : 'vertical');
   orientation();
-  mobileWorkspace.addEventListener('change', orientation);
+  mobileWorkspace.addEventListener('change', orientation, { signal });
   tabs.setAttribute('aria-label', msg.createMode.workspace);
   panels.classList.add('cr-sidebar');
   interaction.before(tabs);
@@ -33,7 +38,7 @@ export function createSidebar(context) {
   column.id = 'workspace-explorer';
   column.inert = true;
   panels.append(column);
-  const disposeColumn = resizeColumn(panels, column);
+  const disposeColumn = resizeColumn(panels, column, signal);
   const columns = [];
   let current;
   function setColumn(content, button) {
@@ -61,8 +66,8 @@ export function createSidebar(context) {
     opener.focus({ preventScroll: true });
     setColumn(null);
   }
-  document.addEventListener('keydown', escape);
-  const files = createFiles(context, setColumn, picked, (prompt) => {
+  document.addEventListener('keydown', escape, { signal });
+  const files = createFiles(context, signal, setColumn, picked, (prompt) => {
     choose(0);
     chat.suggest(prompt, true);
   });
@@ -241,7 +246,7 @@ export function createSidebar(context) {
     } else if (current === homeIndex) choose(order[0]);
   }
   positionHome();
-  mobileWorkspace.addEventListener('change', positionHome);
+  mobileWorkspace.addEventListener('change', positionHome, { signal });
   let previous;
   function showTeleop(method, robot) {
     if (context.picker.active) return choose(teleopIndex);
@@ -278,7 +283,8 @@ export function createSidebar(context) {
   };
   choose(chat.restoreChat ? 0 : order[0]);
   function navigate(event) {
-    const script = event.target.closest('button[data-run]')?.dataset.run;
+    const request = event.type === 'example-navigate' ? event.detail : null;
+    const script = request?.script ?? event.target.closest('button[data-run]')?.dataset.run;
     if (script) {
       if (status().backend !== 'sim' || !script.endsWith('.py') || !project.files.has(script)) return;
       if (status().busy || !status().ready) return context.ui.toast(msg.studio.busy);
@@ -286,12 +292,14 @@ export function createSidebar(context) {
       return;
     }
     const link = event.target.closest('a[href^="#"]');
-    if (!link) return;
-    const destination = link.getAttribute('href').slice(1);
+    const href = request?.href ?? link?.getAttribute('href');
+    if (typeof href !== 'string' || !href.startsWith('#')) return;
+    const destination = href.slice(1);
+    if (destination === 'demo' && context.ui.hasDemo?.()) return context.ui.startDemo();
     if (destination === 'library' && context.library) choose(2);
     else if (destination === 'chat') {
       choose(0);
-      chat.suggest(link.dataset.prompt ?? link.textContent.trim().replace(/\s+/g, ' '));
+      chat.suggest(request?.prompt ?? link?.dataset.prompt ?? link.textContent.trim().replace(/\s+/g, ' '));
     } else if (context.teleop && (destination === 'teleop' || destination === 'teleop/headset')) {
       context.picker.open(destination === 'teleop/headset' ? 'vr-setup' : null);
     } else if (destination === 'workspace') choose(1);
@@ -302,7 +310,8 @@ export function createSidebar(context) {
     } else return;
     event.preventDefault();
   }
-  context.home?.addEventListener('click', navigate);
+  context.home?.addEventListener('click', navigate, { signal });
+  context.home?.addEventListener('example-navigate', navigate, { signal });
   function sync() {
     const { busy, ready } = status();
     files.busy(busy || !ready);
@@ -325,6 +334,12 @@ export function createSidebar(context) {
       chat.backend();
       sync();
     },
+    renew(sceneCommand) {
+      chat.renew(sceneCommand);
+      log.replaceChildren();
+      logBackend = undefined;
+      origin.textContent = '';
+    },
     reset() {
       chat.reset();
       log.replaceChildren();
@@ -336,9 +351,8 @@ export function createSidebar(context) {
       chat.detach();
     },
     dispose() {
-      mobileWorkspace.removeEventListener('change', positionHome);
+      lifetime.abort(closed);
       if (context.home === interaction) panels.insertBefore(interaction, detail);
-      context.home?.removeEventListener('click', navigate);
       output.remove();
       execution.listen(null);
       chat.detach();
@@ -349,8 +363,6 @@ export function createSidebar(context) {
         page.removeAttribute('role');
         page.removeAttribute('aria-labelledby');
       }
-      mobileWorkspace.removeEventListener('change', orientation);
-      document.removeEventListener('keydown', escape);
       for (const entry of columns) entry?.button.setAttribute('aria-expanded', 'false');
       disposeColumn();
       column.remove();

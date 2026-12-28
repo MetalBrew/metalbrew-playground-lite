@@ -94,10 +94,11 @@ test('Built-in downloads are clean and edited projects warn until all changes ar
   const other = open('another-example');
   other.write('src/script.py', 'print(2)', 'editor');
   reopened.reset();
-  assert.equal(reopened.files.get(path), '{}');
+  assert.equal(reopened.files.has(path), false);
   assert.ok(unloading());
   other.write('src/script.py', 'print(1)', 'editor');
   assert.equal(unloading(), false);
+  reopened.write(path, '{}', 'runtime');
   reopened.move(path);
   assert.ok(unloading());
   reopened.reset();
@@ -618,6 +619,9 @@ test('RUA hardware access is scoped to a single dedicated operation and device',
       stopped = true;
     },
   );
+  access.begin('rua', '', device);
+  assert.equal(await access.acquire(device), false);
+  access.set('full');
   access.begin('rua', '', device);
   assert.equal(await access.acquire({}), false);
   assert.equal(await access.acquire(device), true);

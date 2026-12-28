@@ -1,3 +1,4 @@
+import { landmarkIds, measureLandmarks } from '../../../simulation/pose-landmarks.js';
 import { msg } from '../../../locales/index.js';
 import { Matrix3, Vector3 } from 'three';
 
@@ -35,11 +36,7 @@ export function studioRobot(mj, { model, data, meta: { robot, controlled_q } }) 
   };
   const { mjOBJ_BODY, mjOBJ_JOINT, mjOBJ_SITE } = mj.mjtObj;
   const indices = new Map(robot.joint_names.map((name, index) => [name, index]));
-  const landmarks = {
-    base: lookup(mjOBJ_BODY, 'base_link'),
-    waist: lookup(mjOBJ_BODY, 'waist_pitch_link'),
-    head: lookup(mjOBJ_BODY, 'head_pitch_link'),
-  };
+  const landmarks = landmarkIds((name) => lookup(mjOBJ_BODY, name));
   const palmIds = {},
     tipIds = {};
   let query;
@@ -50,8 +47,6 @@ export function studioRobot(mj, { model, data, meta: { robot, controlled_q } }) 
       const palm = lookup(mjOBJ_BODY, palm_body);
       palmIds[side] = palm;
       tipIds[side] = {};
-      landmarks[`${side}_shoulder`] = lookup(mjOBJ_BODY, `${side}_shoulder_pitch_link`);
-      landmarks[`${side}_elbow`] = lookup(mjOBJ_BODY, `${side}_elbow_link`);
       const origin = vector(data.xpos, palm);
       const worldToPalm = new Matrix3().fromArray(data.xmat, 9 * palm);
       const digits = Object.fromEntries(
@@ -146,14 +141,7 @@ export function studioRobot(mj, { model, data, meta: { robot, controlled_q } }) 
         ];
       }),
     );
-    const head = 9 * landmarks.head;
-    return {
-      landmarks: Object.fromEntries(
-        Object.entries(landmarks).map(([name, id]) => [name, position(xpos, id)]),
-      ),
-      head_forward: round(new Vector3(xmat[head], xmat[head + 3], xmat[head + 6])),
-      hands: sides,
-    };
+    return { ...measureLandmarks(query, landmarks), hands: sides };
   }
 
   return { robot: { ...robot, hands }, measurePose };

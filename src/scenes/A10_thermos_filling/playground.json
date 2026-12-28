@@ -1,4 +1,5 @@
 {
+  "rendering": "private",
   "model": "A10_thermos_filling",
   "home": "scene/ui/home_{lang}.html",
   "scene": "scene/models/world.xml",

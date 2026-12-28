@@ -195,6 +195,7 @@ export function saveController(slot) {
   return structuredClone({
     robot: slot.robot.checkpoint(),
     targets: slot.targets,
+    openHands: slot.openHands,
     period: slot.period,
     liftTarget: slot.liftTarget,
     commands: slot.commands,

@@ -235,6 +235,8 @@ f = robot.look("head", grid=True)
 - `s = robot.state()` 的 `s.targets` 是最近一次完成的本体动作目标角，`s.error_rad` 为目标减实测角。REAL 和 SIM 的 `s.joints[name]` 按 `[q,dq,tau]` 返回关节位置（rad）、角速度（rad/s）和力矩（N·m），缺测项可能为空或省略。仅 SIM 提供末帧指令 `s.command[name] = [kp,kd,q,dq,tau]`。
 - RUA 聊天默认直接用 `write`、`write_chain` 下发关节角。「使用 KeyIK」从下一轮生效，开启后可另用 `goto`、`arc` 指定末端目标。升降杆、夹爪和灵巧手不受开关影响。
   KeyIK 联合求解腰和双臂。单目标保持对侧腕部在基座坐标系的位姿。`goto(left=xyz, right=xyz)` 同步移动两个 TCP，两侧均可传 xyz 或 xyz+wxyz，返回 `tcps`。
+- `robot.measure_pose(joints=None)` 在实测关节角上覆盖指定弧度，用本机 FK 返回基座系 `landmarks`、头朝向、相机光轴和双臂 `arm_ratio`（6D 雅可比平移分量按 0.30 m 归一后最小与最大奇异值之比）。越接近零越要留意奇异姿态。两轴头可用 `robot.gaze("left", duration=.6, dry_run=True)` 预演一次瞄准左手，另可选 right 或 between。去掉预演参数执行，再用 `robot.look("head")` 核实。
+- `robot.keyframes([[.4,q1],[1.2,q2]], dry_run=True)` 以实测角为起点，按递增秒数和关节弧度字典做 100 Hz 保形三次插值，缺省沿用前帧。限 1–120 帧、0.01 秒刻度、总长 60 秒。预演检查自碰撞，去掉预演参数执行。可先调整腰、双臂、头部，实测后再用短段 KeyIK 精修。关节和末端路径成功预演的 `posture` 提供相对起点最大的角变化及对应关节、沿途低于 8° 的限位余量。单点 FK 和自碰撞检查都无法判断道具净空。
 - `robot.goto(xyz, by=delta, side="right")` 的 `by` 用米，省略 xyz 时相对当前 TCP。
   `robot.arc(center, angle, axis="z")` 绕轴转动位置和姿态。弧角及 yaw、pitch、roll 用度，关节用弧度，四元数顺序 wxyz。
   可选 `dry_run=True` 只规划路径，读 `.ok` 和失败时的 `.why`。预演不预测道具接触。
@@ -264,13 +266,17 @@ f = robot.look("head", grid=True)
   - REAL 自动观察包含已开放的外部相机。本体主通道按序号取后继帧，停更时报告缺失视角，不保证曝光晚于动作结束。外部相机读取当前画面，各镜头和关节采样不保证同步。单路取图或解码失败时保留其他有效帧。所有镜头都不可用时，仍可读取关节和夹爪状态。
   - `observe("left", crop=(x,y,w,h))` 仅发送局部图，`views["left"]` 仍保留这次完整标定帧。`observe(None)` 只刷新状态。要复用已有帧可调用 `robot.look(views["head"].calibrated(), crop=box)`。
   - `robot.track("head", (x,y,w,h), threshold=.65)` 用该相机默认分辨率下的原始像素选框，每路同时一个目标。后台按首帧纹理做局部归一化相关匹配。查看 `track.head` 的 `box`、`score`、`lost` 和 `age_ms`。大位移、尺度变化、遮挡和重复纹理可能导致丢失或误匹配。传入 `None` 取消。
+  - 闭爪前 `robot.record("left")` 启动单路腕相机与同侧夹爪，可指定不同相机与夹爪，如 `robot.record("head", side="left")`。目标 30 Hz，保留最近 10 秒，最多 300 帧和 300 个夹爪样本，60 秒自动停止。动作后及时 `robot.stop_recording()`，下一次启动替换旧片段，本轮结束释放。用 `robot.recording()` 检查 active、frames、samples、actions。
+  - `r=robot.review(-2,0,origin="end",action=-1,interval=.2,count=12,width=256)` 以末次动作结束为零点，按秒偏移显示拼图和曲线。可指定与录制一致的 cam、side。origin 支持 latest（默认，当前或停止时刻）、start/end（按 actions 索引，不含预演）、observe/previous（最近/前次观测，本次首次观测之前以启动为界）。间隔至少 1/30 秒，最多 12 帧，单帧最大 320×180，宽度参数 96–320。读取 r.frames、r.images 和 r.curve（含基座系 tcp_m、width_m 和 effort），按实际采样相对时间 t 比较。迟到帧可能丢失，图像和夹爪采样异步，无物体真值。truncated 提示超出保留范围或帧数上限。
   - `robot.watch_joints(names)` 订阅一组关节，空参取消。`m["sensors"]["joints"]` 中的 `joints` 与 `s.joints` 格式一致；`time` 为快照秒数，`age_ms` 为收到该样本后的毫秒数。检查缺测与 `error`。
-  - `robot.watch_grip("left", window_s=1, drop_m=.002, closed_m=.002)` 订阅实测开度和驱动力矩。抓稳后启用，可用 `enabled=False` 取消。窗口至多 20 秒或 512 个样本。开度低于闭合阈值或窗口内至少三个有效样本且下降区间占比达到 60% 并累计缩小到阈值时提醒。反馈缺失另报。告警本身不会中断或收紧夹爪。
-  - `robot.launch("goto", xyz, side="left")` 异步提交一个动作，也支持 `arc`、`write`、`gripper`、`hands` 和 `lift`。`m=robot.monitor(timeout=.25, history=True)` 读取最近状态和未消费事件，有事件即返回。用 `m["sensors"]["grip.left"]["history"]` 查看时间、开度与力矩。未消费的事件随下一次推理发送。需要快速干预时让模型在本地 Python 写判断。
+  - RUA 聊天中，夹爪向内闭合、停稳在目标以外且开度大于 2 毫米时，自动订阅该侧夹持监测。下一次成功调爪会重新评估自动订阅。手动订阅优先，直到显式取消或任务结束。
+  - 聊天中执行 `goto` 或 `arc` 后检查 `.get("warning")`。实测位置误差超过 12 毫米提示 `position_error`。未指定夹爪目标时，开度相对运动前或自动订阅基准缩小至少 2 毫米提示 `possible_slip`，并更新基准。此项动作检查独立于手动监测的窗口和阈值。提醒用空格分隔，也进入传感器事件队列。它们不改变 `.ok`，实际到位和抓稳仍需按任务容差、负载和图像判断。
+  - `robot.watch_grip("left", window_s=1, drop_m=.002, closed_m=.002)` 订阅实测开度和驱动力矩。抓稳后启用，可用 `enabled=False` 取消。窗口至多 20 秒或 512 个样本。开度低于闭合阈值或窗口内至少三个有效样本且累计缩小到阈值时检查趋势。下降区间占比达到 60% 或最近三个样本内缩小到阈值均会提醒。反馈缺失另报。告警本身不会中断或收紧夹爪。
+  - `robot.launch("goto", xyz, side="left")` 异步提交一个动作，也支持 `arc`、`write`、`keyframes`、`gripper`、`hands` 和 `lift`。`m=robot.monitor(timeout=.25, history=True)` 读取最近状态和未消费事件，有事件即返回。用 `m["sensors"]["grip.left"]["history"]` 查看时间、开度与力矩。未消费的事件随下一次推理发送。需要快速干预时让模型在本地 Python 写判断。
   - `robot.join(stop_if=判断函数)` 在本地对当前监测快照及后续传感器更新调用判断函数，返回真则中断当前动作并返回状态。判断函数只读快照，不调用机器人。未订阅或未收到新样本时不能靠它检测停更。
   - 动作执行期间可做本地计算，或用 `robot.onboard(name)`、`robot.external(id)` 读取单路图像。用 `v = robot.look("all", live=True, tile=True)` 并发读取本体和已授权环境相机，按卡片中的本体通道名和 `external/<ID>` 取帧。只提供原始 RGB，不提供深度和外参。各帧不同步，缺失镜头不会用旧帧补齐。可以先结束代码单元，让模型在动作期间继续判断。动作结束后用新观测核实结果。
   - 读取 SDK 状态、调用 `observe()` 或下发下一动作前用 `robot.join()` 等待结果或 `robot.interrupt()` 中断本任务的当前异步动作。检查 `.motion` 和 `.get("result")`。等待失败时抛出异常，已有运动不回滚。结束任务会释放订阅。
-- 仅在 RUA 聊天里，可用 `@skill` 标记独立的顶层函数（无其他装饰器、类型注解或动态默认值）。整格成功才保存，同名替换。下一轮只恢复函数定义，不自动执行。优先调用已有技能，把目标作为参数传入，在函数内读取最新反馈。执行成功只表示代码没有报错，动作结果仍需核实。
+- 仅在 RUA 聊天里，可用 `@skill` 标记独立的顶层函数（无其他装饰器、类型注解或动态默认值）。整格成功才保存，同名替换。下一轮只恢复函数定义，不自动执行。仅在几何和操作高度重复时复用已验证的阶段，把目标作为参数传入，在函数内读取最新反馈。执行成功只表示代码没有报错，动作结果仍需核实。
   技能不得依赖本轮临时全局变量。编辑历史消息时，技能回退到该轮之前。重置会话清空技能，切换项目重建 SIM 会话，REAL 会话和技能跟随本页同一连接。`/new` 开普通聊天，`/delete` 删除普通聊天或请求重置当前 RUA 会话。
 
 #### 按安装侧使用末端

@@ -1,3 +1,5 @@
+import { motionRecording } from './recording.js';
+
 export function gripCurve({ window_s, drop_m, closed_m }) {
   const history = [];
   let prior;
@@ -12,7 +14,8 @@ export function gripCurve({ window_s, drop_m, closed_m }) {
     else if (width_m <= closed_m) event = 'closed';
     else if (drop >= drop_m && valid.length >= 3) {
       const falling = valid.filter((p, i) => i && p.width_m < valid[i - 1].width_m).length;
-      if (falling >= Math.ceil((valid.length - 1) * 0.6)) event = 'closing_trend';
+      if (falling >= (valid.length - 1) * 0.6 || valid.at(-3).width_m - width_m >= drop_m)
+        event = 'closing_trend';
     }
     const changed = prior !== event;
     prior = event;
@@ -143,6 +146,7 @@ export function monitor(live, binding, debug, signal) {
   let revision = 0,
     motion,
     wake;
+  const recording = motionRecording((spec, id) => live.ruaSensor('record', spec, id, sample), signal);
   function notify(event) {
     if (signal.aborted) return;
     debug?.record('rua.event', { event });
@@ -151,6 +155,7 @@ export function monitor(live, binding, debug, signal) {
     wake?.();
   }
   function sample({ key, revision, value }) {
+    if (key === 'record') return recording.sample(revision, value);
     const sensor = sensors.get(key);
     if (!sensor || sensor.revision !== revision || signal.aborted) return;
     const old = sensor.latest;
@@ -178,7 +183,7 @@ export function monitor(live, binding, debug, signal) {
       };
     return { motion: motion?.status ?? 'idle', sensors: rows, events: alerts.slice() };
   }
-  function configure(spec) {
+  function configure(spec, grasp) {
     const { kind, side, cam } = spec;
     if (!['grip', 'hand', 'track', 'joints'].includes(kind)) throw Error('Invalid sensor type');
     const key = kind === 'joints' ? kind : kind + '.' + (kind === 'track' ? cam : side);
@@ -212,17 +217,62 @@ export function monitor(live, binding, debug, signal) {
       }
       sensors.set(key, {
         revision: ++revision,
+        grasp,
         curve: kind === 'grip' ? gripCurve(spec) : kind === 'hand' ? handCurve(spec, empty) : null,
       });
     } else sensors.delete(key);
     live.ruaSensor(key, spec.enabled ? spec : null, revision, sample);
     return { key, enabled: spec.enabled };
   }
+  // Observe completed commands independently of Python stdout. Never change the motion.
+  async function execute(payload) {
+    const input = JSON.parse(payload);
+    const marker = recording.mark(input);
+    let reply;
+    try {
+      reply = await live.rua(payload, binding);
+    } finally {
+      if (marker) marker.end = performance.timeOrigin + performance.now();
+    }
+    if (input.op === 'state' && input.observation) recording.observe();
+    if (signal.aborted || !reply.json) return reply;
+    const { op, side, grip, opening, dry_run } = input;
+    if (dry_run || !['goto', 'arc', 'gripper'].includes(op)) return reply;
+    const result = JSON.parse(reply.json);
+    if (result.submitted === false) return reply;
+    const key = 'grip.' + side;
+    const sensor = sensors.get(key);
+    const goal = op === 'gripper' ? opening : grip;
+    const { width_m, effort, delta_width_m, error_m, jaw_state } = result;
+    const warnings = [];
+    if (error_m > 0.012) warnings.push('position_error');
+    if (goal != null) {
+      // A user-configured watch has its own thresholds and lifetime.
+      if (!sensor || sensor.grasp != null) {
+        const closing = goal === 'close' || (Number.isFinite(goal) && goal < width_m);
+        const enabled = closing && jaw_state === 'stationary' && width_m > 0.002;
+        if (enabled || sensor)
+          configure({ kind: 'grip', side, enabled, window_s: 1, drop_m: 0.002, closed_m: 0.002 }, width_m);
+      }
+    } else if (width_m != null) {
+      const drop = Math.max(-(delta_width_m ?? 0), (sensor?.grasp ?? width_m) - width_m);
+      if (drop >= 0.002) {
+        warnings.push('possible_slip');
+        // Report a loss once, then look for a further drop during recovery.
+        if (sensor?.grasp != null) sensor.grasp = width_m;
+      }
+    }
+    if (warnings.length) {
+      result.warning = warnings.join(' ');
+      notify({ op, side, alert: result.warning, error_m, width_m, delta_width_m, effort });
+      return { ...reply, json: JSON.stringify(result) };
+    }
+    return reply;
+  }
   function launch(payload) {
     if (motion) throw Error('Join the previous action first');
     const action = (motion = { status: 'running' });
-    action.done = live
-      .rua(payload, binding)
+    action.done = execute(payload)
       .then((reply) => {
         const result = JSON.parse(reply.json);
         action.status = result?.submitted === false ? 'rejected' : 'completed';
@@ -300,6 +350,8 @@ export function monitor(live, binding, debug, signal) {
     { once: true },
   );
   return {
+    execute,
+    recording,
     launch,
     request,
     receive,

@@ -198,22 +198,33 @@
 .video-imitation-file-name > span {
   flex: none;
 }
-.video-imitation-progress.loading-steps {
+.video-imitation-progress {
+  overflow: hidden;
   grid-area: 2/1;
   height: calc(var(--upload-steps-row) * 3);
   mask-image: linear-gradient(#000 0%, #000 90%, #0008 100%);
   transition: opacity 0.24s var(--ease);
 }
 .video-imitation-progress ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  transition: transform var(--motion-panel) var(--ease);
   transform: translateY(calc(-1 * var(--steps-offset, 0) * var(--upload-steps-row)));
 }
 .video-imitation-progress li {
+  display: flex;
+  align-items: center;
+  line-height: 20px;
+  font-weight: var(--weight-control);
+  color: var(--faint-ink);
+  transition: color 0.24s;
   height: var(--upload-steps-row);
   font-size: var(--text-body);
   gap: 6px;
   white-space: nowrap;
 }
-.video-imitation-progress li.active {
+.video-imitation-progress li:is(.active, .done) {
   color: var(--ink);
 }
 .video-imitation-progress li > small {

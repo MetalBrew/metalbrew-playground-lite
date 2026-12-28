@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
-import { z } from 'zod';
+import { z } from 'zod/mini';
 
 async function workspace(t) {
   const globals = {
@@ -63,7 +63,7 @@ async function workspace(t) {
   };
   const editor = { context: () => ({}), run() {} };
   const session = { node: {}, refresh() {}, newChat() {}, ruaSession() {} };
-  async function mount(options = {}, folder = project.id, selected = [], media) {
+  async function mount(options = {}, folder = project.id, selected = [], media, local = false) {
     mountAgent(
       { ...runtime, ...options },
       editor,
@@ -73,7 +73,7 @@ async function workspace(t) {
     const kit = await createTools(
       (name, description, params, run) => [name, { run, schema: z.object(params) }],
       new AbortController().signal,
-      { config: { protocol: 'responses' }, folder, selected, media },
+      { config: { protocol: 'responses' }, folder, selected, media, local },
     );
     async function call(name, args = {}) {
       const { run, schema } = (await kit.current())[name];
@@ -144,7 +144,7 @@ test('Workspace tools are discoverable, runtime scoped and independent of notebo
   );
   const bound = await mount({}, 'Other');
   await assert.rejects(bound.call('run', { code: 'print(1)' }), /differs/);
-  assert.deepEqual(await bound.call('run', { code: 'print(1)', runtime: 'Test' }), { code: 'print(1)' });
+  await assert.rejects(bound.call('run', { code: 'print(1)', runtime: 'Test' }), /read-only/);
   state.robots = [];
   assert.ok(!(await bound.current()).rua_session);
   const video = await mount({
@@ -171,6 +171,40 @@ test('Workspace tools are discoverable, runtime scoped and independent of notebo
     'analyze_video',
   ])
     assert.ok(d01[name], name);
+});
+
+test('run and scene_command use the live idle SIM and disappear or narrow in REAL', async (t) => {
+  const { mount, state, project, server } = await workspace(t);
+  const { sceneCommand } = await server.ssrLoadModule('/src/scenes/C02_desk_tidy/scripts/index.js');
+  state.simulation = { deskSeed: 42 };
+  const { call, current } = await mount({
+    sceneCommand,
+    lab(input) {
+      if (input.action === 'javascript') return { code: input.code };
+      assert.equal(input.action, 'scene_command');
+      assert.deepEqual(input.message, { type: 'desk-layout', seed: 43, reference: false });
+      state.simulation = { deskSeed: input.message.seed };
+    },
+  });
+  const sim = await current();
+  const code = 'return model.nq';
+  const js = { language: 'javascript', code };
+  assert.deepEqual(await call('run', js), { code });
+  await call('write_file', { path: 'probe.js', source: code });
+  assert.deepEqual(await call('run', { language: 'javascript', path: 'probe.js' }), { code });
+  assert.equal(project.files.get('probe.js'), code);
+  for (const extra of [{ fast: true }, { background: true }, { cell: 'one' }, { path: 'probe.js' }])
+    await assert.rejects(call('run', { ...js, ...extra }));
+  assert.deepEqual(await call('scene_command', { action: 'next-seed' }), { deskSeed: 43 });
+  state.busy = true;
+  await assert.rejects(call('run', js), /busy/);
+  await assert.rejects(call('scene_command', { action: 'reference' }), /busy/);
+  state.busy = false;
+  state.backend = 'real';
+  assert.ok(!(await current()).scene_command);
+  await assert.rejects(sim.scene_command.run({ action: 'reference' }), /unavailable/);
+  await assert.rejects(call('run', js));
+  assert.deepEqual(await call('run', { code: 'print(1)' }), { code: 'print(1)' });
 });
 
 test('Unified file and execution surface preserves cell identity, atomic edits, copies, jobs and SDK lookup', async (t) => {
@@ -222,9 +256,13 @@ test('Unified file and execution surface preserves cell identity, atomic edits, 
   const bytes = new Uint8Array([0, 255, 3]);
   project.write('raw.bin', bytes);
   const from = '/workspace/Other/out.bin';
-  await call('write_file', { path: from, from: 'raw.bin' });
-  await call('write_file', { path: 'clone.bin', from });
+  await assert.rejects(call('write_file', { path: from, from: 'raw.bin' }), /Read-only project/);
+  const bridge = await mount({}, project.id, [], undefined, true);
+  await bridge.call('write_file', { path: from, from: 'raw.bin' });
+  await bridge.call('write_file', { path: 'clone.bin', from });
   assert.deepEqual(project.files.get('clone.bin'), bytes);
+  const js = await call('read_file', { path: '/docs/javascript.md' });
+  assert.match(js.text, /mj_versionString/);
   const [hit] = await call('read_file', { path: '/sdk/index.jsonl', query: 'Arm.move(' });
   const row = JSON.parse(hit.text);
   const file = await call('read_file', { path: row.path, length: 30000 });

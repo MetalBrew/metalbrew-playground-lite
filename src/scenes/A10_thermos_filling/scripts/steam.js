@@ -116,7 +116,7 @@ export function bottleSteam(root, invalidate) {
             .applyMatrix4(transform.multiplyMatrices(inverse, part.matrixWorld)),
         );
       });
-      return { offset: body.userData.mujoco_body * 7, box };
+      return { id: body.userData.mujoco_body, box };
     });
   const ray = new Ray(),
     up = new Vector3(),
@@ -124,8 +124,10 @@ export function bottleSteam(root, invalidate) {
     hit = new Vector3();
   const rotation = new Quaternion();
 
-  function mouthCovered(poses) {
-    for (const { offset, box } of lids) {
+  function mouthCovered(poses, visualBodies) {
+    for (const { id, box } of lids) {
+      const offset = (visualBodies?.[id] ?? id) * 7;
+      if (offset < 0 || offset + 6 >= poses.length) continue;
       lidPosition.fromArray(poses, offset);
       rotation.set(poses[offset + 4], poses[offset + 5], poses[offset + 6], poses[offset + 3]).conjugate();
       ray.origin.copy(mesh.position).sub(lidPosition).applyQuaternion(rotation);
@@ -141,7 +143,11 @@ export function bottleSteam(root, invalidate) {
 
   return {
     mesh,
-    update(state, time, poses, flaskPosition, flaskRotation) {
+    reset() {
+      target = material.uniforms.strength.value = 0;
+      mesh.visible = false;
+    },
+    update(state, time, poses, flaskPosition, flaskRotation, visualBodies) {
       mesh.castShadow = mesh.receiveShadow = false;
       fade();
       target = 0;
@@ -153,7 +159,7 @@ export function bottleSteam(root, invalidate) {
         material.uniforms.time.value = time;
         if (state.volume && state.temperature > steamTemperature && !state.sealed && !state.covered) {
           up.set(0, 0, 1).applyQuaternion(flaskRotation);
-          if (!mouthCovered(poses)) {
+          if (!mouthCovered(poses, visualBodies)) {
             const heat = Math.min(
               1,
               (state.temperature - steamTemperature) / (boilingTemperature - steamTemperature),

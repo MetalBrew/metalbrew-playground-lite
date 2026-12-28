@@ -12,6 +12,9 @@ if (oversized.length) throw new Error(`超出 Makers 单文件 25 MiB 限制：$
 for (const name of ['index.html', 'xr.html', 'phone/index.html', 'xr/metalbrew-xr.apk'])
   readFileSync(join(dist, name));
 const guide = readFileSync(join(dist, 'bridge.md'), 'utf8');
+const bridgePackage = join(root, 'packages/metalbrew-playground-local-bridge/package.json');
+const { version } = JSON.parse(readFileSync(bridgePackage, 'utf8'));
+if (!guide.includes('local-bridge `' + version + '`')) throw Error('Missing bridge version in guide');
 for (const [url, name] of bridgeFiles) {
   if (url === '/bridge.md') continue;
   const bytes = readFileSync(join(dist, url));

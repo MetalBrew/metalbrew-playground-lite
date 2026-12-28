@@ -5,7 +5,10 @@ import { createInterface } from 'node:readline';
 import { createServer } from 'vite';
 import WebSocket from 'ws';
 
-export async function withPreview({ root, directory, port, viewport, gpu }, run) {
+export async function withPreview(
+  { root, directory, port, viewport, gpu, path = '/resources/previews/preview.html' },
+  run,
+) {
   const host = '127.0.0.1';
   const server = await createServer({
     root,
@@ -77,7 +80,7 @@ export async function withPreview({ root, directory, port, viewport, gpu }, run)
     await call('Page.enable');
     if (viewport)
       await call('Emulation.setDeviceMetricsOverride', { ...viewport, deviceScaleFactor: 1, mobile: false });
-    const url = `http://${host}:${port}/resources/previews/preview.html`;
+    const url = `http://${host}:${port}${path}`;
     await Promise.all([
       call('Page.navigate', { url }).then(({ errorText }) => {
         if (errorText) throw new Error(`${url}: ${errorText}`);

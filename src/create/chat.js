@@ -8,7 +8,7 @@ import {
   bridge,
   bridgeId,
   bridgeTitle,
-  enableBridge,
+  disconnectBridge,
   observeBridge,
   copyBridgePrompt,
 } from './local-bridge.js';
@@ -82,7 +82,8 @@ function copyButton(label, value, notice) {
 export function createChat() {
   let chat = turns();
   const title = () => sceneEntry(directory())?.title ?? 'Playground';
-  const locked = () => bridge.connected && !chat.binding;
+  const inactive = () => !chat.binding && directory() !== activeProject()?.id;
+  const locked = () => !chat.binding && (bridge.connected || inactive());
   const node = element('aside', 'cr-chat glass');
   const header = element('header', 'cr-heading');
   const badges = element('div', 'agent-badges');
@@ -507,7 +508,6 @@ export function createChat() {
   const menus = chatControls(header, actions, (previousId) => {
     hideCommands();
     if (chat !== turns()) {
-      if (chat.binding) runtime()?.warmRua?.();
       uploading?.abort();
       uploading = null;
       if (!chat.length && input.value && input.value !== chat.draft) chat.activity = Date.now();
@@ -590,7 +590,7 @@ export function createChat() {
       tag.insertAdjacentHTML('beforeend', renderGlyph(Close, 14));
       summary.append(tag);
     }
-    const end = button(t.bridgeDisconnect, LinkBreak, () => enableBridge(false), t.bridgeDisconnect);
+    const end = button(t.bridgeDisconnect, LinkBreak, disconnectBridge, t.bridgeDisconnect);
     panel.append(diagram, summary, element('p', '', t.bridgeMode), end);
     for (const call of chat.cards?.values() ?? []) panel.append(entryCard(call));
     return panel;
@@ -600,7 +600,9 @@ export function createChat() {
     form.inert = locked();
     form.hidden = activeId === bridgeId;
     pause.hidden = !locked() || activeId === bridgeId;
-    if (!pause.hidden) pause.lastChild.textContent = bridgeTitle() + ' · ' + msg.settings.bridgeMode;
+    if (!pause.hidden) pause.lastChild.textContent = inactive()
+      ? msg.createMode.readOnlyChat
+      : bridgeTitle() + ' · ' + msg.settings.bridgeMode;
     node.classList.toggle('bridge-locked', locked());
     setupHint();
     updateTitle();
@@ -956,7 +958,7 @@ export function createChat() {
     return launch(chat, prompt, config, pending, { editing });
   }
   async function launch(conversation, prompt, config, pending, { editing, sender, photo, userTask }) {
-    if (bridge.connected && !conversation.binding) return;
+    if (!conversation.binding && (bridge.connected || directory() !== activeProject()?.id)) return;
     const project = activeProject();
     const focused = chat === conversation;
     notice(null, conversation);
@@ -1034,6 +1036,7 @@ export function createChat() {
         args.panel;
       const call = {
         name,
+        language: args.language,
         toolCallId,
         at: item.answer.length,
         path: args.path,
@@ -1195,7 +1198,6 @@ export function createChat() {
   input.host.addEventListener('draftchange', () => {
     updateSend();
     if (!chat.binding && !chat.length) updateSubject();
-    if (chat.binding && !task) runtime()?.warmRua(input.value.trim() ? chat.binding : undefined);
   });
   input.host.addEventListener(
     'keydown',

@@ -54,7 +54,7 @@ function filePlaceholder(name, data) {
   return panel;
 }
 
-export function createFiles(context, setColumn, picked, suggest) {
+export function createFiles(context, signal, setColumn, picked, suggest) {
   const { project, detail, ui, runAll, runCode, status, editors, exportNotebook, library, importProject } =
     context;
   const { files, state } = project;
@@ -85,8 +85,6 @@ export function createFiles(context, setColumn, picked, suggest) {
   input.multiple = true;
   input.hidden = true;
   const run = toolbar.querySelector('[data-nb="run-all"]');
-  const listeners = new AbortController();
-  const { signal } = listeners;
   let lastCell;
   detail.addEventListener(
     'focusin',
@@ -555,7 +553,6 @@ export function createFiles(context, setColumn, picked, suggest) {
       };
     },
     dispose() {
-      listeners.abort();
       unsubscribe();
       for (const path of opened.keys()) discard(path);
       detail.classList.remove('cr-code-view');

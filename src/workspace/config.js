@@ -55,8 +55,6 @@ export function describeEntry(base, config) {
   };
 }
 
-const runtimeKeys = ['scene', 'model', 'mode', 'teleop', 'real', 'engines', 'demo', 'title'];
-
 export function sameConfig(a, b) {
   if (a === b) return true;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b))
@@ -64,6 +62,3 @@ export function sameConfig(a, b) {
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every((key) => sameConfig(a[key], b[key]));
 }
-
-export const runtimeChanged = (current, next) =>
-  runtimeKeys.some((key) => !sameConfig(current[key], next[key]));

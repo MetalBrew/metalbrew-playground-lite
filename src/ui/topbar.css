@@ -936,3 +936,9 @@
 .cr-robot .empty ~ strong {
   display: none;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cr-reset[aria-busy='true'] svg {
+    animation: spin 900ms linear infinite;
+  }
+}

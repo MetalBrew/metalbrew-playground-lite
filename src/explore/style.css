@@ -181,7 +181,7 @@ body:is(.is-exploring, :not(.workspace-ready))
   > :is(.left-panels, .right-panels, .cr-topbar, .demo-panels, .demo-playback),
 body:not(.mobile-workspace):is(.is-exploring, :not(.workspace-ready)) #playground .demo-panel,
 body:not(.mobile-workspace) #playground .demo-panels[inert] > .demo-panel,
-body.is-loading #playground > :is(.right-panels, .cr-topbar),
+body:is(.is-loading, .is-finishing-load) #playground > :is(.right-panels, .cr-topbar),
 #playground > :is(.left-panels, .right-panels, .cr-topbar, .demo-playback, .demo-panels)[inert],
 #playground > .right-panels[inert] ~ .cr-topbar {
   opacity: 0;
@@ -638,9 +638,6 @@ body.is-loading #playground > :is(.right-panels, .cr-topbar),
   }
   #explore-page {
     padding-top: 119px;
-  }
-  .loading-screen {
-    transform: translate(-50%, -50%);
   }
   .explore-highlights {
     --highlight-width: calc(100vw - 2 * var(--explore-gutter) - 16px);

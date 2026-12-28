@@ -43,20 +43,23 @@ export function attachmentComposer({ attach }) {
   return composer(input, sendButton(false), controls);
 }
 
-let studioHome;
-window.addEventListener('languagechange', () => {
-  const home = document.querySelector('.studio-intro > #example-page');
-  if (home) renderHome(home, studioHome.entry, studioHome.intro[locale]);
-});
-
 export function mountStudioPanels({ interaction }, id, intro) {
   const entry = sceneEntry(id);
-  studioHome = { entry, intro };
   interaction.classList.add('studio-intro');
   const home = document.createElement('div');
   home.id = 'example-page';
   interaction.replaceChildren(home);
-  renderHome(home, entry, intro[locale]);
+  let guide;
+  function show() {
+    guide?.dispose();
+    guide = renderHome(home, entry, intro[locale], new Map());
+  }
+  show();
+  window.addEventListener('languagechange', show);
+  return () => {
+    window.removeEventListener('languagechange', show);
+    guide.dispose();
+  };
 }
 
 export function insertStudioLibrary(interaction, title, items, actions = '') {

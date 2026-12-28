@@ -1,3 +1,4 @@
+import { renderHome } from '../ui/home.js';
 import { msg } from '../locales/index.js';
 import { createDemoView } from './view.js';
 export { loadControllers } from './view.js';
@@ -18,15 +19,9 @@ export function createDemoPlayer({
   syncViewInsets,
 }) {
   const { demoIntro: intro, demoPanel } = data.page;
-  const statusPanel =
-    demoPanel &&
-    new DOMParser().parseFromString(data.page.intro, 'text/html').querySelector('[data-panel]')?.innerHTML;
-  container.innerHTML = `<div class="demo-heading"><button type="button" class="demo-exit">${msg.demo.exit(icon('back', 16))}</button><h1>${msg.demo.xrTitle}</h1></div>${playbackControls(data.frames.at(-1).t, msg.demo.title, { playing: true })}${intro ? `<p class="demo-copy">${intro}</p>` : ''}<p class="demo-copy">${msg.demo.recorded}<span class="demo-desktop-copy">${msg.demo.setupHeadset}</span></p>${statusPanel ? `<div class="demo-scene-status" aria-label="${msg.demo.sceneStatus}">${statusPanel}</div>` : `<div class="demo-status" aria-label="${msg.demo.sceneStatus}" role="status"></div>`}${wristControls}<small class="demo-credit">Emoji · <a href="https://sketchfab.com/3d-models/emojis-pack-a52508cd240847ad9661afe34f165f10" target="_blank" rel="noopener">Roberto Domínguez</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>`;
-  if (data.page.css) {
-    const style = document.createElement('style');
-    style.textContent = '@scope (.demo-scene-status) {\n' + data.page.css + '\n}';
-    container.append(style);
-  }
+  const statusPanel = demoPanel;
+  container.innerHTML = `<div class="demo-heading"><button type="button" class="demo-exit">${msg.demo.exit(icon('back', 16))}</button><h1>${msg.demo.xrTitle}</h1></div>${playbackControls(data.frames.at(-1).t, msg.demo.title, { playing: true })}${intro ? `<p class="demo-copy"></p>` : ''}<p class="demo-copy">${msg.demo.recorded}<span class="demo-desktop-copy">${msg.demo.setupHeadset}</span></p>${statusPanel ? `<div class="demo-scene-status" aria-label="${msg.demo.sceneStatus}"></div>` : `<div class="demo-status" aria-label="${msg.demo.sceneStatus}" role="status"></div>`}${wristControls}<small class="demo-credit">Emoji · <a href="https://sketchfab.com/3d-models/emojis-pack-a52508cd240847ad9661afe34f165f10" target="_blank" rel="noopener">Roberto Domínguez</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>`;
+  if (intro) container.querySelector('.demo-copy').textContent = intro;
   const floating = document.createElement('div');
   floating.className = 'demo-floating';
   floating.innerHTML = `<canvas class="demo-player" aria-label="${msg.demo.aligned}"></canvas><button type="button" class="demo-expand" aria-label="${msg.demo.expand}" title="${msg.demo.expand}">${icon('expand-text-input', 22)}</button><div class="demo-ended"><button type="button" class="demo-replay" aria-label="${msg.demo.replay}">${icon('refresh', 42)}</button></div>`;
@@ -65,12 +60,14 @@ export function createDemoPlayer({
     { toggle, seek } = controls;
   const status = container.querySelector('.demo-status, .demo-scene-status');
   const rows = data.page.rows ?? [];
+  const {entry,files,css} = data.page;
+  const guide = demoPanel && renderHome(status, entry, data.page.intro, files, css, null, true);
   status.hidden = !statusPanel && rows.length === 0;
-  const outputs = rows.map(({ label }) => {
+  const outputs = rows.map((label) => {
     const row = document.createElement('div'),
       caption = document.createElement('span'),
       value = document.createElement('small');
-    caption.textContent = label();
+    caption.textContent = label;
     row.append(caption, value);
     status.append(row);
     return value;
@@ -86,18 +83,16 @@ export function createDemoPlayer({
     const frame = sampler.sample(position);
     visual.update(frame);
     view.update(frame, position);
-    if (demoPanel) data.page.observe?.(frame.status, { detail: status });
+    if (demoPanel) guide.update(frame.status);
     controls.position(position);
-    rows.forEach((row, i) => {
-      const value = row.value(frame.status);
-      const complete = row.complete?.(frame.status) ?? false;
+    if (rows.length) data.page.values(frame.status).then(values => values.forEach(([value, complete], i) => {
       if (outputs[i].dataset.value !== value) {
         outputs[i].dataset.value = value;
         outputs[i].textContent = value;
         if (complete) outputs[i].insertAdjacentHTML('beforeend', icon('check', 16));
         outputs[i].classList.toggle('complete', complete);
       }
-    });
+    })).catch(error => { if (!disposed) console.error(error); });
     if (!playing) return;
     if (position < sampler.duration) stage.invalidate();
     else {
@@ -165,6 +160,7 @@ export function createDemoPlayer({
     },
     dispose() {
       disposed = true;
+      if (guide) guide.dispose();
       data.page.disposeModules();
       stage.setTick(null);
       view.dispose();

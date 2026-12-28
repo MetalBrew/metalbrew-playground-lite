@@ -91,7 +91,7 @@ export function chatControls(header, actions, change, notice) {
     panel.replaceChildren(element('strong', '', t().access));
     for (const [mode, key] of Object.entries(modes)) {
       const row = button(t()[key], null, () => {
-        if (ctx !== runtime() || turns().binding || ctx.permission !== permit) return;
+        if (ctx !== runtime() || ctx.permission !== permit) return;
         permit.set(mode);
         refresh();
         panel.hidePopover();
@@ -113,10 +113,9 @@ export function chatControls(header, actions, change, notice) {
     if (!localReal && access.parentElement !== actions) keyik.after(access, panel);
     keyik.hidden = !binding;
     toggle.checked = !!enabled;
-    access.disabled = !!binding;
-    access.hidden = access.disabled && binding.backend !== 'real';
+    access.hidden = !!binding && binding.backend !== 'real';
     if ((access.disabled || access.hidden) && panel.matches(':popover-open')) panel.hidePopover();
-    const mode = access.disabled ? 'full' : (runtime()?.permission?.mode ?? 'read');
+    const mode = runtime()?.permission?.mode ?? 'read';
     label.textContent = (binding ? '' : t().access + (locale === 'zh' ? '：' : ': ')) + t()[modes[mode]];
     access.dataset.mode = mode;
     access.title = label.textContent;

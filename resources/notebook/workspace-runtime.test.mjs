@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
+import { z } from 'zod/mini';
 import * as customIcons from '../../src/ui/custom-icons.js';
 import { archiveWorkspace } from '../../src/workspace/store.js';
 import { decodeIdle, idlePreview } from '../../src/simulation/idle.js';
@@ -338,6 +339,7 @@ test('catalog and recorder discover the declared capabilities and keep labs sepa
   const { createServer } = await import('vite');
   const server = await createServer({
     configFile: false,
+    resolve: { alias: { '@lite/shared': '/src/scenes/shared', '@lite/locales': '/src/locales' } },
     server: { middlewareMode: true, hmr: false, watch: null },
     optimizeDeps: { noDiscovery: true },
   });
@@ -377,6 +379,18 @@ test('catalog and recorder discover the declared capabilities and keep labs sepa
       scripts.set(path, source);
     }
     await validateScripts(scripts);
+    for (const lang of ['zh', 'en']) {
+      const home = read(id + '/ui/home_' + lang + '.html');
+      const buttons = [...home.matchAll(/data-command="([^"]+)"/g)].map((match) => match[1]);
+      if (!buttons.length) continue;
+      const { sceneCommand } = await server.ssrLoadModule('/src/scenes/' + id + '/scripts/index.js');
+      const schema = z.strictObject(sceneCommand.schema(z));
+      for (const action of buttons) {
+        const args = action === 'belt' ? { action, running: false } : { action };
+        const input = schema.parse(args);
+        assert.ok(sceneCommand.message(input, {}).type, id + ' ' + action);
+      }
+    }
     assert.equal(projectEnvironment(config).scene, entry.preview, id);
     const changed = configuredEntry(entry, JSON.stringify({ ...config, real: false, teleop: false }));
     assert.equal(changed.teleop, false);

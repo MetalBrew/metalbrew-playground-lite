@@ -21,9 +21,9 @@ function release() {
   previous.live.endAgentTask?.(previous.controller.signal);
 }
 
-async function context(live, connection) {
+function context(live, connection) {
   const backend = live.status().backend;
-  if (task?.live === live && task.backend === backend && task.connection === connection) return task;
+  if (task?.live === live && task.backend === backend && task.connection === connection) return task.ready;
   release();
   const controller = new AbortController();
   const { signal } = controller;
@@ -33,7 +33,13 @@ async function context(live, connection) {
   live.releaseLocal = release;
   live.localSignal = signal;
   connection.addEventListener('abort', release, { once: true });
-  try {
+  current.ready = prepare().catch((error) => {
+    if (task === current) release();
+    throw error;
+  });
+  return current.ready;
+
+  async function prepare() {
     await readyRuntime(live.project.id, signal, chat);
     signal.throwIfAborted();
     current.catalog = await createTools(
@@ -42,12 +48,9 @@ async function context(live, connection) {
         { description, schema: z.strictObject(properties), run },
       ],
       signal,
-      { folder: live.project.id },
+      { folder: live.project.id, local: true },
     );
     return current;
-  } catch (error) {
-    if (task === current) release();
-    throw error;
   }
 }
 

@@ -264,6 +264,7 @@ test('An isolated robot worker cannot continue after a backend change or cancell
   const live = {
     project: { id: 'scene' },
     status: () => ({ backend, robots: [{ id: 'left' }, { id: 'right' }] }),
+    prepareRua: () => new Worker(),
     execution: { owner: 'rua' },
     stop() {
       stopped = true;
@@ -747,4 +748,30 @@ test('REAL wrist extrinsics use only the waist and the corresponding arm', async
   device.receive({ t: 1, joints: [[0], [1]] });
   assert.deepEqual((await device.observation('observation.images.left_wrist')).q, [0, 1, undefined]);
   assert.equal((await device.observation('observation.images.right_wrist')).sync, 'missing-state');
+});
+
+test('caught self-collisions prompt a single recovery hint for the enabled controller', async () => {
+  const binding = { project: 'scene', id: 'Cyan', backend: 'sim' };
+  for (const keyik of [false, true]) {
+    const worker = { postMessage() {}, terminate() {} };
+    const live = {
+      project: { id: 'scene' },
+      status: () => ({ backend: 'sim', robots: [binding] }),
+      prepareRua: () => worker,
+    };
+    const session = createHarness(live, new AbortController().signal, binding, { keyik });
+    assert.equal(JSON.parse(session.card).keyik, keyik);
+    const pending = session.python({ code: 'attempt()' });
+    const failure = (error) => worker.onmessage({ data: { activity: { done: true, failed: true, error } } });
+    await failure('Self-collision: arm / waist');
+    assert(!session.reminders());
+    await failure('Action rejected before motion: Self-collision: arm / waist');
+    await worker.onmessage({ data: { result: { success: true, output: '' } } });
+    await pending;
+    const hint = session.reminders();
+    assert.match(hint, keyik ? /robot\.goto/ : /robot\.write/);
+    assert.match(hint, /dry_run=True/);
+    assert(!session.reminders());
+    session.close();
+  }
 });

@@ -52,6 +52,7 @@ const operations = {
   web_search: ['webSearch', Search],
   observe: ['observe', Camera],
   scene: ['customScene', Experiment],
+  scene_command: ['sceneCommand', Experiment],
   simulation: ['simulation', Experiment],
   replay: ['replay', Experiment],
 };
@@ -116,7 +117,10 @@ function actionRow(section, call) {
   const row = element('details', 'agent-action disclosure');
   const title = element('summary', '');
   const detail = element('pre', '');
-  const [key, icon] = operations[call.name] || [call.name, Terminal];
+  const [key, icon] =
+    call.name === 'run' && call.language === 'javascript'
+      ? ['runJavaScript', Terminal]
+      : operations[call.name] || [call.name, Terminal];
   const fallback =
     call.name === 'rua_session'
       ? locale === 'zh'

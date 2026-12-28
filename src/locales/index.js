@@ -5,6 +5,7 @@ const languages = { zh, en };
 const storageKey = 'metalbrew-language';
 
 function readLanguage() {
+  if (Object.hasOwn(languages, globalThis.exampleLocale)) return globalThis.exampleLocale;
   if (typeof document === 'undefined') return globalThis.name === 'en' ? 'en' : 'zh';
   const requested = new URL(location.href).searchParams.get('lang');
   if (Object.hasOwn(languages, requested)) return requested;

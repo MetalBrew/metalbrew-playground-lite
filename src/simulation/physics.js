@@ -1,5 +1,5 @@
 import { bindModel } from './references.js';
-import { createSceneWorld, stepWorld, updateStatus } from './world.js';
+import { createSceneWorld, resetObjects, stepWorld, updateStatus } from './world.js';
 import { scriptSources, loadSceneModule } from '../workspace/modules.js';
 import { createRobot } from './robot.js';
 import { applicationMetadata } from './model.js';
@@ -206,36 +206,38 @@ const progress = (step, status, id = token) => {
   if (id === token) self.postMessage({ type: 'progress', id, step, status });
 };
 
-async function initialize(id, teleop = true) {
-  engineReady ??= initMujoco(downloads).then((engine) => {
+function startEngine(prepared) {
+  return (engineReady ??= Promise.resolve(prepared ?? initMujoco(downloads)).then((engine) => {
     self.mj = engine;
-  });
-  if (!teleop) return engineReady;
-  progress('ik', 'active', id);
-  const sessionTask = loadKeyIK(downloads, keyikWeights);
-  const modelTask = Promise.all([engineReady, downloads.load(ikResources)]).then(([, [bytes]]) => {
-    const meta = downloads.json(ikResources[1]);
-    const [model] = loadModels(mj, bytes, msg.physics.keyikFailed);
-    return { model, meta };
-  });
-  const tasks = [sessionTask, modelTask];
-  const results = await Promise.allSettled(
-    tasks.map((task) =>
-      task.catch((error) => {
-        downloads.cancel();
-        throw error;
-      }),
-    ),
-  );
-  downloads.release(runtimeResources);
-  const failed = results.find((result) => result.status === 'rejected');
-  if (failed) {
-    if (results[0].status === 'fulfilled') await results[0].value?.release();
-    if (results[1].status === 'fulfilled') results[1].value.model.delete();
-    throw failed.reason;
+    return engine;
+  }));
+}
+
+async function loadHands(engine, inference) {
+  const [mj, [bytes], session] = await Promise.all([engine, downloads.load(ikResources), inference]);
+  const meta = downloads.json(ikResources[1]);
+  const [model] = loadModels(mj, bytes, msg.physics.keyikFailed);
+  downloads.release(ikResources);
+  try {
+    return new KeyIKHands(mj, model, meta, session);
+  } catch (error) {
+    model.delete();
+    throw error;
   }
-  const { model, meta } = results[1].value;
-  ik = new KeyIKHands(mj, model, meta, results[0].value);
+}
+
+async function initialize(id) {
+  progress('ik', 'active', id);
+  const session = loadKeyIK(downloads, keyikWeights);
+  try {
+    ik = await loadHands(startEngine(), session);
+  } catch (error) {
+    downloads.cancel();
+    await session.then((value) => value.release(), () => {});
+    throw error;
+  } finally {
+    downloads.release(runtimeResources);
+  }
 }
 
 async function prepare(name, id, extension, groups, idle) {
@@ -296,12 +298,7 @@ function reset(runtime, objectsOnly = false, initial = false) {
   runtime.revision++;
   const { model, data, meta } = runtime;
   if (objectsOnly) {
-    meta.object_q.forEach((index) => {
-      data.qpos[index] = meta.initial.qpos[index];
-    });
-    meta.object_v.forEach((index) => {
-      data.qvel[index] = 0;
-    });
+    resetObjects(runtime);
   } else {
     runtime.tracking = false;
     runtime.bodyYaw = null;
@@ -509,6 +506,17 @@ function failPhysics(error) {
   self.postMessage({ type: 'error', id: token, message: msg.physics.stopped(error.message) });
 }
 
+// Workspace teleoperation and SDK solves share inference, never joint buffers.
+let inference;
+function workspaceInference() {
+  return (inference ??= loadKeyIK(downloads, keyikWeights)
+    .catch((error) => {
+      inference = undefined;
+      throw error;
+    })
+    .finally(() => downloads.release(['ort', keyikWeights])));
+}
+
 let sdkIK,
   sdkQueue = Promise.resolve();
 export function solveKeyIK(engine, path, angles, step) {
@@ -520,19 +528,14 @@ export function solveKeyIK(engine, path, angles, step) {
   return result;
 }
 
-function prepareKeyIK(engine) {
-  return (sdkIK ??= (async () => {
-    const [session, [bytes]] = await Promise.all([
-      ik?.session ?? loadKeyIK(downloads, keyikWeights),
-      downloads.load(ikResources),
-    ]);
-    const [model] = loadModels(engine, bytes, msg.physics.keyikFailed);
-    const solver = new KeyIKHands(engine, model, downloads.json(ikResources[1]), session);
-    downloads.release(ikResources);
-    const targets = Array.from({ length: 2 }, () => Array.from({ length: 3 }, () => new Float64Array(4)));
-    const joints = Array.from({ length: model.njnt }, (_, j) => engine.mj_id2name(model, 3, j));
-    return { solver, joints, targets };
-  })());
+async function prepareKeyIK(engine) {
+  // SDK solves already run in sdkQueue. Cache only a successful initialization.
+  if (sdkIK) return sdkIK;
+  const solver = await loadHands(engine, workspaceInference());
+  const targets = Array.from({ length: 2 }, () => Array.from({ length: 3 }, () => new Float64Array(4)));
+  const { model } = solver;
+  const joints = Array.from({ length: model.njnt }, (_, j) => engine.mj_id2name(model, 3, j));
+  return (sdkIK = { solver, joints, targets });
 }
 
 async function solveWrists(engine, path, angles, step) {
@@ -817,7 +820,7 @@ export async function createMotionBackend(name, id) {
     ...scenePhysicsFiles(name),
     ...groups.flatMap(({ resources }) => resources.filter((key) => !retainedResources.has(key))),
   ];
-  await Promise.all([initialize(id, false), downloads.load(keys)]);
+  await Promise.all([startEngine(), downloads.load(keys)]);
   const extension = await loadSceneModule(scriptSources(name), 'physics');
   const runtime = await prepare(name, id, extension, groups);
   progress('simulation', 'done', id);
@@ -877,14 +880,19 @@ function bindSkins(runtime, meta) {
   delete meta.skin;
 }
 
-export async function workspaceEngine(id, environment) {
+export async function workspaceEngine(id, environment, prepared) {
   token = id;
-  await Promise.all([
-    initialize(id, !!environment.teleop),
+  const engine = startEngine(prepared);
+  if (environment.teleop) progress('ik', 'active', id);
+  const [hands] = await Promise.all([
+    environment.teleop ? loadHands(engine) : engine,
     environment.engines?.includes('Jolt') &&
       downloads.load(['jolt']).then(() => progress('particles', 'done', id)),
   ]);
-  if (environment.teleop) progress('ik', 'done', id);
+  if (environment.teleop) {
+    ik = hands;
+    progress('ik', 'done', id);
+  }
   return self.mj;
 }
 
@@ -912,8 +920,10 @@ export async function createWorld(environment, model, data, instances, extension
     snapshot(id, extra) {
       snapshot(runtime, id, 'snapshot', undefined, extra);
     },
+    prepareTeleop: workspaceInference,
     async solveTeleop(targets, joints, yaw) {
       if (!teleop) throw Error(msg.physics.noTools);
+      ik.session ??= await workspaceInference();
       return Array.from(await ik.solve(targets, joints, { yaw }));
     },
   };

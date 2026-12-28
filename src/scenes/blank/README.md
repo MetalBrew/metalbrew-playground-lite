@@ -31,7 +31,7 @@
    修改 camera.json 调整初始视角。
 3. 编辑 scene/ui/home_zh.html 和 home_en.html。用段落、步骤、图标、实时读数和链接组织页面。
    #chat 填入聊天草稿，#workspace 打开工作区，#file/README.md 打开文件。不要在首页内嵌脚本。
-4. 可新建 notebook.ipynb 编写 SDK 任务。复杂交互可新增 scene/scripts/index.js、physics.js、visual.js。
+4. 可新建 notebook.ipynb 编写 SDK 任务。复杂交互可新增 scene/scripts/index.js、physics.js、visual.js。模板默认使用 shared 绘制。需要原生 Three.js 时将 playground.json 的 rendering 改为 private。视觉扩展在 frame.reset 时恢复初始效果，详见 /docs/scene.md。
    让 Agent 读取 /skills/workshop/SKILL.md、/docs/workshop.md、/assets/index.json 和 /docs/home.css，按你的目标创建和测试。
 5. 检查重置、碰撞、两种语言、导入与导出。发布会公开工作区文件，请清理凭据、私有图片和无关输出。发布前核对封面、作者、简介和社区约定。公开邮箱可留空。
 

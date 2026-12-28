@@ -84,7 +84,6 @@ self.onmessage = ({ data }) => {
   queue = queue.then(async () => {
     const runtime = await ready;
     if (!runtime) return;
-    if (data.reset) return runtime.py.runPython('reset()');
     const { execute } = runtime;
     if (data.skills && (await execute.callPromising(data.skills, false, data.keyik)) == null) prefix = null;
     let saved;

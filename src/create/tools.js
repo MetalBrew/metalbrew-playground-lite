@@ -87,7 +87,7 @@ export function skillText(id, ctx, binding, keyik = !binding) {
 export async function createTools(
   register,
   signal,
-  { media = new Map(), config = {}, folder = directory(), item, selected = [] } = {},
+  { media = new Map(), config = {}, folder = directory(), item, selected = [], local = false } = {},
 ) {
   let ctx = runtime(signal);
   const sceneId = ctx.project.id;
@@ -150,7 +150,11 @@ export async function createTools(
       throw Error('Runtime busy');
     return ctx;
   }
-  const files = await workspaceTools(folder, media, signal, guard, (id) => {
+  function writable(id) {
+    guard();
+    if (!local && (folder !== sceneId || id !== sceneId)) throw Error('Read-only project: ' + id);
+  }
+  const files = await workspaceTools(folder, media, signal, guard, writable, (id) => {
     activate(skillGroups[id] ?? []);
     return skillText(id, ctx);
   });
@@ -175,6 +179,8 @@ export async function createTools(
       const execute = async (...args) => {
         const tools = await current();
         if (!Object.hasOwn(tools, name)) throw Error('Tool unavailable in this environment: ' + name);
+        if (!local && folder !== sceneId && !['read_file', 'inspect_environment'].includes(name))
+          throw Error('Chat directory differs from the active project. This conversation is read-only.');
         return run(...args);
       };
       (groups[group] ??= {})[name] = () => (definition ??= register(name, description, schema, execute)[1]);
@@ -310,9 +316,13 @@ export async function createTools(
       (ctx.runCode || ctx.runAll || ctx.runCell) && 'core',
       'run',
       'Execute Python code or a script in the active runtime.' +
+        (lab
+          ? ' Or language="javascript" for trusted synchronous code in the idle SIM Worker. Live runtime, mj, model, data and extension. Use console.log and return a JSON value. Writes survive errors. 10 s limit. See /docs/javascript.md.'
+          : '') +
         (ctx.runCell ? ' For .ipynb pass cell ID or run all.' : '') +
         (background ? ' SIM background returns an ID and enables job (read, wait, cancel).' : ''),
       {
+        language: z.optional(lab ? z.enum(['python', 'javascript']) : z.literal('python')),
         ...(ctx.runCode && { code: z.optional(source) }),
         path: z.optional(path),
         ...(ctx.runCell && { cell: z.optional(path) }),
@@ -325,6 +335,12 @@ export async function createTools(
       async (input) => {
         const { path, cell, fast, background } = input;
         if ((input.code != null) === !!path) throw Error('Specify exactly one of code or path');
+        if (input.language === 'javascript') {
+          if (!lab || cell || fast || background || isNotebook(path))
+            throw Error('JavaScript requires idle SIM and synchronous code or a script');
+          const code = path ? await text(path) : input.code;
+          return active(input).lab({ action: 'javascript', code });
+        }
         if (isNotebook(path)) {
           if (fast || background) throw Error('fast and background require Python code or a script');
           const ref = await file(path);
@@ -487,6 +503,15 @@ export async function createTools(
       (input) =>
         input.action === 'reload' ? active(input, false, true).resetScene() : scene(active(input), input, signal),
     );
+    if (lab && ctx.sceneCommand) {
+      const { description, schema, message } = ctx.sceneCommand;
+      action('core', 'scene_command', description, { ...schema(z), ...access }, async (input) => {
+        const live = active(input);
+        await live.lab({ action: 'scene_command', message: await message(input, live.status().simulation) });
+        guard();
+        return live.status().simulation;
+      });
+    }
     action(
       lab && 'simulation',
       'simulation',

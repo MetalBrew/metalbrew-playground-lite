@@ -42,6 +42,8 @@ export function newIdentity(robots) {
 }
 
 export function layout(settings) {
+  if ('rendering' in settings && !['shared', 'private'].includes(settings.rendering))
+    throw Error('Invalid rendering mode');
   if ('effectors' in settings || 'effector' in settings)
     throw Error('Configure effector on robots[] in playground.json');
   const lift = settings.mode === 'dynamics';

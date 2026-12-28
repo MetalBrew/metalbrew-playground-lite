@@ -145,6 +145,9 @@ export function createVision(project, visual) {
         port.close();
       }
     },
+    reset() {
+      stop(Error('Vision session reset'));
+    },
     dispose() {
       closed = true;
       stop(Error('Vision session ended'));

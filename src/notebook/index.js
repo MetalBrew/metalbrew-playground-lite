@@ -1,3 +1,4 @@
+import { pythonStatus } from './environment.js';
 import { cameraPlacement, robotPlacement, editPlacement } from './placement.js';
 import { bodyPose, objectControls } from './object-controls.js';
 import { deviceRoutes } from '../sim2real/routes.js';
@@ -21,7 +22,7 @@ import { createTopbar } from '../ui/topbar.js';
 import { createSidebar } from '../create/sidebar.js';
 import { createForceInput } from '../teleop/force-input.js';
 import { ask } from '../ui/prompt.js';
-import { loadProject, checkWorkspaceModel } from '../workspace/bundle.js';
+import { loadProject } from '../workspace/bundle.js';
 import {
   documentSource,
   downloadWorkspace,
@@ -60,15 +61,16 @@ import {
 import { renderSourceForm } from './form.js';
 import { notebookOutput, renderBundle, renderMarkdown, renderTextOutput, widgetViewMime } from './output.js';
 import { createImagePreview } from './image-preview.js';
+import { sandboxWorker } from '../sandbox/worker.js';
 import { homePath, renderHome } from '../ui/home.js';
-import { configuredEntry, sameConfig, runtimeChanged } from '../workspace/config.js';
-export { createNotebookRuntime } from './runtime.js';
+import { reloadPlan } from '../workspace/reload.js';
+import { configuredEntry, sameConfig } from '../workspace/config.js';
+import { prepareSpare } from './runtime.js';
 
 const button = (action, text, symbol, cls = '') =>
   `<button type="button" class="${cls}" data-nb="${action}" aria-label="${text}" title="${text}">${glyph(symbol, action === 'run-cell' ? 19 : 18)}<span>${text}</span></button>`;
 
 const widgetStateMime = 'application/vnd.jupyter.widget-state+json';
-let preferReal = false;
 
 const environmentSource = `import os
 
@@ -84,6 +86,10 @@ const hasCellDirective = (cell, directive) =>
 export function createNotebook({
   page,
   reload,
+  createRuntime,
+  prepareVisual,
+  replaceVisual,
+  showReset,
   onFrame,
   setEffector,
   stage,
@@ -117,14 +123,14 @@ export function createNotebook({
   let sceneError = '',
     dismissSceneError;
   let resetting = false,
-    topbar,
-    sceneReset;
+    reloading = false,
+    topbar;
   const execution = createExecution(project, onError);
   const folds = new Map();
   let create,
     unsubscribe,
     applying = false;
-  const { send } = runtime;
+  const send = (...args) => runtime.send(...args);
   const environmentStyle = new Compartment();
   let backend = 'sim',
     switching,
@@ -179,6 +185,7 @@ export function createNotebook({
   const permission = createPermission(confirm, stop);
   const owners = new Map();
   const tasks = agentTasks({
+    createRuaWorker: () => sandboxWorker('rua'),
     project,
     send,
     confirm,
@@ -265,6 +272,7 @@ export function createNotebook({
   function setBackend(next, force = false, signal, disconnect) {
     if (
       disposed ||
+      reloading ||
       (!force && (next === (switching || backend) || (next === 'real' && !remote && !hasCamera())))
     )
       return;
@@ -272,10 +280,8 @@ export function createNotebook({
     switched?.();
     switched = null;
     permission.end();
-    finishReset({ error: 'Backend changed' });
     create?.leaveTeleop();
     switching = next;
-    preferReal = next === 'real';
     forceInput?.cancel();
     resetting = false;
     execution.finish(false, 'Backend changed to ' + next);
@@ -306,10 +312,10 @@ export function createNotebook({
     const done = new Promise((resolve) => {
       switched = resolve;
     });
-    send(
-      'backend',
+    clearLab('Backend changed');
+    runtime.switchBackend(
       { backend: next, devices, selected: next === 'real' ? remote?.id : selected, route: workerRoute },
-      devices.map((d) => d.port),
+      project.files,
     );
     return done;
   }
@@ -369,8 +375,7 @@ export function createNotebook({
     disposed = false,
     busy = false,
     stopTimer,
-    overdue = false,
-    resetPending = false;
+    overdue = false;
   let selected;
   let latestFrame, latestMeta, visual, elements, forceInput, objects, follow;
   let dragEnabled = info.inputs?.external_force ?? true;
@@ -493,28 +498,36 @@ export function createNotebook({
   const pending = new Map();
   function lab(input) {
     if (sceneError) throw Error(sceneError);
-    if (disposed || !loaded || switching || resetting || backend !== 'sim') throw Error('Requires idle SIM');
+    if (disposed || !loaded || switching || resetting || reloading || backend !== 'sim')
+      throw Error('Requires idle SIM');
     return sendLab(input);
   }
   async function sendLab(input) {
     if (input.robots) await visual.prepareRobots(input.robots);
     if (disposed) throw Error('Scene changed');
     const request = ++serial;
-    return new Promise((resolve, reject) => {
+    const result = new Promise((resolve, reject) => {
       pending.set(request, { resolve, reject, scene: input.action === 'apply' ? input : null });
       send('lab', { request, input });
     });
+    if (input.action !== 'javascript') return result;
+    const timer = setTimeout(() => {
+      runtimeError(Error('JavaScript timed out. Restarting SIM from the last checkpoint.'));
+      loaded = false;
+      runtime.restart();
+    }, 10000);
+    return result.finally(() => clearTimeout(timer));
   }
-  function clearLab(reason) {
-    if (layer) setLayer(null);
-    custom?.dispose();
-    custom = null;
+  let mountedAssembly;
+  function clearLab(reason, keepEnvironment = false, file) {
+    if (layer && !(keepEnvironment && file && layer.matches(file))) setLayer(null);
+    if (!keepEnvironment) {
+      custom?.dispose();
+      custom = null;
+      mountedAssembly = undefined;
+    }
     for (const task of pending.values()) task.reject(Error(reason));
     pending.clear();
-  }
-  function finishReset(result) {
-    sceneReset?.resolve(result);
-    sceneReset = undefined;
   }
   function setSceneError(message) {
     if (sceneError === message) return;
@@ -537,7 +550,6 @@ export function createNotebook({
   function runtimeError(error) {
     switched?.();
     switched = switching = null;
-    finishReset({ error: error.message });
     if (error.type === 'scene-error') setSceneError(error.message);
     else clearLab(error.message);
     const message = error.message || msg.notebook.pythonFailed;
@@ -557,210 +569,189 @@ export function createNotebook({
     setStatus(loaded ? msg.notebook.runtimeError : msg.notebook.startupFailed);
     onError(message);
   }
-  function mountWorld(render) {
+  function mountWorld(render, assembly) {
     objects?.select(null);
     cancelPlacement?.();
     if (!switching) create?.backend();
     visual.applyLayout(latestMeta);
-    custom?.dispose();
-    custom = renderEnvironment(visual, render);
-    custom.labels(stage, focusRobot, place);
-    custom.showLabels(backend === 'sim');
-    visual.added = new Map(custom.bodies.map((body) => [Number(body.name.slice(5)), body]));
+    if (!custom || !assembly || assembly !== mountedAssembly) {
+      custom?.dispose();
+      visual.viewport?.send('environment', render);
+      custom = renderEnvironment(visual, render);
+      custom.labels(stage, focusRobot, place);
+      custom.showLabels(backend === 'sim');
+      visual.added = new Map(custom.bodies.map((body) => [Number(body.name.slice(5)), body]));
+    }
+    custom.clearMessages();
+    mountedAssembly = assembly;
     if (topbar && backend === 'sim') focusRobot(selected);
   }
   let python;
-  runtime.connect(
-    generation,
-    {
-      error: runtimeError,
-      message(data) {
-        if (data.type === 'environment') {
-          python = data.packages ? data : null;
-          return elements?.ui.configurePython(python);
+  const handlers = {
+    error: runtimeError,
+    message(data) {
+      if (data.type === 'environment') {
+        python = data.packages ? data : null;
+        return elements?.ui.configurePython(python);
+      }
+      if (data.type === 'cell' && data.state === 'running' && backend === 'sim' && !switching)
+        prepareSpare();
+      if (data.type === 'ownership') return ownership(data);
+      if (data.type === 'teleop-denied') {
+        create?.leaveTeleop();
+        return elements.ui.toast(data.robot + ' · ' + msg.kernel.controlActive);
+      }
+      if (data.session && data.session !== 'workspace' && data.type !== 'layout-applied')
+        return tasks.receive(data);
+      if (data.type === 'lab-result') {
+        const task = pending.get(data.request);
+        pending.delete(data.request);
+        if (data.error) task?.reject(Error(data.error));
+        else task?.resolve(data.value);
+      } else if (data.type === 'lab-model') {
+        runtime.updateScene(data.request == null ? pendingLayout : pending.get(data.request).scene);
+        pendingLayout = null;
+        forceInput?.cancel();
+        latestMeta = data.meta;
+        elements?.ui.configureSimulation(latestMeta.simulation);
+        if (!latestMeta.robots.some((r) => r.id === selected)) selected = latestMeta.robots[0]?.id;
+        mountWorld(data.render);
+      } else if (data.type === 'selection') {
+        focusRobot(data.selected);
+      } else if (data.type === 'robot-error') {
+        elements.ui.toast(data.robot + ' · ' + data.message, { type: 'error' });
+      } else if (data.type === 'download') resource(data);
+      else if (data.type === 'package' && busy) setStatus(pythonStatus(data));
+      else if (data.type === 'progress') progress(data.step, data.status);
+      else if (data.type === 'backend-ready') {
+        if (data.route !== workerRoute || data.backend !== switching) return;
+        setSceneError('');
+        backend = switching;
+        switching = null;
+        loaded = true;
+        create?.backend();
+        remoteNotice = backend === 'real';
+        for (const editor of editors.values())
+          editor.dispatch({ effects: environmentStyle.reconfigure(notebookBackend.of(backend)) });
+        setBusy(false);
+        updateEnvironment();
+        if (backend === 'sim') {
+          focusRobot(selected);
+          if (entry.config.visual) void startScene();
+          else send('activate');
         }
-        if (data.type === 'ownership') return ownership(data);
-        if (data.type === 'teleop-denied') {
-          create?.leaveTeleop();
-          return elements.ui.toast(data.robot + ' · ' + msg.kernel.controlActive);
+        switched?.();
+        switched = null;
+      } else if (data.type === 'snapshot') {
+        if (reloading) return;
+        const first = !latestFrame;
+        latestFrame = data;
+        if (first) resolveReady();
+        if (visual) {
+          renderFrame(data);
+          layer?.update(data.poses);
+          forceInput?.update();
+          stage?.update();
         }
-        if (data.type === 'scene-reset-failed') {
-          resetting = false;
-          if (sceneError) setSceneError(data.message);
-          else onError(data.message);
+        if (elements) topbar.frame(data.status, elements.ui.observeSimulation(data.status));
+      } else if (data.type === 'loaded') {
+        setSceneError('');
+        clearLab('Runtime reloaded');
+        loaded = true;
+        latestMeta = data.meta;
+        elements?.ui.configureSimulation(latestMeta.simulation);
+        selected = data.selected;
+        if (visual) mountWorld(data.render);
+        else initialRender = data.render;
+        sceneLoaded = true;
+        if (data.restored && backend === 'sim' && elements) {
           setBusy(false);
-          return finishReset({ error: data.message });
+          send('activate');
+          return;
         }
-        if (data.session && data.session !== 'workspace' && data.type !== 'layout-applied')
-          return tasks.receive(data);
-        if (data.type === 'lab-result') {
-          const task = pending.get(data.request);
-          pending.delete(data.request);
-          if (data.error) task?.reject(Error(data.error));
-          else task?.resolve(data.value);
-        } else if (data.type === 'lab-model') {
-          runtime.updateScene(data.request == null ? pendingLayout : pending.get(data.request).scene);
-          pendingLayout = null;
-          forceInput?.cancel();
-          latestMeta = data.meta;
-          elements?.ui.configureSimulation(latestMeta.simulation);
-          if (!latestMeta.robots.some((r) => r.id === selected)) selected = latestMeta.robots[0]?.id;
-          mountWorld(data.render);
-        } else if (data.type === 'selection') {
-          focusRobot(data.selected);
-        } else if (data.type === 'robot-error') {
-          elements.ui.toast(data.robot + ' · ' + data.message, { type: 'error' });
-        } else if (data.type === 'download') resource(data);
-        else if (data.type === 'package' && busy)
-          setStatus(data.name ? msg.notebook.installing(data.name) : msg.notebook.runningPython);
-        else if (data.type === 'progress') progress(data.step, data.status);
-        else if (data.type === 'backend-ready') {
-          if (data.route !== workerRoute || data.backend !== switching) return;
-          setSceneError('');
-          backend = switching;
-          switching = null;
-          loaded = true;
-          create?.backend();
-          remoteNotice = backend === 'real';
-          for (const editor of editors.values())
-            editor.dispatch({ effects: environmentStyle.reconfigure(notebookBackend.of(backend)) });
-          setBusy(false);
-          updateEnvironment();
-          if (backend === 'sim') {
-            focusRobot(selected);
-            send('activate');
-          }
-          switched?.();
-          switched = null;
-        } else if (data.type === 'snapshot') {
-          const first = !latestFrame;
-          latestFrame = data;
-          if (first) resolveReady();
-          if (visual) {
-            renderFrame(data);
-            layer?.update(data.poses);
-            forceInput?.update();
-            stage?.update();
-          }
-          if (elements) topbar.frame(data.status, elements.ui.observeSimulation(data.status));
-        } else if (data.type === 'loaded') {
-          setSceneError('');
-          clearLab('Runtime reloaded');
-          loaded = true;
-          latestMeta = data.meta;
-          elements?.ui.configureSimulation(latestMeta.simulation);
-          selected = data.selected;
-          if (visual) mountWorld(data.render);
-          else initialRender = data.render;
-          sceneLoaded = true;
-          if (data.restored && backend === 'sim' && elements) {
-            setBusy(false);
-            send('activate');
-            return;
-          }
-          if (remote && backend === 'real' && !switching) {
-            setBackend('real', true);
-            return;
-          }
-          if (elements) {
-            if (resetPending) send('reset', { files: project.files });
-            else {
-              setBusy(false);
-              startScene();
-            }
-          }
-          resolveReady();
-        } else if (data.type === 'files') {
-          execution.receive(data);
-        } else if (data.type === 'cell') {
-          if (executing === notebook) setCellState(data.cell, data.state, data.count);
-          else if (executing && data.state === 'running') {
-            const cell = executing.cells.find((c) => c.id === data.cell);
-            if (cell) cell.execution_count = data.count;
-          }
-        } else if (data.type === 'vision') {
-          vision.request(data);
-        } else if (data.type === 'layout') {
-          prepareEdit({ action: 'add', model: data.model }, data.bounds)
-            .then(async (result) => {
-              await visual.prepareRobots(result.config.robots);
-              pendingLayout = result.config;
-              data.port.postMessage(result);
-            })
-            .catch((error) => data.port.postMessage({ error: error.message }))
-            .finally(() => data.port.close());
-        } else if (data.type === 'layout-applied') {
-          project.write(sceneManifest, data.source, data.session === 'workspace' ? 'user' : 'agent');
-          entry.config = JSON.parse(data.source);
-          cameraNodes.refresh();
-        } else if (data.type === 'geometry') {
-          geometrySource(project, data.path, data.bytes)
-            .then(
-              ({ text }) => data.port.postMessage({ text }),
-              (error) => data.port.postMessage({ error: error.message }),
-            )
-            .finally(() => data.port.close());
-        } else if (data.type === 'camera') {
-          const photo = data.jpeg
-            ? stage.captureCamera.jpeg(data.jpeg)
-            : data.views
-              ? stage.captureCamera.batch(data.views)
-              : stage.captureCamera(data.camera);
-          photo.then(
-            (frame) => {
-              const buffers = data.jpeg
-                ? [frame.buffer]
-                : (data.views ? frame : [frame]).flatMap(frameBuffers);
-              send('camera-result', { id: data.id, request: data.request, frame }, buffers);
-            },
-            (error) => send('camera-result', { id: data.id, request: data.request, error: error.message }),
-          );
-        } else if (data.type === 'kernel' || data.type === 'comm-done') {
-          queueOutput(data);
-        } else if (data.type === 'scene-reset') {
-          setSceneError('');
-          resetting = false;
-          startScene().then((result) => {
-            if (result?.reloaded) setStatus(msg.notebook.reset);
-            finishReset(result);
-          }, runtimeError);
-        } else if (data.type === 'reset') {
-          setSceneError('');
-          resetPending = false;
+        if (switching) return;
+        if (remote && backend === 'real') {
+          setBackend('real', true);
+          return;
+        }
+        if (elements) {
           setBusy(false);
           startScene();
-          elements.ui.toast(msg.notebook.restored, { type: 'success' });
-        } else if (data.type === 'output') {
-          queueOutput({ cell: data.cell, kind: 'stream', content: { name: data.name, text: data.text } });
-        } else if (data.type === 'finished') {
-          permission.end();
-          releaseSession('workspace');
-          cancelRecovery();
-          const version = outputGeneration;
-          void outputQueue.then(() => {
-            if (disposed || version !== outputGeneration) return;
-            if (data.stopped) follow?.cancel();
-            else follow?.finish();
-            if (switching) return;
-            execution.finish(
-              data.success && !data.stopped,
-              data.stopped ? 'Stopped' : data.reason,
-              data.reply,
-            );
-            setBusy(false);
-            finishCells(data.stopped ? 'stopped' : data.success ? 'done' : 'error');
-            setStatus(
-              data.stopped ? msg.notebook.edited : data.success ? msg.notebook.finished : msg.notebook.failed,
-            );
-            forceInput?.cancel();
-          });
-        } else if (data.type === 'scene-error') {
-          if (!switching && backend === 'sim') runtimeError(data);
-        } else if (data.type === 'error') runtimeError(data);
-      },
+        }
+        resolveReady();
+      } else if (data.type === 'files') {
+        execution.receive(data);
+      } else if (data.type === 'cell') {
+        if (executing === notebook) setCellState(data.cell, data.state, data.count);
+        else if (executing && data.state === 'running') {
+          const cell = executing.cells.find((c) => c.id === data.cell);
+          if (cell) cell.execution_count = data.count;
+        }
+      } else if (data.type === 'vision') {
+        vision.request(data);
+      } else if (data.type === 'layout') {
+        prepareEdit({ action: 'add', model: data.model }, data.bounds)
+          .then(async (result) => {
+            await visual.prepareRobots(result.config.robots);
+            pendingLayout = result.config;
+            data.port.postMessage(result);
+          })
+          .catch((error) => data.port.postMessage({ error: error.message }))
+          .finally(() => data.port.close());
+      } else if (data.type === 'layout-applied') {
+        project.write(sceneManifest, data.source, data.session === 'workspace' ? 'user' : 'agent');
+        entry.config = JSON.parse(data.source);
+        cameraNodes.refresh();
+      } else if (data.type === 'geometry') {
+        geometrySource(project, data.path, data.bytes)
+          .then(
+            ({ text }) => data.port.postMessage({ text }),
+            (error) => data.port.postMessage({ error: error.message }),
+          )
+          .finally(() => data.port.close());
+      } else if (data.type === 'camera') {
+        const cameraRuntime = runtime;
+        const photo = data.jpeg
+          ? stage.captureCamera.jpeg(data.jpeg)
+          : data.views
+            ? stage.captureCamera.batch(data.views)
+            : stage.captureCamera(data.camera);
+        photo.then(
+          (frame) => {
+            const buffers = data.jpeg ? [frame.buffer] : (data.views ? frame : [frame]).flatMap(frameBuffers);
+            cameraRuntime.send('camera-result', { id: data.id, request: data.request, frame }, buffers);
+          },
+          (error) =>
+            cameraRuntime.send('camera-result', { id: data.id, request: data.request, error: error.message }),
+        );
+      } else if (data.type === 'kernel' || data.type === 'comm-done') {
+        queueOutput(data);
+      } else if (data.type === 'output') {
+        queueOutput({ cell: data.cell, kind: 'stream', content: { name: data.name, text: data.text } });
+      } else if (data.type === 'finished') {
+        permission.end();
+        releaseSession('workspace');
+        cancelRecovery();
+        const version = outputGeneration;
+        void outputQueue.then(() => {
+          if (disposed || version !== outputGeneration) return;
+          if (data.stopped) follow?.cancel();
+          else follow?.finish();
+          if (switching) return;
+          execution.finish(data.success && !data.stopped, data.stopped ? 'Stopped' : data.reason, data.reply);
+          setBusy(false);
+          finishCells(data.stopped ? 'stopped' : data.success ? 'done' : 'error');
+          setStatus(
+            data.stopped ? msg.notebook.edited : data.success ? msg.notebook.finished : msg.notebook.failed,
+          );
+          forceInput?.cancel();
+        });
+      } else if (data.type === 'scene-error') {
+        if (!switching && backend === 'sim') runtimeError(data);
+      } else if (data.type === 'error') runtimeError(data);
     },
-    project.files,
-  );
+  };
+  runtime.connect(generation, handlers, project.files);
   const findOutput = (id) => elements?.detail.querySelector(`[data-cell="${id}"] .cell-result`);
   function clearCell(c, book = notebook) {
     c.outputs = [];
@@ -929,7 +920,7 @@ export function createNotebook({
     if (!canControl()) throw Error(msg.studio.busy);
     project.validate(changes);
     const files = new Map(project.files);
-    const before = new Map([...changes.keys()].map(path => [path, files.get(path)]));
+    const before = new Map([...changes.keys()].map((path) => [path, files.get(path)]));
     for (const [file, content] of changes) files.set(file, content);
     const config = await prepareScene({ files }, JSON.parse(files.get(sceneManifest)).objects);
     if (!canControl() || [...before].some(([path, value]) => value !== project.files.get(path)))
@@ -982,7 +973,7 @@ export function createNotebook({
     const config = await prepareScene({ files }, settings.objects);
     return { source, config };
   }
-  async function startScene() {
+  async function startScene(present) {
     if (backend !== 'sim' || disposed || switching || resetting || !loaded) return;
     const manifest = project.files.get(sceneManifest);
     if (manifest != null) {
@@ -999,12 +990,16 @@ export function createNotebook({
         if (!current()) return;
         refreshHome(settings);
         const file = settings.visual;
-        if (file && current()) {
+        if (file && !config && layer?.matches(file)) {
+          layer.bind(visual);
+          layer.update(latestFrame.poses);
+        } else if (file && current()) {
           const { bodies } = result ?? (await sendLab({ action: 'inspect' }));
           const next = await visualLayer(project, file, bodies);
           if (current()) setLayer(next);
           else next.dispose();
         } else if (current() && layer) setLayer(null);
+        if (present && current()) await present();
       } catch (error) {
         if (!current()) return;
         send('suspend');
@@ -1041,7 +1036,8 @@ export function createNotebook({
     finishCells('stopped');
     setBusy(false);
     resetWidgets();
-    runtime.restart();
+    if (backend === 'real') setBackend('real', true);
+    else runtime.restart();
     setStatus(msg.notebook.restarting);
   }
   function stop() {
@@ -1059,7 +1055,7 @@ export function createNotebook({
     }, 800);
   }
   function run(cells, { batch = false, restart = false, owner = 'user', name, fast = false } = {}) {
-    if (!cells.length || switching || resetting || disposed) return;
+    if (!cells.length || switching || resetting || reloading || disposed) return;
     if (sceneError) return { success: false, reason: sceneError };
     if (!loaded) {
       setStatus(msg.notebook.preparing);
@@ -1082,6 +1078,7 @@ export function createNotebook({
     }
     send('run', {
       changes,
+      notebook: !name,
       fast,
       cells: cells.map((c) => ({ id: c.id, source: sourceText(c.source) })),
       restart,
@@ -1115,21 +1112,27 @@ export function createNotebook({
       }
     return JSON.stringify(exported, null, 2);
   }
-  function renderFrame(frame) {
-    visual.update(frame, false, latestMeta.visualBodies);
+  function renderFrame(frame, updatePanel = true) {
+    const drawing = visual.update(frame, false, latestMeta.visualBodies);
     custom?.update(frame.poses);
     objects?.update();
-    guide?.update(frame.status);
+    if (updatePanel) guide?.update(frame.status, frame.reset);
     if (frameMeta && frame.selected === selected) onFrame(frame, frameMeta);
+    return drawing;
   }
   function refreshHome(settings, preview) {
     const source = project.files.get(homePath(settings, locale));
     const css = project.files.get('scene/ui/panel.css');
     if (guide && source === homeSource && css === homeStyle) return;
-    guide =
-      preview?.source && preview.source === source && preview.css === css
-        ? preview.guide
-        : renderHome(home, entry, source, page.asset, css);
+    if (preview?.guide && preview.source === source && preview.css === css) {
+      guide = preview.guide;
+      guide.activate(page.files, control);
+    } else {
+      preview?.guide?.dispose();
+      const next = renderHome(home, entry, source, page.files, css, control, false, guide);
+      guide = next;
+      next.commit();
+    }
     homeStyle = css;
     homeSource = source;
   }
@@ -1151,7 +1154,7 @@ export function createNotebook({
     home = preview?.node ?? document.createElement('section');
     home.inert = false;
     home.id = 'example-page';
-    home.className = 'glass panel';
+    home.classList.add('glass', 'panel');
     try {
       refreshHome(entry.config, preview);
     } catch (error) {
@@ -1159,8 +1162,9 @@ export function createNotebook({
         home,
         entry,
         project.base.get(homePath(page.entry.config, locale)),
-        page.asset,
+        page.files,
         project.base.get('scene/ui/panel.css'),
+        control,
       );
       onError(error.message);
     }
@@ -1168,7 +1172,7 @@ export function createNotebook({
     interaction.hidden = !teleop;
     topbar = createTopbar({
       interaction,
-      resetScene,
+      resetScene: () => resetScene().then((result) => result?.error && onError(result.error)),
       forceConfig,
       dragEnabled,
       teleop: teleop && {
@@ -1250,6 +1254,7 @@ export function createNotebook({
         updateInputs();
       },
     });
+
     cameraUI = cameraPanel({
       menu: topbar.cameraMenu,
       placeCamera: (node) => place(node.id, node),
@@ -1460,33 +1465,32 @@ export function createNotebook({
         project.reset();
         execution.reset();
         create.reset();
-        if (page.needsReload() || !sameConfig(entry.config, JSON.parse(project.files.get(sceneManifest))))
-          return reloadWorkspace(project.id, reload);
-        clearOutputs();
-        resetWidgets();
-        resetPending = true;
-        setBusy(true);
-        send('reset', { files: project.files });
-        for (const id of editors.keys()) updateFold(id);
+        return reloadWorkspace(project.id, reload);
       }
     };
     imagePreview = createImagePreview(detail, () => follow.cancel());
-    objects = objectControls(stage, project, () => latestMeta, () => visual, {
-      toast: ui.toast,
-      apply: applyObject,
-      origin: body => bodyPose(latestFrame.poses, body),
-      move: (body, pose) => lab({ action: 'move_object', body, pose }),
-      async hold() {
-        if (!canControl() || cancelPlacement) throw Error(msg.studio.busy);
-        create?.leaveTeleop();
-        forceInput.cancel();
-        const { resume } = await lab({ action: 'hold_object' });
-        return () => {
-          if (!disposed && resume && backend === 'sim') send('activate');
-        };
+    objects = objectControls(
+      stage,
+      project,
+      () => latestMeta,
+      () => visual,
+      {
+        toast: ui.toast,
+        apply: applyObject,
+        origin: (body) => bodyPose(latestFrame.poses, body),
+        move: (body, pose) => lab({ action: 'move_object', body, pose }),
+        async hold() {
+          if (!canControl() || cancelPlacement) throw Error(msg.studio.busy);
+          create?.leaveTeleop();
+          forceInput.cancel();
+          const { resume } = await lab({ action: 'hold_object' });
+          return () => {
+            if (!disposed && resume && backend === 'sim') send('activate');
+          };
+        },
+        place: beginPlacement,
       },
-      place: beginPlacement,
-    });
+    );
     forceInput = createForceInput(
       stage,
       () => visual,
@@ -1548,7 +1552,11 @@ export function createNotebook({
       },
       roster: () => roster(true),
       cameraNodes,
-      cameraPreviews: { toggle: wristCameras.toggleSource, showing: wristCameras.showing, selected: wristCameras.selectedPreview },
+      cameraPreviews: {
+        toggle: wristCameras.toggleSource,
+        showing: wristCameras.showing,
+        selected: wristCameras.selectedPreview,
+      },
       openConnection: robotPanel?.open,
       workspaceSettings({ drag, strength, horizon, camera, visible = true } = {}) {
         if (drag != null || strength != null) {
@@ -1575,7 +1583,7 @@ export function createNotebook({
           backend: switching || backend,
           busy,
           switching: !!switching,
-          ready: !disposed && loaded && !resetting && !sceneError,
+          ready: !disposed && loaded && !resetting && !reloading && !sceneError,
           robots,
           selected: id,
           available: { sim: sim.map((r) => r.id), real: real.map((r) => r.id) },
@@ -1596,12 +1604,13 @@ export function createNotebook({
         return tasks.begin(signal, chat, live);
       },
       endAgentTask: tasks.end,
-      warmRua: tasks.warmRua,
       vision,
       runAll,
       runCell: (id, owner) => run([cellsById.get(id)], { owner }),
-      runCode: (source, name, owner, fast) => run([{ id: 'script', source }], { owner, name, fast }),
+      runCode: (source, name = 'script.py', owner, fast) =>
+        run([{ id: 'script', source }], { owner, name, fast }),
       lab,
+      sceneCommand: page.sceneCommand,
       getVisual: () => visual,
       getLayer: () => layer,
       setLayer,
@@ -1612,21 +1621,130 @@ export function createNotebook({
     topbar.frame(latestFrame.status, ui.observeSimulation(latestFrame.status));
     setBusy(false);
   }
+  // The host UI owns its listeners, editors and scroll positions for the lifetime
+  // of the selection. The Worker always changes. Views follow their inputs.
+  let cancelReload;
   async function prepareReload() {
-    await validateScripts(project.files);
-    const next = await loadProject(entry, resource, { current: project });
+    await validateScripts(project.files, page.physics.scripts);
+    const next = await loadProject(entry, resource, { current: project, previous: page });
+    const { config } = next.entry;
+    const html = project.files.get(homePath(config, locale));
+    const current = () =>
+      canReset() &&
+      html === project.files.get(homePath(config, locale)) &&
+      !next.needsReload(true) &&
+      sameConfig(config, JSON.parse(project.files.get(sceneManifest)));
+    const changes = reloadPlan(page, next);
+    const first = Promise.withResolvers();
+    const abort = Promise.withResolvers();
+    let initial, environment, panel, worker, display, releaseVisual;
+    const staging = {
+      error: abort.reject,
+      message(data) {
+        if (data.type === 'environment') environment = data;
+        if (data.type === 'loaded') initial = data;
+        if (data.type === 'snapshot' && initial) first.resolve(data);
+        if (data.type === 'error' || data.type === 'scene-error') abort.reject(Error(data.message));
+      },
+    };
+    let timeout;
     try {
-      const { config } = next.entry;
-      checkWorkspaceModel(project.files, config.mode, next.physics, next.camera);
-      const current = () =>
-        canControl() &&
-        !next.needsReload(true) &&
-        sameConfig(config, JSON.parse(project.files.get(sceneManifest)));
       if (!current()) throw Error('Scene changed during reload');
-      return reload(next, current);
+      if (canTeleop(entry) !== canTeleop(next.entry)) return reload();
+      if (changes.panel || html !== homeSource || next.css !== homeStyle)
+        panel = renderHome(home, next.entry, html, next.files, next.css, control, false, guide);
+      worker = createRuntime(next);
+      // Keep the last image and shell mounted, but only one live simulation.
+      runtime.disconnect(generation);
+      worker.connect(generation, staging, project.files);
+      display = changes.visual
+        ? prepareVisual(next)
+        : visual.prepareRobots(next.physics.robots).then(() => visual);
+      cancelReload = () => abort.reject(Error('Scene changed during reload'));
+      timeout = setTimeout(() => abort.reject(Error('Simulation startup timed out')), 30000);
+      const status = panel && first.promise.then((frame) => panel.prepare(frame.status));
+      const [frame, model] = await Promise.race([
+        Promise.all([first.promise, display, panel?.ready, status]),
+        abort.promise,
+      ]);
+      if (!current()) throw Error('Scene changed during reload');
+
+      // Ownership transfers together. Before this point only the candidates are disposable.
+      cancelRecovery();
+      tasks.dispose(false);
+      releaseSession('workspace');
+      owners.clear();
+      follow.cancel();
+      clearLab(
+        'Scene reset',
+        model === visual && next.assembly === mountedAssembly,
+        next.entry.config.visual,
+      );
+      vision.reset();
+      resetWidgets();
+      clearOutputs();
+      execution.reset();
+      create.renew(next.sceneCommand);
+      page.disposeModules();
+      const cameraChanged = !sameConfig(page.camera.camera, next.camera.camera);
+      page = next;
+      entry.config = next.entry.config;
+      runtime = worker;
+      Object.assign(staging, handlers);
+      latestMeta = initial.meta;
+      latestFrame = frame;
+      sceneLoaded = true;
+      selected = initial.selected;
+      setSceneError('');
+      if (panel) {
+        guide = panel;
+        homeSource = html;
+        homeStyle = next.css;
+        guide.commit();
+      }
+      releaseVisual = replaceVisual(next, model, cameraChanged);
+      visual = model;
+      handlers.message(environment);
+      elements.ui.configureSimulation(latestMeta.simulation);
+      cameraNodes.refresh();
+      mountWorld(initial.render, next.assembly);
+      await renderFrame({ ...frame, reset: true }, !panel);
+      if (disposed || switching) return;
+      topbar.frame(frame.status, elements.ui.observeSimulation(frame.status));
+      topbar.refreshLayout();
+      stage.update();
+      reloading = false;
+      return await startScene(async () => {
+        await stage.present();
+        releaseVisual?.();
+        releaseVisual = null;
+      });
     } catch (error) {
-      next.disposeModules();
+      if (page === next && !switching && !disposed) {
+        setSceneError(error.message);
+        setBusy(false);
+      }
       throw error;
+    } finally {
+      clearTimeout(timeout);
+      cancelReload = null;
+      releaseVisual?.();
+      if (page !== next) {
+        next.disposeModules();
+        panel?.dispose();
+        worker?.dispose();
+        if (changes.visual && display)
+          void display.then(
+            (result) => result.dispose(),
+            () => {},
+          );
+        if (worker && !disposed && !switching) {
+          loaded = false;
+          execution.reset();
+          resetWidgets();
+          runtime.connect(generation, handlers, project.files);
+        }
+      }
     }
   }
   async function changeEffector(name) {
@@ -1636,46 +1754,44 @@ export function createNotebook({
     return { effector: name };
   }
   function updateReset() {
-    if (topbar) topbar.reset.disabled = !canReset();
+    if (topbar) topbar.reset.disabled = reloading || !canReset();
   }
   function canControl() {
-    return !sceneError && canReset();
+    return !sceneError && !reloading && canReset();
   }
   function canReset() {
     return !disposed && loaded && !busy && !tasks.busy && !switching && !resetting && backend === 'sim';
   }
   function resetScene() {
+    if (reloading || !canReset()) return Promise.resolve({ error: 'Requires idle SIM' });
     cancelPlacement?.();
-    return reloadWorkspace(project.id, applyReset);
+    create?.leaveTeleop();
+    return reloadWorkspace(project.id, async () => {
+      const original = runtime;
+      reloading = true;
+      forceInput?.cancel();
+      showReset(true);
+      updateInputs();
+      updateReset();
+      topbar?.reset.setAttribute('aria-busy', 'true');
+      send('suspend');
+      try {
+        return await prepareReload();
+      } finally {
+        reloading = false;
+        showReset(false);
+        if (!disposed) {
+          updateInputs();
+          topbar?.reset.removeAttribute('aria-busy');
+          updateReset();
+          if (runtime === original && loaded && !sceneError && backend === 'sim' && !switching)
+            send('activate');
+        }
+      }
+    }).catch((error) => ({ error: error.message }));
   }
   function reselect() {
-    if (backend !== 'sim') return reload();
-    return resetScene();
-  }
-  async function applyReset() {
-    if (!canReset()) return { error: 'Requires idle SIM' };
-    try {
-      const settings = configuredEntry(page.entry, project.files.get(sceneManifest)).config;
-      if (
-        typeof project.files.get(homePath(settings, locale)) !== 'string' ||
-        typeof project.files.get(settings.objects) !== 'string'
-      )
-        throw Error('Missing home or scene file');
-      if (page.needsReload() || runtimeChanged(entry.config, settings)) {
-        return await prepareReload();
-      }
-      entry.config = settings;
-      cameraNodes.refresh();
-      resetting = true;
-      setBusy(false);
-      create?.leaveTeleop();
-      sceneReset = Promise.withResolvers();
-      send('reset-scene');
-      return await sceneReset.promise;
-    } catch (error) {
-      onError(error.message);
-      return { error: error.message };
-    }
+    return backend === 'sim' ? resetScene() : reload();
   }
   function visibility() {
     if (document.hidden && backend === 'real') {
@@ -1686,17 +1802,17 @@ export function createNotebook({
     if (!forceInput) return;
     forceInput.enabled =
       !cancelPlacement &&
+      !reloading &&
       !sceneError &&
       backend === 'sim' &&
       loaded &&
       !switching &&
-      !resetting &&
-      !resetPending;
+      !resetting;
     if (!forceInput.enabled) objects.select(null);
     forceInput.strength = forceStrength;
   }
   function control(message) {
-    if (backend === 'sim' && !switching && !sceneError) send('control', { message });
+    if (!reloading && backend === 'sim' && !switching && !sceneError) send('control', { message });
   }
   return {
     project,
@@ -1705,27 +1821,27 @@ export function createNotebook({
     control,
     resetScene,
     reselect,
-    async enableInputs() {
+    enableInputs() {
       updateInputs();
-      const result = await startScene();
-      if (preferReal && sim2real) await setBackend('real');
-      return result;
+      return startScene();
     },
     attach(model) {
       visual = model;
-      mountWorld(initialRender);
+      mountWorld(initialRender, page.assembly);
       initialRender = null;
       renderFrame(latestFrame);
       visual.setEnvironmentGhosted(backend === 'real', [visual.scene, layer?.root]);
     },
     dispose({ preserveUI = false } = {}) {
+      if (reloading) showReset(false);
+      cancelReload?.();
       cancelPlacement?.();
       window.removeEventListener('languagechange', changeLanguage);
       unsubscribe?.();
+      guide?.dispose();
       page.disposeModules();
       switched?.();
       switched = null;
-      finishReset({ error: 'Scene changed' });
       cancelRecovery();
       create?.leaveTeleop();
       create?.freeze();

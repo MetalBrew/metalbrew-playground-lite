@@ -84,6 +84,9 @@ test('multi-device consent is scoped to the device object and the current task',
   assert.equal(await permission.acquire({ ...a }, {}), false);
   assert.deepEqual(prompts, ['R1 · a', 'R2 · b']);
   permission.begin('rua', '', b);
+  assert.equal(await permission.acquire(b, {}), false);
+  permission.set('full');
+  permission.begin('rua', '', b);
   assert.equal(await permission.acquire(a, {}), false);
   assert.equal(await permission.acquire(b, {}), true);
   permission.end();
@@ -112,6 +115,7 @@ test('RUA binding survives a focus change and fails closed after removal', async
   };
   const calls = [];
   const live = {
+    prepareRua: () => new Worker(),
     project: { id: 'demo' },
     status: () => status,
     execution: {},

@@ -1,7 +1,5 @@
 import { sans } from '@lite/ui/typography.js';
 import { msg } from './messages.js';
-import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
-import { scannerLaser } from '@lite/shared/barcode/laser.js';
 import { displayPalette } from '@lite/shared/display-palette.js';
 import { productImage, productKeys, productName } from './products.js';
 
@@ -56,17 +54,12 @@ function drawOrder(ctx, order, images) {
   ctx.fillText(order.result === 'complete' ? msg.market.complete : msg.market.failed, 47, H - 63, W - 94);
 }
 
-export async function initialize(root) {
-  const updateLaser = scannerLaser(root);
+export async function initialize({ visual }) {
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
-  const material = new MeshBasicMaterial({ map: texture, toneMapped: false });
-  let order, mesh;
+  let order;
   const images = new Map(
     await Promise.all(
       productKeys.map(async (sku) => {
@@ -78,24 +71,14 @@ export async function initialize(root) {
     ),
   );
 
-  function redraw() {
-    if (!order) return;
-    drawOrder(ctx, order, images);
-    texture.needsUpdate = true;
-  }
-
-  return ({ status }, nodes) => {
+  return ({ status, reset }) => {
     const next = status?.supermarket;
     if (!next) return;
-    updateLaser(next.laser);
-    if (!mesh) {
-      const { body, size, surface } = next.display;
-      mesh = new Mesh(new PlaneGeometry(...size), material);
-      mesh.position.z = surface;
-      nodes.body(body).add(mesh);
-    }
-    if (order?.number === next.number && order.result === next.result) return;
+    visual.draw('laser', { type: 'lines', color: '#ff272d', positions: new Float32Array(next.laser) });
+    if (!reset && order?.number === next.number && order.result === next.result) return;
     order = next;
-    redraw();
+    drawOrder(ctx, order, images);
+    const { body, size, surface } = order.display;
+    visual.draw('display', { type: 'plane', body, size, position: [0, 0, surface], map: canvas });
   };
 }

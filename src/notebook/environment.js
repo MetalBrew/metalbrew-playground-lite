@@ -1,53 +1,30 @@
 import { msg } from '../locales/index.js';
 import { manifest } from '../scenes/downloads.js';
-import { ikResources, keyikWeights, scenePhysicsGroups, resourceIdentity } from '../scenes/resources.js';
-import lock from 'pyodide/pyodide-lock.json';
-import notebookPackages from '../../resources/notebook/notebook-python.json';
+import { ikResources, scenePhysicsGroups } from '../scenes/resources.js';
 import project from '../../package.json';
 
-const packages = { ...lock.packages, ...notebookPackages };
+const pythonRoot = `python/${project.dependencies.pyodide}/`;
 
-const python = Object.keys(manifest).filter((key) =>
-  key.startsWith(`python/${project.dependencies.pyodide}/`),
-);
-const pythonCore = python.filter((key) => !key.endsWith('.whl'));
-const packageFiles = new Map(python.map((key) => [key.split('/').at(-1), key]));
-
-export const notebookRuntimeEnvironment = (environment) => ({
-  ...environment,
-  packages: [...new Set(['pyodide-kernel', 'ipywidgets', ...environment.packages])],
-});
-
-export function packageClosure(names) {
-  const result = new Set();
-  function add(name) {
-    if (result.has(name)) return;
-    const item = packages[name.replaceAll('_', '-')];
-    if (!item) throw new Error(msg.notebook.packageMissing(name));
-    item.depends.forEach(add);
-    result.add(name);
-  }
-  names.forEach(add);
-  return [...result];
-}
-export function notebookResources(environment) {
-  const assigned = new Set();
-  const groups = Object.fromEntries(
-    environment.packages.map((name) => [
-      name,
-      packageClosure([name])
-        .filter((dependency) => {
-          if (assigned.has(dependency)) return false;
-          assigned.add(dependency);
-          return true;
-        })
-        .map((dependency) => {
-          const key = packageFiles.get(packages[dependency.replaceAll('_', '-')].file_name);
-          if (!key) throw new Error(msg.notebook.dependenciesMissing);
-          return key;
-        }),
-    ]),
+// Only the requested wheels need a head start. Pyodide resolves transitive
+// dependencies from the bundled lock file when it actually loads a package.
+export function pythonResources({ packages }) {
+  const wheels = new Set(packages.map((name) => name.replaceAll('-', '_')));
+  return Object.keys(manifest).filter(
+    (key) =>
+      key.startsWith(pythonRoot) &&
+      (!key.endsWith('.whl') || wheels.has(key.slice(pythonRoot.length).split('-', 1)[0])),
   );
+}
+
+export function pythonStatus({ phase, name, external }) {
+  if (phase === 'download') return msg.notebook.downloadingPython;
+  if (phase === 'start') return msg.notebook.startingPython;
+  if (!name) return msg.notebook.runningPython;
+  if (external) return msg.notebook.installing(name);
+  return msg.notebook.loadingPackage(name === 'numpy' ? 'NumPy' : name);
+}
+
+export function simulationResources(environment) {
   const simulation = ['mujoco'];
   if (!environment.workspace) simulation.push(environment.model, environment.metadata);
   if (environment.mode === 'workcell') {
@@ -56,19 +33,9 @@ export function notebookResources(environment) {
       simulation.push(...scenePhysicsGroups(environment.scene).flatMap((group) => group.resources));
   }
   return {
-    ...(environment.mode === 'python' ? {} : { simulation }),
-    ...(environment.mode === 'workcell' && environment.teleop
-      ? { ik: [...ikResources, keyikWeights, 'ort'] }
-      : {}),
-    python: pythonCore,
-    ...groups,
+    simulation,
+    ...(environment.mode === 'workcell' && environment.teleop ? { ik: ikResources } : {}),
   };
-}
-export function environmentIdentity({ physics, ...environment }) {
-  return JSON.stringify([
-    environment,
-    resourceIdentity(Object.values(notebookResources(environment)).flat()),
-  ]);
 }
 
 export function environmentVersions(environment) {

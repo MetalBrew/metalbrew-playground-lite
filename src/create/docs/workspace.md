@@ -1,6 +1,6 @@
 # 文件和工作区
 
-会话目录为 /workspace/项目ID/。读写其他项目时用绝对路径。刷新或关闭页面会清空内存中的工作区和聊天，离开前导出。Python 路径见 [运行时](runtime.md)。
+会话目录为 /workspace/项目ID/。线上 Agent 可用绝对路径读取其他项目，只能写入当前例程。切换到其他项目后，原项目的全局会话保留为只读。Local-Bridge 可跨项目读写文件，用 `open_scene` 激活要运行的例程。刷新或关闭页面会清空内存中的工作区和聊天，离开前导出。Python 路径见 [运行时](runtime.md)。
 
 - `read_file(path=".",list=true)` 递归列出当前目录。用 query 做不区分大小写的字面检索，offset 跳过已读的文件或匹配行。普通文本按字符 offset、length 翻页。图片支持以像素为单位的 crop 和 maxEdge。
 - `write_file` 用 source 写文本，或用 from 从任一可读路径复制原文件，包括二进制、图片和公共模型。用 patch_file 的 edits 数组提交 before、after 精确替换，每项必须唯一命中，整批一次保存。文件发生并发变化后重新读取再编辑。

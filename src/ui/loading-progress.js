@@ -1,153 +1,80 @@
 import { motion } from './lite-motion.js';
 
-const rolls = new WeakMap();
-const columns = [100, 10, 1];
-
-const overshoot = 0.24;
-const settleSpeed = 0.004;
-const openingTime = 100;
-const recoilTime = 115;
-
-const clamp = (t) => Math.max(0, Math.min(1, t));
-const ease = (t) => t ** 3 * (10 - t * (15 - 6 * t));
-
-function blendedRamp(elapsed, duration) {
-  const t = clamp(elapsed / duration);
-  return duration * t ** 3 * (1 - t / 2) + Math.max(0, elapsed - duration);
-}
-
-function wheelWidth(elapsed) {
-  if (elapsed < openingTime) return 1.14 * ease(elapsed / openingTime);
-  return 1 + 0.14 * (1 - ease(clamp((elapsed - openingTime) / recoilTime)));
-}
-
-function rebound(age, smoothing) {
-  const turn = overshoot / settleSpeed;
-  const ramp = (t) => blendedRamp(t, smoothing);
-  return settleSpeed * (ramp(age) - 2 * ramp(age - turn) + ramp(age - 2 * turn));
-}
+const active = new WeakMap();
 
 export function loadingProgressMarkup(label) {
-  const wheels = columns
-    .map(
-      (place) =>
-        `<span class="loading-progress-wheel${place === 1 ? '' : ' leading'}"><span class="loading-progress-strip"><span></span><span>${place === 1 ? '0' : ''}</span><span>1</span></span></span>`,
-    )
-    .join('');
-  return `<div class="loading-progress" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="loading-progress-numbers" aria-hidden="true">${wheels}</span><span aria-hidden="true">%</span></div>`;
+  return `<div class="loading-progress" role="progressbar" aria-label="${label}" aria-valuenow="0">
+    <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <circle cx="32" cy="32" r="29"/>
+      <circle cx="32" cy="32" r="29" pathLength="100" stroke-dasharray="100" stroke-linecap="round"/>
+    </svg>
+    <span aria-hidden="true">0</span><small aria-hidden="true">%</small>
+  </div>`;
 }
 
-export function loadingProgress(bar) {
-  if (!rolls.has(bar)) rolls.set(bar, new ProgressRoll(bar));
-  return rolls.get(bar);
+function draw(bar, value) {
+  const digits = bar.querySelector('span');
+  const text = String(Math.floor(value));
+  if (digits.textContent !== text) digits.textContent = text;
+  bar.style.setProperty('--remaining', 100 - value);
 }
 
-class ProgressRoll {
-  constructor(bar) {
-    this.bar = bar;
-    this.wheels = [...bar.firstElementChild.children].map((element, index) => ({
-      place: columns[index],
-      smoothing: [130, 110, 65][index],
-      element,
-      strip: element.firstElementChild,
-    }));
-    this.reset();
+export function resetLoadingProgress(bar, label) {
+  bar.setAttribute('aria-label', label);
+  bar.removeAttribute('aria-valuetext');
+  delete bar.dataset.loaded;
+  delete bar.dataset.total;
+  bar.ariaValueNow = '0';
+  draw(bar, 0);
+  if (active.has(bar)) startLoadingProgress(bar);
+}
+
+export function stopLoadingProgress(bar) {
+  const state = active.get(bar);
+  if (!state) return;
+  cancelAnimationFrame(state.frame);
+  active.delete(bar);
+}
+
+// Keep pre-reveal reports as targets so even a nearly cached load starts visibly at zero.
+export function startLoadingProgress(bar) {
+  stopLoadingProgress(bar);
+  active.set(bar, { value: 0, frame: 0, start: document.timeline.currentTime + 45 });
+  advance(bar, Number(bar.ariaValueNow));
+}
+
+export function setLoadingProgress(bar, percent, onSample) {
+  const target = Math.min(100, Math.floor(percent));
+  if (!(target > Number(bar.ariaValueNow))) return;
+  bar.ariaValueNow = String(target);
+  advance(bar, target, onSample);
+}
+
+function advance(bar, target, onSample) {
+  const state = active.get(bar);
+  if (!state || target <= state.value) return;
+  if (motion.reduced()) {
+    cancelAnimationFrame(state.frame);
+    state.frame = 0;
+    state.value = target;
+    draw(bar, target);
+    onSample?.(target);
+    return;
   }
-
-  reset(value = 0) {
-    cancelAnimationFrame(this.frame);
-    this.frame = 0;
-    this.onSettled = null;
-    this.target = this.value = value;
-    this.render(0, true);
+  // Retarget from the last painted sample. Large jumps speed up within the same time budget.
+  const now = document.timeline.currentTime;
+  const from = state.value;
+  const start = state.frame ? state.last : Math.max(state.start, now);
+  const duration = Math.min(motion.loadingFinish, 75 + (target - from) * 5);
+  cancelAnimationFrame(state.frame);
+  function tick(time) {
+    const t = Math.min(1, Math.max(0, (time - start) / duration));
+    state.value = t === 1 ? target : from + (target - from) * t * (1.5 - 0.5 * t);
+    state.last = Math.max(start, time);
+    draw(bar, state.value);
+    state.frame = t < 1 ? requestAnimationFrame(tick) : 0;
+    onSample?.(state.value);
   }
-
-  set(value) {
-    const next = Math.min(100, Math.floor(value));
-    if (next <= this.target) return;
-    if (motion.reduced()) return this.reset(next);
-    this.target = next;
-    if (!this.frame) {
-      this.time = performance.now();
-      this.frame = requestAnimationFrame(this.tick);
-    }
-  }
-
-  finish(onSettled) {
-    this.set(100);
-    if (!this.frame) onSettled();
-    else this.onSettled = onSettled;
-  }
-
-  tick = (time) => {
-    const dt = Math.max(0, Math.min(40, time - this.time));
-    this.time = time;
-    const gap = this.target - this.value;
-    const advance = Math.max(dt / 42, gap * (1 - Math.exp(-dt / 135)));
-    const snap = motion.reduced() || !this.bar.isConnected;
-    this.value = snap ? this.target : Math.min(this.target, this.value + advance);
-    const moving = this.render(dt, snap);
-    if (this.value < this.target || moving) {
-      this.frame = requestAnimationFrame(this.tick);
-      return;
-    }
-    this.frame = 0;
-    const done = this.onSettled;
-    this.onSettled = null;
-    if (this.bar.isConnected) done?.();
-  };
-
-  render(dt, snap) {
-    let moving = false;
-    const whole = Math.floor(this.value);
-    this.bar.setAttribute('aria-valuenow', String(whole));
-    for (const wheel of this.wheels) {
-      const { place, element, strip, smoothing } = wheel;
-      const level = Math.floor(whole / place);
-
-      const offset = (whole + 1) % place === 0 ? this.value - whole : 0;
-      const position = level + offset;
-      if (snap) {
-        wheel.opening = wheel.bounce = null;
-        element.style.inlineSize = place === 1 || level ? '1ch' : '0';
-      } else {
-        if (place > 1 && !wheel.position && position) wheel.opening = 0;
-        if (offset) wheel.bounce = null;
-        else if (position !== wheel.position && (place > 1 || this.value === this.target)) wheel.bounce = 0;
-      }
-      if (wheel.opening != null) {
-        wheel.opening += dt;
-        element.style.inlineSize = wheelWidth(wheel.opening) + 'ch';
-        if (wheel.opening >= openingTime + recoilTime) wheel.opening = null;
-        else moving = true;
-      }
-      if (level !== wheel.level) {
-        wheel.level = level;
-        for (let i = 0; i < 3; i++) {
-          const digit = level + i - 1;
-          strip.children[i].textContent =
-            digit >= (place === 1 ? 0 : 1) && digit <= 100 / place ? digit % 10 : '';
-        }
-      }
-      let visual = position;
-      if (wheel.bounce != null) {
-        wheel.bounce += dt;
-        if (wheel.bounce >= (2 * overshoot) / settleSpeed + smoothing) wheel.bounce = null;
-        else {
-          visual += rebound(wheel.bounce, smoothing);
-          moving = true;
-        }
-      }
-      const speed = Math.abs(visual - wheel.visual) / Math.max(1, dt);
-      const blur =
-        snap || (wheel.bounce === null && position === wheel.position)
-          ? 0
-          : 3.6 * (1 - Math.exp(-58 * speed));
-      strip.style.transform = `translate3d(0, ${((level - visual - 1) * 100) / 3}%, 0)`;
-      strip.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : '';
-      wheel.visual = visual;
-      wheel.position = position;
-    }
-    return moving;
-  }
+  state.last = start;
+  state.frame = requestAnimationFrame(tick);
 }

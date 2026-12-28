@@ -1,7 +1,6 @@
 import { sans } from '@lite/ui/typography.js';
 import { asset } from '@lite/assets';
 import { msg } from './messages.js';
-import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { displayPalette as palette } from '@lite/shared/display-palette.js';
 
 const ink = '#42544e';
@@ -21,25 +20,7 @@ function canvasTexture(width, height) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
-  return { canvas, texture, ctx: canvas.getContext('2d') };
-}
-
-function plane(parent, size, texture, transparent = false, depth = 0) {
-  const mesh = new Mesh(
-    new PlaneGeometry(...size),
-    new MeshBasicMaterial({
-      map: texture,
-      transparent,
-      alphaTest: transparent ? 0.08 : 0,
-      toneMapped: false,
-    }),
-  );
-  mesh.position.z = depth;
-  parent.add(mesh);
-  return mesh;
+  return { canvas, ctx: canvas.getContext('2d') };
 }
 
 function text(ctx, value, x, y, size, color, weight = 600, maxWidth = ctx.canvas.width) {
@@ -56,18 +37,16 @@ function roundRect(ctx, x, y, w, h, radius, color) {
 }
 
 function tintedMark(image, color) {
-  const { canvas, texture, ctx } = canvasTexture(672, 129);
+  const { canvas, ctx } = canvasTexture(672, 129);
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
   ctx.globalCompositeOperation = 'source-in';
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  return texture;
+  return canvas;
 }
 
-function display(parent, size, brand) {
-  const { ctx, texture } = canvasTexture(720, 422);
-  const mesh = plane(parent, size, texture, false, 0.0115);
-  mesh.castShadow = false;
+function display(visual, body, size, brand) {
+  const { ctx, canvas } = canvasTexture(720, 422);
   let previous;
   return ({ plate, doorOpen, lidOpen, slots }) => {
     const key = [plate, doorOpen, lidOpen, ...slots.map((item) => item?.color)].join(':');
@@ -135,33 +114,27 @@ function display(parent, size, brand) {
         130,
       );
     });
-    texture.needsUpdate = true;
+    visual.draw('display', { type: 'plane', body, size, position: [0, 0, 0.0115], map: canvas });
   };
 }
 
-export async function initialize(scene) {
+export async function initialize({ visual }) {
   const brand = new Image();
   brand.src = asset('metalbrew.svg');
   await brand.decode();
   const light = tintedMark(brand, palette.onHeader);
   const dark = tintedMark(brand, '#293336');
-  const glass = [];
-  scene.traverse((object) => {
-    if (object.isMesh && ['glass', 'canopy'].includes(object.material.name.split('/').at(-1)))
-      glass.push(object);
-  });
-
+  for (const name of ['glass', 'canopy']) visual.material(name, { castShadow: false });
   let draw;
-  return ({ status }, nodes) => {
+  return ({ status }) => {
     const state = status?.printing;
     if (!state) return;
     if (!draw) {
-      for (const mesh of glass) mesh.castShadow = false;
       for (const [name, id] of Object.entries(state.marks)) {
         const texture = ['printer_brand', 'side_brand'].includes(name) ? dark : light;
-        plane(nodes.body(id), markSizes[name], texture, true);
+        visual.draw(name, { type: 'plane', body: id, size: markSizes[name], map: texture, transparent: true });
       }
-      draw = display(nodes.body(state.display.body), state.display.size, light.image);
+      draw = display(visual, state.display.body, state.display.size, light);
     }
     draw(state);
   };

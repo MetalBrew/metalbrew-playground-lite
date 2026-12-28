@@ -1,15 +1,10 @@
-export function initialize(scene) {
-  const parcels = [];
-  scene.traverse((object) => {
-    if (object.userData.name?.startsWith('objects/parcel_') || /^skin_\d+$/.test(object.name))
-      parcels.push(object);
-  });
-  return ({ status }) => {
+export function initialize({ visual }) {
+  let hidden = new Set();
+  return ({ status, reset }) => {
     if (!status?.parkedParcels) return;
-    for (const parcel of parcels) {
-      const visible = !status.parkedParcels.includes(parcel.name);
-      parcel.visible = visible;
-      parcel.scale.setScalar(visible ? 1 : 0);
-    }
+    const next = new Set(status.parkedParcels);
+    for (const name of hidden) if (!next.has(name)) visual.visible(name, true);
+    for (const name of next) if (reset || !hidden.has(name)) visual.visible(name, false);
+    hidden = next;
   };
 }

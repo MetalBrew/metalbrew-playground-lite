@@ -225,7 +225,7 @@ export function objectControls(stage, project, meta, visual, options) {
         options.apply,
         (pose) => options.move(object.body, pose),
         release,
-        () => visual()?.syncTransforms(),
+        () => visual()?.syncTransforms(parts),
       );
       select(null);
       options.place(pose);

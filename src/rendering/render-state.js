@@ -13,8 +13,9 @@ import {
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 export const overlayLayer = 1,
+  decorationLayer = 2,
   emissionLayer = 3;
-const postOcclusionMask = (1 << overlayLayer) | (1 << emissionLayer);
+const postOcclusionMask = (1 << overlayLayer) | (1 << decorationLayer) | (1 << emissionLayer);
 
 export function createRenderState(scene, camera) {
   const view = new Matrix4(),
@@ -24,7 +25,7 @@ export function createRenderState(scene, camera) {
   let frame = 0,
     invalid = true;
   return {
-    update() {
+    update(overlaysOnly = false) {
       scene.updateMatrixWorld();
       camera.updateMatrixWorld();
       let changed = invalid;
@@ -37,7 +38,7 @@ export function createRenderState(scene, camera) {
       scene.traverseVisible((object) => {
         if (object.isMesh || object.isLine || object.isPoints || object.isSprite)
           revision.overlays |= object.layers.mask & postOcclusionMask;
-        if (!object.isMesh || object.isReflector || !(object.layers.mask & 1)) return;
+        if (overlaysOnly || !object.isMesh || object.isReflector || !(object.layers.mask & 1)) return;
         let cached = objects.get(object);
         if (!cached) {
           cached = { matrix: new Matrix4() };
@@ -71,6 +72,7 @@ export function createRenderState(scene, camera) {
         cached.castShadow = object.castShadow;
         cached.matrix.copy(object.matrixWorld);
       });
+      if (overlaysOnly) objects.clear();
       for (const [object, cached] of objects)
         if (cached.frame !== frame) {
           objects.delete(object);

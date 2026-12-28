@@ -24,7 +24,8 @@ from rua_session import activity, invoke, publish, reserve
 moved = False
 launching = False
 keyik_enabled = False
-MOTIONS = ("goto", "arc", "hands", "gripper", "write", "lift")
+observing = False
+MOTIONS = ("goto", "arc", "hands", "gripper", "write", "keyframes", "lift")
 
 
 class Rejected(ValueError):
@@ -40,6 +41,8 @@ def check_motion(op):
 def call(op, *, channel=None, **args):
     global moved
     check_motion(op)
+    if op == "state" and observing:
+        args["observation"] = True
     payload = json.dumps(
         dict(op=op, **args), allow_nan=False, default=lambda x: x.tolist()
     )
@@ -61,6 +64,11 @@ def call(op, *, channel=None, **args):
         return result["views"]
     if "frame" not in result:
         value = json.loads(result["json"])
+        if "images" in result:
+            value["images"] = [
+                np.asarray(im, np.uint8).reshape(row["height"], row["width"], 3)
+                for row, im in zip(value["frames"], result["images"], strict=True)
+            ]
         if motion:
             if isinstance(value, dict) and value.get("submitted") is False:
                 raise Rejected(op, value["why"])
@@ -205,7 +213,7 @@ def feedback(value):
         for key in keys.split():
             if (item := compact(value.get(key))) is not None:
                 result[key] = item
-        for key in ("tcps", "ik_error"):
+        for key in ("tcps", "ik_error", "posture"):
             if key in value:
                 result[key] = value[key]
         return result or None
@@ -247,6 +255,79 @@ def traced(function):
             active = False
 
     return run
+
+
+def review_sheet(clip, width):
+    ensure_package("PIL")
+    from PIL import Image, ImageDraw
+
+    frames, curve = clip["frames"], clip["curve"]
+    height = round(width * 9 / 16)
+    cols = min(4, max(2, math.ceil(math.sqrt(len(frames)))))
+    bottom = math.ceil(len(frames) / cols) * (height + 21)
+    size = max(420, cols * width)
+    sheet = Image.new("RGB", (size, bottom + 194), "#142333")
+    draw = ImageDraw.Draw(sheet)
+    for i, (frame, rgb) in enumerate(zip(frames, clip["images"], strict=True)):
+        x, y = i % cols * width, i // cols * (height + 21)
+        image = Image.fromarray(rgb)
+        image.thumbnail((width, height))
+        sheet.paste(image, (x, y))
+        draw.text(
+            (x + 3, y + height + 2), f"#{i + 1}  {frame['t']:+.3f}s", fill="#e1f8ff"
+        )
+    title = f"{clip['cam']} camera  /  {clip['side']} jaw  /  {clip['origin']}"
+    if clip["truncated"]:
+        title += "  [clipped]"
+    draw.text((8, bottom + 4), title, fill="white")
+    rows = frames + curve
+    lo, hi = min(r["t"] for r in rows), max(r["t"] for r in rows)
+
+    def time_x(t):
+        return 112 + (size - 127) * (t - lo) / max(hi - lo, 0.001)
+
+    curve = [
+        dict(row, z_m=row["tcp_m"][2] if row.get("tcp_m") else None) for row in curve
+    ]
+    for i, (key, label, scale, color) in enumerate(
+        [
+            ("width_m", "gap mm", 1000, "#60e5d3"),
+            ("effort", "effort", 1, "#ffc368"),
+            ("z_m", "TCP z mm", 1000, "#93bcff"),
+        ]
+    ):
+        y = bottom + 28 + 48 * i
+        values = [r[key] * scale for r in curve if r[key] is not None]
+        draw.text((8, y), label, fill=color)
+        if not values:
+            draw.text((112, y), "No samples", fill=color)
+            continue
+        low, high = min(values), max(values)
+        draw.text((8, y + 15), f"{low:.2f}..{high:.2f}", fill=color)
+        for row in frames:
+            x = time_x(row["t"])
+            draw.line((x, y, x, y + 35), fill="#40566c")
+        last = None
+        for row in curve:
+            value = row[key]
+            if value is None:
+                last = None
+                continue
+            x = time_x(row["t"])
+            point = (x, y + 35 - 35 * (value * scale - low) / max(0.01, high - low))
+            if last and row["t"] - last[0] <= 0.15:
+                draw.line((last[1], point), fill=color, width=2)
+            else:
+                draw.point(point, fill=color)
+            last = row["t"], point
+    draw.text((112, bottom + 173), f"{lo:+.3f}s", fill="white")
+    draw.text((size - 12, bottom + 173), f"{hi:+.3f}s", anchor="ra", fill="white")
+    return sheet
+
+
+class Review(Result):
+    def __repr__(self):
+        return f"Review({len(self.frames)} frames, {len(self.curve)} samples)"
 
 
 class SessionRobot(RUA):
@@ -358,6 +439,63 @@ class SessionRobot(RUA):
     def external(self, id, *, crop=None):
         return call("read", channel="environment", id=id, crop=crop)
 
+    def record(self, cam, *, side=None):
+        """Start one rolling camera and gripper recording for this task."""
+        side = cam if side is None else side
+        state = scope.get("s") or self.state()
+        if (
+            cam not in state.cameras
+            or state.arms.get(side, {}).get("tool") != "gripper"
+        ):
+            raise ValueError("Select an available camera and mounted gripper side")
+        return call("record", channel="recording", cam=cam, side=side)
+
+    def stop_recording(self):
+        return call("stop_recording", channel="recording")
+
+    def recording(self):
+        return call("recording", channel="recording")
+
+    def review(
+        self,
+        start=-2.0,
+        end=0.0,
+        *,
+        origin="latest",
+        action=-1,
+        interval=0.2,
+        count=12,
+        width=256,
+        cam=None,
+        side=None,
+    ):
+        """Show time-aligned RGB and grip feedback. Offsets are seconds."""
+        if type(width) is not int or not 96 <= width <= 320:
+            raise ValueError("Expected width 96–320 px")
+        clip = call(
+            "review",
+            channel="recording",
+            start=start,
+            end=end,
+            origin=origin,
+            action=action,
+            interval=interval,
+            count=count,
+            cam=cam,
+            side=side,
+        )
+        preview(review_sheet(clip, width))
+        print(
+            "review",
+            len(clip["frames"]),
+            "frames,",
+            len(clip["curve"]),
+            "jaw samples",
+            "clipped" if clip["truncated"] else "",
+            clip.get("error", ""),
+        )
+        return Review(clip)
+
     def watch_joints(self, names=None):
         names = list(dict.fromkeys(names or ()))
         if names and not set(names) <= (scope.get("s") or self.state()).limits.keys():
@@ -429,7 +567,9 @@ class SessionRobot(RUA):
         global launching, moved
         check_motion(action)
         if action not in MOTIONS or kwargs.get("dry_run"):
-            raise ValueError("Expected goto, arc, gripper, hands, write or lift")
+            raise ValueError(
+                "Expected goto, arc, gripper, hands, write, keyframes or lift"
+            )
         launching = True
         try:
             value = getattr(self, action)(*args, **kwargs)
@@ -558,13 +698,17 @@ def brief(value):
 
 def observe(cam="all", crop=None):
     """Refresh state. A named camera returns only the requested region, keeping the full frame."""
-    global moved
+    global moved, observing
     moved = False
     robot = scope["robot"]
     before = history[-1] if history else {"s": None, "views": {}, "hands": {}}
     previous = before["s"]
     scope.update(s=None, views={}, f=None, hands={}, before=before)
-    state = scope["s"] = robot.state(hands=True)
+    observing = True
+    try:
+        state = scope["s"] = robot.state(hands=True)
+    finally:
+        observing = False
     snapshot = {key: scope[key] for key in ("s", "views", "hands")}
     history.append(snapshot)
     scope["history"] = tuple(history)
@@ -599,6 +743,8 @@ def observe(cam="all", crop=None):
         "waist rad",
         brief({n: row[0] for n, row in state.joints.items() if n.startswith("waist_")}),
     )
+    if "posture" in state:
+        print("FK", brief(state.posture))
     if cam is not None:
         try:
             if cam == "all":
@@ -707,7 +853,9 @@ def reset():
 
 
 reset()
-reserved = frozenset(scope).union(("s", "views", "f", "start", "before", "hands", "history"))
+reserved = frozenset(scope).union(
+    ("s", "views", "f", "start", "before", "hands", "history")
+)
 
 
 def skill_globals(table):
@@ -840,6 +988,8 @@ def execute(code, partial=False, keyik=False):
                 "t =",
                 last_value.time,
             )
+        elif isinstance(last_value, Result) and "images" in last_value:
+            pass  # review() already published the sheet and sample count.
         elif last_value is not None:
             print(repr(last_value))
         saved_names.update(skills)

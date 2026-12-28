@@ -174,22 +174,17 @@ body.split-workspace #playground > .mobile-sheet-panels {
   font-size: 1.42rem;
   margin-block: 7px 12px;
 }
-.mobile-workspace :is(.loading-screen, .scene-state) {
+.mobile-workspace .scene-state {
   width: min(340px, calc(100% - 36px));
   transform: translate(-50%, -50%);
 }
-.mobile-workspace .demo-panel,
-.mobile-workspace .demo-panel.demo-loading {
+.mobile-workspace .demo-panel {
   position: relative;
   inset: auto;
   width: auto !important;
   max-height: none;
   min-height: 0;
   gap: 12px;
-}
-.mobile-workspace:not(.split-workspace) #playground > .demo-panels:has(.demo-loading) {
-  top: auto;
-  max-height: calc(100dvh - var(--mobile-sheet-top));
 }
 .mobile-device .demo-panel :is(.demo-desktop-copy, .wrist-camera-controls),
 .mobile-workspace #scene-sprites > .demo-collapse,

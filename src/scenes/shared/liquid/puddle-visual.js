@@ -22,7 +22,8 @@ export function puddleVisual(options) {
   let previous;
   return {
     mesh,
-    update(puddle, desk) {
+    update(puddle, desk, reset) {
+      if (reset) previous = undefined;
       mesh.visible = Boolean(puddle.pixels);
       if (!mesh.visible || puddle.version === previous) return;
       previous = puddle.version;

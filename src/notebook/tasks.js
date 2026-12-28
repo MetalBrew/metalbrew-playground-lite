@@ -1,5 +1,4 @@
 import { createExecution } from '../create/session.js';
-import { createRuaWorker } from '../create/rua/harness.js';
 import { createPermission } from '../create/permission.js';
 import { randomUUID } from '../authoring/uuid.js';
 import { sourceText } from '../workspace/store.js';
@@ -7,6 +6,7 @@ import { msg } from '../locales/index.js';
 
 export function agentTasks({
   project,
+  createRuaWorker,
   send,
   confirm,
   devices,
@@ -19,7 +19,6 @@ export function agentTasks({
   const tasks = new Map(),
     signals = new WeakMap();
   let permissions = new WeakMap();
-  let draft;
   function allocate() {
     return {
       id: randomUUID(),
@@ -28,23 +27,6 @@ export function agentTasks({
   }
   function prepare({ id, interrupt }, binding) {
     send('prepare-rua', { session: id, target: binding.id, interrupt: interrupt?.buffer });
-  }
-  function keepRua(binding, worker) {
-    draft = { ...allocate(), binding, worker, submitted: false };
-    worker.onerror = worker.onmessage = () => {
-      if (draft?.worker === worker) warmRua();
-    };
-  }
-  function warmRua(binding) {
-    if (draft && draft.binding !== binding) {
-      draft.worker.terminate();
-      if (draft.submitted) send('end-task', { session: draft.id });
-      draft = undefined;
-    }
-    if (!binding || draft?.submitted) return;
-    if (!draft) keepRua(binding, createRuaWorker());
-    prepare(draft, binding);
-    draft.submitted = true;
   }
   function permissionFor(chat) {
     if (!permissions.has(chat))
@@ -64,7 +46,6 @@ export function agentTasks({
     if (!task) return;
     signals.delete(signal);
     task.permission.end();
-    task.worker?.terminate();
     task.execution.finish(false, 'Interrupted');
     task.execution.dispose();
     if (task.interrupt) task.interrupt[0] = 2;
@@ -74,9 +55,7 @@ export function agentTasks({
     if (task.submitted) send('end-task', { session: task.id });
   }
   function begin(signal, chat, live) {
-    const prepared = draft && draft.binding === chat.binding;
-    const { id, interrupt, worker, submitted = false } = prepared ? draft : allocate();
-    if (prepared) draft = undefined;
+    const { id, interrupt } = allocate();
     const permission = permissionFor(chat);
     const execution = createExecution(project, report, chat.binding ? 'rua' : 'agent');
     const task = {
@@ -86,7 +65,6 @@ export function agentTasks({
       execution,
       permission,
       interrupt,
-      worker,
       interruptControl(reason, event) {
         if (chat.binding)
           return event === 'command-rejected' ? interruptRua(reason) : chat.task?.stop(reason);
@@ -97,7 +75,7 @@ export function agentTasks({
         release(id);
         if (!execution.owner || (execution.job && !execution.job.result)) chat.task?.controlError(error);
       },
-      submitted,
+      submitted: false,
       selected: chat.binding?.id ?? live.status().selected,
     };
     tasks.set(id, task);
@@ -145,6 +123,7 @@ export function agentTasks({
         target,
         rua,
         files,
+        notebook: !name,
         changes,
         cells,
         fast,
@@ -181,14 +160,7 @@ export function agentTasks({
         signal.throwIfAborted();
         if (!task.submitted) prepare(task, chat.binding);
         task.submitted = true;
-        const worker = task.worker;
-        task.worker = undefined;
-        return worker;
-      },
-      recycleRua(worker) {
-        if (draft || !tasks.has(id)) return worker.terminate();
-        keepRua(chat.binding, worker);
-        worker.postMessage({ reset: true });
+        return createRuaWorker();
       },
       resetScene() {
         releaseForEdit();
@@ -232,7 +204,7 @@ export function agentTasks({
             .map(code),
         });
       },
-      runCode(source, name, owner, fast) {
+      runCode(source, name = 'Agent', owner, fast) {
         return run({ cells: [{ id: 'script', source }], name, fast });
       },
       interruptRua,
@@ -273,13 +245,11 @@ export function agentTasks({
     end,
     receive,
     permissionFor,
-    warmRua,
     get: (id) => tasks.get(id),
     get busy() {
       return [...tasks.values()].some((t) => t.execution.owner || t.chat.robots?.size);
     },
     dispose(clearPermissions = true) {
-      warmRua();
       for (const task of tasks.values()) end(task.signal);
       if (clearPermissions) permissions = new WeakMap();
     },

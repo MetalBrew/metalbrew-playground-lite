@@ -64,6 +64,14 @@ test('a SIM reload preserves the running chat and gates tools until the new runt
     /invalid model/,
   );
   assert.equal(await readyRuntime('A', signal), await waiting);
+  const chat = {};
+  const oldScope = await readyRuntime('A', signal, chat);
+  const sceneCommand = { description: 'new command' };
+  next.renew(sceneCommand);
+  const freshScope = await readyRuntime('A', signal, chat);
+  assert.notEqual(freshScope, oldScope);
+  assert.equal(freshScope.sceneCommand, sceneCommand);
+  assert.equal(freshScope.project, oldScope.project);
   assert.equal(stops, 0);
   next.detach();
   const real = mount('B', 'real');

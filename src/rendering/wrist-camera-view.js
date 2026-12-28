@@ -41,10 +41,13 @@ export function createWristCameraView(stage, reportError) {
       const { position, quaternion } = mount;
       localPosition.fromArray(position);
       localRotation.set(quaternion[1], quaternion[2], quaternion[3], quaternion[0]);
-      matrix.makeRotationFromQuaternion(localRotation).setPosition(localPosition).premultiply(body.matrixWorld);
+      matrix
+        .makeRotationFromQuaternion(localRotation)
+        .setPosition(localPosition)
+        .premultiply(body.matrixWorld);
       matrix.decompose(camera.position, camera.quaternion, camera.scale);
     }
-    const amount = mount.matrix ? 0 : view.level ?? correction;
+    const amount = mount.matrix ? 0 : (view.level ?? correction);
     if (amount) {
       forward.set(0, 0, -1).applyQuaternion(camera.quaternion);
       if (Math.abs(forward.dot(worldUp)) < 0.999) {
@@ -58,7 +61,7 @@ export function createWristCameraView(stage, reportError) {
       camera.fov = mount.fov;
       camera.updateProjectionMatrix();
     }
-    const output = pipeline.render(mount.fisheye, true);
+    const remote = stage.viewport;
     let buffer = buffers.get(canvas);
     if (!buffer || canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
@@ -73,8 +76,27 @@ export function createWristCameraView(stage, reportError) {
       buffers.set(canvas, buffer);
     }
     const { context, image } = buffer;
-    const pixels = buffer.pixels[slot] ??= new Uint8Array(image.data.length);
-    return renderer.readRenderTargetPixelsAsync(output, 0, 0, width, height, pixels).then(() => {
+    const pixels = (buffer.pixels[slot] ??= new Uint8Array(image.data.length));
+    const read = remote
+      ? remote
+          .call('wrist', {
+            position: camera.position.toArray(),
+            quaternion: camera.quaternion.toArray(),
+            near: camera.near,
+            fov: camera.fov,
+            fisheye: mount.fisheye,
+          })
+          .then((bytes) => pixels.set(bytes))
+      : renderer.readRenderTargetPixelsAsync(
+          pipeline.render(mount.fisheye, true),
+          0,
+          0,
+          width,
+          height,
+          pixels,
+        );
+    return read.then(() => {
+      if (remote !== stage.viewport) return;
       if (disposed || view.canvas !== canvas || view.mount !== mount || buffer.time > time) return;
       buffer.time = time;
       const row = width * 4;

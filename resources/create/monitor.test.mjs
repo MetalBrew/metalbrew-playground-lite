@@ -124,3 +124,78 @@ test('Wuji monitoring reports a measured closing trend without inventing targets
   assert.deepEqual(result.value.effort, {});
   assert.deepEqual(result.value.contact_candidates, []);
 });
+
+test('a sudden slip after a steady hold does not need a long downward trend', () => {
+  const curve = gripCurve({ window_s: 1, closed_m: 0.002, drop_m: 0.002 });
+  for (let i = 0; i < 8; ++i) assert(!curve.sample({ time: i / 10, width_m: 0.063 }).alert);
+  assert.equal(curve.sample({ time: 0.8, width_m: 0.005 }).alert, 'closing_trend');
+});
+
+test('a stalled close starts a grip watch that survives previews, rejection and idle time', async () => {
+  let callback, result;
+  const lifetime = new AbortController();
+  const m = monitor({
+    async rua() {
+      return { json: JSON.stringify(result) };
+    },
+    ruaSensor(key, spec, revision, receive) {
+      assert.equal(key, 'grip.left');
+      callback = spec && ((value) => receive({ key, revision, value }));
+    },
+  }, {}, null, lifetime.signal);
+  const send = async (args, reply) => {
+    result = reply;
+    return JSON.parse((await m.execute(JSON.stringify({ side: 'left', ...args }))).json);
+  };
+  const close = { op: 'gripper', opening: 'close' };
+  const held = { jaw_state: 'stationary', width_m: 0.06263, effort: 3 };
+  await send(close, { jaw_state: 'reached', width_m: 0.001 });
+  assert(!callback);
+  await send(close, held);
+  callback({ time: 1, ...held });
+  const first = callback;
+  await send({ op: 'goto', grip: 'open', dry_run: true }, { ok: true });
+  await send({ op: 'goto', grip: 'open' }, { ok: false, submitted: false });
+  assert.equal(callback, first);
+  assert(!m.receive());
+  callback({ time: 7, width_m: 0, effort: 0 });
+  const event = m.receive();
+  assert.equal(event.data.events[0].alert, 'closed');
+  event.acknowledge();
+  const empty = await send({ op: 'goto' }, { ok: true, width_m: 0, delta_width_m: 0, error_m: 0.001 });
+  assert.equal(empty.warning, 'possible_slip');
+  assert.equal(m.receive().data.events[0].alert, empty.warning);
+  const retreat = await send({ op: 'goto' }, { ok: true, width_m: 0, delta_width_m: 0 });
+  assert(!retreat.warning);
+  await send({ op: 'gripper', opening: 0.078 }, { jaw_state: 'reached', width_m: 0.078 });
+  assert(!callback);
+  await m.request({
+    op: 'watch', kind: 'grip', side: 'left', enabled: true,
+    window_s: 2, drop_m: 0.003, closed_m: 0.001,
+  });
+  const manual = callback;
+  await send(close, held);
+  await send({ op: 'arc', grip: 'open' }, { jaw_state: 'reached', width_m: 0.104 });
+  assert.equal(callback, manual);
+  lifetime.abort();
+  assert(!callback);
+});
+
+test('motion feedback reaches Python and the next model step even without printed output', async () => {
+  const lifetime = new AbortController();
+  const result = { ok: true, width_m: 0.00496, delta_width_m: -0.05775, effort: 0.061, error_m: 0.00039 };
+  const m = monitor({ rua: async () => ({ json: JSON.stringify(result) }) }, {}, null, lifetime.signal);
+  const payload = JSON.stringify({ op: 'goto', side: 'left' });
+  const reply = JSON.parse((await m.execute(payload)).json);
+  assert.equal(reply.ok, true);
+  assert.equal(reply.warning, 'possible_slip');
+  assert.equal(m.receive().data.events[0].width_m, result.width_m);
+  result.delta_width_m = 0;
+  result.error_m = 0.04806;
+  m.launch(payload);
+  const joined = await m.request({ op: 'join' });
+  assert.equal(joined.motion, 'completed');
+  assert.equal(joined.result.warning, 'position_error');
+  assert.equal(m.receive().data.events.at(-1).alert, 'position_error');
+  lifetime.abort();
+});

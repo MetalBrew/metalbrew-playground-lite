@@ -18,13 +18,19 @@ SDK 不反向依赖 Playground。
 - [场景入口](../../src/scenes/index.js) 自动加载当前语言的文档及例程目录直属的 `.py` 文件，无需单独的 `index.js`。
   私有模块用 `metalbrew_playground.scenes.<例程ID>.<模块>` 区分归属。环境状态由物理扩展管理并支持停止、检查点和恢复。环境与视图之间的桥接只服务于模拟和显示。
   JS 与 Python 桥接变化时同步 [类型声明](../../src/python/) 和受影响调用。
-- 在 [工作区配置](workspace-runtime-plan.md) 选择对应模型和控制模式。仅声明启动必需的包。Notebook 启动时加载内核、控件和 NumPy。
+- 在 [工作区配置](workspace-runtime-plan.md) 选择对应模型和控制模式。仅声明启动必需的包。脚本使用基础 Pyodide、NumPy 和 SDK。Notebook 单元和显式富输出脚本按需在同一解释器内加载 IPython 和控件。
   Pillow、OpenCV、SciPy、Matplotlib 保留同源 wheel，首次静态导入或 SDK 相机调用时才加载。
-  未随站点分发的锁定包按当前 Pyodide 版本从 jsDelivr 读取，使用锁文件中的依赖、平台和 SHA-256。
+  沙箱通过只读资源端口按清单读取本地 wheel。构建时校验锁定包的 SHA-256。
   修改同源包集合时同步更新 [构建脚本](../../resources/notebook/python-runtime.mjs)。
+- 例程进入时先准备仿真和渲染。场景可交互后，宿主低优先级缓存 Pyodide、标准库、锁文件、NumPy 及其依赖。节省流量模式按需下载。后台下载不创建解释器或额外 Worker，提前运行可等待同一下载，失败的资源在实际运行时重试。
+  首次执行 Python 才绑定当前会话、SDK 和工作区。首次执行 Notebook 或需要富输出时在该解释器内加载 IPython 和 ipywidgets。
+- 性能模式关闭时，SIM 实际开始执行 Python 后全局最多准备一个全新的备用 Worker。开启性能模式立即释放正在预热或已就绪的备用 Worker，保留当前会话和静态资源缓存。关闭后等下次执行 Python 再准备。
+  仅初始化 MuJoCo、Pyodide、NumPy 并写入公共 SDK 源文件。备用 Worker 不接收例程、用户代码、工作区、设备或会话。
+  重置或切换到下一 SIM 例程时销毁旧 Worker，整体接管已就绪且语言一致的备用 Worker。预热未完成或失败时直接冷启动。再次运行 Python 后才补充备用。切入 REAL 或退出工作区即释放备用。
+  Worker 的 Performance 时间线记录 `Lite Python ·` 分段计时，包含资源、Pyodide、依赖、SDK、工作区、IPython、执行和包版本。环境面板延后读取包版本。
 - Notebook、Agent 和 D01 共用[包加载入口](../../src/python/metalbrew_packages.py)。动态导入、间接依赖可先显式导入。
   额外的包可在代码开头单独写一行 `%pip install 包名==版本`，或用 `%pip install -r requirements.txt` 读取项目根目录的逐行依赖。
-  通过 micropip 安装，要求可联网且存在兼容的纯 Python 或 WebAssembly wheel。安装前检查来源，避免在真机动作期间下载。
+  micropip 也按需加载。例程网络默认关闭，依赖须能从随站点分发的资源或本地 wheel 解析。
   可用 `importlib.metadata.version` 查询版本。安装失败不会自动重放代码，显式安装过的 Worker 切换项目时重新创建。项目 ZIP 可包含依赖声明，安装环境不随 ZIP 导出。
 - 模型与脚本由当前工作区提供，切换例程时销毁原运行时。初始化和会话启用走公共加载，资源就绪即可交互。[资源索引](shared-resources.md)
 
@@ -37,11 +43,11 @@ Lite SIM 通过 `from metalbrew_playground import scene` 提供共享时钟调�
 
 ### 并发任务与控制权
 
-RUA 会话进入工作姿态和执行动作均跟随 SIM 实时时钟。普通单机器人 Notebook 仍可加速进入工作姿态、执行 TCP 轨迹及末端控制。多机器人共用物理时钟，Notebook 普通控制循环按原节拍运行。
+Notebook 单元和 RUA 会话进入工作姿态、执行 TCP 轨迹及末端控制均跟随 SIM 时钟。普通单机器人脚本仍可加速执行。多机器人共用物理时钟，Notebook 普通控制循环按原节拍运行。
 REAL 不快进。
 
 一次脚本、一次运行全部或一轮聊天构成一个任务。工作区使用常驻 Python 内核，全局会话每轮按需建立独立内核。
-在机器人会话输入任务时预热独立 Python 环境，不拍照、不申请控制。轮次结束后最多保留一个空闲 Worker，供同一机器人会话复用。清空草稿或切换会话释放预热环境。
+RUA 开始任务后才创建任务执行环境，结束后释放。输入草稿不启动解释器。
 每轮开始时 REAL 用 `observe(None)` 仅读状态，SIM 用 `observe()`。有实际动作的代码单元结束后自动执行 `observe()`，保留各视角原帧。
 显式在最后一次动作后调用 `observe()` 可复用该次观察。自动观察更新 `s`、`views` 和 `f`，同时报告夹爪反馈或灵巧手关节、力矩和可用的指尖位置。
 自动推理强度优先选模型支持的 minimal 或 low，手动选择优先。
@@ -149,7 +155,8 @@ robot.right.elbow.angle
 
 | 操作 | 预期效果 |
 | --- | --- |
-| 重置场景 | 仿真空闲时可用，释放外力，恢复物理和工作件初态后继续仿真。保留当前 Notebook 代码、变量和控件。 |
+| 顶栏「重置」 | 保留当前文件和聊天，重建仿真、Python 和例程面板，清空变量、回调与输出，重新运行启动单元格。 |
+| Agent 的 `simulation(action="reset")` | 释放外力，恢复物理和工作件初态，保留当前 Notebook 代码、变量和控件。 |
 | 重置工作区 | 恢复当前例程的文件和默认折叠，清空变量、回调与输出，保留 Agent 会话。仿真中恢复场景并重新运行启动单元格。 |
 | 从头运行 | 通常重建 Python 命名空间。存在跳过单元格时沿用会话，保留被跳过输出。物理回位由例程代码显式执行。 |
 | 停止、报错、结束或切换 | 释放控制和外力。正常停止保留编辑与输出，切换项目释放旧界面。停止超时可从完整检查点重建 Worker。 |
@@ -171,7 +178,7 @@ robot.right.elbow.angle
 - [聊天助手](../../src/create/agent.js) 在 A、B、C、工坊项目、D01 动作生成和 D03 视频模仿中提供。切换到其他例程时停止当前轮次并新开会话，保留历史。
   空会话跟随当前例程，首条消息发出后固定工作目录。Agent 的文件工具和 Shell 使用 `/workspace/<例程 ID>`，Python 使用当前活动例程的 `/workspace`。
   目录不同时需要显式指定活动运行环境。普通工具错误作为结果返回模型。SIM 中可用 `run(code=..., background=true)` 启动单个长任务，用 `job` 读取、等待或取消。
-  实验由内建技能指导，按任务设计。
+  在线全局 Agent 和本地桥接共用工具定义。空闲 SIM 支持例程声明的 `scene_command` 及 `run(language="javascript", code=...)`，后者在物理 Worker 中同步执行，见[执行契约](../../src/create/docs/runtime.md)。机器人 RUA 的独立 Python 会话保持原有边界。
 - Agent 文件工具另提供会话内只读目录 `/media/`。图片索引为 `/media/index.jsonl`，压缩后可通过 `read_file` 重新查看原图或裁剪。
   目录不挂载到 Shell、Python 或项目 ZIP。编辑重发从原消息之前另开会话，使用当前项目文件。撤销只保留最近一轮的工作区差异，包含后续手动编辑。
   撤销不恢复 Python 变量、仿真、外部操作或设备授权。

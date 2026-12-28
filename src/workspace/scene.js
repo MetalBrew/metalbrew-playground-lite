@@ -92,9 +92,11 @@ export async function prepareScene(project, path, physics) {
   const world = root.tagName === 'mujoco' ? root.querySelector(':scope > worldbody') : root;
   if (!world) throw Error('Expected worldbody');
   const parts = world.tagName === 'worldbody' ? [...world.children] : [world];
-  const robots = layout(JSON.parse(project.files.get(sceneManifest)));
+  const settings = JSON.parse(project.files.get(sceneManifest));
+  const robots = layout(settings);
   const base = physics ?? (await modelInputs(project));
   const template = await assemble(base.xml, robots, {
+    mode: settings.mode,
     mounts: project.files.get(modelFolder + 'mounts.xml'),
     assets: [...(root.querySelector(':scope > asset')?.children ?? [])],
     bodies: parts,
@@ -184,11 +186,15 @@ export async function scene(ctx, input, signal) {
     return summary;
   }
   const temp = renderEnvironment(ctx.getVisual(), value.render);
-  temp.update(result.bodies.flatMap((body) => [...body.position, ...body.quaternion]));
+  const poses = result.bodies.flatMap((body) => [...body.position, ...body.quaternion]);
+  const viewport = ctx.getVisual().viewport;
+  temp.update(poses);
+  viewport?.send('preview',{render:value.render,poses});
   try {
     const { image } = await observe(ctx, input, signal);
     return { ...summary, image };
   } finally {
+    viewport?.send('preview',null);
     temp.dispose();
   }
 }

@@ -1,4 +1,4 @@
-"""Run the isolated Python harness against C01 or B08 on a local Vite dev server."""
+"""Run the isolated Python harness against C01, C02 (--desk) or B08 on a local Vite dev server."""
 
 import os
 import sys
@@ -13,7 +13,9 @@ def exercise(page):
     page.route_web_socket("**/*", lambda ws: None)
     page.add_init_script("performance.setResourceTimingBufferSize(5000)")
     hand = "--hand" in sys.argv
-    scene = "B08_hand" if hand else "C01_tag_pick"
+    motion = "--motion" in sys.argv
+    desk = motion or "--desk" in sys.argv
+    scene = "C02_desk_tidy" if desk else "B08_hand" if hand else "C01_tag_pick"
     page.goto(
         f"http://127.0.0.1:{port}/?lang=zh&scene={scene}",
         wait_until="domcontentloaded",
@@ -24,6 +26,13 @@ def exercise(page):
         window.host = await import(module.name);
     }""")
     page.wait_for_function("() => !!host.runtime()?.status().ready", timeout=150000)
+    if desk and not motion:
+        page.evaluate("""async () => {
+            const rt = host.runtime();
+            const message = await rt.sceneCommand.message({action:'scatter', seed:1730});
+            await rt.lab({action:'scene_command', message});
+        }""")
+        page.wait_for_function("host.runtime().status().simulation.deskSeed === 1730")
     tower = "--hanoi" in sys.argv
     page.evaluate(
         """async ([tower,scene]) => {
@@ -73,6 +82,83 @@ def exercise(page):
         const result = await h.python({code: prefix + 'print("done")'}, progress);
         return [result.success, result.output.trim(), streamed, result.framesForChat.map(f => f.shared)];
     }""") == [True, "done", [True], [True]]
+    if motion:
+        run("""observe(None)
+p = robot.measure_pose()
+assert "elbows_m" in s.posture
+assert all(0 <= v <= 1 for v in p.arm_ratio.values())
+for side in ("left", "right", "between"):
+    g = robot.gaze(side, dry_run=True)
+    assert g.ok and g.aim_error_deg < 1, g
+    assert set(g.joints) == {"head_yaw_joint", "head_pitch_joint"}
+robot.gaze("left")
+p = robot.measure_pose()
+ray = np.subtract(p.landmarks["left_tcp"], p.eye)
+assert np.dot(ray/np.linalg.norm(ray), p.view) > .995, p
+q = s.joints["left_elbow_joint"][0]
+path = [[.4, {"left_elbow_joint":q-.12}], [.8, {"left_elbow_joint":q-.04}]]
+assert not robot.keyframes(path[::-1], dry_run=True).ok
+assert not robot.keyframes([[.2,{"left_elbow_joint":20}]], dry_run=True).ok
+blocked = robot.keyframes([[1,{"left_shoulder_roll_joint":-1.0}]],dry_run=True)
+assert not blocked.ok and "Self-collision" in blocked.why, blocked
+plan = robot.keyframes(path, dry_run=True)
+assert plan.ok and plan.posture["largest_joint"] == "left_elbow_joint", plan
+assert robot.record("right", side="left")["active"]
+actual = robot.keyframes(path).actual
+assert abs(actual["left_elbow_joint"] - q + .04) < .02
+r = robot.goto(by=[0,0,.015], side="left", dry_run=True)
+assert r.ok and "posture" in r, r
+assert robot.goto(by=[0,0,.015], side="left").error_m < .01
+robot.gripper(.08, side="left")
+observe(None)""")
+        run("""info = robot.stop_recording()
+assert not info["active"] and info["samples"] > 0, info
+assert [a["op"] for a in info["actions"]] == ["keyframes","goto","gripper"], info
+r = robot.review(-5,0,origin="end",interval=.25,width=192)
+assert 0 < len(r.images) <= 12 and len(r.curve) > 1, info
+assert all(len(row["tcp_m"]) == 3 and row["t"] <= 0 for row in r.curve)
+assert all(im.shape == (180,320,3) for im in r.images)
+assert len(robot.review(0,5,origin="previous",count=2).images) <= 2""")
+        page.evaluate("endTask()")
+        print(
+            "C02 passed. FK gaze, smooth joint motion, KeyIK refinement and recording."
+        )
+        return
+    if desk:
+        # Fixed trajectory for seed 1730. Only the test runner sees the judge.
+        assert page.evaluate("JSON.parse(h.card).keyik")
+        run("""side = "left"
+robot.goto(left=[.24,.23,.32], right=[.24,-.23,.32])
+def step(z, x=.438, y=.142, yaw=15):
+    r = robot.goto([x,y,z], pitch=90, roll=0, yaw=yaw, side=side, speed=.16)
+    assert r.error_m < .005 and not r.get('warning'), r
+    return r
+step(.15)
+robot.gripper(.082, side=side)
+z = .744 - .55 - robot.state().lift['height'] + .025
+step(z)
+grasp = robot.gripper("close", side=side)
+assert grasp.jaw_state == "stationary" and grasp.width_m > .055, grasp
+step(z+.035)
+step(.12)
+step(.12,.31,.25,0)
+observe(None)""")
+        run("""robot.wait(3)
+m = robot.monitor(history=True)
+g = m['sensors']['grip.left']
+assert len(g['history']) > 2 and g['width_m'] > .055 and not g['warning'], g
+step(.09,.279,.307,0)
+step(z+.004,.279,.307,0)
+robot.gripper(.083, side=side)
+assert 'grip.left' not in robot.monitor()['sensors']
+step(.09,.279,.307,0)
+observe(None)""")
+        page.wait_for_function("host.runtime().status().simulation.books === 1")
+        page.evaluate("endTask()")
+        print(
+            "C02 passed. Journal held through transfer and pause, released and scored."
+        )
+        return
     if hand:
         card = page.evaluate("JSON.parse(h.card)")
         assert set(card["tools"].values()) == {"wuji_hand2"}, card

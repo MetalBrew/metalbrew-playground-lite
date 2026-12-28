@@ -18,7 +18,8 @@ A、B、C 使用同一工作台。D 实验室、XR 录制和演示播放有独�
   同一例程的两种执行器共享私有网格缓冲区，glTF 使用 EXT_meshopt_compression 记录每段数据的位置。camera.json 控制观察视角。
   直接增删或重排原模型部件需同步修改绑定与视觉资源。优先将新增道具放到 objects.xml，预览和应用时自动生成对应画面。使用具名 body、米、弧度、四元数 wxyz 和半尺寸。附加约束只引用附加对象。
 
-在普通 SIM 聊天中调用 `scene` 的 `reload` 操作或点击顶部重置。首页 HTML 和附加物体可直接重读。更改主模型、脚本或运行参数时，先检查脚本、资源和物理模型，再重建运行时。
+在普通 SIM 聊天中调用 `scene` 的 `reload` 操作或点击顶部重置。重置期间保留宿主栏位、编辑器和原场景画面。先检查输入，再停旧 Worker 并启动新 Worker。首帧、视觉和需要替换的面板就绪后一起接管。准备失败时释放候选资源，已断开的仿真用原配置重新启动。可复用静态下载、未运行过脚本的 MJB 和解码模板，动态对象按例程重建。细粒度仿真重置由 `simulation(action="reset")` 提供。
+工作区首帧只准备遥操作所需的关节模型。启用遥操作或 SDK 首次求解时才加载 ONNX 推理，二者共享推理会话并独立维护关节缓冲。工作区与 Agent 各自首次运行 Python 时挂载当时的文件，后续只同步增量。
 重载保留聊天与当前轮次，后续工具会等待新场景和启动单元完成。重建后 Python 内存会清空，请把需要保留的数据写进工作区。配置检查出错时，修正文件后再次重载。
 有 Python 任务正在执行或机器人被任务占用时，先结束相关任务再重建世界。切换其他例程或切换后端会结束所有轮次。
 
@@ -65,11 +66,13 @@ D03 初始化只取首段。其余示例由列表选择或 show_motion 按需下
 
 [例程面板](../../src/ui/home.js) 渲染经清理的 HTML。参考[扩展脚本与动态控件](../../src/create/docs/scene.md#首页和脚本)、[渲染器](../../src/rendering/stage.js)和[保温瓶示例](../../src/scenes/A10_thermos_filling/scripts/physics.js)。
 
+自定义 SIM 操作由例程在 `scene/scripts/index.js` 导出 [sceneCommand](../../src/create/docs/scene.md#例程指令)。面板和全局 Agent、本地桥接的 `scene_command` 共用参数语义和物理消息。状态从帧读取，公共工具不访问 DOM 或按例程 ID 分支。参考 [C02](../../src/scenes/C02_desk_tidy/scripts/index.js)。
+
 [模块加载器](../../src/workspace/modules.js) 支持相对路径静态导入、再导出、three、jolt-physics/wasm 和已注册的公共模块。
 每个 import 单独起行，避免循环依赖。用 `import { asset } from '@lite/assets'` 获取 scene/assets 中的本地资源 URL。
 共享模块包括 `@lite/shared/status-panel.js`、`@lite/shared/barcode/`、`@lite/shared/liquid/`、`@lite/shared/parcel-pose.js`、`@lite/shared/display-palette.js` 及 [公共索引](shared-resources.md) 中的控件。
-加载器按需建立链接，项目销毁时释放。脚本具有所在页面或 Worker 的权限。Agent 直接写入或修订的场景 JS、CSS 在重载时按文件路径和当前内容自动放行。
-手动修改或直接通过网页下载、文件复制、归档解压工具引入的改动仍需确认。导入第三方例程时保留风险提示。HTML 清理和文件挂载不提供脚本沙箱。
+加载器按需建立链接，项目销毁时释放。工作区脚本在隔离的 iframe 或其 Worker 内运行，默认禁止任意网络访问。默认 shared 仅传输绘制指令。private 在例程自己的 iframe 内运行同一套渲染核心和原生 Three.js。场景树、渲染器及回调留在各自环境。Agent 直接写入或修订的场景 JS、CSS 在重载时按文件路径和当前内容自动放行。
+手动修改或直接通过网页下载、文件复制、归档解压工具引入的改动仍需确认。导入第三方例程时保留风险提示。例程可修改自身状态和项目数据，仍需审查第三方代码。
 
 内置脚本直接使用工作区支持的静态导入。私有模块使用相对路径，公共模块使用 `@lite/`。安装器原样复制源码。WebXR、录制和移动预览按需读取同一组脚本，通过同一个加载器链接。
 共享工位只决定模型文件的位置，扩展仍属于当前例程。

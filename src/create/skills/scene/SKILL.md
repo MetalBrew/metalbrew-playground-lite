@@ -9,7 +9,8 @@ A world may omit the embedded robot entirely.
 Resolve named props and robot links per instance with nodes.body(id) and nodes.geom(id) in frame callbacks.
 
 After editing scene files in SIM, use scene(action="reload") and verify the result.
-The host applies local changes where possible and rebuilds when needed.
+Reload recreates the project sandboxes and Python state, retaining files and chat.
+For a state-only reset within the same model use simulation(action="reset").
 Reset returns the simulated robot to IDLE. Keep the current project and chat active.
 Direct script edits are accepted on reload. Do not ask for a second approval or import untrusted scripts.
 
@@ -21,6 +22,12 @@ for working examples. Export initialize(r), reset(r), beforeStep(r), step(r), st
 r.model and r.data are the live MuJoCo model and data. Resolve named joints once at initialization.
 Report small serializable readings via out or a returned object.
 Check inspect_environment().simulation for those readings.
+Custom SIM controls are available through scene_command when declared by the active project.
+In scene/scripts/index.js, export sceneCommand with description, schema(z) returning Zod Mini fields,
+and message(input, status) shared with the panel. The idle SIM sends that message to the physics
+extension and returns the new frame status. See /docs/scene.md and /examples/C02_desk_tidy/scripts/index.js.
+Idle SIM supports run(language="javascript", code="return data.qpos.slice(0, 6)").
+See /docs/javascript.md for live objects, MuJoCo indices, physics hooks and reset behavior.
 Use simulation(action="inspect") for joint addresses, qpos and contact pairs.
 Inspect actual feedback before attributing a missed target to any particular contact.
 Reload, MJCF apply and reset release your own SIM controls. Other tasks must finish first.
@@ -35,17 +42,11 @@ In shell, chain dependent commands with && so an earlier failure cannot be maske
   MJCF and frame.poses use wxyz quaternions. Three.js uses quaternion.set(x,y,z,w).
   Visual JSON rotation is intrinsic XYZ in radians.
   MJCF box sizes are half extents, visual JSON and Three.js box sizes are full lengths.
-- In scene/scripts/visual.js export initialize(root, invalidate). root is the Z-up MuJoCo group.
-  Attach world props directly with root.add(mesh) and use MJCF world positions unchanged.
-  A child of nodes.body(id) uses body-local coordinates.
-  For example a centered upright 10 cm Three.js cylinder needs new
-  CylinderGeometry(.02,.02,.10).rotateX(Math.PI/2) and its center .05 m above the surface.
-  Visual JSON cylinders and imported GLB files already have their up axis corrected.
-- Static setup can return nothing.
-  For animation return (frame, nodes) => { ... } or an object with update(frame, nodes).
-  Use nodes.body(id) and nodes.geom(id) for live physics IDs.
-  Three.js getWorldPosition returns outer Y-up coordinates.
-  Use root.worldToLocal(point) before mixing them with simulation coordinates.
+- scene/scripts/visual.js exports initialize(context). Shared mode supplies visual for
+  drawing, materials and indicators. Private mode supplies native THREE, root, nodes,
+  renderer and the local scene. See /docs/scene.md for both interfaces.
+  Return a frame callback for dynamic effects. A retained view receives frame.reset
+  on reload. Retained panels receive context.reset and a fresh context.state.
 - observe and visual JSON cameras use Z-up world coordinates.
   Only the outer viewer camera (scene/models/camera.json) uses Three.js Y-up.
   Convert both eye and target from simulation [x,y,z] to viewer [x,z,-y].

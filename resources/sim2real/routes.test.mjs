@@ -34,6 +34,7 @@ test('Only owners are interrupted and a cancelled acquisition releases its late 
     started.resolve();
     return late.promise;
   });
+  permission.set('full');
   permission.begin('rua', '', [a.device, b.device]);
   async function acquire({ port }, session) {
     port.postMessage({ type: 'remote-request', op: 'acquire', request: 1, session });

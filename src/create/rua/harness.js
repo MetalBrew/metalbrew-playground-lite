@@ -3,8 +3,6 @@ import { outcomeGuide } from './outcome.js';
 import { monitor } from './monitor.js';
 import { teams } from '../storage.js';
 
-export const createRuaWorker = () => new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-
 export function createHarness(live, signal, binding, item) {
   signal.throwIfAborted();
   const { backend, robots, switching, config } = live.status();
@@ -17,11 +15,15 @@ export function createHarness(live, signal, binding, item) {
   let lastCameras = JSON.stringify(external);
   let failures = 0,
     stalled = false,
+    collision = false,
+    rejectedPaths = 0,
+    twist = false,
+    slip = false,
     launched = false;
   let skills = Object.values(item.skills ?? {})
     .map(({ source }) => '@skill\n' + source)
     .join('\n');
-  const worker = live.prepareRua?.() ?? createRuaWorker();
+  const worker = live.prepareRua();
   const lifetime = new AbortController();
   const sensors = monitor(live, binding, item.debug, lifetime.signal);
   const mailbox = teams[backend].connect(binding, lifetime.signal, live.ruaSession, item);
@@ -33,8 +35,7 @@ export function createHarness(live, signal, binding, item) {
     if (closed) return;
     closed = reason ?? Error('RUA session ended');
     lifetime.abort(closed);
-    if (!reason && !pending && !sensors.running && live.recycleRua) live.recycleRua(worker);
-    else worker.terminate();
+    worker.terminate();
     if ((operating || sensors.running) && live.execution.owner === 'rua') live.stop();
     signal.removeEventListener('abort', abort);
     pending?.reject?.(closed);
@@ -47,6 +48,12 @@ export function createHarness(live, signal, binding, item) {
     if (data.error) return close(Error(data.error));
     if (!pending || closed) return;
     if (data.activity) {
+      const { failed, error, result } = data.activity;
+      if (failed && error?.includes('Self-collision')) {
+        if (error.includes('rejected before motion') || ++rejectedPaths >= 2) collision = true;
+      } else if (result?.ok) rejectedPaths = 0;
+      if (result?.posture?.max_delta_deg > 120) twist = true;
+      if (result?.warning?.includes('possible_slip')) slip = true;
       if (data.activity.method && sensors.running) data.activity.concurrent = true;
       return pending.progress?.(data.activity);
     }
@@ -92,6 +99,8 @@ export function createHarness(live, signal, binding, item) {
       let reply;
       if (views || data.type === 'environment')
         reply = await live.cameraNodes.rua(JSON.parse(data.payload), binding.id);
+      else if (data.type === 'recording')
+        reply = sensors.recording.request(JSON.parse(data.payload));
       else if (data.type === 'monitor')
         reply = { json: JSON.stringify(await sensors.request(JSON.parse(data.payload))) };
       else if (data.type === 'launch') {
@@ -104,7 +113,7 @@ export function createHarness(live, signal, binding, item) {
             Error('Use robot.join() or robot.interrupt() before SDK access, or use robot.look("all", live=True) for RGB'),
             { submitted: false },
           );
-        reply = await live.rua(data.payload, binding);
+        reply = await sensors.execute(data.payload);
       } else {
         const request = JSON.parse(data.payload);
         if (request.op === 'sleep') reply = { json: JSON.stringify(await live.sleep()) };
@@ -161,6 +170,24 @@ export function createHarness(live, signal, binding, item) {
         '动作尚未结束，可读取实时 RGB 和监测传感器。读取状态、调用 observe()、再次运动或结束回复前，先调用 robot.join() 或 robot.interrupt()。',
       );
     launched = false;
+    if (collision) {
+      collision = false;
+      rejectedPaths = 0;
+      notes.push(
+        '自碰撞路径被拒。先用 robot.measure_pose() 检查腰肘腕，确认已执行到哪一步，换途经点或先用关节角调整对侧臂。' +
+          (item.keyik
+            ? '用 robot.goto(..., yaw=[...], pitch=[...], dry_run=True) 预演可接受的朝向，先判断 .ok 再读取角度。'
+            : '调整腰臂组合，用 robot.write(..., dry_run=True) 检查 .ok 和 .get("why")。'),
+      );
+    }
+    if (twist) {
+      twist = false;
+      notes.push('路径中关节转动超过 120°。检查姿态、视野和扫过空间，必要时先用 robot.keyframes(..., dry_run=True) 分段调整。');
+    }
+    if (slip) {
+      slip = false;
+      notes.push('疑似滑脱，暂停转移并确认支撑。若已录制用 robot.review() 对照物体和指尖。有滑动时改抓点、方向或先调姿。');
+    }
     if (failures >= 2 && !stalled) {
       notes.push('Python 连续执行失败，前面的语句可能已生效。定位失败步骤并调整方案，勿重跑整段。');
       stalled = true;
@@ -175,6 +202,7 @@ export function createHarness(live, signal, binding, item) {
   const card = {
     backend,
     instance: binding.id,
+    keyik: !!item.keyik,
     model: target.model,
     tools: target.tools,
     project: live.project.id,
@@ -214,9 +242,9 @@ export function episode(live, signal, action, schema, skill, binding, item) {
     '本轮保留 robot、np、math、display(rgb_array) 和自定义函数。只按需导入 cv2、numpy、math、itertools、statistics、random、collections、io（StringIO、BytesIO）、contextlib（redirect_stdout、redirect_stderr）。',
     real &&
       '真机在现场监督下运行，初始只读状态，系统跨任务保持最后目标。自动观测为原始 RGB，按相机名取当前帧。缺帧、停滞、旧图或替代视角都不能证明成功。细节被遮挡时重新取景，仍看不清就说明未知项。用完整原图校正后再选点和计算射线。',
-    '按用户指定顺序感知。observe() 刷新状态 s、按相机名索引的 views、首帧 f 和末端反馈。observe(None) 只刷新状态。运动单元结束时自动观测，最后一次移动后显式 observe 会替代自动观测。observe(cam,crop=(x,y,w,h)) 只发送选区并保留完整帧。',
+    '按用户指定顺序感知。observe() 刷新状态 s、按相机名索引的 views、首帧 f 和末端反馈。observe(None) 只刷新状态。完整反馈时 FK 摘要含左右肘位置、双臂灵活度和限位余量。运动单元结束时自动观测，最后一次移动后显式 observe 会替代自动观测。observe(cam,crop=(x,y,w,h)) 只发送选区并保留完整帧。',
     'observe() 和 robot.look("all") 包含每个机载通道一个视图及所有获准的外部相机 external/<id>，各帧不同步。robot.onboard(name) 按机器人信息 cameras 中的名称读取 RGB。robot.external_cameras() 列出 ID、备注和已知垂直视场角。robot.external(id) 取单帧，反复查看局部时传原图像素 crop=(x,y,w,h)。附加镜头和外部相机初始无外参和深度，几何未知时匹配结果仅为像素。',
-    '先查机器人已有技能，匹配时直接调用。可复用动作写成独立的顶层 @skill 函数，使用字面量默认值、简短中文文档字符串，不写类型注解。目标通过参数传入，函数内读取实时反馈，勿写死实测位置。验证成功后再复用。',
+    '仅在几何和操作高度重复时复用已验证的技能。不同物体分别选择抓法和支撑，失败后不要套用整套动作。可将重复阶段写成独立的顶层 @skill 函数，使用字面量默认值、简短中文文档字符串，不写类型注解。目标通过参数传入，函数内读取实时反馈，勿写死实测位置。依赖的模块在函数内导入。验证成功后再复用。',
     'history 按时间保留最近 10 次观测，start 和 before 分别为初始和上次快照。对比 s.time 和帧序号判断时效。',
     '用 robot.watch_joints(names) 订阅关节，或用 robot.track(cam,(x,y,w,h)) 跟踪当前原始全图中的纹理区域。m["sensors"]["joints"]["joints"][name] 与 s.joints[name] 格式相同，m["sensors"]["track."+cam] 含原图框、score 和 lost，需考虑相机运动。用 robot.watch_joints() 或将跟踪框设为 None 取消。',
     '异步动作如 robot.launch("write", joints, duration=1.)。用 robot.join(stop_if=predicate) 在每次更新时本地执行纯函数 predicate(m)，检查 age_ms、缺失读数和错误。返回 True 中断动作，随后检查 .motion 并重新观测。也可用 m=robot.monitor(timeout=.25,history=True) 读取传感器和事件。动作期间可并行计算，用 robot.onboard(name)、robot.external(id) 或 robot.look("all",live=True,tile=True) 读取无深度和外参的 RGB，也可先结束单元继续推理。读状态、observe()、下次运动或最终回复前先 robot.join() 或 robot.interrupt()，用动作后的新观测核实结果。',

@@ -75,13 +75,10 @@ export function uniquePath(path, occupied) {
 }
 
 export function equal(a, b) {
-  return (
-    a === b ||
-    (a instanceof Uint8Array &&
-      b instanceof Uint8Array &&
-      a.length === b.length &&
-      a.every((v, i) => v === b[i]))
-  );
+  if (a === b) return true;
+  if (!(a instanceof Uint8Array && b instanceof Uint8Array) || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
 }
 
 export function documentSource(notebook) {
@@ -247,7 +244,11 @@ export function openWorkspace(id, base) {
     },
     reset() {
       state.view = {};
-      apply(new Map([...state.changes.keys()].map((path) => [path, original(path)])), 'reset');
+      const changed = new Set([...state.downloads.keys(), ...state.changes.keys()]);
+      state.changes.clear();
+      state.downloads.clear();
+      state.approved?.clear();
+      apply(new Map([...changed].map((path) => [path, base.get(path)])), 'reset');
     },
   };
 }

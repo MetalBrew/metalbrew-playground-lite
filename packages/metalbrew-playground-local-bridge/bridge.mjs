@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const name = 'metalbrew-playground-local-bridge';
-const version = '1.1.0';
+const version = '1.2.0';
 const protocol = 1;
 const file = fileURLToPath(import.meta.url);
 const home = process.env.METALBREW_BRIDGE_HOME || join(homedir(), '.' + name);
@@ -21,6 +21,13 @@ const site = 'https://playground.metalbrew.ai';
 const token = () => randomBytes(32).toString('hex');
 
 const limit = 96 * 1024 * 1024;
+function parallel(tool, input) {
+  return (
+    ['status', 'scenes', 'tools', 'inspect_environment', 'read_file', 'pull'].includes(tool) ||
+    (tool === 'simulation' && input?.action === 'inspect') ||
+    (tool === 'observe' && !input?.save)
+  );
+}
 const json = (res, data, status = 200) => {
   if (res.destroyed || res.writableEnded) return;
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -44,7 +51,9 @@ function serve(dev) {
   }
   function close(page) {
     if (!page) return;
-    if (page.job) json(page.job.res, { error: 'Disconnected. Check results before retrying.' }, 409);
+    for (const job of page.jobs.values())
+      json(job.res, { error: 'Disconnected. Check results before retrying.' }, 409);
+    page.jobs.clear();
     if (page.poll) json(page.poll, { disconnected: true });
     tabs.delete(page.id);
     if (selected === page.id) {
@@ -53,11 +62,20 @@ function serve(dev) {
     }
   }
   function dispatch(page) {
-    const { poll, job } = page;
-    if (!poll || !job || job.sent) return;
-    job.sent = true;
-    page.poll = undefined;
-    json(poll, { id: job.id, ...job.request });
+    if (!page.poll) return;
+    // A mutation waits for earlier reads and blocks subsequent requests.
+    let running = 0;
+    for (const job of page.jobs.values()) {
+      if (job.sent) {
+        if (!job.parallel || ++running === 4) return;
+        continue;
+      }
+      if (running && !job.parallel) return;
+      job.sent = true;
+      json(page.poll, job.request);
+      page.poll = undefined;
+      return;
+    }
   }
   const server = createServer(async (req, res) => {
     const origin = req.headers.origin;
@@ -116,7 +134,7 @@ function serve(dev) {
             409,
           );
         if (selected && selected !== tab.id) return reject('Disconnect the active tab first', 409);
-        if (tab.job) return reject('Another call is running', 409);
+        if (tab.jobs.size >= 16) return reject('Bridge queue full', 429);
         const agent = body.agent ?? (body.tool === 'connect' ? body.input?.agent : tab.agent);
         if (typeof agent !== 'string' || !/^[^\p{C}<>]{1,48}$/u.test(agent.trim()))
           return reject('Report your Agent name with connect --agent "Codex" or METALBREW_BRIDGE_AGENT', 400);
@@ -124,21 +142,27 @@ function serve(dev) {
         disconnected = false;
         selected = tab.id;
         const id = randomUUID();
-        tab.job = {
-          id,
+        const job = {
+          parallel: parallel(body.tool, body.input),
           res,
           request: {
+            id,
             agent: tab.agent,
             tool: body.tool === 'connect' ? 'status' : body.tool,
             input: body.input ?? {},
           },
         };
+        tab.jobs.set(id, job);
         const timer = setTimeout(() => {
-          if (tab.job?.id === id) close(tab);
+          if (tab.jobs.has(id)) close(tab);
         }, 300000);
         res.once('close', () => {
+          if (!res.writableEnded && job.sent && job.parallel && tab.jobs.has(id)) return;
           clearTimeout(timer);
-          if (tab.job?.id === id && !res.writableEnded) close(tab);
+          if (!tab.jobs.has(id) || res.writableEnded) return;
+          if (job.sent) return close(tab);
+          tab.jobs.delete(id);
+          dispatch(tab);
         });
         dispatch(tab);
         return;
@@ -149,6 +173,7 @@ function serve(dev) {
           id: randomUUID().slice(0, 8),
           origin,
           key: token(),
+          jobs: new Map(),
           last: Date.now(),
           scene: body.scene,
         };
@@ -163,13 +188,11 @@ function serve(dev) {
         return json(res, {});
       }
       if (req.url === '/result') {
-        if (!page.job || page.job.id !== body.id) return reject('Stale response', 409);
-        json(
-          page.job.res,
-          body.error ? { error: body.error } : { result: body.result },
-          body.error ? 422 : 200,
-        );
-        page.job = undefined;
+        const job = page.jobs.get(body.id);
+        if (!job?.sent) return reject('Stale response', 409);
+        page.jobs.delete(body.id);
+        json(job.res, body.error ? { error: body.error } : { result: body.result }, body.error ? 422 : 200);
+        dispatch(page);
         return json(res, {});
       }
       if (req.url !== '/next' || page.poll) return reject('Invalid poll', 409);
@@ -192,7 +215,7 @@ function serve(dev) {
     writeFileSync(secret, key, { mode: 0o600 });
   });
   const watchdog = setInterval(() => {
-    for (const tab of tabs.values()) if (!tab.job && Date.now() - tab.last > 45000) close(tab);
+    for (const tab of tabs.values()) if (!tab.jobs.size && Date.now() - tab.last > 45000) close(tab);
   }, 5000);
   server.on('close', () => clearInterval(watchdog));
 }
@@ -242,7 +265,7 @@ async function call(tool, input, agent = process.env.METALBREW_BRIDGE_AGENT, sig
 const definition = {
   name: 'playground',
   description:
-    'MetalBrew Playground Lite. tabs lists enabled tabs without selecting one. connect accepts a tab id and uses the display name from agent or clientInfo. A single tab connects automatically on a tool call. tools exposes live input schemas, status returns the active project and backend, scenes lists examples and open_scene switches by id.',
+    'MetalBrew Playground Lite. tabs lists enabled tabs without selecting one. connect accepts a tab id and uses the display name from agent or clientInfo. After a page refresh, reconnect using the new tab id. Release your tab with disconnect at session end. tools exposes live schemas including scene_command when available. observe captures SIM frames. status returns the active project and backend, scenes lists examples and open_scene switches by id.',
   inputSchema: {
     type: 'object',
     properties: {

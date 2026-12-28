@@ -1,3 +1,4 @@
+import { imports, resolveModule as resolve } from './reload.js';
 import { randomUUID } from '../authoring/uuid.js';
 import * as locale from '../locales/index.js';
 
@@ -38,10 +39,9 @@ const libraries = {
 };
 for (const [path, load] of Object.entries(shared)) libraries[path.replace('../scenes/', '@lite/')] = load;
 
-const resolve = (path, name) =>
-  name.startsWith('.') ? new URL(name, 'https://workspace/' + path).pathname.slice(1) : name;
-
-export async function validateScripts(files) {
+export async function validateScripts(files, previous) {
+  if (previous && [...previous].every(([path, value]) => files.get(path) === value) &&
+      ![...files.keys()].some(path => path.startsWith('scene/scripts/') && path.endsWith('.js') && !previous.has(path))) return;
   for (const [path, source] of files) {
     if (!path.startsWith('scene/scripts/') || !path.endsWith('.js')) continue;
     const { parse } = await import('acorn');
@@ -98,9 +98,7 @@ export function sceneModules(files, resolveAsset) {
       if (typeof source !== 'string') throw Error('Missing module ' + path);
       let result = '',
         cursor = 0;
-      for (const match of source.matchAll(
-        /^[ \t]*(?:import|export)\s+(?:(?:[^'";]+?)\s+from\s+)?(['"])([^'"]+)\1/gm,
-      )) {
+      for (const match of source.matchAll(imports)) {
         const name = match[2];
         const dep = resolve(path, name);
         const url = await link(dep, [...parents, path]);

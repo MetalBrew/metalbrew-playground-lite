@@ -1,4 +1,6 @@
+import { baseFrame, landmarkIds, measureLandmarks } from '../simulation/pose-landmarks.js';
 import { checkPath } from './self-collision.js';
+import { runJavaScript } from './javascript.js';
 import { sampleSensor } from './rua-sensors.js';
 import { replyBuffers } from './frame-buffers.js';
 import { instanceMetadata, transferJoints } from './instances.js';
@@ -20,16 +22,17 @@ import {
 } from './lab.js';
 import { createFilesystem } from '../workspace/filesystem.js';
 import { msg } from '../locales/index.js';
-import { loadModels, initMujoco, simulationConfiguration } from '../simulation/engine.js';
+import { saveCompiledModel, loadModels, initMujoco, simulationConfiguration } from '../simulation/engine.js';
 import { Downloads, manifest } from '../scenes/downloads.js';
 import { createMuJoCoDrag } from '../simulation/mujoco-drag.js';
 import { PhysicsClock } from '../simulation/physics-clock.js';
+import scriptSource from '../python/metalbrew_playground/notebook/script.py?raw';
 import kernelSource from '../python/metalbrew_playground/notebook/kernel.py?raw';
 const pythonSources = import.meta.glob(
   ['../python/metalbrew.py', '../python/metalbrew_sdk/**/*.py', '../python/metalbrew_playground/scene.py'],
   { query: '?raw', import: 'default', eager: true },
 );
-import { notebookResources } from './environment.js';
+import { simulationResources } from './environment.js';
 import { loadPython, registerPackages } from '../python/runtime.js';
 import { headLenses } from '../workspace/cameras.js';
 import { cameraMount, notebookCameraMounts } from '../simulation/wrist-camera-mounts.js';
@@ -72,7 +75,6 @@ let ownerSerial = 0,
   transitioning = 0;
 let physical = false,
   realSelection,
-  backendRoute = 0,
   selected;
 const simulations = new Map(),
   devices = new Map();
@@ -217,14 +219,14 @@ function describeWorld(ctx, robots, world) {
   return { render, meta };
 }
 
-async function switchModel(input, preserve = false, startup = false, request) {
+async function switchModel(input, preserve = false, startup = false, request, initial) {
   const active = clock.active;
   clock.stop();
   const previous = { model, data, query, buffers };
   const before = application?.runtime;
   let next, app;
   try {
-    const [compiled] = loadModels(mj, input, 'Invalid world.xml');
+    const compiled = initial ?? loadModels(mj, input, 'Invalid world.xml')[0];
     next = contextFor(compiled);
     const instances = describeInstances(compiled, input.robots, environment.physics);
     app = await createWorld?.(environment, compiled, next.data, instances, extension);
@@ -327,6 +329,20 @@ async function lab(input, request) {
   const reads =
     ['camera', 'inspect', 'preview', 'placement'].includes(action) && !input.hold && !input.resume;
   if (physical || !data || (!reads && (executing() || occupied()))) throw Error('Requires idle SIM');
+  if ((action === 'javascript' || action === 'scene_command') && (teleopRequested || transitioning))
+    throw Error('Requires idle SIM');
+  if (action === 'javascript') {
+    const runtime = application?.runtime ?? { model, data, meta, extension };
+    const result = runJavaScript(input.code, mj, runtime);
+    mj.mj_forward(model, data);
+    snapshot();
+    return result;
+  }
+  if (action === 'scene_command') {
+    sceneCommand(input.message);
+    snapshot();
+    return;
+  }
   if (action === 'placement') return placementBounds();
   if (action === 'hold_object') {
     const resume = clock.active;
@@ -404,7 +420,7 @@ async function lab(input, request) {
   return { ...inspect(mj, model, data), trajectory };
 }
 
-function requestCamera(owner, meta, names, depth, jpeg = false, timeout, resolution, ev = 0) {
+function requestCamera(owner, meta, names, depth, jpeg = false, timeout, resolution, ev = 0, sensor = false) {
   if (owner.stopped) throw new Error(msg.kernel.stopped);
 
   const cameras = (typeof names === 'string' ? [names] : names).map((name) => {
@@ -412,13 +428,14 @@ function requestCamera(owner, meta, names, depth, jpeg = false, timeout, resolut
     if (!camera) throw new Error(msg.kernel.cameraMissing(name));
     return { ...camera, name };
   });
-  snapshot();
+  snapshot(sensor);
   mj.mj_camlight(model, data);
   const poses = cameras.map(({ id, name, fov, fisheye, resolution: native }) => ({
     name,
     fov,
     fisheye,
     depth: depth && !fisheye,
+    live: sensor,
     time: data.time,
     ev,
     resolution: resolution ?? native,
@@ -433,12 +450,9 @@ function requestCamera(owner, meta, names, depth, jpeg = false, timeout, resolut
   return new Promise((resolve, reject) => {
     const timer =
       timeout == null
-        ? setTimeout(
-            () => finishCapture(request, msg.kernel.cameraTimeout),
-            15000,
-          )
+        ? setTimeout(() => finishCapture(request, msg.kernel.cameraTimeout), 15000)
         : setTimeout(() => finishCapture(request, null, null), timeout * 1000);
-    captures.set(request, { owner, resolve, reject, timer });
+    captures.set(request, { owner, resolve, reject, timer, sensor });
   });
 }
 function finishCapture(request, error, frame) {
@@ -465,8 +479,8 @@ function setHand(slot, side, values) {
     data.ctrl[meta.hand_a[side][i]] = Math.max(lower, Math.min(upper, value));
   });
 }
-const send = (type, value = {}) => {
-  self.postMessage({ ...value, type, id: token }, replyBuffers(value.reply));
+const send = (type, value = {}, buffers = replyBuffers(value.reply)) => {
+  self.postMessage({ ...value, type, id: token }, buffers);
 };
 const progress = (step, status) => send('progress', { step, status });
 function sitePose(meta, d, site) {
@@ -560,7 +574,7 @@ function finishControl(owner, retain = false, keepGrip = false) {
   waits.get(owner)?.resolve();
   waits.delete(owner);
   for (const [key, capture] of captures)
-    if (capture.owner === owner) finishCapture(key, msg.kernel.captureEnded);
+    if (capture.owner === owner && (!retain || !capture.sensor)) finishCapture(key, msg.kernel.captureEnded);
 }
 function clearControl() {
   for (const owner of clients.values()) finishControl(owner);
@@ -592,6 +606,7 @@ function initializeRobot(slot) {
   releaseJoints(slot);
   slot.power(1);
   slot.targets = undefined;
+  slot.openHands = null;
   if (meta.lift) {
     data.qpos[meta.lift.qadr] = data.ctrl[meta.lift.actuator] = meta.lift.home;
     slot.liftTarget = null;
@@ -599,6 +614,34 @@ function initializeRobot(slot) {
   slot.robot = createRobot(meta, data);
   slot.robot.initialize(idleMotion, mj, slot.context.model);
   slot.position = meta.qadr.map((i) => data.qpos[i]);
+}
+function sceneCommand(input) {
+  const slot = simulations.get(selected);
+  if (input.type === 'reset-motion' || input.type === 'open-hands') {
+    if (!slot || slot.client) throw Error('Requires an available SIM robot');
+    if (input.type === 'open-hands') {
+      for (const [side, limits] of slot.meta.hand_limits.entries()) {
+        teleopInputs.delete('hands' + side);
+        setHand(
+          slot,
+          side,
+          limits.map(([min]) => (limits.length === 1 ? min : 0)),
+        );
+      }
+      slot.openHands = slot.meta.hand_a.flat().map((id) => [id, data.ctrl[id]]);
+    } else {
+      teleopInputs.clear();
+      for (let i = 0; i < model.nv; i++) {
+        if (slot.bodies.has(model.dof_bodyid[i])) data.qvel[i] = data.qacc_warmstart[i] = 0;
+      }
+      initializeRobot(slot);
+      extension.resetMotion?.(application.runtime);
+    }
+    mj.mj_forward(model, data);
+  } else {
+    if (!application || (!extension.message && !input.objectsOnly)) throw Error('Scene commands unavailable');
+    application.control(input);
+  }
 }
 function reset(publish = true) {
   if (!data) throw new Error(msg.kernel.noSimulation);
@@ -674,6 +717,10 @@ function stepRobot(slot) {
   const { meta, robot, position, velocity } = slot;
   if (teleopRequested && !slot.client && slot.id === selected && !robot.task) robot.acquire('teleop');
   const idle = robot.update();
+  if (slot.openHands) {
+    if (robot.state !== 'IDLE') slot.openHands = null;
+    else for (const [id, value] of slot.openHands) data.ctrl[id] = value;
+  }
   if (slot.liftTarget != null) data.ctrl[meta.lift.actuator] = slot.liftTarget;
   if (!idle && robot.state !== 'RUN') {
     releaseJoints(slot);
@@ -807,10 +854,15 @@ async function enterSimulation(slot, owner) {
   }
   if (robot.task !== owner.app || robot.state !== 'RUN') throw Error(msg.kernel.stopped);
 }
+// Notebook motion follows the simulation clock, including the transition
+// into the working pose. SDK motion helpers can request fast script cycles.
+function canFastForward(owner) {
+  return !owner.target && !owner.runningNotebook && simulations.size === 1;
+}
 async function finishTransition(robot, owner) {
   transitioning++;
   try {
-    if (accelerated || (!owner.target && simulations.size === 1)) {
+    if (accelerated || canFastForward(owner)) {
       while (robot.state === 'BUSY') {
         const start = data.time;
         for (let i = 0; i < 64 && robot.state === 'BUSY'; i++) advance(stepPhysics);
@@ -831,6 +883,7 @@ function createTransport(slot, owner) {
   const { meta, remote } = slot;
   const { model, data, query, buffers } = slot.context;
   const channels = {};
+  let landmarks;
   const handTargets = {};
   for (const side of ['head', 'left', 'right']) {
     if (remote) {
@@ -1101,15 +1154,29 @@ function createTransport(slot, owner) {
       const [position, effort] = this.deviceState(side === 'left' ? 0 : 1, 'gripper');
       return { time: this.sampleTime, drive: position[0], effort: effort[0] };
     },
+    gripPosition(side) {
+      const site = meta.sites[side + '_tcp'];
+      if (site == null) return null;
+      const q = remote ? [] : undefined;
+      if (remote) {
+        for (const i of [...meta.groups.waist, ...meta.groups[side + '_arm']]) {
+          q[i] = remote.joint(meta.joints[i])?.[0];
+          if (!Number.isFinite(q[i])) return null;
+        }
+      }
+      forward(q);
+      return baseFrame(query, meta.base).position(query.site_xpos, site);
+    },
     async trackFrame(cam) {
       const name = channels[cam];
       if (!name) throw Error('Camera unavailable');
       if (remote) return remote.preview(name);
       const [sourceWidth, sourceHeight] = this.cameraInfo[cam].resolution;
+      const scale = Math.min(1, 320 / sourceWidth, 180 / sourceHeight);
       const frame = await requestCamera(owner, meta, name, false, false, undefined, [
-        320,
-        Math.round((320 * sourceHeight) / sourceWidth),
-      ]);
+        Math.max(1, Math.round(sourceWidth * scale)),
+        Math.max(1, Math.round(sourceHeight * scale)),
+      ], 0, true);
       return { ...frame, sourceWidth, sourceHeight };
     },
     deviceInfo() {
@@ -1139,7 +1206,7 @@ function createTransport(slot, owner) {
       if (!slot.running) throw new Error(msg.kernel.stopped);
       if (waits.has(owner)) throw new Error(msg.kernel.loopActive);
       owner.deadline = Math.max(owner.deadline, data.time - meta.dt) + slot.period;
-      if (accelerated || (fast && !owner.target && simulations.size === 1)) {
+      if (accelerated || (fast && canFastForward(owner))) {
         const start = data.time;
         let steps = 0;
         while (data.time + 1e-9 < owner.deadline) {
@@ -1163,6 +1230,25 @@ function createTransport(slot, owner) {
       return solveKeyIK(mj, targets, angles, () => {
         if (performance.now() - lastYield > 8) return yieldControl(owner);
       });
+    },
+    posture(q) {
+      forward(toArray(q));
+      landmarks ??= landmarkIds((name) => mj.mj_name2id(model, 1, meta.id + '/' + name));
+      const frame = baseFrame(query, meta.base);
+      const result = measureLandmarks(query, landmarks, frame);
+      for (const side of ['left', 'right']) {
+        const key = side + '_tcp';
+        if (meta.sites[key] != null) result.landmarks[key] = frame.position(query.site_xpos, meta.sites[key]);
+      }
+      const camera = cameraFor(remote ? 'head_camera' : 'head_left_camera') ?? cameraFor('head_camera');
+      if (camera) {
+        mj.mj_camlight(model, query);
+        result.eye = frame.position(query.cam_xpos, camera.id);
+        result.view = frame.direction(query.cam_xmat, 9 * camera.id + 2, 3).map((x) => -x);
+      }
+      result.axes = meta.dofs.map((i) => frame.direction(query.xaxis, 3 * model.dof_jntid[i]));
+      result.anchors = meta.dofs.map((i) => frame.position(query.xanchor, model.dof_jntid[i]));
+      return result;
     },
     pose(site, q) {
       forward(toArray(q));
@@ -1340,44 +1426,82 @@ function deviceBridge(owner) {
   return bridge;
 }
 
+function prepareEngine(environment, id) {
+  const engine = async () => {
+    if (environment.mode !== 'workcell') return mj ?? initMujoco(downloads);
+    const module = await import('../simulation/physics.js');
+    createWorld = module.createWorld;
+    return module.workspaceEngine(id, environment, mj);
+  };
+  return Promise.all([engine(), loadIdle(), loadProfile()]);
+}
+
 async function initialize(message) {
   generation++;
   token = message.id;
   progress('worker', 'done');
   environment = message.environment;
+  workspace.interrupt = message.interrupt && new Uint8Array(message.interrupt);
+  const route = message.route;
+  if (route?.backend === 'real') {
+    physical = true;
+    [mj] = await Promise.all([initMujoco(downloads), loadProfile()]);
+    updateDevices(route.devices, [], route.selected);
+    send('backend-ready', { backend: 'real', route: route.route });
+    return;
+  }
   const physics = environment.physics;
-  const engine = async () => {
-    if (environment.mode !== 'workcell') return initMujoco(downloads);
-    const module = await import('../simulation/physics.js');
-    createWorld = module.createWorld;
-    return module.workspaceEngine(token, environment);
-  };
-  [mj, idleMotion, extension] = await Promise.all([
-    engine(),
-    loadIdle(),
-    loadSceneModule(physics.scripts, 'physics'),
-    loadProfile(),
-  ]);
+  [mj, idleMotion] = await prepareEngine(environment, token);
   if (environment.mode === 'dynamics' && physics.scripts.has('scene/scripts/physics.js')) {
     createWorld = createSceneWorld.bind(null, mj, downloads);
   }
   progress('simulation', 'active');
-  const render = await switchModel(physics, false, true);
+  const [initial] = loadModels(mj, physics.mjb ?? physics, 'Invalid world.xml');
+  if (message.modelPort) saveCompiledModel(mj, initial, message.modelPort);
+  delete physics.mjb;
+  extension = await loadSceneModule(physics.scripts, 'physics');
+  const render = await switchModel(physics, false, true, undefined, initial);
   if (message.checkpoint) restore(message.checkpoint);
   else if (extension.step || extension.beforeStep) {
     stepPhysics();
     mj.mj_forward(model, data);
   }
   progress('simulation', 'done');
-  seed = message.modules;
-  workspace.interrupt = message.interrupt && new Uint8Array(message.interrupt);
-  downloads.release(Object.values(notebookResources(environment)).flat());
+  downloads.release(Object.values(simulationResources(environment)).flat());
   send('loaded', { meta, render, selected, restored: !!message.checkpoint });
   snapshot();
+  if (route) send('backend-ready', { backend: 'sim', route: route.route });
 }
 
-let seed,
+let preparedPython,
   boot = Promise.resolve();
+async function pythonBase(base, report = () => {}) {
+  let downloading;
+  const resources = new Downloads((file) => {
+    if (!file.done && file.cached === false && !downloading)
+      downloading = setTimeout(() => report({ phase: 'download' }), 120);
+  });
+  const progress = (name, status) => {
+    if (status !== 'active') return;
+    clearTimeout(downloading);
+    report(name === 'python' ? { phase: 'start' } : { name });
+  };
+  let py;
+  try {
+    py = await loadPython(base, resources, progress, physical ? Object.create(null) : self);
+  } finally {
+    clearTimeout(downloading);
+  }
+  const start = performance.now();
+  for (const [path, source] of Object.entries(pythonSources)) {
+    const file = `/home/pyodide/${path.slice('../python/'.length)}`;
+    py.FS.mkdirTree(file.slice(0, file.lastIndexOf('/')));
+    py.FS.writeFile(file, source);
+  }
+  performance.measure('Lite Python · SDK', { start });
+  return py;
+}
+
 function startKernel(owner, files) {
   const ready = boot.then(() => {
     if (owner.stopped) throw Error(msg.kernel.stopped);
@@ -1388,9 +1512,10 @@ function startKernel(owner, files) {
 }
 async function initializeKernel(owner, files) {
   const emit = (type, value) => send(type, { ...value, session: owner.id, cell: owner.cell });
-  emit('package', { name: 'Python' });
-  const env = owner.target ? { mode: 'python', packages: ['numpy'] } : environment;
-  const py = await loadPython(env, downloads, () => {});
+  const py = preparedPython ?? (await pythonBase(environment, (value) => emit('package', value)));
+  preparedPython = null;
+  if (owner.stopped) throw Error(msg.kernel.stopped);
+  const start = performance.now();
   py.registerJsModule('metalbrew_bridge', { bridge: deviceBridge(owner) });
   py.registerJsModule('metalbrew_output', {
     publish(value) {
@@ -1399,21 +1524,24 @@ async function initializeKernel(owner, files) {
       emit('kernel', event);
     },
   });
-  for (const [path, source] of Object.entries(pythonSources)) {
-    const file = `/home/pyodide/${path.slice('../python/'.length)}`;
-    py.FS.mkdirTree(file.slice(0, file.lastIndexOf('/')));
-    py.FS.writeFile(file, source);
-  }
   if (owner.interrupt) py.setInterruptBuffer(owner.interrupt);
   owner.refreshPackages = registerPackages(py, emit, owner === workspace);
   if (owner.target) {
     owner.robotRequest = py.runPython('from metalbrew_sdk.rua_device import request\nrequest');
     owner.py = py;
-    downloads.release(Object.values(notebookResources(env)).flat());
     return;
   }
-  py.setStdout({ batched: (text) => emit('output', { name: 'stdout', text: `${text}\n` }) });
-  py.setStderr({ batched: (text) => emit('output', { name: 'stderr', text: `${text}\n` }) });
+  function stream(name) {
+    const decoder = new TextDecoder();
+    return {
+      write(bytes) {
+        emit('output', { name, text: decoder.decode(bytes, { stream: true }) });
+        return bytes.length;
+      },
+    };
+  }
+  py.setStdout(stream('stdout'));
+  py.setStderr(stream('stderr'));
   py.setStdin({ error: true });
   registerCad(
     py,
@@ -1429,14 +1557,28 @@ async function initializeKernel(owner, files) {
       }),
     () => token,
   );
-  py.FS.writeFile('/home/pyodide/metalbrew_kernel.py', kernelSource);
-  const kernel = py.pyimport('metalbrew_kernel');
+  py.FS.writeFile('/home/pyodide/metalbrew_script.py', scriptSource);
+  const kernel = py.pyimport('metalbrew_script');
   const filesystem = createFilesystem(py);
   filesystem.mount(files);
   kernel.reset(physical);
   Object.assign(owner, { py, kernel, filesystem });
-  downloads.release(Object.values(notebookResources(environment)).flat());
+  performance.measure('Lite Python · workspace', { start });
   emit('package', {});
+}
+async function loadNotebook(owner) {
+  const { py } = owner;
+  const start = performance.now();
+  await py.loadPackage(['pyodide-kernel', 'ipywidgets'], { messageCallback() {} });
+  performance.measure('Lite Python · Notebook packages', { start });
+  const imported = performance.now();
+  py.FS.writeFile('/home/pyodide/metalbrew_kernel.py', kernelSource);
+  const kernel = py.pyimport('metalbrew_kernel');
+  performance.measure('Lite Python · IPython', { start: imported });
+  kernel.adopt();
+  owner.kernel.destroy();
+  owner.kernel = kernel;
+  owner.notebook = true;
 }
 async function cancelTasks({ kernel, py } = workspace) {
   if (!kernel) return;
@@ -1471,61 +1613,12 @@ async function endClient(owner) {
   owner.robotRequest?.destroy();
   owner.kernel?.destroy();
 }
-async function shutdown() {
-  await Promise.all([...clients.values()].map(endClient));
-  if (workspace.interrupt) workspace.interrupt[0] = 0;
-  await cancelTasks();
-  workspace.cell = null;
-  workspace.stopped = false;
-}
-async function reuse(message) {
-  monitorJoints = false;
-  suspend();
-  await shutdown();
-  updateDevices([], [...devices.keys()]);
-  physical = false;
-  backendRoute = 0;
-  workspace.kernel?.reset(physical);
-  generation++;
-  for (const c of clients.values()) c.claimed.clear();
-  seed = message.modules;
-  workspace.filesystem?.mount(seed);
-  token = message.id;
-  workspace.refreshPackages?.(true);
-  states.clear();
-  if (data) reset(false);
-  progress('worker', 'done');
-  if (environment.engines?.includes('Jolt')) progress('particles', 'done');
-  for (const [step, keys] of Object.entries(notebookResources(environment))) {
-    if (!['simulation', 'ik'].includes(step)) continue;
-    for (const key of keys)
-      send('download', {
-        key,
-        size: manifest[key].size,
-        loaded: manifest[key].size,
-        cached: true,
-        done: true,
-      });
-    progress(step, 'done');
-  }
-  send('loaded', {
-    meta,
-    selected,
-    render: geometry(
-      mj,
-      model,
-      environment.physics.robots,
-      meta.visualBodies,
-      application?.runtime.meta.sharedGeoms,
-    ),
-  });
-  snapshot();
-}
 async function execute(owner, message) {
   const { id: session, claimed, interrupt } = owner;
   const emit = (type, value) => send(type, { ...value, session, cell: owner.cell });
   owner.interrupted = false;
   owner.commandSent = false;
+  owner.runningNotebook = message.notebook;
   owner.selected = message.selected ?? (physical ? realSelection : selected);
   owner.stopped = false;
   if (interrupt) interrupt[0] = 0;
@@ -1538,9 +1631,9 @@ async function execute(owner, message) {
     reply;
   try {
     if (owner.target && physical) reserve(activeSlots().get(owner.target), owner);
-    if (!owner.py) await (owner.preparing ?? startKernel(owner, owner === workspace ? seed : message.files));
+    if (!owner.py) await (owner.preparing ?? startKernel(owner, message.files));
     if (owner.stopped) return;
-    const { kernel, filesystem } = owner;
+    const { filesystem } = owner;
     if (message.rua !== undefined) {
       const result = await owner.robotRequest.callPromising(message.rua, owner.target);
       try {
@@ -1552,6 +1645,15 @@ async function execute(owner, message) {
       return;
     }
     filesystem.sync(message.changes);
+    if (
+      !owner.notebook &&
+      (message.notebook || message.cells.some((c) => owner.kernel.needs_notebook(c.source)))
+    ) {
+      emit('package', { name: 'Notebook' });
+      await loadNotebook(owner);
+      emit('package', {});
+    }
+    const { kernel } = owner;
     if (message.restart || fast) {
       await cancelTasks(owner);
       owner.cell = null;
@@ -1565,8 +1667,14 @@ async function execute(owner, message) {
       for (const [key, source] of claimed)
         if (source === item.id || !simulations.has(key)) claimed.delete(key);
       emit('cell', { state: 'running', count: kernel.execution_count() });
-      success = await kernel.execute(item.source, item.id, 'cell-request-' + ++requestSerial);
-      owner.refreshPackages();
+      const start = performance.now();
+      try {
+        success = await kernel.execute(item.source, item.id, 'cell-request-' + ++requestSerial);
+      } finally {
+        performance.clearMeasures('Lite Python · execute');
+        performance.measure('Lite Python · execute', { start });
+        owner.refreshPackages();
+      }
       emit('cell', { state: owner.stopped ? 'stopped' : success ? 'done' : 'error' });
       if (!success) break;
     }
@@ -1605,17 +1713,23 @@ async function execute(owner, message) {
 }
 self.onmessage = async ({ data: message }) => {
   try {
+    if (message.type === 'prepare' && !environment) {
+      [mj, preparedPython] = await Promise.all([
+        initMujoco(downloads),
+        pythonBase({ packages: ['numpy'] }),
+      ]);
+      downloads.release(['mujoco']);
+      preparedPython.pyimport('numpy').destroy();
+      send('prepared');
+      return;
+    }
     if (message.type === 'load') {
       try {
         await initialize(message);
       } catch (error) {
-        if (!message.environment.physics.scripts.has('scene/scripts/physics.js')) throw error;
+        if (!message.environment.physics?.scripts.has('scene/scripts/physics.js')) throw error;
         throw Error('Scene with scene/scripts/physics.js · ' + (error.message || error));
       }
-      return;
-    }
-    if (message.type === 'reuse') {
-      await reuse(message);
       return;
     }
     if (message.id !== token) return;
@@ -1644,8 +1758,10 @@ self.onmessage = async ({ data: message }) => {
       sensors.delete(key);
       if (!spec) return;
       const slot = activeSlots().get(owner.target);
-      const emit = (value) => send('rua-sample', { session, key, value, revision: message.revision });
-      if (!slot || (physical && slot.client !== owner)) return emit({ error: 'Sensor unavailable for this session' });
+      const emit = (value) => send('rua-sample', { session, key, value, revision: message.revision },
+        value.rgb ? [value.rgb.buffer] : undefined);
+      if (!slot || (physical && slot.client !== owner))
+        return emit({ error: 'Sensor unavailable for this session' });
       sensors.set(key, sampleSensor(spec, transport(slot, owner), emit));
       return;
     }
@@ -1685,7 +1801,10 @@ self.onmessage = async ({ data: message }) => {
           return;
         }
         teleopRequested = input.type === 'teleop' && input.enabled && !!environment.teleop;
-        if (!teleopRequested) {
+        if (teleopRequested) {
+          // A target joins this request and reports any failure through the normal robot fault path.
+          void application.prepareTeleop().catch(() => {});
+        } else {
           focus.targets = undefined;
           teleopInputs.clear();
           robot.release(input.type === 'task-stop' ? robot.task : 'teleop');
@@ -1698,6 +1817,8 @@ self.onmessage = async ({ data: message }) => {
           for (const value of input.inputs) teleopInputs.set(value.type + value.side, value);
         if (clock.active) snapshot(true);
         return;
+      } else if (input.type === 'reset-motion' || input.type === 'open-hands') {
+        if (!focus.client) sceneCommand(input);
       } else application?.control(input);
       snapshot();
       return;
@@ -1715,27 +1836,6 @@ self.onmessage = async ({ data: message }) => {
       updateDevices(message.added, message.removed, message.selected);
       return;
     }
-    if (message.type === 'backend') {
-      monitorJoints = false;
-      backendRoute = message.route;
-      suspend();
-      await shutdown();
-      if (message.route !== backendRoute) {
-        message.devices.forEach((d) => d.port.close());
-        return;
-      }
-      updateDevices([], [...devices.keys()]);
-      states.clear();
-      physical = message.backend === 'real';
-      if (physical) sceneError = '';
-      updateDevices(message.devices, [], message.selected);
-      if (!physical && data) reset();
-      generation++;
-      for (const c of clients.values()) c.claimed.clear();
-      workspace.kernel?.reset(physical);
-      send('backend-ready', { backend: physical ? 'real' : 'sim', route: message.route });
-      return;
-    }
     if (message.type === 'camera-result') {
       finishCapture(message.request, message.error, message.frame);
       return;
@@ -1743,18 +1843,6 @@ self.onmessage = async ({ data: message }) => {
     if (message.type === 'comm') {
       pendingComms.push(message);
       if (!workspace.run) drainComms();
-      return;
-    }
-    if (message.type === 'reset-scene') {
-      if (physical || executing() || occupied()) {
-        send('scene-reset-failed', { message: msg.kernel.controlActive });
-        return;
-      }
-      clock.stop();
-      clearControl();
-      await cancelTasks();
-      if (data) reset();
-      send('scene-reset');
       return;
     }
     if (message.type === 'prepare-rua' || message.type === 'run') {
@@ -1801,22 +1889,7 @@ self.onmessage = async ({ data: message }) => {
       finishControl(owner);
       if (!owner.run) send('finished', { session, stopped: true });
     } else if (message.type === 'drag' && !physical && clock.active) drag?.set(message.value);
-    else if (message.type === 'reset') {
-      clock.stop();
-      await shutdown();
-      if (!physical && data) reset();
-      states.clear();
-      workspace.claimed.clear();
-      seed = message.files;
-      workspace.filesystem?.mount(seed);
-      workspace.kernel?.reset(physical);
-      send('reset');
-    }
   } catch (error) {
-    if (message.type === 'reset-scene') {
-      send('scene-reset-failed', { message: error.message || String(error) });
-      return;
-    }
     self.postMessage({ type: 'error', id: message.id, message: error.message || String(error) });
   }
 };

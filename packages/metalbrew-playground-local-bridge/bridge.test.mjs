@@ -134,6 +134,22 @@ test('installed CLI and MCP share the selected Lite tab', { timeout: 30000 }, as
   await reply(third, 'status', { project: 'C' });
   assert.deepEqual(await connect, { project: 'C' });
 
+  // Collect both requests before replying, then complete them in reverse order.
+  const reads = ['one', 'two'].map((path) => command('call', 'read_file', JSON.stringify({ path })));
+  const a = await (await post('next', third)).json();
+  const b = await (await post('next', third)).json();
+  assert.notEqual(a.id, b.id);
+  const mutation = command('call', 'scene_command', '{"action":"scatter","seed":42}');
+  const next = post('next', third).then((r) => r.json());
+  await post('result', third, { id: b.id, result: b.input.path });
+  assert.equal((await post('result', third, { id: b.id, result: 'duplicate' })).status, 409);
+  await post('result', third, { id: a.id, result: a.input.path });
+  assert.deepEqual(await Promise.all(reads), ['one', 'two']);
+  const change = await next;
+  assert.equal(change.tool, 'scene_command');
+  await post('result', third, { id: change.id, result: { deskSeed: 42 } });
+  assert.deepEqual(await mutation, { deskSeed: 42 });
+
   const child = spawn(mcp[0], mcp.slice(1), { env });
   t.after(() => {
     child.kill();
@@ -164,5 +180,15 @@ test('installed CLI and MCP share the selected Lite tab', { timeout: 30000 }, as
   await post('leave', third);
   await pending;
   await assert.rejects(command('call', 'push'), /Disconnected/);
+  const refreshed = await register('C');
+  const after = await command('status');
+  assert.equal(after.connected, false);
+  assert.notEqual(after.tabs[1].id, state.tabs[1].id);
+  await assert.rejects(command('call', 'status'), /Disconnected/);
+  const restored = command('connect', '--agent', 'Codex', after.tabs[1].id);
+  await reply(refreshed, 'status', { project: 'C' });
+  assert.deepEqual(await restored, { project: 'C' });
+  await command('disconnect');
+  assert.equal((await command('status')).connected, false);
   await post('leave', second);
 });

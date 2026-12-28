@@ -64,15 +64,16 @@ function signaling() {
   return { post, store, values };
 }
 
-test('Mixed pairing codes route to the right publisher without a device selector', async () => {
+test('Four-digit pairing codes route to the right publisher without a device selector', async () => {
   const { post } = signaling();
   for (const cameraNode of [true, false]) {
     const prefix = cameraNode ? 'camera-' : '';
     const { code, room, device } = await (await post(prefix + 'register')).json();
-    assert.match(code, /^(?=.*[0-9])(?=.*[A-Z])[A-Z0-9]{4}$/);
+    assert.match(code, /^\d{4}$/);
+    assert.equal((await post('paths', { code: 'A1BC', cameraNode: 'auto' })).status, 400);
     assert.equal((await post('paths', { code, cameraNode: !cameraNode })).status, 410);
     const result = await (
-      await post('paths', { cameraNode: 'auto', code: code.toLowerCase(), sdp: 'v=0 offer' })
+      await post('paths', { cameraNode: 'auto', code, sdp: 'v=0 offer' })
     ).json();
     assert.equal(result.cameraNode, cameraNode);
     assert.equal(result.room, room);
@@ -91,20 +92,20 @@ test('Simultaneous camera and robot draws cannot overwrite a live code', async (
     resume = Promise.withResolvers();
   const write = store.setJSON;
   store.setJSON = async (key, value) => {
-    if (key.startsWith('code/') && key.endsWith('/A1BC')) {
+    if (key.startsWith('code/') && key.endsWith('/0101')) {
       published.resolve();
       await resume.promise;
     }
     return write(key, value);
   };
-  const gateway = post('register', {}, null, () => 'A1BC');
+  const gateway = post('register', {}, null, () => '0101');
   await published.promise;
-  const draw = ['A1BC', 'A2BC'];
+  const draw = ['0101', '0102'];
   const camera = await (await post('camera-register', {}, null, () => draw.shift())).json();
   resume.resolve();
   const robot = await (await gateway).json();
-  assert.equal(robot.code, 'A1BC');
-  assert.equal(camera.code, 'A2BC');
+  assert.equal(robot.code, '0101');
+  assert.equal(camera.code, '0102');
   assert.notEqual(robot.room, camera.room);
   assert.equal((await post('camera-register', {}, null, () => robot.code)).status, 409);
   assert.equal((await post('register', {}, null, () => camera.code)).status, 409);
@@ -122,11 +123,11 @@ test('An active code spans time buckets and is reusable only after expiry', asyn
   const { post } = signaling();
   const now = 1800000000000;
   const clock = t.mock.method(Date, 'now', () => now - 1);
-  const register = (route) => post(route, {}, null, () => '5ABC');
+  const register = (route) => post(route, {}, null, () => '5700');
   const original = await (await register('camera-register')).json();
   clock.mock.mockImplementation(() => now + 1);
   assert.equal((await register('register')).status, 409);
-  const result = await (await post('paths', { cameraNode: true, code: '5ABC', sdp: 'v=0 offer' })).json();
+  const result = await (await post('paths', { cameraNode: true, code: '5700', sdp: 'v=0 offer' })).json();
   assert.equal(result.room, original.room);
   clock.mock.mockImplementation(() => original.expiry);
   const next = await (await register('register')).json();

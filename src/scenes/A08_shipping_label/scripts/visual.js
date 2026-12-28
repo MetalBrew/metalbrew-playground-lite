@@ -89,7 +89,7 @@ class PaperView {
   }
 }
 
-export function initialize(root) {
+export function initialize({ root, nodes }) {
   const updateLaser = scannerLaser(root);
   const pieces = new Map();
   const canvas = document.createElement('canvas');
@@ -112,15 +112,20 @@ export function initialize(root) {
     next = new Vector3(),
     middle = new Vector3(),
     original = new Vector3();
-  return ({ status }, nodes) => {
+  return ({ status, reset }) => {
+    if (reset) {
+      for (const piece of pieces.values()) piece.remove();
+      pieces.clear();
+      revision = undefined;
+    }
     const data = status?.shipping;
     if (!data) return;
     if (data.revision !== revision && data.pieces.every((piece) => piece.index)) {
-      const reset = revision?.split(':')[0] !== data.revision.split(':')[0];
+      const changed = revision?.split(':')[0] !== data.revision.split(':')[0];
       revision = data.revision;
       const live = new Set(data.pieces.map((p) => p.id));
       for (const [id, view] of pieces)
-        if (reset || !live.has(id)) {
+        if (changed || !live.has(id)) {
           view.remove();
           pieces.delete(id);
         }

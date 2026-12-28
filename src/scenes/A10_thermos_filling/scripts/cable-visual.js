@@ -41,12 +41,12 @@ export function cableVisual(root, name) {
   )
     ends.reverse();
 
-  const offsets = links.map((link) => link.parent.userData.mujoco_body * 7);
-  const terminalOffset = terminal.parent.userData.mujoco_body * 7;
+  const bodies = links.map((link) => link.parent.userData.mujoco_body);
+  const terminalBody = terminal.parent.userData.mujoco_body;
   for (const link of links) link.removeFromParent();
   terminal.removeFromParent();
 
-  const count = offsets.length + ends.length;
+  const count = bodies.length + ends.length;
   const points = Array.from({ length: count }, () => new Vector3());
   const directions = Array.from({ length: count - 1 }, () => new Vector3());
   const lengths = new Float32Array(count - 1);
@@ -83,13 +83,19 @@ export function cableVisual(root, name) {
   const x = new Vector3(1, 0, 0),
     y = new Vector3(0, 1, 0);
 
-  return (poses) => {
-    for (let i = 0; i < offsets.length; i++) points[i].fromArray(poses, offsets[i]);
-    const k = terminalOffset;
+  return (poses, visualBodies) => {
+    const offset = (id) => (visualBodies?.[id] ?? id) * 7;
+    const k = offset(terminalBody);
+    if (k < 0 || k + 6 >= poses.length) return;
+    for (let i = 0; i < bodies.length; i++) {
+      const start = offset(bodies[i]);
+      if (start < 0 || start + 2 >= poses.length) return;
+      points[i].fromArray(poses, start);
+    }
     rotation.set(poses[k + 4], poses[k + 5], poses[k + 6], poses[k + 3]);
     world.fromArray(poses, k);
     for (let end = 0; end < ends.length; end++) {
-      points[offsets.length + end].copy(ends[end]).applyQuaternion(rotation).add(world);
+      points[bodies.length + end].copy(ends[end]).applyQuaternion(rotation).add(world);
     }
 
     for (let i = 0; i < directions.length; i++) {

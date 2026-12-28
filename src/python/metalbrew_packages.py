@@ -1,5 +1,4 @@
 import json
-from importlib.metadata import distributions
 from pathlib import Path
 from shlex import split
 
@@ -8,6 +7,8 @@ from pyodide.code import find_imports
 
 
 def versions():
+    from importlib.metadata import distributions
+
     return json.dumps(
         {d.name.lower().replace("_", "-"): d.version for d in distributions() if d.name}
     )

@@ -48,11 +48,17 @@ function close(leave = true) {
   clearTimeout(retry);
   const old = connection;
   connection = undefined;
-  if (leave && old?.key) void post(old, 'leave', {}).catch(() => {});
+  const leaving = leave && old?.key && post(old, 'leave', {}).catch(() => {});
   old?.abort();
   bridge.agent = null;
   bridge.connected = false;
   notify();
+  return leaving;
+}
+
+export async function disconnectBridge() {
+  await close();
+  if (bridge.enabled) void listen();
 }
 
 export function enableBridge(enabled) {

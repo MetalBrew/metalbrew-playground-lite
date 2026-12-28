@@ -58,7 +58,7 @@ function include(name) {
   required.set(name, item);
   item.depends.forEach(include);
 }
-['numpy', 'scipy', 'matplotlib', 'pillow', 'opencv-python', 'pyodide-kernel', 'ipywidgets'].forEach(include);
+['numpy', 'scipy', 'matplotlib', 'pillow', 'opencv-python', 'pyodide-kernel', 'ipywidgets', 'micropip'].forEach(include);
 await Promise.all(
   [...required.values()].map(async ({ name, file_name, sha256 }) => {
     const wheel = new URL(file_name, target);

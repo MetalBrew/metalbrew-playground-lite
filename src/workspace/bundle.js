@@ -8,7 +8,10 @@ import { projects, openWorkspace, parseDocument, isSceneScript } from './store.j
 import { createProject, projectSources } from './project.js';
 import { modelFolder, modelInputs, shared } from './assets.js';
 import { fileContent } from './filesystem.js';
-import { sceneModules, scriptSources } from './modules.js';
+import { associateModel, cache } from '../sandbox/cache.js';
+import { moduleInputs, sameInputs, trackFiles, inputsMatch } from './reload.js';
+import { projectPage } from '../sandbox/project.js';
+import { scriptSources } from './modules.js';
 
 const sources = import.meta.glob(['../scenes/*/ui/*.css', '../scenes/*/models/**/*.{xml,json}'], {
   query: '?raw',
@@ -161,7 +164,7 @@ async function authorizeModules({ files, state, base }, snapshot) {
   return true;
 }
 
-export async function physicsInputs(project) {
+export async function physicsInputs(project, scene) {
   const { files } = project;
 
   const values = {};
@@ -181,47 +184,84 @@ export async function physicsInputs(project) {
     if (path.startsWith('scene/scripts/') && path.endsWith('.json')) modules.set(path, value);
   }
   return {
-    ...(await modelInputs(project)),
+    ...(scene ?? (await modelInputs(project))),
     meta: physics,
     resources,
     scripts: modules,
   };
 }
 
-export async function loadProject(base, report, { demo = false, current } = {}) {
+const assemblies = cache(48 * 1024 ** 2);
+
+async function assembledPhysics(id, files, config) {
+  const previous = assemblies.get(id);
+  // Only these manifest fields affect MJCF assembly. A new home or a visual
+  // layer must not invalidate the compiled model.
+  const { scene: world, objects, mode, robots } = config;
+  const manifest = JSON.stringify({ scene: world, objects, mode, robots });
+  const snapshot = new Map(files);
+  snapshot.set('playground.json', manifest);
+  if (previous && inputsMatch(previous.inputs, snapshot)) return previous;
+  const project = trackFiles(snapshot);
+  const { prepareScene } = await import('./scene.js');
+  const scene = await prepareScene(project, config.objects);
+  const result = { inputs: project.inputs, scene, key: {} };
+  const size =
+    scene.xml.length * 2 + [...scene.assets.values()].reduce((sum, data) => sum + data.byteLength, 0);
+  assemblies.put(id, result, size);
+  return result;
+}
+
+export async function loadProject(base, report, { demo = false, current, previous } = {}) {
   const project = current?.id === base.id ? current : await projectFor(base, report);
   const { files } = project;
   const snapshot = new Map(files);
   const entry = configuredEntry(base, snapshot.get('playground.json'));
   if (!(await authorizeModules(project, snapshot))) throw Error(msg.createMode.interrupted);
-  const modules = sceneModules(snapshot);
+  const panelInputs = moduleInputs(snapshot, 'index');
+  const html = snapshot.get(entry.config.home.replace('{lang}', locale));
+  if (typeof html === 'string' && html.includes('assets/'))
+    for (const [path, value] of snapshot)
+      if (path.startsWith('scene/assets/') && html.includes(path.slice(6))) panelInputs.set(path, value);
+  // An unchanged panel with no command needs no extra realm. A real command
+  // starts fresh on every reset, including module-level variables and timers.
+  const skipCommand = !previous?.sceneCommand && sameInputs(previous?.panelInputs, panelInputs);
+  const pageTask = projectPage(snapshot, demo, entry.config.rendering, skipCommand);
+  const prepared = demo ? null : assembledPhysics(project.id, snapshot, entry.config);
+  let modules;
   try {
-    const code = await modules.load('scene/scripts/index.js');
-    const visual = await modules.load('scene/scripts/visual.js');
+    [modules] = await Promise.all([pageTask, prepared]);
+  } catch (error) {
+    void pageTask.then(
+      (page) => page.disposeModules(),
+      () => {},
+    );
+    throw error;
+  }
+  try {
     const camera = JSON.parse(snapshot.get(modelFolder + 'camera.json'));
     const page = {
-      ...code,
+      ...modules,
+      panelInputs,
       project,
       entry,
       camera,
-      visual,
-      asset: modules.asset,
       css: snapshot.get('scene/ui/panel.css'),
-      disposeModules: modules.dispose,
     };
     if (demo) {
       const info = JSON.parse(snapshot.get(entry.config.demo));
-      const { default: purify } = await import('dompurify');
-      const intro = purify.sanitize(snapshot.get(entry.config.home.replace('{lang}', locale)));
-      const rows = (await modules.load('scene/scripts/demo-status.js')).default;
-      const hooks = (await modules.load('scene/scripts/recording.js')).default;
-      return { ...page, info, intro, rows, hooks, bytes: snapshot.get(info.file) };
+      const intro = snapshot.get(entry.config.home.replace('{lang}', locale));
+      return { ...page, info, intro, bytes: snapshot.get(info.file) };
     }
-    const physics = await physicsInputs({ files: snapshot, base: project.base });
-    const { prepareScene } = await import('./scene.js');
-    Object.assign(physics, await prepareScene({ files: snapshot }, entry.config.objects, physics));
+    const { scene, key } = await prepared;
+    const physics = await physicsInputs({ files: snapshot }, scene);
+    associateModel(physics, key);
+    const visualInputs = moduleInputs(snapshot, 'visual');
+    checkWorkspaceModel(snapshot, entry.config.mode, physics, camera, visualInputs);
     return {
       ...page,
+      visualInputs,
+      assembly: key,
       notebook: project.book && parseDocument(files.get(project.book)),
       physics,
       needsReload(includeObjects = false) {
@@ -236,7 +276,7 @@ export async function loadProject(base, report, { demo = false, current } = {}) 
       },
     };
   } catch (error) {
-    modules.dispose();
+    modules.disposeModules();
     throw error;
   }
 }
@@ -247,14 +287,17 @@ function visualFile(uri) {
   return { local: new URL(uri, 'https://lite/' + modelFolder).pathname.slice(1) };
 }
 
-export function checkWorkspaceModel(files, mode, physics, camera) {
-  const doc = JSON.parse(files.get(modelFolder + 'scene.gltf'));
+export function checkWorkspaceModel(files, mode, physics, camera, inputs) {
+  const gltf = modelFolder + 'scene.gltf';
+  const doc = JSON.parse(files.get(gltf));
+  inputs?.set(gltf, files.get(gltf));
   checkModel(mode, modelFolder, physics.meta, camera, doc);
   for (const { uri, byteLength } of [...doc.buffers, ...(doc.images ?? [])]) {
     if (!uri) continue;
     const path = visualFile(uri);
     if (path.shared) continue;
     const data = files.get(path.local);
+    inputs?.set(path.local, data);
     if (!data || (byteLength && data.length < byteLength)) throw Error('Missing or incomplete ' + path.local);
   }
 }
@@ -287,7 +330,8 @@ export async function visualInputs(page, downloads) {
   const { files } = page.project;
   let gltf = files.get(modelFolder + 'scene.gltf');
   const doc = JSON.parse(gltf);
-  const urls = new Map();
+  const urls = new Map(),
+    sources = new Map();
   const live = page.physics && page.entry.config.mode === 'workcell';
   const buffers = live ? environmentBuffers(doc) : doc.buffers;
   if (live) gltf = JSON.stringify(doc);
@@ -297,8 +341,9 @@ export async function visualInputs(page, downloads) {
       const path = visualFile(uri);
       const bytes = path.shared ? (await downloads.load([path.shared]))[0] : files.get(path.local);
       if (bytes == null) throw Error('Missing ' + uri);
+      sources.set(uri, path.shared ?? bytes);
       urls.set(uri, typeof bytes === 'string' ? encode.encode(bytes) : bytes);
     }),
   );
-  return { gltf, urls, extension: page.visual };
+  return { gltf, urls, sources, extension: page.visual };
 }

@@ -27,7 +27,6 @@ export function createPermission(confirm, interrupt) {
       end();
       run = {
         agent: owner === 'agent' || owner === 'rua',
-        rua: owner === 'rua',
         source,
         grants: new Map([].concat(device).map((item) => [item, {}])),
         controller: new AbortController(),
@@ -38,7 +37,7 @@ export function createPermission(confirm, interrupt) {
       const current = run;
       const grant = current?.grants.get(device);
       if (!grant) return false;
-      if (!current.agent || current.rua || mode === 'full') grant.allowed = true;
+      if (!current.agent || mode === 'full') grant.allowed = true;
       else if (mode === 'ask' && !grant.decision) {
         grant.decision = confirm(
           device.id + ' · ' + device.info.id,

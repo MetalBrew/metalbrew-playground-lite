@@ -15,13 +15,12 @@ export function loadingStepRows(steps) {
     .join('');
 }
 
-export function updateLoadingSteps(rows, done, { allPending = false } = {}) {
+export function updateLoadingSteps(rows, done) {
   const current = done.indexOf(false);
   for (let i = 0; i < rows.length; i++) {
     updateLoadingStep(rows[i], {
       done: done[i],
       current: i === current,
-      active: allPending || i === current,
     });
   }
   return current;

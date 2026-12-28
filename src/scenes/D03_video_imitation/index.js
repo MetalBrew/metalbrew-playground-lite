@@ -1,3 +1,4 @@
+import { pythonStatus } from '../../notebook/environment.js';
 import { loadIdle, idlePreview } from '../../simulation/idle.js';
 import { motion } from '../../ui/lite-motion.js';
 import { msg } from '../../locales/index.js';
@@ -199,7 +200,7 @@ const entryMarkup = () => `<div class="video-imitation-entry" hidden>
   <section class="video-imitation-upload" inert>
     <svg class="video-imitation-upload-ring" aria-hidden="true"><rect></rect><rect pathLength="100"></rect></svg>
     <header><span class="video-imitation-percent" role="progressbar" aria-label="${msg.video.progress}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></span><div class="video-imitation-file-name"><strong></strong><span></span></div></header>
-    <div class="loading-steps video-imitation-progress"><ol>${loadingStepRows(steps.map(({ label, compute }) => ({ label, extra: compute ? '<small></small>' : '' })))}</ol></div>
+    <div class="video-imitation-progress"><ol>${loadingStepRows(steps.map(({ label, compute }) => ({ label, extra: compute ? '<small></small>' : '' })))}</ol></div>
     <p class="video-imitation-error" role="status" hidden></p>
     <button type="button" class="video-imitation-cancel">${icon('close', 18)}<span>${msg.video.cancel}</span></button>
   </section>
@@ -292,7 +293,7 @@ function videoCard(film, play, remove) {
 export function createStudio({ stage, environment, generation, resource, progress, onError }) {
   const model = environment.scene;
   const downloads = new Downloads(resource);
-  let visual, sidebar, topbar, runtime, releaseEdges;
+  let disposeIntro, visual, sidebar, topbar, runtime, releaseEdges;
   let catalog = films;
   let elements,
     player,
@@ -839,7 +840,7 @@ export function createStudio({ stage, environment, generation, resource, progres
           else if (data.type === 'download') resource(data);
           else if (data.type === 'package') {
             const label = elements?.detail.querySelector('.notebook-running-label');
-            if (label) label.textContent = data.name ? msg.notebook.installing(data.name) : '';
+            if (label) label.textContent = pythonStatus(data);
           }
         },
         error: (error) => onError(error.message),
@@ -860,7 +861,7 @@ export function createStudio({ stage, environment, generation, resource, progres
     mount(panels) {
       elements = panels;
       const { interaction } = elements;
-      mountStudioPanels(panels, scene, intro);
+      disposeIntro = mountStudioPanels(panels, scene, intro);
       const library = (elements.library = insertStudioLibrary(
         interaction,
         msg.video.list,
@@ -1120,6 +1121,7 @@ export function createStudio({ stage, environment, generation, resource, progres
     dispose({ preserveUI = false } = {}) {
       disposed = true;
       sidebar?.freeze();
+      disposeIntro?.();
       topbar?.dispose();
       releaseEdges?.();
       runClock(false);

@@ -1,3 +1,4 @@
+import { sandboxBundles } from './resources/edgeone/sandbox.mjs';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { createReadStream, readdirSync, readFileSync, copyFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -246,7 +247,11 @@ const bridgeRoot = join(root, 'packages/metalbrew-playground-local-bridge');
 function bridgeSource(path, revision = 'master') {
   const source = readFileSync(join(bridgeRoot, bridgeFiles.get(path)));
   if (path !== '/bridge.md') return source;
-  let guide = source.toString().replaceAll('/master/packages/', '/' + revision + '/packages/');
+  const { version } = JSON.parse(readFileSync(join(bridgeRoot, 'package.json'), 'utf8'));
+  let guide = source
+    .toString()
+    .replace('[bridge-version]', version)
+    .replaceAll('/master/packages/', '/' + revision + '/packages/');
   for (const [url, file] of bridgeFiles) {
     if (url === path) continue;
     const hash = createHash('sha256').update(readFileSync(join(bridgeRoot, file))).digest('hex');
@@ -281,6 +286,7 @@ export default defineConfig(({ command, mode }) => ({
     command === 'serve' &&
       apiDevelopment(loadEnv(mode, root, ['ADMIN_PASSWORD', 'PLAYGROUND_SIM2REAL_DEVICE_KEY'])),
     iconPark(),
+    sandboxBundles(root),
     {
       name: 'bridge-guide',
       configureServer(server) {

@@ -1,4 +1,5 @@
 import { coverPath } from '../resources/workshop/archive.mjs';
+import { source as sandboxSource } from './sandbox/frame.js';
 import { motion } from './ui/lite-motion.js';
 import { locale, msg } from './locales/index.js';
 import { handSkill } from './teleop/hand-skills.js';
@@ -7,7 +8,14 @@ import { createUI } from './ui/workspace.js';
 import { projects } from './workspace/store.js';
 import { layout } from './workspace/layout.js';
 import { configuredEntry, projectEnvironment } from './workspace/config.js';
-import { workshop, sceneEntry, sceneCategory, firstScene, routeScene, setSceneRoute } from './scenes/index.js';
+import {
+  workshop,
+  sceneEntry,
+  sceneCategory,
+  firstScene,
+  routeScene,
+  setSceneRoute,
+} from './scenes/index.js';
 import { loadDemo, demoFor, controllerResources } from './demos/index.js';
 import { currentTheme, observeTheme } from './ui/theme.js';
 import observer from 'virtual:playground-observer';
@@ -23,7 +31,8 @@ import {
   previewZoom,
 } from './scenes/resources.js';
 import { canTeleop } from './ui/device.js';
-import { notebookResources } from './notebook/environment.js';
+import { createNotebookRuntime, releaseSpare } from './notebook/runtime.js';
+import { simulationResources, pythonResources } from './notebook/environment.js';
 import { idleRobots } from './sim2real/session.js';
 import { loadingPlan } from './ui/loading-screen.js';
 import {
@@ -37,7 +46,12 @@ import {
 
 const canvas = document.querySelector('#scene');
 const sceneView = document.querySelector('#scene-view');
+sceneView.style.setProperty('--loading-fade', motion.loadingFade + 'ms');
 sceneView.style.setProperty('--scene-transition-duration', `${motion.scene.duration}ms`);
+const resetIndicator = document.createElement('div');
+resetIndicator.className = 'reset-indicator';
+resetIndicator.setAttribute('aria-hidden', 'true');
+sceneView.append(resetIndicator);
 let stage,
   wristCameraView,
   wristCamerasDirty = false;
@@ -62,13 +76,18 @@ function setWorkspaceURL(name, demo) {
 }
 async function ensureStage() {
   if (stage || !workspaceActive) return;
-  const [scene, { createCameraCapture }, { createWristCameraView }] = await Promise.all([
+  const [scene, { openViewport }, { createCameraCapture }, { createWristCameraView }] = await Promise.all([
     import('./rendering/stage.js'),
+    import('./rendering/private.js'),
     import('./notebook/camera.js'),
     import('./rendering/wrist-camera-view.js'),
   ]);
   if (stage || !workspaceActive) return;
-  const next = scene.createStage(canvas, { afterRender: drawWristCameras, onResize: syncViewInsets });
+  const next = scene.createStage(canvas, {
+    openViewport,
+    afterRender: drawWristCameras,
+    onResize: syncViewInsets,
+  });
   try {
     next.captureCamera = createCameraCapture(next);
     wristCameraView = createWristCameraView(next, ui.toast);
@@ -113,21 +132,6 @@ function clearPreview() {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = null;
 }
-function releasePreview() {
-  if (!preview.classList.contains('visible') || motion.reduced()) {
-    clearPreview();
-    return;
-  }
-  previewName = null;
-  const request = ++previewRequest;
-  preview.classList.remove('visible');
-  const fade = preview.getAnimations().find(({ transitionProperty }) => transitionProperty === 'opacity');
-  const clear = () => {
-    if (request === previewRequest) clearPreview();
-  };
-  if (fade) void fade.finished.then(clear, clear);
-  else clear();
-}
 async function preparePreview(name, generation) {
   previewName = name;
   const request = ++previewRequest,
@@ -163,12 +167,17 @@ async function preparePreview(name, generation) {
 observeTheme(() => {
   if (previewName) void preparePreview(previewName, id);
 });
-function captureScene() {
+function captureScene(bitmap) {
   if (!stage) return;
   fadeCanvas.width = canvas.width;
   fadeCanvas.height = canvas.height;
-  stage.renderFrame();
-  fadeContext.drawImage(canvas, 0, 0);
+  if (bitmap) {
+    fadeContext.drawImage(bitmap, 0, 0, fadeCanvas.width, fadeCanvas.height);
+    bitmap.close();
+  } else if (!stage.viewport) {
+    stage.renderFrame();
+    fadeContext.drawImage(canvas, 0, 0);
+  }
   if (preview.classList.contains('visible') && preview.naturalWidth) {
     const imageBounds = preview.getBoundingClientRect(),
       canvasBounds = canvas.getBoundingClientRect();
@@ -191,11 +200,8 @@ function cancelSceneReveal() {
   revealAnimation = null;
 }
 
-function revealModel(nextVisual, apply, studio) {
-  const loading = document.body.classList.contains('is-loading');
-  apply();
-  stage?.setModel(nextVisual?.scene ?? null, { frameCamera: false, studio });
-  if (loading) return;
+function revealModel() {
+  if (document.body.classList.contains('is-loading')) return;
   clearPreview();
   fadeCanvas.style.opacity = '';
   if (document.body.classList.contains('is-switching') && !motion.reduced()) {
@@ -213,8 +219,7 @@ function revealModel(nextVisual, apply, studio) {
 let releaseLoading = () => {};
 let worker,
   workerStarted = false,
-  notebookSession,
-  notebookRuntime;
+  notebookSession;
 function ensureWorker() {
   if (worker) return;
   workerStarted = false;
@@ -357,7 +362,7 @@ const ui = createUI(
     loading(value) {
       stage?.setLoading(value);
     },
-    releasePreview,
+    clearPreview,
     renderXR: (...args) => xr.render(...args),
     stopXR: () => xr.stop(),
     xrScale: (value) => (value === undefined ? xr.scale : xr.setScale(value)),
@@ -381,13 +386,16 @@ const ui = createUI(
 const panels = document.querySelector('.right-panels');
 const navigation = document.querySelector('.left-panels');
 const workspaceRoot = panels.parentElement;
+const loadingScreen = document.getElementById('loading-screen');
 let sheetPosition;
 function applyViewInsets(insets) {
   stage?.setViewInsets(insets);
   const { left = 0, right = 0, top = 0, bottom = 0, zoom = 1 } = insets ?? {};
   sceneView.style.setProperty('--scene-preview-height', `${100 * zoom}%`);
   sceneView.style.setProperty('--scene-offset-x', `${(left - right) / 2}px`);
-  sceneView.style.setProperty('--scene-offset-y', `${(top - bottom) / 2}px`);
+  for (const element of [sceneView, loadingScreen]) {
+    element.style.setProperty('--scene-offset-y', `${(top - bottom) / 2}px`);
+  }
 }
 function syncViewInsets() {
   if (narrowWorkspace()) {
@@ -482,11 +490,9 @@ function workspaceEnvironment(entry) {
   return { ...projectEnvironment(entry.config), teleop: canTeleop(entry) };
 }
 function startNotebook(module, page, generation, name) {
-  const runtime = module.createNotebookRuntime({
-    ...workspaceEnvironment(page.entry),
-    physics: page.physics,
-  });
-  const client = module.createNotebook({
+  const createRuntime = ({ entry, physics }) =>
+    createNotebookRuntime({ ...workspaceEnvironment(entry), physics });
+  return module.createNotebook({
     page,
     stage,
     generation,
@@ -495,25 +501,61 @@ function startNotebook(module, page, generation, name) {
       if (generation === id) ui.progress(step, status);
     },
     onError: ui.toast,
-    async reload(preparedPage, current) {
-      if (!preparedPage) return loadSelection(name);
-      const next = startNotebook(module, preparedPage, generation + 1, name);
+    reload: () => loadSelection(name),
+    createRuntime,
+    async prepareVisual(next) {
+      const { visualInputs } = await import('./workspace/bundle.js');
+      const source = await visualInputs(next, downloads);
+      const model = await stage.loadModel(next.entry.preview, downloads, undefined, source, name);
       try {
-        await next.client.ready;
-        if (generation !== id || !current()) throw Error('Scene changed during reload');
+        await model.prepareRobots(next.physics.robots);
+        return model;
       } catch (error) {
-        next.client.dispose();
-        next.runtime.dispose();
+        model.dispose();
         throw error;
       }
-      return loadSelection(name, { prepared: next });
+    },
+    replaceVisual(next, model, cameraChanged) {
+      const previous = visual;
+      targets = metadata = null;
+      pendingInputs = unsentInputs = {};
+      visual = model;
+      modelName = next.entry.preview;
+      if (cameraChanged) stage.setCamera(next.camera.camera);
+      stage.setModel(model.scene, { frameCamera: false });
+      wristCamerasDirty = true;
+      // Keep the old private frame as a still until the new viewport has
+      // rendered the selected camera. No readback or new bitmap is needed.
+      if (previous !== model) previous.viewport?.show(true);
+      const index = workshop.items.findIndex((item) => item.id === name);
+      if (index >= 0 && JSON.stringify(workshop.items[index].config) !== JSON.stringify(next.entry.config)) {
+        workshop.items[index] = next.entry;
+        window.dispatchEvent(new Event('workshopchange'));
+      }
+      if (previous !== model) return previous.dispose;
+    },
+    showReset(value) {
+      if (generation !== id) return;
+      sceneView.classList.toggle('is-resetting', value);
+      sceneView.setAttribute('aria-busy', String(value));
+      // Start the transitions before model preparation can occupy the next frame.
+      if (value && document.timeline.currentTime != null)
+        for (const animation of sceneView.getAnimations({ subtree: true })) {
+          const target = animation.effect?.target;
+          if (
+            (target === sceneView || target === resetIndicator) &&
+            animation.transitionProperty === 'opacity'
+          )
+            animation.startTime = document.timeline.currentTime;
+        }
     },
     setEffector(name) {
       grippers = name === 'gripper';
       ui.setGrippers(grippers);
     },
     onFrame(frame, meta) {
-      if (generation !== id || !frame.targets) return;
+      if (generation !== id) return;
+      if (!frame.targets) return ui.observe(frame.status);
       if (metadata !== meta) {
         metadata = meta;
         xr.setScene(meta);
@@ -523,28 +565,17 @@ function startNotebook(module, page, generation, name) {
       pendingInputs = {};
     },
     wristCameras: ui.wristCameras,
-    runtime,
+    runtime: createRuntime(page),
     sim2real: !observer && !readOnlyDevice,
   });
-  return { runtime, client, page };
 }
 
 async function loadSelection(
   name,
-  {
-    prepared,
-    demo = null,
-    demoAssets = null,
-    playerModule = null,
-    immediateLoading = false,
-    startup = false,
-  } = {},
+  { demo = null, demoAssets = null, playerModule = null, immediateLoading = false, startup = false } = {},
 ) {
-  const preparedPage = prepared?.page;
   let entry = demo?.page.entry ?? sceneEntry(name);
   if (!entry || !workspaceActive || (!observer && !canOpenOnDevice(name))) {
-    prepared?.client.dispose();
-    prepared?.runtime.dispose();
     demoAssets?.dispose();
     return;
   }
@@ -553,7 +584,7 @@ async function loadSelection(
     const source = state?.changes.get('playground.json') ?? state?.base?.get('playground.json');
     if (source != null) {
       try {
-        entry = preparedPage?.entry ?? configuredEntry(entry, source);
+        entry = configuredEntry(entry, source);
         const index = workshop.items.findIndex((item) => item.id === name);
         if (index >= 0 && JSON.stringify(workshop.items[index].config) !== JSON.stringify(entry.config)) {
           workshop.items[index] = entry;
@@ -563,12 +594,35 @@ async function loadSelection(
         ui.toast(error.message);
       }
     }
+    // Only fetch static code here. No project code runs before the switch.
+    for (const bundle of ['notebook', 'page', ...(entry.config.rendering === 'private' ? ['viewport'] : [])])
+      void sandboxSource(bundle).catch(() => {});
   }
   const request = ++selectionRequest;
-  const needsStage = !stage;
-  const returningToScene = current === name && !!visual;
   if (!demo) immediateLoading ||= document.body.classList.contains('workspace-entry');
   const crossCategory = Boolean(current && id > 0 && sceneCategory(current) !== sceneCategory(name));
+  let frozen, incoming;
+  if (stage?.viewport && !immediateLoading && !demo && !crossCategory) {
+    // A slow or closing sandbox must not delay navigation for a GPU readback.
+    if (entry.workspace && current !== name && !observer && !projects.get(name)?.base) {
+      // Start fetching the next immutable bundle while capturing the outgoing frame.
+      incoming = import('./workspace/bundle.js').then(({ projectFor }) => projectFor(entry));
+      incoming.catch(() => {});
+    }
+    const capture = stage.screenshot().catch(() => null);
+    frozen = await Promise.race([
+      capture,
+      new Promise((resolve) => setTimeout(resolve, motion.loadingDelay)),
+    ]);
+    if (!frozen) void capture.then((bitmap) => bitmap?.close());
+    if (request !== selectionRequest) {
+      frozen?.close();
+      demoAssets?.dispose();
+      return;
+    }
+  }
+  const needsStage = !stage;
+  const returningToScene = current === name && !!visual;
   const releaseUI = notebookSession?.dispose({ preserveUI: true });
   if (current !== name || demo) idleRobots();
   notebookSession = null;
@@ -577,14 +631,14 @@ async function loadSelection(
   ui.setGrippers(grippers);
   const notebookEntry =
     entry.workspace && !demo && !(observer && entry.teleop) && workspaceEnvironment(entry);
-  notebookRuntime?.dispose();
-  notebookRuntime = null;
+  if (!notebookEntry) releaseSpare();
   const key = demo?.model ?? entry.studio?.scene ?? entry.preview;
   const retainedVisual =
     visual &&
     (current === name || (entry.studio && sceneEntry(current)?.studio)) &&
     !demo &&
     !notebookEntry &&
+    !visual.viewport &&
     scenes[modelName] &&
     scenes[key] &&
     resourceIdentity(modelResources(modelName)) === resourceIdentity(modelResources(key))
@@ -603,6 +657,8 @@ async function loadSelection(
   current = name;
   if (entry.teleop === false || demo) stopInputs();
   const loadingStarted = performance.now();
+  sceneView.classList.remove('is-resetting');
+  sceneView.removeAttribute('aria-busy');
   const generation = ++id;
   const modelProgress = demo
     ? undefined
@@ -615,9 +671,12 @@ async function loadSelection(
   document.body.classList.toggle('is-switching', switching);
   cancelSceneReveal();
   if (switching) {
-    captureScene();
+    captureScene(frozen);
     fadeCanvas.style.opacity = '1';
-  } else fadeCanvas.style.opacity = '';
+  } else {
+    frozen?.close();
+    fadeCanvas.style.opacity = '';
+  }
   ui.cancelLoadingExit();
   function showPreview(available) {
     if (!available || generation !== id || !preparing) return;
@@ -646,13 +705,16 @@ async function loadSelection(
   function progress(step, status = 'done') {
     if (!demo && generation === id) ui.progress(step, status);
   }
-  function enterScene(nextVisual, key, commitPanel, apply = () => {}, interactive = false) {
+  async function enterScene(nextVisual, key, commitPanel, apply = () => {}, interactive = false) {
     if (generation !== id) return false;
     preparing = false;
     commitPanel();
     syncViewInsets();
-    revealModel(nextVisual, apply, !!entry.studio);
+    apply();
+    stage?.setModel(nextVisual?.scene ?? null, { frameCamera: false, studio: !!entry.studio });
+    if (stage?.viewport) await stage.present();
     if (generation !== id) return false;
+    revealModel();
     visual = nextVisual;
     modelName = key;
     progress('ready');
@@ -720,7 +782,7 @@ async function loadSelection(
     });
     const resources = {};
     if (notebookEntry || entry.studio) {
-      const { simulation, ik } = notebookResources(notebookEntry || entry.studio);
+      const { simulation, ik } = simulationResources(notebookEntry || entry.studio);
       resources.simulation = simulation.filter((key) => key !== 'jolt');
       if (ik) resources.ik = ik;
       if (simulation.includes('jolt')) resources.particles = ['jolt'];
@@ -733,24 +795,23 @@ async function loadSelection(
     for (const step of steps) step.resources = resources[step.id] ?? [];
     ui.loading(steps, immediateLoading);
     if (startup) progress('workspace');
-    if (prepared) {
-      for (const id of ['worker', 'simulation', 'particles', 'ik']) progress(id);
-    }
   }
   const bundle = notebookEntry && import('./workspace/bundle.js');
   const sceneModule = demo
     ? null
-    : preparedPage
-      ? Promise.resolve(preparedPage)
-      : notebookEntry
-        ? bundle.then((module) =>
-            module.loadProject(sceneEntry(name), (file) => {
+    : notebookEntry
+      ? bundle.then(async (module) =>
+          module.loadProject(
+            sceneEntry(name),
+            (file) => {
               if (generation === id) ui.resource(file, 'scene');
-            }),
-          )
-        : entry.workspace
-          ? import('./workspace/project.js').then((module) => module.readIntroduction(entry))
-          : entry.load();
+            },
+            { current: await incoming },
+          ),
+        )
+      : entry.workspace
+        ? import('./workspace/project.js').then((module) => module.readIntroduction(entry))
+        : entry.load();
   const panel = !demo && ui.scenePanel(sceneModule, !!notebookEntry, entry);
   const authoringModule = demo
     ? null
@@ -767,10 +828,8 @@ async function loadSelection(
   }
   function discardSelection() {
     cancelPreparation();
-    prepared?.client.dispose();
-    prepared?.runtime.dispose();
     demoAssets?.dispose();
-    if (notebookEntry && !prepared)
+    if (notebookEntry)
       void sceneModule.then(
         (page) => page.disposeModules(),
         () => {},
@@ -810,11 +869,13 @@ async function loadSelection(
       model.update(demo.frames[0]);
       preparing = false;
       stage.setModel(model.scene, { frameCamera: false });
+      if (stage.viewport) await stage.present();
+      if (generation !== id) return;
       visual = model;
       modelName = key;
       pendingVisual = null;
       playerAssets = null;
-      await presentDemo(demo, playerModule, demoAssets, generation, returningToScene);
+      presentDemo(demo, playerModule, demoAssets, returningToScene);
     } catch (error) {
       cancelPreparation();
       if (generation === id) failScene(error);
@@ -822,7 +883,8 @@ async function loadSelection(
     return;
   }
   if (entry.studio || notebookEntry) {
-    worker?.postMessage({ type: 'stop', id });
+    worker?.terminate();
+    worker = null;
     const studio = entry.studio;
     let client;
     async function startClient() {
@@ -841,12 +903,14 @@ async function loadSelection(
         });
       } else {
         stage.setCamera(page.camera.camera);
-        const next = prepared ?? startNotebook(module, page, generation, name);
-        notebookRuntime = next.runtime;
-        client = next.client;
+        client = startNotebook(module, page, generation, name);
       }
       notebookSession = client;
-      const display = async () => prepareVisual(key, await (await bundle).visualInputs(page, downloads));
+      const display = async () => {
+        const model = await prepareVisual(key, await (await bundle).visualInputs(page, downloads));
+        await model.prepareRobots(page.physics.robots);
+        return model;
+      };
       const [, model] = await Promise.all([client.ready, !studio && display()]);
       return { page, model };
     }
@@ -861,25 +925,28 @@ async function loadSelection(
       const nextVisual = studioModel || session.model;
       if (generation !== id) return;
       progress('ready', 0.4);
-      if (!studio) await nextVisual.prepareRobots(page.physics.robots);
-      if (generation !== id) return;
       const mountPanel = () => commitPanel(() => client.mount(ui.authoringPanels()));
-      if (!enterScene(nextVisual, key, mountPanel, () => client.attach(nextVisual))) return;
+      if (!(await enterScene(nextVisual, key, mountPanel, () => client.attach(nextVisual)))) return;
+      if (generation !== id) return;
       pendingVisual = null;
       ready = true;
       if (!studio) ui.setReady(true);
-      return await client.enableInputs?.();
+      const result = await client.enableInputs?.();
+      if (!observer && !result?.error && !navigator.connection?.saveData) {
+        // Let the first interactive frame paint before starting low-priority I/O.
+        requestAnimationFrame(() => {
+          if (generation === id && ready) downloads.prefetch(pythonResources(notebookEntry || studio));
+        });
+      }
+      return result;
     } catch (error) {
       if (client) cancelPreparation();
       else discardSelection();
       if (generation === id) {
         notebookSession?.dispose();
         notebookSession = null;
-        notebookRuntime?.dispose();
-        notebookRuntime = null;
         failScene(error);
       }
-      if (prepared) throw error;
     }
     return;
   }
@@ -891,7 +958,7 @@ async function loadSelection(
     worker.postMessage({ type: 'load', id: generation, name: key, sceneId: name });
     const [nextVisual, first, commitPanel] = await Promise.all([prepareVisual(key), physical, panel]);
     if (generation !== id) return;
-    if (!enterScene(nextVisual, key, commitPanel, () => nextVisual.update(first), true)) return;
+    if (!(await enterScene(nextVisual, key, commitPanel, () => nextVisual.update(first), true))) return;
     pendingVisual = null;
     metadata = first.metadata;
     targets = first.targets;
@@ -944,6 +1011,7 @@ function onWorkerError(event) {
   } else failScene(error);
 }
 function failScene(error) {
+  releaseSpare();
   downloads.cancel();
   demoRequest?.abort();
   demoLoading = null;
@@ -1019,12 +1087,7 @@ function updateTeleop(frame) {
   ui.observe(frame.status);
 }
 
-async function presentDemo(data, module, assets, generation, returningToScene) {
-  if (generation !== id) {
-    assets.dispose();
-    return;
-  }
-  demoLoading?.complete();
+function presentDemo(data, module, assets, returningToScene) {
   const container = ui.beginDemo();
   if (narrowWorkspace()) syncViewInsets();
   const mounts = data.page.info.wristCameras;
@@ -1071,23 +1134,20 @@ async function startDemo(name) {
     ]),
   );
   let page;
-  let record = { loaded: 0, total: 0, done: false },
-    prepared = false,
-    timer,
+  let record = { loaded: 0, total: 0 },
     assets;
   function progress() {
     const values = [...files.values()],
       network = values.filter((file) => file.cached !== true);
     const total = record.total + network.reduce((sum, file) => sum + file.size, 0),
       loaded = record.loaded + network.reduce((sum, file) => sum + file.loaded, 0);
-    ui.demoProgress(
-      prepared
-        ? 100
-        : record.total && values.every((file) => file.cached !== null)
-          ? Math.min(99, (loaded / total) * 100)
-          : 0,
-      [record.done, values.every((file) => file.done), prepared],
-    );
+    if (request.signal.aborted || demoLoading !== loading) return;
+    const known = record.total && values.every((file) => file.cached !== null);
+    ui.demoProgress(known ? Math.min(99, (loaded / total) * 100) : 0, [
+      !!record.done,
+      values.every((file) => file.done),
+      false,
+    ]);
   }
   const loading = {
     resource(file) {
@@ -1095,10 +1155,6 @@ async function startDemo(name) {
         files.set(file.key, file);
         progress();
       }
-    },
-    complete() {
-      prepared = true;
-      progress();
     },
   };
   demoLoading = loading;
@@ -1113,12 +1169,6 @@ async function startDemo(name) {
     });
     if (request.signal.aborted || generation !== id) return;
     const camera = stage.transitionCamera(page.camera.camera);
-    timer = setTimeout(() => {
-      if (!request.signal.aborted) {
-        ui.prepareDemo();
-        progress();
-      }
-    }, 180);
     const moduleTask = import('./demos/player.js');
     const assetsTask = moduleTask
       .then((module) => module.loadControllers(downloads))
@@ -1137,11 +1187,6 @@ async function startDemo(name) {
       camera,
     ]);
     if (request.signal.aborted || generation !== id) return;
-    clearTimeout(timer);
-    if (!document.querySelector('#demo-panel')) {
-      ui.prepareDemo();
-      progress();
-    }
     const owned = assets;
     assets = null;
     data.page = page;
@@ -1158,7 +1203,6 @@ async function startDemo(name) {
       }
     }
   } finally {
-    clearTimeout(timer);
     assets?.dispose();
     page?.disposeModules();
     if (demoRequest === request) demoRequest = null;
@@ -1197,6 +1241,9 @@ async function openWorkspace(name, demo, { immediateLoading = false, startup = f
 function leaveWorkspace({ preserveUI = false } = {}) {
   if (!workspaceActive) return;
   workspaceActive = false;
+  releaseSpare();
+  sceneView.classList.remove('is-resetting');
+  sceneView.removeAttribute('aria-busy');
   selectionRequest++;
   id++;
   ready = false;
@@ -1211,7 +1258,7 @@ function leaveWorkspace({ preserveUI = false } = {}) {
   demoLoading = null;
   downloads.cancel();
   stage?.setTick(null);
-  if (stage && visual) {
+  if (stage && visual && !stage.viewport) {
     captureScene();
     fadeCanvas.style.opacity = '1';
   }
@@ -1221,8 +1268,6 @@ function leaveWorkspace({ preserveUI = false } = {}) {
   const releaseUI = notebookSession?.dispose({ preserveUI });
   idleRobots();
   notebookSession = null;
-  notebookRuntime?.dispose();
-  notebookRuntime = null;
   worker?.terminate();
   worker = null;
   xr.stop();
@@ -1258,13 +1303,13 @@ window.addEventListener('pagehide', (event) => {
   gesture.stop();
   if (!event.persisted) {
     layoutObserver.disconnect();
+    releaseSpare();
     downloads.cancel();
     ready = false;
     demoPlayer?.dispose();
     demoRequest?.abort();
     worker?.terminate();
     notebookSession?.dispose();
-    notebookRuntime?.dispose();
     xr.dispose();
     phone.dispose();
     visual?.dispose();

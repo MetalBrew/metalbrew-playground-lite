@@ -2,6 +2,8 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import loadMujoco from '@mujoco/mujoco';
+import { z } from 'zod/mini';
+import { sceneCommand } from '../scripts/index.js';
 import { loadModels } from '../../../simulation/engine.js';
 import { resolveReferences } from '../../../simulation/references.js';
 import { scatter } from '../scripts/layout.js';
@@ -29,6 +31,18 @@ function scene(t) {
   }
   return { runtime, pose, advance };
 }
+
+test('Desk commands share the panel seed range, replay, wrap and reference semantics', () => {
+  const schema = z.strictObject(sceneCommand.schema(z));
+  const command = (action, seed) => sceneCommand.message(schema.parse({ action, seed }), { deskSeed: 42 });
+  assert.deepEqual(command('scatter'), { type: 'desk-layout', seed: 42, reference: false });
+  assert.equal(command('scatter', 0).seed, 0);
+  assert.equal(command('next-seed').seed, 43);
+  assert.equal(command('next-seed', 999999).seed, 0);
+  assert.deepEqual(command('reference'), { type: 'desk-layout', seed: 42, reference: true });
+  for (const seed of [-1, 0.1, 1000000]) assert.throws(() => command('scatter', seed));
+  assert.throws(() => command('reset'));
+});
 
 test('Seeded layouts replay without penetration or unintended credit', (t) => {
   const { runtime, advance } = scene(t);

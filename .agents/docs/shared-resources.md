@@ -27,13 +27,12 @@
 | 对话框、弹层、开关 | [dialog.js](../../src/ui/dialog.js)、[overlays.js](../../src/ui/overlays.js)、[toggle-field.js](../../src/ui/toggle-field.js)。沿用组件的焦点、键盘、可访问名称和状态语义。 |
 | 动画时序 | [lite-motion.js](../../src/ui/lite-motion.js) 提供时长、缓动和减少动态效果等配置。[workspace.js](../../src/ui/workspace.js) 管工作台布局。 |
 | 展开、收起与背景渐变模糊 | 探索页与工作台顶栏复用 [brand.js](../../src/ui/brand.js) 的 `createHeaderBackdrop`，由各自主题设置渐变底色。Notebook 大图、环境详情和机器人面板共用 [focus-motion.js](../../src/ui/focus-motion.js) 的矩形弹簧过渡及 [focus-backdrop.js](../../src/ui/focus-backdrop.js) 的分层背景。多实例和模拟 HMI 按合并后的尺寸共用一层背景，放在顶栏控件下方。 |
-| 加载、进度和占位 | [loading-screen.js](../../src/ui/loading-screen.js)、[loading-progress.js](../../src/ui/loading-progress.js)、[loading-step.js](../../src/ui/loading-step.js) 管加载界面、百分比滚动与步骤。资源状态来自 [Downloads](../../src/scenes/downloads.js) 与实际初始化状态。 |
+| 加载、进度和占位 | [loading-screen.js](../../src/ui/loading-screen.js)、[loading-progress.js](../../src/ui/loading-progress.js)、[loading-step.js](../../src/ui/loading-step.js) 负责加载界面、进度圆环和局部任务步骤。资源状态来自 [Downloads](../../src/scenes/downloads.js) 与实际初始化状态。 |
 | 播放和姿态过渡 | [playback-controls.js](../../src/ui/playback-controls.js) 为播放、倍速和进度条，[demos/](../../src/demos/) 为录制播放，[pose-transition.js](../../src/simulation/pose-transition.js) 为动作进入、跳转和归位过渡。 |
 | 创作工作面板和设置 | [settings.js](../../src/ui/settings.js) 统一管理通用和模型设置。 [authoring/](../../src/authoring/) 共用 API 配置、模型字段、面板与样式。[python/editor.js](../../src/python/editor.js) 共用 Python 编辑器。私有 Harness、媒体流程和任务协议位于各自的 [例程目录](../../src/scenes/)。 |
 | 例程状态与控件 | [scenes/shared/](../../src/scenes/shared/) 放共享状态渲染、条码和液体等。[A07](../../src/scenes/A07_tangram/build/) 和 [A12](../../src/scenes/A12_coffee/build/) 的私有模型在各自的 build 目录内。[自动化例程](sim2real-workcells.md)使用[公共 SDK](../../src/python/metalbrew_sdk/) 和[圆柱、杯垫模型](../../src/scenes/shared/build/tags/)。[teleop/controls.js](../../src/teleop/controls.js) 提供遥操的标准输入控件，手指共用 [hand-skills.js](../../src/teleop/hand-skills.js)。 |
 
-首次进入和切换例程时，`loadingPlan` 按例程配置及已启动的组件一次列出加载项。场景逻辑与画面并行准备。进入工作台就显示左侧目录，场景就绪即开放交互，右侧栏缓动进入。各任务按下载量和初始化完成事件更新进度。百分比平滑追赶实际进度，各位数字同步进位。
-数字停在 100% 后与步骤列表一起退场，再淡出占位图和遮罩，让 3D 画面出现。动画只控制视觉呈现。快速切换取消旧动画，减少动态效果时直接应用终态。滚动遮罩只改变列表边缘，卡片背景与毛玻璃保持在共享样式中。
+首次进入和切换例程时，`loadingPlan` 按例程配置及已启动的组件一次列出加载项。场景逻辑与画面并行准备。进入工作台就显示左侧目录，场景就绪即开放交互，右侧栏缓动进入。各任务按下载量和初始化完成事件更新进度。例程和演示共用进度圆环和右侧步骤列表，整体在可见左栏以外的区域水平居中。列表跟随当前任务滚动，上下渐隐。短于 180 ms 的提示不显示，同类例程切换仍先保留原画面。圆环用 360 ms 进入，数字与环线从 0 同步插值追赶真实进度，新增资源不会让进度回退。首帧就绪才允许到 100%。显示进度达到 92% 后，最后几个数字和 260 ms 退场动画的前段重叠，画到 100% 再放完余下动画。左栏独立展开，动画不阻塞操作。快速切换取消旧动画，减少动态效果时直接应用终态。
 
 ## 仿真和运行环境
 

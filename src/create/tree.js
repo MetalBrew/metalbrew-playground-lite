@@ -111,11 +111,12 @@ export async function tree(prefix = '/', { listOnly = false, folder = directory(
   await Promise.all(pending);
   return entries;
 }
-export async function applyTree(before, changes, signal) {
+export async function applyTree(before, changes, signal, writable) {
   const writes = new Map();
   for (const [key, value] of changes) {
     if (!key.startsWith('/workspace/')) throw Error('Read-only mount: ' + key);
     const [, , id, ...parts] = key.split('/');
+    writable(id);
     if (!writes.has(id)) writes.set(id, new Map());
     writes.get(id).set(normalizePath(parts.join('/')), value);
   }
@@ -124,6 +125,7 @@ export async function applyTree(before, changes, signal) {
   );
   signal.throwIfAborted();
   for (const [project, changes] of pending) {
+    writable(project.id);
     for (const path of changes.keys()) {
       if (!equal(project.files.get(path), before.get('/workspace/' + project.id + '/' + path)))
         throw Error('Concurrent edit: ' + path);

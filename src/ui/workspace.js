@@ -2,7 +2,7 @@ import { toast } from './toast.js';
 import { attachProjects } from '../workshop/catalog.js';
 import { mountIcons } from './icon-park.js';
 import './home.css';
-import { button, sceneIntroduction, updateIntroduction } from './scene-controls.js';
+import { button, prepareHome, sceneIntroduction, updateIntroduction } from './scene-controls.js';
 import { switchInput } from './toggle-field.js';
 import { createKeyboardMotion, handKeys, tap, hold } from '../teleop/keyboard.js';
 import { setCurrent } from './choice-state.js';
@@ -22,14 +22,14 @@ import { mountCatalogFold } from './catalog-motion.js';
 import { anchorSidebarBottom, createSidebarResize, mountExampleSidebar } from './sidebar.js';
 import { featureTags, studioIcons } from '../scenes/features.js';
 import { createUIOverlays } from './overlays.js';
-import { loadingStepRows, updateLoadingSteps } from './loading-step.js';
 import {
   createLoadingScreen,
   finishLoadingScreen,
+  setLoadingPlan,
   setLoadingScreenVisible,
-  setLoadingSteps,
+  showLoadingSteps,
 } from './loading-screen.js';
-import { loadingProgress, loadingProgressMarkup } from './loading-progress.js';
+import { setLoadingProgress } from './loading-progress.js';
 import AllApplication from '@icon-park/svg/es/icons/AllApplication';
 import Close from '@icon-park/svg/es/icons/Close';
 import { bindDialog } from './dialog.js';
@@ -201,7 +201,7 @@ export function createUI(actions, { standalone = true } = {}) {
     : mountExampleSidebar(root, leftPanels, rightPanels, catalogPanel, mobileWorkspace);
   let sidebarLayout = 'default';
   const progressBar = loadingScreen.querySelector('.loading-progress');
-  const progressNumber = loadingProgress(progressBar);
+  const loadingStatus = loadingScreen.querySelector('.loading-status');
   let loadingSteps = [],
     loadingShown = false;
   let loadingResources = new Map(),
@@ -241,10 +241,10 @@ export function createUI(actions, { standalone = true } = {}) {
   const measuringLayout = new Set();
   function releaseLoadingBackdrop() {
     document.body.classList.remove('is-finishing-load');
-    actions.releasePreview();
+    actions.clearPreview();
   }
   function cancelLoadingExit() {
-    if (!document.body.classList.contains('is-finishing-load')) return;
+    if (!loadingScreen.classList.contains('is-completing')) return;
     setLoadingScreenVisible(loadingScreen, false);
     releaseLoadingBackdrop();
   }
@@ -256,14 +256,13 @@ export function createUI(actions, { standalone = true } = {}) {
       for (const key of step.resources) loadingResources.set(key, { size: manifest[key].size, loaded: 0 });
     }
     sceneState.innerHTML = '';
-    setLoadingSteps(loadingScreen, loadingSteps);
     if (!immediate) {
       document.body.classList.remove('is-loading');
       setLoadingScreenVisible(loadingScreen, false);
     }
     rightPanels.inert = true;
     loadingShown = false;
-    progressNumber.reset();
+    setLoadingPlan(loadingScreen, steps);
     actions.loading(true);
     cancelAnimationFrame(progressFrame);
     if (immediate) showLoading();
@@ -314,53 +313,44 @@ export function createUI(actions, { standalone = true } = {}) {
 
       initialized += Math.max(step.value, bytes ? (0.6 * loaded) / bytes : 0);
     }
-    if (loadingShown && !complete)
-      progressNumber.set(Math.min(99, (100 * initialized) / loadingSteps.length));
+    const pending = complete ? [] : loadingSteps.filter((step) => step.value < 1);
+    if (loadingShown && !complete) {
+      const value = Math.min(99, (100 * initialized) / loadingSteps.length);
+      showLoadingSteps(
+        loadingScreen,
+        loadingSteps.map((step) => step.value === 1),
+      );
+      setLoadingProgress(progressBar, value);
+    }
     progressBar.setAttribute(
       'aria-valuetext',
-      msg.ui.progress(
-        received,
-        total,
-        loadingSteps.filter((step) => step.value === 1).length,
-        loadingSteps.length,
-      ),
+      msg.ui.progress(received, total, loadingSteps.length - pending.length, loadingSteps.length),
     );
     progressBar.dataset.loaded = received;
     progressBar.dataset.total = total;
-    const list = loadingScreen.querySelector('ol');
-    const current = updateLoadingSteps(
-      list.children,
-      loadingSteps.map(({ value }) => value === 1),
-      { allPending: true },
-    );
-    list.style.transform = `translateY(-${Math.max(0, (current < 0 ? loadingSteps.length - 1 : current) - 2) * 28}px)`;
-    const status = loadingScreen.querySelector('.loading-status');
-    const pending = loadingSteps.filter((step) => step.value < 1);
     const message = pending.length
       ? msg.ui.preparing(pending.map((step) => step.label).join(msg.common.separator))
       : msg.ui.ready;
-    if (status.textContent !== message) status.textContent = message;
+    if (loadingStatus.textContent !== message) loadingStatus.textContent = message;
   }
   function loaded(interactive = true, { reveal = true } = {}) {
     cancelAnimationFrame(progressFrame);
     progressFrame = 0;
     const wasLoading = document.body.classList.contains('is-loading');
-    const complete = reveal && wasLoading && loadingScreen.classList.contains('visible');
-    if (complete) renderProgress(true);
+    if (reveal && wasLoading) {
+      renderProgress(true);
+      finishLoadingScreen(loadingScreen, releaseLoadingBackdrop);
+    } else if (loadingScreen.classList.contains('is-completing')) cancelLoadingExit();
+    else setLoadingScreenVisible(loadingScreen, false);
     loadingShown = false;
-    document.body.classList.toggle('is-finishing-load', complete);
     document.body.classList.remove('is-loading', 'is-switching', 'workspace-entry');
     rightPanels.inert = false;
     sceneState.innerHTML = '';
     actions.loading(false);
     if (interactive) setReady(true);
-    if (complete) finishLoadingScreen(loadingScreen, releaseLoadingBackdrop);
-    else {
-      setLoadingScreenVisible(loadingScreen, false);
-      if (reveal && wasLoading) releaseLoadingBackdrop();
-    }
   }
   function leave() {
+    pendingHome?.guide?.dispose();
     pendingHome?.node.remove();
     pendingHome = null;
     dismissCatalog?.();
@@ -559,16 +549,15 @@ export function createUI(actions, { standalone = true } = {}) {
       `${xrSession.connected ? msg.ui.usbConnected : msg.ui.usbDisconnected} · ${tracking} · ${xrSession.detail || ''}`,
     );
   }
-  function demoPanel(loading = false) {
-    let panel = root.querySelector('#demo-panel');
-    if (panel) return panel;
+  function beginDemo() {
+    finishLoadingScreen(loadingScreen, releaseLoadingBackdrop);
     clearPressed();
     closeList?.();
     information.close();
-    panel = document.createElement('aside');
+    const panel = document.createElement('aside');
     panel.id = 'demo-panel';
-    panel.className = `glass panel demo-panel${loading ? ' demo-loading' : ''}`;
-    panel.setAttribute('aria-label', loading ? msg.ui.prepareDemo : msg.demo.xrTitle);
+    panel.className = 'glass panel demo-panel';
+    panel.setAttribute('aria-label', msg.demo.xrTitle);
     const demoPanels = document.createElement('div');
     demoPanels.id = 'demo-panels';
     demoPanels.className = 'demo-panels mobile-sheet-panels';
@@ -578,27 +567,6 @@ export function createUI(actions, { standalone = true } = {}) {
     root.append(demoPanels);
     sheet?.setPanel(demoPanels);
     sidebar.setPanel(panel);
-    return panel;
-  }
-  function prepareDemo() {
-    const panel = demoPanel(true);
-    panel.innerHTML = `${loadingProgressMarkup(msg.ui.progressDemo)}<h1>${msg.ui.preparingDemo}</h1><ol>${loadingStepRows([msg.ui.recording, msg.ui.model, msg.loading.ready].map((label) => ({ label })))}</ol>`;
-  }
-  function demoProgress(percent, steps) {
-    const panel = root.querySelector('.demo-loading');
-    if (!panel) return;
-    loadingProgress(panel.querySelector('.loading-progress')).set(percent);
-    updateLoadingSteps(
-      panel.querySelector('ol').children,
-      [0, 1, 2].map((i) => Boolean(steps[i])),
-      { allPending: true },
-    );
-  }
-  function beginDemo() {
-    const panel = demoPanel();
-    panel.classList.remove('demo-loading');
-    panel.setAttribute('aria-label', msg.demo.xrTitle);
-    sidebar.refresh();
     return panel;
   }
   async function endDemo(animate = false) {
@@ -625,7 +593,22 @@ export function createUI(actions, { standalone = true } = {}) {
     sidebar.setPanel(rightPanels);
   }
   function demoPending(value) {
-    if (value) clearPressed();
+    if (value) {
+      clearPressed();
+      setLoadingPlan(
+        loadingScreen,
+        [
+          { id: 'recording', label: msg.loading.demoRecording },
+          { id: 'model', label: msg.loading.demoModel },
+          { id: 'ready', label: msg.loading.firstFrame },
+        ],
+        msg.ui.progressDemo,
+      );
+      loadingStatus.textContent = msg.ui.preparingDemo;
+      setLoadingScreenVisible(loadingScreen, true);
+    } else if (!loadingScreen.classList.contains('is-completing')) {
+      setLoadingScreenVisible(loadingScreen, false);
+    }
     leftPanels.inert = value || document.body.classList.contains('is-demo');
     rightPanels.inert = value || document.body.matches('.is-demo, .is-loading, .is-switching');
     root.querySelectorAll('[data-action="demo"]').forEach((button) => {
@@ -920,7 +903,7 @@ export function createUI(actions, { standalone = true } = {}) {
     node.className = 'glass panel';
     node.id = 'example-page';
     node.inert = true;
-    node.innerHTML = sceneIntroduction(entry, '');
+    prepareHome(node, entry);
     const pending = { node };
     pendingHome = pending;
     dock.replaceChildren(node);
@@ -931,23 +914,16 @@ export function createUI(actions, { standalone = true } = {}) {
     ])
       .then(([{ intro, css }, { renderHome }]) => {
         if (pendingHome !== pending || !node.isConnected || !intro) return;
-        pending.guide = renderHome(node, entry, intro, null, css);
+        pending.source = intro;
         pending.css = css;
-        if (!node.querySelector('img,video,source,audio')) pending.source = intro;
-        if (!motion.reduced())
-          node.querySelector('article').animate(
-            [
-              { opacity: 0, translate: '0 5px' },
-              { opacity: 1, translate: '0 0' },
-            ],
-            motion.panel,
-          );
+        pending.guide = renderHome(node, entry, intro, null, css);
       })
       .catch(() => {});
   }
   function select(entry, cleanup, preload) {
     const id = entry.id;
     renderSummary(entry);
+    pendingHome?.guide?.dispose();
     pendingHome?.node.remove();
     pendingHome = null;
     if (preload && !narrow()) previewHome(entry);
@@ -1034,7 +1010,8 @@ export function createUI(actions, { standalone = true } = {}) {
       if (command === 'objects') actions.command('reset', { objectsOnly: true });
       else if (command === 'open-hands') {
         resetHands();
-        [0, 1].forEach((side) => actions.hand(side, state));
+        if (current.workspace) actions.command(command);
+        else [0, 1].forEach((side) => actions.hand(side, state));
         updateMouse();
       } else actions.command(command);
       return;
@@ -1217,6 +1194,7 @@ export function createUI(actions, { standalone = true } = {}) {
         enhanceSelect: overlays.enhanceSelect,
         configureTeleop,
         hasDemo: () => !!demoFor(current.id),
+        startDemo: () => actions.startDemo(current.id).catch((error) => toast(error.message)),
         progress,
         configureSimulation,
         configurePython: information.configurePython,
@@ -1248,8 +1226,10 @@ export function createUI(actions, { standalone = true } = {}) {
     cancelLoadingExit,
     error,
     beginDemo,
-    prepareDemo,
-    demoProgress,
+    demoProgress(value, done) {
+      showLoadingSteps(loadingScreen, done);
+      setLoadingProgress(progressBar, value);
+    },
     endDemo,
     demoPending,
     get teleopEnabled() {

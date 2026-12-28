@@ -1,6 +1,7 @@
 # 编写例程首页
 
 编辑工作区里的 `scene/ui/home_zh.html` 和 `scene/ui/home_en.html`，保存后重置场景。切换语言会直接读取工作区的另一份 HTML。
+页面运行在独立 iframe 中。宿主同步主题、字体和图标，CSS 仅作用于当前页面。面板与物理扩展、视觉脚本使用不同的模块实例，通过状态和指令交换数据。
 页面可以包含普通 HTML、示意图、动态数据、控件和跳转。两种语言保留相同的链接目标、状态路径和控件标识。
 仅在可操作页面有意义的引导文字可标记 `data-interactive`，只读预览会一并隐藏它和操作入口。内置例程的源文件放在 `src/scenes/<ID>/ui/`，安装时进入工作区。
 
@@ -78,7 +79,7 @@
 - `output[data-state]` 支持点分字段，如 time、contacts、robot.state、robot.task 或物理扩展提供的状态。缺失时显示长横线。
 - `<button data-run="scene/scripts/check.py">检查</button>` 在用户点击且 SIM 空闲时运行项目脚本。不要在页面加载时自动执行。
 - 自定义交互可将一组控件放入 `<section data-panel>`，用 data-command 和例程模块响应。用于挂载的 data-panel 只取第一处。其余说明、状态输出和操作链接可随意穿插。
-  参见[例程脚本契约](scene.md#首页和脚本)。
+  自定义 SIM 操作同时通过 [scene_command](scene.md#例程指令) 提供给 Agent。面板与工具复用消息构造逻辑，控制值跟随仿真状态同步，保留用户正在编辑的输入。
 - 为自定义元素加类，在 `scene/ui/panel.css` 中编写样式，样式作用域为 `#example-page`。切换例程时，桌面预览会同时读取当前语言的 HTML 和面板样式。
   首屏控件的样式应放在该文件中，避免依赖运行脚本初始化。
   可复用变量 `--guide-gap`、`--guide-pad`、`--guide-radius`、`--guide-bg`、`--guide-tint`、`--guide-accent` 和 `--ink`。

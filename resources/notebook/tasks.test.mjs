@@ -48,6 +48,7 @@ test('Concurrent Python runs keep output, cancellation and cleanup local to the 
     b = start();
   const first = a.runCode('x=1'),
     second = b.runCode('x=2');
+  assert.deepEqual(sent.map((m) => m.notebook), [false, false]);
   const [cyan, amber] = sent.map((m) => m.session);
   assert.notEqual(cyan, amber);
   assert.throws(() => a.runCode('x=3'));
@@ -78,6 +79,8 @@ test('REAL RUA grants stay bound to the exact device and cannot authorize anothe
   const a = start(robots[0]),
     b = start(robots[1]),
     c = start();
+  a.permission.set('full');
+  b.permission.set('full');
   await assert.rejects(a.rua('state', b.binding));
   const runs = [a.rua('state', a.binding), b.rua('state', b.binding), c.runCode('read()')];
   assert.deepEqual(

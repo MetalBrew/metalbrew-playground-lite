@@ -98,7 +98,8 @@ export async function assemble(xml, robots, additions) {
   options.setAttribute('timestep', '0.001');
   options.setAttribute('tolerance', '1e-10');
   options.querySelector('flag')?.removeAttribute('warmstart');
-  if (additions && robots.some((r) => r.model === 'semi_lv1')) {
+  // Workcell exports omit these defaults, including workcells with a lift.
+  if (additions && (additions.mode === 'workcell' || robots.some((r) => r.model === 'semi_lv1'))) {
     const defaults = { cone: 'elliptic', impratio: '5' };
     for (const [key, value] of Object.entries(defaults))
       if (!options.hasAttribute(key)) options.setAttribute(key, value);

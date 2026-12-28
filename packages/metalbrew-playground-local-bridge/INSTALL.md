@@ -6,6 +6,8 @@ The user's request defines the scope. Reading this guide has no setup side effec
 
 ## Files and identity
 
+This Playground build ships local-bridge `[bridge-version]`. Before connecting or reconnecting, compare this version with `doctor <skill-dir>` fields `version`, `skill.version` and, when running, `service.version`. The CLI and service protocol numbers must agree. For an unrecorded installation or missing version, compare both local files with the hashes below. An old running service needs a restart when idle after updating the files. Check again before reconnecting.
+
 The two links below resolve against the origin serving this guide. The GitHub mirrors provide an alternative when a download is unavailable. The SHA-256 values identify the exact bytes in this build, including line endings. A mismatch can indicate a stale guide or a mixed pair.
 
 | File | Mirror | SHA-256 |
@@ -32,6 +34,8 @@ Commands below are arguments to `node bridge.mjs`. Brackets indicate optional ar
 | `disconnect` / `stop` | Releases the tab / also exits the service. |
 
 For local development, `start http://localhost:5173` illustrates the extra origin allowed alongside production. The exact scheme, hostname and port come from the running Lite page. An existing service retains its original dev origin and version until restarted.
+
+Release your tab with `disconnect` at the end of each session. This resumes global chat and keeps local-bridge enabled. Normally avoid refreshing the browser. If you refresh it, check `status` for the re-registered tab, reconnect to that project using its new ID and verify readiness and interrupted work.
 
 ## Reading the result
 

@@ -19,7 +19,7 @@ const path = z.string().check(z.minLength(1)),
   source = z.string(),
   index = z.int().check(z.nonnegative());
 
-export async function workspaceTools(folder, media, signal, guard, loadSkill) {
+export async function workspaceTools(folder, media, signal, guard, writable, loadSkill) {
   const absolute = (path) => resolvePath(path, folder);
   const project = await resolveProject(folder);
   const seen = new Map([...project.files].map(([path, data]) => [absolute(path), data]));
@@ -53,12 +53,13 @@ export async function workspaceTools(folder, media, signal, guard, loadSkill) {
   }
   async function editable(path) {
     const ref = await file(path);
+    writable(ref.project.id);
     if (!equal(seen.get(ref.key), ref.project.files.get(ref.path)))
       throw Error('Read latest file before editing: ' + path);
     return ref;
   }
   function write(ref, value, origin = 'agent') {
-    guard();
+    writable(ref.project.id);
     if (!equal(seen.get(ref.key), ref.project.files.get(ref.path)))
       throw Error('Concurrent edit: ' + ref.key);
     ref.project.write(ref.path, value, origin);
@@ -227,7 +228,7 @@ export async function workspaceTools(folder, media, signal, guard, loadSkill) {
       'shell',
       'Browser Bash with Unix commands, rg, gzip, gunzip, zip [-r] new.zip files, unzip [-l] file.zip [-d dir], pipes, redirection and live python -c or python file. No network or host files.',
       { command: path },
-      ({ command }) => shell(command, signal, folder, seen),
+      ({ command }) => shell(command, signal, folder, seen, writable),
     );
     action(
       'files',
@@ -256,6 +257,7 @@ export async function workspaceTools(folder, media, signal, guard, loadSkill) {
           download(name, data);
           return { requested: name };
         }
+        writable(project.id);
         if (input.action === 'pack') {
           const out = normalizePath(input.path);
           if (!/\.zip$/i.test(out)) throw Error('Expected .zip output');
@@ -267,6 +269,7 @@ export async function workspaceTools(folder, media, signal, guard, loadSkill) {
         }
         const data = await read(input.path);
         guard();
+        writable(project.id);
         const paths = extractFiles(project, data, input.folder ?? 'imported');
         for (const path of paths) seen.set(absolute(path), project.files.get(path));
         return paths;

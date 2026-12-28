@@ -209,7 +209,7 @@ export function createTopbar({
       const target = items.find((r) => r.id === id);
       picker?.target(real || robot.disabled ? null : target);
       if (selected === target || (real && selected?.deviceId && selected.id === id)) return;
-      const animate = selected && !motion.reduced();
+      const animate = selected && (selected.id !== target?.id || selected.color !== target?.color) && !motion.reduced();
       const width = robot.offsetWidth;
       selected = target;
       const next = robotAvatar(target?.color, real, !target);

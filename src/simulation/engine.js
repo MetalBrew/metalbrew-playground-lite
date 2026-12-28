@@ -25,15 +25,33 @@ export async function initMujoco(downloads) {
 export function loadModels(mj, bytes, error, count = 1) {
   const vfs = new mj.MjVFS(),
     models = [];
+  const fs = mj.FS;
+  const directory = '/tmp/lite-model';
+  fs.mkdir(directory);
+  const paths = [],
+    folders = new Set();
+  function write(path, value) {
+    const parts = path.split('/').filter((part) => part && part !== '.');
+    if (parts.includes('..') || !parts.length) throw Error('Invalid model asset path');
+    const name = parts.pop();
+    let parent = directory;
+    for (const part of parts) {
+      parent += '/' + part;
+      if (!folders.has(parent)) {
+        fs.mkdir(parent);
+        folders.add(parent);
+      }
+    }
+    const file = parent + '/' + name;
+    fs.writeFile(file, value);
+    paths.push(file);
+    return file;
+  }
   try {
-    if (bytes.xml) {
-      for (const [path, data] of bytes.assets) vfs.addBuffer(path, data);
-      vfs.addBuffer('model.xml', new TextEncoder().encode(bytes.xml));
-    } else vfs.addBuffer('model.mjb', bytes);
+    if (bytes.xml) for (const [path, data] of bytes.assets) write(path, data);
+    const path = bytes.xml ? write('model.xml', bytes.xml) : write('model.mjb', bytes);
     while (models.length < count) {
-      const model = bytes.xml
-        ? mj.MjModel.mj_loadXML('model.xml', vfs)
-        : mj.MjModel.mj_loadModel('model.mjb', vfs);
+      const model = bytes.xml ? mj.MjModel.mj_loadXML(path, vfs) : mj.MjModel.mj_loadModel(path, vfs);
       if (!model) throw new Error(error);
       models.push(model);
     }
@@ -43,6 +61,21 @@ export function loadModels(mj, bytes, error, count = 1) {
     throw cause;
   } finally {
     vfs.delete();
+    for (const file of paths) fs.unlink(file);
+    for (const folder of [...folders].reverse()) fs.rmdir(folder);
+    fs.rmdir(directory);
+  }
+}
+
+export function saveCompiledModel(mj, model, port) {
+  const path = '/tmp/lite.mjb';
+  try {
+    mj.mj_saveModel(model, path, null);
+    const bytes = mj.FS.readFile(path);
+    port.postMessage(bytes, [bytes.buffer]);
+  } finally {
+    port.close();
+    if (mj.FS.analyzePath(path).exists) mj.FS.unlink(path);
   }
 }
 

@@ -145,7 +145,9 @@ class RUA(Vision):
             packets = None
             if self.cameras and settings.keys() <= {"raw", "depth"}:
                 packets = self.request(
-                    "raw_views", depth=settings.get("depth", True), raw=settings.get("raw", False)
+                    "raw_views",
+                    depth=settings.get("depth", True),
+                    raw=settings.get("raw", False),
                 )
             frames = {}
             for key in self.cameras:
@@ -455,6 +457,22 @@ class RUA(Vision):
     def lift(self, height):
         """Move to an absolute lift height in metres and return measured height."""
         return self.request("lift", height=height)
+
+    def measure_pose(self, joints=None):
+        """Measure full-body FK and joint margins with optional radian overrides."""
+        return Result(self.request("measure_pose", joints=joints))
+
+    def gaze(self, target="between", *, duration=0.6, dry_run=False):
+        """Aim the head camera once at left, right or between using measured FK."""
+        plan = self.request("gaze_plan", target=target)
+        result = self.write(plan["joints"], duration, dry_run=dry_run)
+        if dry_run:
+            return Result(plan | result)
+        return Result(plan, actual=result)
+
+    def keyframes(self, frames, *, dry_run=False):
+        """Smooth [time_s, joint radians] frames from the current measured pose."""
+        return Result(self.request("keyframes", frames=frames, dry_run=dry_run))
 
     def write(self, joints, duration=1.0, *, dry_run=False):
         """Move named joints in radians or preview the path without commanding motion."""

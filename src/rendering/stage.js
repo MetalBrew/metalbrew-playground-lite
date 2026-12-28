@@ -1,3 +1,6 @@
+import { drawing } from '../sandbox/drawing.js';
+import { sharedDrawing } from './shared.js';
+import { visualInstance, sharedImage } from './templates.js';
 import { sans } from '../ui/typography.js';
 import { motion } from '../ui/lite-motion.js';
 import { DynamicDrawUsage, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
@@ -13,12 +16,26 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { createTeleopRuler } from './teleop-ruler.js';
 import { performanceMode, observePerformanceMode } from '../ui/performance-mode.js';
 import { currentTheme, holidayDecorations, observeHolidayDecorations, observeTheme } from '../ui/theme.js';
-import { createAmbientOcclusion, createRenderState, emissionLayer, overlayLayer } from './render-state.js';
+import {
+  createAmbientOcclusion,
+  createRenderState,
+  decorationLayer,
+  emissionLayer,
+  overlayLayer,
+} from './render-state.js';
 import { winterLandscape, santaHat } from './christmas.js';
 import { modelMaterials } from './materials.js';
 
-export function createStage(canvas, { immersive = false, afterRender, onResize } = {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !immersive, stencil: true });
+export function createStage(
+  canvas,
+  { immersive = false, afterRender, onResize, openViewport, deferred = false } = {},
+) {
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    alpha: !!openViewport,
+    antialias: !immersive,
+    stencil: true,
+  });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = true;
@@ -42,7 +59,8 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   key.position.set(2.5, 5, 2);
   key.target.position.set(0.3, 0.7, 0);
   key.castShadow = true;
-  let studio = false, previewing = false;
+  let studio = false,
+    previewing = false;
   function setShadowSize() {
     const size = immersive ? 1024 : performanceMode || studio || previewing ? 1536 : 2048;
     key.shadow.mapSize.setScalar(size);
@@ -101,9 +119,9 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   scene.add(floor);
 
   const camera = new THREE.PerspectiveCamera(38, 1, 0.03, 100);
-  let winter;
+  let winter, viewport, pipeline;
   function syncDecorations() {
-    const show = !!active && holidayDecorations;
+    const show = !!active && !viewport && holidayDecorations;
     if (show && !winter) {
       winter = winterLandscape(camera);
       winter.setTheme(currentTheme() === 'light');
@@ -342,22 +360,58 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
   window.addEventListener('blur', cancelHandle);
   setHandleMode('mixed');
   camera.layers.enable(overlayLayer);
+  camera.layers.enable(decorationLayer);
   camera.layers.enable(emissionLayer);
   const lights = [key, ambient, leftAccent, rightAccent];
-  for (const light of lights) light.layers.enable(overlayLayer);
+  for (const light of lights) {
+    light.layers.enable(overlayLayer);
+    light.layers.enable(decorationLayer);
+  }
   const renderState = createRenderState(scene, camera);
   let occlusion = immersive || performanceMode ? null : createAmbientOcclusion(renderer, scene, camera);
   let shadowRevision = -1,
     snowFrame;
+  const viewports = new WeakMap();
+  let overlayVisible = true;
+  function drawOverlay(revision) {
+    viewport.view(camera, controls, viewInsets, pixelRatioLimit, previewing);
+    if (!(revision.overlays & (1 << overlayLayer))) {
+      if (overlayVisible) {
+        renderer.setClearColor(0, 0);
+        renderer.clear();
+      }
+      overlayVisible = false;
+      return;
+    }
+    overlayVisible = true;
+    renderer.setClearColor(0, 0);
+    const background = scene.background,
+      mask = camera.layers.mask;
+    try {
+      scene.background = null;
+      camera.layers.set(overlayLayer);
+      renderer.shadowMap.needsUpdate = false;
+      renderer.render(scene, camera);
+    } finally {
+      scene.background = background;
+      camera.layers.mask = mask;
+    }
+  }
   function renderFrame() {
     if (winter?.group.visible) winter.updateVisibility();
-    const revision = renderState.update();
+    // Private scenes draw their own shadows and AO. Wrist previews still need scene revisions.
+    const revision = renderState.update(!!viewport && !previewing);
     renderer.shadowMap.needsUpdate = revision.scene !== shadowRevision;
     const autoUpdate = scene.matrixWorldAutoUpdate;
     scene.matrixWorldAutoUpdate = false;
     try {
-      if (active && occlusion && !studio && !previewing) occlusion.render(revision);
-      else renderer.render(scene, camera);
+      const draw = () => {
+        if (viewport) drawOverlay(revision);
+        else if (active && occlusion && !studio && !previewing) occlusion.render(revision);
+        else renderer.render(scene, camera);
+      };
+      if (pipeline) pipeline(draw);
+      else draw();
       shadowRevision = revision.scene;
       if (!renderer.getRenderTarget()) afterRender?.(revision);
     } finally {
@@ -365,7 +419,7 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     }
   }
   function invalidate() {
-    if (immersive) return;
+    if (immersive || deferred) return;
     if (!frame) frame = requestAnimationFrame(render);
   }
   function render(now) {
@@ -413,11 +467,12 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     const pixels = width * height;
-    const maxRatio = performanceMode || previewing
-      ? Math.min(1.75, Math.sqrt(1_100_000 / pixels))
-      : studio
-        ? Math.sqrt(2_073_600 / pixels)
-        : Infinity;
+    const maxRatio =
+      performanceMode || previewing
+        ? Math.min(1.75, Math.sqrt(1_100_000 / pixels))
+        : studio
+          ? Math.sqrt(2_073_600 / pixels)
+          : Infinity;
     const ratio = immersive ? 1 : Math.min(window.devicePixelRatio, maxRatio, pixelRatioLimit);
     if (width !== viewportWidth || height !== viewportHeight || ratio !== renderer.getPixelRatio()) {
       renderer.setDrawingBufferSize(width, height, ratio);
@@ -523,6 +578,9 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     }
     setPreviewing(false);
     if (active) active.removeFromParent();
+    viewport?.show(false);
+    viewport = viewports.get(model);
+    overlayVisible = true;
     active = model;
     teleopRuler.setSurface(active);
     if (active) {
@@ -733,7 +791,11 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     const dark = currentTheme() === 'dark';
     const hidden = [];
     scene.traverseVisible((object) => {
-      if (object.isReflector || object.layers.mask === 1 << overlayLayer) {
+      if (
+        object.isReflector ||
+        object.layers.mask === 1 << overlayLayer ||
+        object.layers.mask === 1 << decorationLayer
+      ) {
         hidden.push(object);
         object.visible = false;
       }
@@ -761,8 +823,63 @@ export function createStage(canvas, { immersive = false, afterRender, onResize }
     invalidate();
   });
   return {
-    loadModel(key, downloads, progress, project, sceneId) {
-      return loadModel(key, downloads, progress, invalidate, project, sceneId);
+    get viewport() {
+      return viewport;
+    },
+    async present() {
+      const current = viewport;
+      if (!current) {
+        deferred = false;
+        renderFrame();
+        return;
+      }
+      current.view(camera, controls, viewInsets, pixelRatioLimit, previewing);
+      await current.call('present');
+      if (current === viewport) current.show(true);
+    },
+    screenshot() {
+      if (viewport) return viewport.call('screenshot');
+      renderFrame();
+      return createImageBitmap(canvas);
+    },
+    async loadModel(key, downloads, progress, project, sceneId) {
+      const files = project?.extension?.files;
+      const remote = files && openViewport?.(canvas.parentElement, key, project, files);
+      const context = {
+        renderer,
+        scene,
+        camera,
+        controls,
+        setRender: (draw) => {
+          pipeline = draw;
+        },
+      };
+      try {
+        const model = await loadModel(
+          key,
+          downloads,
+          progress,
+          invalidate,
+          project,
+          sceneId,
+          context,
+          remote,
+        );
+        if (remote) {
+          try {
+            await remote.loaded;
+            remote.view(camera, controls, viewInsets, pixelRatioLimit, previewing);
+            viewports.set(model.scene, remote);
+          } catch (error) {
+            model.dispose();
+            throw error;
+          }
+        }
+        return model;
+      } catch (error) {
+        remote?.dispose();
+        throw error;
+      }
     },
     setModel,
     setPreviewing,
@@ -919,44 +1036,76 @@ async function simplifyRobot(originals) {
   return geometries;
 }
 
-async function loadModel(key, downloads, progress = () => {}, invalidate, project, sceneId = key) {
+async function loadModel(
+  key,
+  downloads,
+  progress = () => {},
+  invalidate = () => {},
+  project,
+  sceneId = key,
+  context,
+  viewport,
+) {
   const keys = project ? [] : modelResources(key);
-  const bytes = await downloads.load(keys);
-  progress('active');
-  const urls = new Map();
-  let scene;
-  try {
-    const base = self.location.origin + import.meta.env.BASE_URL;
-    const files = project?.urls ?? new Map(keys.map((name, index) => [name, bytes[index]]));
-    for (const [path, data] of files)
-      urls.set(new URL(path, base).href, URL.createObjectURL(new Blob([data])));
-    const manager = new THREE.LoadingManager();
-    manager.setURLModifier((url) => {
-      const resolved = urls.get(new URL(url, self.location.origin).href);
-      if (project && !resolved && !/^(blob|data):/.test(url)) throw Error('Missing project asset ' + url);
-      return resolved ?? url;
-    });
-    const source = project?.gltf ?? new TextDecoder().decode(bytes[0]);
-    const root = project ? base : new URL('.', manifest[keys[0]].url).href;
-    ({ scene } = await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).parseAsync(source, root));
-  } finally {
-    urls.forEach((url) => URL.revokeObjectURL(url));
-    downloads.release(keys);
+  async function decode() {
+    const bytes = await downloads.load(keys);
+    progress('active');
+    const urls = new Map();
+    try {
+      const origin = self.location.origin === 'null' ? 'https://sandbox.invalid' : self.location.origin;
+      const base = origin + import.meta.env.BASE_URL;
+      const files = project?.urls ?? new Map(keys.map((name, index) => [name, bytes[index]]));
+      for (const [path, data] of files)
+        urls.set(
+          new URL(path, project ? base : new URL('/', manifest[keys[0]].url)).href,
+          URL.createObjectURL(new Blob([data])),
+        );
+      const manager = new THREE.LoadingManager();
+      manager.setURLModifier((url) => {
+        const resolved = urls.get(new URL(url, base).href);
+        if (!resolved && !/^(blob|data):/.test(url)) throw Error('Missing project asset ' + url);
+        return resolved ?? url;
+      });
+      const source = project?.gltf ?? new TextDecoder().decode(bytes[0]);
+      const root = project ? base : new URL('.', manifest[keys[0]].url).href;
+      return (await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).parseAsync(source, root)).scene;
+    } finally {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      downloads.release(keys);
+    }
   }
+  // A private realm owns one live scene. A duplicate pristine template there
+  // cannot be reused by the next project and only doubles its geometry memory.
+  const scene = project?.private
+    ? await decode()
+    : await visualInstance(project?.gltf ?? key, project?.sources ?? new Map(), decode);
   scene.updateMatrixWorld(true);
-  const extension =
-    project?.extension ??
-    (await loadSceneModule(scriptSources(sceneId), 'visual', (name) => sceneAsset(sceneId, name)));
+  const extension = project
+    ? project.extension
+    : await loadSceneModule(scriptSources(sceneId), 'visual', (name) => sceneAsset(sceneId, name));
   const root = scene.getObjectByName('mujoco');
-  if (!root && extension?.initialize) throw Error('Missing mujoco root in scene.gltf');
-  const effect = await extension?.initialize?.(root, invalidate);
-  const updateVisual =
-    typeof effect === 'function'
-      ? effect
-      : typeof effect?.update === 'function'
-        ? effect.update.bind(effect)
-        : null;
+  if (!root && (extension?.initialize || extension?.shared)) throw Error('Missing mujoco root in scene.gltf');
   const bodies = [];
+  let bodyIds, geomIds;
+  const nodes = {
+    get bodies() {
+      return bodyIds;
+    },
+    get geoms() {
+      return geomIds;
+    },
+    body: (id) => bodies[bodyIds?.get(id) ?? id],
+    geom: (id) => scene.getObjectByName(`geom_${geomIds?.get(id) ?? id}`),
+  };
+  const local = extension?.initialize && !project?.private && drawing();
+  const updateLocal = await extension?.initialize?.({
+    ...context,
+    THREE,
+    root,
+    nodes,
+    invalidate,
+    visual: local?.visual,
+  });
   const skins = [];
   const groups = new Map();
   const environmentMeshes = new Set();
@@ -1032,14 +1181,19 @@ async function loadModel(key, downloads, progress = () => {}, invalidate, projec
   const unobserveHats = observeHolidayDecorations((enabled) => {
     for (const material of hats) material.visible = enabled;
   });
-  let bodyIds, geomIds;
-  const nodes = {
-    body: (id) => bodies[bodyIds?.get(id) ?? id],
-    geom: (id) => scene.getObjectByName(`geom_${geomIds?.get(id) ?? id}`),
-  };
+  const scope = { root, nodes, invalidate, refresh: updateInstances };
+  const effect = await extension?.shared?.(scope);
+  const apply = local && sharedDrawing(scope);
+  const updateVisual = local
+    ? (frame) => {
+        updateLocal?.(frame);
+        apply(local.flush());
+      }
+    : (updateLocal ?? effect?.update);
   let fieldGeom, fieldMesh;
   function update(snapshot, forceTransforms = false, visualBodies) {
-    updateVisual?.(snapshot, nodes);
+    nodes.visualBodies = visualBodies;
+    const drawing = viewport ? viewport.update(snapshot) : updateVisual?.(snapshot);
     const poses = snapshot.poses;
     let transformsChanged = forceTransforms || Boolean(updateVisual);
     for (let i = 0; i < bodies.length; i++) {
@@ -1099,6 +1253,7 @@ async function loadModel(key, downloads, progress = () => {}, invalidate, projec
       }
     }
     if (transformsChanged) updateInstances();
+    return drawing;
   }
   function updateInstances() {
     scene.updateMatrixWorld(true);
@@ -1126,8 +1281,12 @@ async function loadModel(key, downloads, progress = () => {}, invalidate, projec
     );
   });
   update({ poses: initial }, true);
-  const originalTransforms = new WeakMap();
+  const originalTransforms = new Map();
   function applyLayout(meta) {
+    if (viewport && meta) {
+      const { visualBodies, visualGeoms, staticGeoms } = meta;
+      viewport.send('layout', { visualBodies, visualGeoms, staticGeoms });
+    }
     if (!meta?.visualBodies) return;
     const byId = (values) => new Map(values.map((id, index) => [id, index]));
     bodyIds = byId(meta.visualBodies);
@@ -1138,21 +1297,28 @@ async function loadModel(key, downloads, progress = () => {}, invalidate, projec
         body.visible = true;
         hidden.delete(body);
       }
+    for (const [node, original] of originalTransforms) {
+      node.visible = original.visible;
+      hidden.delete(node);
+      node.matrix.copy(original.matrix);
+      node.matrix.decompose(node.position, node.quaternion, node.scale);
+    }
+    originalTransforms.clear();
     for (const { index, initial, pose } of meta.staticGeoms ?? []) {
       const node = scene.getObjectByName('geom_' + index);
       if (!node) continue;
+      originalTransforms.set(node, { matrix: node.matrix.clone(), visible: node.visible });
       if (!pose) {
         hidden.add(node);
         node.visible = false;
         continue;
       }
-      if (!originalTransforms.has(node)) originalTransforms.set(node, node.matrix.clone());
       const matrixFor = ([x, y, z, w, i, j, k]) =>
         new Matrix4().makeRotationFromQuaternion(new Quaternion(i, j, k, w)).setPosition(x, y, z);
       node.matrix
         .copy(matrixFor(pose))
         .multiply(matrixFor(initial).invert())
-        .multiply(originalTransforms.get(node));
+        .multiply(originalTransforms.get(node).matrix);
       node.matrix.decompose(node.position, node.quaternion, node.scale);
     }
     setBodyVisibility(
@@ -1182,6 +1348,7 @@ async function loadModel(key, downloads, progress = () => {}, invalidate, projec
     ghostFrame,
     opacity = 1;
   function setEnvironmentGhosted(value, roots) {
+    viewport?.send('ghost', value);
     if (value === ghosted && !disposed) return;
     ghosted = value;
     cancelAnimationFrame(ghostFrame);
@@ -1238,26 +1405,28 @@ async function loadModel(key, downloads, progress = () => {}, invalidate, projec
     const keys = new Set(robots.map(robotKey));
     keys.delete(key);
     await Promise.all(
-      [...keys].map((id) => {
-        if (!templates.has(id)) {
-          const task = loadModel(id, new Downloads(() => {}))
-            .then((view) => {
-              if (disposed) {
-                view.dispose();
-                return;
-              }
-              templates.set(id, view);
-              view.setPreviewing(previewing);
-              return view;
-            })
-            .catch((error) => {
-              templates.delete(id);
-              throw error;
-            });
-          templates.set(id, task);
-        }
-        return templates.get(id);
-      }),
+      [...keys]
+        .map((id) => {
+          if (!templates.has(id)) {
+            const task = loadModel(id, new Downloads(() => {}))
+              .then((view) => {
+                if (disposed) {
+                  view.dispose();
+                  return;
+                }
+                templates.set(id, view);
+                view.setPreviewing(previewing);
+                return view;
+              })
+              .catch((error) => {
+                templates.delete(id);
+                throw error;
+              });
+            templates.set(id, task);
+          }
+          return templates.get(id);
+        })
+        .concat(viewport?.call('robots', robots)),
     );
   }
   function robotBodies(spec) {
@@ -1271,6 +1440,7 @@ async function loadModel(key, downloads, progress = () => {}, invalidate, projec
   progress('done');
   return {
     scene,
+    viewport,
     update,
     bodies,
     skins,
@@ -1282,13 +1452,31 @@ async function loadModel(key, downloads, progress = () => {}, invalidate, projec
       for (const view of templates.values()) view.setPreviewing?.(enabled);
     },
     robotBodies,
-    syncTransforms: updateInstances,
+    syncTransforms(parts) {
+      updateInstances();
+      if (viewport && parts)
+        viewport.send(
+          'placeObject',
+          parts.map((part) => {
+            const id = Number(part.name.slice(5));
+            return {
+              id,
+              extra: bodies[id] !== part,
+              position: part.position.toArray(),
+              quaternion: part.quaternion.toArray(),
+            };
+          }),
+        );
+    },
     applyLayout,
     setBodyVisibility,
     setEnvironmentGhosted,
     reset: () => update({ poses: initial }),
     dispose() {
+      if (disposed) return;
       disposed = true;
+      viewport?.dispose();
+      effect?.dispose();
       unobserveDetail();
       unobserveHats();
       for (const view of templates.values()) view.dispose?.();
@@ -1310,7 +1498,7 @@ export function disposeScene(scene) {
     }
   });
   for (const resource of resources) {
-    resource.source?.data?.close?.();
+    if (!sharedImage(resource.source?.data)) resource.source?.data?.close?.();
     resource.dispose();
   }
 }

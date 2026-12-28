@@ -160,7 +160,6 @@ export function createSidebarResize(root, sidebar) {
   let panel = sidebar;
   const isUnavailable = () =>
     document.body.classList.contains('mobile-workspace') ||
-    panel.classList.contains('demo-loading') ||
     (sidebar.inert && panel === sidebar);
 
   function geometry(pointer) {
@@ -236,7 +235,6 @@ export function createSidebarResize(root, sidebar) {
       }
       schedule();
     },
-    refresh: schedule,
   };
 }
 

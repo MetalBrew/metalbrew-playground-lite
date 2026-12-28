@@ -87,8 +87,7 @@ function sourcesFor(live, binding, history) {
       identity: { label: t('当前场景', 'Scene'), backend },
       info: { kind: 'scene' },
       read() {
-        stage.renderFrame();
-        return createImageBitmap(stage.renderer.domElement);
+        return stage.screenshot();
       },
     });
   for (const [i, image] of history.entries())
