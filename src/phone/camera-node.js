@@ -57,7 +57,7 @@ const deviceName = /Mobile|Android|iPad|iPhone|Harmony/i.test(navigator.userAgen
   ? phoneDeviceName()
   : t('电脑', 'Computer');
 list.elements.node.value = deviceName;
-const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const alphabet = '0123456789';
 const cameras = new Map();
 let session, code, notify;
 

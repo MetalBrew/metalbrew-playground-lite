@@ -21,7 +21,7 @@ export function openRobot({onState,onClose}) {
       window.pairCount = (window.pairCount || 0) + 1;
       tick();
       return { id:'replay', cameras:Object.fromEntries(channels.map(c=>[c,[640,360]])), joints, robot:'LV1', registered_joints:joints, gains:joints.map(()=>[20,2]), buses:[], robot_config:{}, lift_bus:null,
-        model:window.hand?'semi_lv1_lift':'semi_lv1', controlAllowed:!window.hand, link:{address:'offline',ethernet:false},
+        model:window.hand?'semi_lv1_lift':'semi_lv1', link:{address:'offline',ethernet:false},
         grippers:window.hand?[]:['left'], wuji_hand2:window.hand?['left','right']:['right'] };
     },
     command({rows,hands}) {

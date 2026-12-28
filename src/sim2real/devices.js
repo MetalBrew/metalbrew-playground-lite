@@ -39,7 +39,6 @@ export function realRobot({ id, info, effector, model }) {
     deviceId: info.id,
     address: info.link.address,
     ethernet: info.link.ethernet,
-    controlAllowed: info.controlAllowed,
     cameras: Object.keys(info.cameras).map(realCameraKey),
   };
 }

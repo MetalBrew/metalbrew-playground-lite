@@ -11,7 +11,6 @@ export function openDevice() {
   const item = {
     connectionId: {},
     async acquire(op, args, current) {
-      if (item.info.controlAllowed === false) throw Error(msg.robot.wifi);
       const previous = item.acquiring;
       if (item.lease || previous?.current()) throw Error(msg.robot.active);
       if (previous?.request) {
@@ -23,6 +22,7 @@ export function openDevice() {
       pool.listener?.refresh();
       try {
         if (item.stopping) await item.stopping;
+        if (item.releasing) await item.releasing;
         if (item.acquiring !== attempt || !current()) throw Error(msg.robot.ended);
         attempt.request = item.connection.request(op, args);
         const result = await attempt.request;
@@ -44,7 +44,11 @@ export function openDevice() {
     release(lease, final) {
       if (!lease || item.lease !== lease) return;
       item.lease = null;
-      item.connection.request('release', final ?? { lease }).catch(report);
+      item.releasing = item.connection.request('release', final ?? { lease }).finally(() => {
+        item.releasing = null;
+      });
+      item.releasing.catch(report);
+      return item.releasing;
     },
     idle() {
       const { lease, acquiring, running, stopping } = item;
@@ -71,6 +75,7 @@ export function openDevice() {
       const [result] = await Promise.allSettled([request]);
       if (result.status === 'fulfilled') item.running = true;
     }
+    if (item.releasing) await Promise.allSettled([item.releasing]);
     if (!item.running) return;
     await item.connection.request('exit');
     item.running = false;

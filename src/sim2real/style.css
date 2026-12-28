@@ -485,9 +485,6 @@
     0 0 0 2px var(--surface-solid),
     0 0 7px color-mix(in srgb, currentColor 50%, transparent);
 }
-.sim2real-light.is-readonly {
-  color: var(--warning);
-}
 .sim2real-add {
   display: flex;
   align-items: center;

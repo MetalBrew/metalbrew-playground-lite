@@ -15,7 +15,6 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
     if (previous) previous.device.release(previous.lease);
   }
   function switchMode(next) {
-    if (next && device.info.controlAllowed === false) return onError(msg.robot.wifi);
     if (next !== real) {
       pause();
       real = next;

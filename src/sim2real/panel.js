@@ -33,8 +33,8 @@ import { prepareDevice } from './devices.js';
 
 export function takePairing() {
   const url = new URL(location.href);
-  const code = url.searchParams.get('pair')?.toUpperCase();
-  const pairing = /^[A-Z0-9]{4}$/.test(code || '')
+  const code = url.searchParams.get('pair');
+  const pairing = /^\d{4}$/.test(code)
     ? { code, address: url.searchParams.get('address') }
     : null;
   if (pairing) {
@@ -214,14 +214,13 @@ function cameraPairLink() {
   });
 }
 
-function deviceRow({ label, device, robot, badge, readOnly, disconnect }) {
+function deviceRow({ label, device, robot, badge, disconnect }) {
   const row = element(disconnect ? 'div' : 'button', 'sim2real-row');
   const info = cameraInfo({ label, device, robot, backend: 'real', badge });
   const light = element('span', 'sim2real-light');
-  light.title = readOnly ? msg.robot.readOnly : msg.common.connected;
+  light.title = msg.common.connected;
   light.setAttribute('role', 'img');
   light.setAttribute('aria-label', light.title);
-  if (readOnly) light.classList.add('is-readonly');
   info.querySelector('.robot-avatar').append(light);
   row.append(info);
   if (disconnect) row.append(disconnectButton(disconnect, label));
@@ -232,19 +231,11 @@ function deviceRow({ label, device, robot, badge, readOnly, disconnect }) {
 function robotRow(item, disconnect) {
   const { info } = item;
   const label = info.name || robotModels[info.model]?.name || info.robot || info.model || info.id;
-  const readOnly = info.controlAllowed === false;
   const row = deviceRow({
     label,
     robot: item,
     device: info.id && info.id !== label ? info.id : info.link.address,
-    badge: readOnly
-      ? locale === 'zh'
-        ? '只读'
-        : 'Read only'
-      : info.link.ethernet
-        ? msg.robot.ethernet
-        : 'Wi-Fi',
-    readOnly,
+    badge: info.link.ethernet ? msg.robot.ethernet : 'Wi-Fi',
     disconnect,
   });
   row.firstChild.title = [label, info.id, info.link.address].filter(Boolean).join('\n');
@@ -283,7 +274,7 @@ export function createRobotPanel({
         <div class="sim2real-inputs">
           <div class="sim2real-code">
             <div aria-hidden="true">${'<span></span>'.repeat(4)}</div>
-            <input id="sim2real-code" type="text" autocapitalize="characters" autocorrect="off" autocomplete="one-time-code" enterkeyhint="go" spellcheck="false" aria-label="${msg.robot.code}">
+            <input id="sim2real-code" type="text" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="go" spellcheck="false" aria-label="${msg.robot.code}">
           </div>
           <input class="sim2real-ip" id="sim2real-ip" type="text" autocomplete="off" spellcheck="false" aria-label="${msg.robot.ip}" hidden>
         </div>
@@ -389,8 +380,8 @@ export function createRobotPanel({
     const previous = title.textContent;
     if (!connected || session.cameraOnly)
       title.textContent = pending ? msg.robot.connecting : msg.robot.connectRobot;
-    else if (host && session.real && controlAllowed) title.textContent = msg.createMode.realControl;
-    else title.textContent = controlAllowed ? msg.common.connected : msg.robot.readOnly;
+    else if (host && session.real) title.textContent = msg.createMode.realControl;
+    else title.textContent = msg.common.connected;
     if (previous !== title.textContent && !transition.reduced()) {
       title.animate(
         [
@@ -417,8 +408,7 @@ export function createRobotPanel({
     pending = false,
     disposed = false,
     approval,
-    pathChoice,
-    controlAllowed;
+    pathChoice;
   const { devices } = pool;
   function refresh() {
     stopControl.closest('.sim2real-section').inert =
@@ -433,8 +423,6 @@ export function createRobotPanel({
     const changed = selected !== item;
     pool.selected = selected = item;
     remote = item.connection;
-    const { info } = item;
-    controlAllowed = info.controlAllowed !== false;
     expanded.classList.remove('is-connecting');
     error(item.idleError?.message);
     renderForm();
@@ -648,7 +636,7 @@ export function createRobotPanel({
         verify: (value) =>
           new Promise((resolve, reject) => {
             approval = { resolve, reject, value };
-            verifyView.querySelector('strong').textContent = value;
+            verifyView.querySelector('strong').textContent = String(parseInt(value, 16)).padStart(8, '0');
             renderForm();
             if (document.activeElement === disconnect) verifyButton.focus({ preventScroll: true });
           }),
@@ -704,11 +692,7 @@ export function createRobotPanel({
       slot.classList.toggle('is-current', i === selected || (i > selected && i < code.selectionEnd));
     });
   }
-  const clean = (value) =>
-    value
-      .normalize('NFKC')
-      .replace(/[^a-zA-Z0-9]/g, '')
-      .toUpperCase();
+  const clean = (value) => value.normalize('NFKC').replace(/\D/g, '');
   function normalizeCode() {
     const caret = clean(code.value.slice(0, code.selectionStart)).length;
     code.value = clean(code.value).slice(0, slots.length);
@@ -730,7 +714,7 @@ export function createRobotPanel({
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const key =
       event.key === 'Process' || event.key === 'Unidentified'
-        ? event.code.match(/^(?:Key|Digit|Numpad)([A-Z0-9])$/)?.[1]
+        ? event.code.match(/^(?:Digit|Numpad)(\d)$/)?.[1]
         : event.key;
     if (key?.length !== 1) return;
     event.preventDefault();

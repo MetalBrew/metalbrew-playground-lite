@@ -9,7 +9,6 @@ import { readText } from './http-body.mjs';
 export const robotPrefix = '/api/sim2real';
 const lifetime = 5 * 60_000;
 const negotiation = 25_000;
-const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const tokenPattern = /^[a-f0-9]{48}$/;
 const roomExpiry = (room) => Number(room.split('-')[0]);
 const roomPattern = /^\d{13}-[a-f0-9]{48}$/;
@@ -19,12 +18,7 @@ const digest = async (value) =>
   Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))), (n) =>
     n.toString(16).padStart(2, '0'),
   ).join('');
-function pairingCode() {
-  for (;;) {
-    const code = Array.from({ length: 4 }, () => alphabet[randomInt(alphabet.length)]).join('');
-    if (/[0-9]/.test(code) && /[A-Z]/.test(code)) return code;
-  }
-}
+const pairingCode = () => String(randomInt(10_000)).padStart(4, '0');
 const options = { cacheControl: 'no-store' };
 let storage;
 const defaultStore = (options) => (storage ??= getStore(options));
@@ -146,8 +140,9 @@ export async function robotSignal({
         const [response] = await Promise.all([registration(), cleanup]);
         return response;
       }
-      const code = typeof body.code === 'string' ? body.code.toUpperCase() : '';
-      if (!/^[A-Z0-9]{4}$/.test(code)) return json({ error: errors.pairingCode }, 400);
+      const { code } = body;
+      if (typeof code !== 'string' || !/^\d{4}$/.test(code))
+        return json({ error: errors.pairingCode }, 400);
       const [attempts, active] = await Promise.all([count(), roomForCode(code)]);
       if (attempts > limit) return json({ error: errors.pairingRate }, 429);
       if (!active || active.expiry <= Date.now()) return json({ error: errors.codeInvalid }, 410);

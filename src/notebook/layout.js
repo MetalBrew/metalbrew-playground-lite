@@ -110,11 +110,7 @@ export function editRobots(
           row.lastChild.inert = state.real;
         } else {
           choose.querySelector('.nb-access').textContent =
-            robot.controlAllowed === false
-              ? text('只读', 'Read only')
-              : robot.ethernet
-                ? msg.robot.ethernet
-                : 'Wi-Fi';
+            robot.ethernet ? msg.robot.ethernet : 'Wi-Fi';
         }
         return row;
       },

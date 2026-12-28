@@ -282,7 +282,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
   async function agent(input, signal) {
     if (input.action === 'pair') {
       signal.throwIfAborted();
-      if (!state().real || !/^[A-Z0-9]{4}$/i.test(input.code ?? ''))
+      if (!state().real || !/^\d{4}$/.test(input.code ?? ''))
         throw Error('Expected a camera pairing code in a REAL-enabled workspace');
       await pairCameras(input.code, signal);
       return { paired: list('real') };

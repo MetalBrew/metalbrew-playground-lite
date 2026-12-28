@@ -387,7 +387,7 @@ export async function createTools(
     action(
       ctx.cameraNodes?.agent && 'cameras',
       'camera_node',
-      'List or read active SIM/REAL cameras by id (including mounted). Add SIM with id, position, target in metres Z up. Edit note, vertical fov (degrees), SIM pose or name. Remove by id. Set access for a robot with enabled. Pair REAL using a four-character code containing letters and digits.',
+      'List or read active SIM/REAL cameras by id (including mounted). Add SIM with id, position, target in metres Z up. Edit note, vertical fov (degrees), SIM pose or name. Remove by id. Set access for a robot with enabled. Pair REAL using a four-digit code.',
       {
         action: z.enum(['list', 'read', 'edit', 'remove', 'access', 'pair', ...(sim ? ['add'] : [])]),
         id: path.optional(),
