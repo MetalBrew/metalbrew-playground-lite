@@ -192,8 +192,7 @@
   font-weight: 600;
   font-size: var(--text-compact);
 }
-.cr-camera-menu .camera-robot > [aria-pressed='true'],
-.camera-head:has(> [aria-pressed='true']) {
+.cr-camera-menu .camera-robot > [aria-pressed='true'] {
   background: color-mix(in srgb, var(--row-accent) 15%, transparent);
   color: var(--row-accent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--row-accent) 28%, transparent);
@@ -220,29 +219,6 @@
   padding-inline-start: 7px;
   border-inline-start: 1px solid var(--border);
 }
-.camera-head {
-  display: flex;
-  align-items: stretch;
-  flex: none;
-  border-radius: 10px;
-  background: var(--surface-solid);
-  transition:
-    background var(--motion-feedback),
-    box-shadow var(--motion-feedback);
-}
-.cr-camera-menu .camera-head > .cr-button {
-  background: transparent;
-  color: inherit;
-}
-.camera-head:has(> [aria-pressed='true']) > .cr-button:nth-child(2)::before {
-  background: currentColor;
-  opacity: 0.32;
-}
-.cr-camera-menu .camera-head .cr-button {
-  border-start-end-radius: 0;
-  border-end-end-radius: 0;
-  padding-inline-end: 5px;
-}
 
 .cr-camera-menu .camera-robot .cr-button:first-child:not([data-wrist-camera-side]) {
   padding: 0;
@@ -255,44 +231,6 @@
   min-width: clamp(42px, 15cqw, 62px);
   padding-inline: 7px;
   gap: 5px;
-}
-.cr-camera-menu .camera-head [data-wrist-camera-side] {
-  min-width: clamp(56px, 17cqw, 72px);
-}
-.cr-camera-menu .camera-head > .cr-button:nth-child(2) {
-  padding: 4px;
-  min-width: 26px;
-  border-radius: 0 10px 10px 0;
-  position: relative;
-}
-.camera-head > .cr-button:nth-child(2)::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  width: 1px;
-  height: 48%;
-  background: var(--border);
-}
-.camera-head > .cr-button[aria-expanded='true'] svg {
-  rotate: 180deg;
-}
-.camera-head > .cr-button svg {
-  transition: rotate 0.22s var(--ease);
-}
-.cr-instruments .cr-camera-menu .camera-lenses {
-  width: 172px;
-  margin: 0;
-  padding: 6px;
-  border-radius: 16px;
-}
-.camera-lenses .toggle-field {
-  padding: 7px 10px;
-  border-radius: 11px;
-  min-height: 38px;
-  font-size: var(--text-compact);
-}
-.camera-lenses .toggle-field-mark {
-  scale: 0.8;
 }
 @container (width < 344px) {
   .cr-camera-menu .camera-robot strong {

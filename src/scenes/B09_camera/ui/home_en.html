@@ -30,12 +30,12 @@
 <h2><i data-icon="Aiming"></i>Locate a pixel in space</h2>
 
 <p>
-  The last cell uses the original head photo. Its <code>photo.center</code> gives a column and a row. Reverse
+  The wide-angle head camera provides RGB only. Use the wrist photo for depth. <code>wrist.center</code> gives a column and a row. Reverse
   that order when indexing the color array, which takes the row first.
 </p>
 
-<pre><code>x, y = photo.center
-photo.rgb[y, x]</code></pre>
+<pre><code>x, y = wrist.center
+wrist.rgb[y, x]</code></pre>
 
 <p>
   With depth, <code>deproject</code> converts the pixel to a 3D point relative to the robot base. With an

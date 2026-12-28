@@ -1,4 +1,5 @@
 import Comments from '@icon-park/svg/es/icons/Comments';
+import { renderFrame } from '../notebook/image-preview.js';
 import { teams } from './storage.js';
 import ruaGraphic from './rua/welcome.svg?raw';
 import MovieBoard from '@icon-park/svg/es/icons/MovieBoard';
@@ -35,7 +36,7 @@ const hints = {
     'Look around with a private camera and describe the scene',
   ],
 };
-export function welcome(title, profile, input, robot) {
+export function welcome(title, profile, input, robot, goal) {
   const zh = locale === 'zh';
   const local = (pair) => pair[zh ? 0 : 1];
   const greetings =
@@ -49,7 +50,7 @@ export function welcome(title, profile, input, robot) {
           'What will we build today?',
         ]);
   const node = element('div', 'cr-welcome');
-  const heading = element('div', 'agent-greeting');
+  const heading = goal ? element('header', '') : element('div', 'agent-greeting');
   const list = element('div', 'studio-suggestions');
   const shelf = element('div', 'agent-skills');
   const choices = robot
@@ -90,6 +91,19 @@ export function welcome(title, profile, input, robot) {
   }
   if (robot) {
     node.classList.add('rua-welcome');
+    if (goal) {
+      const image = renderFrame(goal.image);
+      image.firstElementChild.alt = zh ? '俯视、侧面和托盘特写' : 'Overhead, side and tray views';
+      const prompt = goal.task?.[locale] ?? goal.prompt;
+      const label = zh ? '用这条提示词' : 'Use prompt';
+      node.classList.add('rua-goal');
+      heading.append(
+        element('h2', '', zh ? '整理好的桌面' : 'A tidy desk'),
+        button(label, Right, () => fill(prompt), label),
+      );
+      node.append(image, heading, element('p', '', prompt));
+      return node;
+    }
     const art = element('div', 'rua-art');
     art.innerHTML = ruaGraphic;
     node.append(

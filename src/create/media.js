@@ -33,6 +33,13 @@ function videoExtension(type) {
 const types = { png: '89504e470d0a1a0a', jpeg: 'ffd8ff', gif: '47494638', webp: '52494646' };
 const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 
+export function simulationGoal(live, binding) {
+  if (binding?.backend !== 'sim' || binding.project !== live?.project.id) return;
+  const goal = live.status().config?.simGoal;
+  const data = goal && live.project.files.get(goal.image);
+  if (data) return { ...goal, image: imageBytes({ data }) };
+}
+
 export function imageBytes(input) {
   let { data, mediaType } = typeof input === 'string' ? { data: input } : input;
   if (typeof data === 'string') {

@@ -222,7 +222,6 @@ export function createHarness(live, signal, binding, item) {
     reminders,
     settle: sensors.settle,
     receive: mailbox?.receive,
-    goal: backend === 'sim' ? config?.simGoal : undefined,
     card: JSON.stringify(card),
   };
 }
@@ -244,7 +243,7 @@ export function episode(live, signal, action, schema, skill, binding, item) {
     real &&
       '真机在现场监督下运行，初始只读状态，系统跨任务保持最后目标。自动观测为原始 RGB，按相机名取当前帧。缺帧、停滞、旧图或替代视角都不能证明成功。细节被遮挡时重新取景，仍看不清就说明未知项。用完整原图校正后再选点和计算射线。',
     '按用户指定顺序感知。observe() 刷新状态 s、按相机名索引的 views、首帧 f 和末端反馈。observe(None) 只刷新状态。完整反馈时 FK 摘要含左右肘位置、双臂灵活度和限位余量。运动单元结束时自动观测，最后一次移动后显式 observe 会替代自动观测。observe(cam,crop=(x,y,w,h)) 只发送选区并保留完整帧。',
-    'observe() 和 robot.look("all") 包含每个机载通道一个视图及所有获准的外部相机 external/<id>，各帧不同步。robot.onboard(name) 按机器人信息 cameras 中的名称读取 RGB。robot.external_cameras() 列出 ID、备注和已知垂直视场角。robot.external(id) 取单帧，反复查看局部时传原图像素 crop=(x,y,w,h)。附加镜头和外部相机初始无外参和深度，几何未知时匹配结果仅为像素。',
+    'observe() 和 robot.look("all") 包含每个机载通道一个视图及所有获准的外部相机 external/<id>，各帧不同步。头部只有一台广角 RGB 相机，没有深度。需要深度时先检查腕部相机能力。robot.onboard(name) 按机器人信息 cameras 中的名称读取 RGB。robot.external_cameras() 列出 ID、备注和已知垂直视场角。robot.external(id) 取单帧，反复查看局部时传原图像素 crop=(x,y,w,h)。附加镜头和外部相机初始无外参和深度，几何未知时匹配结果仅为像素。',
     '仅在几何和操作高度重复时复用已验证的技能。不同物体分别选择抓法和支撑，失败后不要套用整套动作。可将重复阶段写成独立的顶层 @skill 函数，使用字面量默认值、简短中文文档字符串，不写类型注解。目标通过参数传入，函数内读取实时反馈，勿写死实测位置。依赖的模块在函数内导入。验证成功后再复用。',
     'history 按时间保留最近 10 次观测，start 和 before 分别为初始和上次快照。对比 s.time 和帧序号判断时效。',
     '用 robot.watch_joints(names) 订阅关节，或用 robot.track(cam,(x,y,w,h)) 跟踪当前原始全图中的纹理区域。m["sensors"]["joints"]["joints"][name] 与 s.joints[name] 格式相同，m["sensors"]["track."+cam] 含原图框、score 和 lost，需考虑相机运动。用 robot.watch_joints() 或将跟踪框设为 None 取消。',

@@ -21,7 +21,7 @@
 
 仿真本体和环境相机默认输出 1280 × 720，浮窗目标刷新率为 30 Hz。SDK 按需抓图，可显式指定分辨率。
 
-浮窗默认的 `head_camera` 和 `robot.head.capture(raw=True)` 使用水平 210° 等距鱼眼，光轴左右各 105°，像圈外为黑色。原帧只有 RGB，可用 `frame.calibrated(yaw=65)` 查看右侧。默认 `robot.head.capture()` 仍取独立双目的左目，供 RGB-D 定位使用。210° 是仿真设定，不是真机标定值。
+浮窗默认的 `head_camera` 和 `robot.head.capture(raw=True)` 使用水平 210° 等距鱼眼，光轴左右各 105°，像圈外为黑色。原帧只有 RGB，可用 `frame.calibrated(yaw=65)` 查看右侧。默认 `robot.head.capture()` 返回同一广角镜头的校正 RGB。需要深度时查看腕部相机。210° 是仿真设定，不是真机标定值。
 
 ## REAL 相机标定
 
@@ -44,7 +44,7 @@ RUA 可使用当前工作区 models 目录中登记的几何，位姿由真机�
 
 ## 无标签与多路 RGB
 
-- 用 `observe("external/Cam1")` 或 `observe("onboard/head_right_camera")` 单独刷新。全景观察时额外相机单独拼图，原帧仍按名称保存在 `views`。用原帧坐标选点。各路曝光时间可能不同。
+- 用 `observe("external/Cam1")` 或 `observe("onboard/head_camera")` 单独刷新。全景观察时额外相机单独拼图，原帧仍按名称保存在 `views`。用原帧坐标选点。各路曝光时间可能不同。
 - `f.rotated(2)` 将倒置图转正，每一格顺时针 90°，同步旋转主点、深度和已有外参。比较同一机位、同一尺度和区域的 `f.crop(box).sharpness`，优先选清晰帧。失焦严重时换视角。
 - 头部原帧用 `f.calibrated(yaw=65)` 查看右侧鱼眼边缘，负值看左侧。pitch 向下为正。其他镜头可传像素焦距 `focal`、光心 `principal=(cx,cy)` 和 OpenCV 畸变系数 `distortion`。等距鱼眼用 `fisheye=True` 和四个系数，缺省系数为零。先校正，再旋转、裁剪和缩放。
 - 无标签用颜色、轮廓、分割或纹理匹配。未知视场角时，在畸变可忽略的同一平面，用四个以上分散的已知点和 `robot.on_plane(pixels, base_xy, uv)` 换算目标 XY。桌面映射只适用于桌面上的点。

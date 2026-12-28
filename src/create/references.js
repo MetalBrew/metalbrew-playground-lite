@@ -64,7 +64,7 @@ function sourcesFor(live, binding, history) {
   const { backend, robots, switching } = live.status();
   const sources = [];
   if (switching || (binding && binding.backend !== backend)) return sources;
-  for (const { robot, id, lens, key } of cameraNodes?.previews(backend) ?? []) {
+  for (const { robot, id, lens, key } of cameraNodes?.mounted(backend) ?? []) {
     if (binding && robot !== binding.id) continue;
     const camera = key === 'head' ? lens : key;
     sources.push({
@@ -151,7 +151,7 @@ export async function previewFrame({ shot, id }, live, binding) {
   const reference = { kind: 'photo', capturedAt: new Date().toISOString() };
   if (!binding) {
     const { backend } = live.status();
-    const lens = live.cameraNodes.previews(backend).find((c) => c.id === id);
+    const lens = live.cameraNodes.mounted(backend).find((c) => c.id === id);
     Object.assign(
       reference,
       { scene: live.project.id, backend, id },

@@ -366,7 +366,7 @@ class Robot:
         self.joints = {}
         self.eef = Tool(self)
         self.left, self.right = Arm(self, 0), Arm(self, 1)
-        self.head = Camera(self, "head_left_camera")
+        self.head = Camera(self, "head_camera")
 
     @cached_property
     def lift(self):

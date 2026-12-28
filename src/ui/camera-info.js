@@ -10,8 +10,6 @@ export function lensName(name) {
     left_wrist_camera: ['左腕', 'Left wrist'],
     right_wrist_camera: ['右腕', 'Right wrist'],
     head_camera: ['头部广角', 'Wide angle'],
-    head_left_camera: ['头部左目', 'Left eye'],
-    head_right_camera: ['头部右目', 'Right eye'],
     head: ['头部', 'Head'],
   };
   return names[key]?.[locale === 'zh' ? 0 : 1] ?? key;

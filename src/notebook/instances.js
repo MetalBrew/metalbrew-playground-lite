@@ -35,7 +35,9 @@ export function instanceMetadata(mj, model, profile, spec, source) {
     list.map((id) => Array.from(model.actuator_ctrlrange.slice(2 * id, 2 * id + 2))),
   );
   const cameras = Object.fromEntries(
-    Object.entries(names(7, model.ncam)).map(([name, id]) => [name, { id, ...cameraOptics(model, id) }]),
+    Object.entries(names(7, model.ncam))
+      .filter(([name]) => !/^head_(left|right)_camera$/.test(name))
+      .map(([name, id]) => [name, { id, ...cameraOptics(model, id) }]),
   );
   const station = !lift && source?.controlled_q;
   const addresses = new Set(hand_q.flat());

@@ -11,8 +11,8 @@
   },
   "objects": "scene/models/objects.xml",
   "summary": {
-    "zh": "用头部和手腕拍照，量一量画面中心的深度。",
-    "en": "Take head and wrist photos and measure depth at the center of the image."
+    "zh": "用头部广角观察桌面，再用腕部相机测量画面中心的深度。",
+    "en": "View the desk through the wide-angle head camera and measure depth in the wrist image."
   },
   "gallery": {
     "galleryCamera": "worktableOblique"

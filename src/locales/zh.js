@@ -579,7 +579,6 @@ export default {
     loopActive: '仿真已有控制循环',
     resetSim: '场景重置仅在仿真模式下可用',
     opticsSim: '相机光学设置仅在仿真模式下可用',
-    noStereo: '当前场景没有头部双目相机',
     focalLength: '焦距必须为正数（mm）',
     focusDistance: '对焦距离必须大于近裁剪面和焦距（m）',
     defaultSite: '当前手柄仅提供默认末端站点',

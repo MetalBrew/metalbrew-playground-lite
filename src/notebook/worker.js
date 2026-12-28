@@ -34,10 +34,8 @@ const pythonSources = import.meta.glob(
 );
 import { simulationResources } from './environment.js';
 import { loadPython, registerPackages } from '../python/runtime.js';
-import { headLenses } from '../workspace/cameras.js';
-import { cameraMount, notebookCameraMounts } from '../simulation/wrist-camera-mounts.js';
+import { notebookCameraMounts } from '../simulation/wrist-camera-mounts.js';
 import { randomUUID } from '../authoring/uuid.js';
-import { headCamera } from './head-camera.js';
 import { createRemote } from '../sim2real/worker.js';
 
 const downloads = new Downloads((file) => send('download', file));
@@ -173,17 +171,7 @@ function disposeContext(ctx) {
 }
 function describe(model, spec, source) {
   const info = instanceMetadata(mj, model, profile, spec, source);
-  info.cameraMounts = notebookCameraMounts(mj, model, info, headCamera);
-  for (const eye of ['head_left_camera', 'head_right_camera']) {
-    const camera = info.cameras[eye];
-    if (camera && info.cameraMounts[2]) model.cam_fovy[camera.id] = camera.fov = info.cameraMounts[2].fov;
-  }
-  info.headMounts = {};
-  for (const name of headLenses) {
-    const camera = info.cameras[name];
-    if (camera) info.headMounts[name] = { ...cameraMount(model, info, camera.id), near: 0.05 };
-  }
-  if (info.headMounts.head_camera) info.cameraMounts[2] = info.headMounts.head_camera;
+  info.cameraMounts = notebookCameraMounts(mj, model, info);
   return info;
 }
 function describeInstances(model, robots, physics) {
@@ -1128,10 +1116,8 @@ function createTransport(slot, owner) {
       return requestCamera(owner, meta, name, false, true, timeout);
     },
     observation,
-    async rawViews(depth, raw) {
-      const names = Object.entries(channels).map(([side, name]) =>
-        !remote && side === 'head' && !raw ? 'head_left_camera' : name,
-      );
+    async rawViews(depth) {
+      const names = Object.values(channels);
       const frames = remote
         ? await Promise.all(
             names.map((name) => observation(name).catch((error) => ({ error: error.message }))),
@@ -1240,7 +1226,7 @@ function createTransport(slot, owner) {
         const key = side + '_tcp';
         if (meta.sites[key] != null) result.landmarks[key] = frame.position(query.site_xpos, meta.sites[key]);
       }
-      const camera = cameraFor(remote ? 'head_camera' : 'head_left_camera') ?? cameraFor('head_camera');
+      const camera = cameraFor('head_camera');
       if (camera) {
         mj.mj_camlight(model, query);
         result.eye = frame.position(query.cam_xpos, camera.id);

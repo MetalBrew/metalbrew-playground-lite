@@ -23,12 +23,12 @@
 <h2><i data-icon="Aiming"></i>从一个像素找到空间位置</h2>
 
 <p>
-  最后一格仍然用第一张头部照片。<code>photo.center</code>
+  头部广角只有彩色图像。用左腕照片读取深度。<code>wrist.center</code>
   给出中心像素的列和行，读颜色数组时要把顺序倒过来，先取行，再取列。
 </p>
 
-<pre><code>x, y = photo.center
-photo.rgb[y, x]</code></pre>
+<pre><code>x, y = wrist.center
+wrist.rgb[y, x]</code></pre>
 
 <p>
   相机返回深度时，<code>deproject</code>

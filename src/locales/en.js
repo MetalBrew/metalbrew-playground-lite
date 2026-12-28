@@ -583,7 +583,6 @@ export default {
     loopActive: 'A simulation control loop is already running.',
     resetSim: 'Scene reset is only available in simulation.',
     opticsSim: 'Camera optics are only available in simulation.',
-    noStereo: 'This scene has no stereo head camera.',
     focalLength: 'Focal length must be positive (mm).',
     focusDistance: 'Focus distance must exceed the near plane and focal length (m).',
     defaultSite: 'This handle only supports the default end-effector site.',

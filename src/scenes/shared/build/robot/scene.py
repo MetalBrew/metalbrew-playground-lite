@@ -277,10 +277,7 @@ class RobotScene:
         self.step_min, self.step_max = np.empty((2, len(self.command)))
         self.driven = np.ones(len(self.driven_v), dtype=bool)
         RobotScene.reset(self)
-        self.head_position = np.mean(
-            [data.cam_xpos[model.camera(f"head_{side}_camera").id] for side in SIDES],
-            axis=0,
-        )
+        self.head_position = data.cam_xpos[model.camera("head_camera").id].copy()
         self.wrist_offsets = {
             mode: np.tile(np.eye(4), (2, 1, 1)) for mode in ("hands", "controllers")
         }

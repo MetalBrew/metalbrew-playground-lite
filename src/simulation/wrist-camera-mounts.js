@@ -8,7 +8,7 @@ export function cameraOptics(model, id) {
     : { resolution, fov: model.cam_fovy[id] };
 }
 
-export function cameraMount(model, meta, camera) {
+function cameraMount(model, meta, camera) {
   const body = model.cam_bodyid[camera];
   return {
     body: meta.render_bodies?.[body] ?? body,
@@ -18,15 +18,9 @@ export function cameraMount(model, meta, camera) {
   };
 }
 
-export function notebookCameraMounts(mj, model, meta, profile) {
-  const left = meta.cameras.head_left_camera;
-  const camera = left ?? meta.cameras.head_camera;
-  const head = camera && cameraMount(model, meta, camera.id);
-  if (left) {
-    head.fov =
-      (2 * Math.atan((profile.height * profile.pixelPitch) / (2 * profile.focalLength)) * 180) / Math.PI;
-    head.near = 0.05;
-  }
+export function notebookCameraMounts(mj, model, meta) {
+  const camera = meta.cameras.head_camera;
+  const head = camera && { ...cameraMount(model, meta, camera.id), near: 0.05 };
   return [...wristCameraMounts(mj, model, meta), head];
 }
 

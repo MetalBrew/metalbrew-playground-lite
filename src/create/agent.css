@@ -1536,6 +1536,35 @@
   font-size: var(--text-body);
   text-align: center;
 }
+.cr-chat .rua-goal {
+  margin-block: 0;
+  padding-block: 4px;
+  text-align: start;
+}
+.rua-goal .notebook-output-image {
+  width: 100%;
+  border-radius: var(--radius-card);
+}
+.rua-goal img {
+  width: 100%;
+  max-height: min(38dvh, 42cqh);
+  object-fit: contain;
+}
+.rua-goal header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: 10px 0 0;
+}
+.cr-chat .rua-goal h2 {
+  margin: 0;
+  font-size: var(--text-section);
+}
+.rua-goal .cr-button {
+  font-size: var(--text-compact);
+  color: var(--accent-ink);
+}
 .rua-art {
   --shell: light-dark(#f9fbfb, #283035);
   --joint: color-mix(in srgb, currentColor 76%, var(--shell));

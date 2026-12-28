@@ -26,7 +26,7 @@ import { attachmentStrip } from './attachment-strip.js';
 import { captureReferences, previewFrame, videoPoster } from './references.js';
 import { icon, renderGlyph } from '../ui/lite-icons.js';
 import { copyText } from '../ui/scene-controls.js';
-import { imageBytes, mediaThrough, videoType } from './media.js';
+import { imageBytes, mediaThrough, simulationGoal, videoType } from './media.js';
 import { viewImage } from '../workspace/observation.js';
 import { edgeViewport, observeScrollEdges } from '../ui/list.js';
 import { motion } from '../ui/lite-motion.js';
@@ -104,7 +104,7 @@ export function createChat() {
   messages.addEventListener(
     'load',
     (event) => {
-      if (!event.target.closest('.rua-mosaic')) follow(chat);
+      if (chat.length && !event.target.closest('.rua-mosaic')) follow(chat);
     },
     true,
   );
@@ -717,15 +717,16 @@ export function createChat() {
     following = true;
     messages.replaceChildren();
     if (activeId === bridgeId) messages.append(connectionPage());
-    else if (!chat.length) {
-      messages.append(
-        welcome(title(), chat.binding ? null : runtime()?.motion?.welcome, input, chat.binding),
-      );
-    } else
+    else {
+      const live = runtime();
+      const goal = simulationGoal(live, chat.binding);
+      if (!chat.length || goal)
+        messages.append(welcome(title(), chat.binding ? null : live?.motion?.welcome, input, chat.binding, goal));
       for (const item of chat) {
         if (item === task?.item) messages.append(task.view.user, task.view.turn);
         else message(item);
       }
+    }
     const feedback = notices.get(chat);
     if (feedback) messages.append(feedback);
     if (chat.binding && task) syncPreviews(messages);
@@ -963,7 +964,7 @@ export function createChat() {
     const focused = chat === conversation;
     notice(null, conversation);
     if (focused) {
-      messages.querySelector('.cr-welcome')?.remove();
+      messages.querySelector('.cr-welcome:not(.rua-goal)')?.remove();
       for (const group of messages.querySelectorAll('.agent-steps[open]')) group.open = false;
       for (const toggle of messages.querySelectorAll('.agent-duration[aria-expanded=true]')) toggle.click();
       messages.querySelector('.agent-diff')?.remove();

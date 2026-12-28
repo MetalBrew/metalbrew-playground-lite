@@ -56,14 +56,13 @@ const actions = {
 };
 
 const cameras = {
-  head: ['头部相机', 'Head camera'],
+  head: ['头部广角', 'Wide-angle head camera'],
   left: ['左腕相机', 'Left wrist camera'],
   right: ['右腕相机', 'Right wrist camera'],
   all: ['全部相机', 'All cameras'],
 };
 const aliases = {
   head_camera: 'head',
-  head_left_camera: 'head',
   left_wrist_camera: 'left',
   right_wrist_camera: 'right',
 };

@@ -1,7 +1,5 @@
 import Camera from '@icon-park/svg/es/icons/Camera';
 import Plus from '@icon-park/svg/es/icons/Plus';
-import Down from '@icon-park/svg/es/icons/Down';
-import { toggleField } from '../ui/toggle-field.js';
 import { cameraSprites } from './camera-sprites.js';
 import { Matrix4 } from 'three';
 import { cameraOrientation } from '../workspace/observation.js';
@@ -13,7 +11,7 @@ import Delete from '@icon-park/svg/es/icons/Delete';
 import { connectButton } from './layout.js';
 import Check from '@icon-park/svg/es/icons/Check';
 import { disconnectButton } from '../ui/disconnect.js';
-import { button, element, attachPopover, rangeDetent } from '../ui/controls.js';
+import { button, element, rangeDetent } from '../ui/controls.js';
 import { defaultCameraFov, overhead } from '../workspace/cameras.js';
 import { setPressed } from '../ui/choice-state.js';
 import { locale, msg } from '../locales/index.js';
@@ -41,7 +39,6 @@ export function cameraPanel({
   placeCamera,
 }) {
   const markers = cameraSprites(stage, wristCameras, placeCamera);
-  const heads = new Map();
   let known = new Set(nodes.list('real').map((node) => node.id));
   const items = element('div', 'nb-robot-list'),
     error = element('p', ''),
@@ -95,11 +92,6 @@ export function cameraPanel({
   function sync() {
     nodes.events.dispatchEvent(new Event('preview'));
     markers.sync();
-    for (const head of heads.values()) {
-      const open = head.ids.filter(wristCameras.showing);
-      setPressed(head.toggle, open.length > 0);
-      for (const input of head.inputs) input.checked = open.includes(input.value);
-    }
     for (const button of items.querySelectorAll('[data-camera]')) {
       const open = wristCameras.showing(button.dataset.camera);
       setPressed(button, open);
@@ -126,7 +118,6 @@ export function cameraPanel({
     cancelEdit = null;
     actions.inert = false;
     error.textContent = '';
-    heads.clear();
     const physical = mode() === 'real';
     create.hidden = physical;
     actions.hidden = physical && !connect;
@@ -157,7 +148,7 @@ export function cameraPanel({
     if (!modes.some((backend) => robots(backend).length))
       items.append(element('small', 'camera-empty', msg.createMode.noRobot));
     for (const backend of modes) {
-      const mounted = nodes.previews(backend);
+      const mounted = nodes.mounted(backend);
       for (const robot of robots(backend)) {
         const item = row(backend, 'camera-robot');
         const identity = element('strong', '');
@@ -174,58 +165,20 @@ export function cameraPanel({
         open.replaceChildren(robotAvatar(robot.color, backend === 'real'), identity);
         open.disabled = !sensors.length;
         item.append(open);
-        const labels = ['L', 'R', t('头部', 'Head')];
-        const sides = new Set();
+        const labels = ['L', 'R', t('广角', 'Wide')];
         for (const camera of sensors) {
           const { side, id, lens } = camera;
-          const mount = robot.headMounts?.[lens] ?? robot.cameraMounts?.[side];
+          const mount = robot.cameraMounts?.[side];
           if (!item.inert) {
             const fov = backend === 'sim' && mount?.fisheye ? (mount.fisheye * 180) / Math.PI : mount?.fov;
             source(id, { label: lensName(lens), device: robot.id, robot, side, fov }, mount);
           }
-          if (sides.has(side)) continue;
-          sides.add(side);
           defaults.push(id);
           if (!item.inert && robot.id === selected()) primary[side] = id;
           const toggle = button(robot.id + ' ' + labels[side], Camera, () => preview(id), labels[side]);
           toggle.dataset.wristCameraSide = side;
-          if (item.inert) {
-            item.append(toggle);
-            continue;
-          }
-          if (side !== 2 || camera.lenses.length === 1) {
-            toggle.dataset.camera = id;
-            item.append(toggle);
-            continue;
-          }
-          const split = element('div', 'camera-head');
-          const trigger = button(t('头部镜头', 'Head lenses'), Down);
-          const choices = element('div', 'cr-popover is-positioned camera-lenses');
-          choices.setAttribute('aria-label', trigger.title);
-          const lenses = sensors.filter((c) => c.side === 2);
-          const ids = lenses.map((c) => c.id);
-          choices.innerHTML = lenses.map((c) => toggleField('lens', lensName(c.lens))).join('');
-          const inputs = [...choices.querySelectorAll('input')];
-          heads.set(robot.id, { ids, inputs, toggle });
-          toggle.onclick = () => {
-            const open = ids.filter(wristCameras.showing);
-            if (open.length) open.forEach((key) => wristCameras.toggleSource(key, false));
-            else wristCameras.selectSource(id);
-          };
-          inputs.forEach((input, i) => {
-            input.value = ids[i];
-            input.onchange = () => {
-              if (!input.checked) wristCameras.toggleSource(input.value, false);
-              else {
-                const selected = ids.filter((key) => key === input.value || wristCameras.showing(key));
-                wristCameras.groupSources(selected);
-                wristCameras.selectSource(input.value);
-              }
-            };
-          });
-          split.append(toggle, trigger, choices);
-          item.append(split);
-          attachPopover(trigger, choices, sync);
+          if (!item.inert) toggle.dataset.camera = id;
+          item.append(toggle);
         }
       }
     }

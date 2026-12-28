@@ -147,7 +147,6 @@ class RUA(Vision):
                 packets = self.request(
                     "raw_views",
                     depth=settings.get("depth", True),
-                    raw=settings.get("raw", False),
                 )
             frames = {}
             for key in self.cameras:
@@ -159,15 +158,15 @@ class RUA(Vision):
                     if "error" in packet:
                         raise RuntimeError(packet["error"])
                     if "rgb" in packet:
-                        frames[key] = CameraFrame.from_sim(
+                        frame = CameraFrame.from_sim(
                             packet,
                             self.instance,
                             np.asarray(packet["origin"]),
                             np.asarray(packet["base"]),
                         )
-                        continue
-                    name = "head_camera" if key == "head" else key + "_wrist_camera"
-                    frame = CameraFrame.from_packet(packet, name, self.instance)
+                    else:
+                        name = "head_camera" if key == "head" else key + "_wrist_camera"
+                        frame = CameraFrame.from_packet(packet, name, self.instance)
                     frames[key] = frame if settings.get("raw") else frame.calibrated()
                 except (RuntimeError, ValueError, OSError, KeyError, TypeError) as exc:
                     if self.backend != "real":

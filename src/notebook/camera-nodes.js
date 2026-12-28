@@ -108,21 +108,12 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
       const names = real ? Object.keys(robot.info.cameras) : robot.cameras;
       return cameraChannels(names, real ? realCameraKey : undefined).map((channel) => ({
         ...channel,
+        lens: real ? realCameraKey(channel.name) : channel.name,
         id: robot.id + '/' + channel.key,
         robot: robot.id,
         connection: robot.connection,
       }));
     });
-  }
-  function previews(mode) {
-    return mounted(mode).flatMap((channel) =>
-      [channel.name, ...channel.lenses.filter((name) => name !== channel.name)].map((name, i) => ({
-        ...channel,
-        name,
-        id: i ? channel.robot + '/' + name : channel.id,
-        lens: mode === 'real' ? realCameraKey(name) : name,
-      })),
-    );
   }
   function onboard(robot) {
     return mounted()
@@ -190,11 +181,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     const mode = backend(),
       version = revision;
     const node = (mode === 'sim' ? sim() : realCameras()).find((c) => c.id === id);
-    const body =
-      !node &&
-      (robot ? previews(mode) : mounted(mode)).find(
-        (c) => c.id === id && (!robot || c.robot === robot),
-      );
+    const body = !node && mounted(mode).find((c) => c.id === id && (!robot || c.robot === robot));
     if (!body && (!node || (robot && !allowed(node, robot, mode)))) throw Error('Camera unavailable: ' + id);
     let frame;
     if (mode === 'sim') {
@@ -254,7 +241,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
       return { views };
     }
     if (op === 'onboard') {
-      const match = previews(backend()).find((c) => c.robot === robot && (c.key === id || c.lens === id));
+      const match = mounted().find((c) => c.robot === robot && (c.key === id || c.lens === id));
       if (!match) throw Error('Unknown onboard camera');
       id = match.id;
     } else if (op !== 'read' || typeof id !== 'string' || id.includes('/'))
@@ -314,7 +301,6 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     events,
     list,
     mounted,
-    previews,
     onboard,
     edit,
     access,
@@ -325,7 +311,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     agent,
     rua,
     stream(id, canvas, onError, painted) {
-      const { connection, name } = previews('real').find((c) => c.id === id);
+      const { connection, name } = mounted('real').find((c) => c.id === id);
       return streamCamera(connection, name, canvas, onError, painted);
     },
     refresh,

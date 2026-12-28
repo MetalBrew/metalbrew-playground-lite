@@ -328,7 +328,7 @@ class PopcornScene(RobotScene):
         ):
             viewer.opt.flags[flag] = False
         viewer.cam.type = mujoco.mjtCamera.mjCAMERA_FIXED
-        viewer.cam.fixedcamid = self.model.camera("head_left_camera").id
+        viewer.cam.fixedcamid = self.model.camera("head_camera").id
 
     def toggle_camera(self, viewer):
         viewer.opt.flags[mujoco.mjtVisFlag.mjVIS_CONTACTFORCE] = False
@@ -336,7 +336,7 @@ class PopcornScene(RobotScene):
         viewer.cam.type = (
             mujoco.mjtCamera.mjCAMERA_FIXED if fixed else mujoco.mjtCamera.mjCAMERA_FREE
         )
-        viewer.cam.fixedcamid = self.model.camera("head_left_camera").id
+        viewer.cam.fixedcamid = self.model.camera("head_camera").id
         if not fixed:
             viewer.cam.lookat[:] = (0.42, 0, 1.0)
             viewer.cam.distance, viewer.cam.azimuth, viewer.cam.elevation = (

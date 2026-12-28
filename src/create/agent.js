@@ -9,7 +9,7 @@ import { ruaReply } from './rua/outcome.js';
 import { peerMessage } from './rua/team.js';
 import teamInstructions from './rua/team.md?raw';
 import { generate, runLoop } from './engine.js';
-import { collectMedia, imageBytes } from './media.js';
+import { collectMedia, simulationGoal } from './media.js';
 
 const noImages = { content: [], previews: [], assets: [] };
 
@@ -84,8 +84,8 @@ async function runTurn(ctx, config, signal, report, text) {
     );
     try {
       tools = session.tools;
-      const { card, receive, instructions, initialCode, goal } = session;
-      const image = goal && live.project.files.get(goal.image);
+      const { card, receive, instructions, initialCode } = session;
+      const goal = simulationGoal(live, chat.binding);
       const [initial, attachments] = await Promise.all([
         execute({ toolName: 'python', input: { code: initialCode } }, signal),
         attachmentsContent(),
@@ -107,11 +107,11 @@ async function runTurn(ctx, config, signal, report, text) {
         item,
         previous,
         prompt,
-        prefix: image && [
+        prefix: goal && [
           {
             role: 'user',
             content: [
-              { type: 'file', ...imageBytes({ data: image }) },
+              { type: 'file', ...goal.image },
               {
                 type: 'text',
                 text: '仿真目标示例，仅作参考，不代表当前状态或操作授权。以用户任务和实时观测为准。' + goal.prompt,

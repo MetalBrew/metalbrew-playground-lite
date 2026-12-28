@@ -21,7 +21,7 @@ class Camera:
                 raise NotImplementedError(
                     "REAL camera uses device exposure and resolution"
                 )
-            name = "head_camera" if self.name.startswith("head") else self.name
+            name = self.name
             channel = (
                 "global" if name == "head_camera" else name.removesuffix("_camera")
             )
@@ -31,16 +31,16 @@ class Camera:
                 backend.observation(key), name, backend.instance
             )
             return (frame if raw else frame.calibrated()).crop(crop)
-        lens = "head_camera" if raw and self.name.startswith("head") else self.name
         name = next(
-            (n for n in backend.metadata["cameras"] if n.split("/")[-1] == lens),
+            (n for n in backend.metadata["cameras"] if n.split("/")[-1] == self.name),
             None,
         )
         if name is None:
-            raise ValueError(f"Unavailable camera: {lens}")
+            raise ValueError(f"Unavailable camera: {self.name}")
         origin, R = backend.base()
         value = backend.capture(name, depth=depth, resolution=resolution, ev=ev)
-        return CameraFrame.from_sim(value, backend.instance, origin, R).crop(crop)
+        frame = CameraFrame.from_sim(value, backend.instance, origin, R)
+        return (frame if raw else frame.calibrated()).crop(crop)
 
     def tags(self, *, size=0.024, family="36h11", samples=1, frame=None):
         if (

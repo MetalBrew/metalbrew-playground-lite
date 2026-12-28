@@ -65,7 +65,7 @@ export function cameraAccessPanel(header) {
       const names = {
         right_wrist_camera: 'R',
         left_wrist_camera: 'L',
-        head: locale === 'zh' ? '头部' : 'Head',
+        head: locale === 'zh' ? '头部广角' : 'Wide angle',
       };
       const channels = onboard.map((key) => names[key]).join('  /  ');
       row(locale === 'zh' ? '本体相机' : 'Onboard cameras', channels, true);

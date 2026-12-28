@@ -156,7 +156,7 @@ SDK 的位置以机器人基座为原点，x 向前、y 向左、z 向上，单�
 
 | 调用 | 作用 |
 | --- | --- |
-| `camera = robot.head`、`robot.left.camera`、`robot.right.camera` | 选择头部单目、左腕或右腕。SIM 默认用左目，`raw=True` 取头部广角 RGB。REAL 使用完整单帧。 |
+| `camera = robot.head`、`robot.left.camera`、`robot.right.camera` | 选择头部广角、左腕或右腕。头部只提供 RGB，默认校正，`raw=True` 取鱼眼原帧。 |
 | `frame = camera.capture(*, depth=True, resolution=None, ev=0, crop=None, raw=False)` | 返回 `CameraFrame`。有 Pillow 时，在单元格末尾写 `robot.head.capture()` 或 `frame` 会直接显示彩色预览，原图尺寸不变。`frame.rgb` 为 H × W × 3，`frame.depth` 为光轴深度（m）。设置 `depth=False` 或设备未提供深度时为 `None`。 |
 | `frame.center` | 当前帧中心的像素坐标 `(x, y)`。使用 `frame.rgb[y, x]` 读取颜色。 |
 | `resolution=(宽, 高)`、`ev`、`crop=(x,y,宽,高)` | SIM 可改分辨率和数字增益（每档乘 2），REAL 沿用设备参数。两种后端均可裁剪。 |
@@ -185,7 +185,7 @@ f = robot.look("head", grid=True)
 ```
 
 - `views = robot.look("all", tile=True)` 按相同高度等比拼接可用的头部和腕部图像，不改变采集分辨率。
-  SIM 默认把各视角的 RGB、深度和相机位姿放在同一批次，使用相同的仿真时间。
+  SIM 默认把各视角的 RGB、腕部深度和相机位姿放在同一批次，使用相同的仿真时间。
   用 `views["head"]`、`views["left"]` 和 `views["right"]` 原帧测量，不用拼图坐标。
 - 全局会话选「附加文件」或输入 `/file`，任意文件都先存到工作区 `tmp/attachments/`，只发送路径。
 - 「附加媒体」或 `/media` 将图片、视频随消息发送，原件和相机截图保存在本次会话的 `/media/`。粘贴或拖入图片、视频优先按媒体处理，其他文件按文件处理。

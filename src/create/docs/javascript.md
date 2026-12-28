@@ -101,7 +101,7 @@ return {
 | `hand_a[s][k], hand_q[s][k], hand_limits[s][k]` | 侧 s（0 左、1 右）的第 k 个末端执行器 ID、对应 qpos 地址和控制范围 [min,max]。空侧可无元素。`handHome` 为两侧展平的初值 |
 | `feedback` | `{name,q,slide}[]`，反馈关节局部名、qpos 地址、是否为移动关节。顺序按模型遍历，包含可反馈末端 |
 | `wrists, sites` | 左右腕 body ID，以及局部 site 名到 ID 的映射。`left_wrist=-1`、`right_wrist=-2` 是 Lite 虚拟腕部标记，不能作为 MuJoCo 数组下标 |
-| `cameras, cameraMounts, headMounts` | 按名称记录相机 ID、分辨率及视场参数。安装位姿按左腕、右腕、头部排列，头部还可按镜头名查询。缺失位可为空 |
+| `cameras, cameraMounts` | 按名称记录相机 ID、分辨率及视场参数。安装位姿按左腕、右腕、头部排列，头部仅有广角镜头。缺失位可为空 |
 | `targets, head_position` | 有对应姿态配置的非独立升降实例可提供初始目标与头部位置 |
 
 读取全部机器人的首个受控关节和独立升降高度，无机器人时返回空数组。

@@ -915,10 +915,10 @@
       animation: teleop-choice-in var(--motion-panel) var(--ease) var(--delay, 0ms) backwards;
     }
   }
-  .cr-topbar :is(.nb-robot-list, .cr-overflow, .camera-lenses, .teleop-setup) > :nth-child(2) {
+  .cr-topbar :is(.nb-robot-list, .cr-overflow, .teleop-setup) > :nth-child(2) {
     --delay: 22ms;
   }
-  .cr-topbar :is(.nb-robot-list, .cr-overflow, .camera-lenses, .teleop-setup) > :nth-child(n + 3) {
+  .cr-topbar :is(.nb-robot-list, .cr-overflow, .teleop-setup) > :nth-child(n + 3) {
     --delay: 44ms;
   }
   .cr-topbar .nb-robot-list > :nth-child(n + 4),
