@@ -98,6 +98,7 @@ test('Wuji contact and slipping evidence uses settled targets and separates feed
   const contact = sample(0.9, 0.04, 0.2);
   assert.equal(contact.alert, 'contact_candidate');
   assert.deepEqual(contact.value.contact_candidates, ['index']);
+  assert.deepEqual(contact.value.opposition, []);
   assert.equal(contact.value.effort.index, 0.1);
   const slip = sample(1, 0.035, 0.02);
   assert.equal(slip.alert, 'possible_slip');
@@ -110,6 +111,20 @@ test('Wuji contact and slipping evidence uses settled targets and separates feed
   assert.equal(sample(1.5, 0, 0.2), undefined);
   assert.equal(sample(3, 0.03, 0).value.gaps_m.index, 0.03);
   assert.equal(sensor.history.length, 1);
+});
+
+test('Wuji opposition requires concurrent settled thumb and finger evidence and resets on missing samples', () => {
+  const curve = handCurve({ fingers: ['index', 'thumb', 'middle'], window_s: 1, drop_m: 0.003, error_rad: 0.12 });
+  const angles = Array(20).fill(0);
+  const target = angles.slice();
+  target[0] = target[4] = 0.2;
+  const sample = (time) => curve.sample({ time, angles, target, tips: [0, 0, 0, 0.04, 0, 0, 0.06, 0, 0] }).value;
+  sample(0);
+  sample(0.2);
+  sample(0.3);
+  assert.deepEqual(sample(0.4).opposition, ['index']);
+  assert.deepEqual(curve.sample({ time: 0.5 }).value.opposition, []);
+  assert.deepEqual(sample(0.6).opposition, []);
 });
 
 test('Wuji monitoring reports a measured closing trend without inventing targets or torque', () => {

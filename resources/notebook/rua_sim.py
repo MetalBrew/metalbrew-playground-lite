@@ -104,6 +104,19 @@ assert robot.model("flask")["id"] == "flask"
 observe(None)
 assert before.s is history[-2].s and before.hands is start.hands
 count = len(history)""")
+        run('''def adjust(obs,last):
+    assert last is None and not obs.views
+    return "gripper",dict(opening="open",side="left")
+try:
+    control(lambda obs,last:robot.gripper("close",side="left"),steps=1)
+except ValueError as e:
+    assert "Return the action" in str(e)
+else:
+    raise ValueError("Policy moved directly")
+loop=control(adjust,steps=1)
+assert loop.reason=="limit" and loop.steps==1 and loop.last.result.width_m>.05
+assert loop.last.action_ms>0 and loop.last.decision_ms>=0 and loop.last.sample_ms>0
+assert len(history)==count''')
         prefix = 'robot.gripper("open", side="left")\n'
         page.evaluate("code => h.stream(code)", prefix)
         error = run(prefix + 'robot.onboard("right")\ncount = 0', success=False)
@@ -251,6 +264,9 @@ for side in hands:
     h = hands[side]
     g = robot.hand_geometry(side,h.angles)
     assert np.allclose(h.tips,g.tips,atol=.001), (h.tips,g.tips)
+    assert abs(h.gaps['index']-g.gaps['index'])<.0001 and h.watch is None
+    assert np.allclose(h.pinch_center,h.tips[:2].mean(axis=0))
+    assert np.allclose(h.tripod_center,h.tips[:3].mean(axis=0))
     for name in "open relax pinch tripod lateral wrap sphere hook point fist".split():
         q=robot.hand_pose(name,side=side)
         assert np.all(q>=h.limits[:,:,0]) and np.all(q<=h.limits[:,:,1])
@@ -287,6 +303,15 @@ assert hands["right"].angles[1,2]>.5
 move=robot.goto(by=[0,0,.012],anchor="pinch_center",hand=p,speed=.04)
 print(move.anchor_error_m)
 assert move.ok and move.anchor_error_m < .012
+def release(obs):
+    obs,last=yield 'loosen','hands',dict(right={'index':.45},duration=.25)
+    assert last.stage=='loosen' and 'right' in last.result
+    obs,last=yield 'release','hands',dict(right=robot.hand_pose('open'),left=robot.hand_pose('open',side='left'),duration=.4)
+    assert set(last.result)=={'left','right'}
+    return obs.hands['right'].gaps['index']
+r=control(release,steps=2)
+assert r.reason=='stop' and r.outcome>.06 and [v.stage for v in r.stages]==['loosen','release'],r
+assert all(v.steps==1 and v.elapsed_ms>0 for v in r.stages)
 robot.hands(frames=[dict(right={"index":.45},duration=.25),dict(right=robot.hand_pose("open"),left=robot.hand_pose("open",side="left"),duration=.4)])
 observe(None)
 """)

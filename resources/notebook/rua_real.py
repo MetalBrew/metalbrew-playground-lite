@@ -164,8 +164,15 @@ for action in ("goto","write","launch"):
     assert page.evaluate("!window.lastRows")
     check("""observe()
 assert set(views)=={'left','right','head'}
-r=robot.goto(by=[0,0,.01],side="left")
-assert r.ok and r.error_m>.005
+def adjust(obs,last):
+    assert set(obs.views)=={"left"} and obs.views["left"].time is not None
+    if last is None:
+        return "goto",dict(by=[0,0,.01],side="left")
+    assert last.result.ok and last.result.error_m>.005
+    return None
+loop=control(adjust,steps=2,cam="left")
+assert loop.reason=="stop" and loop.steps==1 and loop.last.action=="goto"
+assert history[-1].s is s and set(views)=={'left','right','head'}
 assert len(robot.goto(by=[0,0,.01],side="left",dry_run=True).joints)==17
 print(s.chains["left"])""")
     assert page.evaluate("""() => requested.some(n=>n.startsWith('waist_')) &&
@@ -186,6 +193,14 @@ robot.track("left",None)
 robot.watch_grip("left",enabled=False)""")
     page.evaluate("window.fingers=Array(20).fill(0)")
     check("""robot.camera("head",raw=True)
+def preshape(obs):
+    assert set(obs.hands)=={'right'}
+    obs,last=yield 'shape','hands',dict(right=pose,duration=.2)
+    assert np.allclose(obs.hands['right'].angles,pose)
+    assert abs(obs.hands['right'].gaps['index']-.035)<.0001
+    yield 'unused','hands',dict(right=robot.hand_pose('open'))
+r=control(preshape,steps=1)
+assert r.reason=='limit' and r.last.stage=='shape' and len(r.stages)==1
 robot.hands(right=pose,duration=.2)
 robot.camera("head",raw=True)
 robot.wait(.12)
@@ -194,9 +209,11 @@ assert actual.effort is None and np.allclose(actual.angles,pose),actual
 m=robot.monitor(history=True)["sensors"]["hand.right"]
 assert m["effort"]=={} and m["error_rad"]["index"]<1e-5,m
 assert abs(m["gaps_m"]["index"]-.035)<.0001,m
-robot.watch_hand("right",enabled=False)
 observe(None)
+assert hands['right'].watch['age_ms'] is not None and hands['right'].watch['opposition']==[]
+robot.watch_hand("right",enabled=False)
 observe(None,detail="silent")
+assert hands['right'].watch is None
 assert before.s is history[-2].s and hands["right"].angles.shape==(5,4)
 p=robot.preview_pose({"right_elbow_joint":-.05},hand=pose,cam=robot.camera("head").rotated(3))
 assert "thumb" in p.xyz["candidate"] and "wrist" in p.xyz["current"]

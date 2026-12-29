@@ -88,7 +88,7 @@ export function handCurve({ fingers, window_s, drop_m, error_rad }, empty) {
   if (!Array.isArray(fingers) || !fingers.length || !fingers.every((f) => digits.includes(f)))
     throw Error('Expected a selection of thumb, index, middle, ring, little');
   const selected = [...new Set(fingers)];
-  const peak = (values) => Math.max(...values.map(Math.abs));
+  const indices = selected.map((finger) => digits.indexOf(finger));
   const history = [];
   let reference,
     since,
@@ -110,8 +110,9 @@ export function handCurve({ fingers, window_s, drop_m, error_rad }, empty) {
     }
 
     const commands = target ?? [];
-    for (const finger of selected) {
-      const index = digits.indexOf(finger);
+    for (let k = 0; k < selected.length; k++) {
+      const finger = selected[k];
+      const index = indices[k];
       const start = index * 4;
       if (angles && target) {
         let error = 0, excess = 0;
@@ -123,7 +124,11 @@ export function handCurve({ fingers, window_s, drop_m, error_rad }, empty) {
         point.error_rad[finger] = error;
         if (matched) point.excess_rad[finger] = excess;
       }
-      if (effort) point.effort[finger] = peak(effort.slice(start, start + 4));
+      if (effort) {
+        let peak = 0;
+        for (let i = start; i < start + 4; i++) peak = Math.max(peak, Math.abs(effort[i]));
+        point.effort[finger] = peak;
+      }
       if (tips && index) {
         const i = 3 * index;
         const gap = Math.hypot(tips[i] - tips[0], tips[i + 1] - tips[1], tips[i + 2] - tips[2]);
@@ -147,12 +152,14 @@ export function handCurve({ fingers, window_s, drop_m, error_rad }, empty) {
     }
     history.push(point);
     while (history[0].time < time - window_s || history.length > 512) history.shift();
-    const held = history.filter((p) => p.time >= since + 0.15);
+    let first = 0;
+    while (first < history.length && history[first].time < since + 0.15) first++;
+    const count = history.length - first;
     reference = null;
     const drop = {};
     if (!angles || !tips) warnings.push('feedback_missing');
-    else if (held.length >= 3) {
-      const last = held.slice(-3);
+    else if (count >= 3) {
+      const last = history.slice(-3);
       if (
         target &&
         selected.every((f) =>
@@ -168,10 +175,12 @@ export function handCurve({ fingers, window_s, drop_m, error_rad }, empty) {
       const lost = contacts.some((f) => !next.includes(f));
       let closing = false;
       for (const [f, gap] of Object.entries(point.gaps_m)) {
-        drop[f] = held[0].gaps_m[f] - gap;
+        drop[f] = history[first].gaps_m[f] - gap;
         if (drop[f] < drop_m) continue;
-        const falling = held.filter((p, i) => i && p.gaps_m[f] < held[i - 1].gaps_m[f]).length;
-        if (falling >= (held.length - 1) * 0.6 || held.at(-3).gaps_m[f] - gap >= drop_m) closing = true;
+        let falling = 0;
+        for (let i = first + 1; i < history.length; i++)
+          if (history[i].gaps_m[f] < history[i - 1].gaps_m[f]) falling++;
+        if (falling >= (count - 1) * 0.6 || last[0].gaps_m[f] - gap >= drop_m) closing = true;
       }
       if (closing && (contacts.length || next.length)) warnings.push('possible_slip');
       if (lost) warnings.push('contact_lost');
@@ -182,7 +191,10 @@ export function handCurve({ fingers, window_s, drop_m, error_rad }, empty) {
     const alert = warnings.find((event) => !prior?.includes(event));
     prior = warnings;
     return {
-      value: { ...point, drop_m: drop, contact_candidates: contacts, warnings, baseline_ready: !!reference },
+      value: {
+        ...point, drop_m: drop, contact_candidates: contacts, warnings, baseline_ready: !!reference,
+        opposition: contacts.includes('thumb') ? contacts.filter((f) => f !== 'thumb') : [],
+      },
       alert,
     };
   }
@@ -278,6 +290,7 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
     const old = sensor.latest;
     let alert;
     if (value.error) {
+      if (key.startsWith('hand.')) sensor.curve.sample({ time: value.time });
       if (old?.error !== value.error) alert = 'unavailable';
     } else if (sensor.curve) {
       const point = sensor.curve.sample(value);
@@ -290,15 +303,17 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
     if (alert) notify({ key, alert, ...value });
     else wake?.(true);
   }
+  function reading(sensor, time, history = false) {
+    return {
+      ...sensor.latest,
+      age_ms: sensor.at == null ? null : Math.round((time - sensor.at) * 1000),
+      history: history ? sensor.curve?.history : undefined,
+    };
+  }
   function snapshot(history = false) {
     const rows = {};
     const time = clock.now();
-    for (const [key, s] of sensors)
-      rows[key] = {
-        ...s.latest,
-        age_ms: s.at == null ? null : Math.round((time - s.at) * 1000),
-        history: history ? s.curve?.history : undefined,
-      };
+    for (const [key, s] of sensors) rows[key] = reading(s, time, history);
     return {
       time,
       anchor: clock.anchor,
@@ -433,6 +448,13 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
           }
           if (!Object.keys(result.cameras).length)
             result.capabilities = result.capabilities.filter((key) => key !== 'camera');
+        }
+        if (result.hands) {
+          const time = clock.now();
+          for (const [side, hand] of Object.entries(result.hands)) {
+            const sensor = sensors.get('hand.' + side);
+            hand.watch = sensor ? reading(sensor, time) : null;
+          }
         }
         observePosture(result);
         evidence.current?.states.push(result);

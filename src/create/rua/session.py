@@ -10,6 +10,7 @@ import math
 import symtable
 import traceback
 from collections import deque
+from time import perf_counter
 from types import SimpleNamespace
 
 import numpy as np
@@ -21,12 +22,14 @@ from rua_session import activity, invoke, publish, reserve
 
 moved = False
 launching = False
+deciding = False
 ik_mode = "off"
 observing = False
 automatic = False
 review_cell = None
 long_preview = None
 MOTIONS = ("goto", "arc", "hands", "gripper", "write", "keyframes", "lift")
+ACTIONS = (*MOTIONS, "write_chain")
 CAMERA_ALIASES = {
     "head_camera": "head",
     "left_wrist_camera": "left",
@@ -62,6 +65,8 @@ def call(op, *, channel=None, **args):
         dict(op=op, **args), allow_nan=False, default=lambda x: x.tolist()
     )
     motion = op in MOTIONS and not args.get("dry_run")
+    if deciding and motion:
+        raise Rejected(op, "Return the action from policy instead of executing it")
     if motion and review_cell == cell:
         raise Rejected(
             op,
@@ -320,10 +325,7 @@ def traced(function):
         params = None
         try:
             bound = signature.bind(*args, **kwargs).arguments
-            if function.__name__ == "launch" and bound["action"] in (
-                *MOTIONS,
-                "write_chain",
-            ):
+            if function.__name__ == "launch" and bound["action"] in ACTIONS:
                 method = getattr(bound["self"], bound["action"])
                 motion = inspect.signature(method).bind(
                     *bound.get("args", ()), **bound.get("kwargs", {})
@@ -797,15 +799,16 @@ class SessionRobot(RUA):
     def monitor(self, *, timeout=0, history=False):
         return call("monitor", channel="monitor", timeout=timeout, history=history)
 
+    def _action(self, action, args, kwargs):
+        if action not in ACTIONS or kwargs.get("dry_run"):
+            raise ValueError("Expected motion: " + ", ".join(ACTIONS))
+        return getattr(self, action)(*args, **kwargs)
+
     def launch(self, action, *args, **kwargs):
         global launching, moved
-        if action not in (*MOTIONS, "write_chain") or kwargs.get("dry_run"):
-            raise ValueError(
-                "Expected goto, arc, gripper, hands, write, write_chain, keyframes or lift"
-            )
         launching = True
         try:
-            value = getattr(self, action)(*args, **kwargs)
+            value = self._action(action, args, kwargs)
             moved = False
             return value
         finally:
@@ -1167,46 +1170,132 @@ def report_state(state, detail):
         peak = None if hand.effort is None else np.abs(hand.effort).max(axis=1)
         if changed((side, "peak"), peak, 0.025):
             summary["peak_effort"] = None if peak is None else peak.round(3).tolist()
-        gaps = (
-            None
-            if hand.tips is None
-            else np.linalg.norm(hand.tips[1:] - hand.tips[0], axis=1)
-        )
+        gaps = None if hand.gaps is None else np.fromiter(hand.gaps.values(), float)
         if changed((side, "gaps"), gaps, 0.0005):
             summary["thumb_gaps_m"] = None if gaps is None else gaps.round(4).tolist()
         if full and hand.tips is not None:
-            summary["pinch_center"] = hand.tips[:2].mean(axis=0).round(4).tolist()
-            summary["tripod_center"] = hand.tips[:3].mean(axis=0).round(4).tolist()
+            summary["pinch_center"] = hand.pinch_center.round(4).tolist()
+            summary["tripod_center"] = hand.tripod_center.round(4).tolist()
+        opposition = hand.watch and hand.watch.get("opposition")
+        if changed((side, "opposition"), opposition) and (opposition or not full):
+            summary["opposition"] = opposition
         if summary:
             print(side, "hand", summary)
 
 
-def observe(cam="all", crop=None, *, resized=None, detail="brief"):
-    """Refresh full snapshots. Silent reads default to state only."""
-    global moved, observing
-    if detail not in ("brief", "full", "silent"):
-        raise ValueError("Expected detail='brief', 'full' or 'silent'")
-    robot = scope["robot"]
-    before = history[-1] if history else Snapshot(s=None, views={}, hands={})
+def sample(robot, cam=None):
+    global observing
     observing = True
     try:
         state = robot.state(hands=True)
     finally:
         observing = False
-    moved = False
     hands = {
         side: hand for side, hand in state.hands.items() if hand.angles is not None
     }
-    scope.update(s=state, views={}, f=None, hands=hands, before=before)
-    snapshot = Snapshot(s=state, views=scope["views"], hands=hands)
+    for hand in hands.values():
+        tips = hand.tips
+        hand.update(gaps=None, pinch_center=None, tripod_center=None)
+        if tips is not None:
+            gaps = np.linalg.norm(tips[1:] - tips[0], axis=1)
+            hand.update(
+                gaps=dict(zip(("index", "middle", "ring", "little"), gaps, strict=True)),
+                pinch_center=tips[:2].mean(axis=0),
+                tripod_center=tips[:3].mean(axis=0),
+            )
+    views = {}
+    if cam is not None:
+        channel = channel_name(cam)
+        views[cam] = robot.camera(channel, raw=channel == "head")
+    return Snapshot(s=state, views=views, hands=hands)
+
+
+def control(policy, *, steps, cam=None):
+    global deciding
+    if deciding:
+        raise ValueError("Cannot nest control policies")
+    if type(steps) is not int or steps < 1 or cam == "all":
+        raise ValueError("Expected positive steps and at most one camera")
+    robot = scope["robot"]
+    staged = inspect.isgeneratorfunction(policy)
+    program = last = None
+    stages = []
+    try:
+        for step in range(steps + staged):
+            start = perf_counter()
+            obs = sample(robot, cam)
+            ready = perf_counter()
+            deciding = True
+            try:
+                if staged:
+                    try:
+                        if program is None:
+                            program = policy(obs)
+                            command = next(program)
+                        else:
+                            command = program.send((obs, last))
+                    except StopIteration as end:
+                        return Result(
+                            reason="stop", steps=step, last=last, outcome=end.value, stages=stages
+                        )
+                    stage, action, kwargs = command
+                    if not isinstance(stage, str) or not stage:
+                        raise ValueError("Expected a stage name")
+                    if step == steps:
+                        break
+                else:
+                    command = policy(obs, last)
+                    if command is None:
+                        return Result(reason="stop", steps=step, last=last)
+                    action, kwargs = command
+                    stage = action
+            finally:
+                deciding = False
+            decided = perf_counter()
+            del obs
+            result = robot._action(action, (), kwargs)
+            last = Result(
+                stage=stage,
+                action=action,
+                result=result,
+                sample_ms=1000 * (ready - start),
+                decision_ms=1000 * (decided - ready),
+                action_ms=1000 * (perf_counter() - decided),
+            )
+            if staged:
+                if not stages or stages[-1].stage != stage:
+                    stages.append(Result(stage=stage, steps=0, elapsed_ms=0.0))
+                stages[-1].steps += 1
+                stages[-1].elapsed_ms += (
+                    last.sample_ms + last.decision_ms + last.action_ms
+                )
+            if isinstance(result, dict) and result.get("ok") is False:
+                return Result(reason="failed", steps=step + 1, last=last, stages=stages)
+        return Result(reason="limit", steps=steps, last=last, stages=stages)
+    finally:
+        if program is not None:
+            deciding = True
+            try:
+                program.close()
+            finally:
+                deciding = False
+
+
+def observe(cam="all", crop=None, *, resized=None, detail="brief"):
+    """Refresh full snapshots. Silent reads default to state only."""
+    global moved
+    if detail not in ("brief", "full", "silent"):
+        raise ValueError("Expected detail='brief', 'full' or 'silent'")
+    robot = scope["robot"]
+    before = history[-1] if history else Snapshot(s=None, views={}, hands={})
+    snapshot = sample(robot, cam if detail == "silent" and cam != "all" else None)
+    state = snapshot.s
+    moved = False
+    scope.update(snapshot, f=snapshot.views.get(cam), before=before)
     history.append(snapshot)
     scope["history"] = tuple(history)
     scope.setdefault("start", snapshot)
     if detail == "silent":
-        if cam in (None, "all"):
-            return
-        frame = robot.camera(channel_name(cam), raw=channel_name(cam) == "head")
-        scope["views"][cam] = scope["f"] = frame
         return
     report_state(state, detail)
     if cam is not None:
@@ -1263,6 +1352,7 @@ def reset():
         display=display,
         team=Team(),
         observe=observe,
+        control=control,
     )
 
 

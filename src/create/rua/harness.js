@@ -338,6 +338,7 @@ export function episode(live, signal, action, schema, skill, binding, item, evid
     outcomeGuide,
     '参考图和视频按附件顺序编号 reference.number（从 1 开始）。结合标注和备注与当前观测匹配目标。点 [x,y]、框 [x,y,width,height] 以原图左上角为像素原点，seconds 是视频时间。通过相机标定和当前视角将像素定位到机器人坐标系。',
     'Python 按行流式执行。单元报错时可对照动作编号、回执和当前状态判断从哪里继续。completed 表示指令执行结束，实际效果看反馈。',
+    '重复短动作可用 control(policy,steps=4,cam=None) 本地闭环。只读 policy(obs,last) 按新 obs.s、obs.hands、可选单路 obs.views[cam] 和上次 last.result（首次 last=None）返回 (动作名,关键字参数字典) 或 None 停止。动作同 launch。中间快照不进 history。检查返回的 reason、steps、last，达到上限不代表成功。',
     '普通动作直接同步调用。较长动作优先用 robot.launch 异步执行。需要在运动中观测、计算或根据反馈中断时也用异步。持物搬运或大幅换姿前，用 dry_run=True 预演支持的动作。成功后检查 .duration 和 .posture。耗时异常时可先结束单元，比较其他姿态、途经点或关节方案再执行。推理时环境仍在变化，抓取前可先规划后续动作。',
     '异步运动期间可用 robot.monitor(timeout=.25,history=True) 查传感器和事件、用 robot.onboard(name)、robot.external(id) 或 robot.look("all",live=True,tile=True) 取实时 RGB，也可结束单元并行推理。读取 SDK 状态、observe() 或下一动作前用 robot.join() 收取结果，或 robot.interrupt() 请求中断并收取。',
     '试提和持物搬运前核对当前反馈。需要实时响应时，按任务定义中断条件，launch 后紧接 r=robot.join(stop_if=predicate)，本地对当前快照及每次传感器更新调用 predicate(m)，返回 True 即请求中断，无需等下一轮推理。判断函数只读快照，留意 age_ms、缺测和错误。核对 r.motion、动作回执中的误差和告警，失持或中断时重新观测再决定下一步。',

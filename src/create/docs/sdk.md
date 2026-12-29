@@ -271,6 +271,8 @@ f = robot.look("head", grid=True)
   - REAL 允许单独指定腰部横滚或俯仰，未选轴保持原目标。
   - REAL 自动观察包含已开放的外部相机。本体通道读取网关当前帧，不保证曝光晚于动作结束。专用会话将本地收帧时刻记为会话秒。外部相机读取当前画面，各镜头和关节采样不保证同步。单路取图或解码失败时保留其他有效帧。所有镜头都不可用时，仍可读取关节和夹爪状态。
   - `observe("left", crop=(x,y,w,h))` 仅发送局部图，`views["left"]` 仍保留这次完整标定帧。`observe(None)` 只刷新状态。要复用已有帧可调用 `robot.look(views["head"].calibrated(), crop=box)`。
+  - `r = control(policy, steps=4, cam=None)` 在当前 RUA 单元内逐步采样、决策、同步执行。每次 `policy(obs, last)` 读取新的 `obs.s`、`obs.hands`，指定单路相机时还有 `obs.views[cam]`（头部为原帧）。图像与状态分别采集，可比较 `frame.time` 和 `obs.s.time`，REAL 时间不保证曝光同步。中间采样不展示、不覆盖 `s` 或 `history`，单元结束沿用自动观测设置。
+    策略只做判断，返回 `None` 停止或返回 `(动作名, 关键字参数字典)`，动作同 `launch`，不接受预演。首次 `last=None`，之后 `last.action`、`last.result` 为上次动作名和原始回执，`sample_ms`、`decision_ms`、`action_ms` 为该步本地单调时钟耗时。`r.steps` 为已执行步数，`r.last` 为最后回执。`r.reason` 为 `stop`、`limit` 或 `failed`（回执 `ok=False`）。达到上限后不再调用策略；拒绝、异常直接抛出，不自动重试。运动中需中断用 `launch` 和 `join(stop_if=...)`。
   - `robot.track("head", (x,y,w,h), threshold=.65)` 用该相机默认分辨率下的原始像素选框，每路同时一个目标。后台按首帧纹理做局部归一化相关匹配。查看 `track.head` 的 `box`、`score`、`lost` 和 `age_ms`。大位移、尺度变化、遮挡和重复纹理可能导致丢失或误匹配。传入 `None` 取消。
   - 每轮使用同一条时间轴。图像 `I1.2`、动作 `A1.2`、事件 `E1.2` 的首个数字标识轮次。动作开始对应首次发送控制指令，等待下发或被拒绝时用请求时间。结束对应执行返回。每个 Python 单元回传 `result t`，推理期间保持为下一单元的默认回看锚点。`robot.monitor()` 的 `time` 为当前时间，`anchor` 为上次结果时间。
   - 「能力」相机页的滚动录制默认开启。SIM 默认录制已启用的本体相机，REAL 默认录制全部已启用的相机。更改在下一轮会话生效，关闭后不提供以下接口。滚动保留最近 60 秒，视频目标 15 Hz，夹爪及灵巧手反馈目标 30 Hz。结束本轮释放录像。用 `robot.recording()` 查看各相机实际范围、帧数、编码、字节数、丢帧、最近动作和事件。回看使用压缩画面，定位仍用原尺寸观测。
@@ -313,6 +315,19 @@ print(predicted.gaps["index"], measured.gaps["index"])
 - `g=robot.hand_geometry(side, pose)` 省略 pose 时使用当前手指反馈。读 `g.local_tips`、`g.tips`、`g.gaps`、`g.palm`、`g.palm_normal` 和 `g.finger_direction`。掌坐标与灵巧手 TCP 一致，+X 指向拇指，−Z 沿伸直的四指，右手掌心朝 +Y，左手朝 −Y。缺少腰臂反馈时，基座系几何为 None。没有手指反馈仍可传完整候选手形预演。
 - 单臂 `goto(xyz, side=side, anchor="index_tip", hand=p)` 可用 `palm`（默认 TCP）、任一 `<finger>_tip`、`pinch_center` 或 `tripod_center`。后两者取前两指或前三指的标记均值。省略 xyz 时 `by` 从当前参考点起算。默认 `linear=True` 按参考点走直线，每个规划点按当前插值手形和朝向反推掌心位置，需要起始手指角度。`linear=False` 只换算终点。预演另返 `anchor_target`、`anchor_ik_error_m`，执行后反馈可用时另返 `anchor_at`、`anchor_error_m`。
 - `robot.hands(frames=[dict(left=L, right=R, duration=.4), dict(left=L2, duration=.3)])` 支持双手同步关键帧。`goto(..., hands={"left": L, "right": R})` 可在手臂运动期间同时改变两手手形，支持双臂目标。与 `hand=`、`grip=` 互斥。
+- RUA 聊天的 `observe` 和 `control` 为每只有反馈的手提供 `h.gaps`（拇指到其余各指的距离字典，米）、`h.pinch_center` 和 `h.tripod_center`（基座系米值）；无指尖坐标时三者为 `None`。`h.watch` 附带最近一次手部监测，不消费事件，未订阅为 `None`。先检查 `age_ms`、`error` 与 `warnings`。`opposition` 列出与拇指同时成为接触候选的其他手指，不代表持物成功。
+- 需要在动作之间复测时，将生成器函数传给 `control`。每次 `yield` 给出阶段、动作、参数，收到新观测和回执；最后一步也复测一次，只允许返回结果，不再执行新动作。`r.reason == "stop"` 时 `r.outcome` 为函数返回值。`r.stages` 按连续阶段记录动作数和耗时（毫秒，含动作前采样与决策，不含最终复测）。失败不自动重试。
+
+```python
+def shape(obs):
+    if not {"left", "right"} <= obs.hands.keys():
+        return {"ok": False, "why": "缺少双手反馈"}
+    targets = {side: robot.hand_pose("relax", side=side) for side in obs.hands}
+    obs, last = yield "预形", "hands", targets
+    return {side: h.gaps for side, h in obs.hands.items()}
+
+r = control(shape, steps=1)
+```
 - RUA 聊天中，`observe()` 完整摘要含手指角度、捏合中心和三指中心，之后报告各指角度、峰值 effort 和指距的变化。启用夹持检测后，首次发出手形目标开始自动监测该侧五指。手动订阅优先，显式取消后本轮不再自动开启。用 `hands[side]` 读取完整反馈。也可用 `robot.state(hands=True).hands` 一次获取双手和本体状态。`robot.watch_hand("right", fingers=["thumb","index"], window_s=.8, drop_m=.003, error_rad=.12)` 订阅保持期间的反馈，传 `enabled=False` 取消。用 `robot.monitor(history=True)["sensors"]["hand.right"]` 查看各指与拇指距离、角度偏差和 effort。连续保持目标 150 毫秒后统计三个以上样本。持续偏差提示可能接触，偏差回落提示接触消失，间距持续或突然缩小提示闭合，伴随接触线索时提示可能滑落。无目标时只报告可测变化。effort 不等于指尖接触力。事件只供模型判断，不自动中断或收紧。
 
 - 可选空手标定仅用于当前订阅。确认空手且周围有净空后，先 `robot.watch_hand("right")`，按计划抓取的完整目标手形空合。确认停稳且 `robot.monitor()["sensors"]["hand.right"]["baseline_ready"]` 为真，调用 `robot.watch_hand("right", empty=True)` 记录最新样本。自定义监测手指时两次传入相同的 fingers。标定不会发动作。再次抓取时整手目标与基线各轴相差不超过 0.001 弧度且反馈齐全才有 `calibrated=True`。此时接触候选使用 `excess_rad`，即各关节绝对跟随误差减去空载误差后取各指最大正值。`extra_gap_m` 为实测指距减空手指距。目标不匹配时暂停接触判断，仍可读原始偏差。取消或重新订阅会清除标定。结合试提画面核实物体是否随手移动。
