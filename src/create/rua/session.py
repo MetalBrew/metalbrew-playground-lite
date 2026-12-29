@@ -1,5 +1,3 @@
-"""Stateful CodeAct session. The simulator, project and SDK bridge live elsewhere."""
-
 import ast
 import base64
 import builtins
@@ -15,9 +13,9 @@ from collections import deque
 from types import SimpleNamespace
 
 import numpy as np
-from metalbrew_sdk.browser import ensure_package
 from metalbrew_sdk.camera.frame import CameraFrame
 from metalbrew_sdk.rua import RUA, Result
+from metalbrew_sdk.web.bridge import ensure_package
 from pyodide.ffi import run_sync
 from rua_session import activity, invoke, publish, reserve
 
@@ -89,7 +87,9 @@ def call(op, *, channel=None, **args):
         value = json.loads(result["json"])
         if "images" in result:
             value["images"] = [
-                np.frombuffer(im, dtype=np.uint8).reshape(-1, value["decodedWidth"], 4)[:, :, :3].copy()
+                np.frombuffer(im, dtype=np.uint8)
+                .reshape(-1, value["decodedWidth"], 4)[:, :, :3]
+                .copy()
                 for im in result["images"]
             ]
             for row, rgb in zip(value["frames"], value["images"], strict=True):
@@ -166,15 +166,15 @@ def preview(
     original = output.getvalue()
     if isinstance(image, CameraFrame):
         camera, timestamp = image.camera, image.time
-    metadata = dict(
-        camera=camera,
-        crop=crop,
-        timestamp=timestamp,
-        automatic=automatic,
-        resized=model_size(resized),
-        tiles=tiles,
-        review=review,
-    )
+    metadata = {
+        "camera": camera,
+        "crop": crop,
+        "timestamp": timestamp,
+        "automatic": automatic,
+        "resized": model_size(resized),
+        "tiles": tiles,
+        "review": review,
+    }
     publish(
         original,
         shared,
@@ -258,18 +258,34 @@ def arguments(bound):
 
 
 def feedback(value, method=None):
-    # The activity panel only needs the interval and counts, never the decoded arrays.
     if method == "review":
-        result = {k: value[k] for k in (
-            "origin", "anchor", "from", "to", "cameras", "sides", "truncated", "errors"
-        )}
+        result = {
+            k: value[k]
+            for k in (
+                "origin",
+                "anchor",
+                "from",
+                "to",
+                "cameras",
+                "sides",
+                "truncated",
+                "errors",
+            )
+        }
         result.update(
-            action=value.get("action"), event=value.get("event"),
-            frames=len(value.frames), samples=len(value.curve), shown=value.shown, coverage=value.coverage,
+            action=value.get("action"),
+            event=value.get("event"),
+            frames=len(value.frames),
+            samples=len(value.curve),
+            shown=value.shown,
+            coverage=value.coverage,
         )
         return result
     if method == "recording":
-        return {k: value.get(k) for k in ("now", "from", "active", "cameras", "samples", "error")}
+        return {
+            k: value.get(k)
+            for k in ("now", "from", "active", "cameras", "samples", "error")
+        }
     if isinstance(value, CameraFrame):
         return {"camera": value.camera, "resolution": value.rgb.shape[1::-1]}
     if isinstance(value, dict):
@@ -304,12 +320,18 @@ def traced(function):
         params = None
         try:
             bound = signature.bind(*args, **kwargs).arguments
-            if function.__name__ == "launch" and bound["action"] in (*MOTIONS, "write_chain"):
+            if function.__name__ == "launch" and bound["action"] in (
+                *MOTIONS,
+                "write_chain",
+            ):
                 method = getattr(bound["self"], bound["action"])
                 motion = inspect.signature(method).bind(
                     *bound.get("args", ()), **bound.get("kwargs", {})
                 )
-                params = {"action": bound["action"], "params": arguments(motion.arguments)}
+                params = {
+                    "action": bound["action"],
+                    "params": arguments(motion.arguments),
+                }
             else:
                 params = arguments(bound)
             emit(method=function.__name__, args=params)
@@ -371,7 +393,9 @@ def review_image(rgb, geometry, width, rotate, crop, raw):
             math.floor(y * scale) : math.ceil((y + dy) * scale),
             math.floor(x * scale) : math.ceil((x + dx) * scale),
         ]
-    return np.asarray(ImageOps.pad(Image.fromarray(rgb), (width, round(width * 9 / 16))))
+    return np.asarray(
+        ImageOps.pad(Image.fromarray(rgb), (width, round(width * 9 / 16)))
+    )
 
 
 def review_sheet(clip, width):
@@ -384,17 +408,31 @@ def review_sheet(clip, width):
     multi = len(cameras) > 1
     cols = min(4, len(cameras)) if multi else max(1, math.ceil(math.sqrt(len(frames))))
     bands = math.ceil(len(cameras) / cols)
-    rows = (frames[-1]["slot"] + 1) * bands if multi and frames else math.ceil(len(frames) / cols)
+    rows = (
+        (frames[-1]["slot"] + 1) * bands
+        if multi and frames
+        else math.ceil(len(frames) / cols)
+    )
     bottom = rows * (height + 36)
     size = max(420, cols * width)
     sheet = Image.new("RGB", (size, bottom + 50 + 54 * len(clip["sides"])), "#142333")
     draw = ImageDraw.Draw(sheet)
     for i, (frame, rgb) in enumerate(zip(frames, clip["images"], strict=True)):
-        index = frame["slot"] * bands * cols + cameras.index(frame["cam"]) if multi else i
+        index = (
+            frame["slot"] * bands * cols + cameras.index(frame["cam"]) if multi else i
+        )
         x, y = index % cols * width, index // cols * (height + 36)
         sheet.paste(Image.fromarray(rgb), (x, y))
-        draw.text((x + 3, y + height + 1), f"#{i+1} {frame['cam']}"[:width // 6], fill="white")
-        stamp = f"{frame['time']:.3f} ({frame['t']:+.3f})" if width >= 140 else f"{frame['time']:.3f}"
+        draw.text(
+            (x + 3, y + height + 1),
+            f"#{i + 1} {frame['cam']}"[: width // 6],
+            fill="white",
+        )
+        stamp = (
+            f"{frame['time']:.3f} ({frame['t']:+.3f})"
+            if width >= 140
+            else f"{frame['time']:.3f}"
+        )
         draw.text((x + 3, y + height + 16), stamp, fill="#b8eaff")
     lo, hi = clip["from"], clip["to"]
     title = f"t={lo:.3f} to {hi:.3f} s    {clip['origin']}={clip['anchor']:.3f}    now={clip['now']:.3f}"
@@ -408,7 +446,12 @@ def review_sheet(clip, width):
         y = bottom + 29 + 54 * i
         hand = clip["tools"][side] == "wuji_hand2"
         draw.text((8, y), side + (" T-I mm" if hand else " gap mm"), fill=color)
-        gaps = [row[side].get("gaps_m", {}).get("index") if hand else row[side].get("width_m") for row in curve]
+        gaps = [
+            row[side].get("gaps_m", {}).get("index")
+            if hand
+            else row[side].get("width_m")
+            for row in curve
+        ]
         values = [v * 1000 for v in gaps if v is not None]
         if not values:
             draw.text((112, y), "No samples", fill=color)
@@ -603,7 +646,10 @@ class SessionRobot(RUA):
             if isinstance(cam, str):
                 if cam == "all":
                     raise ValueError("Select one camera to rotate")
-                cam = self.camera(cam, **{k: settings.pop(k) for k in ("raw", "depth") if k in settings})
+                cam = self.camera(
+                    cam,
+                    **{k: settings.pop(k) for k in ("raw", "depth") if k in settings},
+                )
                 self.display = functools.partial(self.display, timestamp=cam.time)
             cam = cam.rotated(rotate)
         if isinstance(cam, str):
@@ -787,8 +833,16 @@ class SessionRobot(RUA):
                     raise
                 if stop:
                     result = self.interrupt()
-                    result["stop_events"] = [e["id"] for e in sample["events"] if e.get("alert")]
-                    print("stop_if", result.motion, "t=", sample["time"], result.stop_events)
+                    result["stop_events"] = [
+                        e["id"] for e in sample["events"] if e.get("alert")
+                    ]
+                    print(
+                        "stop_if",
+                        result.motion,
+                        "t=",
+                        sample["time"],
+                        result.stop_events,
+                    )
                     return result
                 sample = call("monitor", channel="monitor", next=True)
         return self._finish("join")
@@ -1025,7 +1079,6 @@ class Snapshot(Result):
         return super().__getattr__(name)
 
 
-# A silent read never advances the last *reported* value. Small changes accumulate.
 reported = {}
 
 
@@ -1233,7 +1286,6 @@ cell = 1
 
 
 def report_error(exc, filename, code):
-    # Keep model frames, including calls into functions defined in earlier cells.
     frames = [
         (frame.f_code, line)
         for frame, line in traceback.walk_tb(exc.__traceback__)
@@ -1242,7 +1294,11 @@ def report_error(exc, filename, code):
     lines = code.splitlines()
     for function, line in frames[-4:]:
         source = function.co_filename
-        where = "this cell" if source == filename else source.strip("<>").replace("robot:", "cell ")
+        where = (
+            "this cell"
+            if source == filename
+            else source.strip("<>").replace("robot:", "cell ")
+        )
         name = "" if function.co_name == "<module>" else f" in {function.co_name}"
         location = f"{where}, line {line}{name}"
         if source == filename and 1 <= line <= len(lines):
@@ -1253,10 +1309,14 @@ def report_error(exc, filename, code):
     else:
         print("".join(traceback.format_exception_only(exc)).rstrip())
         if str(exc) == "Camera calibration unavailable":
-            print("For raw onboard RGB try frame.calibrated() before rotating or cropping.")
+            print(
+                "For raw onboard RGB try frame.calibrated() before rotating or cropping."
+            )
 
 
-def execute(code, partial=False, ik="off", auto_observe=True, team=True, recording=False):
+def execute(
+    code, partial=False, ik="off", auto_observe=True, team=True, recording=False
+):
     global automatic
     global prefix, last_value, ik_mode, cell, long_preview
     filename = f"<robot:{cell}>"
@@ -1272,7 +1332,6 @@ def execute(code, partial=False, ik="off", auto_observe=True, team=True, recordi
         if not code.startswith(prefix):
             raise ValueError("Python arguments changed during streaming")
         try:
-            # Already executed prefixes still count towards this cell's line numbers.
             tree = ast.parse("\n" * prefix.count("\n") + code[len(prefix) :], filename)
         except SyntaxError:
             if partial:
@@ -1322,7 +1381,9 @@ def execute(code, partial=False, ik="off", auto_observe=True, team=True, recordi
                     if node.attr == "__dict__"
                     else ""
                 )
-                raise ValueError(f"Line {node.lineno}: unavailable in RUA chat: {node.attr}.{hint}")
+                raise ValueError(
+                    f"Line {node.lineno}: unavailable in RUA chat: {node.attr}.{hint}"
+                )
             if isinstance(node, (ast.Name, ast.alias)) and (
                 node.id if isinstance(node, ast.Name) else node.name
             ).startswith("__"):
@@ -1387,9 +1448,9 @@ def execute(code, partial=False, ik="off", auto_observe=True, team=True, recordi
                 "t =",
                 last_value.time,
             )
-        elif isinstance(last_value, Result) and "images" in last_value:
-            pass  # review() already published the sheet and sample count.
-        elif last_value is not None:
+        elif last_value is not None and not (
+            isinstance(last_value, Result) and "images" in last_value
+        ):
             print(repr(last_value))
         saved_names.update(skills)
         return json.dumps(skills) if skills else ""

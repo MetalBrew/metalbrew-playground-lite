@@ -1,5 +1,3 @@
-"""Plain Python in a namespace that can become the Notebook user module."""
-
 import ast
 import sys
 from types import ModuleType
@@ -24,17 +22,22 @@ def execution_count():
 
 
 def needs_notebook(source):
-    # Inspect syntax only. A comment or string mentioning IPython must not
-    # change how the script executes, and user code must never be retried.
     rich = {"IPython", "ipywidgets", "matplotlib", "pyodide_kernel"}
     try:
         tree = ast.parse(source)
     except SyntaxError:
-        return any(line.lstrip().startswith(("%", "!", "?")) for line in source.splitlines())
+        return any(
+            line.lstrip().startswith(("%", "!", "?")) for line in source.splitlines()
+        )
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] in rich:
+        if (
+            isinstance(node, ast.ImportFrom)
+            and (node.module or "").split(".")[0] in rich
+        ):
             return True
-        if isinstance(node, ast.Import) and any(alias.name.split(".")[0] in rich for alias in node.names):
+        if isinstance(node, ast.Import) and any(
+            alias.name.split(".")[0] in rich for alias in node.names
+        ):
             return True
         if (
             isinstance(node, ast.Call)

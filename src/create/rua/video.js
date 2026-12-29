@@ -27,7 +27,6 @@ async function videoConfig() {
   throw Error('No WebCodecs encoder and decoder available');
 }
 
-// A ring of independent groups. Keep the preceding key frame for a seek at the left boundary.
 export function videoRing(limit) {
   const groups = new Array((recordingSeconds + 1) * fps + 1);
   let head = 0,
@@ -111,7 +110,6 @@ export function recordVideo(cameras, source, clock, signal, nodes) {
       s.error = error.message;
       s.dropped++;
     } finally {
-      // Leave room for the foreground renderer on software WebGL and busy GPUs.
       const elapsed = performance.now() - started;
       if (!clock.real && elapsed > 1000 / fps) s.resume = performance.now() + Math.min(500, elapsed / 2);
       frame?.close();
@@ -149,12 +147,9 @@ export function recordVideo(cameras, source, clock, signal, nodes) {
         count: 0,
         dropped: 0,
         get active() {
-          // A connected camera can keep returning the same sequence after a stream stalls.
           return !this.error && clock.now() - this.ring.latest < 1;
         },
       });
-    // A gateway stream is already encoded. Preserve its key frames, and only
-    // instantiate local encoders for the remaining cameras.
     const local = [];
     for (const [cam, s] of streams) {
       try {
@@ -208,7 +203,6 @@ export function recordVideo(cameras, source, clock, signal, nodes) {
   return streams;
 }
 
-// Decode only the prefix of each selected GOP. No decoded video is retained between reviews.
 export async function decode(stream, frames, selected, width, signal, crop) {
   const wanted = new Set(selected.map((row) => row.chunk.timestamp));
   const images = new Map();

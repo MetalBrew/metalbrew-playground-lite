@@ -1,12 +1,50 @@
-"""Build the Lite SDK symbol index and reusable MJCF props from the bundled inputs."""
-
 import ast
 import json
+import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
 
 root = Path(__file__).resolve().parents[2]
-python = root / "src/python"
+sdk = root / "src/sdk"
+with TemporaryDirectory(dir=sdk.parent) as directory:
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "--index-url",
+            "https://pypi.org/simple",
+            "--target",
+            directory,
+            "--python-version",
+            "3.14",
+            "--only-binary=:all:",
+            "--no-compile",
+            "--force-reinstall",
+            "--no-cache-dir",
+            "--no-deps",
+            "metalbrew==0.0.1.dev0",
+        ],
+        check=True,
+        env={**os.environ, "PIP_CONFIG_FILE": os.devnull},
+    )
+    source = Path(directory)
+    package = source / "metalbrew_sdk"
+    bundle = source / "sdk"
+    modules = bundle / "metalbrew_sdk"
+    modules.mkdir(parents=True)
+    (source / "metalbrew.py").rename(bundle / "metalbrew.py")
+    for name in ("web", "rua", "camera", "geometry.py", "robot.py", "trajectory.py"):
+        (package / name).rename(modules / name)
+    if sdk.exists():
+        shutil.rmtree(sdk)
+    bundle.rename(sdk)
+
 target = root / "src/workspace/props"
 target.mkdir(exist_ok=True)
 symbols = []
@@ -33,10 +71,13 @@ def index(node, prefix=""):
                 index(member, name + ".")
 
 
-for package in ("metalbrew_sdk", "metalbrew_playground"):
+for python, package in (
+    (sdk, "metalbrew_sdk"),
+    (root / "src/python", "metalbrew_playground"),
+):
     for path in sorted((python / package).rglob("*.py")):
         index(ast.parse(path.read_text()))
-(python / "index.jsonl").write_text(
+(sdk / "index.jsonl").write_text(
     "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in symbols)
 )
 

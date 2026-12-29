@@ -205,7 +205,6 @@ export function saveController(slot) {
 
 export function restoreController(slot, state) {
   const { robot, command, ...values } = structuredClone(state);
-  // The actuator rows in slot.commands must stay views of the SDK write buffer.
   slot.command.set(command);
   Object.assign(slot, values);
   slot.robot.restore(robot);

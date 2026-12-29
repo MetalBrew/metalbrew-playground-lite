@@ -23,7 +23,7 @@ window.RTCPeerConnection = class {
       const joints = ['waist_pitch_joint','left_elbow_joint','head_yaw_joint']
       const result = op === 'hello' ? {
         id:'replay',robot:'LV1',model:'semi_lv1',joints,registered_joints:joints,gains:joints.map(()=>[20,2]),link:{address:'offline',ethernet:true},grippers:[],wuji_hand2:['left','right']
-      } : op === 'acquire-joints' ? {
+      } : op === 'acquire' ? {
         lease:'offline',joints,hands:['left','right'],state:{joints:[[0],[0],[0]],hands:{left:[Array(20).fill(0)],right:[Array(20).fill(0)]}}
       } : {}
       queueMicrotask(()=>this.onmessage({data:JSON.stringify({id,result})}))
@@ -51,8 +51,8 @@ def check_sdk(page, video):
     page.wait_for_function("packets.at(-1).op === 'release'")
     assert page.evaluate("""() => {
       const [,request,...frames] = packets
-      return request.op === 'acquire-joints' && request.stream === false &&
-        request.joints.includes('waist_pitch_joint') && request.hands.left.control && request.hands.right.control &&
+      return request.op === 'acquire' && request.stream === false &&
+        request.joints.includes('waist_pitch_joint') && request.hands.join() === 'left,right' &&
         frames.every((p,i) => p.lease === 'offline' && p.rows.length === 3 &&
           p.hands.left.length === 20 && p.hands.right.length === 20 &&
           [...p.rows.flat(),...p.hands.left,...p.hands.right].every(Number.isFinite) &&
@@ -136,7 +136,9 @@ if __name__ == "__main__":
             errors = []
             page.on("pageerror", errors.append)
             page.set_default_timeout(60000)
-            page.goto(f"{origin}/?lang=zh&studio={studio}", wait_until="domcontentloaded")
+            page.goto(
+                f"{origin}/?lang=zh&studio={studio}", wait_until="domcontentloaded"
+            )
             page.wait_for_function("""document.querySelector('.cr-time')
                 && !document.body.matches('.is-loading,.is-finishing-load')""")
             assert page.locator(".cr-time").inner_text() == "--:--"

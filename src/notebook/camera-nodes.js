@@ -208,8 +208,6 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     } else if (mode === 'sim') refresh();
     else cameraEvents.dispatchEvent(new Event('change'));
   }
-  // Use the camera transform from the same physics snapshot as the displayed geometry.
-  // This needs neither an SDK round trip nor a separate scene snapshot per camera.
   function recordingSource(robot, cam, options, clock) {
     const mode = backend();
     const channel = mounted(mode).find((c) => c.robot === robot && cameraSide(c.key) === cam);

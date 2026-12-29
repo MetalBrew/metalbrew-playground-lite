@@ -29,7 +29,6 @@ test('RUA defaults are per robot and settings follow layout edits', () => {
   for (const invalid of [
     { recordCameras: { other: true } },
     { camera: false },
-    { ik: 'policyik' },
     { cameras: { top: {} } },
     { models: { cup: {} } },
   ])

@@ -4,11 +4,8 @@
 
 ## 接入和职责
 
-以 OS Beta 的 `metalbrew_sdk` 为接口基准。
-`npm run prepare:python` 从 PyPI 获取并校验锁定的 metalbrew wheel，提取相机帧和 AprilTag 模块，位姿导入指向 Lite 的 `metalbrew_sdk.geometry`。浏览器入口、位姿和夹爪换算由 Lite 维护。升级时同步 resources/notebook/python-runtime.mjs 中的文件名、下载地址与 SHA-256，再生成检索索引。
-可移植的关节、设备、相机和控制会话归 [metalbrew_sdk](../../src/python/metalbrew_sdk/)，浏览器数据转换集中在包内的 `browser.py`。
-位姿、逆解、TCP 运动、夹爪和 RGB-D 定位也在 SDK 内实现。
-[metalbrew_playground](../../src/python/metalbrew_playground/) 提供 Notebook 内核及 Lite 仿真扩展。
+OS 的 `metalbrew_sdk` 是唯一源码。运行 `npm run prepare:python` 时，Python 3 和 pip 强制安装 PyPI 上 `metalbrew==0.0.1.dev0` 的最新构建到临时目录，再提取浏览器模块并生成索引到 `src/sdk/`。该目录由构建覆盖，不提交。桌面和浏览器共用 `metalbrew`，Pyodide 通过 `web/bridge.py` 调用 JS 宿主。
+[metalbrew_playground](../../src/python/metalbrew_playground/) 提供 Notebook 内核。多机器人仿真从 `metalbrew` 导入 `scene`。
 SDK 不反向依赖 Playground。
 
 - JS 宿主和编辑器、输出区、场景输入、运行调度由 [src/notebook/](../../src/notebook/) 管理。
@@ -37,7 +34,7 @@ SDK 不反向依赖 Playground。
 ## 控制任务
 
 工作区文件定义环境，SDK 负责控制。用户可以通过顶栏编辑实例，Agent 直接修改 `playground.json` 和 MJCF 并重载。需要按 ID 绑定时用 `Robot(instance=id)`。
-Lite SIM 通过 `from metalbrew_playground import scene` 提供共享时钟调度 `scene.run` 和基座坐标转换 `scene.world_pose`、`scene.local_pose`。
+Lite SIM 通过 `from metalbrew import scene` 提供共享时钟调度 `scene.run` 和基座坐标转换 `scene.world_pose`、`scene.local_pose`。
 这三个函数由运行时提供，工作区只打包例程私有模块。REAL 各自持有独立的设备会话。SIM 用仿真状态提供与 REAL 通用的上层反馈，底层诊断由设备提供。
 修改 SDK 后运行 `python3 resources/notebook/reference.py` 同步 Agent 检索索引。
 
@@ -61,7 +58,7 @@ SIM 和 REAL 的会话及留言板独立，切换后端保留各自的历史，�
 
 切换聊天不影响后台任务。快捷标签和会话侧栏的转圈图标表示正在运行，绿点表示完成后尚未查看。全局会话标题栏显示「全局会话」和「@例程名」。输入首条消息时本地预览标题，发送后并行生成短标题。控制期间另显示「正在占用」和机器人标签。
 机器人标签支持横向滚动，截断的两端按滚动位置渐隐。占用区较窄时收为「占用（数量）」胶囊，再窄时隐藏，优先保留会话操作。
-RUA 观测按关节链顺序列出实测角，首次附限位。在[「能力」](../../src/create/docs/formats/playground.md#rua-能力)中，IK 默认选择 KeyIK，可用 `goto`、`arc` 联合求解腰和双臂。更改从下一轮会话生效。机器人名称旁的 RUA 标签在占用时为实线，释放后为虚线。
+RUA 观测按关节链顺序列出实测角，首次附限位。在[「能力」](../../src/create/docs/formats/playground.md#rua-能力)中，IK 默认选择 KeyIK，也可选择 PolicyIK，可用 `goto`、`arc` 联合求解腰和双臂。更改从下一轮会话生效。机器人名称旁的 RUA 标签在占用时为实线，释放后为虚线。
 全局会话可在 SIM 和 REAL 中查看、选择真机权限。RUA 在两种环境中均固定为完整访问，不显示权限菜单，控制范围限于本会话绑定的机器人。
 
 同一环境中有至少两台开启协作的机器人时，RUA 标题栏的「协作交流」可查看公共留言和当前机器人的双人私聊。
@@ -86,24 +83,18 @@ REAL 由 OS 的 Playground 应用管理。同页任务结束或取消只交还�
 初始化格只负责选择机器人、准备本课用到的设备和核对型号。
 
 ```python
-# 导入机器人
-from metalbrew_sdk.robot import real, sim
+from metalbrew import robot
 
-# 创建机器人，使用面板选中的仿真或真机
-robot = real() if __REAL__ else sim()
-
-# 查看机器人型号
-robot.model.NAME
+robot.name
 ```
 
 下一格再展示本课的第一个操作。
 
 ```python
-# 读取右肘角度，单位是弧度
-robot.right.elbow.angle
+await robot.right_elbow.q
 ```
 
-- 入门例程从 `metalbrew_sdk.robot` 导入 `real` 和 `sim`，根据 `__REAL__` 选择。
+- 入门例程从 `metalbrew` 导入 `robot`，自动绑定面板当前设备。
   需要按工作区 ID 指定已有机器人时使用 `Robot(instance=id)`。创建时自动连接，省略 `robot.init()`。方法会等待动作完成，直接写 `elbow.move(1.0)`。
   分段控制用 `with robot.session()` 和 `robot.loop()`，连续夹取用 `with robot.motion()`。
   手臂、位姿、工具中心运动和视觉的用法见 [Lite 新增接口](../../src/create/docs/sdk.md#lite-新增接口)。
@@ -188,7 +179,7 @@ robot.right.elbow.angle
 - [仿真场景](../../src/workspace/scene.js) 使用 [工作区](workspace-runtime-plan.md) 的 world.xml 和附加物体，应用路径记录在 playground.json。
   SDK 接口变更后用 `python3 resources/notebook/reference.py` 刷新符号与示例资源。
   物理模板与原生模型使用相同 OS 版本和 MuJoCo 版本，通过 `resources/native.py resources.notebook.templates` 导出。
-- 全局会话的[真机权限](../../src/create/permission.js)默认只读，可在连接前选择。脚本获得设备控制权后，命令须携带本次执行取得的租约。真机权限按聊天独立设置。
+- 全局会话的[真机权限](../../src/create/permission.js)默认请求批准，可在连接前选择完整访问。脚本获得设备控制权后，命令须携带本次执行取得的租约。真机权限按聊天独立设置。
   退出任务时释放其设备，断连时中止相关任务，离开例程或切换后端时结束旧环境的执行任务。主动切换的全局会话在新环境中继续对话。刷新页面不会续跑任务。
   运行 `npm test` 检查工作区、权限与中英文例程依赖。
 
@@ -211,7 +202,7 @@ robot.right.elbow.angle
   | L4 | Harness 保留会话媒体、完整工具日志、工作区和动作记录，按需查询。短时录像和 Python 快照仍各自遵循原窗口。 |
 
   [主循环](../../src/create/engine.js) 优先采用服务商最近实测输入，加可见输出、仍随续接或签名块保留的推理用量和新增消息。图片归档扣除移出的图文估算，切换部署、改变工具及压缩后重新分项计量。服务商提供可对齐的逐项用量时，按当前部署和图片尺寸校准视觉开销。调试导出中的 context.budget、context.estimate、context.calibration 和 context.trigger 分别记录阈值、估算、实际输入及触发原因。缓存读取计入容量。加密协议字段只估传输体积。默认在约 70% 时寻找整理时机，硬阈值默认 90%，受配置、服务商输入上限和输出预留约束。
-  RUA 在软阈值后等待相对稳定的单元边界。异步运动、未投递事件、近期关节速度较高、夹爪开度或指距仍在变化时推迟整理，并给模型一次提示。稳定持物也可整理。达到硬限制时等已发出的运动返回，再给传感器最多 1 秒趋稳，重新采样并保留待收取的异步结果和最近反馈。
+  RUA 在软阈值后按运动和待投递事件决定整理时机。达到硬限制时等待已发出的动作结束，保留异步结果和最新观测，不等待传感器趋稳。
   全局 Agent 依靠上下文预算和服务商限制管理图片。相机采集、标定、跟踪与观测归档保留原尺寸。仅向模型发送副本时缩图，单图默认长边 768，拼图长边最多 1440 且面积不超过约 39 万像素。媒体索引记录原始尺寸和缩小后的 modelSize，视觉估算与服务端分辨率校准按实际发送尺寸计算。RUA 观测的视觉软上限为 16,384 token，整理目标为 6,144 token，小窗口按硬阈值的 15% 和该值的 3/8 缩放。至少积累 24 张观测图才按估算整理，整理后至少留 8 张。历史摘要也遵循这两个下限，少于 24 张时保留全部观测图。优先保留最近的完整动作组。尚未稳定时可暂缓至软上限两倍或硬阈值的四分之一。观测编码体积超过 8 MiB 也可触发整理，同样遵循张数下限。明确的服务商张数和字节硬限制优先。用户参考图单独保留。完整图和元数据留在媒体索引，动作与标记可在调试导出的 rua/evidence 下查找。
 - 专用 RUA 按会话秒记录动作、图像和事件，SIM 使用物理时间，REAL 使用本地单调时间。回看默认对齐上一个执行结果，显式时间、动作和事件查询见 [SDK](../../src/create/docs/sdk.md#rua-机器人直推)。
   相机页的录制总开关默认开启，关闭时不注入录制技能和 Python 接口。SIM 默认勾选本体相机，REAL 默认勾选全部相机。仅录制本轮有权访问的相机。

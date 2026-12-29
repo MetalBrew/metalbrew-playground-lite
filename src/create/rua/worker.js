@@ -1,13 +1,10 @@
 import { registerCad } from '../../vision/cad-pose.js';
-import { loadPython, registerPackages } from '../../python/runtime.js';
+import { installSdk, loadPython, registerPackages } from '../../python/runtime.js';
 import { Downloads } from '../../scenes/downloads.js';
 import session from './session.py?raw';
 
 const sources = import.meta.glob(
-  [
-    '../../python/metalbrew.py',
-    '../../python/metalbrew_sdk/{geometry,jaw,rua,browser,messages,camera/frame,camera/camera,camera/vision,camera/tags}.py',
-  ],
+  '../../sdk/metalbrew_sdk/{geometry,rua/__init__,web/bridge,web/messages,camera/*}.py',
   { eager: true, query: '?raw', import: 'default' },
 );
 
@@ -37,11 +34,7 @@ async function init() {
   );
   registerCad(py);
   registerPackages(py, () => {});
-  for (const [key, source] of Object.entries(sources)) {
-    const file = '/home/pyodide/' + key.split('/python/')[1];
-    py.FS.mkdirTree(file.slice(0, file.lastIndexOf('/')));
-    py.FS.writeFile(file, source);
-  }
+  installSdk(py, sources);
   py.registerJsModule('metalbrew_bridge', { bridge: null });
   py.registerJsModule('rua_session', {
     activity(event) {

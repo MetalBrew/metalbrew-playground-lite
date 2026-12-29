@@ -45,7 +45,7 @@ for (const name of files.filter((name) => name.endsWith('.css'))) {
   }
 }
 const guides = new Set([
-  '../python/index.jsonl',
+  '../sdk/index.jsonl',
   ...readdirSync(join(root, 'src/create/docs'), { recursive: true })
     .filter((path) => path.endsWith('.md'))
     .map((path) => './docs/' + path.replaceAll('\\', '/')),

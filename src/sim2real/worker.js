@@ -37,12 +37,6 @@ export function createRemote(send, info, meta, onState) {
     return sample;
   }
 
-  function jointRow(snapshot, index) {
-    const row = snapshot.joints[index];
-    if (!Number.isFinite(row?.[0])) throw new Error(msg.robot.incomplete + ' · ' + info.joints[index]);
-    return row;
-  }
-
   function read(data) {
     const now = performance.now();
     deadline ??= now;
@@ -101,7 +95,7 @@ export function createRemote(send, info, meta, onState) {
       return !!lease && !activation;
     },
     joint(name) {
-      return jointRow(status(), jointIndices.get(name)).slice(0, 3);
+      return status().joints[jointIndices.get(name)]?.slice(0, 3) ?? [NaN, NaN, NaN];
     },
     receive(state) {
       sample = state;
@@ -117,7 +111,7 @@ export function createRemote(send, info, meta, onState) {
       if (error) task?.reject(new Error(error));
       else task?.resolve(result);
     },
-    async start(kind, options, controlBody, selection) {
+    async start(kind, handSides, controlBody, selection) {
       if (activation || lease) throw new Error(msg.robot.active);
       const grippers = kind === 'gripper',
         wuji = kind === 'wuji_hand2',
@@ -126,24 +120,22 @@ export function createRemote(send, info, meta, onState) {
       body = controlBody;
       const attempt = (activation = Symbol());
       try {
-        const subset = selection !== null;
-        const op = lift ? 'acquire-lift' : subset ? 'acquire-joints' : body ? 'acquire' : 'acquire-hand';
-        const result = await request(op, {
+        const result = await request('acquire', {
           grippers,
-          hands: wuji ? options : {},
+          lift,
+          hands: wuji ? handSides : [],
           joints: body ? (selection ?? meta.joints) : [],
         });
         if (activation !== attempt) throw new Error(msg.robot.ended);
         lease = result.lease;
         if (result.state) this.receive(result.state);
         commandRows = result.joints.map((name) => meta.joints.indexOf(name));
-        if (commandRows.includes(-1)) throw new Error(msg.robot.mismatch);
         rows = commandRows.map(() => new Array(5));
         if (grippers)
           for (const side of info.grippers) {
-            const q = result.jaws?.[side] ?? sample?.grippers?.[side]?.[0];
-            if (!Number.isFinite(q)) throw Error(msg.robot.incomplete);
-            jaws[side] = q;
+            const angle = result.jaws?.[side] ?? sample.grippers[side]?.[0];
+            if (!Number.isFinite(angle)) throw Error(msg.robot.incomplete + ' · ' + side);
+            jaws[side] = angle;
           }
         hands = Object.fromEntries(result.hands.map((side) => [side, initialHandAngles(status(), side)]));
         endEffector = kind;

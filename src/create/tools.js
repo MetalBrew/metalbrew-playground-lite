@@ -14,7 +14,7 @@ import { directory } from './storage.js';
 import { runtime, openScene, readyRuntime } from './host.js';
 import { fetchResource, searchAvailable, searchWeb } from './web.js';
 import { scene } from '../workspace/scene.js';
-import { defaultIK } from '../workspace/ik.js';
+import { defaultIK, ikSolvers } from '../workspace/ik.js';
 import { observe } from '../workspace/observation.js';
 import { askUser } from './request.js';
 import { skills, skillGroups, ruaGuide } from './skills.js';
@@ -69,11 +69,12 @@ export function skillText(id, ctx, binding, options = {}) {
       if (mounted.has('gripper')) mounted.add('watch_grip');
       if (mounted.has('wuji_hand2')) mounted.add('watch_hand');
     }
-    if ((options.ik ?? defaultIK) === 'keyik') {
-      mounted.add('keyik');
-      if (mounted.has('wuji_hand2')) mounted.add('wuji_hand2_keyik');
+    const ik = options.ik ?? defaultIK;
+    if (ik !== 'off') {
+      mounted.add('ik');
+      if (mounted.has('wuji_hand2')) mounted.add('wuji_hand2_ik');
     }
-    return ruaGuide.render(mounted);
+    return ruaGuide.render(mounted).replaceAll('{solver}', ikSolvers[ik]);
   }
   if (id !== 'motion' || !ctx.motion) return skill?.text;
   if (ctx.motion.video) return skill.render(new Set(['video']));

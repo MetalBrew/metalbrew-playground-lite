@@ -39,7 +39,6 @@ export function reviewWindow(input, records, now, anchor) {
   )
     throw Error('Expected 1–12 frames and interval >= 1/15 seconds');
   const duration = origin === 'start' ? (step.end ?? now) - base : 0;
-  // A gripper command may finish between two camera frames. Include some visible context.
   const brief = origin === 'start' && start == null && end == null && duration < 1 / 15;
   const a = start ?? (brief ? -0.2 : origin === 'start' ? 0 : origin === 'absolute' ? now - 2 : -2);
   const b = end ?? (brief ? duration + 0.3 : origin === 'absolute' ? now : duration);
@@ -83,14 +82,12 @@ function pick(rows, window, count, interval) {
     const t = first + slot * step;
     if (t > to + 0.0005) break;
     while (i + 1 < rows.length && Math.abs(rows[i + 1].time - t) < Math.abs(rows[i].time - t)) i++;
-    // All cameras use the same grid. Never fill a gap with an unrelated or duplicate frame.
     if (count > 1 && Math.abs(rows[i].time - t) > Math.max(1 / 15, step / 2) + 0.001) continue;
     selected.push({ slot, row: rows[i++] });
   }
   return selected;
 }
 
-// UI status follows the frozen turn, including encoder failures and shutdown.
 const liveStreams = new WeakMap();
 
 export function isRecording(options, camera) {
@@ -206,7 +203,6 @@ export function motionRecording(live, binding, options, target, clock, evidence,
         elapsed: action && seconds(time - action.start),
       };
     };
-    // Snapshot selection before yielding. A decode may cross the ring's eviction boundary.
     let segment = curve.filter((r) => r.time >= from && r.time <= to);
     if (segment.length > limit) {
       const last = segment.length - 1;
@@ -220,8 +216,6 @@ export function motionRecording(live, binding, options, target, clock, evidence,
     });
     const stats = {};
     const geometry = {};
-    // Crop directly from the decoded frame when no rotation, calibration or
-    // letterbox removal is needed. Other views use the full Python pipeline.
     let crop;
     const source = views.length === 1 && streams.get(views[0]).read?.geometry;
     if (source && Array.isArray(input.crop) && (input.raw || !source.fisheye)) {

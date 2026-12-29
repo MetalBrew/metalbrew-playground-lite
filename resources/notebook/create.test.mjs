@@ -314,7 +314,7 @@ test('Starting chat does not statically import other examples’ pages and noteb
   assert.ok(!dynamicDeps.some((path) => path.includes('/.agents/')));
   for (const path of ['index.md', 'sdk.md', 'runtime.md', 'formats/notebook.md'])
     assert.ok(dynamicDeps.includes('/src/create/docs/' + path + '?raw'), path);
-  assert.ok(dynamicDeps.includes('/src/python/index.jsonl?raw'));
+  assert.ok(dynamicDeps.includes('/src/sdk/index.jsonl?raw'));
   for (const file of [
     'A04_parcel_ramps/ui/home_en.html',
     'B01_feedback/zh/notebook.ipynb',
@@ -421,14 +421,13 @@ test('Every bundled notebook keeps its private modules separate from the runtime
             assert(real.includes('Robot(instance="R' + (index + 1) + '")'), name);
           }
           const program = code.map((cell) => cell.source).join('\n');
-          assert.match(program, /if __SIM__:\s+from metalbrew_playground import scene\b/, name);
+          assert.match(program, /if __SIM__:\s+from metalbrew import scene\b/, name);
           assert.match(program, /scene\.run\([\s\S]*else:\s+\w+\.run\(/, name);
         } else {
-          assert.match(code[0].source, /^from metalbrew_sdk\.robot import real, sim$/m, name);
-          assert.match(code[0].source, /^robot = real\(\) if __REAL__ else sim\(\)$/m, name);
+          assert.match(code[0].source, /^from metalbrew import robot$/m, name);
         }
         for (const cell of code) {
-          assert.doesNotMatch(cell.source, /#\s*@(param|title)\b|\bawait\b|\brobot\.init\(/, cell.id);
+          assert.doesNotMatch(cell.source, /#\s*@(param|title)\b|\brobot\.init\(/, cell.id);
         }
       }
       const paths = [...files.keys()];
@@ -438,13 +437,12 @@ test('Every bundled notebook keeps its private modules separate from the runtime
       for (const key of Object.keys(pythonModules))
         assert(files.has('scene/' + key.replaceAll('.', '/') + '.py'));
       for (const text of [...files.values(), ...book.cells.map((cell) => cell.source)]) {
-        assert.doesNotMatch(text, /^\s*(?:from|import) metalbrew\b/m);
-        for (const [, module] of text.matchAll(/^\s*(?:from|import) (metalbrew_sdk(?:\.\w+)*)\b/gm)) {
-          const file = 'src/python/' + module.replaceAll('.', '/');
+        for (const [, module] of text.matchAll(/^\s*(?:from|import) (metalbrew(?:_sdk(?:\.\w+)*)?)\b/gm)) {
+          const file = 'src/sdk/' + module.replaceAll('.', '/');
           assert(existsSync(file + '.py') || existsSync(file + '/__init__.py'), name + ' ' + module);
         }
         for (const [, module] of text.matchAll(/^\s*(?:from|import) (metalbrew_playground(?:\.\w+)*)\b/gm)) {
-          if (module === 'metalbrew_playground' || module === 'metalbrew_playground.scene') continue;
+          if (module === 'metalbrew_playground') continue;
           const file = 'scene/' + module.replaceAll('.', '/');
           assert(
             files.has(file + '.py') || paths.some((path) => path.startsWith(file + '/')),

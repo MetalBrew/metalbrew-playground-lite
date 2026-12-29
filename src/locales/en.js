@@ -367,7 +367,6 @@ export default {
     capPreview: 'Drag to rotate, scroll to zoom',
     capBack: 'Back to capabilities',
     ikOff: 'Off',
-    ikUnavailable: 'PolicyIK is not yet available',
     ruaPrompt: (id) => `Message ${id}`,
     ruaTitle: (id) => `What should ${id} do?`,
     ruaIntro: 'With RUA, the robot acts from its own perspective.',
@@ -399,10 +398,8 @@ export default {
     realImpact: 'This script can move the robot. Review the code below and the files it uses.',
     allowOnce: 'Allow once',
     access: 'Robot permissions',
-    accessRead: 'Read only',
     accessAsk: 'Ask each time',
     accessFull: 'Full access',
-    accessReadHint: 'View robot status and camera feeds only.',
     accessAskHint: 'Each time a script runs, you’ll be asked before it first controls a real robot.',
     accessFullHint: 'Allow this chat to control the robot without asking each time.',
     searchContext: 'Search skills and project files',
@@ -677,10 +674,10 @@ export default {
   },
   physics: {
     invalidConstraints: 'Non-finite position or velocity in collision constraints',
-    keyikFailed: 'MuJoCo could not load the KeyIK robot model.',
+    keyikFailed: 'MuJoCo could not load the IK robot model.',
     loadFailed: (reason) => `MuJoCo model failed to load: ${reason}`,
     stopped: (reason) => `Simulation stopped: ${reason}`,
-    incompleteMap: 'Incomplete KeyIK joint map',
+    incompleteMap: 'Incomplete IK joint map',
     noTools: 'IK tools are unavailable in this environment.',
   },
   playback: {
@@ -733,8 +730,8 @@ export default {
     operator: 'Invalid operator or number of child conditions.',
   },
   keyik: {
-    interface: 'KeyIK Hands weights do not match the wrist pose interface.',
-    invalid: 'Invalid KeyIK Hands target pose.',
+    interface: 'IK weights do not match the wrist pose interface.',
+    invalid: 'Invalid IK target pose.',
   },
   runtime: {
     resourceFailed: (path, reason) => `Resource failed to load ${path}: ${reason}`,

@@ -1,6 +1,6 @@
 import { msg } from '../locales/index.js';
 
-const complete = (values) => values?.length === 20 && values.every(Number.isFinite);
+const complete = (values) => values?.length === 20;
 
 export function handFeedback(snapshot, side) {
   const [angles, efforts, error] = snapshot.hands?.[side] ?? [];

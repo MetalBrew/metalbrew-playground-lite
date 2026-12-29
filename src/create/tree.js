@@ -30,7 +30,7 @@ for (const skill of skills) reference.set('/skills/' + skill.id + '/SKILL.md', s
 const documents = import.meta.glob(
   [
     '../ui/home.css',
-    '../python/metalbrew_sdk/**/*.py',
+    '../sdk/**/*.{py,jsonl}',
     '../python/metalbrew_playground/**/*.py',
     '../python/*.{pyi,py,jsonl}',
     './docs/**/*.md',
@@ -48,12 +48,14 @@ export const lazyFiles = new Map(
     path
       .replace('../ui/home.css', '/docs/home.css')
       .replace('../python/', '/sdk/')
+      .replace('../sdk/', '/sdk/')
       .replace('./docs/', '/docs/')
       .replace('../scenes/', '/examples/'),
     path.startsWith('./docs/')
       ? async () =>
           (await load())
             .replaceAll('](../../python/', '](/sdk/')
+            .replaceAll('](../../sdk/', '](/sdk/')
             .replaceAll('](../../scenes/', '](/examples/')
             .replaceAll('](../../ui/home.css)', '](/docs/home.css)')
             .replaceAll('](../skills/', '](/skills/')

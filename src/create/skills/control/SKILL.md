@@ -1,7 +1,7 @@
 # 运动控制 / Motion control
 
 Bind one Robot per instance.
-Only inside the Lite SIM branch (`if __SIM__:`), use from metalbrew_playground import scene.
+Only inside the Lite SIM branch (`if __SIM__:`), use from metalbrew import scene.
 Use scene.run([a, b], step, duration=seconds) for simultaneous targets and scene.local_pose(b,
 scene.world_pose(a, pose)) to convert a pose between bases.
 Keep one writer per device. REAL devices have independent clocks.

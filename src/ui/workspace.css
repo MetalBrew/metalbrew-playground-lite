@@ -2698,10 +2698,6 @@ body:not(.mobile-workspace) #playground:not(.catalog-collapsed) > .left-panels:n
   font-weight: var(--weight-control);
   white-space: nowrap;
 }
-.segmented.ik-picker > button:disabled {
-  opacity: .5;
-  cursor: not-allowed;
-}
 @media (pointer: coarse) {
   .segmented.ik-picker > button {
     height: 44px;

@@ -1,5 +1,5 @@
 import { msg } from '../locales/index.js';
-import { availableIK, ikSolvers } from '../workspace/ik.js';
+import { ikSolvers } from '../workspace/ik.js';
 import { setPressed } from './choice-state.js';
 import { element } from './controls.js';
 
@@ -12,11 +12,6 @@ export function ikPicker(allowOff) {
     const button = element('button', '', label);
     button.type = 'button';
     button.dataset.ik = mode;
-    button.disabled = mode !== 'off' && !availableIK(mode);
-    if (button.disabled) {
-      button.title = msg.createMode.ikUnavailable;
-      button.setAttribute('aria-description', button.title);
-    }
     group.append(button);
   }
   return group;

@@ -95,7 +95,7 @@ Lite 适合沿用主模型压缩与只读媒体档案，保留当前目标、最
 | `state / camera / image / look` | 关节、TCP、夹爪，指定相机帧，按需展示裁剪、网格或投影 | 图像和深度同帧。原图保持干净，叠加只用于预览，回传裁剪与缩放映射 |
 | `to_world / to_pixel` | 像素、深度或已知平面、第二视图配对点 | 明确坐标系。返回来源、有效性和误差。无效深度不能静默退回桌面或相机原点 |
 | `find / measure` | 点、框、标签、掩码、可选文本。返回实例、可见中心、顶部、尺寸、夹取方向、支撑面、视图与警告 | 首期给模型 NumPy/OpenCV、深度连通区与 AprilTag。开放词汇用上游 SAM3 服务或可替换分割器，模型选择候选。只看到一面时给范围。使用分位数、平面拟合和主轴，圆形不强报偏航 |
-| `goto / gripper / home / wait` | 绝对或相对 TCP、定向、夹爪目标、时间，返回实测末端、残差、夹爪反馈和停止原因 | 复用 [Arm.move](../../src/python/metalbrew_sdk/arm.py) 和 [Robot.motion](../../src/python/metalbrew_sdk/robot.py)。可达性预检复用 IK 路径，标明检查范围。当前夹爪快捷操作仅开合，连续开度与双臂同步另做能力声明 |
+| `goto / gripper / home / wait` | 绝对或相对 TCP、定向、夹爪目标、时间，返回实测末端、残差、夹爪反馈和停止原因 | 复用 [Arm.move](../../src/sdk/metalbrew_sdk/web/arm.py) 和 [Robot.motion](../../src/sdk/metalbrew_sdk/robot.py)。可达性预检复用 IK 路径，标明检查范围。当前夹爪快捷操作仅开合，连续开度与双臂同步另做能力声明 |
 | `pose` | 局部网格、标定帧、粗定位或对应点 | 作为 `measure` 的可选精修。输出相机到基座的变换链、对称等价类、误差与失败说明 |
 
 上游 RoboLab 采用基座前、左、上，RoboDojo 和 RoboTwin 使用右、前、上。Lite 采用前、左、上，单位 m，四元数 wxyz。
@@ -111,11 +111,11 @@ Lite 适合沿用主模型压缩与只读媒体档案，保留当前目标、最
 
 | 入口 | 现状 | 推论 |
 | --- | --- | --- |
-| [Camera.capture](../../src/python/metalbrew_sdk/camera/__init__.py)、[requestCamera](../../src/notebook/worker.js) | SIM 默认 `depth=True`。B09、B10、C01 共用 workcell，非 JPEG 请求 1152×1152。其他默认 320×240 | `rgb` 是 uint8，`depth` 是 float32 光轴米值，已提供位置、旋转、焦距、时间、射线及反投影 |
+| [Camera.capture](../../src/sdk/metalbrew_sdk/web/camera.py)、[requestCamera](../../src/notebook/worker.js) | SIM 默认 `depth=True`。B09、B10、C01 共用 workcell，非 JPEG 请求 1152×1152。其他默认 320×240 | `rgb` 是 uint8，`depth` 是 float32 光轴米值，已提供位置、旋转、焦距、时间、射线及反投影 |
 | [observe](../../src/workspace/observation.js) | 具名机位与自由机位直接交给渲染器，没有带上 workcell 尺寸。本次测得 320×240 | 返回单点三维坐标和可选深度可视化。灰度图不能代替原始深度。与 SDK 方形成像的横向视野可能不同 |
 | Python 展示和聊天 | `CameraFrame._repr_png_` 缩至最大 384×288，正方形只剩 288²。聊天媒体另生成最长边 720 的 UI 预览，保留传入的媒体字节 | 如果 Python 只输出了小预览，媒体档案无法恢复原分辨率。可先用 `display(Image.fromarray(f.rgb))` 或展示原图 ROI，模型实际输入还受供应商处理影响 |
 | [头部 JPEG](../../src/notebook/head-camera.js) | SIM 头部双目 JPEG 每目 1280×720，有传感器、景深与自动曝光。单帧 RGB-D 走另一条路径 | 不可将双目 JPEG 与另一条路径的深度直接按像素拼接 |
-| REAL | [Cameras.next_frame](../../src/python/metalbrew_sdk/camera/camera.py) 有 JPEG 和序号。`robot.head.capture()` 取全局拼图左半幅，现有 CameraFrame 无深度、时刻及标定 | 保留原双目帧与设备时间。OS 参考 SDK 的相机订阅也只核实到 JPEG，未发现现成的对齐深度接口 |
+| REAL | [Cameras.next_frame](../../src/sdk/metalbrew_sdk/web/camera.py) 有 JPEG 和序号。`robot.head.capture()` 取全局拼图左半幅，现有 CameraFrame 无深度、时刻及标定 | 保留原双目帧与设备时间。OS 参考 SDK 的相机订阅也只核实到 JPEG，未发现现成的对齐深度接口 |
 
 ### 建议改法
 

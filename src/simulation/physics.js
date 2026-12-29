@@ -9,13 +9,13 @@ import { wristCameraMounts } from './wrist-camera-mounts.js';
 import { Projection } from './qp.js';
 import { loadModels, initMujoco, simulationConfiguration } from './engine.js';
 import { PhysicsClock } from './physics-clock.js';
-import { requireIK } from '../workspace/ik.js';
-import { loadKeyIK, KeyIKHands } from './robot-inference.js';
+import { defaultIK, ikSolvers, requireIK } from '../workspace/ik.js';
+import { loadIK, KeyIKHands, PolicyIKHands } from './robot-inference.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { Downloads } from '../scenes/downloads.js';
 import {
   ikResources,
-  keyikWeights,
+  ikWeights,
   runtimeResources,
   sceneResources,
   scenePhysicsFiles,
@@ -24,7 +24,7 @@ import {
 } from '../scenes/resources.js';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-const keyikInterval = 0.01;
+const ikInterval = 0.01;
 
 class Collision {
   constructor(model, meta) {
@@ -214,13 +214,15 @@ function startEngine(prepared) {
   }));
 }
 
-async function loadHands(engine, inference) {
+const solvers = { keyik: KeyIKHands, policyik: PolicyIKHands };
+
+async function loadHands(engine, inference, mode = defaultIK) {
   const [mj, [bytes], session] = await Promise.all([engine, downloads.load(ikResources), inference]);
   const meta = downloads.json(ikResources[1]);
   const [model] = loadModels(mj, bytes, msg.physics.keyikFailed);
   downloads.release(ikResources);
   try {
-    return new KeyIKHands(mj, model, meta, session);
+    return new solvers[mode](mj, model, meta, session);
   } catch (error) {
     model.delete();
     throw error;
@@ -229,7 +231,7 @@ async function loadHands(engine, inference) {
 
 async function initialize(id) {
   progress('ik', 'active', id);
-  const session = loadKeyIK(downloads, keyikWeights);
+  const session = loadIK(downloads, ikWeights[defaultIK], defaultIK);
   try {
     ik = await loadHands(startEngine(), session);
   } catch (error) {
@@ -507,20 +509,21 @@ function failPhysics(error) {
   self.postMessage({ type: 'error', id: token, message: msg.physics.stopped(error.message) });
 }
 
-let inference;
-function workspaceInference() {
-  return (inference ??= loadKeyIK(downloads, keyikWeights)
+const sessions = {};
+function workspaceInference(mode) {
+  const key = ikWeights[mode];
+  return (sessions[mode] ??= loadIK(downloads, key, mode)
     .catch((error) => {
-      inference = undefined;
+      delete sessions[mode];
       throw error;
     })
-    .finally(() => downloads.release(['ort', keyikWeights])));
+    .finally(() => downloads.release(['ort', key])));
 }
 
-let sdkIK,
-  sdkQueue = Promise.resolve();
-export function solveKeyIK(engine, path, angles, step) {
-  const result = sdkQueue.then(() => solveWrists(engine, path, angles, step));
+const sdkIK = {};
+let sdkQueue = Promise.resolve();
+export function solveIK(engine, mode, path, angles, step) {
+  const result = sdkQueue.then(() => solveWrists(engine, mode, path, angles, step));
   sdkQueue = result.then(
     () => {},
     () => {},
@@ -528,17 +531,17 @@ export function solveKeyIK(engine, path, angles, step) {
   return result;
 }
 
-async function prepareKeyIK(engine) {
-  if (sdkIK) return sdkIK;
-  const solver = await loadHands(engine, workspaceInference());
+async function prepareIK(engine, mode) {
+  if (sdkIK[mode]) return sdkIK[mode];
+  const solver = await loadHands(engine, workspaceInference(mode), mode);
   const targets = Array.from({ length: 2 }, () => Array.from({ length: 3 }, () => new Float64Array(4)));
   const { model } = solver;
   const joints = Array.from({ length: model.njnt }, (_, j) => engine.mj_id2name(model, 3, j));
-  return (sdkIK = { solver, joints, targets });
+  return (sdkIK[mode] = { solver, joints, targets });
 }
 
-async function solveWrists(engine, path, angles, step) {
-  const { solver, joints, targets } = await prepareKeyIK(engine);
+async function solveWrists(engine, mode, path, angles, step) {
+  const { solver, joints, targets } = await prepareIK(engine, mode);
   const { model, meta } = solver;
   const q = joints.map((name) => angles[name]);
   if (!q.every(Number.isFinite)) throw Error(msg.physics.incompleteMap);
@@ -573,7 +576,7 @@ async function solveWrists(engine, path, angles, step) {
         const err_deg = (angle * 180) / Math.PI;
         const delta = target.map((row, i) => ((xpos[3 * body + i] - row[3]) * 1000).toFixed(1));
         return {
-          why: `KeyIK ${name} wrist step ${segment}/${segments}: ${(error_m * 1000).toFixed(1)} mm, ${err_deg.toFixed(2)} deg, solved-target XYZ [${delta}] mm`,
+          why: `${ikSolvers[mode]} ${name} wrist step ${segment}/${segments}: ${(error_m * 1000).toFixed(1)} mm, ${err_deg.toFixed(2)} deg, solved-target XYZ [${delta}] mm`,
           segment,
           segments,
           ik_error: { [name]: { error_m, err_deg } },
@@ -596,7 +599,7 @@ function solveTargets() {
   const current = active,
     id = token,
     revision = current.revision;
-  if (current.data.time + 1e-9 < current.lastSolve + keyikInterval) return;
+  if (current.data.time + 1e-9 < current.lastSolve + ikInterval) return;
   const isCurrent = () => current === active && id === token && running && revision === current.revision;
   const { targets, target, bodyYaw } = current;
   current.lastSolve = current.data.time;
@@ -618,7 +621,7 @@ function solveTargets() {
 }
 
 const clock = new PhysicsClock({
-  interval: () => keyikInterval,
+  interval: () => ikInterval,
   catchUp: () => active.extension.catchUp === true,
   timestep: () => active.meta.dt,
   step() {
@@ -907,6 +910,7 @@ export async function createWorld(environment, model, data, instances, extension
     extension,
     bindSkins,
   );
+  const tracking = { [defaultIK]: ik };
   const { runtime } = world;
   const { meta } = runtime;
   if (teleop) {
@@ -923,8 +927,9 @@ export async function createWorld(environment, model, data, instances, extension
     async solveTeleop(targets, joints, yaw, mode) {
       requireIK(mode);
       if (!teleop) throw Error(msg.physics.noTools);
-      ik.session ??= await workspaceInference();
-      return Array.from(await ik.solve(targets, joints, { yaw }));
+      const solver = tracking[mode] ??= new solvers[mode](mj, ik.model, ik.meta);
+      solver.session ??= await workspaceInference(mode);
+      return Array.from(await solver.solve(targets, joints, { yaw }));
     },
   };
 }

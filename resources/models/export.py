@@ -704,7 +704,12 @@ def export_runtime(scene, asset):
     return result
 
 
-def export_keyik():
+def export_ik():
+    from wbc.policyik.policyik_hands.deploy import MODEL_FILES, WEIGHTS
+
+    for name in MODEL_FILES.values():
+        copyfile(WEIGHTS / name, PHYSICS / name)
+
     scene = RobotScene(grippers=True, environment=mujoco.MjSpec(), object_names=[])
     try:
         ik = scene.ik
@@ -873,7 +878,7 @@ def main():
     if args.publish and args.scene is None:
         parser.error("--publish 需要指定场景")
     if args.weights:
-        export_keyik()
+        export_ik()
     if args.scene is None:
         if args.weights:
             return

@@ -2,7 +2,7 @@ export const defaultIK = 'keyik';
 export const ikSolvers = { keyik: 'KeyIK', policyik: 'PolicyIK' };
 
 export function availableIK(mode) {
-  return mode === 'keyik';
+  return typeof mode === 'string' && Object.hasOwn(ikSolvers, mode);
 }
 
 export function requireIK(mode) {

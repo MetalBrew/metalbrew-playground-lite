@@ -26,7 +26,7 @@
 
 ## 本地启动
 
-使用仓库锁文件安装依赖，安装和启动时会准备浏览器 Python 资源。
+本地需要 Python 3 和 pip。安装依赖、启动开发服务和构建时，`npm run prepare:python` 从 PyPI 强制安装 `metalbrew==0.0.1.dev0` 最新构建并生成 `src/sdk/`，不修改系统 Python 环境。
 
 ```sh
 npm ci

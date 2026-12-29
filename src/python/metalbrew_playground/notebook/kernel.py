@@ -6,7 +6,7 @@ import pyodide_kernel as lite
 from ipywidgets import Widget
 from metalbrew_output import publish
 from metalbrew_packages import load_imports, prepare
-from metalbrew_sdk.messages import messages
+from metalbrew_sdk.web.messages import messages
 from pyodide_kernel import kernel as lite_kernel
 from pyodide_kernel.jsonutil import json_clean
 
@@ -94,7 +94,6 @@ def reset(real=False):
 def adopt():
     from metalbrew_script import count, module
 
-    # Preserve the dictionary referenced by functions defined before IPython.
     shell.user_module = module
     shell.user_ns = module.__dict__
     shell.ns_table.update(user_global=shell.user_global_ns, user_local=shell.user_ns)

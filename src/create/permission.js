@@ -1,12 +1,12 @@
 export function createPermission(confirm, interrupt, fixedMode) {
-  let mode = fixedMode ?? 'read',
+  let mode = fixedMode ?? 'ask',
     run;
   const end = () => {
     run?.controller.abort();
     run = undefined;
   };
   const set = (next) => {
-    if (!['read', 'ask', 'full'].includes(next)) throw Error('Unknown access level');
+    if (!['ask', 'full'].includes(next)) throw Error('Unknown access level');
     const active = run?.agent;
     if (active) end();
     mode = fixedMode ?? next;
@@ -21,7 +21,7 @@ export function createPermission(confirm, interrupt, fixedMode) {
     },
     set,
     revoke() {
-      set('read');
+      set('ask');
     },
     begin(owner, source, device) {
       end();
@@ -38,15 +38,15 @@ export function createPermission(confirm, interrupt, fixedMode) {
       const grant = current?.grants.get(device);
       if (!grant) return false;
       if (!current.agent || mode === 'full') grant.allowed = true;
-      else if (mode === 'ask' && !grant.decision) {
-        grant.decision = confirm(
+      else {
+        grant.decision ??= confirm(
           device.id + ' · ' + device.info.id,
           current.source,
           request,
           current.controller.signal,
         );
+        grant.allowed = await grant.decision;
       }
-      if (grant.decision) grant.allowed = await grant.decision;
       return current === run && !!grant.allowed;
     },
     allowed(device) {

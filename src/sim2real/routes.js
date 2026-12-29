@@ -43,7 +43,7 @@ export function deviceRoutes(permissionFor, active) {
         if (data.op === 'lift' && !authorized(data.args.lease)) throw Error('REAL control not authorized');
         if (control) {
           if (
-            !['acquire', 'acquire-joints', 'acquire-hand', 'acquire-lift'].includes(data.op) ||
+            data.op !== 'acquire' ||
             !(await grant?.acquire(device, data)) ||
             !current() ||
             !grant?.allowed(device) ||
@@ -53,7 +53,7 @@ export function deviceRoutes(permissionFor, active) {
           attempt = grant.signal;
         }
         const result = control
-          ? await device.acquire(data.op, data.args, () => !attempt.aborted && current() && active())
+          ? await device.acquire(data.args, () => !attempt.aborted && current() && active())
           : await device.connection.request(data.op, data.args);
         if (control) {
           if (device.lease !== result.lease) throw Error(msg.robot.ended);

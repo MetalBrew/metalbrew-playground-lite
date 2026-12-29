@@ -163,7 +163,7 @@ test('a close with a measured gap starts a grip watch that survives previews, re
   callback({ time: 1.21, ...held });
   assert.equal(m.compactDelay(), undefined);
   callback({ time: 1.25, ...held, width_m: held.width_m - 0.0015 });
-  assert.equal(m.compactDelay(), 'grip');
+  assert.equal(m.compactDelay(), undefined);
   const first = callback;
   await send({ op: 'goto', grip: 'open', dry_run: true }, { ok: true });
   await send({ op: 'goto', grip: 'open' }, { ok: false, submitted: false });

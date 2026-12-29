@@ -5,8 +5,8 @@ import os
 from playwright.sync_api import sync_playwright
 
 PROGRAM = """
-from metalbrew_sdk.robot import Pose, Robot, sim
-from metalbrew_playground import scene
+from metalbrew import Pose, Robot, sim
+from metalbrew import scene
 import numpy as np
 
 a, b = sim(), sim()
@@ -33,7 +33,7 @@ print(b.instance)
 """
 
 AFTER_RELOAD = """
-from metalbrew_playground import scene
+from metalbrew import scene
 from metalbrew_playground.scenes.test.geometry import offset
 try:
     a.read()

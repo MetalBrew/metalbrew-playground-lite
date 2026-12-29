@@ -14,8 +14,8 @@ export const previewResource = (name, theme, id) => {
 export const modelResources = (name) => scenes[name].resources;
 export const resourceIdentity = (keys) => JSON.stringify(keys.map((key) => manifest[key].url).sort());
 export const ikResources = ['physics/keyik.mjb', 'physics/keyik.json'];
-export const keyikWeights = 'physics/keyik_hands.onnx';
-export const runtimeResources = ['mujoco', 'ort', ...ikResources, keyikWeights];
+export const ikWeights = { keyik: 'physics/keyik_hands.onnx', policyik: 'physics/policyik.onnx' };
+export const runtimeResources = ['mujoco', 'ort', ...ikResources, ikWeights.keyik];
 export function sceneAsset(id, name) {
   const publicFile = manifests.get(id)?.assets?.find((file) => file.split('/').at(-1) === name);
   const file = publicFile ?? 'scenes/' + id + '/' + name;

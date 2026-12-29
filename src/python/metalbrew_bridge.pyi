@@ -31,7 +31,7 @@ class Device(Protocol):
         dt: float,
         position_control: bool,
         end_effector: str | None = None,
-        options: str = "{}",
+        hands: str = "[]",
         body: bool = True,
         joints: str = "null",
     ) -> int: ...
@@ -75,7 +75,7 @@ class Device(Protocol):
     def pose(self, site: int, q: Sequence[float]) -> JSValue: ...
     def control(self, command: Sequence[Sequence[float]]) -> None: ...
     async def solve(
-        self, angles: dict[str, float], path: Sequence[float]
+        self, angles: dict[str, float], path: Sequence[float], ik: str
     ) -> JSValue: ...
     async def cycle(self, fast: bool) -> None: ...
 

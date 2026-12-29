@@ -113,8 +113,6 @@ export function createCameraCapture(stage) {
     }
   }
 
-  // A separate live render target avoids the 1080p RGB/depth queue and its CPU conversions.
-  // Readbacks have exclusive slots until their pixels have been flipped into a VideoFrame.
   let video;
   const pool = [];
   capture.record = async (pose) => {

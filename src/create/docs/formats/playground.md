@@ -43,7 +43,7 @@ scene/
   重载后重新创建 [SDK 句柄](../sdk.md#在同一场景中控制多台机器人)。
 - `mode` 为升降机器人 `dynamics` 或带场景控制器的 `workcell`。两者均由 MuJoCo 推进，并支持工作区内的 `scene/scripts/physics.js`。
   升降版须关闭 `teleop`。重载时先在候选 Worker 验证初始化和首帧，失败时保留当前场景。`teleop` 和 `real` 独立声明。
-  遥操要求工作站模型与匹配的 ONNX KeyIK。
+  遥操要求工作站模型与匹配的 KeyIK 或 PolicyIK 权重。
   工作区从 `robots[].effector` 读取每个实例的末端，默认为 `gripper`。两种末端共用同一工位。起始姿态存在差异时，`poses.json` 按末端提供关节初值和 IK 目标。
 - `engines` 可声明 Jolt。工位附加的 JSON 放入 `resources` 文件名列表，对应 `runtime.resources` 中去掉后缀的键。
   `assets` 是安装时额外复制到私有目录的站点资源键。`recording` 声明独立演示的录制能力，例程可提供 scripts/recording.js 校验帧。
@@ -77,7 +77,7 @@ scene/
 | `cameras` | 本体全开 | `head`、`left`、`right` 可独立设置 `enabled` 和 `depth`。深度默认随设备能力，仅在支持深度的通道显示复选框。SIM 环境相机继续用顶层 [`cameras[].robots`](../cameras.md#摄像机节点)，REAL 外部镜头权限随连接。 |
 | `recording` | 开 | 录制最近 60 秒视频及夹爪和灵巧手的末端反馈。本轮结束自动释放。 |
 | `recordCameras` | SIM 本体相机，REAL 全部相机 | 按 `head`、`left`、`right` 或 `external/<ID>` 设置布尔值。仅影响录像，不授予相机访问权。 |
-| `ik` | `"keyik"` | 选择末端求解器。`"off"` 关闭 `goto` 和 `arc`，关节角控制始终保留。PolicyIK 暂不可用。 |
+| `ik` | `"keyik"` | 选择 `"keyik"` 或 `"policyik"` 求解末端位姿。`"off"` 关闭 `goto` 和 `arc`，关节角控制始终保留。 |
 | `cad` | 开 | 控制 CAD 清单、模型获取、位姿估计、精修与轮廓投影。普通图像分割独立可用。 |
 | `models` | 已声明的全部模型 | 按[顶层模型 ID](../scene.md#为-rua-授权物体几何)开关。关闭单个模型不删除几何。描述保存在顶层 `models.<ID>.description`，由例程内所有机器人共享。 |
 | `gripDetection` | 开 | 控制夹爪与灵巧手自动监测、滑脱提示和 `watch_grip`、`watch_hand`。原始反馈及末端控制仍可用。 |

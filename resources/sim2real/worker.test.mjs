@@ -16,7 +16,7 @@ test('REAL endpoints keep independent command leases, feedback and request IDs',
   };
   const a = connect('a', 0.1),
     b = connect('b', 0.2);
-  const starts = [a, b].map(({ robot }) => robot.start(null, {}, true, null));
+  const starts = [a, b].map(({ robot }) => robot.start(null, [], true, null));
   for (const { robot, sent } of [b, a])
     robot.response({ request: sent[0].request, result: { lease: robot.info.id, joints, hands: [] } });
   await Promise.all(starts);
@@ -37,7 +37,7 @@ test('a hand can start with angles alone, while invalid angles and device errors
   async function start(row) {
     const robot = createRemote(() => {}, { joints: [] }, { joints: [] });
     robot.receive({ t: 1, joints: [], hands: { left: row } });
-    const started = robot.start('wuji_hand2', {}, false, null);
+    const started = robot.start('wuji_hand2', ['left'], false, null);
     robot.response({ request: 1, result: { joints: [], hands: ['left'], lease: 'hand' } });
     await started;
     return robot.deviceState(0);
@@ -51,7 +51,7 @@ test('a hand can start with angles alone, while invalid angles and device errors
 test('REAL hand feedback reports missing data without stopping an unrelated lease', async () => {
   const joints = ['head_pitch_joint'];
   const robot = createRemote(() => {}, { joints }, { joints });
-  const start = robot.start(null, {}, true, joints);
+  const start = robot.start(null, [], true, joints);
   robot.response({
     request: 1,
     result: { lease: 'head', joints, hands: [], state: { t: 1, joints: [[0]] } },

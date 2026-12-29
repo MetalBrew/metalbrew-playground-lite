@@ -262,7 +262,6 @@ export function drivesRobot({ method, args }) {
   return motionMethods.has(method) && !args?.dry_run;
 }
 
-// Only the SDK call that issued a motion receives its evidence ID. join() references it in result.
 export function countMotion(totals, step) {
   if (!step.action || !drivesRobot(step)) return;
   totals.count++;
@@ -305,7 +304,6 @@ export function finishActivity(call) {
 function joinsBatch(row, call, step) {
   if (!row) return false;
   const first = row.entries[0];
-  // A review has its own time window and result even while an async motion is running.
   if (['review', 'recording', 'mark', 'marks', 'recall', 'environment'].includes(step.method)) return false;
   if (drivesRobot(step)) return false;
   if (step.concurrent && first.step.method === 'launch') return true;

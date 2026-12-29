@@ -54,7 +54,6 @@ export function sampleSensor(spec, transport, emit) {
   };
 }
 
-// SIM samples run on physics ticks. REAL reads both sides on the same local clock.
 export function recordEffectors(tools, transport, emit, ticks) {
   let due, timer, last;
   function tick(time) {

@@ -1,9 +1,7 @@
 import { seconds } from './clock.js';
 
-// Entries are owned by their turn. Branching a conversation only inherits earlier turns.
 const labelPattern = /^[\p{L}\p{N}_-]{1,40}$/u;
 
-// Report once with the action ID, even when join() is delayed or its result is discarded.
 const feedbackKeys = [
   'warning', 'ok', 'duration', 'at', 'anchor_at', 'error_m', 'anchor_error_m', 'err_deg',
   'width_m', 'effort', 'delta_width_m', 'delta_effort', 'tcps', 'ik_error',
@@ -38,7 +36,6 @@ export function evidenceStore(chat, item) {
     current;
   function changes(failed = false) {
     const steps = records.actions.slice(reported);
-    // A launched action may finish after its first report.
     reported = records.actions.length;
     if (current && current.end == null) reported--;
     return steps
@@ -94,7 +91,6 @@ export function evidenceStore(chat, item) {
       if (data.recalled) continue;
       const info = assets[index++];
       if (!info?.id) continue;
-      // Only coalesce an automatic image that is byte-identical to a visible frame.
       if (data.automatic && content) {
         const previous = item.messages?.findLast((m) =>
           m.content.some?.((p) => p.id && p.filename === info.path),
@@ -152,7 +148,6 @@ export function evidenceStore(chat, item) {
         !xy.every((v, i) => Number.isFinite(v) && v >= 0 && v < (i ? sent.height : sent.width))
       )
         throw Error('Pixel outside model image');
-      // Map pixel centers before rounding. Tiles are top-aligned at native scale.
       let x = Math.floor(((xy[0] + 0.5) * info.width) / sent.width);
       const y = Math.floor(((xy[1] + 0.5) * info.height) / sent.height);
       const names = info.camera?.split(',');

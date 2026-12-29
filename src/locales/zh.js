@@ -364,7 +364,6 @@ export default {
     capPreview: '拖动旋转，滚动缩放',
     capBack: '返回能力',
     ikOff: '关',
-    ikUnavailable: 'PolicyIK 暂不可用',
     ruaPrompt: (id) => `发消息给 ${id}`,
     ruaTitle: (id) => `想让 ${id} 做什么？`,
     ruaIntro: 'RUA 从第一视角操作机器人。',
@@ -395,10 +394,8 @@ export default {
     realImpact: '脚本可以让真机移动。请检查下方代码和它调用的文件。',
     allowOnce: '批准一次',
     access: '真机权限',
-    accessRead: '只读',
     accessAsk: '每次询问',
     accessFull: '完整访问',
-    accessReadHint: '只能查看机器人状态和相机画面。',
     accessAskHint: '每次运行脚本时，首次控制真机前都需要你确认。',
     accessFullHint: '此会话可直接操控真机，不再逐次询问。',
     searchContext: '搜索技能和项目文件',
@@ -672,10 +669,10 @@ export default {
   },
   physics: {
     invalidConstraints: '碰撞约束收到非有限位置或速度',
-    keyikFailed: 'MuJoCo 无法载入 KeyIK 本体模型',
+    keyikFailed: 'MuJoCo 无法载入 IK 本体模型',
     loadFailed: (reason) => `MuJoCo 模型无法载入：${reason}`,
     stopped: (reason) => `仿真已停止：${reason}`,
-    incompleteMap: 'KeyIK 关节映射不完整',
+    incompleteMap: 'IK 关节映射不完整',
     noTools: '当前环境未加载逆运动学工具',
   },
   playback: {
@@ -728,8 +725,8 @@ export default {
     operator: '组合方式或子条件数量无效',
   },
   keyik: {
-    interface: 'KeyIK Hands 权重与双腕位姿接口不匹配',
-    invalid: 'KeyIK Hands 目标位姿无效',
+    interface: 'IK 权重与双腕位姿接口不匹配',
+    invalid: 'IK 目标位姿无效',
   },
   runtime: {
     resourceFailed: (path, reason) => `资源加载失败 ${path}: ${reason}`,

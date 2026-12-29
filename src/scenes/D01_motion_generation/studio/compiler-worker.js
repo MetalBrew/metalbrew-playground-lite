@@ -2,7 +2,7 @@ import { createFilesystem } from '../../../workspace/filesystem.js';
 import { msg } from '../../../locales/index.js';
 import { Downloads } from '../../downloads.js';
 import { loadPython, registerPackages } from '../../../python/runtime.js';
-import trajectory from '../../../python/metalbrew_sdk/trajectory.py?raw';
+import trajectory from '../../../sdk/metalbrew_sdk/trajectory.py?raw';
 import compiler from './motion.py?raw';
 import { compressWave, renderAudio } from './audio-render.js';
 import { checkSpeech, sampleRate, wave } from './speech-data.js';

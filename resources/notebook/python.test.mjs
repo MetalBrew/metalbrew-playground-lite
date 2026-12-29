@@ -11,11 +11,11 @@ test('plain scripts stay light and IPython adopts the exact user namespace', asy
   const py = await loadPyodide({ indexURL, stdout: (line) => stdout.push(line) });
   py.registerJsModule('metalbrew_notebook', { loadImports: async () => {}, packageStatus() {} });
   py.registerJsModule('metalbrew_output', { publish: (data) => events.push(JSON.parse(data)) });
-  py.FS.mkdirTree('/home/pyodide/metalbrew_sdk');
+  py.FS.mkdirTree('/home/pyodide/metalbrew_sdk/web');
   for (const [name, path] of Object.entries({
     metalbrew_script: 'metalbrew_playground/notebook/script',
     metalbrew_packages: 'metalbrew_packages',
-    'metalbrew_sdk/messages': 'metalbrew_sdk/messages',
+    'metalbrew_sdk/web/messages': '../sdk/metalbrew_sdk/web/messages',
   })) {
     const source = await readFile(new URL('../../src/python/' + path + '.py', import.meta.url), 'utf8');
     py.FS.writeFile('/home/pyodide/' + name + '.py', source);

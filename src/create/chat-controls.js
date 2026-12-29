@@ -71,7 +71,7 @@ export function chatControls(header, actions, change, notice) {
   const refreshCapabilities = capabilityPanel(header);
   const refreshTeam = teamPanel(header);
   const navigation = chatNavigation(header, activate, newChat, removeChat);
-  const modes = { read: 'accessRead', ask: 'accessAsk', full: 'accessFull' };
+  const modes = { ask: 'accessAsk', full: 'accessFull' };
   const access = button(t().access, Shield);
   const panel = element('div', 'cr-popover agent-menu agent-permissions');
   panel.setAttribute('role', 'dialog');
@@ -88,7 +88,7 @@ export function chatControls(header, actions, change, notice) {
         panel.hidePopover();
       });
       row.append(element('small', '', t()[key + 'Hint']));
-      row.setAttribute('aria-pressed', String((permit?.mode ?? 'read') === mode));
+      row.setAttribute('aria-pressed', String((permit?.mode ?? 'ask') === mode));
       panel.append(row);
     }
   });
@@ -107,7 +107,7 @@ export function chatControls(header, actions, change, notice) {
       if (panel.matches(':popover-open')) panel.hidePopover();
       return;
     }
-    const mode = runtime()?.permission?.mode ?? 'read';
+    const mode = runtime()?.permission?.mode ?? 'ask';
     label.textContent = t().access + (locale === 'zh' ? '：' : ': ') + t()[modes[mode]];
     access.dataset.mode = mode;
     access.title = label.textContent;

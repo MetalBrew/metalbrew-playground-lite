@@ -1,5 +1,5 @@
 - 按每段动作的目标选择控制方式，可随时切换。
-  - 已知末端目标位姿时，直接用 KeyIK 的 robot.goto 或 robot.arc。KeyIK 联合调整腰和双臂，单目标保持对侧腕位姿，头部独立。
+  - 已知末端目标位姿时，直接用 {solver} 的 robot.goto 或 robot.arc。求解器联合调整腰和双臂，单目标保持对侧腕位姿，头部独立。
   - 需要控制腰向、肘位、空闲臂或运动节奏时，用 robot.write、robot.write_chain 或 robot.keyframes 直接调整关节角。
   - 需要大幅换姿再精确定位时，先用关节角把身体和手臂移到合适的预备姿态，再用 robot.state() 读取实测 TCP，按剩余偏差用短段 robot.goto 或 robot.arc 精修末端位姿。
   长距离或接近限位时用 robot.measure_pose(r.joints) 和 r.posture 比较预演姿态。受限时可换途经点、改关节姿态或双臂一起规划。

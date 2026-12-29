@@ -1077,8 +1077,7 @@ export function createNotebook({
     if (backend === 'real') {
       if (owner === 'agent') {
         const chat = turns();
-        // Full access in a bound RUA chat never applies to a workspace script.
-        permission.set(chat.binding ? 'read' : tasks.permissionFor(chat).mode);
+        permission.set(chat.binding ? 'ask' : tasks.permissionFor(chat).mode);
       }
       permission.begin(owner, cells.map((c) => sourceText(c.source)).join('\n\n'), paired);
     }

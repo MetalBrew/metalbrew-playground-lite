@@ -13,8 +13,6 @@ export function gripCurve({ window_s, drop_m, closed_m }, target) {
     phase = active ? 'commanded' : 'settling';
     baseline = prior = stable = undefined;
   }
-  // Require a continuous band of measured widths. A command reply can precede
-  // the end of travel, and a quiet interval without feedback proves nothing.
   function settled(time, width, previous) {
     if (
       !stable ||
@@ -29,7 +27,6 @@ export function gripCurve({ window_s, drop_m, closed_m }, target) {
     stable.count++;
     return stable.count >= 3 && seconds(time - stable.since) >= 0.12;
   }
-  // Motion receipts and background samples share one latch across Python cells.
   function narrowing() {
     phase = 'narrowing';
     stable = undefined;
@@ -58,7 +55,6 @@ export function gripCurve({ window_s, drop_m, closed_m }, target) {
       }
     }
     if (width_m != null && phase !== 'commanded' && phase !== 'settling') {
-      // Only a manual watch without a preceding command starts with a rolling reference.
       const rows = baseline == null ? history.slice(history.findLastIndex((p) => p.width_m == null) + 1) : null;
       drop = (baseline ?? rows[0].width_m) - width_m;
       if (width_m <= closed_m) warning = 'closed';
@@ -205,7 +201,6 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
   const disabledHands = new Set();
   let lastFeedback,
     gripChange,
-    movingAt = -Infinity,
     revision = 0,
     motion,
     wake;
@@ -226,7 +221,6 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
     const { id, time, elapsed, key, alert, motion, side } = event;
     const record = { id, time, elapsed, action: action?.id, key, alert, motion, side };
     events.push(record);
-    // Python may consume the alert queue inside monitor() or join() before the model sees it.
     if (
       alert?.includes('possible_slip') ||
       (recording?.cameras.length &&
@@ -239,10 +233,6 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
     alerts.push(event);
     if (alerts.length > 32) alerts.shift();
     wake?.();
-  }
-  function observeSpeed(joints) {
-    if (joints && Object.values(joints).some((row) => Math.abs(row?.[1] ?? 0) > 0.05))
-      movingAt = clock.now();
   }
   let lastPosture;
   function observePosture({ posture, time }) {
@@ -263,46 +253,8 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
     }
     lastPosture = posture;
   }
-  // A stationary grasp can last minutes. Look at recent motion, not the presence of contact.
-  function instability() {
-    const now = clock.now();
-    if (now - movingAt < 0.35) return 'joints';
-    for (const sensor of sensors.values()) {
-      if (!sensor.curve) continue;
-      const last = sensor.latest;
-      if (
-        !last ||
-        last.error ||
-        now - sensor.at > 1 ||
-        last.warning === 'feedback_missing' ||
-        last.warnings?.includes('feedback_missing')
-      )
-        return 'feedback';
-      if (
-        last.warning === 'closing_trend' ||
-        last.warnings?.includes('closing_trend') ||
-        last.warnings?.includes('possible_slip')
-      )
-        return 'grip';
-      const rows = sensor.curve.history.filter((row) => last.time - row.time <= 0.3);
-      if (rows.length < 3) return 'feedback';
-      if (last.phase === 'commanded' || last.phase === 'settling') return 'grip';
-      const gaps = last.gaps_m ?? { width_m: last.width_m };
-      for (const [key, gap] of Object.entries(gaps)) {
-        if (
-          gap == null ||
-          rows.some((row) => {
-            const prior = (row.gaps_m ?? row)[key];
-            return prior == null || Math.abs(gap - prior) >= sensor.tolerance;
-          })
-        )
-          return 'grip';
-      }
-    }
-  }
   function sample({ key, revision, value }) {
     if (key === 'record') {
-      // A hand watch can consume the same FK sample as the rolling recording.
       for (const side of ['left', 'right']) {
         const key = 'hand.' + side;
         const sensor = sensors.get(key);
@@ -323,7 +275,6 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
         elapsed: seconds(value.time - action.start),
         value,
       });
-    if (key === 'joints') observeSpeed(value.joints);
     const old = sensor.latest;
     let alert;
     if (value.error) {
@@ -394,7 +345,6 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
       sensors.set(key, {
         revision: ++revision,
         automatic: target != null,
-        tolerance: spec.drop_m / 2,
         curve: kind === 'grip' ? gripCurve(spec, target) : kind === 'hand' ? handCurve(spec, empty) : null,
       });
     } else sensors.delete(key);
@@ -465,7 +415,6 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
       throw error;
     } finally {
       if (action) {
-        // Until the first command, planning-time sensor samples belong to the preceding action.
         if (action.start != null) commanded?.command(goal, false);
         action.start ??= action.requested;
         action.end = ended == null ? clock.now() : clock.at(ended);
@@ -485,7 +434,6 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
           if (!Object.keys(result.cameras).length)
             result.capabilities = result.capabilities.filter((key) => key !== 'camera');
         }
-        observeSpeed(result.joints);
         observePosture(result);
         evidence.current?.states.push(result);
         lastFeedback = { time: result.time, arms: result.arms };
@@ -599,7 +547,6 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
     for (const { result, effort, angles, target, tips, ...event } of alerts) {
       const { key, side, action, alert, motion, error } = event;
       const identity = [key, side, action, alert, motion, error].join('|');
-      // Only collapse adjacent repeats. Losing and reacquiring contact are ordered transitions.
       if (identity === previous) {
         const last = events.pop();
         event.count = (last.count ?? 1) + 1;
@@ -639,20 +586,15 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
     compactDelay() {
       if (motion?.status === 'running') return 'motion';
       if (alerts.length) return 'events';
-      return instability();
     },
     async settleForCompaction() {
+      if (motion?.status !== 'running') return;
       signal.throwIfAborted();
       const abort = Promise.withResolvers();
       const stop = () => abort.reject(signal.reason);
       signal.addEventListener('abort', stop, { once: true });
       try {
-        if (motion?.status === 'running') await Promise.race([motion.done, abort.promise]);
-        // At the hard limit no new inference fits. Allow a short settling interval
-        // for feedback but never wait indefinitely for a missing sensor.
-        const deadline = performance.now() + 1000;
-        while (instability() && performance.now() < deadline)
-          await Promise.race([new Promise((resolve) => setTimeout(resolve, 50)), abort.promise]);
+        await Promise.race([motion.done, abort.promise]);
       } finally {
         signal.removeEventListener('abort', stop);
       }

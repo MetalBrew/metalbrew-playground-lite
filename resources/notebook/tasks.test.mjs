@@ -79,7 +79,7 @@ test('REAL RUA grants stay bound to the exact device and cannot authorize anothe
     b = start(robots[1]),
     c = start();
   assert.equal(a.status().permission, 'full');
-  assert.equal(c.status().permission, 'read');
+  assert.equal(c.status().permission, 'ask');
   await assert.rejects(a.rua('state', b.binding));
   const runs = [a.rua('state', a.binding), b.rua('state', b.binding), c.runCode('read()')];
   assert.deepEqual(

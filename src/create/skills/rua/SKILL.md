@@ -12,7 +12,7 @@
   比较 p.near_limit_deg（余量不足 8°，负值表示越限）、p.arm_ratio（每臂雅可比最小/最大奇异值比，越接近零越难微调）和两肘、腕的位置。让肘保留弯曲和活动空间，避免腕翻转、腰扭到限位和遮挡。该检查只看指定姿态。
 - robot.preview_pose(joints,side=side,cam="head") 在同一张标定图上叠加实测姿态（青色）和候选姿态（橙色），joints 可取预演返回的关节字典。cam 也可传已校正、配准或旋转的帧。用它比较投影与画面的相对位置。视角固定，深度、遮挡和路径碰撞需另行判断。
 - robot.keyframes([[.5,pose1],[1.2,pose2]],dry_run=True) 从实测角平滑通过多组关节角字典（弧度），未指定关节沿用前帧。时间为相对起点的递增秒数，步长 .01，最多 120 帧、60 秒。比较 .ok 与 .duration，较长轨迹优先用 robot.launch("keyframes",frames)。预演的 .posture 看 largest_joint、max_delta_deg 和 near_limit_deg。
-<!-- keyik -->
+<!-- ik -->
 - robot.write({joint_name:radians},duration=1.) 按完整关节名同步运动。robot.write_chain(angles,side=side,duration=1.) 按 s.chains[side] 顺序传角度，腰部在前。
   两者传 dry_run=True 只规划，检查 .ok、.duration，失败读 .why。可用 robot.launch("write_chain",angles,side=side,duration=2.) 异步执行。实际执行返回关节读数列表。预演和执行前均检查本机自碰撞，不含道具和其他机器人。
 - s.time 为采样时间（秒）。s.joints[name] 按 [q,dq,tau] 读取关节位置（rad）、角速度（rad/s）和力矩（N·m），缺测项可能为空或省略。s.error_rad 为目标 s.targets[name] 减实测位置 q。结合连续采样判断运动状态，稳定后再修正残差。
@@ -27,7 +27,7 @@
 <!-- watch_grip -->
 
 <!-- wuji_hand2 -->
-<!-- wuji_hand2_keyik -->
+<!-- wuji_hand2_ik -->
 <!-- wuji_hand2_session -->
 <!-- hand_recording -->
 <!-- watch_hand -->

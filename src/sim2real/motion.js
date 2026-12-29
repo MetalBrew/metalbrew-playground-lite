@@ -39,10 +39,8 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
     }
     const joints = names.filter((name) => info.registered_joints.includes(name));
     if (!joints.length) throw Error(msg.robot.mismatch);
-    const hands = Object.fromEntries(Object.keys(fingers).map((side) => [side, { control: true }]));
     const result = await device.acquire(
-      'acquire-joints',
-      { joints, hands, stream: false },
+      { joints, hands: Object.keys(fingers), stream: false },
       () => action === current,
     );
     if (current !== action) {

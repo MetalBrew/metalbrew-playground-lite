@@ -133,3 +133,11 @@ export function registerPackages(py, send, report = false) {
   py.FS.writeFile('/home/pyodide/metalbrew_packages.py', packagesSource);
   return refresh;
 }
+
+export function installSdk(py, sources) {
+  for (const [path, source] of Object.entries(sources)) {
+    const file = '/home/pyodide/' + path.split('/sdk/')[1];
+    py.FS.mkdirTree(file.slice(0, file.lastIndexOf('/')));
+    py.FS.writeFile(file, source);
+  }
+}

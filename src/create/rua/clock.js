@@ -1,4 +1,3 @@
-// One origin per harness, in seconds. SIM snapshots stop advancing while paused.
 export const seconds = (value) => Math.round(value * 1000) / 1000;
 export const wallTime = () => (performance.timeOrigin + performance.now()) / 1000;
 

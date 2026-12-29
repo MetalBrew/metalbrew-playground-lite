@@ -30,12 +30,9 @@ import { createMuJoCoDrag } from '../simulation/mujoco-drag.js';
 import { PhysicsClock } from '../simulation/physics-clock.js';
 import scriptSource from '../python/metalbrew_playground/notebook/script.py?raw';
 import kernelSource from '../python/metalbrew_playground/notebook/kernel.py?raw';
-const pythonSources = import.meta.glob(
-  ['../python/metalbrew.py', '../python/metalbrew_sdk/**/*.py', '../python/metalbrew_playground/scene.py'],
-  { query: '?raw', import: 'default', eager: true },
-);
+const sources = import.meta.glob('../sdk/**/*.py', { query: '?raw', import: 'default', eager: true });
 import { simulationResources } from './environment.js';
-import { loadPython, registerPackages } from '../python/runtime.js';
+import { installSdk, loadPython, registerPackages } from '../python/runtime.js';
 import { notebookCameraMounts } from '../simulation/wrist-camera-mounts.js';
 import { randomUUID } from '../authoring/uuid.js';
 import { createRemote } from '../sim2real/worker.js';
@@ -662,29 +659,36 @@ function driveJoints({ meta, motors, commands, running }, positions, velocities)
 }
 function updateTeleop(slot) {
   if (slot.solving) return;
-  const inputs = [...teleopInputs.values()];
-  teleopInputs.clear();
-  const poses = (slot.targets ??= structuredClone(slot.meta.targets));
-  let yaw;
-  for (const input of inputs) {
+  const policy = slot.ik === 'policyik';
+  if (policy && slot.targets && data.time < slot.nextIK - 1e-9) return;
+  let changed = false;
+  for (const input of teleopInputs.values()) {
     if (input.type === 'hands') {
       if (input.values.length === slot.meta.hand_a[input.side].length)
         setHand(slot, input.side, Array.from(input.values));
     } else if (input.type === 'target') {
-      poses[input.side] = input.pose;
-      yaw = input.yaw;
+      slot.targets ??= structuredClone(slot.meta.targets);
+      slot.targets[input.side] = input.pose;
+      slot.yaw = input.yaw;
+      changed = true;
     } else extension.input?.(application.runtime, input);
   }
-  if (!poses || !inputs.some((input) => input.type === 'target')) return;
+  teleopInputs.clear();
+  const poses = slot.targets;
+  if (!changed && !(poses && slot.adjusting)) return;
+  slot.nextIK = data.time + 0.01;
   const app = application;
   slot.solving = true;
-  const q = slot.meta.qadr.slice(0, 17).map((i) => data.qpos[i]);
+  const q = slot.ikStart ??= new Float64Array(17);
+  for (let i = 0; i < q.length; i++) q[i] = data.qpos[slot.meta.qadr[i]];
   app
-    .solveTeleop(poses, q, yaw, slot.ik)
+    .solveTeleop(poses, q, slot.yaw, slot.ik)
     .then((result) => {
       if (simulations.get(selected) !== slot || slot.robot.task !== 'teleop' || slot.targets !== poses)
         return;
-      for (let i = 0; i < result.length; i++) slot.robot.hold[i] = result[i];
+      const hold = slot.robot.hold;
+      slot.adjusting = policy && result.some((v, i) => Math.abs(v - hold[i]) > 1e-7);
+      for (let i = 0; i < result.length; i++) hold[i] = result[i];
     })
     .catch((error) => {
       if (slot.targets === poses) faultSlot(slot, error);
@@ -723,7 +727,11 @@ function stepRobot(slot) {
     driveJoints(slot, idle.position, idle.velocity);
     return;
   }
-  if (slot.id === selected && robot.task === 'teleop' && teleopInputs.size) updateTeleop(slot);
+  if (
+    slot.id === selected &&
+    robot.task === 'teleop' &&
+    (teleopInputs.size || (slot.adjusting && slot.targets))
+  ) updateTeleop(slot);
   const target = slot.running ? slot.commands[2] : robot.hold;
   if (slot.running && !slot.positionMode) return driveJoints(slot, target, slot.commands[3]);
   let horizon = slot.running ? Math.max(meta.dt, slot.client.deadline - data.time) : meta.dt;
@@ -966,13 +974,13 @@ function createTransport(slot, owner) {
         !owner.stopped
       );
     },
-    async start(dt, positionControl, endEffector = null, options = '{}', body = true, joints = 'null') {
+    async start(dt, positionControl, endEffector = null, hands = '[]', body = true, joints = 'null') {
       if (slot.owner !== null) throw new Error(msg.kernel.controlActive);
       if (owner.stopped) throw new Error(msg.kernel.stopped);
       if (remote) {
         reserve(slot, owner);
         try {
-          await remote.start(endEffector, JSON.parse(options), body, JSON.parse(joints));
+          await remote.start(endEffector, JSON.parse(hands), body, JSON.parse(joints));
         } catch (error) {
           if (!remote.active && slot.client === owner && !owner.interrupted) stopSlot(slot, false);
           throw error;
@@ -1201,8 +1209,8 @@ function createTransport(slot, owner) {
       requireIK(ik);
       const angles = positions.toJs({ dict_converter: Object.fromEntries });
       const targets = path.toJs();
-      const { solveKeyIK } = await import('../simulation/physics.js');
-      return solveKeyIK(mj, targets, angles, () => {
+      const { solveIK } = await import('../simulation/physics.js');
+      return solveIK(mj, ik, targets, angles, () => {
         if (performance.now() - lastYield > 8) return yieldControl(owner);
       });
     },
@@ -1468,11 +1476,7 @@ async function pythonBase(base, report = () => {}) {
     clearTimeout(downloading);
   }
   const start = performance.now();
-  for (const [path, source] of Object.entries(pythonSources)) {
-    const file = `/home/pyodide/${path.slice('../python/'.length)}`;
-    py.FS.mkdirTree(file.slice(0, file.lastIndexOf('/')));
-    py.FS.writeFile(file, source);
-  }
+  installSdk(py, sources);
   performance.measure('Lite Python · SDK', { start });
   return py;
 }
@@ -1502,7 +1506,7 @@ async function initializeKernel(owner, files) {
   if (owner.interrupt) py.setInterruptBuffer(owner.interrupt);
   owner.refreshPackages = registerPackages(py, emit, owner === workspace);
   if (owner.target) {
-    owner.robotRequest = py.runPython('from metalbrew_sdk.rua_device import request\nrequest');
+    owner.robotRequest = py.runPython('from metalbrew_sdk.rua.device import request\nrequest');
     owner.py = py;
     return;
   }
@@ -1740,7 +1744,6 @@ self.onmessage = async ({ data: message }) => {
         if (physical && spec.kind !== 'record') value.time = wallTime();
         send('rua-sample', { session, key, value, revision: message.revision });
       };
-      // A hand watch may start just before the first control request reserves this slot.
       const pendingHand = spec.kind === 'hand' && !slot?.client;
       if (!slot || (physical && slot.client !== owner && spec.kind !== 'record' && !pendingHand))
         return emit({ error: 'Sensor unavailable for this session' });
@@ -1790,11 +1793,11 @@ self.onmessage = async ({ data: message }) => {
           return;
         }
         teleopRequested = input.type === 'teleop' && input.enabled && !!environment.teleop;
+        focus.targets = undefined;
         if (teleopRequested) {
           focus.ik = requireIK(input.ik);
-          void application.prepareTeleop().catch(() => {});
+          void application.prepareTeleop(focus.ik).catch(() => {});
         } else {
-          focus.targets = undefined;
           teleopInputs.clear();
           robot.release(input.type === 'task-stop' ? robot.task : 'teleop');
         }

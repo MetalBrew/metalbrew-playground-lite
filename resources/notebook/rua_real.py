@@ -20,7 +20,7 @@ export function openRobot({onState,onClose}) {
     connect() {
       window.pairCount = (window.pairCount || 0) + 1;
       tick();
-      return { id:'replay', cameras:Object.fromEntries(channels.map(c=>[c,[640,360]])), joints, robot:'LV1', registered_joints:joints, gains:joints.map(()=>[20,2]), buses:[], robot_config:{}, lift_bus:null,
+      return { id:'replay', cameras:Object.fromEntries(channels.map(c=>[c,[640,360]])), joints, robot:'LV1', registered_joints:joints, gains:joints.map(()=>[20,2]),
         model:window.hand?'semi_lv1_lift':'semi_lv1', link:{address:'offline',ethernet:false},
         grippers:window.hand?[]:['left'], wuji_hand2:window.hand?['left','right']:['right'] };
     },
@@ -32,11 +32,9 @@ export function openRobot({onState,onClose}) {
       }
     },
     async request(op,{name,joints:selection,hands}={}) {
-      if(op==='acquire-hand' && Object.keys(hands).join()==='right')
-        return {lease:'offline',joints:[],hands:['right']};
-      if(op==='acquire-joints') {
+      if(op==='acquire') {
         window.requested = selection;
-        return {lease:'offline',joints:selection,hands:[]};
+        return {lease:'offline',joints:selection,hands};
       }
       if(op==='release' || op==='exit')return {};
 
@@ -289,7 +287,7 @@ assert robot.camera('head').sync=='current-state-estimate'""")
       await agent.selectRobot('real','R1');
       agent=await host.readyRuntime(live.project.id,session);
       if (agent.status().selected!=='R1') throw Error('Wrong robot');
-      const result=await agent.runCode(`from metalbrew_sdk.robot import Robot
+      const result=await agent.runCode(`from metalbrew import Robot
 from metalbrew_sdk.rua import RUA
 assert __REAL__ and Robot().instance=="R1" and Robot(instance="R2").instance=="R2"
 r2=RUA(instance="R2", display=lambda image: None)

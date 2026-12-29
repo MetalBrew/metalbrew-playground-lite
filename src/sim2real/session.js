@@ -10,7 +10,7 @@ export function idleRobots() {
 export function openDevice() {
   const item = {
     connectionId: {},
-    async acquire(op, args, current) {
+    async acquire(args, current) {
       const previous = item.acquiring;
       if (item.lease || previous?.current()) throw Error(msg.robot.active);
       if (previous?.request) {
@@ -24,7 +24,7 @@ export function openDevice() {
         if (item.stopping) await item.stopping;
         if (item.releasing) await item.releasing;
         if (item.acquiring !== attempt || !current()) throw Error(msg.robot.ended);
-        attempt.request = item.connection.request(op, args);
+        attempt.request = item.connection.request('acquire', args);
         const result = await attempt.request;
         if (item.acquiring !== attempt) throw Error(msg.robot.ended);
         item.running = true;
