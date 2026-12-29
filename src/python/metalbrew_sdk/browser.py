@@ -191,27 +191,20 @@ class BrowserBackend:
                     else:
                         poses[step, column] = target
         if jaw is not None:
-            side, target, speed, duration, ramp = jaw
+            side, target, speed, timing = jaw
             column = offsets[side]
             delta = target - values[column]
             if np.isfinite(delta) and delta:
                 travel = abs(delta) / speed
-                t = np.linspace(0, min(duration, travel), 17)
-                edge = np.minimum(t, duration - t)
-                u = np.where(edge < ramp, edge**2 / (2 * ramp), edge - ramp / 2) / (
-                    duration - ramp
+                # Check the same timed arm and jaw poses that follow() will command.
+                t = np.union1d(
+                    timing.times, np.linspace(0, min(timing.duration, travel), 17)
                 )
-                progress = np.union1d(
-                    np.linspace(0, 1, count), np.where(t > duration / 2, 1 - u, u)
-                )
-                index = progress * (count - 1)
+                index = np.array([timing.at(s) for s in t])
                 base = np.minimum(index.astype(int), count - 2)
                 poses = (
                     poses[base] + np.diff(poses, axis=0)[base] * (index - base)[:, None]
                 )
-                d = np.minimum(progress, 1 - progress) * (duration - ramp)
-                edge = np.where(d < ramp / 2, np.sqrt(2 * ramp * d), d + ramp / 2)
-                t = np.where(progress > 0.5, duration - edge, edge)
                 poses[:, column] = values[column] + delta * np.minimum(t / travel, 1)
         error = self.transport.selfCollision(addresses, poses, self.rua)
         if error:

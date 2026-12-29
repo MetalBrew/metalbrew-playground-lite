@@ -1,5 +1,6 @@
 import Refresh from '@icon-park/svg/es/icons/Refresh';
 import SettingConfig from '@icon-park/svg/es/icons/SettingConfig';
+import Video from '@icon-park/svg/es/icons/Video';
 import Camera from '@icon-park/svg/es/icons/Camera';
 import Cube from '@icon-park/svg/es/icons/Cube';
 import Left from '@icon-park/svg/es/icons/Left';
@@ -10,6 +11,7 @@ import PreviewOpen from '@icon-park/svg/es/icons/PreviewOpen';
 import Peoples from '@icon-park/svg/es/icons/Peoples';
 import { msg } from '../../locales/index.js';
 import { element, button } from '../../ui/controls.js';
+import { ikPicker, updateIK } from '../../ui/ik-picker.js';
 import { setPressed } from '../../ui/choice-state.js';
 import { renderGlyph } from '../../ui/lite-icons.js';
 import { switchInput, toggleField } from '../../ui/toggle-field.js';
@@ -18,6 +20,7 @@ import { lensName } from '../../ui/camera-info.js';
 import { cameraSide } from '../../workspace/cameras.js';
 import { sceneManifest } from '../../workspace/scene.js';
 import {
+  recordingSelected,
   rememberCapabilities,
   ruaCapabilities,
   validateCapabilities,
@@ -170,7 +173,11 @@ export function capabilityPanel(header) {
     const channels =
       nodes.onboard(owner.id, options).length + external.filter((c) => c.enabled && c.available).length;
     const enabled = models.filter(([id]) => options.models?.[id] !== false).length;
-    title.textContent = page === 'main' ? t.capOwner(owner.id) : page === 'camera' ? t.capCamera : t.capCAD;
+    title.textContent = {
+      main: t.capOwner(owner.id),
+      camera: t.capCamera,
+      cad: t.capCAD,
+    }[page];
     count.textContent =
       page === 'cad' && models.length ? (options.cad ? t.capModelCount(enabled) : t.capCADOff) : '';
     panel.setAttribute('aria-label', title.textContent);
@@ -195,7 +202,13 @@ export function capabilityPanel(header) {
         detail: channels ? t.capCameraCount(channels) : t.capNeedCamera,
         action: () => navigate('camera'),
       });
-      feature('keyik', Connection, 'KeyIK', t.keyIKHint);
+      items.push({
+        key: 'ik',
+        label: 'IK',
+        icon: Connection,
+        ik: options.ik,
+        select: (mode) => save((opts) => (opts.ik = mode)),
+      });
       feature(
         'cad',
         Cube,
@@ -205,7 +218,7 @@ export function capabilityPanel(header) {
       );
       feature('gripDetection', Detection, t.capGrip);
       feature('autoObserve', PreviewOpen, t.capAuto, t.capAutoHint);
-      if (state.robots.length > 1 || live.ruaSession) feature('team', Peoples, t.capTeam, t.capTeamHint);
+      if (state.robots.length > 1) feature('team', Peoples, t.capTeam, t.capTeamHint);
       const labels = { gripper: t.capGripper, wuji_hand2: t.capHand };
       const tools = new Map();
       for (const [side, name] of [
@@ -219,6 +232,15 @@ export function capabilityPanel(header) {
       items.push({ key: 'tools', label: t.capTools, tools });
       items.push({ key: 'next', detail: t.capNext });
     } else if (page === 'camera') {
+      feature('recording', Video, t.capRecording, t.capRecordingHint);
+      function camera(row) {
+        items.push({
+          ...row,
+          record: recordingSelected(options, row.key, owner.backend),
+          recording: options.recording,
+          setRecord: (on) => save((opts) => ((opts.recordCameras ??= {})[row.key] = on)),
+        });
+      }
       for (const { key, lens, depth } of mounted) {
         const cam = cameraSide(key);
         const settings = options.cameras?.[cam] ?? {};
@@ -234,7 +256,7 @@ export function capabilityPanel(header) {
             )
               throw Error(t.capNeedCamera);
           });
-        items.push({
+        camera({
           key: cam,
           label: lensName(lens),
           detail: t.capOnboard,
@@ -245,7 +267,7 @@ export function capabilityPanel(header) {
         });
       }
       for (const { id, note, fov, enabled, available } of external) {
-        items.push({
+        camera({
           key: 'external/' + id,
           label: note || id,
           detail: [t.capExternal, note && id, fov && fov + '°'].filter(Boolean).join(' '),
@@ -262,8 +284,10 @@ export function capabilityPanel(header) {
           },
         });
       }
-      if (channels === 1) items.find((row) => row.checked && row.available !== false).locked = true;
-      if (channels <= 1) items.push({ key: 'next', detail: items.length ? t.capNeedCamera : t.capNoCamera });
+      if (channels === 1)
+        items.find((row) => row.setRecord && row.checked && row.available !== false).locked = true;
+      if (channels < 2)
+        items.push({ key: 'next', detail: items.length > 1 ? t.capNeedCamera : t.capNoCamera });
     } else {
       if (!models.length) {
         inspector.hidden = true;
@@ -317,7 +341,7 @@ export function capabilityPanel(header) {
 
 function renderRow(item, previous) {
   const row = previous ?? element('div', 'rua-cap-row');
-  const { key, icon, label, detail, action, change, selected, depth } = item;
+  const { key, icon, label, detail, action, change, selected } = item;
   if (!previous) {
     row.dataset.key = key;
     const text = element('span', '');
@@ -329,6 +353,7 @@ function renderRow(item, previous) {
       name.append(text);
     } else if (selected === undefined) name.insertAdjacentHTML('beforeend', renderGlyph(Right, 16));
     row.append(name);
+    if (item.ik) row.append(ikPicker(true));
     if (change) {
       const control = element('label', 'rua-switch');
       control.innerHTML = switchInput('enabled', false);
@@ -339,6 +364,7 @@ function renderRow(item, previous) {
   const name = row.firstChild;
   name.querySelector('b').textContent = label ?? '';
   name.querySelector('small').textContent = detail ?? '';
+  if (item.ik) updateIK(row.lastChild, item.ik, item.select);
   if (item.tools) {
     const tags = Array.from(item.tools, ([tool, sides]) => {
       const tag = element('span', 'rua-tool-tag', tool);
@@ -357,18 +383,21 @@ function renderRow(item, previous) {
     input.disabled = !!item.locked;
     input.onchange = () => change(input.checked);
   }
-  let control = row.querySelector('.toggle-field');
-  if (depth === undefined) control?.remove();
-  else {
-    if (!control) {
-      name.insertAdjacentHTML('afterend', toggleField('depth', msg.createMode.capDepth));
-      control = name.nextElementSibling;
+  if (item.setRecord) {
+    function option(field, title, checked, disabled, set) {
+      let input = row.querySelector('[name=' + field + ']');
+      if (checked === undefined) return input?.closest('label').remove();
+      if (!input) {
+        row.lastElementChild.insertAdjacentHTML('beforebegin', toggleField(field, title));
+        input = row.querySelector('[name=' + field + ']');
+      }
+      input.setAttribute('aria-label', label + ' ' + title);
+      input.checked = checked;
+      input.disabled = disabled;
+      input.onchange = () => set(input.checked);
     }
-    const input = control.querySelector('input');
-    input.setAttribute('aria-label', label + ' ' + msg.createMode.capDepth);
-    input.checked = depth;
-    input.disabled = !item.checked;
-    input.onchange = () => item.setDepth(input.checked);
+    option('depth', msg.createMode.capDepth, item.depth, !item.checked, item.setDepth);
+    option('record', msg.createMode.capRecord, item.record, !item.checked || !item.recording, item.setRecord);
   }
   return row;
 }

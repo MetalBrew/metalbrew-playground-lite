@@ -96,8 +96,8 @@ export function debugFile(chat, id, apiKey) {
       records.push(path + '.json');
     }
     if (item.evidence) {
-      const { actions, labels, outputs } = item.evidence;
-      save('rua/evidence', { actions, labels, outputs });
+      const { actions, events, labels, outputs } = item.evidence;
+      save('rua/evidence', { actions, events, labels, outputs });
     }
     if (item.calls.length) save('tools/calls', item.calls);
     if (item.executions?.length)

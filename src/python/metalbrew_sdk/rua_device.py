@@ -98,6 +98,46 @@ def robot_state(robot, hands=False, observation=False):
     return result
 
 
+def preview_pose(robot, side, joints, hand):
+    """Evaluate both poses from one body sample. No camera or scene state is read here."""
+    start = robot.angles()
+    goal = start.copy()
+    if joints:
+        goal[targets(robot, joints, fk_only=True)] = list(joints.values())
+    arm = getattr(robot, side)
+    tool = robot.backend.tool(side)
+    model = HandModel(arm) if tool == "wuji_hand2" else None
+    if hand is not None and not model:
+        raise ValueError("Select the side with a mounted hand")
+    measured = model.hand.angles if model else None
+    width = arm.gripper.feedback()["width_m"] if tool == "gripper" else None
+
+    def points(q, fingers):
+        landmarks = robot.backend.transport.posture(q).to_py()["landmarks"]
+        result = {
+            k.removeprefix(side + "_"): v
+            for k, v in landmarks.items()
+            if k.startswith(side + "_")
+        }
+        if width is not None:
+            tcp = arm.pose_at(q)
+            half = tcp.rotation[:, 1] * width / 2
+            result.update(jaw_a=tcp.position + half, jaw_b=tcp.position - half)
+        if model and fingers is not None:
+            palm = arm.pose_at(q)
+            tips = palm.position + model.local(fingers) @ palm.rotation.T
+            result.update(zip(model.hand.fingers, tips, strict=True))
+            result["normal"] = palm.position + 0.05 * palm.rotation[:, 1] * (
+                1 if arm.index else -1
+            )
+        return result
+
+    candidate = (
+        measured if hand is None else model.angles(model.hand.shape(hand), measured)
+    )
+    return {"current": points(start, measured), "candidate": points(goal, candidate)}
+
+
 def jaw_goal(opening):
     if opening == "open":
         return 0.0
@@ -168,6 +208,8 @@ def dispatch(op, *, instance, side="right", **args):
         return robot_state(robot, **args)
     if op == "lift":
         return robot.lift.move(**args)
+    if op == "preview_pose":
+        return preview_pose(robot, side, **args)
     if op == "measure_pose":
         return measure_pose(robot, args["joints"], chain=args["chain"])
     if op == "gaze_plan":
@@ -228,6 +270,10 @@ def dispatch(op, *, instance, side="right", **args):
         return arm.gripper.drive(jaw_goal(args["opening"]))
     if op not in ("goto", "arc"):
         raise ValueError("Unknown robot operation")
+    if args["profile"] not in ("normal", "gentle"):
+        raise ValueError("Expected profile='normal' or 'gentle'")
+    if args.pop("ik") != robot.ik:
+        raise ValueError("Unavailable IK solver")
     start = robot.angles(side=side, required=False) if args["dry_run"] else None
     if op == "goto" and args["dry_run"]:
         yaw, pitch, roll = args["angles"]
@@ -338,7 +384,8 @@ def move(arm, op, args, start):
                 if not math.isfinite(opening):
                     raise ValueError("Missing starting gripper angle")
                 grip = jaw, opening
-            path, duration, ramp = arm.plan(
+            gentle = args["profile"] == "gentle"
+            path, timing = arm.plan(
                 start,
                 current,
                 goal,
@@ -349,11 +396,14 @@ def move(arm, op, args, start):
                 jaw=grip,
                 hands=frame,
                 other_goal=other,
+                acceleration=0.25 if gentle else 0.8,
+                angular_acceleration=5.0 if gentle else 15.0,
             )
         except KeyIKError as exc:
             return {"ok": False, "submitted": False, **exc.result}
         except (ValueError, RuntimeError) as exc:
             return {"ok": False, "submitted": False, "why": str(exc)}
+        duration = timing.duration
         q = start.copy()
         q[axes] = path[-1]
         predicted = arm.pose_at(q)
@@ -371,6 +421,12 @@ def move(arm, op, args, start):
                     names[i]: float(v) for i, v in zip(axes, path[-1], strict=True)
                 },
                 "duration": duration,
+                "timing": {
+                    "segments": timing.n,
+                    "joint_limited": timing.limited,
+                    "peak_joint": robot.body_names[timing.peak_joint],
+                    "peak_step_rad": round(timing.peak_step, 4),
+                },
             }
             if anchor is not None:
                 result["anchor_target"] = target_point.tolist()
@@ -390,8 +446,7 @@ def move(arm, op, args, start):
         actual = arm.follow(
             state,
             path,
-            duration,
-            ramp,
+            timing,
             grip,
             [hand.interpolate(values) for hand, values in shapes.items()],
         )
@@ -399,6 +454,7 @@ def move(arm, op, args, start):
         result = {
             "ok": True,
             "submitted": True,
+            "duration": duration,
             "ik_error": residual,
             "time": robot.backend.transport.sampleTime,
             "at": None,

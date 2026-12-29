@@ -30,7 +30,6 @@ These actions run in normal chat. RUA chat has no file or publication access.
    components.
    Keep unique resources inside the project. Build working, bilingual pages with meaningful actions.
    Test changes with scene preview, apply and simulation inspect. Reload after config or script changes.
-   For a robot exercise, use /skills/rua/SKILL.md where appropriate.
    Never connect a real robot to test a submission.
 3. Check the actual active project in idle SIM.
    Verify start, reset, collision clearance, app controls, scripts and both languages.

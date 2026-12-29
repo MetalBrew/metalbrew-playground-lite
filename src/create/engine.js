@@ -1,12 +1,6 @@
 import { generateText, experimental_streamTextLowMemory } from 'ai';
 import { compact, contextMeter, estimate, portable } from './context.js';
-import {
-  nativeCompact,
-  nativeInput,
-  prependWindow,
-  instructed,
-  nativeWindow,
-} from '../authoring/model-compaction.js';
+import { nativeCompact, nativeInput, prependWindow, nativeWindow } from '../authoring/model-compaction.js';
 import { languageModel } from '../authoring/language-model.js';
 import { contextBudget, protocol } from '../authoring/reasoning.js';
 import { modelTransport } from '../authoring/model-transport.js';
@@ -263,7 +257,9 @@ function compress(
       ? ' Include useful Python variables and functions, pending motion IDs, last verified state of each hand with evidence and timestamps, uncertainty, and what must be observed again.'
       : '');
   async function summarize(input, older) {
-    const { prefix: window, messages } = nativeInput(older);
+    const responses = protocol(config) === 'responses';
+    const guidance = instructions || guide;
+    const { prefix: window, messages } = nativeInput(older, responses ? guidance : undefined);
     const reuse = !forceText && messages.length && estimate(older) + 256 < budget;
     const params = {
       abortSignal: signal,
@@ -275,7 +271,7 @@ function compress(
       const adapter = await languageModel(config, (url, init) =>
         (trace?.fetch ?? fetch)(url, prependWindow(init, window)),
       );
-      const options = instructed(adapter, instructions || guide);
+      const options = responses ? adapter : { ...adapter, instructions: guidance };
       if (protocol(config) === 'anthropic')
         options.providerOptions = {
           anthropic: { ...adapter.providerOptions?.anthropic, cacheControl: { type: 'ephemeral' } },
@@ -295,7 +291,7 @@ function compress(
     }
     trace?.begin('summary');
     const adapter = await languageModel(config, trace?.fetch);
-    const result = await generateOnce(instructed(adapter, guide), trace, { ...params, prompt: input() });
+    const result = await generateOnce(adapter, trace, { ...params, instructions: guide, prompt: input() });
     return result.text;
   }
   async function native(history) {

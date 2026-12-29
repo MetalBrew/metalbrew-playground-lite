@@ -1,5 +1,5 @@
 import { languageModel } from './language-model.js';
-import { nativeInput, prependWindow, instructed } from './model-compaction.js';
+import { nativeInput, prependWindow } from './model-compaction.js';
 import { protocol } from './reasoning.js';
 import { endpoint } from './endpoint.js';
 
@@ -102,10 +102,11 @@ export async function modelTransport(config, trace, debug, signal, probe = false
   const key = deployment(config);
   const kind = protocol(config);
   const reasons = probe ? [] : (latest.get(key)?.reasons.slice() ?? []);
-  let socket, mode, previous, anchor, status, prefix;
+  let socket, mode, previous, previousInstructions, anchor, status, prefix;
   function close() {
     socket?.close();
     socket = undefined;
+    previous = undefined;
   }
   const adapter = await languageModel(config, send);
   signal.throwIfAborted();
@@ -152,18 +153,26 @@ export async function modelTransport(config, trace, debug, signal, probe = false
       signal.throwIfAborted();
       if (socket && socket.readyState !== 1) {
         close();
-        previous = undefined;
         reasons.push('socket');
       }
+      const responses = kind === 'responses';
       const incremental =
-        !!previous && !!anchor?.length && anchor.every((message, i) => message === messages[i]);
+        !!previous &&
+        !!anchor?.length &&
+        (!responses || instructions === previousInstructions) &&
+        anchor.every((message, i) => message === messages[i]);
       mode = socket ? 'responses-ws' : incremental ? kind + '-http' : 'http-sse';
       const attempt = { protocol: kind, mode, incremental, reasons };
       debug?.record('api.transport', attempt);
       try {
-        const input = nativeInput(incremental ? messages.slice(anchor.length) : messages);
+        const input = nativeInput(
+          incremental ? messages.slice(anchor.length) : messages,
+          responses && !incremental ? instructions : undefined,
+        );
         prefix = input.prefix;
-        const step = await invoke(instructed(options(incremental), instructions), input.messages);
+        const params = options(incremental);
+        const step = await invoke(responses ? params : { ...params, instructions }, input.messages);
+        previousInstructions = instructions;
         const continuation = incremental ? verify?.(step) : undefined;
         if (continuation === false) reasons.push('continuation');
         previous = undefined;

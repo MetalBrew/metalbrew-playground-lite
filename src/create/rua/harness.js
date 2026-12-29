@@ -1,8 +1,10 @@
-import { cameraEnabled, turnCapabilities } from '../../workspace/rua-capabilities.js';
+import { evidenceStore } from './evidence.js';
+import { turnCapabilities } from '../../workspace/rua-capabilities.js';
 import { locale, msg } from '../../locales/index.js';
 import { replyBuffers } from '../../notebook/frame-buffers.js';
 import { outcomeGuide } from './outcome.js';
 import { monitor } from './monitor.js';
+import { recordingSeconds } from './video.js';
 import { teams } from '../storage.js';
 
 export function createHarness(live, signal, binding, item, evidence) {
@@ -22,18 +24,21 @@ export function createHarness(live, signal, binding, item, evidence) {
     stalled = false,
     collision = false,
     rejectedPaths = 0,
-    slip = false,
+    handledGrip,
     launched = false;
   let skills = Object.values(item.skills ?? {})
     .map(({ source }) => '@skill\n' + source)
     .join('\n');
   const worker = live.prepareRua();
   const lifetime = new AbortController();
-  const sensors = monitor(live, binding, item.debug, lifetime.signal, options, evidence);
+  evidence ??= evidenceStore([item], item);
+  const sensors = monitor(live, binding, item.debug, lifetime.signal, options, evidence, target);
+  const recorded = sensors.recording?.cameras;
   const mailbox = options.team
     ? teams[backend].connect(binding, lifetime.signal, live.ruaSession, item)
     : undefined;
-  let frames = [],
+  let activityAction,
+    frames = [],
     pending,
     closed,
     operating = false;
@@ -54,18 +59,35 @@ export function createHarness(live, signal, binding, item, evidence) {
     if (data.error) return close(Error(data.error));
     if (!pending || closed) return;
     if (data.activity) {
-      const { failed, error, result } = data.activity;
+      const step = data.activity;
+      step[step.done ? 'end' : 'start'] = sensors.clock.now();
+      if (!step.done) activityAction = evidence.current;
+      else if (activityAction !== evidence.current) {
+        const action = evidence.current;
+        step.action = action.id;
+        if (action.start != null) step.start = action.start;
+        if (action.end != null) step.end = action.end;
+      }
+      const { failed, error, result } = step;
       if (failed && error?.includes('Self-collision')) {
         if (error.includes('rejected before motion')) collision = true;
         else rejectedPaths++;
       } else if (result?.ok) rejectedPaths = 0;
-      if (result?.warning?.includes('possible_slip')) slip = true;
-      if (data.activity.method && sensors.running) data.activity.concurrent = true;
-      return pending.progress?.(data.activity);
+      const change = sensors.gripChange;
+      if (
+        change &&
+        result?.shown &&
+        Object.values(result.coverage).some(
+          (view) => view.selected > 0 && view.selected_first <= change.time && change.time <= view.selected_last,
+        )
+      )
+        handledGrip = change;
+      if (step.method && sensors.running) step.concurrent = true;
+      return pending.progress?.(step);
     }
     if (data.planned) return pending.progress?.reserve?.(data.planned);
     if (data.frame) {
-      evidence?.frame(data.frame);
+      evidence.frame(data.frame, sensors.clock.now());
       frames.push(data.frame);
       pending.progress?.frame?.(data.frame);
       return;
@@ -77,8 +99,14 @@ export function createHarness(live, signal, binding, item, evidence) {
       failures = data.result.success ? 0 : failures + 1;
       if (!failures) stalled = false;
       const result = data.result;
-      const changes = evidence?.changes();
-      if (changes) result.output = changes + '\n' + result.output;
+      const changes = evidence.changes(!result.success);
+      const anchor = sensors.clock.result();
+      result.output = [
+        'result t=' + anchor,
+        changes,
+        !result.success && 'Cell stopped at error. Following statements did not run. Earlier effects persist.',
+        result.output,
+      ].filter(Boolean).join('\n');
       pending.resolve({ ...result, framesForChat: frames });
       frames = [];
       pending = null;
@@ -118,6 +146,7 @@ export function createHarness(live, signal, binding, item, evidence) {
                 action: evidence.current?.id,
                 lastFeedback: sensors.lastFeedback,
                 monitor: sensors.snapshot(),
+                recording: sensors.recording?.status(),
                 marks: evidence.marks(),
                 skills: skillList(),
               }
@@ -127,11 +156,10 @@ export function createHarness(live, signal, binding, item, evidence) {
               });
         reply = { json: JSON.stringify(value) };
       } else if (views || data.type === 'environment')
-        reply = await live.cameraNodes.rua(JSON.parse(data.payload), binding.id, options);
+        reply = sensors.clock.frames(await live.cameraNodes.rua(JSON.parse(data.payload), binding.id, options));
       else if (data.type === 'recording') {
-        const input = JSON.parse(data.payload);
-        if (input.op === 'record' && !cameraEnabled(options, input.cam)) throw Error('Camera disabled');
-        reply = await sensors.recording.request(input, sensors.pending);
+        if (!sensors.recording) throw Error('Unknown robot operation');
+        reply = await sensors.recording.request(JSON.parse(data.payload));
       } else if (data.type === 'monitor')
         reply = { json: JSON.stringify(await sensors.request(JSON.parse(data.payload))) };
       else if (data.type === 'launch') {
@@ -176,8 +204,9 @@ export function createHarness(live, signal, binding, item, evidence) {
       message.skills = skills;
       skills = '';
     }
-    message.keyik = options.keyik;
+    message.ik = options.ik;
     message.autoObserve = options.autoObserve;
+    message.recording = !!sensors.recording;
     message.team = options.team;
     worker.postMessage(message);
   }
@@ -229,15 +258,23 @@ export function createHarness(live, signal, binding, item, evidence) {
       rejectedPaths = 0;
       notes.push(
         '自碰撞检查报告了路径冲突。robot.measure_pose() 可用于定位干涉，' +
-          (options.keyik
+          (options.ik !== 'off'
             ? 'robot.goto(..., dry_run=True) 可比较候选位姿。'
             : 'robot.write(..., dry_run=True) 可预演候选关节运动。'),
       );
     }
-    if (slip) {
-      slip = false;
+    const change = sensors.gripChange;
+    if (change && change !== handledGrip) {
+      handledGrip = change;
+      const { id, time, key, side, alert } = change;
+      const review = recorded?.length && sensors.clock.now() - time < recordingSeconds;
+      const wrist = side ?? key?.split('.')[1];
+      const cam = recorded?.includes(wrist) ? wrist : recorded?.includes('head') ? 'head' : recorded?.[0];
       notes.push(
-        '夹爪反馈出现 possible_slip。开度变化本身不能确认物体滑脱，可对照物体与指尖的相对运动，已有录像可用 robot.review() 查看。',
+        `${id} ${key ?? side} 出现 ${alert}，仅凭这项反馈无法确认物体是否滑脱。` +
+          (review
+            ? `可用 robot.review(-.4,.3,event="${id}",cam=${JSON.stringify(cam)},count=12) 密集回看变化前后，比较物体与指尖的相对运动。`
+            : '可对照物体与指尖的相对运动。'),
       );
     }
     if (failures >= 2 && !stalled) {
@@ -252,8 +289,9 @@ export function createHarness(live, signal, binding, item, evidence) {
   }
   const card = {
     instance: binding.id,
-    keyik: options.keyik,
+    ik: options.ik,
     gripDetection: options.gripDetection,
+    recording: recorded,
     model: target.model,
     tools: target.tools,
     project: live.project.id,
@@ -262,12 +300,15 @@ export function createHarness(live, signal, binding, item, evidence) {
   };
   return {
     options,
+    recorded,
     python,
     stream,
     close,
     sensors: sensors.receive,
     compactDelay: () =>
-      slip || collision || rejectedPaths >= 2 || (failures && !stalled) ? 'feedback' : sensors.compactDelay(),
+      sensors.gripChange !== handledGrip || collision || rejectedPaths >= 2 || (failures && !stalled)
+        ? 'feedback'
+        : sensors.compactDelay(),
     settleForCompaction: sensors.settleForCompaction,
     reminders,
     settle: sensors.settle,
@@ -296,20 +337,24 @@ export function episode(live, signal, action, schema, skill, binding, item, evid
     session.receive && '可与其他机器人按能力分工。',
     outcomeGuide,
     '参考图和视频按附件顺序编号 reference.number（从 1 开始）。结合标注和备注与当前观测匹配目标。点 [x,y]、框 [x,y,width,height] 以原图左上角为像素原点，seconds 是视频时间。通过相机标定和当前视角将像素定位到机器人坐标系。',
-    'Python 单元按行流式执行。每行一条语句有利于尽早开始执行，条件分支可用于根据反馈调整动作。执行中断时，之前的语句可能已生效。',
+    'Python 按行流式执行。单元报错时可对照动作编号、回执和当前状态判断从哪里继续。completed 表示指令执行结束，实际效果看反馈。',
+    '普通动作直接同步调用。较长动作优先用 robot.launch 异步执行。需要在运动中观测、计算或根据反馈中断时也用异步。持物搬运或大幅换姿前，用 dry_run=True 预演支持的动作。成功后检查 .duration 和 .posture。耗时异常时可先结束单元，比较其他姿态、途经点或关节方案再执行。推理时环境仍在变化，抓取前可先规划后续动作。',
+    '异步运动期间可用 robot.monitor(timeout=.25,history=True) 查传感器和事件、用 robot.onboard(name)、robot.external(id) 或 robot.look("all",live=True,tile=True) 取实时 RGB，也可结束单元并行推理。读取 SDK 状态、observe() 或下一动作前用 robot.join() 收取结果，或 robot.interrupt() 请求中断并收取。',
+    '试提和持物搬运前核对当前反馈。需要实时响应时，按任务定义中断条件，launch 后紧接 r=robot.join(stop_if=predicate)，本地对当前快照及每次传感器更新调用 predicate(m)，返回 True 即请求中断，无需等下一轮推理。判断函数只读快照，留意 age_ms、缺测和错误。核对 r.motion、动作回执中的误差和告警，失持或中断时重新观测再决定下一步。',
+    session.recorded?.length &&
+      '怀疑打滑、结果不明、观测与预期不符或多次尝试未成功时，即使没有告警，也在重试前尽早回看。短动作和瞬间变化选看得清的一路，前后各留一小段，用默认 12 帧尽量逐帧看全，省略 interval 自动密采。长动作先用 robot.review(action=-1) 定位，再围绕变化时刻缩窗复查。单路可复用 look 的 crop、rotate、raw，指定 width=640 放大细节。画面在单元结束后送达，依赖画面的动作放在下一单元。',
     '本轮保留 robot、np、math、display(rgb_array) 和自定义函数。只按需导入 cv2、numpy、math、itertools、statistics、random、collections、io（StringIO、BytesIO）、contextlib（redirect_stdout、redirect_stderr）。',
-    '按用户指定顺序感知。observe(None) 刷新状态 s 和末端反馈，清空当前 views 和 f。完整反馈时 FK 摘要含左右肘位置、双臂灵活度和限位余量。',
+    'observe 首次显示完整摘要，此后按变化报告。detail="full" 可重看完整摘要。observe(None) 只刷新状态 s 和末端反馈，清空 views 和 f。observe(None,detail="silent") 静默更新，按需自行提取数据。s.posture 含肘位、双臂灵活度和限位余量，进入近限或低灵活度区域时另有事件。',
     autoObserve
       ? '运动单元结束时自动观测，最后一次移动后显式 observe 会替代自动观测。'
       : '自动观测已关闭。按需调用 observe() 获取初始状态和动作反馈。',
-    'observe() 还刷新按相机名索引的 views 和首帧 f。observe(cam,crop=(x,y,w,h)) 只发送选区并保留完整帧。',
+    'observe() 还刷新按相机名索引的 views 和首帧 f。展示已有帧可用 robot.look(f,resized=480)，局部用 crop=(x,y,w,h)，保留相机、时间和像素映射。display() 适合展示自行处理的数组。',
     '图注的尺寸为原图→模型图。网格、裁剪和定位使用原帧像素。robot.source_pixel("I1.2",(u,v)) 将最近一次显示的模型图像素换算成 camera 和 xy，含拼图和裁剪偏移。observe、robot.look、display、robot.recall 可用 resized=False 查看原尺寸或用正整数指定发送长边。',
-    'observe() 和 robot.look("all") 包含每个机载通道一个视图及可用的外部相机 external/<id>，各帧不同步。根据 s.cameras 和实际帧选择视角与深度来源。robot.onboard(name) 按机器人信息 cameras 中的名称读取 RGB。robot.external_cameras() 列出 ID、备注和已知垂直视场角。robot.external(id) 取单帧，反复查看局部时传原图像素 crop=(x,y,w,h)。附加镜头和外部相机初始无外参和深度，几何未知时匹配结果仅为像素。',
-    '观测图 I轮.序号 关联动作 A轮.序号，+秒是动作开始或本轮开始到图像发布的时间，t 是采集时钟。只为关键证据调用 robot.mark("I1.2","标签")。robot.marks() 列出标记，robot.recall("标签") 或传图号重新显示历史图，最终回复可用 [image:标签] 引用。历史图不代表当前状态。',
+    'observe() 和 robot.look("all") 包含每个机载通道一个视图及可用的外部相机 external/<id>，各帧不同步。根据 s.cameras 和实际帧选择视角与深度来源。robot.camera(name) 和 robot.onboard(name) 返回 CameraFrame，取数组用 .rgb。可传 left、right、head 或对应镜头全名。robot.external_cameras() 列出 ID、备注和已知垂直视场角。robot.external(id) 取单帧，反复查看局部时传原图像素 crop=(x,y,w,h)。附加镜头和外部相机初始无外参和深度，几何未知时匹配结果仅为像素。',
+    '本轮共用从 0 开始的会话秒。result t 是本次单元结果的时间，推理期间时间可能继续推进。s.time、帧 t、动作 A轮.序号 的起止和事件 E轮.序号 均在同一时间轴。图 I轮.序号 的 +秒相对关联动作开始，历史图沿用原时间。robot.monitor() 返回当前 time 和上次结果 anchor。只为关键证据调用 robot.mark("I1.2","标签")。robot.marks() 列出标记，robot.recall("标签") 或传图号重新显示历史图，最终回复可用 [image:标签] 引用。历史图不代表当前状态。',
     '需要细查时 robot.recall("A1.2") 查看动作和关联图号，传 section="input"、"result"、"states" 或 "samples" 读取详情。长输出用 robot.recall("O1.2",offset=0) 分页，按 next 继续。通常依据变化反馈决策，必要时用 s、robot.state() 或 robot.environment() 核实当前环境。',
-    'history 按时间保留最近 10 次观测，start 和 before 分别为初始和上次快照。对比 s.time 和帧序号判断时效。',
+    'Result 可用 .keys() 查看字段、.get() 读取可选值。start、before、history[-1] 分别为首次、上次和最近一次观测快照，含 .s、.views、.hands，如 start.s.arms[side]。history 保留最近 10 次。',
     '用 robot.watch_joints(names) 订阅关节，或用 robot.track(cam,(x,y,w,h)) 跟踪当前原始全图中的纹理区域。m["sensors"]["joints"]["joints"][name] 与 s.joints[name] 格式相同，m["sensors"]["track."+cam] 含原图框、score 和 lost，需考虑相机运动。用 robot.watch_joints() 或将跟踪框设为 None 取消。',
-    '异步动作如 robot.launch("write", joints, duration=1.)。用 robot.join(stop_if=predicate) 在每次更新时本地执行纯函数 predicate(m)，检查 age_ms、缺失读数和错误。返回 True 中断动作，随后检查 .motion 并重新观测。也可用 m=robot.monitor(timeout=.25,history=True) 读取传感器和事件。动作期间可并行计算，用 robot.onboard(name)、robot.external(id) 或 robot.look("all",live=True,tile=True) 读取无深度和外参的 RGB，也可先结束单元继续推理。异步结果未收取时，状态读取、observe() 和下一次运动不可用。robot.join() 或 robot.interrupt() 可收取结果。',
     skill,
   ]
     .filter(Boolean)

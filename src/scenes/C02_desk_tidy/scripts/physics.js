@@ -1,15 +1,14 @@
-import { defaultSeed, scatter, seedCount } from './layout.js';
+import { clutter, defaultSeed, separated, seedCount } from './layout.js';
 
 function arrange(runtime, seed, reference) {
   const {
     meta: { desk },
     data,
   } = runtime;
-  const poses = reference ? null : scatter(seed);
+  const poses = reference ? null : (runtime.cluttered ? clutter : separated)(seed);
   for (const [key, { q, v, target }] of Object.entries(desk)) {
-    const [x, y, angle] = reference ? [target[0], target[1], 0] : poses[key];
-    const z = reference ? target[2] : desk.journal_1.target[2];
-    data.qpos.set([x, y, z + 0.0001, Math.cos(angle / 2), 0, 0, Math.sin(angle / 2)], q);
+    data.qpos.set(reference ? [...target, 1, 0, 0, 0] : poses[key], q);
+    data.qpos[q + 2] += (reference ? 0 : desk.journal_1.target[2]) + 0.0001;
     data.qvel.fill(0, v, v + 6);
     data.qacc_warmstart.fill(0, v, v + 6);
   }
@@ -19,17 +18,20 @@ function arrange(runtime, seed, reference) {
 }
 
 export function reset(runtime) {
+  runtime.cluttered ??= true;
   arrange(runtime, runtime.deskSeed ?? defaultSeed, false);
 }
 
-export function message(runtime, { type, seed, reference }) {
+export function message(runtime, { type, seed, reference, cluttered }) {
   if (type !== 'desk-layout' || !Number.isInteger(seed) || seed < 0 || seed >= seedCount) return;
+  runtime.cluttered = cluttered ?? runtime.cluttered ?? true;
   arrange(runtime, seed, reference);
   self.mj.mj_forward(runtime.model, runtime.data);
 }
 
 export function transfer(source, target) {
   target.deskSeed = source.deskSeed;
+  target.cluttered = source.cluttered;
   target.reference = source.reference;
   target.settled = new Map();
 }
@@ -52,7 +54,7 @@ function contacts(data, model) {
   return (a, b) => touching.has(a * model.nbody + b);
 }
 
-export function status({ data, model, meta, deskSeed, reference, settled }) {
+export function status({ data, model, meta, deskSeed, cluttered, reference, settled }) {
   const { desk, supports } = meta;
   const p = data.qpos,
     velocity = data.qvel;
@@ -111,5 +113,5 @@ export function status({ data, model, meta, deskSeed, reference, settled }) {
   }
   let books = 0;
   for (const item of journals) books += count(item, stack.includes(item));
-  return { deskSeed, reference, tray, drinks, books, sorted: tray + drinks + books };
+  return { deskSeed, cluttered, reference, tray, drinks, books, sorted: tray + drinks + books };
 }

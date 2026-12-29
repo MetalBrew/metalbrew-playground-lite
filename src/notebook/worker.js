@@ -1,7 +1,9 @@
 import { baseFrame, landmarkIds, measureLandmarks } from '../simulation/pose-landmarks.js';
 import { checkPath } from './self-collision.js';
 import { runJavaScript } from './javascript.js';
-import { sampleSensor } from './rua-sensors.js';
+import { requireIK } from '../workspace/ik.js';
+import { sampleSensor, recordEffectors } from './rua-sensors.js';
+import { wallTime } from '../create/rua/clock.js';
 import { replyBuffers } from './frame-buffers.js';
 import { instanceMetadata, transferJoints } from './instances.js';
 import { createSceneWorld, updateStatus } from '../simulation/world.js';
@@ -200,7 +202,7 @@ function describeWorld(ctx, robots, world) {
     visualBodies,
     movable,
     sceneObjects: sceneObjects(mj, model, render.robots),
-    simulation: simulationConfiguration(mj, model),
+    simulation: simulationConfiguration(model),
     render_bodies: Array.from({ length: model.nbody }, (_, i) => i),
   };
   delete meta.sharedGeoms;
@@ -678,7 +680,7 @@ function updateTeleop(slot) {
   slot.solving = true;
   const q = slot.meta.qadr.slice(0, 17).map((i) => data.qpos[i]);
   app
-    .solveTeleop(poses, q, yaw)
+    .solveTeleop(poses, q, yaw, slot.ik)
     .then((result) => {
       if (simulations.get(selected) !== slot || slot.robot.task !== 'teleop' || slot.targets !== poses)
         return;
@@ -760,9 +762,11 @@ function forwardPhysics() {
     throw new Error(msg.kernel.unstable);
   mj.mj_forward(model, data);
 }
+const effectorRecorders = new Set();
 function afterSteps(elapsed) {
   forwardPhysics();
   application?.afterSteps(elapsed);
+  for (const tick of effectorRecorders) tick(data.time);
   if (performance.now() - lastSnapshot >= 30) snapshot(true);
   for (const [owner, wait] of waits)
     if (wait.robot ? wait.robot.state !== 'BUSY' : data.time + 1e-9 >= wait.time) {
@@ -862,6 +866,11 @@ async function finishTransition(robot, owner) {
     owner.deadline = data.time;
   }
 }
+function commandSent(owner) {
+  if (!owner.commandSent && owner.target)
+    send('rua-start', { session: owner.id, time: physical ? wallTime() : data.time });
+  owner.commandSent = true;
+}
 function createTransport(slot, owner) {
   const { meta, remote } = slot;
   const { model, data, query, buffers } = slot.context;
@@ -885,6 +894,7 @@ function createTransport(slot, owner) {
   async function observation(name) {
     if (!Object.hasOwn(remote.info.cameras, name)) throw Error('Camera unavailable');
     const { q, ...frame } = await remote.observation(name);
+    if (owner.target) frame.time = wallTime();
     const channel = name === 'observation.images.global' ? 'head' : name.split('.').at(-1);
     const camera = cameraFor(channel + '_camera');
     if (!camera) return { ...frame, sync: 'missing-link' };
@@ -1043,12 +1053,12 @@ function createTransport(slot, owner) {
       checkOwner(slot, owner);
       if (remote) return remote.hand(side, toArray(values));
       setHand(slot, side, values);
-      owner.commandSent = true;
+      commandSent(owner);
     },
     sendTools() {
       checkOwner(slot, owner);
       Object.assign(handTargets, remote.sendTools());
-      owner.commandSent = true;
+      commandSent(owner);
     },
     jawTargets() {
       if (remote) return remote.jawTargets();
@@ -1098,7 +1108,7 @@ function createTransport(slot, owner) {
       )
         throw new Error(msg.kernel.liftRange);
       checkOwner(slot, owner);
-      owner.commandSent = true;
+      commandSent(owner);
       if (remote) return remote.lift(height);
       if (height == null) data.ctrl[meta.lift.actuator] = data.qpos[meta.lift.qadr];
       slot.liftTarget = height ?? null;
@@ -1138,27 +1148,10 @@ function createTransport(slot, owner) {
       const [position, effort] = this.deviceState(side === 'left' ? 0 : 1, 'gripper');
       return { time: this.sampleTime, drive: position[0], effort: effort[0] };
     },
-    gripPosition(side) {
-      const site = meta.sites[side + '_tcp'];
-      if (site == null) return null;
-      const q = remote ? [] : undefined;
-      if (remote) {
-        for (const i of [...meta.groups.waist, ...meta.groups[side + '_arm']]) {
-          q[i] = remote.joint(meta.joints[i])?.[0];
-          if (!Number.isFinite(q[i])) return null;
-        }
-      }
-      forward(q);
-      return baseFrame(query, meta.base).position(query.site_xpos, site);
-    },
-    async trackFrame(cam, recording = false) {
+    async trackFrame(cam) {
       const name = channels[cam];
       if (!name) throw Error('Camera unavailable');
-      if (remote) return remote.preview(name);
-      const capture = requestCamera(owner, meta, name, false, recording, undefined, true);
-      if (!recording) return capture;
-      const time = data.time;
-      return { time, jpeg: await capture };
+      return remote ? remote.preview(name) : requestCamera(owner, meta, name, false, false, undefined, true);
     },
     deviceInfo() {
       return remote.info;
@@ -1179,7 +1172,7 @@ function createTransport(slot, owner) {
         buffer.release();
       }
       if (remote) Object.assign(handTargets, remote.write(slot.commands));
-      owner.commandSent = true;
+      commandSent(owner);
     },
     async cycle(fast) {
       checkOwner(slot, owner);
@@ -1204,7 +1197,8 @@ function createTransport(slot, owner) {
       await new Promise((resolve, reject) => waits.set(owner, { resolve, reject, time: owner.deadline }));
       if (owner.stopped) throw new Error(msg.kernel.stopped);
     },
-    async solve(positions, path) {
+    async solve(positions, path, ik) {
+      requireIK(ik);
       const angles = positions.toJs({ dict_converter: Object.fromEntries });
       const targets = path.toJs();
       const { solveKeyIK } = await import('../simulation/physics.js');
@@ -1687,7 +1681,10 @@ async function execute(owner, message) {
       success = false;
       emit('output', { name: 'stderr', text: error.message });
     }
-    if (message.rua && !success) reply = { submitted: owner.commandSent };
+    if (message.rua) {
+      if (!success || !reply) reply = { submitted: owner.commandSent };
+      reply.ended = physical ? wallTime() : data.time;
+    }
     emit('finished', { success, stopped: owner.stopped, mounted: !!owner.filesystem, reply });
     owner.cell = null;
   }
@@ -1739,10 +1736,21 @@ self.onmessage = async ({ data: message }) => {
       sensors.delete(key);
       if (!spec) return;
       const slot = activeSlots().get(owner.target);
-      const emit = (value) => send('rua-sample', { session, key, value, revision: message.revision },
-        value.jpeg && !physical ? [value.jpeg.buffer] : undefined);
-      if (!slot || (physical && slot.client !== owner))
+      const emit = (value) => {
+        if (physical && spec.kind !== 'record') value.time = wallTime();
+        send('rua-sample', { session, key, value, revision: message.revision });
+      };
+      // A hand watch may start just before the first control request reserves this slot.
+      const pendingHand = spec.kind === 'hand' && !slot?.client;
+      if (!slot || (physical && slot.client !== owner && spec.kind !== 'record' && !pendingHand))
         return emit({ error: 'Sensor unavailable for this session' });
+      if (spec.kind === 'record') {
+        sensors.set(
+          key,
+          recordEffectors(spec.tools, transport(slot, owner), emit, physical ? null : effectorRecorders),
+        );
+        return;
+      }
       sensors.set(key, sampleSensor(spec, transport(slot, owner), emit));
       return;
     }
@@ -1783,6 +1791,7 @@ self.onmessage = async ({ data: message }) => {
         }
         teleopRequested = input.type === 'teleop' && input.enabled && !!environment.teleop;
         if (teleopRequested) {
+          focus.ik = requireIK(input.ik);
           void application.prepareTeleop().catch(() => {});
         } else {
           focus.targets = undefined;

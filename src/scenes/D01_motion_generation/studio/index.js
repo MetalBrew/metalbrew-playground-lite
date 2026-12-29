@@ -99,7 +99,7 @@ export function createStudio({ page, stage, environment, generation, resource, p
       else if (data.type === 'model-ready') {
         robot = data.robot;
         simulation = data.simulation;
-        elements?.ui.configureSimulation(data.simulation);
+        if (visual) elements.ui.configureSimulation(simulation, visual.customRendering);
         updatePlayback();
       } else if (data.type === 'playback') {
         if ((data.sequence ?? 0) !== sequence) return;
@@ -570,7 +570,6 @@ export function createStudio({ page, stage, environment, generation, resource, p
   }
   function mount(panels) {
     elements = panels;
-    elements.ui.configureSimulation(simulation);
     disposeIntro = mountStudioPanels(elements, 'D01_motion_generation', page.intro);
     const workshop = t('创意工坊', 'Workshop');
     elements.library = insertStudioLibrary(
@@ -734,6 +733,7 @@ export function createStudio({ page, stage, environment, generation, resource, p
     suspendMotion: motionStream.suspend,
     attach(model) {
       visual = model;
+      elements.ui.configureSimulation(simulation, visual.customRendering);
       visual.setEnvironmentGhosted(motionStream.tracking);
       stage.setTick(() => {
         if (!pendingFrame) return;

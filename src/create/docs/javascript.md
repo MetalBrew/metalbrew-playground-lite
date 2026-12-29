@@ -215,7 +215,7 @@ try {
 | 发布帧 | `snapshot(r, poses)` 可返回附加状态，workcell 还传 buffers、type。`status(r, out)` 可修改 out 或返回需合并的字段。workcell 还有 `sceneRevision(status)` 和 `field(r, buffer)` |
 | 迁移与释放 | 保留状态并更换模型时可调用 `transfer(source, target)`，参数是旧、新 runtime。`checkpoint(r)` 返回可克隆状态，保存值非空时由 `restore(r, state)` 还原。替换世界时调用旧扩展的 `dispose(r)` |
 
-例如 C02 的 [scene_command](scene.md#例程指令) 输入 `{"action":"scatter","seed":42}` 经页面模块变成 `{type:"desk-layout",seed:42,reference:false}`，由物理模块的 `message` 处理。其 `status` 会更新稳定计时，整理数在静止 0.35 仿真秒后才计入。已发布结果可读 `inspect_environment().simulation`。下面的查询直接取出手账位置。函数返回后发布帧时仍会执行计分钩子。
+例如 C02 的 [scene_command](scene.md#例程指令) 输入 `{"action":"clutter","seed":42}` 经页面模块变成 `{type:"desk-layout",seed:42,reference:false,cluttered:true}`，由物理模块的 `message` 处理。其 `status` 会更新稳定计时，整理数在静止 0.35 仿真秒后才计入。已发布结果可读 `inspect_environment().simulation`。下面的查询直接取出手账位置。函数返回后发布帧时仍会执行计分钩子。
 
 ```js
 const item = runtime.meta.desk?.journal_1

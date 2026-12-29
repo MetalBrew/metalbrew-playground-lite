@@ -1,4 +1,5 @@
 export const cameraResolution = [1920, 1080];
+export const recordingSize = [1280, 720];
 export const cameraPeriod = 1000 / 30;
 
 export function cameraOptics(model, id) {

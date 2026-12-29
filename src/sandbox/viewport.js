@@ -151,6 +151,7 @@ export async function start(port, input) {
       camera: capture,
       batch: ({ poses, partial }) => capture.batch(poses, partial),
       jpeg: capture.jpeg,
+      record: capture.record,
       present: () => stage.present(),
       screenshot: () => stage.screenshot(),
     }),

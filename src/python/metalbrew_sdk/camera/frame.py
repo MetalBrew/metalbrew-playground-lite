@@ -118,6 +118,7 @@ class CameraFrame:
             camera=camera,
             instance=instance,
             sequence=packet["sequence"],
+            time=packet.get("time"),
             sync="raw",
             calibration=(packet["sync"], packet.get("link"), packet.get("fov"), None),
         )

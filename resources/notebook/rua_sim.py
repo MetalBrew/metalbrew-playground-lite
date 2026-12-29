@@ -54,8 +54,8 @@ def exercise(page):
         const {turnCapabilities} = await import('/src/workspace/rua-capabilities.js');
         const config = { ...rt.entry.config, ruaCapabilities: { Cyan: limited ? {
             cameras: {left:{depth:false},right:{enabled:false}},
-            team:false, autoObserve:false, gripDetection:false, models:{coffee:false},
-        } : {keyik:true} } };
+            ik:"off", team:false, recording:false, autoObserve:false, gripDetection:false, models:{coffee:false},
+        } : {} } };
         const options = turnCapabilities(config, chat.binding.id, rt.cameraNodes);
         const {createHarness} = await import('/src/create/rua/harness.js');
         window.h = createHarness(scoped, signal, chat.binding, {capabilities:options});
@@ -88,19 +88,28 @@ def exercise(page):
     page.wait_for_function("streamed.length > 0")
     assert page.evaluate("""async () => {
         const result = await h.python({code: prefix + 'print("done")'}, progress);
-        return [result.success, result.output.trim(), streamed, result.framesForChat.map(f => f.shared)];
-    }""") == [True, "done", [True], [True]]
+        return [result.success, result.output.trim().endsWith("done"), streamed, result.framesForChat.map(f => f.shared)];
+    }""") == [True, True, [True], [True]]
     if capabilities:
         run("""observe()
+assert start.s is start["s"] and start.arms is s.arms and start.views is views
+assert robot.onboard("left").rgb.shape == robot.camera("left_wrist_camera").rgb.shape
+assert "recording" not in robot.environment() and "review" not in dir(robot) and "recording" not in dir(robot)
 assert set(s.cameras) == {"left", "head"} and set(views) == set(s.cameras)
 assert not s.cameras["left"]["depth"] and views["left"].depth is None
 assert robot.camera("left", depth=True).depth is None
 assert set(robot.look("all", live=True)) == {"head", "left_wrist_camera"}
 assert not any(m["id"] == "coffee" for m in robot.models())
 assert robot.model("flask")["id"] == "flask"
-count = len(history)
-robot.gripper("open", side="left")""")
+observe(None)
+assert before.s is history[-2].s and before.hands is start.hands
+count = len(history)""")
+        prefix = 'robot.gripper("open", side="left")\n'
+        page.evaluate("code => h.stream(code)", prefix)
+        error = run(prefix + 'robot.onboard("right")\ncount = 0', success=False)
+        assert "completed" in error and "line 2" in error and "frame.rgb" in error and "<exec>" not in error, error
         run("assert len(history) == count")
+        assert ".keys()" in run("s.__dict__", success=False)
         run("""joint = 'right_shoulder_roll_joint'
 preview = robot.write({joint: robot.state().joints[joint][0]}, dry_run=True)
 assert preview.ok and joint in preview.joints, preview""")
@@ -109,12 +118,11 @@ assert preview.ok and joint in preview.joints, preview""")
             "robot.arc([0,0,0], 5, dry_run=True)",
         ):
             error = run(code, success=False)
-            assert "KeyIK" in error, error
+            assert "requires IK" in error, error
         for code in (
             "robot.camera('right')",
             "robot.onboard('right_wrist_camera')",
             "robot.track('right',(1,1,2,2))",
-            "robot.record('right')",
             "robot.watch_grip('left')",
             "robot.model('coffee')",
             "team.peers()",
@@ -126,8 +134,13 @@ assert preview.ok and joint in preview.joints, preview""")
     if motion:
         run("""observe(None)
 p = robot.measure_pose()
+turn = robot.goto([.40,-.25,.15],yaw=130,pitch=25,roll=0,dry_run=True)
+assert turn.ok and turn.duration < 5 and turn.timing["joint_limited"] > 0, turn
 assert "elbows_m" in s.posture
+assert not s.cameras["head"]["depth"] and s.cameras["left"]["depth"]
 assert all(0 <= v <= 1 for v in p.arm_ratio.values())
+overlay=robot.preview_pose({"left_elbow_joint": -.4},side="left",cam="head")
+assert "jaw_a" in overlay.xyz["candidate"]
 for side in ("left", "right", "between"):
     g = robot.gaze(side, dry_run=True)
     assert g.ok and g.aim_error_deg < 1, g
@@ -144,22 +157,40 @@ blocked = robot.keyframes([[1,{"left_shoulder_roll_joint":-1.0}]],dry_run=True)
 assert not blocked.ok and "Self-collision" in blocked.why, blocked
 plan = robot.keyframes(path, dry_run=True)
 assert plan.ok and plan.posture["largest_joint"] == "left_elbow_joint", plan
-assert robot.record("right", side="left")["active"]
+assert robot.recording()["active"]
 actual = robot.keyframes(path).actual
 assert abs(actual["left_elbow_joint"] - q + .04) < .02
 r = robot.goto(by=[0,0,.015], side="left", dry_run=True)
 assert r.ok and "posture" in r, r
+assert robot.goto(by=[0,0,.015],side="left",profile="gentle",dry_run=True).duration > r.duration
 assert robot.goto(by=[0,0,.015], side="left").error_m < .01
 robot.gripper(.08, side="left")
 observe(None)""")
-        run("""info = robot.stop_recording()
-assert not info["active"] and info["samples"] > 0, info
-assert [a["op"] for a in info["actions"]] == ["keyframes","goto","gripper"], info
-r = robot.review(-5,0,origin="end",interval=.25,width=192)
-assert 0 < len(r.images) <= 12 and len(r.curve) > 1, info
-assert all(len(row["tcp_m"]) == 3 and row["t"] <= 0 for row in r.curve)
-assert all(im.shape == (1080,1920,3) for im in r.images)
-assert len(robot.review(0,5,origin="previous",count=2).images) <= 2""")
+        run("""info = robot.recording()
+assert info["samples"] > 0 and set(info["cameras"]) == {"head","left","right"}, info
+assert [a["op"] for a in info["actions"]][-3:] == ["keyframes","goto","gripper"], info
+r = robot.review(action=info["actions"][-3]["id"],cam=["left","head"],width=192)
+assert {row["cam"] for row in r.frames} == {"left","head"} and len(r.images) <= 12, info
+assert all("left" in row and "right" in row and row["t"] >= 0 for row in r.curve)
+assert all(im.shape == (108,192,3) for im in r.images)
+for name, stats in r.coverage.items():
+    times = [row["time"] for row in r.frames if row["cam"] == name]
+    assert (stats["selected_first"], stats["selected_last"]) == (min(times), max(times))
+assert r.frame_age_s == min(row["ago"] for row in r.frames) and r.curve_age_s == r.curve[-1]["ago"]
+assert robot.review(-1,0,cam="right").anchor == info["anchor"]""")
+        preview = run("p=robot.goto(by=[0,0,.02],speed=.002,dry_run=True)")
+        assert "robot.launch" in preview and "10.0" in preview, preview
+        receipt = run("""robot.launch("goto", by=[0,0,.01], side="left")
+print(robot.join().motion)
+observe(None, detail="silent")""")
+        assert "goto left" in receipt and '"error_m":' in receipt and '"width_m":' in receipt, receipt
+        run("""robot.watch_grip("right")
+a = robot.launch("goto", by=[0,0,.02], speed=.002)
+done = robot.join(stop_if=lambda m: m["sensors"]["grip.right"].get("time",0) > a.time+.4)
+assert done.motion == "interrupted" and done.time < a.time + 2, done
+r = robot.review(-.5,0,event=done.event,cam="left")
+assert r.anchor == done.time and r.action == done.action and r.curve
+assert r.images or r.errors.get("left")""")
         page.evaluate("endTask()")
         print(
             "C02 passed. FK gaze, smooth joint motion, KeyIK refinement and recording."
@@ -167,12 +198,19 @@ assert len(robot.review(0,5,origin="previous",count=2).images) <= 2""")
         return
     if desk:
         # Fixed trajectory for seed 1730. Only the test runner sees the judge.
-        assert page.evaluate("JSON.parse(h.card).keyik")
+        assert page.evaluate("JSON.parse(h.card).ik === 'keyik'")
         run("""side = "left"
-robot.goto(left=[.24,.23,.32], right=[.24,-.23,.32])
+# KeyIK holds this free wrist pose throughout the left-arm transfer.
+robot.goto(left=[.24,.23,.32], right=[.36,-.32,.22])
 def step(z, x=.438, y=.142, yaw=15):
-    r = robot.goto([x,y,z], pitch=90, roll=0, yaw=yaw, side=side, speed=.16)
-    assert r.error_m < .005 and not r.get('warning'), r
+    held = "grip."+side in robot.monitor()["sensors"]
+    robot.launch("goto",[x,y,z],pitch=90,roll=0,yaw=yaw,side=side,speed=.16,profile="gentle" if held else "normal")
+    def lost(m):
+        return m["sensors"].get("grip."+side,{}).get("warning") == "closed"
+    done = robot.join(stop_if=lost if held else None)
+    assert done.motion == "completed", done
+    r = done.result
+    assert r["error_m"] < .005 and not r.get('warning'), r
     return r
 step(.15)
 robot.gripper(.082, side=side)
@@ -204,7 +242,9 @@ observe(None)""")
         card = page.evaluate("JSON.parse(h.card)")
         assert set(card["tools"].values()) == {"wuji_hand2"}, card
         print(
-            run("""observe(None)
+            run("""# Leave the animated idle pose before comparing FK across several reads.
+robot.write({"left_elbow_joint": -.47}, duration=.4)
+observe(None)
 assert set(hands)==set(s.hands)=={"left","right"}
 assert np.allclose(robot.hand("right").tips,s.hands["right"].tips,atol=.001)
 for side in hands:

@@ -1,4 +1,6 @@
 import Announcement from '@icon-park/svg/es/icons/Announcement';
+import { defaultIK } from '../workspace/ik.js';
+import { ikPicker, updateIK } from './ik-picker.js';
 import { msg } from '../locales/index.js';
 import { gestureIcon } from '../gesture/graphics.js';
 import { element } from './controls.js';
@@ -25,7 +27,16 @@ export function mountTeleopMenu(menu, trigger, { ui, start }, onActive) {
   demo.innerHTML = `${glyph(Announcement, 18)}<span>${msg.ui.watchDemo}</span>${icon('arrow', 18)}`;
   demo.onclick = () => menu.hidePopover();
   const choices = element('div', 'teleop-choices');
-  choices.append(grid);
+  const solver = element('div', 'teleop-ik', 'IK');
+  const picker = ikPicker(false);
+  let ik = defaultIK;
+  function select(mode) {
+    ik = mode;
+    updateIK(picker, ik, select);
+  }
+  select(ik);
+  solver.append(picker);
+  choices.append(solver, grid);
   const setup = element('div', 'teleop-setup');
   const back = element('button', 'teleop-back');
   back.type = 'button';
@@ -120,6 +131,9 @@ export function mountTeleopMenu(menu, trigger, { ui, start }, onActive) {
     close() {
       if (menu.matches(':popover-open')) menu.hidePopover();
     },
+    get ik() {
+      return ik;
+    },
     get active() {
       return active;
     },
@@ -131,7 +145,10 @@ export function mountTeleopMenu(menu, trigger, { ui, start }, onActive) {
     target(robot) {
       trigger.disabled = !robot;
       title.querySelector('.teleop-target')?.remove();
-      if (robot) title.append(targetBadge(robot));
+      if (robot) {
+        title.append(targetBadge(robot));
+        picker.style.setProperty('--robot-color', robot.color);
+      }
     },
   };
 }

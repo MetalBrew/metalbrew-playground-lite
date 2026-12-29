@@ -110,7 +110,6 @@ test('Workspace tools are discoverable, runtime scoped and independent of notebo
     'inspect_environment',
     'patch_file',
     'read_file',
-    'rua_session',
     'run',
     'shell',
     'show_run_card',
@@ -139,14 +138,14 @@ test('Workspace tools are discoverable, runtime scoped and independent of notebo
   assert.ok(
     available.simulation &&
       available.camera_node &&
-      available.rua_session &&
+      !available.rua_session &&
       !available.run.schema.shape.cell,
   );
   const bound = await mount({}, 'Other');
   await assert.rejects(bound.call('run', { code: 'print(1)' }), /differs/);
   await assert.rejects(bound.call('run', { code: 'print(1)', runtime: 'Test' }), /read-only/);
   state.robots = [];
-  assert.ok(!(await bound.current()).rua_session);
+  await assert.rejects(call('read_file', { path: '/skills/rua/SKILL.md' }));
   const video = await mount({
     motion: { video: true },
     lab: null,
@@ -274,11 +273,17 @@ test('RUA uses the current language and shares instructions and CAD metadata acr
   const { state, project, skillText, server } = await workspace(t);
   const { episode } = await server.ssrLoadModule('/src/create/rua/harness.js');
   const { switchLanguage } = await server.ssrLoadModule('/src/locales/index.js');
-  const runtime = { project, status: () => state, prepareRua: () => ({ terminate() {} }) };
+  const runtime = {
+    project,
+    status: () => state,
+    cameraNodes: { onboard: () => ['head'], access: () => [], visible: () => [] },
+    ruaSensor() {},
+    prepareRua: () => ({ terminate() {} }),
+  };
   state.config = {
     models: { plain: { body: 'objects/part' }, marked: { source: 'a.obj', description: 'Blue' } },
   };
-  function prompt(backend, capabilities = { keyik: true }) {
+  function prompt(backend, capabilities = {}) {
     state.config.ruaCapabilities = { Cyan: capabilities };
     state.backend = backend;
     const binding = { ...state.robots[0], project: project.id, backend };
@@ -298,13 +303,25 @@ test('RUA uses the current language and shares instructions and CAD metadata acr
     assert.equal(initialCode, capabilities.autoObserve === false ? null : backend === 'real' ? 'observe(None)' : 'observe()');
     return { instructions, card, restored };
   }
-  const manual = prompt('sim', { cad: false, gripDetection: false, autoObserve: false, team: false });
+  const manual = prompt('sim', { ik: 'off', cad: false, gripDetection: false, autoObserve: false, team: false });
   assert.match(manual.instructions, /自动观测已关闭/);
-  assert.doesNotMatch(manual.instructions, /robot\.(models|estimate|goto|watch_grip)\(|team\.wake/);
+  assert.doesNotMatch(manual.instructions, /KeyIK|robot\.(models|estimate|goto|arc|watch_grip)\(|team\.wake/);
+  assert.match(manual.instructions, /robot\.write_chain\(/);
   assert.match(manual.instructions, /robot\.gripper/);
-  assert.match(manual.instructions, /robot\.record/);
+  assert.match(manual.instructions, /robot\.review\(/);
+  assert.doesNotMatch(manual.instructions, /robot\.record\(/);
   const zh = prompt('sim');
+  assert.equal(JSON.parse(zh.card).ik, 'keyik');
+  assert.match(zh.instructions, /KeyIK.*robot\.goto/);
+  assert.match(zh.instructions, /robot\.keyframes.*直接调整关节角/);
+  assert.match(zh.instructions, /预备姿态.*robot\.state\(\).*精修末端/);
   assert.match(zh.instructions, /中文/);
+  assert.match(zh.instructions, /打滑.*多次尝试.*重试前.*robot\.review\(action=-1\)/);
+  assert.match(zh.instructions, /robot\.recording\(/);
+  assert.ok('recording' in JSON.parse(zh.card));
+  const off = prompt('sim', { recording: false });
+  assert.doesNotMatch(off.instructions, /robot\.(recording|review)\(|滚动录制|回看/);
+  assert.ok(!('recording' in JSON.parse(off.card)));
   assert.deepEqual(prompt('real'), zh);
   globalThis.NodeFilter = { SHOW_ELEMENT: 1, SHOW_TEXT: 4 };
   t.after(() => delete globalThis.NodeFilter);
@@ -342,10 +359,8 @@ test('RUA guidance follows the bound tools, including mixed and bare wrists', as
       for (const name of names)
         assert.equal(guide.includes('robot.' + name + '('), Object.values(robot.tools).includes(tool), name);
   }
-  const notebook = skillText('rua', runtime);
-  assert.match(notebook, /robot.hand_pose/);
-  assert.match(notebook, /robot.gripper/);
-  assert.doesNotMatch(notebook, /watch_hand|watch_grip|robot.launch/);
+  assert.equal(skillText('rua', runtime), undefined);
+  assert.doesNotMatch(skillText('rua', runtime, state.robots[1], { recording: false }), /robot.review/);
 });
 
 test('D01 reads categories from the workspace and only exposes motion publishing in SIM', async (t) => {

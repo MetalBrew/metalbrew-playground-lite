@@ -39,6 +39,7 @@ for (const path of camera) {
     .replace('        ev=0,\n', '')
     .replace('self.sequence, self.ev = camera, sequence, ev', 'self.sequence = camera, sequence')
     .replace('            ev=value["ev"],\n', '')
+    .replace('sequence=packet["sequence"],', 'sequence=packet["sequence"],\n            time=packet.get("time"),')
     .replace('Show a small color preview without resizing the captured arrays.', 'Display the native frame.')
     .replace('        preview.thumbnail((1152, 1152))\n', '');
   writeFileSync(new URL('src/python/' + path, root), source);

@@ -9,6 +9,7 @@ import { wristCameraMounts } from './wrist-camera-mounts.js';
 import { Projection } from './qp.js';
 import { loadModels, initMujoco, simulationConfiguration } from './engine.js';
 import { PhysicsClock } from './physics-clock.js';
+import { requireIK } from '../workspace/ik.js';
 import { loadKeyIK, KeyIKHands } from './robot-inference.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { Downloads } from '../scenes/downloads.js';
@@ -256,7 +257,7 @@ async function prepare(name, id, extension, groups, idle) {
     impedance[eq * 5] = 0.9;
     impedance[eq * 5 + 1] = 0.95;
   }
-  meta.simulation = simulationConfiguration(mj, model);
+  meta.simulation = simulationConfiguration(model);
   for (const [key, value] of Object.entries(meta.collision_masks)) collisionModel[key].set(value);
   delete meta.collision_masks;
   const runtime = {
@@ -919,7 +920,8 @@ export async function createWorld(environment, model, data, instances, extension
       snapshot(runtime, id, 'snapshot', undefined, extra);
     },
     prepareTeleop: workspaceInference,
-    async solveTeleop(targets, joints, yaw) {
+    async solveTeleop(targets, joints, yaw, mode) {
+      requireIK(mode);
       if (!teleop) throw Error(msg.physics.noTools);
       ik.session ??= await workspaceInference();
       return Array.from(await ik.solve(targets, joints, { yaw }));

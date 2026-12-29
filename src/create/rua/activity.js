@@ -1,3 +1,5 @@
+import { seconds } from './clock.js';
+
 const actions = {
   wake: ['message', '唤醒队友', 'Wake teammate'],
   sleep: ['time', '休眠等待唤醒', 'Sleep until woken'],
@@ -13,17 +15,22 @@ const actions = {
   watch_grip: ['hand', '监测抓持', 'Watch grip'],
   track: ['target', '跟踪目标', 'Track target'],
   monitor: ['read', '读取实时反馈', 'Read live feedback'],
-  launch: ['move', '异步执行动作', 'Start async action'],
-  join: ['time', '等待动作结果', 'Await motion result'],
+  launch: ['move', '执行动作', 'Run motion'],
+  goto: ['move', '移动机械臂', 'Move arm'],
+  arc: ['rotation', '沿圆弧移动机械臂', 'Move arm in an arc'],
+  gripper: ['hand', '调整夹爪', 'Adjust gripper'],
+  join: ['time', '收取动作结果', 'Collect motion result'],
   interrupt: ['move', '中断当前动作', 'Interrupt current action'],
   state: ['robot', '读取机器人状态', 'Read robot state'],
+  preview_pose: ['target', '预览动作几何', 'Preview pose geometry'],
   measure_pose: ['target', '检查全身姿态', 'Inspect body pose'],
   gaze: ['camera', '转头看手', 'Aim head camera'],
   keyframes: ['move', '关节关键帧', 'Joint keyframes'],
-  record: ['camera', '开始动作录制', 'Record motion'],
-  stop_recording: ['camera', '结束动作录制', 'Stop recording'],
-  recording: ['read', '检查录制状态', 'Check recording'],
-  review: ['camera', '回看动作', 'Review motion'],
+  recording: ['video', '检查录制状态', 'Check recording'],
+  environment: ['read', '查看当前环境', 'Inspect environment'],
+  mark: ['picture', '标记关键图像', 'Mark image'],
+  marks: ['read', '查看图像标记', 'List image labels'],
+  recall: ['read', '查阅历史记录', 'Recall evidence'],
   write_chain: ['move', '腰臂联动', 'Move waist and arm'],
   onboard: ['camera', '读取本体相机', 'Read onboard camera'],
   external_cameras: ['camera', '查看环境相机', 'List external cameras'],
@@ -36,11 +43,14 @@ const actions = {
   to_world: ['target', '计算空间坐标', 'Calculate 3D coordinates'],
   source_pixel: ['target', '换算原图坐标', 'Map to source pixels'],
   to_pixel: ['target', '计算像素坐标', 'Calculate pixel coordinates'],
+  tag_pixels: ['scan', '检测标签像素', 'Detect tag pixels'],
   tags: ['scan', '识别视觉标签', 'Detect visual tags'],
   find: ['scan', '查找目标表面', 'Find target surface'],
   measure: ['target', '测量目标位置和尺寸', 'Measure position and size'],
   models: ['read', '查看可用模型', 'List available models'],
   model: ['read', '读取模型', 'Read model'],
+  estimate: ['target', '估计模型位姿', 'Estimate model pose'],
+  on_plane: ['target', '换算平面坐标', 'Map to plane'],
   pose: ['target', '拟合目标位姿', 'Fit object pose'],
   outline: ['scan', '投影模型轮廓', 'Project model outline'],
   segment: ['scan', '分割图像', 'Segment image'],
@@ -103,10 +113,43 @@ function jaw(opening, en, hand) {
     : (open ? '张开' : close ? '闭合' : '调整') + hand + '夹爪';
 }
 
-export function describeAction({ method, args = {} }, locale) {
+function reviewAction(args, result, en) {
+  const views = result?.cameras ?? args.cam ?? 'all';
+  const names = (Array.isArray(views) ? views : [views]).map((cam) =>
+    typeof cam === 'string' && cam.startsWith('external/') ? cam.slice(9) : (cameras[cam]?.[+en] ?? cam),
+  );
+  const event = result?.event ?? args.event;
+  const action = result?.action ?? args.action;
+  let title = en ? 'Review footage' : '回看录像';
+  if (!names.length) title = en ? 'Review effector feedback' : '回看末端曲线';
+  else if (event != null) title = en ? 'Review event' : '回看事件';
+  else if (action != null) title = en ? 'Review motion' : '回看动作';
+  const parts = [event ?? action, names.join(en ? ', ' : '、')];
+  if (args.side) parts.push(en ? args.side : args.side === 'left' ? '左侧' : '右侧');
+  if (result) {
+    parts.push(result.from + '–' + result.to + (en ? ' s' : ' 秒'));
+    if (names.length) {
+      const total = Object.values(result.coverage ?? {}).reduce((n, row) => n + row.frames, 0);
+      if (total) parts.push(en ? `${result.frames} of ${total} frames` : `选取 ${result.frames} 帧，共 ${total} 帧`);
+      else parts.push(result.frames + (en ? ' frames' : ' 帧'));
+    } else if (result.sides.length) parts.push(result.samples + (en ? ' samples' : ' 个采样点'));
+    if (Object.keys(result.errors).length) parts.push(en ? 'Missing data' : '部分数据缺失');
+    if (result.truncated) parts.push(en ? 'Clipped' : '已截取');
+  } else if (args.start != null && args.end != null) {
+    parts.push(args.start + '–' + args.end + (en ? ' s' : ' 秒'));
+  }
+  return [title, 'video', parts.filter((p) => p != null && p !== '').join(' ')];
+}
+
+export function describeAction({ method, args = {}, result }, locale) {
   const en = locale === 'en';
+  if (method === 'launch' && args.params) {
+    method = args.action;
+    args = args.params;
+  }
   const { side = 'right', opening, dry_run: preview, count, seconds } = args;
   if (['goto', 'arc', 'gripper'].includes(method) && !['left', 'right'].includes(side)) return;
+  const timing = preview && Number.isFinite(result?.duration) ? round(result.duration) + (en ? ' s' : ' 秒') : '';
   const left = args.left != null || side === 'left';
   const hand = en ? (left ? 'left' : 'right') : left ? '左' : '右';
   if (method === 'goto' || method === 'arc') {
@@ -114,22 +157,53 @@ export function describeAction({ method, args = {} }, locale) {
       return [
         en ? (preview ? 'Preview both arms' : 'Move both arms') : preview ? '预演双臂运动' : '双臂同步运动',
         'move',
-        '',
+        timing,
       ];
     const arc = method === 'arc';
     const name = en
       ? (preview ? 'Preview ' + hand + ' arm motion' : 'Move ' + hand + ' arm') + (arc ? ' in an arc' : '')
       : (preview ? '预演' : '') + (arc ? '沿圆弧移动' : '移动') + hand + '臂';
     const grip = args.grip == null ? args.hand : jaw(args.grip, en, '');
-    return [name, arc ? 'rotation' : 'move', [movement(args, en), grip].filter(Boolean).join(' · ')];
+    return [name, arc ? 'rotation' : 'move', [movement(args, en), grip, timing].filter(Boolean).join(' · ')];
   }
   if (method === 'gripper') {
     const hint = opening !== 0 && Number.isFinite(opening) ? round(opening * 1000) + ' mm' : '';
     return [jaw(opening, en, hand), 'hand', hint];
   }
+  if (method === 'review') return reviewAction(args, result, en);
   if (!Object.hasOwn(actions, method)) return;
   const [icon, zh, english] = actions[method];
   let hint = args.peer || args.name || args.model || args.action || args.id;
+  if (method === 'recording' && result) {
+    const streams = Object.values(result.cameras);
+    const recorded = streams.filter((s) => s.frames && !s.error).length;
+    const samples = result.samples + (en ? ' samples' : ' 个采样点');
+    hint = !streams.length
+      ? samples
+      : en
+        ? `${recorded} of ${streams.length} cameras, ${samples}`
+        : `已录制 ${recorded} 路，${samples}`;
+    if (result.error || streams.some((s) => s.error)) hint += en ? ' (errors)' : '（有错误）';
+  }
+  if (method === 'mark') hint = [args.image, args.label].join(' ');
+  if (method === 'recall') hint = [args.id, args.section].filter(Boolean).join(' ');
+  if (method === 'source_pixel') hint = args.image;
+  if (method === 'monitor' && result?.time != null) hint = 't=' + result.time;
+  if (method === 'launch' && Object.hasOwn(actions, args.action)) {
+    const [symbol, name, translated] = actions[args.action];
+    return [en ? translated : name, symbol];
+  }
+  if (method === 'join' || method === 'interrupt')
+    hint = [result?.action, result?.event].filter(Boolean).join(' ');
+  if (method === 'keyframes' && count != null) hint = count + (en ? ' frames' : ' 帧');
+  if (method === 'gaze') {
+    const target = args.target ?? 'between';
+    hint = {
+      left: en ? 'Left hand' : '左手',
+      right: en ? 'Right hand' : '右手',
+      between: en ? 'Between hands' : '两手之间',
+    }[target];
+  }
   if (method === 'broadcast') hint = args.text;
   if (['hand', 'hand_geometry', 'watch_hand', 'watch_grip'].includes(method)) hint = hand;
   if (method === 'hand_pose') hint = [hand, args.name].filter(Boolean).join(' ');
@@ -150,8 +224,22 @@ export function describeAction({ method, args = {} }, locale) {
     hint = cameras[aliases[key] || key]?.[+en] || key;
   }
   if (method === 'wait' && Number.isFinite(seconds)) hint = seconds + (en ? ' s' : ' 秒');
+  if (method === 'write' && args.head) {
+    const angles = Object.entries(args.head)
+      .filter(([, angle]) => Number.isFinite(angle))
+      .map(([joint, angle]) => {
+        const axis = joint === 'head_pitch_joint' ? (en ? 'Pitch' : '俯仰') : (en ? 'Yaw' : '偏航');
+        return axis + ' ' + round(angle * 180 / Math.PI) + '°';
+      });
+    return [
+      en ? (preview ? 'Preview head turn' : 'Turn head') : preview ? '预演转头' : '转头',
+      icon,
+      [...angles, timing].filter(Boolean).join(' · '),
+    ];
+  }
   if (method === 'write' && count != null)
     hint = count + (en ? (count === 1 ? ' joint' : ' joints') : ' 个关节');
+  if (timing) hint = [hint, timing].filter(Boolean).join(' ');
   return [en ? english : zh, icon, hint];
 }
 
@@ -174,18 +262,32 @@ export function drivesRobot({ method, args }) {
   return motionMethods.has(method) && !args?.dry_run;
 }
 
+// Only the SDK call that issued a motion receives its evidence ID. join() references it in result.
+export function countMotion(totals, step) {
+  if (!step.action || !drivesRobot(step)) return;
+  totals.count++;
+  if (step.failed) totals.failed++;
+}
+
 export function recordActivity(call, event) {
   const steps = (call.steps ??= []);
   if (!event.done) steps.push(event);
   else if (steps.length) {
     const step = steps.at(-1);
     if (!step.motion || event.failed) Object.assign(step, event);
-    else step.done = true;
+    else {
+      step.done = true;
+      step.action ??= event.action;
+    }
   }
 }
 
-export function completeMotion(step, { motion, error, result }) {
+export function completeMotion(step, { motion, error, result, time, elapsed, action, id }) {
   step.motion = motion;
+  if (time != null && elapsed != null) step.start = seconds(time - elapsed);
+  step.end = time;
+  step.action = action;
+  step.event = id;
   step.outcome = result;
   if (motion !== 'completed' || result?.ok === false) {
     step.failed = true;
@@ -203,6 +305,9 @@ export function finishActivity(call) {
 function joinsBatch(row, call, step) {
   if (!row) return false;
   const first = row.entries[0];
+  // A review has its own time window and result even while an async motion is running.
+  if (['review', 'recording', 'mark', 'marks', 'recall', 'environment'].includes(step.method)) return false;
+  if (drivesRobot(step)) return false;
   if (step.concurrent && first.step.method === 'launch') return true;
   if (first.call !== call) return false;
   if (first.step.args?.dry_run && step.args?.dry_run) return true;
@@ -224,7 +329,7 @@ const waits = new Set(['sleep', 'wait_for', 'wait']);
 export function activityFlow(render) {
   const totals = { count: 0, failed: 0 };
   const pending = new Map();
-  let last, active;
+  let last, active, launch;
   return (call) => {
     active = call;
     let cursor = 0,
@@ -233,17 +338,21 @@ export function activityFlow(render) {
       const steps = call.steps?.length ? call.steps : call.result ? [call] : [];
       for (; cursor < steps.length; cursor++) {
         const step = steps[cursor];
-        if (joinsBatch(last, call, step)) {
+        const collecting = launch && (step.method === 'join' || step.method === 'interrupt');
+        if (collecting || joinsBatch(last, call, step)) {
           draft?.remove();
         } else {
           last = draft ?? render();
         }
         draft = undefined;
+        const row = collecting ? launch : last;
+        if (collecting) launch = undefined;
+        else if (step.method === 'launch' && !launch?.entries[0].step.motion) launch = row;
         const entry = { step, call };
-        last.entries.push(entry);
-        last.robot ||= drivesRobot(step);
-        if (!pending.has(last)) pending.set(last, new Set());
-        pending.get(last).add(entry);
+        row.entries.push(entry);
+        row.robot ||= drivesRobot(step);
+        if (!pending.has(row)) pending.set(row, new Set());
+        pending.get(row).add(entry);
       }
       let state;
       for (const [row, entries] of pending) {
@@ -255,12 +364,9 @@ export function activityFlow(render) {
             continue;
           }
           entries.delete(entry);
-          totals.count++;
+          countMotion(totals, step);
           row.count++;
-          if (step.failed) {
-            totals.failed++;
-            row.failed++;
-          }
+          if (step.failed) row.failed++;
         }
         row.paint();
         if (!entries.size) pending.delete(row);

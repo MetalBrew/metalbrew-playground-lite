@@ -1,4 +1,3 @@
-import Message from '@icon-park/svg/es/icons/Message';
 import Motion from '@icon-park/svg/es/icons/AssemblyLine';
 import Play from '@icon-park/svg/es/icons/PlayOne';
 import Camera from '@icon-park/svg/es/icons/Camera';
@@ -23,7 +22,6 @@ import { execution } from './rua/execution.js';
 import { button, element } from '../ui/controls.js';
 
 const operations = {
-  rua_session: ['rua_session', Message],
   list_motions: ['motions', Motion],
   show_motion: ['motion', Motion],
   deliver_motion: ['regenerate', Motion],
@@ -121,12 +119,7 @@ function actionRow(section, call) {
     call.name === 'run' && call.language === 'javascript'
       ? ['runJavaScript', Terminal]
       : operations[call.name] || [call.name, Terminal];
-  const fallback =
-    call.name === 'rua_session'
-      ? locale === 'zh'
-        ? '管理 RUA 会话'
-        : 'Manage RUA session'
-      : (msg.createMode[key] ?? msg.studio[key] ?? call.name);
+  const fallback = msg.createMode[key] ?? msg.studio[key] ?? call.name;
   const hint = call.path || call.hint || '';
   title.innerHTML = renderGlyph(icon, 16);
   title.append(element('span', '', fallback), element('small', '', hint));

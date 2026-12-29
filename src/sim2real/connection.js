@@ -1,4 +1,5 @@
 import { locale, msg } from '../locales/index.js';
+import { cameraVideo } from './camera-video.js';
 import { gatherICE } from '../phone/signal.js';
 
 const imageChunk = 16 * 1024 - 16;
@@ -58,6 +59,7 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
   const control = pc.createDataChannel('session');
   const channels = [control];
   let state,
+    video,
     cameraNode = false;
   const abort = new AbortController();
   const requests = new Map(),
@@ -124,6 +126,22 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
         task.timer = setTimeout(() => finish(null, null), wait);
       }
     });
+  }
+
+  // The gateway accepts one preview request per lens, including waits for the next frame.
+  async function preview({ name, after }) {
+    while (previews.has(name)) {
+      const frame = await previews.get(name);
+      if (after == null || frame?.sequence !== after) return frame;
+      // A concurrent snapshot may have returned the frame already on screen.
+    }
+    const request = sendRequest('camera', { name, after, timeout: imageTimeoutMs / 1000, preview: true });
+    previews.set(name, request);
+    try {
+      return await request;
+    } finally {
+      previews.delete(name);
+    }
   }
 
   async function disconnect() {
@@ -268,6 +286,7 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
       if (!!info.cameraNode !== cameraNode) throw new Error(msg.robot.protocol);
       if (address && address !== info.link?.address) throw new Error(msg.robot.addressMismatch);
       if (cameraNode) cameras.attach(info);
+      else video = await cameraVideo(pc, info.cameraVideo);
       inSync = true;
       return info;
     } catch (error) {
@@ -279,17 +298,13 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
 
   return {
     connect,
+    get video() {
+      return video;
+    },
     disconnect,
     close,
     request(op, args) {
-      if (op !== 'camera' || !args.preview) return sendRequest(op, args);
-      const { name, after } = args;
-      if (after != null) return sendRequest(op, { name, after, timeout: imageTimeoutMs / 1000, preview: true });
-      if (!previews.has(name)) {
-        const frame = sendRequest(op, { name, timeout: imageTimeoutMs / 1000, preview: true });
-        previews.set(name, frame.finally(() => previews.delete(name)));
-      }
-      return previews.get(name);
+      return op === 'camera' && args.preview ? preview(args) : sendRequest(op, args);
     },
     command(value) {
       if (state.readyState !== 'open') return close(Error(msg.robot.disconnected));

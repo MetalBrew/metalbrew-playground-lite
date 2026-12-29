@@ -9,7 +9,7 @@ from .robot import joint_vector
 from .trajectory import interpolate_samples
 
 
-def targets(robot, joints, *, fk_only=False):
+def targets(robot, joints, *, fk_only=False, partial=False):
     meta = robot.connect().metadata
     if (
         not isinstance(joints, dict)
@@ -17,6 +17,13 @@ def targets(robot, joints, *, fk_only=False):
         or not set(joints) <= set(robot.available_joints())
     ):
         raise ValueError("Use exact available joint names")
+    if robot.backend.environment == "real" and not (fk_only or partial):
+        pair = {"waist_roll_joint", "waist_pitch_joint"}
+        if pair.intersection(joints) and not pair.issubset(joints):
+            missing = (pair - joints.keys()).pop()
+            raise ValueError(
+                f"Coupled waist roll and pitch require both targets. Missing {missing}"
+            )
     axes = [meta["joints"].index(name) for name in joints]
     for i, value in zip(axes, joints.values(), strict=True):
         if not isinstance(value, (float, int)) or not math.isfinite(value):
@@ -139,7 +146,7 @@ def keyframes(robot, frames, dry_run):
             or round(t * 100) <= ticks[-1]
         ):
             raise ValueError("Use increasing times in 0.01 s steps up to 60 s")
-        targets(robot, joints)
+        targets(robot, joints, partial=True)
         ticks.append(round(t * 100))
         names.update(joints)
     axes = targets(robot, names)

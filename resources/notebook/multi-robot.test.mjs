@@ -141,7 +141,7 @@ test('a checkpoint restores both controllers without retaining live mutable targ
     liftTarget,
     position: [i],
     targets: [[i]],
-    commands: [[i]],
+    command: new Float64Array([i]),
     period: 0.01,
     robot: {
       hold: new Float64Array([i]),
@@ -153,14 +153,18 @@ test('a checkpoint restores both controllers without retaining live mutable targ
       },
     },
   }));
+  for (const slot of robots) slot.commands = [slot.command.subarray(0)];
   const saved = robots.map(saveController);
   for (const slot of robots) {
-    slot.liftTarget = slot.position[0] = slot.targets[0][0] = slot.robot.hold[0] = 9;
+    slot.command[0] = slot.liftTarget = slot.position[0] = slot.targets[0][0] = slot.robot.hold[0] = 9;
   }
   for (const i of [1, 0]) {
     const slot = robots[i];
     restoreController(slot, saved[i]);
     assert.equal(slot.liftTarget, i ? 0.27 : 0.12);
+    assert.equal(slot.commands[0][0], i);
+    slot.command.set([i + 1]);
+    assert.equal(slot.commands[0][0], i + 1);
     assert.deepEqual([slot.position[0], slot.targets[0][0], slot.robot.hold[0]], [i, i, i]);
     slot.targets[0][0] = 5;
     assert.equal(saved[i].targets[0][0], i);

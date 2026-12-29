@@ -183,6 +183,37 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.rua-lenses .rua-rec {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  color: var(--danger);
+  background: var(--danger-bg);
+  font-size: 0.625rem;
+  font-weight: var(--weight-heading);
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+.rua-rec::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rua-rec::before {
+    animation: rua-recording 1.6s ease-in-out infinite;
+  }
+}
+@keyframes rua-recording {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
 .rua-lenses .cr-button:not(:disabled):hover {
   color: var(--ink);
   background: var(--surface-hover);
@@ -326,6 +357,10 @@ body:not(.performance-mode) .rua-scroll > div {
   opacity: 0.19;
   pointer-events: none;
 }
+.rua-log .agent-action:not(.source) .rua-action-name {
+  flex: none;
+  max-width: 50%;
+}
 .rua-log .agent-action.source .rua-action-name {
   display: flex;
   justify-content: flex-end;
@@ -348,10 +383,17 @@ body:not(.performance-mode) .rua-scroll > div {
 .rua-log .agent-action summary b:empty {
   display: none;
 }
+.rua-log .agent-action summary .rua-async {
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  font-weight: var(--weight-control);
+}
 .rua-log .agent-action .rua-result {
   margin-inline-start: auto;
   flex: none;
   display: flex;
+  align-items: center;
+  gap: 3px;
   opacity: 0.78;
   font-size: var(--text-caption);
 }
@@ -400,6 +442,12 @@ body:not(.performance-mode) .rua-scroll > div {
   }
 }
 @container execution (width < 330px) {
+  .rua-log .agent-action.pending:not(.source) .rua-action-name {
+    flex-shrink: 1;
+  }
+  .rua-log .rua-result > .rua-interrupted {
+    display: none;
+  }
   .rua-execution > summary {
     column-gap: 6px;
   }
@@ -417,6 +465,9 @@ body:not(.performance-mode) .rua-scroll > div {
   }
 }
 @container execution (width < 265px) {
+  .rua-log .agent-action:not(.source) .rua-action-name {
+    flex-shrink: 1;
+  }
   .rua-execution > summary {
     column-gap: 5px;
   }

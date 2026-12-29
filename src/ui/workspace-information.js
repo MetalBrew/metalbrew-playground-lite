@@ -25,17 +25,17 @@ const anchoredBounds = ({ offsetWidth: width, offsetHeight: height }) => ({
   height,
 });
 
-function simulationRows(entry, config) {
+function simulationRows(entry, config, customRendering) {
   return [
     ['MuJoCo', project.dependencies['@mujoco/mujoco'], 'https://mujoco.org/'],
     ...(entry.engines?.includes('Jolt')
       ? [['Jolt', project.dependencies['jolt-physics'], 'https://jrouwe.github.io/JoltPhysics/']]
       : []),
+    ['Three.js', customRendering ? msg.ui.customRendering : msg.ui.nativeRendering],
     [msg.ui.timestep, `${Number((config.timestep * 1000).toFixed(3))} ms`],
     [msg.ui.integrator, config.integrator],
     [msg.ui.iterations, String(config.iterations)],
     [msg.ui.tolerance, config.tolerance.toExponential()],
-    [msg.ui.warmstart, config.warmstart ? msg.createMode.enabled : msg.createMode.none],
     [msg.ui.bodies, String(config.bodies)],
     [msg.ui.dof, String(config.dof)],
   ];
@@ -296,10 +296,10 @@ export function createWorkspaceInformation(leftPanels) {
         : '';
       updateIcons();
     },
-    configure(configuration) {
+    configure(configuration, customRendering) {
       runtime.node.hidden = !configuration;
       resetMetrics();
-      if (configuration) renderRows(runtime, simulationRows(entry, configuration));
+      if (configuration) renderRows(runtime, simulationRows(entry, configuration, customRendering));
       updateIcons();
     },
     observe(next) {

@@ -2669,3 +2669,41 @@ body:not(.mobile-workspace) #playground:not(.catalog-collapsed) > .left-panels:n
   opacity: 1;
   background: var(--success);
 }
+
+.teleop-ik {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-block: 12px;
+  font-weight: var(--weight-control);
+}
+.teleop-ik .ik-picker {
+  --selected: color-mix(in srgb, var(--robot-color) 48%, #10191e);
+  --selected-hover: color-mix(in srgb, var(--selected) 90%, black);
+  --selected-ink: var(--action-ink);
+  --surface-active: color-mix(in srgb, var(--robot-color) 17%, transparent);
+}
+.segmented.ik-picker {
+  margin: 0;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--radius-control);
+  background: var(--surface-active);
+}
+.segmented.ik-picker > button {
+  flex: auto;
+  height: 34px;
+  padding: 0 10px;
+  font-size: var(--text-compact);
+  font-weight: var(--weight-control);
+  white-space: nowrap;
+}
+.segmented.ik-picker > button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+@media (pointer: coarse) {
+  .segmented.ik-picker > button {
+    height: 44px;
+  }
+}

@@ -120,6 +120,19 @@
   text-overflow: ellipsis;
   overflow: hidden;
 }
+.cr-popover.rua-capabilities[data-page='camera'] {
+  width: min(410px, 100vw - 20px);
+}
+.rua-cap-row[data-key='recording'] {
+  position: relative;
+  margin-bottom: 10px;
+}
+.rua-cap-row[data-key='recording']::after {
+  content: '';
+  position: absolute;
+  inset: auto 8px -6px;
+  border-bottom: 1px solid var(--border-soft);
+}
 .rua-cap-row .toggle-field {
   flex: none;
   min-height: 44px;
@@ -213,6 +226,15 @@
 .rua-capabilities :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
+}
+@media (width < 380px) {
+  .rua-cap-row .toggle-field {
+    padding-inline: 4px;
+    gap: 3px;
+  }
+  .rua-cap-row:has(.toggle-field) .rua-switch {
+    padding-inline: 5px;
+  }
 }
 @media (width < 440px) {
   .rua-cap-count {

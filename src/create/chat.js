@@ -892,51 +892,23 @@ export function createChat() {
     turn.wake?.(entry);
     follow(turn.conversation);
   }
-  function ruaSession({ action, robot, text, photo }, sender = 'Agent', userTask) {
+  function ruaSession({ robot, text, photo }, sender, userTask) {
     const live = runtime();
     const { backend, robots, ready, switching } = live.status();
     if (!ready || switching) throw Error('Robot runtime unavailable');
-    const status = (c) => (c.task?.wake ? 'sleeping' : c.task ? 'running' : 'idle');
-    const lookup = (id) => {
-      const target = conversations.get(ruaId(id, backend));
-      if (
-        !target?.binding.team ||
-        target.binding.project !== live.project.id ||
-        !robots.some((r) => r.id === id && r.identity === target.binding.identity)
-      )
-        throw Error('RUA unavailable: ' + id);
-      return target;
-    };
-    if (action === 'list')
-      return robots
-        .filter(({ id }) => conversations.get(ruaId(id, backend))?.binding.team)
-        .map(({ id }) => ({ id, backend, status: status(lookup(id)) }));
-    const target = lookup(robot);
-    if (action === 'read')
-      return {
-        robot,
-        backend,
-        status: status(target),
-        turns: target.slice(-5).map((item) => ({
-          sender: item.sender ?? 'user',
-          prompt: item.prompt,
-          userTask: item.userTask,
-          answer: item.answer,
-          outcome: item.outcome,
-          error: item.error,
-          notes: item.notes.map((n) => ({ sender: n.sender ?? 'user', text: n.text, userTask: n.userTask })),
-        })),
-      };
-    if (action === 'stop') {
-      target.task?.stop();
-      return { robot, status: status(target) };
-    }
-    if (action !== 'send' || !text?.trim()) throw Error('Expected a message');
+    const target = conversations.get(ruaId(robot, backend));
+    if (
+      !target?.binding.team ||
+      target.binding.project !== live.project.id ||
+      !robots.some((r) => r.id === robot && r.identity === target.binding.identity)
+    )
+      throw Error('RUA unavailable: ' + robot);
+    if (!text?.trim()) throw Error('Expected a message');
     const config = composer.config(target);
     if (!modelConfigured(config)) throw Error('Configure a model first');
     if (target.task) enqueue(target.task, { text, sender, photo, userTask });
     else void launch(target, text, config, [], { sender, photo, userTask });
-    return { robot, status: status(target) };
+    return { robot, status: target.task?.wake ? 'sleeping' : target.task ? 'running' : 'idle' };
   }
   async function submit(draft, editing) {
     if (locked() || task || uploading) return;

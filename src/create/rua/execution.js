@@ -14,6 +14,7 @@ import Scan from '@icon-park/svg/es/icons/Scan';
 import Terminal from '@icon-park/svg/es/icons/Terminal';
 import Message from '@icon-park/svg/es/icons/Message';
 import Camera from '@icon-park/svg/es/icons/Camera';
+import Video from '@icon-park/svg/es/icons/Video';
 import Right from '@icon-park/svg/es/icons/Right';
 import Check from '@icon-park/svg/es/icons/CheckOne';
 import Caution from '@icon-park/svg/es/icons/Caution';
@@ -21,6 +22,8 @@ import List from '@icon-park/svg/es/icons/List';
 import Picture from '@icon-park/svg/es/icons/Picture';
 import { locale, msg } from '../../locales/index.js';
 import { button, element } from '../../ui/controls.js';
+import { cameraSide } from '../../workspace/cameras.js';
+import { isRecording } from './recording.js';
 import { lensName } from '../../ui/camera-info.js';
 import { glyph } from '../../ui/lite-icons.js';
 import {
@@ -35,7 +38,7 @@ import { playbackTime } from '../../ui/playback-controls.js';
 import { renderFrame } from '../../notebook/image-preview.js';
 import { runtime } from '../host.js';
 import { teams } from '../storage.js';
-import { activityFlow, describeAction } from './activity.js';
+import { activityFlow, countMotion, describeAction } from './activity.js';
 import { syncPreviews } from './capability-panel.js';
 import { teamMessage } from './team-panel.js';
 import { textEdges } from './edge-blur.js';
@@ -57,6 +60,8 @@ const activityIcons = {
   message: Message,
   robot: Robot,
   camera: Camera,
+  video: Video,
+  picture: Picture,
   target: Target,
   scan: Scan,
   read: FileText,
@@ -101,7 +106,12 @@ function actionDetails(entries) {
   const lines = [];
   for (const { step } of entries) {
     if (!step.method || step.method === 'python') continue;
-    lines.push(step.method + ' ' + JSON.stringify(step.args ?? {}));
+    const time = step.start == null ? '' : 't=' + step.start + (step.end == null ? '' : '–' + step.end) + ' ';
+    lines.push(
+      [step.action, step.event, time + step.method, JSON.stringify(step.args ?? {})]
+        .filter(Boolean)
+        .join(' '),
+    );
     const result = step.outcome ?? step.result;
     if (result != null) lines.push('→ ' + JSON.stringify(result));
     if (step.failed) lines.push('⚠ ' + (step.error || msg.createMode.actionFailed));
@@ -131,7 +141,7 @@ function actionRow(list, group) {
   title.append(marker, name, count, hint, status);
   title.insertAdjacentHTML('beforeend', glyph(Right, 13));
   row.append(title, code);
-  let draft;
+  let draft, asyncTag;
   function details() {
     const text = draft?.code ?? actionDetails(view.entries);
     if (code.textContent !== text) code.textContent = text;
@@ -171,34 +181,40 @@ function actionRow(list, group) {
           : (describeAction(first, locale) ?? [
               first.method === 'python' ? t.runPython : first.method || t.runPython,
             ]);
-      const extra =
-        entries.length === 1
-          ? hintText
-          : first?.method === 'launch' && entries.length > 1
-            ? describeAction(entries[1].step, locale)?.[0]
-            : failed
-              ? t.failedActions(failed)
-              : '';
+      const launched = first?.method === 'launch';
+      const interrupted = first?.motion === 'interrupted';
+      const extra = launched || entries.length === 1 ? hintText : failed ? t.failedActions(failed) : '';
       if (marker.dataset.icon !== icon) {
         marker.dataset.icon = icon;
         marker.innerHTML = glyph(activityIcons[icon] ?? Terminal, 15);
       }
       if (name.textContent !== label) name.textContent = label;
-      const amount = entries.length > 1 ? '×' + entries.length : '';
+      if (launched && !asyncTag) {
+        asyncTag = element('b', 'rua-async', 'asyn');
+        asyncTag.title = t.asyncMotion;
+        asyncTag.setAttribute('aria-label', t.asyncMotion);
+        name.after(asyncTag);
+      }
+      const amount = !launched && entries.length > 1 ? '×' + entries.length : '';
       if (count.textContent !== amount) count.textContent = amount;
-      const detail = previews ? t.previewResults(completed - failed, failed) : (extra ?? '');
+      const detail = previews
+        ? t.previewResults(completed - failed, failed)
+        : [first?.action, extra].filter(Boolean).join(' ');
       if (hint.textContent !== detail) hint.textContent = detail;
       row.classList.toggle('robot-motion', !!view.robot);
       row.classList.toggle('source', !!source);
       row.classList.toggle('pending', pending);
       row.classList.toggle('failed', !!failed);
       const progress = view.waiting ? t.waiting : t.executing;
-      const state = pending ? progress : failed ? t.actionFailed : t.actionSucceeded;
+      const state = pending ? progress : interrupted ? t.interrupted : failed ? t.actionFailed : t.actionSucceeded;
       if (status.title !== state) {
         status.title = state;
         status.setAttribute('aria-label', state);
         if (pending) status.textContent = state;
-        else status.innerHTML = glyph(failed ? Caution : Check, 15);
+        else {
+          status.innerHTML = glyph(interrupted ? PauseOne : failed ? Caution : Check, 15);
+          if (interrupted) status.append(element('span', 'rua-interrupted', state));
+        }
       }
       const tooltip = [label, detail, state].filter(Boolean).join('\n');
       if (title.title !== tooltip) title.title = tooltip;
@@ -331,6 +347,19 @@ function executionBody(panel, phase, binding, item, signal) {
   const body = element('div', 'rua-run-body');
   const { track } = horizontalList(body, 'rua-lenses', { fade: 18 });
   const buttons = new Map();
+  function recording() {
+    for (const { id, key } of phase.cameras) {
+      const chip = buttons.get(id);
+      if (!chip) continue;
+      const camera = key ? cameraSide(key) : 'external/' + id;
+      const active = signal && !signal.aborted && isRecording(item.capabilities, camera);
+      const badge = chip.querySelector('.rua-rec');
+      if (!!badge === !!active) continue;
+      if (active) chip.append(element('small', 'rua-rec', 'REC'));
+      else badge.remove();
+      chip.setAttribute('aria-label', active ? chip.title + ' REC' : chip.title);
+    }
+  }
   function cameras() {
     updateKeyedList(
       track,
@@ -361,8 +390,10 @@ function executionBody(panel, phase, binding, item, signal) {
       'x',
     );
     syncPreviews(body);
+    if (item.capabilities?.recording) recording();
   }
   cameras();
+  if (item.capabilities?.recording) signal?.addEventListener('abort', recording, { once: true });
   panel.ontoggle = () => {
     if (panel.open) syncPreviews(body);
   };
@@ -402,7 +433,7 @@ function executionBody(panel, phase, binding, item, signal) {
     };
   }
   panel.append(body);
-  return { cameras, append, post };
+  return { cameras, append, post, recording };
 }
 
 export function execution(box, item, binding, index, follow) {
@@ -460,12 +491,13 @@ export function execution(box, item, binding, index, follow) {
   const images = metric(Picture, 'rua-extra');
   const chat = metric(Message, 'rua-extra');
   function stats() {
-    actions(String(phase.count), t.actions(phase.count, phase.failed));
+    actions(String(phase.count), t.actionCount + ' · ' + phase.count);
     errors(phase.failed, t.failedActions(phase.failed));
     images(phase.frames, t.observations + ' ' + phase.frames);
     chat(phase.messages.length, t.teamChat + ' ' + phase.messages.length);
   }
   function tick() {
+    if (item.capabilities?.recording) body?.recording();
     const seconds = phase.elapsed ?? Math.max(0, Math.floor((Date.now() - phase.start) / 1000));
     clock(
       playbackTime(seconds),
@@ -474,10 +506,10 @@ export function execution(box, item, binding, index, follow) {
   }
   panel.append(header);
   box.append(panel);
+  let body;
   stats();
   tick();
   const calls = [];
-  let body;
   function populate() {
     body = executionBody(panel, phase, binding, item, lifetime?.signal);
     for (const call of calls) body.append(call)();
@@ -534,6 +566,12 @@ export function execution(box, item, binding, index, follow) {
       header.removeAttribute('tabindex');
       phase.elapsed = Math.round((Date.now() - phase.start) / 1000);
       tick();
+    } else {
+      phase.count = phase.failed = 0;
+      for (const call of calls) {
+        for (const step of call.steps ?? []) countMotion(phase, step);
+      }
+      stats();
     }
     panel.open = false;
     header.classList.add('rua-summary');

@@ -38,7 +38,10 @@ export async function readyRuntime(id, signal, chat) {
     ...current.beginAgentTask?.(signal, chat, current),
     requestPanel: (title, done) => current.requestPanel(title, done, chat),
   };
-  if (chat.binding) context.sleep = () => session.sleep(chat, signal);
+  if (chat.binding) {
+    context.sleep = () => session.sleep(chat, signal);
+    context.ruaSession = session.ruaSession;
+  }
   scopes.set(signal, { live, context, chat, revision: live.revision, backend: live.status().backend });
   return context;
 }
@@ -54,7 +57,6 @@ export function mountAgent(context, editor, showChat, createChat, setColumn, pic
   } else if (previousScene !== id) {
     session.newChat();
   }
-  instance.ruaSession = session.ruaSession;
   const preview = () => session.preview(instance.cameraPreviews.selected());
   if (instance.cameraPreviews) {
     instance.cameraNodes.events.addEventListener('preview', preview);

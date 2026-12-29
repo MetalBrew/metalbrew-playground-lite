@@ -14,9 +14,10 @@ import { directory } from './storage.js';
 import { runtime, openScene, readyRuntime } from './host.js';
 import { fetchResource, searchAvailable, searchWeb } from './web.js';
 import { scene } from '../workspace/scene.js';
-import { observe, viewImage } from '../workspace/observation.js';
+import { defaultIK } from '../workspace/ik.js';
+import { observe } from '../workspace/observation.js';
 import { askUser } from './request.js';
-import { skills, skillGroups } from './skills.js';
+import { skills, skillGroups, ruaGuide } from './skills.js';
 import { loadSpeechKey } from '../authoring/api-config.js';
 
 const path = z.string().check(z.minLength(1)),
@@ -55,26 +56,24 @@ function settings(ctx, input = {}) {
 
 export function skillText(id, ctx, binding, options = {}) {
   const skill = skills.find((skill) => skill.id === id);
-  if (id === 'rua') {
-    const robots = (ctx.status().robots ?? []).filter((r) => !binding || r.id === binding.id);
-    const mounted = new Set(robots.flatMap((r) => Object.values(r.tools)));
-    if (binding) {
-      for (const type of ['gripper', 'wuji_hand2']) if (mounted.has(type)) mounted.add(type + '_session');
-    }
+  if (id === 'rua' && binding) {
+    const robot = ctx.status().robots.find((r) => r.id === binding.id);
+    const mounted = new Set(Object.values(robot.tools));
+    if (mounted.has('wuji_hand2')) mounted.add('wuji_hand2_session');
     if (options.cad !== false) mounted.add('cad');
-    if (binding && options.gripDetection !== false) {
+    if (options.recording !== false) {
+      mounted.add('recording');
+      if (mounted.has('wuji_hand2')) mounted.add('hand_recording');
+    }
+    if (options.gripDetection !== false) {
       if (mounted.has('gripper')) mounted.add('watch_grip');
       if (mounted.has('wuji_hand2')) mounted.add('watch_hand');
     }
-    if (!binding || options.keyik) {
+    if ((options.ik ?? defaultIK) === 'keyik') {
       mounted.add('keyik');
       if (mounted.has('wuji_hand2')) mounted.add('wuji_hand2_keyik');
     }
-    const guide = skill.render(mounted);
-    return binding
-      ? guide
-      : '从 inspect_environment().robots 选择一台机器人，用 run 执行 from metalbrew_sdk.rua import RUA 和 robot = RUA(instance="ID") 完成绑定。\n' +
-          guide;
+    return ruaGuide.render(mounted);
   }
   if (id !== 'motion' || !ctx.motion) return skill?.text;
   if (ctx.motion.video) return skill.render(new Set(['video']));
@@ -429,22 +428,6 @@ export async function createTools(
         ...access,
       },
       (input) => active(input, true).cameraNodes.agent(input, signal),
-    );
-    action(
-      ctx.ruaSession && state.robots?.length && 'core',
-      'rua_session',
-      'List RUA sessions, read visible conversation text, send a message as Agent (starts or wakes the RUA), or stop it. Current project and backend only. Use image for one photo path from /media or workspace. Only stop when the user requests it.',
-      {
-        action: z.enum(['list', 'read', 'send', 'stop']),
-        robot: z.optional(path),
-        text: z.optional(path),
-        image: z.optional(path),
-        ...access,
-      },
-      async (input) => {
-        const photo = input.image && (await viewImage(await read(input.image))).image;
-        return active(input).ruaSession({ ...input, photo });
-      },
     );
     action(
       ctx.execution.job?.signal === signal && 'core',

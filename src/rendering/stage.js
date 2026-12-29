@@ -1392,6 +1392,7 @@ async function loadModel(
   return {
     scene,
     viewport,
+    customRendering: !!(viewport || extension?.initialize),
     update,
     bodies,
     skins,

@@ -169,6 +169,7 @@ export function createNotebook({
       real: !!sim2real,
       switching,
       robots: latestMeta.robots,
+      snapshot: latestFrame,
       devices: paired,
     }),
     changed() {
@@ -571,6 +572,7 @@ export function createNotebook({
     onError(message);
   }
   function mountWorld(render, assembly) {
+    elements.ui.configureSimulation(latestMeta.simulation, visual.customRendering);
     objects?.select(null);
     cancelPlacement?.();
     if (!switching) create?.backend();
@@ -614,7 +616,6 @@ export function createNotebook({
         pendingLayout = null;
         forceInput?.cancel();
         latestMeta = data.meta;
-        elements?.ui.configureSimulation(latestMeta.simulation);
         if (!latestMeta.robots.some((r) => r.id === selected)) selected = latestMeta.robots[0]?.id;
         mountWorld(data.render);
       } else if (data.type === 'selection') {
@@ -651,6 +652,7 @@ export function createNotebook({
         if (visual) {
           renderFrame(data);
           layer?.update(data.poses);
+          cameraNodes.events.dispatchEvent(new Event('snapshot'));
           forceInput?.update();
           stage?.update();
         }
@@ -660,7 +662,6 @@ export function createNotebook({
         clearLab('Runtime reloaded');
         loaded = true;
         latestMeta = data.meta;
-        elements?.ui.configureSimulation(latestMeta.simulation);
         selected = data.selected;
         if (visual) mountWorld(data.render);
         else initialRender = data.render;
@@ -1074,7 +1075,11 @@ export function createNotebook({
     if (batch && !elements.detail.hidden) follow?.start();
     const { changes, done } = execution.begin(owner, name);
     if (backend === 'real') {
-      if (owner === 'agent') permission.set(tasks.permissionFor(turns()).mode);
+      if (owner === 'agent') {
+        const chat = turns();
+        // Full access in a bound RUA chat never applies to a workspace script.
+        permission.set(chat.binding ? 'read' : tasks.permissionFor(chat).mode);
+      }
       permission.begin(owner, cells.map((c) => sourceText(c.source)).join('\n\n'), paired);
     }
     send('run', {
@@ -1148,7 +1153,6 @@ export function createNotebook({
   function mount({ interaction, detail, ui, preview }) {
     window.addEventListener('languagechange', changeLanguage);
     elements = { interaction, detail, ui };
-    ui.configureSimulation(latestMeta.simulation);
     ui.configurePython(python);
     interaction.classList.remove('preparing');
     detail.classList.add('notebook-window');
@@ -1548,7 +1552,7 @@ export function createNotebook({
       picker: topbar.picker,
       setTeleop(method, robot) {
         if (!method) ui.endTeleop();
-        control({ type: 'teleop', enabled: !!method });
+        control({ type: 'teleop', enabled: !!method, ik: topbar.picker.ik });
         if (method) ui.startTeleop(method, robot, create.leaveTeleop);
       },
       async importProject(files) {
@@ -1707,7 +1711,6 @@ export function createNotebook({
       releaseVisual = replaceVisual(next, model, cameraChanged);
       visual = model;
       handlers.message(environment);
-      elements.ui.configureSimulation(latestMeta.simulation);
       cameraNodes.refresh();
       mountWorld(initial.render, next.assembly);
       await renderFrame({ ...frame, reset: true }, !panel);

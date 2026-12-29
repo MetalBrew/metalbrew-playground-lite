@@ -93,6 +93,11 @@ def check_angle(page, editor, default):
     degrees = editor.get_by_role("spinbutton")
     slider.fill("120")
     slider.hover()
+    editor.evaluate("""async el => {
+      for (; el; el = el.parentElement)
+        await Promise.allSettled(el.getAnimations().filter(a => a.effect.getTiming().iterations !== Infinity)
+          .map(a => a.finished));
+    }""")
     box = slider.bounding_box()
     inset = slider.evaluate("el => parseFloat(getComputedStyle(el).paddingLeft) + 16")
     y = box["y"] + box["height"] / 2
@@ -282,19 +287,31 @@ def exercise(browser):
     assert "已启用 3 台" in camera.inner_text()
     assert not camera.locator("input").count()
     camera.locator("button").click()
-    assert capabilities.get_by_role("checkbox").count() == 2
+    assert "下一轮会话生效" not in capabilities.inner_text()
+    assert capabilities.locator("[name=depth]").count() == 2
+    recording = capabilities.locator("[data-key=recording] input")
+    assert recording.is_checked()
+    assert capabilities.locator("[name=record]:checked:enabled").count() == 3
+    assert not capabilities.locator('[data-key="external/Top"] [name=record]').is_checked()
+    recording.uncheck()
+    assert capabilities.locator("[name=record]:disabled").count() == 4
     for side in ("right", "left"):
         capabilities.locator(f"[data-key={side}] [name=enabled]").uncheck()
-    assert capabilities.locator("[data-key=head] input").is_disabled()
+    assert capabilities.locator("[data-key=head] [name=enabled]").is_disabled()
     assert capabilities.locator("[name=depth]:disabled").count() == 2
     for side in ("right", "left"):
         capabilities.locator(f"[data-key={side}] [name=enabled]").check()
     page.wait_for_function(
         "document.querySelectorAll('body > .focus-backdrop:not([hidden])').length === 1"
     )
-    capabilities.locator('[data-key="external/Top"] input').check()
+    capabilities.locator('[data-key="external/Top"] [name=enabled]').check()
+    recording.check()
+    assert capabilities.locator("[name=record]:checked:enabled").count() == 3
+    capabilities.locator('[data-key="external/Top"] .toggle-field:has([name=record])').click()
+    capabilities.locator('[data-key=right] .toggle-field:has([name=record])').click()
     capabilities.locator(".rua-team-bar button").first.click()
     assert "已启用 4 台" in camera.inner_text()
+    assert not recording.count()
     page.keyboard.press("Escape")
     page.evaluate("""async () => {
       const chat=storage.conversations.get(storage.ruaId('Cyan'));
@@ -305,6 +322,7 @@ def exercise(browser):
       try{
         if('external' in JSON.parse(h.card))throw Error('Dynamic metadata in static card');
         const result=await h.python({code:[
+          "assert set(robot.recording()['cameras'])=={'head','left','external/Top'}",
           "meta=robot.external_cameras()[0]",
           "assert meta['id']=='Top' and 'position' not in meta and 'target' not in meta",
           "e=robot.external('Top')",
@@ -313,6 +331,8 @@ def exercise(browser):
           "robot.look(e)"
         ].join('\\n')});
         if(!result.success||result.framesForChat.length!==1)throw Error(result.output);
+        const replay=await h.python({code:"r=robot.review(-3,0,origin='now',cam='external/Top')\\nassert r.images, r.errors"});
+        if(!replay.success)throw Error(replay.output);
         await nodes.agent({action:'access',id:'Top',robot:'Cyan',enabled:false});
         const current=await h.python({code:"assert robot.external('Top').rgb.shape==(1080,1920,3)"});
         if(!current.success)throw Error(current.output);

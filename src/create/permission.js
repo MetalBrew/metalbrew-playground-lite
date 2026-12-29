@@ -1,5 +1,5 @@
-export function createPermission(confirm, interrupt) {
-  let mode = 'read',
+export function createPermission(confirm, interrupt, fixedMode) {
+  let mode = fixedMode ?? 'read',
     run;
   const end = () => {
     run?.controller.abort();
@@ -9,7 +9,7 @@ export function createPermission(confirm, interrupt) {
     if (!['read', 'ask', 'full'].includes(next)) throw Error('Unknown access level');
     const active = run?.agent;
     if (active) end();
-    mode = next;
+    mode = fixedMode ?? next;
     if (active) interrupt();
   };
   return {

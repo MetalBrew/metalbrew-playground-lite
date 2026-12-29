@@ -244,7 +244,7 @@ async function imageParts(info, data, resized, recalled = false) {
     tiles?.length > 1 &&
       tiles.some(([w, h]) => w !== tiles[0][0] || h !== tiles[0][1]) &&
       'tiles=' + tiles.map((size) => size.join('×')).join(','),
-    elapsed != null && '+' + elapsed + 's',
+    elapsed != null && (elapsed >= 0 ? '+' : '') + elapsed + 's',
     capture != null && 't=' + (typeof capture === 'number' ? +capture.toFixed(4) : capture),
     crop && 'ROI=' + crop,
     reference && 'reference=' + JSON.stringify(reference),

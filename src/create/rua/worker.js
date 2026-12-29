@@ -89,7 +89,7 @@ self.onmessage = ({ data }) => {
     const runtime = await ready;
     if (!runtime) return;
     const run = (code, partial) =>
-      runtime.execute.callPromising(code, partial, data.keyik, data.autoObserve, data.team);
+      runtime.execute.callPromising(code, partial, data.ik, data.autoObserve, data.team, data.recording);
     if (data.skills && (await run(data.skills, false)) == null) prefix = null;
     let saved;
     if (prefix !== null) {

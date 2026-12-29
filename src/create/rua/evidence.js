@@ -1,10 +1,27 @@
+import { seconds } from './clock.js';
+
 // Entries are owned by their turn. Branching a conversation only inherits earlier turns.
 const labelPattern = /^[\p{L}\p{N}_-]{1,40}$/u;
-const now = () => Math.round(performance.timeOrigin + performance.now());
+
+// Report once with the action ID, even when join() is delayed or its result is discarded.
+const feedbackKeys = [
+  'warning', 'ok', 'duration', 'at', 'anchor_at', 'error_m', 'anchor_error_m', 'err_deg',
+  'width_m', 'effort', 'delta_width_m', 'delta_effort', 'tcps', 'ik_error',
+];
+
+function motionFeedback(op, result) {
+  if (!result || result.submitted === false || !['goto', 'arc', 'gripper'].includes(op)) return;
+  const values = {};
+  for (const key of feedbackKeys) {
+    if (result[key] != null) values[key] = result[key];
+  }
+  if (Object.keys(values).length)
+    return JSON.stringify(values, (_, value) => (typeof value === 'number' ? +value.toFixed(5) : value));
+}
 
 export function evidenceStore(chat, item) {
   const turn = chat.length;
-  const records = (item.evidence = { actions: [], images: [], labels: [], outputs: [] });
+  const records = (item.evidence = { actions: [], events: [], images: [], labels: [], outputs: [] });
   const images = new Map(),
     labels = new Map(),
     actions = new Map(),
@@ -19,43 +36,54 @@ export function evidenceStore(chat, item) {
   let sequence = 0,
     reported = 0,
     current;
-  function changes() {
+  function changes(failed = false) {
     const steps = records.actions.slice(reported);
+    // A launched action may finish after its first report.
     reported = records.actions.length;
+    if (current && current.end == null) reported--;
     return steps
-      .map(({ id, input, start, end, error, result }) =>
-        [
+      .map(({ id, input, start, end, error, result, rejected, interrupted }) => {
+        let status;
+        if (interrupted) status = 'interrupted';
+        else if (rejected || result?.submitted === false) status = 'rejected';
+        else if (error) status = 'outcome unknown';
+        else if (failed && end != null) status = 'completed';
+        return [
           id,
           input.op,
-          input.side,
-          end ? end - start + 'ms' : 'pending',
-          error ? 'error' : result?.submitted === false ? 'rejected' : '',
+          input.other != null ? 'both' : input.side,
+          start == null ? 'pending' : 't=' + start + '…' + (end ?? 'pending'),
+          status,
+          motionFeedback(input.op, result),
         ]
           .filter(Boolean)
-          .join(' '),
-      )
+          .join(' ');
+      })
       .join('\n');
   }
-  function begin(input) {
+  function begin(input, requested) {
     const id = 'A' + turn + '.' + (records.actions.length + 1);
-    current = { id, start: now(), input, images: [], states: [], samples: [] };
+    current = { id, requested, input, images: [], states: [], samples: [] };
     actions.set(id, current);
     records.actions.push(current);
     return current;
   }
-  function frame(data) {
-    const at = now();
+  function frame(data, now) {
+    const timestamp = data.timestamp ?? now;
+    const at = Array.isArray(timestamp) ? Math.max(...timestamp.filter(Number.isFinite)) : timestamp;
     const id = 'I' + turn + '.' + ++sequence;
-    const action = data.review ? actions.get(data.review.action) : current;
+    const action = data.review
+      ? actions.get(data.review.action)
+      : records.actions.findLast((a) => a.start <= at);
     data.observation = {
       id,
       at,
       action: action?.id,
       review: data.review?.origin,
-      elapsed: (at - (action?.start ?? item.sent)) / 1000,
+      elapsed: action ? seconds(at - action.start) : undefined,
       camera: data.camera,
       crop: data.crop,
-      timestamp: data.timestamp,
+      timestamp,
       tiles: data.tiles ?? undefined,
     };
     action?.images.push(id);
@@ -183,6 +211,8 @@ export function evidenceStore(chat, item) {
     if (cited.size) item.citations = [...cited.values()];
   }
   return {
+    turn,
+    records,
     begin,
     changes,
     frame,

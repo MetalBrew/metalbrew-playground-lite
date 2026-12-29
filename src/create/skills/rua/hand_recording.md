@@ -1,0 +1,1 @@
+- 灵巧手曲线图 T-I 为拇食指距。要细查，可按动作截取 r=robot.review(action=-1,cam=[],side=side,samples=8,show=False)，用 [(x["t"],x[side].get("gaps_m")) for x in r.curve] 查看拇指到各对指的间距。每侧另有可用的 angles、target（弧度）和 effort，按拇指到小指排列为 5×4。可比较某指关节跟随偏差、负载和物体相对运动，缺值表示无反馈。

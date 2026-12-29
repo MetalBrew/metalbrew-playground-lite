@@ -2,7 +2,7 @@ import motionDesign from '../scenes/D01_motion_generation/motion-design.md?raw';
 import robotGuide from '../scenes/D01_motion_generation/robot.md?raw';
 
 const sources = import.meta.glob('./skills/*/*.md', { eager: true, query: '?raw', import: 'default' });
-export const skills = Object.entries(sources)
+const guides = Object.entries(sources)
   .filter(([path]) => path.endsWith('/SKILL.md'))
   .map(([path, source]) => {
     const [zh, en] = source.split('\n')[0].slice(2).split(' / ');
@@ -17,13 +17,15 @@ export const skills = Object.entries(sources)
     return { id, zh, en, render, text: render() };
   });
 
+export const skills = guides.filter((s) => s.id !== 'rua');
+export const ruaGuide = guides.find((s) => s.id === 'rua');
+
 export const skillGroups = {
   automation: ['simulation', 'files'],
   control: ['devices', 'simulation'],
   experiments: ['simulation'],
   motion: ['video', 'simulation'],
   real: ['devices', 'cameras'],
-  rua: ['cameras'],
   scene: ['simulation', 'devices', 'files', 'web'],
   vision: ['simulation', 'cameras'],
   workshop: ['workshop', 'simulation', 'devices', 'files'],

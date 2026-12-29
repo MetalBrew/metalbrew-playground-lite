@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { editLayout } from '../../src/workspace/layout.js';
 import {
+  recordingSelected,
   ruaCapabilities,
   turnCapabilities,
   validateCapabilities,
@@ -9,16 +10,29 @@ import {
 import { createHarness } from '../../src/create/rua/harness.js';
 
 test('RUA defaults are per robot and settings follow layout edits', () => {
-  const config = { ruaCapabilities: { Cyan: { keyik: true, cameras: { left: { depth: false } } } } };
+  const config = { ruaCapabilities: { Cyan: { ik: 'off', cameras: { left: { depth: false } } } } };
   validateCapabilities(config);
   assert.deepEqual(ruaCapabilities(config, 'Amber'), {
-    keyik: false,
+    ik: 'keyik',
+    recording: true,
     cad: true,
     gripDetection: true,
     autoObserve: true,
     team: true,
   });
-  for (const invalid of [{ camera: false }, { keyik: 1 }, { cameras: { top: {} } }, { models: { cup: {} } }])
+  const defaults = ruaCapabilities(config, 'Cyan');
+  assert.equal(defaults.ik, 'off');
+  assert.ok(recordingSelected(defaults, 'left', 'sim'));
+  assert.ok(!recordingSelected(defaults, 'external/Top', 'sim'));
+  assert.ok(recordingSelected(defaults, 'external/Top', 'real'));
+  assert.ok(!recordingSelected({ recordCameras: { 'external/Top': false } }, 'external/Top', 'real'));
+  for (const invalid of [
+    { recordCameras: { other: true } },
+    { camera: false },
+    { ik: 'policyik' },
+    { cameras: { top: {} } },
+    { models: { cup: {} } },
+  ])
     assert.throws(() => validateCapabilities({ ruaCapabilities: { Cyan: invalid } }));
   const renamed = editLayout(config, { action: 'edit', id: 'Cyan', name: 'New' });
   assert.deepEqual(renamed.ruaCapabilities, { New: config.ruaCapabilities.Cyan });

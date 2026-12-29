@@ -178,7 +178,7 @@ Worker 中的运行时结构、物理钩子和重载行为见 [JavaScript 运行
 - 空闲 SIM 的 Worker 执行消息，发布新帧并返回仿真状态。例程专属消息由 `scene/scripts/physics.js` 的 `message(runtime, message)` 校验参数并在需要时更新正向动力学。稳定后才能判定的结果可通过 `inspect_environment().simulation` 复查。
 - 只有按钮的面板可从 `@lite/shared/scene-command.js` 导入 `panelCommands`，用 `export const sceneCommand = panelCommands({ objects: '重置物体' })` 绑定操作与说明。公共指令包括仅重置物体的 `objects`、仅重置选中机器人动作的 `reset-motion` 和 `open-hands`。其他按钮默认把动作名作为消息类型。
 
-以 [C02](../../scenes/C02_desk_tidy/scripts/index.js) 为例，`scene_command({"action":"scatter","seed":42})` 对应「按种子摆放」，`next-seed` 换一组，`reference` 摆出整理参考。核对 `deskSeed`、`reference` 和 `sorted`。本地可用 `call tools '{"name":"scene_command"}'` 查询当前参数。
+以 [C02](../../scenes/C02_desk_tidy/scripts/index.js) 为例，`scene_command({"action":"clutter","seed":42})` 对应默认的「凌乱摆放」，`scatter` 复现旧版「分散摆放」。`next-seed` 保持摆放模式换一组，`reference` 摆出整理参考。核对 `deskSeed`、`cluttered`、`reference` 和 `sorted`。本地可用 `call tools '{"name":"scene_command"}'` 查询当前参数。
 
 ### 场景坐标与视角
 

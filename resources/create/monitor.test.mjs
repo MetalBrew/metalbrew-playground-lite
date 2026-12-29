@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gripCurve, handCurve, monitor } from '../../src/create/rua/monitor.js';
+import { evidenceStore } from '../../src/create/rua/evidence.js';
 import { roiTracker } from '../../src/vision/roi-tracker.js';
 
 test('jaw history ignores repeats, separates gaps and expires samples', () => {
@@ -152,10 +153,14 @@ test('a close with a measured gap starts a grip watch that survives previews, re
   await send(close, { width_m: 0.001 });
   assert(!callback);
   await send(close, held);
-  callback({ time: 1, ...held });
-  assert.equal(m.compactDelay(), 'feedback');
+  for (const [time, width_m] of [[0.8, 0.079], [0.85, 0.069], [0.9, 0.064], [1, held.width_m]])
+    callback({ time, width_m });
+  assert(!m.receive());
+  assert.equal(m.snapshot().sensors['grip.left'].phase, 'settling');
+  const settling = await send({ op: 'goto' }, { width_m: held.width_m, delta_width_m: -0.016 });
+  assert(!settling.warning);
   callback({ time: 1.1, ...held });
-  callback({ time: 1.2, ...held });
+  callback({ time: 1.21, ...held });
   assert.equal(m.compactDelay(), undefined);
   callback({ time: 1.25, ...held, width_m: held.width_m - 0.0015 });
   assert.equal(m.compactDelay(), 'grip');
@@ -164,15 +169,20 @@ test('a close with a measured gap starts a grip watch that survives previews, re
   await send({ op: 'goto', grip: 'open' }, { ok: false, submitted: false });
   assert.equal(callback, first);
   assert(!m.receive());
+  callback({ time: 1.3, width_m: 0.059 });
+  const drop = m.receive();
+  assert.equal(drop.data.events[0].alert, 'closing_trend');
+  drop.acknowledge();
+  for (const [i, width_m] of [0.058, 0.0581, 0.056, 0.055, 0.055, 0.055].entries())
+    callback({ time: 1.4 + i / 10, width_m });
+  assert(!m.receive());
+  assert.equal(m.snapshot().sensors['grip.left'].phase, 'settled');
   callback({ time: 7, width_m: 0, effort: 0 });
   const event = m.receive();
   assert.equal(event.data.events[0].alert, 'closed');
   event.acknowledge();
-  const empty = await send({ op: 'goto' }, { ok: true, width_m: 0, delta_width_m: 0, error_m: 0.001 });
-  assert.equal(empty.warning, 'possible_slip');
-  assert.equal(m.receive().data.events[0].alert, empty.warning);
-  const retreat = await send({ op: 'goto' }, { ok: true, width_m: 0, delta_width_m: 0 });
-  assert(!retreat.warning);
+  const empty = await send({ op: 'goto' }, { ok: true, width_m: 0, delta_width_m: -0.06, error_m: 0.001 });
+  assert(!empty.warning && !m.receive(), 'the closed event already reported this drop');
   await send({ op: 'gripper', opening: 0.078 }, { width_m: 0.078 });
   assert(!callback);
   await m.request({
@@ -191,11 +201,13 @@ test('motion feedback reaches Python and the next model step even without printe
   const lifetime = new AbortController();
   const result = { ok: true, width_m: 0.00496, delta_width_m: -0.05775, effort: 0.061, error_m: 0.00039 };
   const live = { rua: async () => ({ json: JSON.stringify(result) }) };
-  const m = monitor(live, {}, null, lifetime.signal);
+  const evidence = evidenceStore([{}], {});
+  const m = monitor(live, {}, null, lifetime.signal, {}, evidence);
   const payload = JSON.stringify({ op: 'goto', side: 'left' });
   const reply = JSON.parse((await m.execute(payload)).json);
   assert.equal(reply.ok, true);
   assert.equal(reply.warning, 'possible_slip');
+  assert.match(evidence.changes(), /A1\.1 goto left .*possible_slip.*"delta_width_m":-0.05775/);
   assert.equal(m.receive().data.events[0].width_m, result.width_m);
   result.error_m = 0.04806;
   const manual = monitor(live, {}, null, lifetime.signal, { gripDetection: false });
@@ -204,9 +216,12 @@ test('motion feedback reaches Python and the next model step even without printe
   assert.equal(feedback.width_m, result.width_m);
   result.delta_width_m = 0;
   m.launch(payload);
+  assert.match(evidence.changes(), /A1\.2 goto left .*pending/);
   const joined = await m.request({ op: 'join' });
   assert.equal(joined.motion, 'completed');
   assert.equal(joined.result.warning, 'position_error');
+  assert.match(evidence.changes(), /A1\.2 goto left .*position_error.*"error_m":0.04806.*"effort":0.061/);
+  assert.equal(evidence.changes(), '');
   assert.equal(m.receive().data.events.at(-1).alert, 'position_error');
   lifetime.abort();
 });

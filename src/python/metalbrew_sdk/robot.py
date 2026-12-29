@@ -344,7 +344,11 @@ class Robot:
         ip=None,
         instance=None,
         model=None,
+        ik="keyik",
     ):
+        if ik != "keyik":
+            raise ValueError(f"Unavailable IK solver: {ik}")
+        self.ik = ik
         if instance is not None and ip is not None:
             raise ValueError("Specify instance or ip")
         if ip is not None:
@@ -500,7 +504,9 @@ class Robot:
     def keyik_path(self, start, targets):
         names = self.body_names
         angles = dict(zip(names, start[self.body_axes].tolist(), strict=True))
-        result = wait(self.backend.transport.solve, angles, targets.ravel()).to_py()
+        result = wait(
+            self.backend.transport.solve, angles, targets.ravel(), self.ik
+        ).to_py()
         if "why" in result:
             raise KeyIKError(result)
         frames = np.asarray(result["frames"]).reshape(-1, len(names))

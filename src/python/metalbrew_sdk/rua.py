@@ -350,6 +350,7 @@ class RUA(Vision):
         anchor=None,
         side="right",
         speed=0.15,
+        profile="normal",
         linear=True,
         dry_run=False,
     ):
@@ -392,6 +393,7 @@ class RUA(Vision):
             grip=grip,
             hand=hand,
             speed=speed,
+            profile=profile,
             linear=linear,
             dry_run=dry_run,
         )
@@ -412,6 +414,7 @@ class RUA(Vision):
         axis="z",
         side="right",
         speed=0.15,
+        profile="normal",
         grip=None,
         hand=None,
         dry_run=False,
@@ -430,6 +433,7 @@ class RUA(Vision):
                 center=np.asarray(center, float).reshape(3).tolist(),
                 turn=(axis * (math.radians(angle) / length)).tolist(),
                 speed=speed,
+                profile=profile,
                 grip=grip,
                 hand=hand,
                 dry_run=dry_run,

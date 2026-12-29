@@ -11,9 +11,14 @@ const unavailable = (code) => [403, 404, 405, 501].includes(code);
 const key = (config, socket) => [config.baseUrl, protocol(config), config.model, !!socket].join('|');
 export const nativeWindow = (message) => message?.[windowKey];
 
-export function nativeInput(messages) {
+export function nativeInput(messages, developer) {
   const window = nativeWindow(messages[0]);
-  return window ? { prefix: window.output, messages: messages.slice(1) } : { messages };
+  // The Responses prefix lives on the wire only, before any restored provider window.
+  // Native compaction receives its own instructions separately and never packs this message.
+  const prefix = developer
+    ? [{ role: 'developer', content: developer }, ...(window?.output ?? [])]
+    : window?.output;
+  return { prefix, messages: window ? messages.slice(1) : messages };
 }
 
 export function prependWindow(init, prefix) {
@@ -21,13 +26,6 @@ export function prependWindow(init, prefix) {
   const body = JSON.parse(init.body);
   body.input = prefix.concat(body.input);
   return { ...init, body: JSON.stringify(body) };
-}
-
-export function instructed(adapter, instructions) {
-  const openai = adapter.providerOptions?.openai;
-  return openai
-    ? { ...adapter, providerOptions: { openai: { ...openai, instructions } } }
-    : { ...adapter, instructions };
 }
 
 async function triggerOutput(response) {

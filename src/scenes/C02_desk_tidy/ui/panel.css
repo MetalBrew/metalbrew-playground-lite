@@ -15,5 +15,6 @@
   border-radius: var(--radius-control);
 }
 .button-row {
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }

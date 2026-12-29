@@ -19,4 +19,4 @@
 
 全局 Agent 的工具图片随历史保留至上下文整理。需要旧图时读 `/media/index.jsonl` 查路径，再用 `read_file` 打开原图。大型或合并重复行的输出可按返回路径分段读取。
 
-用 `read_file(path="/skills/vision/SKILL.md")` 读取专项方法并启用相关可用工具。替换 vision 可查其他技能。选择技能不会打开其他项目。专用 RUA 会话只执行隔离的 Python，普通聊天可用 rua_session 与它协作。实际接口以当前环境及对应源码为准。
+用 `read_file(path="/skills/vision/SKILL.md")` 读取专项方法并启用相关可用工具。替换 vision 可查其他技能。选择技能不会打开其他项目。专用 RUA 会话只执行隔离的 Python。实际接口以当前环境及对应源码为准。

@@ -197,14 +197,16 @@ export function saveController(slot) {
     openHands: slot.openHands,
     period: slot.period,
     liftTarget: slot.liftTarget,
-    commands: slot.commands,
+    command: slot.command,
     position: slot.position,
     positionMode: slot.positionMode,
   });
 }
 
 export function restoreController(slot, state) {
-  const { robot, ...values } = structuredClone(state);
+  const { robot, command, ...values } = structuredClone(state);
+  // The actuator rows in slot.commands must stay views of the SDK write buffer.
+  slot.command.set(command);
   Object.assign(slot, values);
   slot.robot.restore(robot);
 }

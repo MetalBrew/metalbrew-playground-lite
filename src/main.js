@@ -956,7 +956,7 @@ async function loadSelection(
     metadata = first.metadata;
     targets = first.targets;
     snapshot = first;
-    ui.configureSimulation(metadata.simulation);
+    ui.configureSimulation(metadata.simulation, nextVisual.customRendering);
     ready = true;
     ui.wristCameras.setScene(metadata.wristCameras);
     ui.observe(first.status);

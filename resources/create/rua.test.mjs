@@ -47,6 +47,15 @@ test('RUA activity presents measured arguments and distinguishes a preview from 
   assert.equal(label('gripper', { opening: 0.032 })[2], '32 mm');
   assert.equal(label('gripper', { opening: 'close' })[0], '闭合右夹爪');
   assert.equal(label('write', { count: 20 })[2], '20 个关节');
+  assert.deepEqual(label('launch', { action: 'goto' }), ['移动机械臂', 'move']);
+  assert.deepEqual(
+    label('launch', { action: 'goto', params: { side: 'left', by: [0, 0, 0.05] } }),
+    ['移动左臂', 'move', '抬升 5 cm'],
+  );
+  assert.deepEqual(
+    label('launch', { action: 'write', params: { head: { head_pitch_joint: 1.1 } } }, 'en'),
+    ['Turn head', 'robot', 'Pitch 63.03°'],
+  );
   assert.equal(label('unknown'), undefined);
 });
 
@@ -106,18 +115,18 @@ test('RUA promotes the source row in place and keeps serial actions separate bet
   recordActivity(call, { done: true });
   for (let i = 0; i < 120; i++) {
     recordActivity(call, { method: 'monitor', args: { timeout: i } });
-    if (i % 3 === 0) assert.equal(paint().count, i + 2);
+    if (i % 3 === 0) assert.equal(paint().count, 0);
     recordActivity(call, { done: true, failed: i === 30, result: i });
   }
   call.result = 'OK';
-  assert.deepEqual(paint(), { count: 122, failed: 1, state: 'thinking' });
+  assert.deepEqual(paint(), { count: 0, failed: 0, state: 'thinking' });
   assert.equal(rows.size, 122);
   assert.equal([...rows][32].entries[0].step.result, 30);
   append({ result: 'OK', steps: [{ method: 'monitor', done: true }] })();
   assert.equal(rows.size, 123);
   assert.deepEqual(append({ result: 'Traceback', failed: true })(), {
-    count: 124,
-    failed: 2,
+    count: 0,
+    failed: 0,
     state: 'thinking',
   });
 });
@@ -139,7 +148,8 @@ test('RUA distinguishes explicit waits from model thinking and prioritizes concu
   refresh();
   const call = { steps: [{ method: 'wait_for', concurrent: true }] };
   assert.equal(append(call)().state, 'executing');
-  completeMotion(motion, { motion: 'completed' });
+  completeMotion(motion, { motion: 'completed', time: 1.382, elapsed: 1.1 });
+  assert.equal(motion.start, 0.282);
   assert.equal(refresh().state, 'waiting');
 });
 
@@ -149,7 +159,7 @@ test('A repeated batch folds across streamed updates, preserving results and sep
   const paint = append(call);
   for (let i = 0; i < 120; i++) {
     recordActivity(call, { method: 'state', sourceEnd: call.code.length });
-    assert.equal(paint().count, i);
+    assert.equal(paint().count, 0);
     recordActivity(call, { done: true, failed: i === 30, result: i });
     paint();
   }
@@ -160,11 +170,11 @@ test('A repeated batch folds across streamed updates, preserving results and sep
   for (const step of [
     { method: 'state', sourceEnd: 55 },
     { method: 'goto', sourceEnd: 55, args: { dry_run: true } },
-    { method: 'goto', sourceEnd: 55 },
+    { method: 'goto', action: 'A1.1', sourceEnd: 55 },
   ])
     recordActivity(call, step);
   call.result = 'OK';
-  assert.deepEqual(paint(), { count: 123, failed: 1, state: 'thinking' });
+  assert.deepEqual(paint(), { count: 1, failed: 0, state: 'thinking' });
   assert.equal(rows.size, 4);
   const history = timeline();
   assert.deepEqual(history.append(call)(), paint());
@@ -173,6 +183,25 @@ test('A repeated batch folds across streamed updates, preserving results and sep
     [...history.rows].map((r) => !!r.robot),
     [false, false, false, true],
   );
+});
+
+test('A delayed join stays with its motion, even across a review and thousands of projections', () => {
+  const { rows, append } = timeline();
+  const invalid = { method: 'launch', failed: true, done: true };
+  assert.equal(append({ result: 'Invalid arguments', steps: [invalid] })().count, 0);
+  const motion = { method: 'launch', motion: 'running', done: true };
+  const refresh = append({ result: 'submitted', steps: [motion] });
+  refresh();
+  const steps = Array.from({ length: 10010 }, () => ({ method: 'to_world', sourceEnd: 1, done: true }));
+  steps.unshift({ method: 'review', done: true });
+  assert.equal(append({ result: 'OK', steps })().count, 0);
+  completeMotion(motion, { motion: 'completed', action: 'A1.1' });
+  assert.equal(refresh().count, 1);
+  const join = { method: 'join', result: { action: 'A1.1' }, done: true };
+  assert.equal(append({ result: 'OK', steps: [join] })().count, 1);
+  assert.equal(rows.size, 4);
+  assert.deepEqual([...rows][1].entries.map(({ step }) => step.method), ['launch', 'join']);
+  assert.equal([...rows][3].entries.length, 10010);
 });
 
 test('An acknowledged launch stays pending and only overlaps concurrent work, including across cells', () => {
@@ -191,13 +220,13 @@ test('An acknowledged launch stays pending and only overlaps concurrent work, in
       { method: 'monitor', done: true },
     ],
   };
-  assert.deepEqual(append(next)(), { count: 3, failed: 0, state: 'executing' });
+  assert.deepEqual(append(next)(), { count: 0, failed: 0, state: 'executing' });
   assert.equal(rows.size, 2);
   assert.equal(first.entries.length, 3);
   assert.equal(first.count, 2);
-  completeMotion(motion, { motion: 'rejected', result: { why: 'unreachable' } });
+  completeMotion(motion, { action: 'A1.1', motion: 'rejected', result: { why: 'unreachable' } });
   assert.equal(motion.error, 'unreachable');
-  assert.deepEqual(paint(), { count: 4, failed: 1, state: 'thinking' });
+  assert.deepEqual(paint(), { count: 1, failed: 1, state: 'thinking' });
   assert.equal(first.failed, 1);
   assert.equal(first.count, 3);
   const history = timeline();
@@ -275,15 +304,15 @@ test('An isolated robot worker cannot continue after a backend change or cancell
   const controller = new AbortController();
   const session = createHarness(live, controller.signal, binding, {});
   const pending = session.python({ code: 'robot.state()' });
-  assert.deepEqual(worker.data, { code: 'robot.state()', keyik: false, autoObserve: true, team: true });
+  assert.deepEqual(worker.data, { code: 'robot.state()', ik: 'keyik', autoObserve: true, recording: true, team: true });
   backend = 'real';
   await worker.onmessage({ data: { payload: '{}' } });
   await assert.rejects(pending, /Robot changed/);
   assert(worker.closed && !stopped);
   backend = 'sim';
-  const second = createHarness(live, controller.signal, binding, { capabilities: { ...ruaCapabilities(), keyik: true } });
+  const second = createHarness(live, controller.signal, binding, { capabilities: { ...ruaCapabilities(), ik: 'off' } });
   const running = second.python({ code: 'robot.state()' });
-  assert.deepEqual(worker.data, { code: 'robot.state()', keyik: true, autoObserve: true, team: true });
+  assert.deepEqual(worker.data, { code: 'robot.state()', ik: 'off', autoObserve: true, recording: true, team: true });
   const message = worker.onmessage({ data: { payload: '{}' } });
   controller.abort();
   await message;
@@ -753,15 +782,15 @@ test('REAL wrist extrinsics use only the waist and the corresponding arm', async
 
 test('caught self-collisions prompt a single recovery hint for the enabled controller', async () => {
   const binding = { project: 'scene', id: 'Cyan', backend: 'sim' };
-  for (const keyik of [false, true]) {
+  for (const ik of ['off', 'keyik']) {
     const worker = { postMessage() {}, terminate() {} };
     const live = {
       project: { id: 'scene' },
       status: () => ({ backend: 'sim', robots: [binding] }),
       prepareRua: () => worker,
     };
-    const session = createHarness(live, new AbortController().signal, binding, { capabilities: { ...ruaCapabilities(), keyik } });
-    assert.equal(JSON.parse(session.card).keyik, keyik);
+    const session = createHarness(live, new AbortController().signal, binding, { capabilities: { ...ruaCapabilities(), ik } });
+    assert.equal(JSON.parse(session.card).ik, ik);
     const pending = session.python({ code: 'attempt()' });
     const failure = (error) => worker.onmessage({ data: { activity: { done: true, failed: true, error } } });
     await failure('Self-collision: arm / waist');
@@ -770,9 +799,22 @@ test('caught self-collisions prompt a single recovery hint for the enabled contr
     await worker.onmessage({ data: { result: { success: true, output: '' } } });
     await pending;
     const hint = session.reminders();
-    assert.match(hint, keyik ? /robot\.goto/ : /robot\.write/);
+    assert.match(hint, ik !== 'off' ? /robot\.goto/ : /robot\.write/);
     assert.match(hint, /dry_run=True/);
     assert(!session.reminders());
     session.close();
   }
+});
+
+test('RUA card includes authorized model IDs without exposing scene bindings', () => {
+  const binding = { project: 'scene', id: 'Cyan', backend: 'sim' };
+  const models = { cup: { body: 'objects/cup' }, book: { body: 'objects/book', description: 'Blue' } };
+  const live = {
+    project: { id: 'scene' },
+    status: () => ({ backend: 'sim', robots: [binding], config: { models } }),
+    prepareRua: () => ({ terminate() {} }),
+  };
+  const session = createHarness(live, new AbortController().signal, binding, {});
+  assert.deepEqual(JSON.parse(session.card).models, { cup: '', book: 'Blue' });
+  session.close();
 });

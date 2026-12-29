@@ -1,3 +1,6 @@
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import { wallTime } from '../create/rua/clock.js';
+import { cameraResolution, recordingSize } from '../simulation/wrist-camera-mounts.js';
 import { msg } from '../locales/index.js';
 import { cameraEnabled, ruaCapabilities } from '../workspace/rua-capabilities.js';
 import { drawCamera } from '../sim2real/browser-camera.js';
@@ -59,17 +62,18 @@ async function readReal(camera, crop) {
     await camera.ready;
     if (!streaming(video)) throw Error('Camera offline');
     ctx = pixels(video.videoWidth, video.videoHeight);
+    time = wallTime();
     drawCamera(camera, ctx);
     sequence = video.getVideoPlaybackQuality().totalVideoFrames;
   } else {
     const frame = await connection.request('camera', { name, preview: true });
     if (!frame) throw Error(name + ': no camera frame');
+    time = wallTime();
     const bitmap = await createImageBitmap(new Blob([frame.jpeg], { type: 'image/jpeg' }));
     ctx = pixels(bitmap.width, bitmap.height);
     ctx.drawImage(bitmap, 0, 0);
     bitmap.close();
     sequence = frame.sequence;
-    time = frame.time;
   }
   const view = crop && region(ctx.canvas.width, ctx.canvas.height, crop);
   const { width, height } = view || ctx.canvas;
@@ -204,6 +208,99 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     } else if (mode === 'sim') refresh();
     else cameraEvents.dispatchEvent(new Event('change'));
   }
+  // Use the camera transform from the same physics snapshot as the displayed geometry.
+  // This needs neither an SDK round trip nor a separate scene snapshot per camera.
+  function recordingSource(robot, cam, options, clock) {
+    const mode = backend();
+    const channel = mounted(mode).find((c) => c.robot === robot && cameraSide(c.key) === cam);
+    const id = cam.startsWith('external/') && cam.slice(9);
+    if (channel ? !cameraEnabled(options, cam) : !id || !options.external?.includes(id))
+      throw Error('Camera unavailable: ' + cam);
+    const [w, h] = recordingSize;
+    if (mode === 'sim') {
+      const mount = channel && instances(mode).find((r) => r.id === robot).cameraMounts[channel.side];
+      const node = !channel && sim().find((c) => c.id === id);
+      if (!mount && !node) throw Error('Camera unavailable: ' + cam);
+      const pose = node ? virtualCamera(node) : { name: cam, fov: mount.fov, fisheye: mount.fisheye };
+      const matrix = new Matrix4(), q = new Quaternion(), p = new Vector3();
+      const local = mount && new Matrix4()
+        .makeRotationFromQuaternion(q.set(...mount.quaternion.slice(1), mount.quaternion[0]))
+        .setPosition(...mount.position);
+      const read = async (timestamp) => {
+        if (backend() !== mode) throw Error('Camera environment changed');
+        if (mount) {
+          const { poses } = state().snapshot;
+          const i = mount.body * 7;
+          q.set(poses[i + 4], poses[i + 5], poses[i + 6], poses[i + 3]);
+          matrix.makeRotationFromQuaternion(q).setPosition(p.fromArray(poses, i)).multiply(local);
+          const m = matrix.elements;
+          pose.position = [m[12], m[13], m[14]];
+          pose.rotation = [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]];
+        }
+        const rgb = await stage.captureCamera.record(pose);
+        return new VideoFrame(rgb, {
+          format: 'RGBX', codedWidth: w, codedHeight: h, timestamp, transfer: [rgb.buffer],
+        });
+      };
+      read.geometry = { resolution: cameraResolution, fisheye: pose.fisheye };
+      return read;
+    }
+    if (channel?.connection.video) {
+      const { codec, subscribe } = channel.connection.video;
+      return {
+        codec,
+        geometry: {
+          resolution: instances(mode).find((r) => r.id === robot).info.cameras[channel.name],
+          fisheye: cam === 'head',
+        },
+        subscribe: (output, error) => subscribe(channel.name, h, output, error),
+      };
+    }
+    const canvas = new OffscreenCanvas(w, h);
+    const ctx = canvas.getContext('2d', { alpha: false });
+    let sequence;
+    const read = async (timestamp) => {
+      if (backend() !== mode) throw Error('Camera environment changed');
+      let source, width, height, angle = 0;
+      if (channel) {
+        const frame = await channel.connection.request('camera', { name: channel.name, preview: true });
+        if (!frame) throw Error('Camera offline');
+        if (frame.sequence != null && sequence === frame.sequence) return;
+        sequence = frame.sequence;
+        timestamp = Math.round(clock.now() * 1e6);
+        source = await createImageBitmap(new Blob([frame.jpeg], { type: 'image/jpeg' }));
+        ({ width, height } = source);
+      } else {
+        const camera = realCameras().find((c) => c.id === id);
+        if (!camera || !streaming(camera.video)) throw Error('Camera offline');
+        source = camera.video;
+        const stamp = source.getVideoPlaybackQuality().totalVideoFrames;
+        if (stamp === sequence) return;
+        sequence = stamp;
+        width = source.videoWidth;
+        height = source.videoHeight;
+        angle = camera.rotation || 0;
+      }
+      try {
+        read.geometry = {
+          resolution: angle % 180 ? [height, width] : [width, height],
+          fisheye: cam === 'head',
+        };
+        const scale = angle % 180 ? Math.min(w / height, h / width) : Math.min(w / width, h / height);
+        ctx.clearRect(0, 0, w, h);
+        ctx.save();
+        ctx.translate(w / 2, h / 2);
+        ctx.rotate(angle * Math.PI / 180);
+        ctx.scale(scale, scale);
+        ctx.drawImage(source, -width / 2, -height / 2);
+        return new VideoFrame(canvas, { timestamp });
+      } finally {
+        ctx.restore();
+        source.close?.();
+      }
+    };
+    return read;
+  }
   async function read(id, robot, crop, options) {
     const mode = backend(),
       version = revision;
@@ -216,6 +313,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
       const pose = body
         ? await lab({ action: 'camera', camera: body.robot + '/' + body.name })
         : virtualCamera(node);
+      pose.time ??= state().snapshot.status.time;
       frame = await stage.captureCamera(pose);
       if (crop) {
         const { width, height, rgb } = frame;
@@ -247,7 +345,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
       if (mode === 'sim') {
         const poses = await Promise.allSettled(
           sources.map(async (c) =>
-            c.robot ? lab({ action: 'camera', camera: c.robot + '/' + c.name }) : virtualCamera(c),
+            c.robot ? lab({ action: 'camera', camera: c.robot + '/' + c.name }) : { ...virtualCamera(c), time: state().snapshot.status.time },
           ),
         );
         const ready = poses.filter((p) => p.status === 'fulfilled').map((p) => p.value);
@@ -271,9 +369,18 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
       return { views };
     }
     if (op === 'onboard') {
-      const match = mounted().find((c) => c.robot === robot && (c.key === id || c.lens === id));
-      if (!match || !cameraEnabled(options, cameraSide(match.key))) throw Error('Unknown onboard camera');
-      id = match.id;
+      const available = mounted().filter((c) => c.robot === robot && cameraEnabled(options, cameraSide(c.key)));
+      const exact = available.find((c) => c.key === id || c.lens === id || c.id === id);
+      const matches = exact ? [exact] : available.filter((c) => cameraSide(c.key) === id);
+      if (matches.length !== 1) {
+        const names = available.map((c) => cameraSide(c.key) + ' (' + c.lens + ')').join(', ');
+        const reason = matches.length ? 'Ambiguous' : 'Unknown';
+        throw Error(
+          `${reason} onboard camera ${JSON.stringify(id)}. Available: ${names || 'none'}. ` +
+            'robot.onboard(name) returns CameraFrame. Use frame.rgb for pixels.',
+        );
+      }
+      id = matches[0].id;
     } else if (op !== 'read' || typeof id !== 'string' || id.includes('/'))
       throw Error('Unknown camera operation');
     return cameraFrame(id, op === 'onboard' ? 'onboard' : 'external', await read(id, robot, crop, options), crop);
@@ -333,6 +440,10 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     list,
     mounted,
     onboard,
+    recordingSource,
+    get simulationTime() {
+      return state().snapshot?.status.time;
+    },
     edit,
     access,
     visible,

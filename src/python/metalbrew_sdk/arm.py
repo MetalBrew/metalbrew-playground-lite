@@ -1,4 +1,5 @@
 import math
+from bisect import bisect_right
 
 import numpy as np
 
@@ -10,6 +11,71 @@ from .jaw import CLOSED, jaw_width
 JAW_SPEED = 3.0
 POSITION_STEP = 0.008
 ANGLE_STEP = 0.06
+
+
+class PathTiming:
+    """Time along the IK polyline, in units of one waypoint interval."""
+
+    def __init__(
+        self,
+        path,
+        distance,
+        angle,
+        speed,
+        acceleration,
+        angular_acceleration,
+        dt,
+        jaw,
+        arc,
+    ):
+        self.n = n = len(path) - 1
+        delta = abs(np.diff(path, axis=0))
+        steps = np.max(delta, axis=1)
+        self.peak_joint = int(delta.argmax() % path.shape[1])
+        self.peak_step = float(steps.max())
+        # On an arc the normal component v²/r also consumes TCP acceleration.
+        if arc is not None and distance and angle:
+            radius = distance / angle
+            speed = min(speed, math.sqrt(acceleration * radius / math.sqrt(2)))
+            acceleration = math.sqrt(acceleration**2 - (speed**2 / radius) ** 2)
+        # Each segment gets its own joint speed limit. Neighbouring segments
+        # share a boundary speed reachable from both directions (v² = u² + 2as).
+        nominal = max(distance / speed, angle / 1.5, dt) / n
+        self.limited = int(np.count_nonzero(steps / 1.5 > nominal))
+        limit = 1 / np.maximum(steps / 1.5, nominal)
+        a = n / max(distance / acceleration, angle / angular_acceleration, dt**2)
+        v2 = np.minimum(np.r_[0, limit], np.r_[limit, 0]) ** 2
+        for order in (v2, v2[::-1]):
+            for i in range(n):
+                order[i + 1] = min(order[i + 1], order[i] + 2 * a)
+        v = np.sqrt(v2)
+        # Within a segment accelerate, cruise if there is room, then brake.
+        peak = np.minimum(limit, np.sqrt(a + (v2[:-1] + v2[1:]) / 2))
+        up = np.maximum(0, (peak - v[:-1]) / a)
+        down = np.maximum(0, (peak - v[1:]) / a)
+        times = np.r_[0, np.cumsum(1 / peak + (up**2 + down**2) * a / (2 * peak))]
+        duration = times[-1]
+        if jaw is not None:
+            duration = max(duration, abs(jaw[0] - jaw[1]) / JAW_SPEED)
+        self.duration = math.ceil(duration / dt - 1e-10) * dt
+        scale = self.duration / times[-1]
+        self.times = (times * scale).tolist()
+        self.v = (v / scale).tolist()
+        self.up = (up * scale).tolist()
+        self.down = (down * scale).tolist()
+        self.peak = (peak / scale).tolist()
+        self.a = a / scale**2
+
+    def at(self, t):
+        if t >= self.duration:
+            return self.n
+        i = min(bisect_right(self.times, t) - 1, self.n - 1)
+        before, after = t - self.times[i], self.times[i + 1] - t
+        if before < self.up[i]:
+            return i + before * (self.v[i] + self.a * before / 2)
+        if after < self.down[i]:
+            return i + 1 - after * (self.v[i + 1] + self.a * after / 2)
+        return i + self.peak[i] * before - self.a * self.up[i] ** 2 / 2
 
 
 class Arm:
@@ -75,8 +141,11 @@ class Arm:
         hands=None,
         other_goal=None,
         acceleration=0.8,
+        angular_acceleration=15.0,
     ):
-        if not (0 < speed < math.inf and 0 < acceleration < math.inf):
+        if not all(
+            0 < v < math.inf for v in (speed, acceleration, angular_acceleration)
+        ):
             raise ValueError("Speed and acceleration must be positive and finite")
         delta = goal.position - initial.position
         rotation = initial.rotation
@@ -140,39 +209,36 @@ class Arm:
                 fixed[:, :3] = r @ mount
                 fixed[:, 3] = second.position + u * second_delta + r @ shift
         path[1:] = robot.keyik_path(start, targets)
-        max_step = np.max(abs(np.diff(path, axis=0)))
         dt = robot.control.dt if robot.active else 1 / robot.control_hz
-        cruise = max(
-            distance / speed,
-            math.sqrt(distance / acceleration),
-            angle / 1.5,
-            max_step * n / 1.5,
+        timing = PathTiming(
+            path,
+            distance,
+            angle,
+            speed,
+            acceleration,
+            angular_acceleration,
             dt,
+            jaw,
+            arc,
         )
-        ramp = max(distance / (acceleration * cruise), min(cruise / 2, 0.1))
-        duration = cruise + ramp
-        if jaw is not None:
-            target, opening = jaw
-            duration = max(duration, abs(target - opening) / JAW_SPEED)
-        duration = math.ceil(duration / dt) * dt
         if backend.rua or backend.environment == "sim":
             backend.check_path(
                 start,
                 axes,
                 path,
                 frames=[hands] if hands else (),
-                jaw=(self.index, target, JAW_SPEED, duration, ramp)
+                jaw=(self.index, jaw[0], JAW_SPEED, timing)
                 if jaw is not None
                 else None,
             )
-        return path, duration, ramp
+        return path, timing
 
     def move(self, target, *, speed=0.15, acceleration=0.8, linear=True):
         axes = self.robot.body_axes
         with self.robot.control_session(axes=axes) as state:
             start = self.robot.angles(side=self.name)
             initial = self.pose_at(start)
-            path, duration, ramp = self.plan(
+            path, timing = self.plan(
                 start,
                 initial,
                 target_pose(target, initial),
@@ -180,7 +246,7 @@ class Arm:
                 linear,
                 acceleration=acceleration,
             )
-            return self.follow(state, path, duration, ramp)
+            return self.follow(state, path, timing)
 
     def pick_place(self, pick, place, *, clearance=0.055):
         """Grip at base XYZ. Supply a place XYZ or locate it after lifting."""
@@ -233,7 +299,7 @@ class Arm:
                 else None,
             }
 
-    def follow(self, state, path, duration, ramp, jaw=None, hands=()):
+    def follow(self, state, path, timing, jaw=None, hands=()):
         axes = self.robot.body_axes
         n = len(path) - 1
         delta = np.diff(path, axis=0)
@@ -243,21 +309,15 @@ class Arm:
             elapsed = control.elapsed + control.dt
             if jaw is not None:
                 self.gripper.command(*jaw, elapsed)
-            t = min(elapsed, duration)
-            edge = min(t, duration - t)
-            progress = edge * edge / (2 * ramp) if edge < ramp else edge - ramp / 2
-            u = progress / (duration - ramp)
-            if t > duration / 2:
-                u = 1 - u
+            t = timing.at(elapsed)
             for move in hands:
-                move(u)
-            t = n * u
+                move(t / n)
             k = min(int(t), n - 1)
             np.multiply(delta[k], t - k, out=sample)
             np.add(sample, path[k], out=sample)
             control.target[axes] = sample
 
-        self.robot.execute(duration, command, fast=True)
+        self.robot.execute(timing.duration, command, fast=True)
         q = self.kinematic_angles(state.q, required=False)
         return self.pose_at(q) if q is not None else None
 

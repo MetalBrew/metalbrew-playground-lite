@@ -11,7 +11,8 @@ import {
 } from 'three';
 import { createCameraOutput } from '../rendering/camera-output.js';
 import { emissionLayer } from '../rendering/render-state.js';
-import { cameraResolution } from '../simulation/wrist-camera-mounts.js';
+import { cameraResolution, recordingSize } from '../simulation/wrist-camera-mounts.js';
+
 export function createCameraCapture(stage) {
   const [width, height] = cameraResolution,
     near = 0.005,
@@ -112,6 +113,29 @@ export function createCameraCapture(stage) {
     }
   }
 
+  // A separate live render target avoids the 1080p RGB/depth queue and its CPU conversions.
+  // Readbacks have exclusive slots until their pixels have been flipped into a VideoFrame.
+  let video;
+  const pool = [];
+  capture.record = async (pose) => {
+    if (stage.viewport) return stage.viewport.call('record', pose);
+    const [w, h] = recordingSize;
+    video ??= createCameraOutput(stage, camera, w, h);
+    const buffer = pool.pop() ?? new Uint8Array(w * h * 4);
+    try {
+      project(pose, pose.fisheye ? 0.05 : near);
+      await stage.withCameraScene(() =>
+        stage.renderer.readRenderTargetPixelsAsync(video.render(pose.fisheye, true), 0, 0, w, h, buffer),
+      );
+      const row = w * 4;
+      const pixels = new Uint8Array(buffer.length);
+      for (let y = 0; y < h; y++)
+        pixels.set(buffer.subarray(y * row, (y + 1) * row), (h - y - 1) * row);
+      return pixels;
+    } finally {
+      if (pool.length < 4) pool.push(buffer);
+    }
+  };
   capture.jpeg = (pose) =>
     stage.viewport
       ? stage.viewport.call('jpeg', pose)
@@ -144,6 +168,7 @@ export function createCameraCapture(stage) {
           return new Uint8Array(await blob.arrayBuffer());
         });
   capture.dispose = () => {
+    video?.dispose();
     pipeline.dispose();
     depthTarget?.dispose();
     depthMaterial.dispose();

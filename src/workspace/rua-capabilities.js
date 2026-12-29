@@ -1,7 +1,9 @@
+import { availableIK, defaultIK } from './ik.js';
 import { cameraLayout } from './cameras.js';
 
 const defaults = {
-  keyik: false,
+  ik: defaultIK,
+  recording: true,
   cad: true,
   gripDetection: true,
   autoObserve: true,
@@ -41,16 +43,28 @@ export function validateCapabilities({ ruaCapabilities }) {
   }
   for (const [, options] of entries(ruaCapabilities)) {
     for (const [name, value] of entries(options)) {
-      if (name === 'cameras') {
+      if (name === 'ik') {
+        if (value !== 'off' && !availableIK(value)) throw Error('Unavailable IK solver: ' + value);
+      } else if (name === 'cameras') {
         for (const [cam, settings] of entries(value)) {
           if (!['head', 'left', 'right'].includes(cam)) throw Error('Invalid onboard camera: ' + cam);
           for (const [key, on] of entries(settings)) flag(key, on, ['enabled', 'depth']);
+        }
+      } else if (name === 'recordCameras') {
+        for (const [cam, on] of entries(value)) {
+          if (!/^(head|left|right|external\/[A-Za-z][\w-]*)$/.test(cam))
+            throw Error('Invalid recording camera: ' + cam);
+          flag(cam, on);
         }
       } else if (name === 'models') {
         for (const [id, enabled] of entries(value)) flag(id, enabled);
       } else flag(name, value, Object.keys(defaults));
     }
   }
+}
+
+export function recordingSelected(options, camera, backend) {
+  return options.recordCameras?.[camera] ?? (backend === 'real' || !camera.startsWith('external/'));
 }
 
 export function cameraEnabled(options, cam) {
@@ -70,7 +84,7 @@ function mapFlags(current, previous, merge = false) {
   const result = merge ? { ...previous } : {};
   for (const [key, value] of Object.entries(current ?? {})) {
     const prior = previous?.[key];
-    if (typeof value === 'boolean') {
+    if (typeof value === 'boolean' || typeof value === 'string') {
       if (merge || value !== prior) result[key] = value;
     } else {
       const nested = mapFlags(value, prior, merge);

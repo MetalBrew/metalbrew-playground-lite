@@ -62,6 +62,7 @@ export class KeyIKHands {
     this.shoulder = new Vector3();
     this.local = new mj.DoubleBuffer(3);
     this.world = new mj.DoubleBuffer(3);
+    this.shoulderMargin = new Float64Array(meta.roll.length);
     this.error = new Float64Array(6);
     this.qp = new BoxQP(mj, n);
   }
@@ -90,6 +91,14 @@ export class KeyIKHands {
       position.sub(anchor).applyQuaternion(inverse).add(anchor);
       shoulder.fromArray(data.xanchor, meta.shoulders[side] * 3);
       position.sub(shoulder).clampLength(0, meta.reach[side]).add(shoulder).sub(base).toArray(poses, i);
+      // Match OS GMRTargets in the yaw-neutral base frame, before adding the world offset.
+      if (meta.roll.length) {
+        const { x, y, z } = position;
+        const margin = Math.min(x, 0.32 - x, 0.18 - Math.abs(y), z - 0.06, 0.54 - z);
+        const proximity = Math.max(0, Math.min(1, margin / 0.1));
+        this.shoulderMargin[side] = 0.08 - 0.03 * proximity;
+        this.frames[side].rotation = meta.frames[side][2] * (1 - 0.6 * proximity);
+      }
       if (!planned) position.add(base).toArray(this.targets, i);
       for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) this.targetRotation[j * 3 + k] = target[j][k];
       mj.mju_mat2Quat(this.quat, this.targetRotation);
@@ -180,8 +189,9 @@ export class KeyIKHands {
       lower[j] = Math.max(-0.2, meta.lower[j] - qpos[j]);
       upper[j] = Math.min(0.2, meta.upper[j] - qpos[j]);
     }
-    for (const [j, side] of meta.roll) {
-      const gap = 0.08 - side * qpos[j];
+    for (let hand = 0; hand < meta.roll.length; hand++) {
+      const [j, side] = meta.roll[hand];
+      const gap = this.shoulderMargin[hand] - side * qpos[j];
       if (gap > 0) {
         H[j * n + j] += 6;
         g[j] -= side * 6 * gap;

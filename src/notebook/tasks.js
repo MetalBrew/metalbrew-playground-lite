@@ -32,12 +32,16 @@ export function agentTasks({
     if (!permissions.has(chat))
       permissions.set(
         chat,
-        createPermission(confirm, () => {
-          for (const task of tasks.values()) {
-            if (task.chat === chat && (task.execution.owner || chat.robots?.size))
-              task.interruptControl('REAL control permission changed');
-          }
-        }),
+        createPermission(
+          confirm,
+          () => {
+            for (const task of tasks.values()) {
+              if (task.chat === chat && (task.execution.owner || chat.robots?.size))
+                task.interruptControl('REAL control permission changed');
+            }
+          },
+          chat.binding ? 'full' : undefined,
+        ),
       );
     return permissions.get(chat);
   }
@@ -170,22 +174,6 @@ export function agentTasks({
         if (input.action === 'apply' || input.action === 'reset') releaseForEdit();
         return live.lab(input);
       },
-      async ruaSession(input, sender, userTask) {
-        signal.throwIfAborted();
-        if (!chat.binding && input.action === 'send' && live.status().backend === 'real') {
-          const device = devices().find((d) => d.id === input.robot);
-          if (!device) throw Error(msg.createMode.ruaUnavailable);
-          const allowed =
-            permission.mode === 'full' ||
-            (permission.mode === 'ask' &&
-              (await confirm(device.id + ' · ' + device.info.id, input.text, { op: 'rua_session' }, signal)));
-          signal.throwIfAborted();
-          if (!allowed || permission.mode === 'read') throw Error('REAL control permission required');
-          if (!tasks.has(id) || live.status().backend !== 'real' || !devices().includes(device))
-            throw Error(msg.createMode.ruaUnavailable);
-        }
-        return live.ruaSession(input, sender, userTask);
-      },
       async selectRobot(backend, robot) {
         const result = await live.selectRobot(backend, robot, signal);
         task.selected = result.selected;
@@ -213,12 +201,14 @@ export function agentTasks({
         task.sample = receive;
         send('rua-sensor', { session: id, key, spec, revision });
       },
-      async rua(payload, binding) {
+      async rua(payload, binding, started) {
         if (!chat.binding || binding !== chat.binding) throw Error(msg.createMode.ruaUnavailable);
+        task.started = started;
         const result = await run({ rua: payload, name: 'RUA' });
         if (!result.success || !result.reply) {
           const error = Error(result.reason || result.output || 'Robot operation interrupted');
           error.submitted = result.reply?.submitted;
+          error.ended = result.reply?.ended;
           throw error;
         }
         return result.reply;
@@ -228,6 +218,7 @@ export function agentTasks({
   function receive(data) {
     const task = tasks.get(data.session);
     if (!task) return;
+    if (data.type === 'rua-start') return task.started?.(data.time);
     if (data.type === 'rua-sample') return task.sample?.(data);
     if (data.type === 'finished') {
       if (data.mounted) task.mounted = true;

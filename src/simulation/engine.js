@@ -1,6 +1,6 @@
 import loadMujoco from '@mujoco/mujoco';
 
-export function simulationConfiguration(mj, model) {
+export function simulationConfiguration(model) {
   const opt = model.opt;
   const config = {
     timestep: opt.timestep,
@@ -9,7 +9,6 @@ export function simulationConfiguration(mj, model) {
     integrator: ['Euler', 'RK4', 'implicit', 'implicitfast', 'discrete'][opt.integrator],
     iterations: opt.iterations,
     tolerance: opt.tolerance,
-    warmstart: !(opt.disableflags & mj.mjtDisableBit.mjDSBL_WARMSTART.value),
     dof: model.nv,
     bodies: model.nbody - 1,
   };

@@ -910,8 +910,7 @@
 }
 @container (width < 520px) {
   .studio-compose-row .agent-access:lang(en) span,
-  .studio-compose-row:has(.studio-stop) .agent-access span,
-  .is-rua .studio-compose-row .agent-access span {
+  .studio-compose-row:has(.studio-stop) .agent-access span {
     display: none;
   }
 }
@@ -1389,10 +1388,6 @@
   color: var(--muted);
   font-size: var(--text-caption);
 }
-.cr-chat .agent-access:disabled {
-  opacity: 1;
-  cursor: default;
-}
 
 .cr-request {
   display: flex;
@@ -1800,6 +1795,9 @@
   --accent: color-mix(in srgb, var(--robot-color) 52%, black);
   --on-accent: var(--action-ink);
   --accent-hover: color-mix(in srgb, var(--robot-color) 43%, black);
+  --selected: var(--accent);
+  --selected-hover: var(--accent-hover);
+  --selected-ink: var(--on-accent);
   --link: var(--accent-ink);
   --focus: var(--robot-color);
   --surface-active: color-mix(in srgb, var(--robot-color) 17%, transparent);
@@ -1807,10 +1805,6 @@
 }
 .is-rua .studio-compose-surface {
   border-color: color-mix(in srgb, var(--robot-color) 34%, transparent);
-}
-.is-rua .agent-access[data-mode='full'] {
-  color: var(--accent-ink);
-  background: var(--surface-active);
 }
 .cr-chat.is-rua .studio-send[type='submit'] {
   background: var(--accent);

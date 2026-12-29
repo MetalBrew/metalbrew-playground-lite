@@ -35,7 +35,6 @@ function runtime(backend = 'sim', confirm = async () => false) {
     chat.task = { controller, stop: () => controller.abort(), controlError: (error) => errors.push(error) };
     const ctx = tasks.begin(signal, chat, {
       status: () => ({ backend, ready: true, robots, selected: 'Cyan' }),
-      ruaSession: (input) => input.action,
     });
     return { ...ctx, signal, errors, binding: chat.binding, end: () => tasks.end(signal) };
   }
@@ -79,8 +78,8 @@ test('REAL RUA grants stay bound to the exact device and cannot authorize anothe
   const a = start(robots[0]),
     b = start(robots[1]),
     c = start();
-  a.permission.set('full');
-  b.permission.set('full');
+  assert.equal(a.status().permission, 'full');
+  assert.equal(c.status().permission, 'read');
   await assert.rejects(a.rua('state', b.binding));
   const runs = [a.rua('state', a.binding), b.rua('state', b.binding), c.runCode('read()')];
   assert.deepEqual(
@@ -104,27 +103,10 @@ test('REAL RUA grants stay bound to the exact device and cannot authorize anothe
   assert.equal(b.permission.allowed(devices[1]), false);
 });
 
-test('Agent handoffs use REAL permission for the named device', async () => {
-  const asked = [];
-  const { start, tasks } = runtime('real', async (device, text) => {
-    asked.push([device, text]);
-    return true;
-  });
-  const agent = start();
-  const input = { action: 'send', robot: 'Amber', text: 'inspect' };
-  await assert.rejects(agent.ruaSession(input), /permission/);
-  assert.equal(await agent.ruaSession({ action: 'list' }), 'list');
-  agent.permission.set('ask');
-  assert.equal(await agent.ruaSession(input), 'send');
-  agent.permission.set('full');
-  assert.equal(await agent.ruaSession(input), 'send');
-  assert.deepEqual(asked, [['Amber · Amber', 'inspect']]);
-  tasks.dispose();
-});
-
 test('a dedicated RUA turn holds no workspace subscription', () => {
   const { start, robots, listeners } = runtime();
   const rua = start(robots[0]);
+  assert.equal(rua.status().permission, 'full');
   assert.equal(listeners.size, 0);
   rua.end();
 });

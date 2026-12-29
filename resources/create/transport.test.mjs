@@ -117,7 +117,8 @@ for (const rejected of [false, true])
       requests[1].input.map((i) => i.type),
       ['function_call_output'],
     );
-    assert.deepEqual(requests.map(r => r.instructions), ['Use Python', 'Use Python']);
+    assert.deepEqual(requests[0].input[0], { role: 'developer', content: 'Use Python' });
+    assert(requests.every((r) => !('instructions' in r)));
     assert.equal(requests[1].input.at(-1).output, 'result');
     assert.equal(task.item.answer, rejected ? '' : 'OK');
     assert.equal(transportStatus(config).incremental, !rejected);
@@ -164,6 +165,8 @@ test('Responses WS keeps a connection, forwards deltas, closes after the task an
   await task.run();
   assert.equal(task.calls(), 1);
   assert.equal(requests[0].type, 'response.create');
+  assert.deepEqual(requests[0].input[0], { role: 'developer', content: 'Use Python' });
+  assert(requests.every((r) => !('instructions' in r)));
   assert.deepEqual(
     requests.map((request) => request.store),
     [false, false],
@@ -472,7 +475,7 @@ test('An expanded workspace catalog updates schemas and budget without restartin
   assert.equal(requests[1].previous_response_id, undefined);
   assert.deepEqual(
     requests[1].input.map((i) => i.type ?? i.role),
-    ['user', 'function_call', 'function_call_output'],
+    ['developer', 'user', 'function_call', 'function_call_output'],
   );
   assert.equal(budgets.length, 2);
   assert.ok(budgets[1].schemaBytes > budgets[0].schemaBytes);
@@ -538,9 +541,10 @@ test('Native compaction restores the entire provider window and pinned task on s
   assert.equal(requests.length, 2);
   for (const body of requests) {
     assert.equal(body.previous_response_id, undefined);
-    assert.deepEqual(body.input.slice(0, 2), output);
+    assert.deepEqual(body.input.slice(0, 3), [{ role: 'developer', content: 'Use Python' }, ...output]);
+    assert.equal(body.input.filter(p => p.role === 'developer').length, 1);
     assert.equal(body.input.filter(p => p.type === 'compaction').length, 1);
-    assert.match(JSON.stringify(body.input[2]), /original task/);
+    assert.match(JSON.stringify(body.input[3]), /original task/);
   }
   assert(!JSON.stringify(item.debug.events).includes('opaque-payload'));
 });

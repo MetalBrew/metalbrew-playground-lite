@@ -1,3 +1,4 @@
+import { wallTime } from '../create/rua/clock.js';
 import { jawGeometry } from '../simulation/robot.js';
 import { roiTracker } from '../vision/roi-tracker.js';
 
@@ -9,7 +10,6 @@ function gripSample({ time, drive, effort }) {
 }
 
 export function sampleSensor(spec, transport, emit) {
-  if (spec.kind === 'record') return record(spec, transport, emit);
   const tracking = spec.kind === 'track';
   let last, timer, closed, track;
   function next(value) {
@@ -54,47 +54,44 @@ export function sampleSensor(spec, transport, emit) {
   };
 }
 
-function record({ cam, side }, transport, emit) {
-  let timer, closed, busy, sequence, lastJaw;
-  const started = performance.now();
-  let due = started;
-  async function capture(at) {
-    busy = true;
+// SIM samples run on physics ticks. REAL reads both sides on the same local clock.
+export function recordEffectors(tools, transport, emit, ticks) {
+  let due, timer, last;
+  function tick(time) {
+    due ??= time;
+    if (time + 1e-8 < due) return;
+    due += (1 + Math.floor((time + 1e-8 - due) * 30)) / 30;
+    const row = { time };
     try {
-      const frame = await transport.trackFrame(cam, true);
-      if (closed || !frame) return;
-      const stamp = frame.sequence ?? frame.time;
-      if (stamp != null && stamp === sequence) return;
-      sequence = stamp;
-      if (!frame.jpeg?.byteLength) throw Error('Invalid recording frame');
-      emit({ at, jpeg: frame.jpeg, time: frame.time, sequence: frame.sequence });
+      const stamp = transport.sampleTime;
+      if (stamp != null && stamp === last) return;
+      last = stamp;
     } catch (error) {
-      if (!closed) emit({ error: error.message });
-    } finally {
-      busy = false;
+      return emit({ time, error: error.message });
     }
-  }
-  function tick() {
-    const t = performance.now();
-    if (closed || t - started >= 60000) return;
-    const at = performance.timeOrigin + t;
-    try {
-      const jaw = transport.jawSample(side);
-      if (jaw.time == null || jaw.time !== lastJaw) {
-        lastJaw = jaw.time;
-        emit({ at, ...gripSample(jaw), tcp_m: transport.gripPosition(side) });
+    for (const [side, tool] of Object.entries(tools)) {
+      try {
+        if (tool === 'wuji_hand2') {
+          const { angles, effort, target, tips } = transport.handSample(side);
+          row[side] = { angles, effort, target, tips };
+        } else {
+          const { width_m, effort } = gripSample(transport.jawSample(side));
+          row[side] = { width_m, effort };
+        }
+      } catch (error) {
+        row[side] = { error: error.message };
       }
-    } catch (error) {
-      emit({ error: error.message });
     }
-    if (!busy) void capture(at);
-    do due += 1000 / 30;
-    while (due <= performance.now());
-    timer = setTimeout(tick, Math.max(0, due - performance.now()));
+    emit(row);
   }
-  tick();
-  return () => {
-    closed = true;
-    clearTimeout(timer);
-  };
+  if (ticks) {
+    ticks.add(tick);
+    return () => ticks.delete(tick);
+  }
+  function poll() {
+    tick(wallTime());
+    timer = setTimeout(poll, Math.max(1, (due - wallTime()) * 1000));
+  }
+  poll();
+  return () => clearTimeout(timer);
 }

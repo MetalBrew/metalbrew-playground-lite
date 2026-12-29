@@ -102,10 +102,13 @@ export function chatControls(header, actions, change, notice) {
     const localReal = activeId === bridgeId && runtime()?.status().backend === 'real';
     if (localReal && access.parentElement === actions) actions.closest('form').before(access, panel);
     if (!localReal && access.parentElement !== actions) actions.append(access, panel);
-    access.hidden = !!binding && binding.backend !== 'real';
-    if ((access.disabled || access.hidden) && panel.matches(':popover-open')) panel.hidePopover();
+    access.hidden = !!binding;
+    if (binding) {
+      if (panel.matches(':popover-open')) panel.hidePopover();
+      return;
+    }
     const mode = runtime()?.permission?.mode ?? 'read';
-    label.textContent = (binding ? '' : t().access + (locale === 'zh' ? '：' : ': ')) + t()[modes[mode]];
+    label.textContent = t().access + (locale === 'zh' ? '：' : ': ') + t()[modes[mode]];
     access.dataset.mode = mode;
     access.title = label.textContent;
     access.setAttribute('aria-label', access.title);
