@@ -4,7 +4,7 @@
 
 ## 接入和职责
 
-OS 的 `metalbrew_sdk` 是唯一源码。运行 `npm run prepare:python` 时，Python 3 和 pip 强制安装 PyPI 上 `metalbrew==0.0.1.dev0` 的最新构建到临时目录，再提取浏览器模块并生成索引到 `src/sdk/`。该目录由构建覆盖，不提交。桌面和浏览器共用 `metalbrew`，Pyodide 通过 `web/bridge.py` 调用 JS 宿主。
+OS 的 `metalbrew_sdk` 是唯一源码。运行 `npm run prepare:python` 时，脚本通过 pip 将 PyPI 上 `metalbrew==0.0.1.dev0` 的最新构建装入临时目录，再提取浏览器模块并生成索引到 `src/sdk/`。缺少 pip 时，脚本会下载并校验 pip wheel，在临时目录中加载。`src/sdk/` 由构建覆盖，不提交。桌面和浏览器共用 `metalbrew`，Pyodide 通过 `web/bridge.py` 调用 JS 宿主。
 [metalbrew_playground](../../src/python/metalbrew_playground/) 提供 Notebook 内核。多机器人仿真从 `metalbrew` 导入 `scene`。
 SDK 不反向依赖 Playground。
 

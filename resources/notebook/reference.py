@@ -4,13 +4,35 @@ import os
 import shutil
 import subprocess
 import sys
+from hashlib import sha256
+from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.request import urlopen
 from xml.etree import ElementTree as ET
 
 root = Path(__file__).resolve().parents[2]
 sdk = root / "src/sdk"
 with TemporaryDirectory(dir=sdk.parent) as directory:
+    source = Path(directory)
+    env = {**os.environ, "PIP_CONFIG_FILE": os.devnull}
+    if find_spec("pip") is None:
+        # EdgeOne's build image provides Python without pip.
+        wheel = source / "pip-25.3-py3-none-any.whl"
+        url = (
+            "https://files.pythonhosted.org/packages/44/3c/"
+            "d717024885424591d5376220b5e836c2d5293ce2011523c9de23ff7bf068/"
+            + wheel.name
+        )
+        with urlopen(url, timeout=60) as response:
+            data = response.read()
+        if sha256(data).hexdigest() != "9655943313a94722b7774661c21049070f6bbb0a1516bf02f7c8d5d9201514cd":
+            raise RuntimeError("pip wheel checksum mismatch")
+        wheel.write_bytes(data)
+        paths = [str(wheel)]
+        if env.get("PYTHONPATH"):
+            paths.append(env["PYTHONPATH"])
+        env["PYTHONPATH"] = os.pathsep.join(paths)
     subprocess.run(
         [
             sys.executable,
@@ -31,9 +53,8 @@ with TemporaryDirectory(dir=sdk.parent) as directory:
             "metalbrew==0.0.1.dev0",
         ],
         check=True,
-        env={**os.environ, "PIP_CONFIG_FILE": os.devnull},
+        env=env,
     )
-    source = Path(directory)
     package = source / "metalbrew_sdk"
     bundle = source / "sdk"
     modules = bundle / "metalbrew_sdk"
