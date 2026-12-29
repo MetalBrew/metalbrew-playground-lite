@@ -1,3 +1,4 @@
+import { clearCapabilities } from '../workspace/rua-capabilities.js';
 import { pythonStatus } from './environment.js';
 import { cameraPlacement, robotPlacement, editPlacement } from './placement.js';
 import { bodyPose, objectControls } from './object-controls.js';
@@ -1463,6 +1464,11 @@ export function createNotebook({
           return;
         follow.cancel();
         project.reset();
+        try {
+          clearCapabilities(project);
+        } catch (error) {
+          ui.toast(error.message);
+        }
         execution.reset();
         create.reset();
         return reloadWorkspace(project.id, reload);

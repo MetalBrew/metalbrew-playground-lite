@@ -1,3 +1,4 @@
+import { ruaCapabilities } from '../../src/workspace/rua-capabilities.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -274,15 +275,15 @@ test('An isolated robot worker cannot continue after a backend change or cancell
   const controller = new AbortController();
   const session = createHarness(live, controller.signal, binding, {});
   const pending = session.python({ code: 'robot.state()' });
-  assert.deepEqual(worker.data, { code: 'robot.state()', keyik: false });
+  assert.deepEqual(worker.data, { code: 'robot.state()', keyik: false, autoObserve: true, team: true });
   backend = 'real';
   await worker.onmessage({ data: { payload: '{}' } });
   await assert.rejects(pending, /Robot changed/);
   assert(worker.closed && !stopped);
   backend = 'sim';
-  const second = createHarness(live, controller.signal, binding, { keyik: true });
+  const second = createHarness(live, controller.signal, binding, { capabilities: { ...ruaCapabilities(), keyik: true } });
   const running = second.python({ code: 'robot.state()' });
-  assert.deepEqual(worker.data, { code: 'robot.state()', keyik: true });
+  assert.deepEqual(worker.data, { code: 'robot.state()', keyik: true, autoObserve: true, team: true });
   const message = worker.onmessage({ data: { payload: '{}' } });
   controller.abort();
   await message;
@@ -759,7 +760,7 @@ test('caught self-collisions prompt a single recovery hint for the enabled contr
       status: () => ({ backend: 'sim', robots: [binding] }),
       prepareRua: () => worker,
     };
-    const session = createHarness(live, new AbortController().signal, binding, { keyik });
+    const session = createHarness(live, new AbortController().signal, binding, { capabilities: { ...ruaCapabilities(), keyik } });
     assert.equal(JSON.parse(session.card).keyik, keyik);
     const pending = session.python({ code: 'attempt()' });
     const failure = (error) => worker.onmessage({ data: { activity: { done: true, failed: true, error } } });

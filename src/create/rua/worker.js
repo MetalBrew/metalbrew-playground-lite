@@ -84,13 +84,14 @@ self.onmessage = ({ data }) => {
   queue = queue.then(async () => {
     const runtime = await ready;
     if (!runtime) return;
-    const { execute } = runtime;
-    if (data.skills && (await execute.callPromising(data.skills, false, data.keyik)) == null) prefix = null;
+    const run = (code, partial) =>
+      runtime.execute.callPromising(code, partial, data.keyik, data.autoObserve, data.team);
+    if (data.skills && (await run(data.skills, false)) == null) prefix = null;
     let saved;
     if (prefix !== null) {
       const code = data.partial ? (prefix += data.code) : data.code;
       sourceEnd = code.length;
-      saved = await execute.callPromising(code, !!data.partial, data.keyik);
+      saved = await run(code, !!data.partial);
       sourceEnd = 0;
     }
     if (data.partial) return;

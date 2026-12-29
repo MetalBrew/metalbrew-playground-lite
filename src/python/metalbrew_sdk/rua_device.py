@@ -149,14 +149,17 @@ def dispatch(op, *, instance, side="right", **args):
             "right": robot.right.camera,
         }[args.pop("cam")]
         if op == "tags":
+            if args.pop("depth", True) is False:
+                args["frame"] = cam.capture(depth=False)
             return {i: pack_pose(p) for i, p in cam.tags(**args).items()}
         return cam.capture(**args)
     if op == "raw_views":
         backend = robot.connect()
+        selection = args.get("selection")
         if backend.environment == "real":
-            return wait(backend.transport.rawViews, False).to_py()
+            return wait(backend.transport.rawViews, False, selection).to_py()
         origin, rotation = backend.base()
-        packets = wait(backend.transport.rawViews, args["depth"]).to_py()
+        packets = wait(backend.transport.rawViews, args["depth"], selection).to_py()
         for packet in packets.values():
             packet["origin"] = origin.tolist()
             packet["base"] = rotation.tolist()

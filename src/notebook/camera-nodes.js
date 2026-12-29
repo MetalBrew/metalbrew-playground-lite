@@ -1,7 +1,9 @@
+import { msg } from '../locales/index.js';
+import { cameraEnabled, ruaCapabilities } from '../workspace/rua-capabilities.js';
 import { drawCamera } from '../sim2real/browser-camera.js';
 import { realCameraKey } from '../sim2real/devices.js';
 import { streamCamera } from '../sim2real/camera-preview.js';
-import { cameraLayout, cameraChannels } from '../workspace/cameras.js';
+import { cameraLayout, cameraChannels, cameraSide } from '../workspace/cameras.js';
 import { sceneManifest } from '../workspace/scene.js';
 import { virtualCamera } from '../workspace/observation.js';
 import {
@@ -46,13 +48,16 @@ function region(width, height, crop) {
   return { width: w, height: h, principal: [(width - 1) / 2 - x, (height - 1) / 2 - y], fullHeight: height };
 }
 
+function streaming(video) {
+  return video.readyState >= 2 && video.srcObject?.active && !video.srcObject.getVideoTracks()[0].muted;
+}
+
 async function readReal(camera, crop) {
   const { connection, name, video } = camera;
   let ctx, sequence;
   if (video) {
     await camera.ready;
-    if (video.readyState < 2 || !video.srcObject?.active || video.srcObject.getVideoTracks()[0].muted)
-      throw Error('Camera offline');
+    if (!streaming(video)) throw Error('Camera offline');
     ctx = pixels(video.videoWidth, video.videoHeight);
     drawCamera(camera, ctx);
     sequence = video.getVideoPlaybackQuality().totalVideoFrames;
@@ -108,6 +113,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
       const names = real ? Object.keys(robot.info.cameras) : robot.cameras;
       return cameraChannels(names, real ? realCameraKey : undefined).map((channel) => ({
         ...channel,
+        depth: !real && !robot.cameraMounts?.[channel.side]?.fisheye,
         lens: real ? realCameraKey(channel.name) : channel.name,
         id: robot.id + '/' + channel.key,
         robot: robot.id,
@@ -115,24 +121,33 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
       }));
     });
   }
-  function onboard(robot) {
+  function onboard(robot, options = ruaCapabilities(entry.config, robot)) {
     return mounted()
-      .filter((c) => c.robot === robot)
+      .filter((c) => c.robot === robot && cameraEnabled(options, cameraSide(c.key)))
       .map((c) => c.key);
   }
-  function allowed(camera, robot, mode) {
+  function allowed(camera, robot, mode, options) {
+    if (options?.external) return options.external.includes(camera.id);
     return mode === 'sim'
       ? camera.robots.includes(robot)
       : !realCameras()
           .find((c) => c.id === camera.id)
           .excluded.has(robot);
   }
-  function access(robot, mode = backend()) {
-    return list(mode).map((c) => ({ id: c.id, note: c.note, fov: c.fov, enabled: allowed(c, robot, mode) }));
+  function access(robot, options) {
+    const mode = backend();
+    const nodes = mode === 'sim' ? sim() : realCameras();
+    return nodes.map((c) => ({
+      id: c.id,
+      note: c.note,
+      fov: c.fov,
+      enabled: allowed(c, robot, mode, options),
+      available: mode === 'sim' || streaming(c.video),
+    }));
   }
-  function visible(robot) {
-    return access(robot)
-      .filter((c) => c.enabled)
+  function visible(robot, options) {
+    return access(robot, options)
+      .filter((c) => c.enabled && c.available)
       .map(({ id, note, fov }) => ({ id, note, fov }));
   }
   function edit({ action, id, robot, enabled, position, target, fov, note, name }, source = 'user') {
@@ -141,6 +156,13 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     const nodes = mode === 'sim' ? cameraLayout(settings) : realCameras();
     const node = nodes.find((c) => c.id === id);
     if (action !== 'add' && !node) throw Error('Unknown camera: ' + id);
+    if (action === 'remove' || (action === 'access' && !enabled)) {
+      for (const { id: owner } of instances(mode)) {
+        if (action === 'access' && robot !== owner) continue;
+        if (allowed(node, owner, mode) && !onboard(owner).length && !visible(owner).some((c) => c.id !== id))
+          throw Error(msg.createMode.capNeedCamera);
+      }
+    }
     if (action === 'access') {
       if (!instances(mode).some((r) => r.id === robot) || typeof enabled !== 'boolean')
         throw Error('Expected robot and enabled');
@@ -174,15 +196,20 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
       const cameras = cameraLayout({ cameras: nodes });
       project.write(sceneManifest, JSON.stringify({ ...settings, cameras }, null, 2), source);
       entry.config = { ...entry.config, cameras };
-      refresh();
-    } else cameraEvents.dispatchEvent(new Event('change'));
+    }
+    if (action === 'access') {
+      events.dispatchEvent(new Event('change'));
+      changed();
+    } else if (mode === 'sim') refresh();
+    else cameraEvents.dispatchEvent(new Event('change'));
   }
-  async function read(id, robot, crop) {
+  async function read(id, robot, crop, options) {
     const mode = backend(),
       version = revision;
     const node = (mode === 'sim' ? sim() : realCameras()).find((c) => c.id === id);
     const body = !node && mounted(mode).find((c) => c.id === id && (!robot || c.robot === robot));
-    if (!body && (!node || (robot && !allowed(node, robot, mode)))) throw Error('Camera unavailable: ' + id);
+    if (!body && (!node || (robot && !allowed(node, robot, mode, options))))
+      throw Error('Camera unavailable: ' + id);
     let frame;
     if (mode === 'sim') {
       const pose = body
@@ -204,14 +231,16 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     const { rgb, width, height, sequence, principal, fullHeight } = frame;
     return { rgb, width, height, sequence, principal, fullHeight, fov: node?.fov ?? frame.fov, fisheye: frame.fisheye };
   }
-  async function rua({ op, id, crop, live }, robot) {
-    if (op === 'list') return { json: JSON.stringify(visible(robot)) };
+  async function rua({ op, id, crop, live }, robot, options) {
+    if (op === 'list') return { json: JSON.stringify(visible(robot, options)) };
     if (op === 'views') {
       const mode = backend(),
         version = revision;
-      const sources = live ? mounted(mode).filter((c) => c.robot === robot) : [];
+      const sources = live
+        ? mounted(mode).filter((c) => c.robot === robot && cameraEnabled(options, cameraSide(c.key)))
+        : [];
       for (const node of mode === 'sim' ? sim() : realCameras())
-        if (allowed(node, robot, mode)) sources.push(node);
+        if (allowed(node, robot, mode, options)) sources.push(node);
       if (!sources.length) return { views: {} };
       let frames;
       if (mode === 'sim') {
@@ -242,11 +271,11 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     }
     if (op === 'onboard') {
       const match = mounted().find((c) => c.robot === robot && (c.key === id || c.lens === id));
-      if (!match) throw Error('Unknown onboard camera');
+      if (!match || !cameraEnabled(options, cameraSide(match.key))) throw Error('Unknown onboard camera');
       id = match.id;
     } else if (op !== 'read' || typeof id !== 'string' || id.includes('/'))
       throw Error('Unknown camera operation');
-    return cameraFrame(id, op === 'onboard' ? 'onboard' : 'external', await read(id, robot, crop), crop);
+    return cameraFrame(id, op === 'onboard' ? 'onboard' : 'external', await read(id, robot, crop, options), crop);
   }
   function cameraFrame(id, sync, frame, crop) {
     const { width, height, rgb, sequence, fov, principal, fullHeight, fisheye } = frame;

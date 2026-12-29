@@ -238,3 +238,17 @@ test('Only opted-in direct mail carries the original task, never a supplied repl
   assert.equal(connect('Amber').receive(), undefined);
   assert.equal(amber.request({ op: 'history', peer: 'Cyan' }).at(-1).userTask, prompt);
 });
+
+test('Collaboration stays fixed through a turn and gates the next wake-up', () => {
+  const roster = { sim: robots };
+  const settings = { ruaCapabilities: { Cyan: { team: false } } };
+  syncRua('capabilities', roster);
+  const chat = conversations.get(ruaId('Cyan'));
+  chat.task = { item: { capabilities: { team: true } } };
+  syncRua('capabilities', roster, settings);
+  assert.ok(connect('Cyan'));
+  delete chat.task;
+  syncRua('capabilities', roster, settings);
+  assert.equal(connect('Cyan'), undefined);
+  assert.deepEqual(team.peers(robot('Amber')).map((peer) => peer.id), ['Violet']);
+});

@@ -83,7 +83,7 @@ def exercise(page):
     }""")
     page.wait_for_function("host.runtime()?.status().ready", timeout=90000)
     page.locator(".sim2real-entry").click()
-    page.locator("#sim2real-code").fill("TEST")
+    page.locator("#sim2real-code").fill("0001")
     page.locator(".sim2real-submit").click()
     page.wait_for_function(
         "host.runtime().status().backend==='real' && !host.runtime().status().switching"
@@ -95,7 +95,11 @@ def exercise(page):
       if (rt.status().selected !== 'R1') throw Error(JSON.stringify(rt.status()));
       const signal=window.signal=new AbortController().signal;
       const ctx=await host.readyRuntime(rt.project.id, signal, Object.assign([],{binding,robots:new Map()}));
-      window.h=(await import('/src/create/rua/harness.js')).createHarness(ctx, signal, binding, {keyik:true});
+      ctx.permission.set("full"); // Synthetic replay device only.
+      const {turnCapabilities}=await import('/src/workspace/rua-capabilities.js');
+      const capabilities=turnCapabilities(rt.entry.config, binding.id, rt.cameraNodes);
+      capabilities.keyik=true;
+      window.h=(await import('/src/create/rua/harness.js')).createHarness(ctx, signal, binding, {capabilities});
     }""")
 
     def check(code):
@@ -142,12 +146,12 @@ assert robot.outline(right,"cylinder",robot.locate(
     check("""observe()
 assert list(views)==['left'] and f is views['left']""")
     page.evaluate("window.drop=false")
-    check("""p=robot.goto(by=[0,-.12,0],side="left",dry_run=True)
+    check("""p=robot.goto(by=[0,-.24,0],side="left",dry_run=True)
 assert not p.ok and not p.submitted and "Self-collision" in p.why, p
 for action in ("goto","write","launch"):
     try:
         if action=="goto":
-            robot.goto(by=[0,-.12,0],side="left")
+            robot.goto(by=[0,-.24,0],side="left")
         elif action=="write":
             robot.write({"left_shoulder_roll_joint":-.6})
         else:
@@ -197,8 +201,10 @@ observe(None)""")
     page.evaluate("window.missingRight=true")
     check("""robot.camera('head',raw=True)
 p=robot.goto(by=[0,0,0],side='left',dry_run=True)
-assert p.ok and p.warning
-blocked=robot.goto(by=[0,-.12,0],side='left',dry_run=True)
+assert not p.ok and not p.submitted and 'both arm positions' in p.why,p
+partial=robot.write({'left_elbow_joint':-.05},dry_run=True)
+assert partial.ok and partial.warning,partial
+blocked=robot.write({'left_shoulder_roll_joint':-.6},dry_run=True)
 assert not blocked.ok and 'Self-collision' in blocked.why,blocked
 assert not robot.goto(by=[0,0,0],side='right',dry_run=True).ok
 local=robot.hand_geometry("right")
@@ -218,7 +224,7 @@ assert robot.camera('head').sync=='current-state-estimate'""")
     page.evaluate("h.close();host.runtime().endAgentTask(signal);window.hand=true")
     assert page.locator(".sim2real-devices").is_visible()
     page.locator(".sim2real-devices button").last.click()
-    page.locator("#sim2real-code").fill("NEXT")
+    page.locator("#sim2real-code").fill("0002")
     page.locator(".sim2real-submit").click()
     page.wait_for_function("host.runtime().status().selected==='R2'")
     page.locator(".sim2real-entry").click()

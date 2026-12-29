@@ -1,0 +1,241 @@
+.cr-popover.rua-capabilities {
+  width: min(364px, 100vw - 20px);
+  padding: 12px;
+  max-height: min(570px, 85dvh, var(--cap-space, 85dvh));
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: clip;
+  white-space: normal;
+}
+.rua-capabilities .rua-team-bar {
+  grid-column: 1/-1;
+}
+.rua-capabilities .rua-team-bar strong {
+  flex: 1;
+}
+.rua-cap-count,
+.rua-cad-description small {
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: normal;
+}
+.cr-popover.rua-capabilities[data-page='cad']:has(.rua-cad-inspector:not([hidden])) {
+  width: min(740px, 100vw - 20px);
+  height: min(504px, 85dvh);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  column-gap: 16px;
+}
+.rua-cad-inspector:not([hidden]) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  gap: 12px;
+}
+.rua-cad-stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background:
+    radial-gradient(ellipse at 50% 100%, var(--surface-active), transparent 75%),
+    radial-gradient(var(--border-soft) 0.8px, transparent 1px) 0 0 / 16px 16px,
+    var(--card);
+}
+.rua-cad-stage strong {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  max-width: calc(100% - 62px);
+  pointer-events: none;
+  font-weight: var(--weight-control);
+}
+.rua-cad-stage > button {
+  position: absolute;
+  right: 6px;
+  top: 5px;
+}
+.rua-cad-description {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-weight: var(--weight-control);
+}
+.rua-cad-description small {
+  margin-left: auto;
+}
+.rua-cad-description textarea {
+  width: 100%;
+  height: clamp(60px, 10dvh, 90px);
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: normal;
+  line-height: 1.45;
+  resize: none;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-control);
+}
+.rua-cad-preview {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  position: absolute;
+  inset: 12px 0 0;
+  color: var(--muted);
+}
+.rua-cad-preview canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  cursor: grab;
+}
+.rua-cad-preview canvas:active {
+  cursor: grabbing;
+}
+.rua-cap-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 2px;
+  border-radius: var(--radius-control);
+  transition: background var(--motion-feedback) var(--ease);
+}
+.rua-capabilities[data-page='cad'] .rua-cap-row:has([aria-pressed='true']) {
+  background: var(--surface-active);
+  box-shadow: inset 3px 0 var(--accent-ink);
+}
+.cr-chat .rua-capabilities[data-page='cad'] button.rua-cap-name {
+  height: 54px;
+  padding-inline-start: 12px;
+  background: transparent;
+  font-weight: normal;
+}
+.rua-capabilities[data-page='cad'] .rua-cap-name :is(b, small:not(:empty)),
+.rua-cad-stage strong {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.rua-cap-row .toggle-field {
+  flex: none;
+  min-height: 44px;
+  background: transparent;
+}
+.rua-cap-row .toggle-field-mark {
+  flex-basis: 19px;
+  height: 19px;
+  border-radius: 6px;
+}
+.rua-cap-row .rua-cap-name {
+  display: flex;
+  font-weight: normal;
+  flex: 1;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  height: auto;
+  min-height: 44px;
+  padding: 7px 8px;
+  color: var(--ink);
+  text-align: start;
+  font-size: var(--text-compact);
+  white-space: normal;
+}
+.rua-cap-row .rua-cap-name > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rua-cap-name svg {
+  flex: none;
+  color: var(--accent-ink);
+}
+.rua-cap-name b {
+  font-weight: var(--weight-control);
+}
+.rua-cap-name small:not(:empty) {
+  display: block;
+  color: var(--muted);
+  line-height: 1.4;
+  font-size: var(--text-caption);
+  margin-top: 2px;
+}
+.rua-cap-row:has(.rua-switch) .rua-cap-name {
+  cursor: pointer;
+}
+.rua-cap-row:has(.rua-switch):hover {
+  background: var(--surface-hover);
+}
+.rua-cap-row:has(.rua-switch):active {
+  background: var(--surface-active);
+}
+.rua-cap-row[data-key='tools'] {
+  border-top: 1px solid var(--border-soft);
+  border-radius: 0;
+  margin-top: 4px;
+  padding: 6px 10px 0;
+  gap: 6px;
+}
+.rua-cap-row[data-key='tools'] .rua-cap-name {
+  flex: none;
+  padding-inline: 0 4px;
+}
+.rua-tool-tag {
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: var(--text-caption);
+  color: var(--accent-ink);
+  background: var(--surface-active);
+}
+.rua-cap-row[data-key='next'] .rua-cap-name {
+  min-height: 0;
+  padding-block: 0 4px;
+}
+.rua-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: var(--text-caption);
+  color: var(--muted);
+}
+.rua-switch:has(:disabled) {
+  opacity: 0.45;
+  cursor: default;
+}
+.rua-capabilities :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+@media (width < 440px) {
+  .rua-cap-count {
+    display: none;
+  }
+}
+@media (width < 600px) and (height >= 440px) {
+  .cr-popover.rua-capabilities[data-page='cad']:has(.rua-cad-inspector:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 51%) minmax(0, 1fr);
+    height: min(680px, 84dvh);
+    max-height: min(84dvh, var(--cap-space, 84dvh));
+  }
+  .rua-cad-inspector:not([hidden]) {
+    gap: 8px;
+  }
+  .rua-cad-description textarea {
+    height: 62px;
+    padding: 6px 9px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rua-capabilities .rua-cad-preview canvas {
+    animation: cr-pop var(--motion-panel) var(--ease);
+  }
+}

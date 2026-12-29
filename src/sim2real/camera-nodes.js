@@ -23,6 +23,7 @@ function attach(connection, nodeName, { name, label, note, fov, rotation = 0, tr
     },
   );
   track.onended = () => removeCamera(id);
+  video.onplaying = track.onmute = track.onunmute = changed;
   connected.set(id, {
     id,
     nodeName,
@@ -40,7 +41,7 @@ function attach(connection, nodeName, { name, label, note, fov, rotation = 0, tr
 function detach({ id, video }) {
   connected.delete(id);
   const [track] = video.srcObject.getTracks();
-  track.onended = null;
+  video.onplaying = track.onmute = track.onunmute = track.onended = null;
   track.stop();
   video.srcObject = null;
 }

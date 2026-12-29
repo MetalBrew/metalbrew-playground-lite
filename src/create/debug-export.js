@@ -2,7 +2,7 @@ import { pack } from '../../resources/workshop/archive.mjs';
 import { byteIndex, inlineMedia, privateField, redact, TraceMedia } from './debug.js';
 
 const fields =
-  'prompt sender userTask photo sent directory paths previews attachments scene backend model answer final finalAt reason outcome elapsed error notes skills keyik undone'.split(
+  'prompt sender userTask photo sent directory paths previews attachments scene backend model answer final finalAt reason outcome elapsed error notes skills capabilities undone'.split(
     ' ',
   );
 

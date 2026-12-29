@@ -1,3 +1,4 @@
+import { modelEnabled } from '../workspace/rua-capabilities.js';
 import { normalizePath } from '../workspace/store.js';
 import { geometrySource, isGeometry } from '../workspace/geometry.js';
 import { localOBJ } from '../workspace/export-obj.js';
@@ -79,10 +80,22 @@ export function createVision(project, visual) {
   function catalog() {
     const config = project.files.get('playground.json');
     if (!models || config !== manifest) {
-      models = declarations(JSON.parse(config).models);
+      const next = declarations(JSON.parse(config).models);
+      // Capability edits and description changes leave prepared geometry intact.
+      const geometry = ({ description, ...spec }) => JSON.stringify(spec);
+      for (const [id, spec] of next) {
+        const prior = models?.get(id);
+        if (prior && geometry(prior) === geometry(spec)) {
+          prior.description = spec.description;
+          next.set(id, prior);
+        }
+      }
+      if (models && [...prepared.keys()].some((id) => next.get(id) !== models.get(id))) {
+        prepared.clear();
+        if (worker) worker.postMessage({ op: 'clear' });
+      }
+      models = next;
       manifest = config;
-      prepared.clear();
-      if (worker) worker.postMessage({ op: 'clear' });
     }
     return models;
   }
@@ -129,12 +142,27 @@ export function createVision(project, visual) {
       const spec = catalog().get(id);
       if (!spec || prepared.get(id) !== item || item.source !== sourceOf(spec)) throw Error('Model changed');
     }
-    return result;
+    return op === 'describe' ? { ...result, description: catalog().get(id).description } : result;
   }
   return {
-    async request({ port, input }, isolated = false) {
+    async preview(id) {
+      const item = resolve(id);
+      await item.promise;
+      if (prepared.get(id) !== item) throw Error('Model changed');
+      return send({ op: 'preview', id });
+    },
+    async request({ port, input }, isolated = false, options) {
       try {
-        const result = await handle(input);
+        const cad = input.op !== 'segment';
+        if (cad && !modelEnabled(options, input.op === 'list' ? null : input.id))
+          throw Error('CAD model unavailable');
+        let result = await handle(input);
+        if (input.op === 'list' && options?.descriptions)
+          result = result
+            .filter(({ id }) => Object.hasOwn(options.descriptions, id))
+            .map((model) => ({ ...model, description: options.descriptions[model.id] }));
+        if (input.op === 'describe' && options?.descriptions)
+          result = { ...result, description: options.descriptions[input.id] };
         port.postMessage({ result }, result instanceof Uint8Array ? [result.buffer] : []);
       } catch (error) {
         const reason =

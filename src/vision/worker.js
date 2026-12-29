@@ -26,6 +26,10 @@ async function process({ op, id, text, spec, width, height, frame, params, verti
     meshes.clear();
     return;
   }
+  if (op === 'preview') {
+    const { vertices, triangles } = meshes.get(id);
+    return { vertices, triangles };
+  }
   if (op === 'prepare') {
     const mesh = await localMesh(text, spec);
     checkMesh(mesh);

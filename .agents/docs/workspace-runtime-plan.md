@@ -9,7 +9,7 @@ A、B、C 使用同一工作台。D 实验室、XR 录制和演示播放有独�
 
 目录读取每个内置例程的 `src/scenes/<ID>/playground.json`。
 首次打开时，[安装器](../../src/workspace/bundle.js) 合并该例程的双语首页、当前语言 Notebook、脚本、原生网格及已发布资源。此后工作区和导入 ZIP 是运行时的文件来源。
-内置目录 ID 只标记当前工作区所在的槽位。导入不改写部署文件。刷新会丢失工作区和聊天，离开前导出 ZIP。
+内置目录 ID 只标记当前工作区所在的槽位。导入不改写部署文件。内置例程单独保留本机的 [RUA 能力和模型描述](../../src/create/docs/formats/playground.md#rua-能力)。刷新会丢失其他工作区修改和聊天，离开前导出 ZIP。
 
 目录结构、机器人装配、脚本绑定与配置字段见 [例程包格式](../../src/create/docs/formats/playground.md)。
 

@@ -1,3 +1,4 @@
+import { cameraEnabled } from '../../workspace/rua-capabilities.js';
 import { motionRecording } from './recording.js';
 
 export function gripCurve({ window_s, drop_m, closed_m }) {
@@ -140,7 +141,7 @@ export function handCurve({ fingers, window_s, drop_m, error_rad }, empty) {
   };
 }
 
-export function monitor(live, binding, debug, signal) {
+export function monitor(live, binding, debug, signal, options = {}) {
   const sensors = new Map(),
     alerts = [];
   let revision = 0,
@@ -185,6 +186,9 @@ export function monitor(live, binding, debug, signal) {
   }
   function configure(spec, grasp) {
     const { kind, side, cam } = spec;
+    if (kind === 'track' && !cameraEnabled(options, cam)) throw Error('Camera disabled');
+    if (['hand', 'grip'].includes(kind) && options.gripDetection === false)
+      throw Error('Grip detection disabled');
     if (!['grip', 'hand', 'track', 'joints'].includes(kind)) throw Error('Invalid sensor type');
     const key = kind === 'joints' ? kind : kind + '.' + (kind === 'track' ? cam : side);
     if (spec.enabled) {
@@ -226,6 +230,23 @@ export function monitor(live, binding, debug, signal) {
   }
   async function execute(payload) {
     const input = JSON.parse(payload);
+    if (input.op === 'camera' || input.op === 'tags') {
+      if (!cameraEnabled(options, input.cam)) throw Error('Camera disabled');
+      if (options.cameras?.[input.cam]?.depth === false) {
+        input.depth = false;
+        payload = JSON.stringify(input);
+      }
+    }
+    if (input.op === 'raw_views' && options.cameras) {
+      input.selection = JSON.stringify(
+        Object.fromEntries(
+          ['head', 'left', 'right']
+            .filter((cam) => cameraEnabled(options, cam))
+            .map((cam) => [cam, input.depth && options.cameras?.[cam]?.depth !== false]),
+        ),
+      );
+      payload = JSON.stringify(input);
+    }
     const marker = recording.mark(input);
     let reply;
     try {
@@ -233,7 +254,19 @@ export function monitor(live, binding, debug, signal) {
     } finally {
       if (marker) marker.end = performance.timeOrigin + performance.now();
     }
-    if (input.op === 'state' && input.observation) recording.observe();
+    if (input.op === 'state') {
+      if (input.observation) recording.observe();
+      if (reply.json && options.cameras) {
+        const state = JSON.parse(reply.json);
+        for (const [name, info] of Object.entries(state.cameras)) {
+          if (!cameraEnabled(options, name)) delete state.cameras[name];
+          else if (options.cameras?.[name]?.depth === false) info.depth = false;
+        }
+        if (!Object.keys(state.cameras).length)
+          state.capabilities = state.capabilities.filter((key) => key !== 'camera');
+        return { json: JSON.stringify(state) };
+      }
+    }
     if (signal.aborted || !reply.json) return reply;
     const { op, side, grip, opening, dry_run } = input;
     if (dry_run || !['goto', 'arc', 'gripper'].includes(op)) return reply;
@@ -245,14 +278,14 @@ export function monitor(live, binding, debug, signal) {
     const { width_m, effort, delta_width_m, error_m } = result;
     const warnings = [];
     if (error_m > 0.012) warnings.push('position_error');
-    if (goal != null) {
+    if (options.gripDetection !== false && goal != null) {
       if (!sensor || sensor.grasp != null) {
         const closing = goal === 'close' || (Number.isFinite(goal) && goal < width_m);
         const enabled = closing && width_m > 0.002;
         if (enabled || sensor)
           configure({ kind: 'grip', side, enabled, window_s: 1, drop_m: 0.002, closed_m: 0.002 }, width_m);
       }
-    } else if (width_m != null) {
+    } else if (options.gripDetection !== false && width_m != null) {
       const drop = Math.max(-(delta_width_m ?? 0), (sensor?.grasp ?? width_m) - width_m);
       if (drop >= 0.002) {
         warnings.push('possible_slip');

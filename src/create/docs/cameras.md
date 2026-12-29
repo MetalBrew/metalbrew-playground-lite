@@ -1,6 +1,6 @@
 # 相机
 
-启用 cameras 组，用 camera_node 的 list 获取当前模式的本体和环境相机，read 按 id 抓图。SIM 支持 add，edit 可改备注和视场角，access 用 robot 与 enabled 调整环境相机可见性。REAL 配对使用设备提供的四位数字码。专用 RUA 的 `observe()` 和 `robot.look("all")` 一次读取头部、左右腕和所有已对该机器人开放的环境镜头，包含 REAL 已配对的外部相机。通过 `views["external/Top"]` 读取环境镜头 Top 的原帧。`observe(None)` 不采图。
+启用 cameras 组，用 camera_node 的 list 获取当前模式的本体和环境相机，read 按 id 抓图。SIM 支持 add，edit 可改备注和视场角，access 用 robot 与 enabled 调整环境相机可见性。REAL 配对使用设备提供的四位数字码。专用 RUA 的 `observe()` 和 `robot.look("all")` 按[能力设置](formats/playground.md#rua-能力)一次读取已启用的本体通道和所有已对该机器人开放的环境镜头，包含 REAL 已配对的外部相机。每轮开始时确定通道和深度权限，运行期间的设置更改在下一轮生效。通过 `views["external/Top"]` 读取环境镜头 Top 的原帧。`observe(None)` 不采图。
 
 ## 摄像机节点
 
@@ -25,7 +25,7 @@
 
 ## REAL 相机标定
 
-RUA 自动观察并行请求头部和左右腕的可用画面，分别记录帧序号，不假定曝光同步。单路请求失败时报告缺失视角并保留其余画面。
+开启自动观测时，RUA 并行请求头部和左右腕的可用画面，分别记录帧序号，不假定曝光同步。单路请求失败时报告缺失视角并保留其余画面。
 `robot.image()` 读取本体相机更新的 JPEG。`raw=True` 返回未校正的 RGB，`sync` 为 `raw`，保留收图时可用的位姿估计。三路相机均按网关提供的完整分辨率读取。
 `frame.calibrated()` 复用完整原帧及其序号，无需重拍。校正后重新选点，裁剪放在校正之后。
 原始 `Cameras` 返回 JPEG。只有头部使用名义等距鱼眼模型校正 RGB。

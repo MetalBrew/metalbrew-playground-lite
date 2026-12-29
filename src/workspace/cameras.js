@@ -1,3 +1,7 @@
+export function cameraSide(key) {
+  return key.replace(/_wrist_camera$/, '');
+}
+
 export const defaultCameraFov = 60;
 export const overhead = { id: 'Top', position: [0.4, 0, 1.32], target: [0.4, 0, 0.74], fov: 84 };
 

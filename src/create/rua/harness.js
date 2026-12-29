@@ -1,4 +1,5 @@
-import { locale } from '../../locales/index.js';
+import { cameraEnabled, turnCapabilities } from '../../workspace/rua-capabilities.js';
+import { locale, msg } from '../../locales/index.js';
 import { replyBuffers } from '../../notebook/frame-buffers.js';
 import { outcomeGuide } from './outcome.js';
 import { monitor } from './monitor.js';
@@ -11,8 +12,11 @@ export function createHarness(live, signal, binding, item) {
   const target = robots.find(current);
   if (switching || binding.backend !== backend || binding.project !== live.project.id || !target)
     throw Error('Robot changed');
-  const environment = () => live.cameraNodes?.visible(binding.id) ?? [];
+  const options = item.capabilities ?? turnCapabilities(config, binding.id, live.cameraNodes);
+  const environment = () => live.cameraNodes?.visible(binding.id, options) ?? [];
   const external = environment();
+  const cameras = live.cameraNodes?.onboard(binding.id, options) ?? target.cameras;
+  if (live.cameraNodes && !cameras.length && !external.length) throw Error(msg.createMode.capNeedCamera);
   let lastCameras = JSON.stringify(external);
   let failures = 0,
     stalled = false,
@@ -25,8 +29,10 @@ export function createHarness(live, signal, binding, item) {
     .join('\n');
   const worker = live.prepareRua();
   const lifetime = new AbortController();
-  const sensors = monitor(live, binding, item.debug, lifetime.signal);
-  const mailbox = teams[backend].connect(binding, lifetime.signal, live.ruaSession, item);
+  const sensors = monitor(live, binding, item.debug, lifetime.signal, options);
+  const mailbox = options.team
+    ? teams[backend].connect(binding, lifetime.signal, live.ruaSession, item)
+    : undefined;
   let frames = [],
     pending,
     closed,
@@ -85,7 +91,7 @@ export function createHarness(live, signal, binding, item) {
       return close(Error('Robot changed'));
     if (data.type === 'vision') {
       item.debug?.vision(data.input);
-      return live.vision.request(data, true);
+      return live.vision.request(data, true, options);
     }
     const operation = item.debug?.record('rua.request', {
       channel: data.type || 'robot',
@@ -97,10 +103,12 @@ export function createHarness(live, signal, binding, item) {
     try {
       let reply;
       if (views || data.type === 'environment')
-        reply = await live.cameraNodes.rua(JSON.parse(data.payload), binding.id);
-      else if (data.type === 'recording')
-        reply = sensors.recording.request(JSON.parse(data.payload));
-      else if (data.type === 'monitor')
+        reply = await live.cameraNodes.rua(JSON.parse(data.payload), binding.id, options);
+      else if (data.type === 'recording') {
+        const input = JSON.parse(data.payload);
+        if (input.op === 'record' && !cameraEnabled(options, input.cam)) throw Error('Camera disabled');
+        reply = sensors.recording.request(input);
+      } else if (data.type === 'monitor')
         reply = { json: JSON.stringify(await sensors.request(JSON.parse(data.payload))) };
       else if (data.type === 'launch') {
         reply = { json: JSON.stringify(sensors.launch(data.payload)) };
@@ -115,6 +123,7 @@ export function createHarness(live, signal, binding, item) {
         reply = await sensors.execute(data.payload);
       } else {
         const request = JSON.parse(data.payload);
+        if (!options.team || binding.team === false) throw Error('RUA team disabled');
         if (request.op === 'sleep') reply = { json: JSON.stringify(await live.sleep()) };
         else {
           if (!mailbox || status.robots.length < 2) throw Error('RUA team unavailable');
@@ -141,7 +150,9 @@ export function createHarness(live, signal, binding, item) {
       message.skills = skills;
       skills = '';
     }
-    message.keyik = !!item.keyik;
+    message.keyik = options.keyik;
+    message.autoObserve = options.autoObserve;
+    message.team = options.team;
     worker.postMessage(message);
   }
   function stream(code, progress) {
@@ -172,7 +183,7 @@ export function createHarness(live, signal, binding, item) {
       rejectedPaths = 0;
       notes.push(
         '自碰撞路径被拒。先用 robot.measure_pose() 检查腰肘腕，确认已执行到哪一步，换途经点或先用关节角调整对侧臂。' +
-          (item.keyik
+          (options.keyik
             ? '用 robot.goto(..., yaw=[...], pitch=[...], dry_run=True) 预演可接受的朝向，先判断 .ok 再读取角度。'
             : '调整腰臂组合，用 robot.write(..., dry_run=True) 检查 .ok 和 .get("why")。'),
       );
@@ -194,19 +205,19 @@ export function createHarness(live, signal, binding, item) {
   }
   const card = {
     instance: binding.id,
-    keyik: !!item.keyik,
+    keyik: options.keyik,
+    gripDetection: options.gripDetection,
     model: target.model,
     tools: target.tools,
     project: live.project.id,
-    cameras: live.cameraNodes?.onboard(binding.id) ?? target.cameras,
+    cameras,
     external,
-    models:
-      config?.models &&
-      Object.fromEntries(Object.entries(config.models).map(([id, model]) => [id, model.description ?? ''])),
+    models: options.descriptions,
     skills: skillList(),
     peers: mailbox && teams[backend].peers(binding),
   };
   return {
+    options,
     python,
     stream,
     close,
@@ -223,18 +234,24 @@ export function episode(live, signal, action, schema, skill, binding, item) {
   const tools = Object.fromEntries([
     action('python', '执行一个 Python 单元，返回打印输出、末值、请求的图像和错误。', { code: schema }, session.python),
   ]);
-  const initialCode = binding.backend === 'real' ? 'observe(None)' : 'observe()';
+  const { autoObserve } = session.options;
+  const initialCode = autoObserve ? (binding.backend === 'real' ? 'observe(None)' : 'observe()') : null;
   const instructions = [
     locale === 'en'
-      ? 'Speak in the first person as the current robot. Use English for replies and coordination with other robots.'
-      : '你是当前机器人。用第一人称，以中文回复用户并与其他机器人协作。',
-    '自主规划并完成用户的任务。有其他机器人可配合时，按各自能力分工。通过 python(code) 感知、计算和控制。',
+      ? 'Speak in the first person as the current robot. Communicate in English.'
+      : '你是当前机器人。用第一人称，以中文交流。',
+    '自主规划并完成用户的任务，通过 python(code) 感知、计算和控制。',
+    session.receive && '可与其他机器人按能力分工。',
     outcomeGuide,
     item.references?.some(a => a.frame || a.video) &&
       '参考图和视频按附件顺序编号 reference.number（从 1 开始）。结合标注和备注与当前观测匹配目标。点 [x,y]、框 [x,y,width,height] 以原图左上角为像素原点，seconds 是视频时间。通过相机标定和当前视角将像素定位到机器人坐标系。',
     '每次决策写一个 Python 单元，每行一条语句，写入时即可执行。用条件分支处理反馈。规划被拒、观测缺失、动作中断或工具报错时，核对已执行的步骤，从当前状态调整路径、视角或代码。',
     '本轮保留 robot、np、math、display(rgb_array) 和自定义函数。只按需导入 cv2、numpy、math、itertools、statistics、random、collections、io（StringIO、BytesIO）、contextlib（redirect_stdout、redirect_stderr）。',
-    '按用户指定顺序感知。observe() 刷新状态 s、按相机名索引的 views、首帧 f 和末端反馈。observe(None) 只刷新状态并清空当前 views 和 f。完整反馈时 FK 摘要含左右肘位置、双臂灵活度和限位余量。运动单元结束时自动观测，最后一次移动后显式 observe 会替代自动观测。observe(cam,crop=(x,y,w,h)) 只发送选区并保留完整帧。',
+    '按用户指定顺序感知。observe(None) 刷新状态 s 和末端反馈，清空当前 views 和 f。完整反馈时 FK 摘要含左右肘位置、双臂灵活度和限位余量。',
+    autoObserve
+      ? '运动单元结束时自动观测，最后一次移动后显式 observe 会替代自动观测。'
+      : '自动观测已关闭。按需调用 observe() 获取初始状态和动作反馈。',
+    'observe() 还刷新按相机名索引的 views 和首帧 f。observe(cam,crop=(x,y,w,h)) 只发送选区并保留完整帧。',
     'observe() 和 robot.look("all") 包含每个机载通道一个视图及可用的外部相机 external/<id>，各帧不同步。根据 s.cameras 和实际帧选择视角与深度来源。robot.onboard(name) 按机器人信息 cameras 中的名称读取 RGB。robot.external_cameras() 列出 ID、备注和已知垂直视场角。robot.external(id) 取单帧，反复查看局部时传原图像素 crop=(x,y,w,h)。附加镜头和外部相机初始无外参和深度，几何未知时匹配结果仅为像素。',
     'history 按时间保留最近 10 次观测，start 和 before 分别为初始和上次快照。对比 s.time 和帧序号判断时效。',
     '用 robot.watch_joints(names) 订阅关节，或用 robot.track(cam,(x,y,w,h)) 跟踪当前原始全图中的纹理区域。m["sensors"]["joints"]["joints"][name] 与 s.joints[name] 格式相同，m["sensors"]["track."+cam] 含原图框、score 和 lost，需考虑相机运动。用 robot.watch_joints() 或将跟踪框设为 None 取消。',

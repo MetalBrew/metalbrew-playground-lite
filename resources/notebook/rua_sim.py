@@ -14,7 +14,8 @@ def exercise(page):
     page.add_init_script("performance.setResourceTimingBufferSize(5000)")
     hand = "--hand" in sys.argv
     motion = "--motion" in sys.argv
-    desk = motion or "--desk" in sys.argv
+    capabilities = "--capabilities" in sys.argv
+    desk = motion or capabilities or "--desk" in sys.argv
     scene = "C02_desk_tidy" if desk else "B08_hand" if hand else "C01_tag_pick"
     page.goto(
         f"http://127.0.0.1:{port}/?lang=zh&scene={scene}",
@@ -26,7 +27,7 @@ def exercise(page):
         window.host = await import(module.name);
     }""")
     page.wait_for_function("() => !!host.runtime()?.status().ready", timeout=150000)
-    if desk and not motion:
+    if desk and not (motion or capabilities):
         page.evaluate("""async () => {
             const rt = host.runtime();
             const message = await rt.sceneCommand.message({action:'scatter', seed:1730});
@@ -35,7 +36,7 @@ def exercise(page):
         page.wait_for_function("host.runtime().status().simulation.deskSeed === 1730")
     tower = "--hanoi" in sys.argv
     page.evaluate(
-        """async ([tower,scene]) => {
+        """async ([tower,scene,limited]) => {
         const rt = host.runtime();
         if (rt.status().backend !== 'sim' || rt.project.id !== scene) throw Error('SIM required');
         if (rt.status().simulation.robot.state !== 'IDLE') throw Error('Expected IDLE before the task');
@@ -50,10 +51,17 @@ def exercise(page):
         chat.robots = new Map();
         const signal = new AbortController().signal;
         const scoped = await host.readyRuntime(rt.project.id, signal, chat);
-        window.h = (await import('/src/create/rua/harness.js')).createHarness(scoped, signal, chat.binding, window.options = {keyik:true});
+        const {turnCapabilities} = await import('/src/workspace/rua-capabilities.js');
+        const config = { ...rt.entry.config, ruaCapabilities: { Cyan: limited ? {
+            cameras: {left:{depth:false},right:{enabled:false}},
+            team:false, autoObserve:false, gripDetection:false, models:{coffee:false},
+        } : {keyik:true} } };
+        const options = turnCapabilities(config, chat.binding.id, rt.cameraNodes);
+        const {createHarness} = await import('/src/create/rua/harness.js');
+        window.h = createHarness(scoped, signal, chat.binding, {capabilities:options});
         window.endTask = () => { h.close(); rt.endAgentTask(signal); };
     }""",
-        [tower, scene],
+        [tower, scene, capabilities],
     )
 
     def run(code, *, success=True):
@@ -82,6 +90,39 @@ def exercise(page):
         const result = await h.python({code: prefix + 'print("done")'}, progress);
         return [result.success, result.output.trim(), streamed, result.framesForChat.map(f => f.shared)];
     }""") == [True, "done", [True], [True]]
+    if capabilities:
+        run("""observe()
+assert set(s.cameras) == {"left", "head"} and set(views) == set(s.cameras)
+assert not s.cameras["left"]["depth"] and views["left"].depth is None
+assert robot.camera("left", depth=True).depth is None
+assert set(robot.look("all", live=True)) == {"head", "left_wrist_camera"}
+assert not any(m["id"] == "coffee" for m in robot.models())
+assert robot.model("flask")["id"] == "flask"
+count = len(history)
+robot.gripper("open", side="left")""")
+        run("assert len(history) == count")
+        run("""joint = 'right_shoulder_roll_joint'
+preview = robot.write({joint: robot.state().joints[joint][0]}, dry_run=True)
+assert preview.ok and joint in preview.joints, preview""")
+        for code in (
+            "robot.goto(by=[0,0,.01], dry_run=True)",
+            "robot.arc([0,0,0], 5, dry_run=True)",
+        ):
+            error = run(code, success=False)
+            assert "KeyIK" in error, error
+        for code in (
+            "robot.camera('right')",
+            "robot.onboard('right_wrist_camera')",
+            "robot.track('right',(1,1,2,2))",
+            "robot.record('right')",
+            "robot.watch_grip('left')",
+            "robot.model('coffee')",
+            "team.peers()",
+        ):
+            run(code, success=False)
+        page.evaluate("endTask()")
+        print("C02 passed. Per-camera access, depth, CAD, grip, observation and team settings.")
+        return
     if motion:
         run("""observe(None)
 p = robot.measure_pose()
@@ -141,7 +182,7 @@ grasp = robot.gripper("close", side=side)
 assert grasp.width_m > .055, grasp
 step(z+.035)
 step(.12)
-step(.12,.31,.25,0)
+step(.10,.35,.26,0)
 observe(None)""")
         run("""robot.wait(3)
 m = robot.monitor(history=True)
@@ -284,17 +325,6 @@ except ValueError:
     ], activity
     assert shape == [480, 120] and activity[-1]["failed"], (shape, activity)
 
-    page.evaluate("delete options.keyik")
-    run("""joint = 'right_shoulder_roll_joint'
-preview = robot.write({joint: robot.state().joints[joint][0]}, dry_run=True)
-assert preview.ok and joint in preview.joints, preview""")
-    for code in (
-        "robot.goto(by=[0,0,.01], dry_run=True)",
-        "robot.arc([0,0,0], 5, dry_run=True)",
-    ):
-        error = run(code, success=False)
-        assert "KeyIK" in error, error
-    page.evaluate("options.keyik=true")
     error = run("robot.write({'left_shoulder_roll_joint':-1.0})", success=False)
     assert "Self-collision" in error and "rejected before motion" in error, error
     run("""s = robot.state()

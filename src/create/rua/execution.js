@@ -36,7 +36,7 @@ import { renderFrame } from '../../notebook/image-preview.js';
 import { runtime } from '../host.js';
 import { teams } from '../storage.js';
 import { activityFlow, describeAction } from './activity.js';
-import { syncPreviews } from './camera-panel.js';
+import { syncPreviews } from './capability-panel.js';
 import { teamMessage } from './team-panel.js';
 import { textEdges } from './edge-blur.js';
 import './execution.css';
@@ -207,12 +207,12 @@ function actionRow(list, group) {
   return view;
 }
 
-function available(binding, scene) {
+function available(binding, item) {
   const live = runtime();
   const state = live?.status();
   if (
     !live?.cameraNodes ||
-    live.project.id !== scene ||
+    live.project.id !== item.scene ||
     state.switching ||
     state.backend !== binding.backend ||
     !state.robots.some((r) => r.id === binding.id && r.identity === binding.identity)
@@ -220,8 +220,8 @@ function available(binding, scene) {
     return [];
   const nodes = live.cameraNodes;
   return [
-    ...nodes.onboard(binding.id).map((key) => ({ id: binding.id + '/' + key, key })),
-    ...nodes.visible(binding.id),
+    ...nodes.onboard(binding.id, item.capabilities).map((key) => ({ id: binding.id + '/' + key, key })),
+    ...nodes.visible(binding.id, item.capabilities),
   ];
 }
 
@@ -326,7 +326,7 @@ function frameStream(mosaic, signal) {
   };
 }
 
-function executionBody(panel, phase, binding, scene, signal) {
+function executionBody(panel, phase, binding, item, signal) {
   const t = msg.createMode;
   const body = element('div', 'rua-run-body');
   const { track } = horizontalList(body, 'rua-lenses', { fade: 18 });
@@ -345,7 +345,7 @@ function executionBody(panel, phase, binding, scene, signal) {
           Camera,
           () => {
             const live = runtime();
-            if (!available(binding, scene).some((c) => c.id === id))
+            if (!available(binding, item).some((c) => c.id === id))
               return live?.ui.toast(t.previewUnavailable);
             try {
               live.cameraPreviews.toggle(id);
@@ -479,7 +479,7 @@ export function execution(box, item, binding, index, follow) {
   const calls = [];
   let body;
   function populate() {
-    body = executionBody(panel, phase, binding, item.scene, lifetime?.signal);
+    body = executionBody(panel, phase, binding, item, lifetime?.signal);
     for (const call of calls) body.append(call)();
     for (const message of phase.messages) body.post(message);
   }
@@ -490,14 +490,14 @@ export function execution(box, item, binding, index, follow) {
     header.ariaDisabled = 'true';
     header.tabIndex = -1;
     header.addEventListener('click', (event) => event.preventDefault(), { signal });
-    phase.cameras = available(binding, item.scene);
+    phase.cameras = available(binding, item);
     populate();
     const timer = setInterval(tick, 1000);
     signal.onabort = () => clearInterval(timer);
     runtime()?.cameraNodes?.events.addEventListener(
       'change',
       () => {
-        phase.cameras = available(binding, item.scene);
+        phase.cameras = available(binding, item);
         body.cameras();
         follow();
       },

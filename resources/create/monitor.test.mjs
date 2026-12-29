@@ -184,14 +184,19 @@ test('a close with a measured gap starts a grip watch that survives previews, re
 test('motion feedback reaches Python and the next model step even without printed output', async () => {
   const lifetime = new AbortController();
   const result = { ok: true, width_m: 0.00496, delta_width_m: -0.05775, effort: 0.061, error_m: 0.00039 };
-  const m = monitor({ rua: async () => ({ json: JSON.stringify(result) }) }, {}, null, lifetime.signal);
+  const live = { rua: async () => ({ json: JSON.stringify(result) }) };
+  const m = monitor(live, {}, null, lifetime.signal);
   const payload = JSON.stringify({ op: 'goto', side: 'left' });
   const reply = JSON.parse((await m.execute(payload)).json);
   assert.equal(reply.ok, true);
   assert.equal(reply.warning, 'possible_slip');
   assert.equal(m.receive().data.events[0].width_m, result.width_m);
-  result.delta_width_m = 0;
   result.error_m = 0.04806;
+  const manual = monitor(live, {}, null, lifetime.signal, { gripDetection: false });
+  const feedback = JSON.parse((await manual.execute(payload)).json);
+  assert.equal(feedback.warning, 'position_error');
+  assert.equal(feedback.width_m, result.width_m);
+  result.delta_width_m = 0;
   m.launch(payload);
   const joined = await m.request({ op: 'join' });
   assert.equal(joined.motion, 'completed');

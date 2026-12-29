@@ -278,24 +278,31 @@ test('RUA uses the current language and shares instructions and CAD metadata acr
   state.config = {
     models: { plain: { body: 'objects/part' }, marked: { source: 'a.obj', description: 'Blue' } },
   };
-  function prompt(backend) {
+  function prompt(backend, capabilities = { keyik: true }) {
+    state.config.ruaCapabilities = { Cyan: capabilities };
     state.backend = backend;
     const binding = { ...state.robots[0], project: project.id, backend };
-    const skill = skillText('rua', runtime, binding, true);
-    const { instructions, card, reminders, close } = episode(
+    const skill = skillText('rua', runtime, binding, capabilities);
+    const { instructions, card, reminders, close, initialCode } = episode(
       runtime,
       new AbortController().signal,
       (name) => [name, {}],
       null,
       skill,
       binding,
-      { keyik: true },
+      {},
     );
     const restored = reminders(true);
     close();
-    assert.deepEqual(JSON.parse(card).models, { plain: '', marked: 'Blue' });
+    assert.deepEqual(JSON.parse(card).models, capabilities.cad === false ? undefined : { plain: '', marked: 'Blue' });
+    assert.equal(initialCode, capabilities.autoObserve === false ? null : backend === 'real' ? 'observe(None)' : 'observe()');
     return { instructions, card, restored };
   }
+  const manual = prompt('sim', { cad: false, gripDetection: false, autoObserve: false, team: false });
+  assert.match(manual.instructions, /自动观测已关闭/);
+  assert.doesNotMatch(manual.instructions, /robot\.(models|estimate|goto|watch_grip)\(|team\.wake/);
+  assert.match(manual.instructions, /robot\.gripper/);
+  assert.match(manual.instructions, /robot\.record/);
   const zh = prompt('sim');
   assert.match(zh.instructions, /中文/);
   assert.deepEqual(prompt('real'), zh);

@@ -52,7 +52,7 @@ function settings(ctx, input = {}) {
   };
 }
 
-export function skillText(id, ctx, binding, keyik = !binding) {
+export function skillText(id, ctx, binding, options = {}) {
   const skill = skills.find((skill) => skill.id === id);
   if (id === 'rua') {
     const robots = (ctx.status().robots ?? []).filter((r) => !binding || r.id === binding.id);
@@ -60,7 +60,12 @@ export function skillText(id, ctx, binding, keyik = !binding) {
     if (binding) {
       for (const type of ['gripper', 'wuji_hand2']) if (mounted.has(type)) mounted.add(type + '_session');
     }
-    if (keyik) {
+    if (options.cad !== false) mounted.add('cad');
+    if (binding && options.gripDetection !== false) {
+      if (mounted.has('gripper')) mounted.add('watch_grip');
+      if (mounted.has('wuji_hand2')) mounted.add('watch_hand');
+    }
+    if (!binding || options.keyik) {
       mounted.add('keyik');
       if (mounted.has('wuji_hand2')) mounted.add('wuji_hand2_keyik');
     }

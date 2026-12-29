@@ -282,20 +282,25 @@ def exercise(browser):
     windows.first.locator(".camera-ungroup").click()
     assert windows.count() == 2
     page.locator(".chat-tabs .chat-robot").filter(has_text="Cyan").click()
-    page.locator(".cr-heading button[aria-label=相机]").click()
-    assert (
-        page.locator(".rua-cameras .rua-team-bar strong").inner_text()
-        == "Cyan可访问的相机"
-    )
-    assert page.locator(".rua-cameras input:checked:disabled").count() == 1
-    badge = page.locator(".cr-heading .camera-count")
-    count = int(badge.inner_text())
-    assert count == 3
+    page.locator(".cr-heading button[aria-label=能力]").click()
+    capabilities = page.locator(".rua-capabilities")
+    camera = capabilities.locator("[data-key=camera]")
+    assert "已启用 3 台" in camera.inner_text()
+    assert not camera.locator("input").count()
+    camera.locator("button").click()
+    assert capabilities.get_by_role("checkbox").count() == 2
+    for side in ("right", "left"):
+        capabilities.locator(f"[data-key={side}] [name=enabled]").uncheck()
+    assert capabilities.locator("[data-key=head] input").is_disabled()
+    assert capabilities.locator("[name=depth]:disabled").count() == 2
+    for side in ("right", "left"):
+        capabilities.locator(f"[data-key={side}] [name=enabled]").check()
     page.wait_for_function(
         "document.querySelectorAll('body > .focus-backdrop:not([hidden])').length === 1"
     )
-    page.locator(".rua-cameras input:enabled").first.click()
-    assert int(badge.inner_text()) == count + 1
+    capabilities.locator('[data-key="external/Top"] input').check()
+    capabilities.locator(".rua-team-bar button").first.click()
+    assert "已启用 4 台" in camera.inner_text()
     page.keyboard.press("Escape")
     page.evaluate("""async () => {
       const chat=storage.conversations.get(storage.ruaId('Cyan'));
@@ -315,12 +320,15 @@ def exercise(browser):
         ].join('\\n')});
         if(!result.success||result.framesForChat.length!==1)throw Error(result.output);
         await nodes.agent({action:'access',id:'Top',robot:'Cyan',enabled:false});
-        const rejected=await h.python({code:"robot.external('Top')"});
-        if(rejected.success||!rejected.output.includes('Camera unavailable'))throw Error(rejected.output);
+        const current=await h.python({code:"assert robot.external('Top').rgb.shape==(720,1280,3)"});
+        if(!current.success)throw Error(current.output);
+        if(nodes.visible('Cyan').length)throw Error('Access was not updated for the next turn');
       }finally{h.close();rt.endAgentTask(signal)}
     }""")
-    assert int(badge.inner_text()) == count
-    print("SIM cameras and live RUA access passed")
+    page.locator(".cr-heading button[aria-label=能力]").click()
+    assert "已启用 3 台" in camera.inner_text()
+    page.keyboard.press("Escape")
+    print("SIM cameras and per-turn RUA access passed")
     cam.click()
     menu.locator(".camera-robot").first.locator("button").first.click()
     page.wait_for_selector(".camera-group.grouped")
@@ -356,8 +364,7 @@ def exercise(browser):
     node.locator(".camera-hub input[type=number]").last.fill("70")
     node.locator(".camera-hub input[type=text]").last.fill("顶部")
     code = node.locator(".camera-hub output b").text_content()
-    assert code == first_code and len(code) == 4 and code.isascii() and code.isalnum()
-    assert any(c.isdigit() for c in code) and any(c.isupper() for c in code)
+    assert code == first_code and len(code) == 4 and code.isascii() and code.isdigit()
     assert node.locator(".camera-hub output b span").evaluate_all(
         "slots => slots.every(s => /^[A-Z0-9]{4}$/.test(s.dataset.strip.replaceAll('\\n','')))"
     )
@@ -374,7 +381,7 @@ def exercise(browser):
       const cameras = document.querySelector('.wrist-camera-area');
       return +getComputedStyle(top).zIndex > +getComputedStyle(cameras).zIndex;
     }""")
-    page.locator("#sim2real-code").fill(code.lower())
+    page.locator("#sim2real-code").fill(code)
     page.locator(".sim2real-submit").click()
     page.wait_for_function("rt.status().backend==='real'&&!rt.status().switching")
     node.locator("[data-stop]").wait_for()
@@ -469,7 +476,7 @@ def exercise(browser):
     menu.locator(".sim2real-row button").click()
     page.wait_for_function("rt.status().backend==='sim'&&!rt.status().switching")
     assert not errors, errors
-    print("Mixed-code pairing, WebRTC, REAL-only access and disconnect passed")
+    print("Four-digit pairing, WebRTC, REAL-only access and disconnect passed")
 
 
 if __name__ == "__main__":

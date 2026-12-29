@@ -1,3 +1,4 @@
+import { validateCapabilities } from './rua-capabilities.js';
 import { cameraLayout } from './cameras.js';
 import { layout } from './layout.js';
 import { locale } from '../locales/index.js';
@@ -35,6 +36,7 @@ export function configuredEntry(base, source) {
     );
   layout(config);
   cameraLayout(config);
+  validateCapabilities(config);
   return describeEntry(base, config);
 }
 

@@ -418,11 +418,11 @@ function requestCamera(owner, meta, names, depth, jpeg = false, timeout, resolut
   });
   snapshot(sensor);
   mj.mj_camlight(model, data);
-  const poses = cameras.map(({ id, name, fov, fisheye, resolution: native }) => ({
+  const poses = cameras.map(({ id, name, fov, fisheye, resolution: native }, i) => ({
     name,
     fov,
     fisheye,
-    depth: depth && !fisheye,
+    depth: (Array.isArray(depth) ? depth[i] : depth) && !fisheye,
     live: sensor,
     time: data.time,
     ev,
@@ -1113,14 +1113,18 @@ function createTransport(slot, owner) {
       return requestCamera(owner, meta, name, false, true, timeout);
     },
     observation,
-    async rawViews(depth) {
-      const names = Object.values(channels);
+    async rawViews(depth, selection) {
+      const requested = selection ? JSON.parse(selection) : null;
+      const sides = Object.keys(channels).filter((side) => !requested || side in requested);
+      if (!sides.length) return {};
+      const names = sides.map((side) => channels[side]);
+      if (requested) depth = sides.map((side) => requested[side]);
       const frames = remote
         ? await Promise.all(
             names.map((name) => observation(name).catch((error) => ({ error: error.message }))),
           )
         : await requestCamera(owner, meta, names, depth);
-      return Object.fromEntries(Object.keys(channels).map((side, i) => [side, frames[i]]));
+      return Object.fromEntries(sides.map((side, i) => [side, frames[i]]));
     },
     cameraFrame(name, after, timeout) {
       return remote.camera(name, after, timeout);

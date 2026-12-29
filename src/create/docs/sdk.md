@@ -199,7 +199,7 @@ f = robot.look("head", grid=True)
 - RUA 聊天的 `observe()` 更新 `s`、`views`、`f` 和灵巧手反馈 `hands`。
   `start` 和 `before` 分别保存本轮首次和上一次观测的 `s`、`views`、`hands`。`history` 按时间顺序保留最近 10 次。历史位置不是当前定位结果。
   `s.time` 是 SIM 仿真时间或 REAL 网关快照时间（秒）。`s.targets` 为最近一次关节或 TCP 运动的指令角，`s.error_rad` 为指令角减实测角，仅含有反馈的目标关节。指令不是执行回执。
-- RUA 会话标题的「相机」数字按当前机器人可用的本体通道和已开放的环境相机计数。本体通道合并为一个始终开放的列表项。SIM 外部相机默认关闭，可通过例程 `cameras[].robots` 或会话菜单开放，REAL 默认开放已添加镜头。可以在运行中调整。
+- RUA 顶栏的[「能力」](formats/playground.md#rua-能力)管理相机和深度、KeyIK、CAD 模型、夹持检测、自动观测与多机协作。以下接口按当前能力提供。至少启用一路可用相机。关闭自动观测后先显式调用 `observe()` 再使用 `s`、`views` 等变量。
 - RUA 会话的 `observe()` 和 `robot.look("all")` 只自动读取每个本体通道一次，另加已开放的环境相机。其他镜头按需用 `robot.onboard(镜头名)` 读取。环境镜头用 `external/<ID>`，例如 `views["external/Top"]`。这两类画面在 tile 模式下合并为另一张拼图，只有 RGB 和可用的内参信息，不提供外参和深度。用 `robot.onboard(name)` 按卡片名称读取本体镜头。用 `robot.external_cameras()` 查看已开放的环境镜头 ID、备注和可用的垂直视场角。用 `e = robot.external("Top")` 单独取一帧，`robot.look(e.resized(640))` 显示，无需标定。反复观察局部时可用 `robot.external("Top", crop=(x,y,w,h))`，按原图像素裁剪后传输。
 - RUA 会话在聊天中逐行展示实际运行的外层 SDK 调用。点开可查看参数、反馈和这段 Python 代码。预演不会驱动机器人，指令完成也不代表任务成功。
 - 任务摘要按模型最终回复区分已完成、已停止和待解决。未声明结果时显示已结束，用户停止显示已停止，运行异常显示已中断。普通 Agent 通过 `rua_session` 读取最近轮次的 `outcome`，调试导出也保留该字段。
@@ -237,7 +237,7 @@ f = robot.look("head", grid=True)
 - `robot.remember("cup-A",id,r)` 把结果追加到 `robot.objects["cup-A"]`。按实例自行命名，记录模型、位姿、帧号和收敛状态。历史观测不会自动跟随物体运动。
   记录仅属于当前 RUA 对象，RUA 会话每轮重新创建。
 - `s = robot.state()` 的 `s.targets` 是最近一次完成的本体动作目标角，`s.error_rad` 为目标减实测角。REAL 和 SIM 的 `s.joints[name]` 按 `[q,dq,tau]` 返回关节位置（rad）、角速度（rad/s）和力矩（N·m），缺测项可能为空或省略。仅 SIM 提供末帧指令 `s.command[name] = [kp,kd,q,dq,tau]`。
-- RUA 聊天默认直接用 `write`、`write_chain` 下发关节角。「使用 KeyIK」从下一轮生效，开启后可另用 `goto`、`arc` 指定末端目标。升降杆、夹爪和灵巧手不受开关影响。
+- RUA 聊天默认直接用 `write`、`write_chain` 下发关节角。「能力 → KeyIK」从下一轮生效，开启后可另用 `goto`、`arc` 指定末端目标。升降杆、夹爪和灵巧手不受开关影响。
   KeyIK 联合求解腰和双臂。单目标保持对侧腕部在基座坐标系的位姿。`goto(left=xyz, right=xyz)` 同步移动两个 TCP，两侧均可传 xyz 或 xyz+wxyz，返回 `tcps`。
 - `robot.measure_pose(joints=None)` 默认读取实测姿态，可覆盖部分关节角试算。`near_limit_deg` 为负表示越限，运动指令仍检查限位。用本机 FK 返回基座系 `landmarks`、头朝向、相机光轴和双臂 `arm_ratio`（6D 雅可比平移分量按 0.30 m 归一后最小与最大奇异值之比）。越接近零越要留意奇异姿态。两轴头可用 `robot.gaze("left", duration=.6, dry_run=True)` 预演一次瞄准左手，另可选 right 或 between。去掉预演参数执行，再用 `robot.look("head")` 核实。
 - `robot.keyframes([[.4,q1],[1.2,q2]], dry_run=True)` 以实测角为起点，按递增秒数和关节弧度字典做 100 Hz 保形三次插值，缺省沿用前帧。限 1–120 帧、0.01 秒刻度、总长 60 秒。预演检查自碰撞，去掉预演参数执行。可先调整腰、双臂、头部，实测后再用短段 KeyIK 精修。关节和末端路径成功预演的 `posture` 提供相对起点最大的角变化及对应关节、沿途低于 8° 的限位余量。单点 FK 和自碰撞检查都无法判断道具净空。
@@ -263,7 +263,7 @@ f = robot.look("head", grid=True)
 - `robot.tags()` 从头部相机直接返回标签 ID 到 `Pose` 的映射。
   RUA 用 `goto`、`arc`、`gripper` 等原子操作组合阶段，在 Python 中按实测反馈分支。Notebook 的 `arm.pick_place` 仍可使用。
   用实测位置和物体尺寸计算目标，不读取道具真值。
-- 从机器人头像或 `/RUA` 进入会话。只开放隔离的 Python 工具，不挂载工作区或仿真检查接口。每轮预置 `robot`、`np`、`math`、`display`。SIM 首轮自动观察，REAL 首轮仅 `observe(None)`，按任务顺序取图。动作单元结束时自动观察；最后一次动作后显式调用 `observe` 则以该次为准。
+- 从机器人头像或 `/RUA` 进入会话。只开放隔离的 Python 工具，不挂载工作区或仿真检查接口。每轮预置 `robot`、`np`、`math`、`display`。默认 SIM 首轮自动观察，REAL 首轮仅 `observe(None)`，按任务顺序取图。动作单元结束时自动观察；最后一次动作后显式调用 `observe` 则以该次为准。
   首个调用里换行结束的顶层赋值、导入和表达式可边生成边执行。复合语句与协作调用等完整代码，按序执行且同轮保留变量。`/stop` 或断流不回滚、不重放已发送动作。
   首次启动 REAL RUA 前，本浏览器会显示现场责任提示。阅读 3 秒后可以确认，取消则不开始任务。普通聊天仍使用原权限设置。
 - 以下是隔离 RUA 会话专用接口。
@@ -315,7 +315,7 @@ RUA 的 Python 环境提供 `team`。可用 `display(frame)` 将拍摄的照片�
 接收方在用户要求的范围内直接执行，无需用户逐台重复指示。继续委派沿用原话，用户唤醒时以新消息为准。
 没有用户任务时只发送协作信息。历史记录不会触发执行，委派不改变设备控制权限。
 
-普通 Agent 用 `rua_session` 列举、查看、发消息或停止当前环境中的 RUA 会话。发送以 Agent 署名，可带一张工作区或 /media 图片，REAL 下沿用该 Agent 的控制权限。
+仅开启多机协作的机器人参与通信。当前轮结束后按新设置决定是否接收唤醒。关闭后退出同伴列表，停用团队方法和普通 Agent 对该会话的访问。普通 Agent 用 `rua_session` 列举、查看、发消息或停止当前环境中的 RUA 会话。发送以 Agent 署名，可带一张工作区或 /media 图片，REAL 下沿用该 Agent 的控制权限。
 Notebook 和原生 SDK 不提供页面会话工具。
 
 | 调用 | 语义 |

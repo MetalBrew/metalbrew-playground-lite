@@ -1,3 +1,4 @@
+import { restoreCapabilities } from './rua-capabilities.js';
 import { locale } from '../locales/index.js';
 import { documentSource, openWorkspace, projects } from './store.js';
 
@@ -14,7 +15,9 @@ export function createProject({ entry, notebook, pythonModules = {}, homes, reso
   for (const [name, source] of Object.entries(pythonModules)) {
     files.set('scene/' + name.replaceAll('.', '/') + '.py', source);
   }
-  return openWorkspace(entry.id, files);
+  const project = openWorkspace(entry.id, files);
+  if (!projects.has(entry.id)) restoreCapabilities(project);
+  return project;
 }
 
 const documents = import.meta.glob(

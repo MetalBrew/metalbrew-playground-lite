@@ -64,8 +64,9 @@ function sourcesFor(live, binding, history) {
   const { backend, robots, switching } = live.status();
   const sources = [];
   if (switching || (binding && binding.backend !== backend)) return sources;
+  const allowed = binding && cameraNodes?.onboard(binding.id);
   for (const { robot, id, lens, key } of cameraNodes?.mounted(backend) ?? []) {
-    if (binding && robot !== binding.id) continue;
+    if (binding && (robot !== binding.id || !allowed.includes(key))) continue;
     const camera = key === 'head' ? lens : key;
     sources.push({
       identity: { label: lensName(lens), device: robot, robot: robots.find((r) => r.id === robot), backend },

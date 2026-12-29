@@ -1,3 +1,4 @@
+import { ruaCapabilities } from '../workspace/rua-capabilities.js';
 import { createTeam } from './rua/team.js';
 
 export const conversations = new Map([['default', []]]);
@@ -43,17 +44,19 @@ export const ruaId = (name, backend = 'sim') => 'rua:' + backend + ':' + name;
 
 const makeTeam = (backend) => createTeam((id) => !!conversations.get(ruaId(id, backend))?.task);
 export const teams = { sim: makeTeam('sim'), real: makeTeam('real') };
-function syncTeam(project) {
+export function syncTeam(project, config) {
   const members = { sim: [], real: [] };
-  for (const [id, { binding }] of conversations) {
-    if (binding && id === ruaId(binding.id, binding.backend)) members[binding.backend].push(binding);
+  for (const [id, { binding, task }] of conversations) {
+    if (!binding || id !== ruaId(binding.id, binding.backend)) continue;
+    if (config) binding.team = task?.item.capabilities.team ?? ruaCapabilities(config, binding.id).team;
+    if (binding.team) members[binding.backend].push(binding);
   }
   for (const backend in teams) teams[backend].sync(project, members[backend]);
 }
 
 const realChats = new WeakMap();
 
-export function syncRua(project, roster) {
+export function syncRua(project, roster, config) {
   const targets = new Map();
   for (const backend in roster) {
     for (const robot of roster[backend]) targets.set(ruaId(robot.id, backend), { ...robot, backend });
@@ -85,5 +88,5 @@ export function syncRua(project, roster) {
       realChats.delete(connection);
     } else conversations.get(id).binding.color = color;
   }
-  syncTeam(project);
+  syncTeam(project, config ?? {});
 }

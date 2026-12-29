@@ -132,7 +132,14 @@ export function editLayout(settings, edit, bounds = []) {
   } else if (edit.action === 'place') Object.assign(robots[index], edit);
   else throw Error('Unknown scene operation');
   const next = { ...settings, robots: layout({ ...settings, robots }) };
-  if (settings.cameras && (edit.action === 'remove' || (edit.action === 'edit' && edit.name))) {
+  const changingId = edit.action === 'remove' || (edit.action === 'edit' && edit.name);
+  if (changingId && Object.hasOwn(settings.ruaCapabilities ?? {}, edit.id)) {
+    const { [edit.id]: options, ...others } = settings.ruaCapabilities;
+    if (edit.action === 'edit') others[edit.name] = options;
+    if (Object.keys(others).length) next.ruaCapabilities = others;
+    else delete next.ruaCapabilities;
+  }
+  if (changingId && settings.cameras) {
     next.cameras = settings.cameras.map((camera) => {
       if (!camera.robots) return camera;
       const robots = camera.robots.flatMap((id) =>

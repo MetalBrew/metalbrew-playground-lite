@@ -1,3 +1,4 @@
+import { turnCapabilities } from '../workspace/rua-capabilities.js';
 import Terminal from '@icon-park/svg/es/icons/Terminal';
 import Brain from '@icon-park/svg/es/icons/Brain';
 import LinkBreak from '@icon-park/svg/es/icons/LinkBreak';
@@ -35,11 +36,11 @@ import { createImagePreview } from '../notebook/image-preview.js';
 import { recordActivity, finishActivity, completeMotion } from './rua/activity.js';
 import { timeline, showFiles, entryCard } from './timeline.js';
 import { taskQuote } from './rua/team-panel.js';
-import { syncPreviews } from './rua/camera-panel.js';
+import { syncPreviews } from './rua/capability-panel.js';
 import { commandMenu } from './commands.js';
 import { updateBadges } from './occupancy.js';
 import { chatControls } from './chat-controls.js';
-import { conversations, directories, activeId, turns, directory, chooseChat, resetChat, ruaId } from './storage.js';
+import { conversations, directories, activeId, turns, directory, chooseChat, resetChat, ruaId, syncTeam } from './storage.js';
 import { showChanges } from './diff.js';
 import { activeProject, runtime } from './host.js';
 import { sceneEntry } from '../scenes/index.js';
@@ -792,6 +793,9 @@ export function createChat() {
       else conversation.draft = draft;
     }
     delete conversation.task;
+    const live = runtime();
+    if (conversation.binding && live?.project.id === conversation.binding.project)
+      syncTeam(live.project.id, live.entry.config);
     conversation.robots.clear();
     conversation.unread = !turn.cancelled && !visible(conversation);
     if (conversation.unread) conversation.activity = Date.now();
@@ -895,14 +899,17 @@ export function createChat() {
     const lookup = (id) => {
       const target = conversations.get(ruaId(id, backend));
       if (
-        !target ||
+        !target?.binding.team ||
         target.binding.project !== live.project.id ||
         !robots.some((r) => r.id === id && r.identity === target.binding.identity)
       )
         throw Error('RUA unavailable: ' + id);
       return target;
     };
-    if (action === 'list') return robots.map(({ id }) => ({ id, backend, status: status(lookup(id)) }));
+    if (action === 'list')
+      return robots
+        .filter(({ id }) => conversations.get(ruaId(id, backend))?.binding.team)
+        .map(({ id }) => ({ id, backend, status: status(lookup(id)) }));
     const target = lookup(robot);
     if (action === 'read')
       return {
@@ -960,10 +967,7 @@ export function createChat() {
         });
       const branch = chat.slice(0, chat.indexOf(editing));
       branch.modelChoice = chat.modelChoice;
-      if (chat.binding) {
-        branch.binding = chat.binding;
-        branch.keyik = chat.keyik;
-      }
+      if (chat.binding) branch.binding = chat.binding;
       branch.media = mediaThrough(chat.media, branch.length);
       const id = chat.binding ? activeId : randomUUID();
       conversations.set(id, branch);
@@ -1007,7 +1011,8 @@ export function createChat() {
     if (conversation.binding) {
       item.executions = [];
       item.skills = conversation.at(-1)?.skills;
-      item.keyik = !!conversation.keyik;
+      const live = runtime();
+      item.capabilities = turnCapabilities(live.entry.config, conversation.binding.id, live.cameraNodes);
     }
     item.model = config.model;
     item.debug = createTrace(conversation);

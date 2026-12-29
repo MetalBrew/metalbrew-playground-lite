@@ -78,7 +78,7 @@ async function runTurn(ctx, config, signal, report, text) {
       signal,
       action,
       z.string().check(z.regex(/\S/)),
-      skillText('rua', live, chat.binding, item.keyik),
+      skillText('rua', live, chat.binding, item.capabilities),
       chat.binding,
       item,
     );
@@ -86,7 +86,7 @@ async function runTurn(ctx, config, signal, report, text) {
       tools = session.tools;
       const { card, receive, instructions, initialCode } = session;
       const [initial, attachments] = await Promise.all([
-        execute({ toolName: 'python', input: { code: initialCode } }, signal),
+        initialCode && execute({ toolName: 'python', input: { code: initialCode } }, signal),
         attachmentsContent(),
       ]);
       const prompt = [];
@@ -94,9 +94,9 @@ async function runTurn(ctx, config, signal, report, text) {
         prompt.push({ role: 'user', content: item.sender ? peerMessage(item) : '任务：' + item.prompt });
       prompt.push({
         role: 'user',
-        content: [{ type: 'text', text: '机器人：' + card + '\n初始观测：' + initial.value }],
+        content: [{ type: 'text', text: '机器人：' + card + (initial ? '\n初始观测：' + initial.value : '') }],
       });
-      if (initial.content.length) prompt.push({ role: 'user', content: initial.content });
+      if (initial?.content.length) prompt.push({ role: 'user', content: initial.content });
       if (attachments.length) prompt.push({ role: 'user', content: attachments });
       return await runLoop({
         item,

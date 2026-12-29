@@ -24,6 +24,7 @@ scene/
 - `robots` 描述实例。省略时创建一台 Cyan，设为 `[]` 可只保留环境。所有 ID 地位相同，包括 `main`。ID 以英文字母开头，后接字母、数字、下划线或短横线，在场景内唯一。
   例如 `[{"id":"Cyan","color":"#25c5ce"},{"id":"Amber","model":"semi_lv1","effector":"hand","pos":[0,1.4,0.72],"quat":[1,0,0,0]}]`。
   机型还可选 `semi_lv1_lift`，升降版使用夹爪。根节点位置单位为米，旋转按 wxyz。颜色可用六位十六进制 RGB 指定。ZIP 保留布局，REAL 配对和运行期身份只在当前会话中有效。
+- 可选的 [`ruaCapabilities`](#rua-能力) 按机器人 ID 设置专用 RUA 的默认能力。
 - `ruaPrompts` 为 SIM 机器人的 RUA 欢迎页配置推荐卡片，每项用 `robot` 绑定当前项目的机器人 ID。
   `images` 是按附加顺序排列的项目相对路径列表，支持 PNG、JPEG、WebP 和 GIF。`prompt` 是可编辑的提示词字符串，也可按 `zh` 和 `en` 提供译文。
   图片和文字至少提供一项。点击卡片只将显示的内容加入草稿，确认后再发送。
@@ -48,3 +49,36 @@ scene/
   `assets` 是安装时额外复制到私有目录的站点资源键。`recording` 声明独立演示的录制能力，例程可提供 scripts/recording.js 校验帧。
   `demo` 指向录制清单，清单的 file 为工作区内的轨迹路径。
 - cameras 配置见[相机](../cameras.md)。models 声明见[物体几何](../scene.md#为-rua-授权物体几何)。修改主模型、脚本、相机或配置后按[仿真流程](../simulation.md)重载并验证。
+
+## RUA 能力
+
+在 `playground.json` 顶层按机器人 ID 配置。各字段可省略。例如下面的 Cyan 使用 KeyIK、关闭右腕相机、只读左腕 RGB，并隐藏模型 `part_b`。
+
+```json
+{
+  "ruaCapabilities": {
+    "Cyan": {
+      "cameras": { "right": { "enabled": false }, "left": { "depth": false } },
+      "keyik": true,
+      "cad": true,
+      "models": { "part_b": false },
+      "gripDetection": true,
+      "autoObserve": true,
+      "team": true
+    }
+  }
+}
+```
+
+| 字段 | 省略时 | 作用 |
+| --- | --- | --- |
+| `cameras` | 本体全开 | `head`、`left`、`right` 可独立设置 `enabled` 和 `depth`。深度默认随设备能力，仅在支持深度的通道显示复选框。SIM 环境相机继续用顶层 [`cameras[].robots`](../cameras.md#摄像机节点)，REAL 外部镜头权限随连接。 |
+| `keyik` | 关 | 加载末端规划指引并允许 `goto`、`arc`，保留关节角控制。 |
+| `cad` | 开 | 控制 CAD 清单、模型获取、位姿估计、精修与轮廓投影。普通图像分割独立可用。 |
+| `models` | 已声明的全部模型 | 按[顶层模型 ID](../scene.md#为-rua-授权物体几何)开关。关闭单个模型不删除几何。描述保存在顶层 `models.<ID>.description`，由例程内所有机器人共享。 |
+| `gripDetection` | 开 | 控制夹爪自动监测、滑脱提示和 `watch_grip`、`watch_hand`。原始反馈及末端控制仍可用。 |
+| `autoObserve` | 开 | 控制任务开始及动作单元结束时的自动观测。关闭后由模型主动调用 `observe()` 或 `observe(None)`。 |
+| `team` | 开 | 允许普通 Agent 访问会话、发消息和唤醒。存在开启协作的同伴时启用团队接口。关闭后仍可由用户直接操作该会话。 |
+
+在 RUA 顶栏打开「能力」。点击相机或 CAD 行进入二级菜单。相机按路设置，至少保留一路可用的本体或已授权环境相机。启动任务时若没有可用相机，请先启用或连接相机。CAD 可整体关闭。CAD 网格可拖动旋转和缩放，选择模型后在描述框编辑，失焦保存。左右末端按实际挂载注入，能力面板只读展示。
+更改写入当前工作区，随 ZIP 导出。内置例程在本浏览器恢复能力设置和描述，重置工作区可清除。导入项目以自己的文件为准。所有更改从下一轮会话生效。当前轮使用启动时的设置，包括环境相机授权、协作和 CAD 描述。执行期间追加消息不会开启新一轮。空闲时按新设置决定是否允许唤醒。

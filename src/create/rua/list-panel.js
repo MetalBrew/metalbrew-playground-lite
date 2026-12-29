@@ -39,5 +39,5 @@ export function listPanel(header, trigger, className, prepare, channels = false)
       slot.remove();
     }
   });
-  return { panel, list, title, track };
+  return { panel, list, title, track, bar };
 }

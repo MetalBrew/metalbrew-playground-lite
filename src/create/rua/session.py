@@ -857,9 +857,11 @@ prefix = ""
 last_value = None
 
 
-def execute(code, partial=False, keyik=False):
+def execute(code, partial=False, keyik=False, auto_observe=True, team=True):
     global prefix, last_value, keyik_enabled
     keyik_enabled = keyik
+    if not team:
+        scope.pop("team", None)
     try:
         if prefix is None:
             return None
@@ -992,7 +994,7 @@ def execute(code, partial=False, keyik=False):
     finally:
         if not partial:
             prefix, last_value = "", None
-            if moved:
+            if moved and auto_observe:
                 try:
                     observe()
                 except (RuntimeError, ValueError, TimeoutError) as exc:
