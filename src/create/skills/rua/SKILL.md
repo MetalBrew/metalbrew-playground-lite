@@ -8,11 +8,12 @@
 - s=robot.state() 提供 .joints、.limits、.arms、.cameras 和可测时的 .at。
   按实际挂载和当前观测选择 side（默认 'right'）。a=s.arms[side] 是字典，a['tool'] 为工具，a.get('tcp') 为工具中心位姿 xyz,wxyz。
 - 大幅移动前、连续预演失败或视野被手臂遮住时，先做全身检查。p=robot.measure_pose() 用实测关节做 FK，p.landmarks 给出腰、头、双肩肘腕和可用的 TCP。传入部分关节角字典可试算候选姿态。
+  自算轨迹时一次调用 p=robot.measure_pose(chain=side)，p.angles、p.axes、p.anchors 按 s.chains[side] 给出关节角、基座系转轴和轴上一点（米），无需逐轴扰动。窄口前先收腕，肘向外留出肩腰间隙，用腰转向。按夹爪和工件外廓检查净空，分段进退并核对实测 TCP。
   比较 p.near_limit_deg（余量不足 8°，负值表示越限）、p.arm_ratio（每臂雅可比最小/最大奇异值比，越接近零越难微调）和两肘、腕的位置。让肘保留弯曲和活动空间，避免腕翻转、腰扭到限位和遮挡。该检查只看指定姿态。
 - robot.keyframes([[.5,pose1],[1.2,pose2]],dry_run=True) 从实测角平滑通过多组关节角字典（弧度），未指定关节沿用前帧。时间为相对起点的递增秒数，步长 .01，最多 120 帧、60 秒。检查 .ok 后去掉 dry_run 执行。预演的 .posture 看 largest_joint、max_delta_deg 和 near_limit_deg。
 <!-- keyik -->
 - robot.write({joint_name:radians},duration=1.) 按完整关节名同步运动。robot.write_chain(angles,side=side,duration=1.) 按 s.chains[side] 顺序传角度，腰部在前。
-  两者传 dry_run=True 只规划，先判断 .ok，失败读 .why。实际执行返回关节读数列表。预演和执行前均检查本机自碰撞，不含道具和其他机器人。
+  两者传 dry_run=True 只规划，先判断 .ok，.why 成功为 None，失败给出原因。实际执行返回关节读数列表。预演和执行前均检查本机自碰撞，不含道具和其他机器人。
 - s.time 为采样时间（秒）。s.joints[name] 按 [q,dq,tau] 读取关节位置（rad）、角速度（rad/s）和力矩（N·m），缺测项可能为空或省略。s.error_rad 为目标 s.targets[name] 减实测位置 q。结合连续采样判断运动状态，稳定后再修正残差。
   robot.home() 回到本轮首次 robot.state() 快照，需回位时先取快照再运动。用 robot.wait(seconds) 显式等待。
 - 有 s.lift 时可用升降行程调整工作高度，双臂和手持物随基座移动。

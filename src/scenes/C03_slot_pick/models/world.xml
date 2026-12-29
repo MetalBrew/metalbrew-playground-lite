@@ -24,95 +24,95 @@
     <geom name="objects/table_leg3" size="0.022 0.345" pos="0.84 0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
     <geom name="objects/worktable_surface" size="0.001" pos="0.49 0 0.715" contype="0" conaffinity="0" condim="3" density="1000" />
     <body name="objects/rack" pos="0 0 0.74">
-      <inertial pos="0.459673 -0.00112614 0.317853" quat="0.999175 0.0200738 0.00577594 -0.0348284" mass="1.64886" diaginertia="0.0344085 0.0236453 0.0140807" />
-      <geom size="0.255 0.25 0.005" pos="0.475 -0.1 0.005" type="box" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
+      <inertial pos="0.460501 -0.000341241 0.313319" quat="0.993174 0.115305 0.00486796 -0.0169382" mass="2.12115" diaginertia="0.0832042 0.0481969 0.039376" />
+      <geom size="0.255 0.275 0.005" pos="0.475 -0.075 0.005" type="box" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
       <geom size="0.001" pos="0.422 0 0" contype="0" conaffinity="0" condim="3" rgba="0.09 0.16 0.21 1" />
-      <geom size="0.012 0.00663307" pos="0.422 0.084706 0.442506" quat="0.0980171 -0.995185 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.422 0.0797268 0.454526" quat="0.290285 -0.95694 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.422 0.0705264 0.463727" quat="0.471397 -0.881921 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.422 0.0585056 0.468706" quat="0.634393 -0.77301 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.078" pos="0.422 -0.026 0.47" quat="0.707107 -0.707107 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.422 -0.110506 0.468706" quat="0.77301 -0.634393 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.422 -0.122526 0.463727" quat="0.881921 -0.471397 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.422 -0.131727 0.454526" quat="0.95694 -0.290285 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.422 -0.136706 0.442506" quat="0.995185 -0.0980171 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.106" pos="0.422 -0.138 0.33" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.422 -0.136706 0.217494" quat="0.995185 0.0980171 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.422 -0.131727 0.205474" quat="0.95694 0.290285 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.422 -0.122526 0.196273" quat="0.881921 0.471397 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.422 -0.110506 0.191294" quat="0.77301 0.634393 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.078" pos="0.422 -0.026 0.19" quat="0.707107 0.707107 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.422 0.0585056 0.191294" quat="0.634393 0.77301 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.422 0.0705264 0.196273" quat="0.471397 0.881921 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.422 0.0797268 0.205474" quat="0.290285 0.95694 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.422 0.084706 0.217494" quat="0.0980171 0.995185 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.106" pos="0.422 0.086 0.33" quat="0 1 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.09" pos="0.422 -0.092 0.1" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
-      <geom size="0.018 0.009" pos="0.422 -0.092 0.019" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
-      <geom size="0.015 0.006" pos="0.422 -0.092 0.034" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.88 0.92 0.91 1" />
-      <geom size="0.015 0.008" pos="0.422 -0.092 0.171" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
-      <geom size="0.012 0.09" pos="0.422 0.04 0.1" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
-      <geom size="0.018 0.009" pos="0.422 0.04 0.019" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
-      <geom size="0.015 0.006" pos="0.422 0.04 0.034" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.88 0.92 0.91 1" />
-      <geom size="0.015 0.008" pos="0.422 0.04 0.171" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
+      <geom size="0.012 0.00663307" pos="0.422 0.120706 0.474506" quat="0.0980171 -0.995185 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.422 0.115727 0.486526" quat="0.290285 -0.95694 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.422 0.106526 0.495727" quat="0.471397 -0.881921 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.422 0.0945056 0.500706" quat="0.634393 -0.77301 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.128" pos="0.422 -0.04 0.502" quat="0.707107 -0.707107 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.422 -0.174506 0.500706" quat="0.77301 -0.634393 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.422 -0.186526 0.495727" quat="0.881921 -0.471397 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.422 -0.195727 0.486526" quat="0.95694 -0.290285 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.422 -0.200706 0.474506" quat="0.995185 -0.0980171 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.138" pos="0.422 -0.202 0.33" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.422 -0.200706 0.185494" quat="0.995185 0.0980171 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.422 -0.195727 0.173474" quat="0.95694 0.290285 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.422 -0.186526 0.164273" quat="0.881921 0.471397 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.422 -0.174506 0.159294" quat="0.77301 0.634393 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.128" pos="0.422 -0.04 0.158" quat="0.707107 0.707107 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.422 0.0945056 0.159294" quat="0.634393 0.77301 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.422 0.106526 0.164273" quat="0.471397 0.881921 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.422 0.115727 0.173474" quat="0.290285 0.95694 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.422 0.120706 0.185494" quat="0.0980171 0.995185 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.138" pos="0.422 0.122 0.33" quat="0 1 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.074" pos="0.422 -0.156 0.084" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
+      <geom size="0.018 0.009" pos="0.422 -0.156 0.019" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
+      <geom size="0.015 0.006" pos="0.422 -0.156 0.034" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.88 0.92 0.91 1" />
+      <geom size="0.015 0.008" pos="0.422 -0.156 0.139" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
+      <geom size="0.012 0.074" pos="0.422 0.076 0.084" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
+      <geom size="0.018 0.009" pos="0.422 0.076 0.019" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
+      <geom size="0.015 0.006" pos="0.422 0.076 0.034" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.88 0.92 0.91 1" />
+      <geom size="0.015 0.008" pos="0.422 0.076 0.139" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
       <geom size="0.001" pos="0.461 0 0" contype="0" conaffinity="0" condim="3" rgba="0.02 0.54 0.53 1" />
-      <geom size="0.012 0.00663307" pos="0.461 0.117706 0.394506" quat="0.0980171 -0.995185 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.461 0.112727 0.406526" quat="0.290285 -0.95694 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.461 0.103526 0.415727" quat="0.471397 -0.881921 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.461 0.0915056 0.420706" quat="0.634393 -0.77301 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.069" pos="0.461 0.016 0.422" quat="0.707107 -0.707107 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.461 -0.0595056 0.420706" quat="0.77301 -0.634393 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.461 -0.0715264 0.415727" quat="0.881921 -0.471397 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.461 -0.0807268 0.406526" quat="0.95694 -0.290285 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.461 -0.085706 0.394506" quat="0.995185 -0.0980171 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.106" pos="0.461 -0.087 0.282" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.461 -0.085706 0.169494" quat="0.995185 0.0980171 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.461 -0.0807268 0.157474" quat="0.95694 0.290285 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.461 -0.0715264 0.148273" quat="0.881921 0.471397 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.461 -0.0595056 0.143294" quat="0.77301 0.634393 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.069" pos="0.461 0.016 0.142" quat="0.707107 0.707107 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.461 0.0915056 0.143294" quat="0.634393 0.77301 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.461 0.103526 0.148273" quat="0.471397 0.881921 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.461 0.112727 0.157474" quat="0.290285 0.95694 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.461 0.117706 0.169494" quat="0.0980171 0.995185 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.106" pos="0.461 0.119 0.282" quat="0 1 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.066" pos="0.461 -0.041 0.076" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.02 0.54 0.53 1" />
-      <geom size="0.018 0.009" pos="0.461 -0.041 0.019" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
-      <geom size="0.015 0.006" pos="0.461 -0.041 0.034" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.88 0.92 0.91 1" />
-      <geom size="0.015 0.008" pos="0.461 -0.041 0.123" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
-      <geom size="0.012 0.066" pos="0.461 0.073 0.076" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.02 0.54 0.53 1" />
-      <geom size="0.018 0.009" pos="0.461 0.073 0.019" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
-      <geom size="0.015 0.006" pos="0.461 0.073 0.034" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.88 0.92 0.91 1" />
-      <geom size="0.015 0.008" pos="0.461 0.073 0.123" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
+      <geom size="0.012 0.00663307" pos="0.461 0.190706 0.404506" quat="0.0980171 -0.995185 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.461 0.185727 0.416526" quat="0.290285 -0.95694 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.461 0.176526 0.425727" quat="0.471397 -0.881921 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.461 0.164506 0.430706" quat="0.634393 -0.77301 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.118" pos="0.461 0.04 0.432" quat="0.707107 -0.707107 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.461 -0.0845056 0.430706" quat="0.77301 -0.634393 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.461 -0.0965264 0.425727" quat="0.881921 -0.471397 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.461 -0.105727 0.416526" quat="0.95694 -0.290285 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.461 -0.110706 0.404506" quat="0.995185 -0.0980171 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.138" pos="0.461 -0.112 0.26" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.461 -0.110706 0.115494" quat="0.995185 0.0980171 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.461 -0.105727 0.103474" quat="0.95694 0.290285 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.461 -0.0965264 0.0942732" quat="0.881921 0.471397 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.461 -0.0845056 0.089294" quat="0.77301 0.634393 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.118" pos="0.461 0.04 0.088" quat="0.707107 0.707107 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.461 0.164506 0.089294" quat="0.634393 0.77301 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.461 0.176526 0.0942732" quat="0.471397 0.881921 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.461 0.185727 0.103474" quat="0.290285 0.95694 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.461 0.190706 0.115494" quat="0.0980171 0.995185 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.138" pos="0.461 0.192 0.26" quat="0 1 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.039" pos="0.461 -0.066 0.049" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.02 0.54 0.53 1" />
+      <geom size="0.018 0.009" pos="0.461 -0.066 0.019" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
+      <geom size="0.015 0.006" pos="0.461 -0.066 0.034" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.88 0.92 0.91 1" />
+      <geom size="0.015 0.008" pos="0.461 -0.066 0.069" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
+      <geom size="0.012 0.039" pos="0.461 0.146 0.049" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.02 0.54 0.53 1" />
+      <geom size="0.018 0.009" pos="0.461 0.146 0.019" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
+      <geom size="0.015 0.006" pos="0.461 0.146 0.034" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.88 0.92 0.91 1" />
+      <geom size="0.015 0.008" pos="0.461 0.146 0.069" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
       <geom size="0.001" pos="0.5 0 0" contype="0" conaffinity="0" condim="3" rgba="1 0.36 0.045 1" />
-      <geom size="0.012 0.00663307" pos="0.5 0.087706 0.455506" quat="0.0980171 -0.995185 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.5 0.0827268 0.467526" quat="0.290285 -0.95694 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.5 0.0735264 0.476727" quat="0.471397 -0.881921 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.5 0.0615056 0.481706" quat="0.634393 -0.77301 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.047" pos="0.5 0.008 0.483" quat="0.707107 -0.707107 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.5 -0.0455056 0.481706" quat="0.77301 -0.634393 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.5 -0.0575264 0.476727" quat="0.881921 -0.471397 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.5 -0.0667268 0.467526" quat="0.95694 -0.290285 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.5 -0.071706 0.455506" quat="0.995185 -0.0980171 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.106" pos="0.5 -0.073 0.343" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.5 -0.071706 0.230494" quat="0.995185 0.0980171 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.5 -0.0667268 0.218474" quat="0.95694 0.290285 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.5 -0.0575264 0.209273" quat="0.881921 0.471397 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.5 -0.0455056 0.204294" quat="0.77301 0.634393 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.047" pos="0.5 0.008 0.203" quat="0.707107 0.707107 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.5 0.0615056 0.204294" quat="0.634393 0.77301 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.5 0.0735264 0.209273" quat="0.471397 0.881921 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.5 0.0827268 0.218474" quat="0.290285 0.95694 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.00663307" pos="0.5 0.087706 0.230494" quat="0.0980171 0.995185 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.106" pos="0.5 0.089 0.343" quat="0 1 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
-      <geom size="0.012 0.0965" pos="0.5 -0.027 0.1065" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="1 0.36 0.045 1" />
-      <geom size="0.018 0.009" pos="0.5 -0.027 0.019" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
-      <geom size="0.015 0.006" pos="0.5 -0.027 0.034" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.88 0.92 0.91 1" />
-      <geom size="0.015 0.008" pos="0.5 -0.027 0.184" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
-      <geom size="0.012 0.0965" pos="0.5 0.043 0.1065" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="1 0.36 0.045 1" />
-      <geom size="0.018 0.009" pos="0.5 0.043 0.019" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
-      <geom size="0.015 0.006" pos="0.5 0.043 0.034" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.88 0.92 0.91 1" />
-      <geom size="0.015 0.008" pos="0.5 0.043 0.184" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
+      <geom size="0.012 0.00663307" pos="0.5 0.145706 0.494506" quat="0.0980171 -0.995185 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.5 0.140727 0.506526" quat="0.290285 -0.95694 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.5 0.131526 0.515727" quat="0.471397 -0.881921 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.5 0.119506 0.520706" quat="0.634393 -0.77301 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.113" pos="0.5 0 0.522" quat="0.707107 -0.707107 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.5 -0.119506 0.520706" quat="0.77301 -0.634393 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.5 -0.131526 0.515727" quat="0.881921 -0.471397 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.5 -0.140727 0.506526" quat="0.95694 -0.290285 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.5 -0.145706 0.494506" quat="0.995185 -0.0980171 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.138" pos="0.5 -0.147 0.35" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.5 -0.145706 0.205494" quat="0.995185 0.0980171 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.5 -0.140727 0.193474" quat="0.95694 0.290285 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.5 -0.131526 0.184273" quat="0.881921 0.471397 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.5 -0.119506 0.179294" quat="0.77301 0.634393 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.113" pos="0.5 0 0.178" quat="0.707107 0.707107 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.5 0.119506 0.179294" quat="0.634393 0.77301 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.5 0.131526 0.184273" quat="0.471397 0.881921 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.5 0.140727 0.193474" quat="0.290285 0.95694 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.00663307" pos="0.5 0.145706 0.205494" quat="0.0980171 0.995185 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.138" pos="0.5 0.147 0.35" quat="0 1 0 0" type="capsule" contype="128" conaffinity="511" condim="3" group="3" density="1000" />
+      <geom size="0.012 0.084" pos="0.5 -0.101 0.094" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="1 0.36 0.045 1" />
+      <geom size="0.018 0.009" pos="0.5 -0.101 0.019" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
+      <geom size="0.015 0.006" pos="0.5 -0.101 0.034" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.88 0.92 0.91 1" />
+      <geom size="0.015 0.008" pos="0.5 -0.101 0.159" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
+      <geom size="0.012 0.084" pos="0.5 0.101 0.094" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="1 0.36 0.045 1" />
+      <geom size="0.018 0.009" pos="0.5 0.101 0.019" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
+      <geom size="0.015 0.006" pos="0.5 0.101 0.034" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.88 0.92 0.91 1" />
+      <geom size="0.015 0.008" pos="0.5 0.101 0.159" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.09 0.16 0.21 1" />
       <geom size="0.05 0.006" pos="0.315 -0.28 0.016" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.02 0.54 0.53 1" />
       <geom size="0.03 0.008" pos="0.315 -0.28 0.03" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.88 0.92 0.91 1" />
       <geom size="0.034 0.006" pos="0.315 -0.28 0.044" type="cylinder" contype="128" conaffinity="511" condim="4" friction="1.5 0.003" solref="0.004" rgba="0.02 0.54 0.53 1" />

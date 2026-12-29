@@ -7,14 +7,18 @@ from ...shared.build.robot.scene import RobotScene
 from ...shared.build.worktable import TABLE_TOP, add_worktable
 
 
+HALF_HEIGHT = 160
+
+
 def pipe_frame(spec, rack, x, right, left, z, color):
     name = f"pipe_{x}"
+    rise = HALF_HEIGHT - 22
     corners = np.array(
         [
-            [left - 22, z + 106],
-            [right + 22, z + 106],
-            [right + 22, z - 106],
-            [left - 22, z - 106],
+            [left - 22, z + rise],
+            [right + 22, z + rise],
+            [right + 22, z - rise],
+            [left - 22, z - rise],
         ]
     )
     angles = np.arange(4)[:, None] * np.pi / 2 + np.linspace(0, np.pi / 2, 13)
@@ -88,14 +92,14 @@ class SlotPick(RobotScene):
                 solref=(0.004, 1),
             )
 
-        part(rack, (475, -100, 5), (510, 500, 10), ink)
+        part(rack, (475, -75, 5), (510, 550, 10), ink)
         for x, right, left, z, color in (
-            (422, -126, 74, 330, ink),
-            (461, -75, 107, 282, teal),
-            (500, -61, 77, 343, orange),
+            (422, -190, 110, 330, ink),
+            (461, -100, 180, 260, teal),
+            (500, -135, 135, 350, orange),
         ):
             pipe_frame(spec, rack, x, right, left, z, color)
-            foot = z - 140
+            foot = z - HALF_HEIGHT - 12
             for y in (right + 34, left - 34):
                 part(rack, (x, y, (foot + 10) / 2), (24, foot - 10), color)
                 part(rack, (x, y, 19), (36, 18), ink)

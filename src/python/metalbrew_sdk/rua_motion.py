@@ -47,7 +47,7 @@ def margins(meta, start, axes, path):
     }
 
 
-def measure_pose(robot, joints=None, *, start=None):
+def measure_pose(robot, joints=None, *, chain=None, start=None):
     if start is None:
         start = robot.angles()
     q = start.copy()
@@ -58,6 +58,13 @@ def measure_pose(robot, joints=None, *, start=None):
     anchors = np.array(pose.pop("anchors"))
     axes = np.array(pose.pop("axes"))
     pose.update(margins(backend.metadata, start, list(range(len(q))), q[None, :]))
+    if chain is not None:
+        ids = {"left": robot.left, "right": robot.right}[chain].chain
+        pose.update(
+            angles=q[ids].tolist(),
+            axes=axes[ids].tolist(),
+            anchors=anchors[ids].tolist(),
+        )
     points = pose["landmarks"]
     pose["arm_ratio"] = {}
     for side in ("left", "right"):

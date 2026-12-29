@@ -169,7 +169,7 @@ def dispatch(op, *, instance, side="right", **args):
     if op == "lift":
         return robot.lift.move(**args)
     if op == "measure_pose":
-        return measure_pose(robot, args["joints"])
+        return measure_pose(robot, args["joints"], chain=args["chain"])
     if op == "gaze_plan":
         return gaze_plan(robot, args["target"])
     if op == "keyframes":

@@ -6,13 +6,23 @@
   "objects": "scene/models/objects.xml",
   "teleop": false,
   "real": true,
+  "ruaPrompts": [
+    {
+      "robot": "Cyan",
+      "prompt": {
+        "zh": "请用右臂穿过三道交错的管框，取出橙台上的料盒，直立放稳在右侧青台上。全程避免手臂、夹爪和料盒碰到管框。",
+        "en": "Reach through all three staggered frames with your right arm, retrieve the cartridge from the orange pad and set it upright on the teal pad to your right. Keep your arm, gripper and cartridge clear of the pipes throughout."
+      }
+    }
+  ],
   "title": { "zh": "穿过三道管框取件", "en": "Retrieve a cartridge through three pipe frames" },
   "summary": {
-    "zh": "右臂屈肘翻腕，从右前方斜入，向左下探再抬腕穿过三道窄门，夹住料盒后原路退出。",
-    "en": "Roll the wrist, enter from the right, dip left and rise through the staggered frames and bring the cartridge back along the same path."
+    "zh": "右臂屈肘斜入，绕开交错的圆管，夹住料盒后原路退出，放到青台上。",
+    "en": "Guide the forearm through the staggered frames, retrieve the cartridge and set it on the teal pad."
   },
   "gallery": { "galleryCamera": "worktableOblique" },
   "models": {
+    "rack": { "body": "objects/rack", "description": "Fixture with 24 mm tubing, 320 mm clear height and 300, 280 and 270 mm clear widths (navy, teal, orange). Two 68 mm pads." },
     "cartridge": { "body": "objects/cartridge", "description": "Upright cartridge, 80 mm tall. Pinch the 44 mm wide body halfway up." }
   }
 }

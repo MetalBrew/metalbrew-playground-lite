@@ -10,6 +10,8 @@ from .geometry import Pose
 
 class Result(dict):
     def __getattr__(self, name):
+        if name == "why" and self.get("ok") is True:
+            return self.get(name)
         if name not in self:
             raise AttributeError(name)
         return self[name]
@@ -457,9 +459,9 @@ class RUA(Vision):
         """Move to an absolute lift height in metres and return measured height."""
         return self.request("lift", height=height)
 
-    def measure_pose(self, joints=None):
-        """Evaluate FK with unclamped radian overrides. Negative near_limit_deg means outside limits."""
-        return Result(self.request("measure_pose", joints=joints))
+    def measure_pose(self, joints=None, *, chain=None):
+        """Evaluate FK with radian overrides. Set chain to right or left for joint angles, axes and anchors."""
+        return Result(self.request("measure_pose", joints=joints, chain=chain))
 
     def gaze(self, target="between", *, duration=0.6, dry_run=False):
         """Aim the head camera once at left, right or between using measured FK."""

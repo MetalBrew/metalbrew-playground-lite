@@ -56,7 +56,8 @@ export function createHarness(live, signal, binding, item) {
     if (data.activity) {
       const { failed, error, result } = data.activity;
       if (failed && error?.includes('Self-collision')) {
-        if (error.includes('rejected before motion') || ++rejectedPaths >= 2) collision = true;
+        if (error.includes('rejected before motion')) collision = true;
+        else rejectedPaths++;
       } else if (result?.ok) rejectedPaths = 0;
       if (result?.warning?.includes('possible_slip')) slip = true;
       if (data.activity.method && sensors.running) data.activity.concurrent = true;
@@ -178,11 +179,11 @@ export function createHarness(live, signal, binding, item) {
         '动作尚未结束，可读取实时 RGB 和监测传感器。读取状态、调用 observe()、再次运动或结束回复前，先调用 robot.join() 或 robot.interrupt()。',
       );
     launched = false;
-    if (collision) {
+    if (collision || rejectedPaths >= 2) {
       collision = false;
       rejectedPaths = 0;
       notes.push(
-        '自碰撞路径被拒。先用 robot.measure_pose() 检查腰肘腕，确认已执行到哪一步，换途经点或先用关节角调整对侧臂。' +
+        '自碰撞路径被拒。用 robot.measure_pose() 检查腰肘腕，确认已执行到哪一步。肩腰干涉时先向外展肘，配合腰转向，重新预演整段路径。' +
           (options.keyik
             ? '用 robot.goto(..., yaw=[...], pitch=[...], dry_run=True) 预演可接受的朝向，先判断 .ok 再读取角度。'
             : '调整腰臂组合，用 robot.write(..., dry_run=True) 检查 .ok 和 .get("why")。'),
