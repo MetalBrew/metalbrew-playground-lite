@@ -857,14 +857,10 @@ prefix = ""
 last_value = None
 
 
-def execute(code, partial=False, keyik=False, demo=None):
+def execute(code, partial=False, keyik=False):
     global prefix, last_value, keyik_enabled
     keyik_enabled = keyik
     try:
-        if demo is not None:
-            with np.load(io.BytesIO(demo.to_py()), allow_pickle=False) as archive:
-                scope["demo"] = dict(archive)
-            print("demo.npz 已载入本轮 Python 变量 demo", scope["demo"])
         if prefix is None:
             return None
         if not code.startswith(prefix):

@@ -357,7 +357,6 @@ export async function runLoop({
   item,
   previous,
   prompt,
-  prefix = [],
   instructions,
   tools,
   refreshTools,
@@ -394,7 +393,7 @@ export async function runLoop({
           description: t.description,
           parameters: z.toJSONSchema(t.inputSchema, { io: 'input' }),
         }));
-        overhead = size({ instructions }) + size(schemas) + estimate(prefix);
+        overhead = size({ instructions }) + size(schemas);
         budget = Math.max(512, threshold - overhead);
         measured ??= (last || 0) + estimate(prompt) - overhead;
         item.debug?.record('context.budget', {
@@ -488,7 +487,7 @@ export async function runLoop({
         text(start && item.answer.length === start && delta ? '\n\n' + delta : delta);
       }
       const output = reply?.(streamTextDelta);
-      const sent = prefix.concat(messages, additions);
+      const sent = messages.concat(additions);
       const send = (active, onTool) =>
         transport.step(sent, (options, input) => {
           trace?.begin('chat');
@@ -519,7 +518,7 @@ export async function runLoop({
       const assistant = step.response.messages.filter((m) => m.role === 'assistant');
       if (!python || !calls.length) messages.push(...assistant);
 
-      const offset = sent.length - prefix.length;
+      const offset = sent.length;
       if (assistant.length) sent.push(...messages.slice(offset, offset + assistant.length));
       transport.commit(assistant.length ? sent : undefined);
       measured = (step.usage.totalTokens || 0) - overhead;

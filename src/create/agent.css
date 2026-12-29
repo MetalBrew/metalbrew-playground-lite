@@ -1536,35 +1536,6 @@
   font-size: var(--text-body);
   text-align: center;
 }
-.cr-chat .rua-goal {
-  margin-block: 0;
-  padding-block: 4px;
-  text-align: start;
-}
-.rua-goal .notebook-output-image {
-  width: 100%;
-  border-radius: var(--radius-card);
-}
-.rua-goal img {
-  width: 100%;
-  max-height: min(38dvh, 42cqh);
-  object-fit: contain;
-}
-.rua-goal header {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  margin: 10px 0 0;
-}
-.cr-chat .rua-goal h2 {
-  margin: 0;
-  font-size: var(--text-section);
-}
-.rua-goal .cr-button {
-  font-size: var(--text-compact);
-  color: var(--accent-ink);
-}
 .rua-art {
   --shell: light-dark(#f9fbfb, #283035);
   --joint: color-mix(in srgb, currentColor 76%, var(--shell));
@@ -1609,7 +1580,126 @@
   padding: 11px 13px;
   height: auto;
 }
+.agent-stream:has(.rua-welcome.has-prompts) {
+  container: rua-chat / size;
+}
+.cr-chat .rua-welcome.has-prompts {
+  margin-block-start: clamp(0px, 12cqh - 66px, 22px);
+  padding-block: 4px;
+}
+.has-prompts .rua-art svg {
+  height: clamp(78px, 29cqh - 70px, 144px);
+}
+.cr-chat .rua-welcome.has-prompts h2 {
+  margin: 4px 0;
+  font-size: clamp(var(--text-card-title), 5cqi, 23px);
+}
+.has-prompts .rua-intro {
+  font-size: var(--text-compact);
+}
+.has-prompts .studio-suggestions {
+  margin: clamp(10px, 5cqh - 15px, 18px) 0 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.rua-welcome .studio-suggestions .rua-prompt {
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 44px;
+  padding: 10px 13px 12px;
+  gap: 8px;
+  border-radius: var(--radius-card);
+  overflow-wrap: anywhere;
+}
+.rua-prompt-heading,
+.rua-prompt-heading > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: var(--weight-control);
+}
+.rua-prompt-heading > span {
+  margin-inline-start: auto;
+  color: var(--accent-ink);
+  font-size: var(--text-caption);
+  gap: 3px;
+}
+.cr-welcome .rua-prompt-heading span svg:last-child {
+  color: inherit;
+  opacity: 1;
+}
+.rua-prompt-text {
+  color: var(--text);
+  font-weight: var(--weight-body);
+  line-height: 1.65;
+  white-space: pre-wrap;
+  text-wrap: pretty;
+}
+.rua-prompt-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr));
+  align-items: center;
+  gap: 6px;
+}
+.rua-prompt-images img {
+  display: block;
+  max-width: 100%;
+  justify-self: center;
+  max-height: clamp(88px, 20cqh, 160px);
+  object-fit: contain;
+  border-radius: var(--radius-control);
+}
+.rua-prompt-images img:only-child {
+  max-height: clamp(96px, 50cqh - 160px, 248px);
+}
+.rua-welcome .rua-prompt:enabled:hover {
+  background: var(--card-hover);
+}
+.rua-welcome .rua-prompt:enabled:active {
+  background: var(--surface-active);
+}
+@media (max-height: 480px) {
+  .split-workspace .cr-chat:has(.rua-prompt) {
+    --chat-header: 44px;
+  }
+  .split-workspace .cr-chat:has(.rua-prompt) .agent-field {
+    max-height: 54px;
+  }
+}
+@container rua-chat (height < 520px) {
+  .rua-welcome.has-prompts {
+    display: grid;
+    grid-template-columns: 24% minmax(0, 1fr);
+    column-gap: 10px;
+    text-align: start;
+    align-items: center;
+  }
+  .has-prompts .rua-art {
+    grid-row: span 2;
+  }
+  .has-prompts .rua-art svg {
+    height: 68px;
+  }
+  .cr-chat .rua-welcome.has-prompts h2 {
+    align-self: end;
+    font-size: var(--text-card-title);
+    margin: 0;
+  }
+  .has-prompts .rua-intro {
+    align-self: start;
+    margin: 2px 0 0;
+  }
+  .has-prompts .studio-suggestions {
+    grid-column: 1 / -1;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
+  .rua-prompt-images img {
+    opacity: 0;
+    transition: opacity var(--motion-feedback);
+  }
+  .rua-prompt-images img.loaded {
+    opacity: 1;
+  }
   .rua-art svg {
     animation: rua-hello 0.55s var(--ease) both;
     transform-origin: 50% 90%;
@@ -1711,7 +1801,7 @@
 .mobile-device .cr-chat .agent-access {
   display: none;
 }
-.mobile-workspace .cr-chat .cr-welcome {
+.mobile-workspace .cr-chat .cr-welcome:not(.has-prompts) {
   width: min(94%, 440px);
   padding-block: 12px;
 }

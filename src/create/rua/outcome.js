@@ -1,7 +1,7 @@
 const markers = ['completed', 'blocked', 'stopped'].map((state) => ({ state, tag: '[rua:' + state + ']' }));
 
 export const outcomeGuide =
-  '最终回复以 [rua:completed] 开头表示结果已验证或问题已回答。只有必须借助外部帮助才能继续时才用 [rua:blocked] 开头，并说明需要什么。';
+  '确认任务目标已达成或已回答问题时，最终回复以 [rua:completed] 开头。任务失败或受阻且确实无法继续时，以 [rua:blocked] 开头，简述已完成的部分、未完成的目标和原因。';
 
 export function ruaReply(write) {
   let prefix = '',

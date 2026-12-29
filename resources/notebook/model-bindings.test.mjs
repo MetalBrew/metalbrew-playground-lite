@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import loadMujoco from '@mujoco/mujoco';
 import { bindModel, bindWorld, resolveReferences } from '../../src/simulation/references.js';
+import { cameraOptics } from '../../src/simulation/wrist-camera-mounts.js';
 
 const root = new URL('../../src/scenes/', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -71,8 +72,9 @@ test('environment references follow inserted objects without any robot present',
   }
 });
 
-test('all LV1 applications use the same tool frames and on-board cameras, including the lift', () => {
+test('all LV1 applications share tool and camera mounts and consistent optics per projection', () => {
   const frames = new Map();
+  const headOptics = new Map();
   const paths = readdirSync(root, { recursive: true }).filter(
     (path) => path.endsWith('/physics.mjb') && !path.startsWith('D'),
   );
@@ -93,12 +95,16 @@ test('all LV1 applications use the same tool frames and on-board cameras, includ
         ];
         if (!frames.has(key)) frames.set(key, frame);
         assert.deepEqual(frame, frames.get(key), path + ' ' + key);
+        return id;
       }
+      const head = compare('head_camera', 7, model.cam_bodyid, model.cam_pos, model.cam_quat);
+      const projection = model.cam_projection[head];
+      const optics = cameraOptics(model, head);
+      if (!headOptics.has(projection)) headOptics.set(projection, optics);
+      assert.deepEqual(optics, headOptics.get(projection), path + ' head camera optics');
       for (const side of ['left', 'right']) {
         compare(side + '_tcp', 6, model.site_bodyid, model.site_pos, model.site_quat);
-        for (const camera of [`head_${side}_camera`, `${side}/${side}_wrist_camera`]) {
-          compare(camera, 7, model.cam_bodyid, model.cam_pos, model.cam_quat, model.cam_fovy);
-        }
+        compare(`${side}/${side}_wrist_camera`, 7, model.cam_bodyid, model.cam_pos, model.cam_quat, model.cam_fovy);
       }
     } finally {
       model.delete();

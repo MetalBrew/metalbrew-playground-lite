@@ -16,7 +16,7 @@ function chip(attachment) {
   remove.title = msg.common.delete(file.name);
   remove.setAttribute('aria-label', remove.title);
   remove.innerHTML = renderGlyph(Close, 14);
-  if (object || folder || attachment.demo) {
+  if (object || folder) {
     const name = element('span', '', file.name);
     name.translate = false;
     remove.prepend(name);

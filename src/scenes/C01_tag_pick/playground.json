@@ -4,21 +4,17 @@
   "scene": "scene/models/world.xml",
   "teleop": false,
   "real": true,
-  "assets": ["scenes/C01_tag_pick/goal.webp"],
-  "simGoal": {
-    "image": "scene/assets/goal.webp",
-    "title": { "zh": "圆柱上垫 · 抓放示教", "en": "Pick and place demo" },
-    "task": {
-      "zh": "按图从左到右完成抓放。夹住圆柱，抬高 55 mm，移到杯垫正上方，放稳后松爪撤回。",
-      "en": "Match the right view. Grip the cylinder, lift 55 mm, center it over the coaster, lower it, release and retract."
-    },
-    "prompt": "左图是初始示例，右图是目标。按时间顺序逐列读取示教，TCP 对准 tag_id 中心，dz_mm 为沿基座 Z 轴的偏移，closed 为夹爪指令（0 开、1 合）。先识别两标签，固定圆柱顶面标签 1 的初始位置，抬起后确认夹持并重读杯垫标签 2。参考例程 arm.pick_place(pick, locate_pad)，松爪撤回后检查圆柱直立居中。",
-    "trajectory": {
-      "tag_id": [1, 1, 1, 1, 2, 2, 2, 2],
-      "dz_mm": [39, -16, -16, 39, 99, 44, 44, 99],
-      "closed": [0, 0, 1, 1, 1, 1, 0, 0]
+  "assets": ["scenes/C01_tag_pick/assets/goal.webp"],
+  "ruaPrompts": [
+    {
+      "robot": "Cyan",
+      "images": ["scene/assets/goal.webp"],
+      "prompt": {
+        "zh": "请按右图把圆柱放到杯垫上。夹住圆柱，抬高 55 mm，移到杯垫正上方，放稳后松爪撤回。",
+        "en": "Place the cylinder on the coaster as shown on the right. Grip it, lift it 55 mm, center it over the coaster, lower it, release and retract."
+      }
     }
-  },
+  ],
   "mode": "workcell",
   "title": {
     "zh": "把圆柱放上杯垫",

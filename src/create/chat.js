@@ -26,7 +26,7 @@ import { attachmentStrip } from './attachment-strip.js';
 import { captureReferences, previewFrame, videoPoster } from './references.js';
 import { icon, renderGlyph } from '../ui/lite-icons.js';
 import { copyText } from '../ui/scene-controls.js';
-import { imageBytes, mediaThrough, simulationGoal, videoType } from './media.js';
+import { imageBytes, isImage, mediaThrough, photoAttachment, ruaPrompts, videoType } from './media.js';
 import { viewImage } from '../workspace/observation.js';
 import { edgeViewport, observeScrollEdges } from '../ui/list.js';
 import { motion } from '../ui/lite-motion.js';
@@ -244,7 +244,6 @@ export function createChat() {
       if (manual) compacting.delete(conversation);
     }
   }
-  const isImage = file => /^image\/(png|jpeg|webp|gif)$/.test(file.type) || /\.(png|jpe?g|gif|webp)$/i.test(file.name);
   async function attach(files, editIndex, preview, mode = 'auto') {
     if (locked() || task || uploading) return;
     uploading = new AbortController();
@@ -279,7 +278,7 @@ export function createChat() {
               offset: attachments.slice(0, editIndex).filter(a => a.preview).length,
               history: [...messages.querySelectorAll('.notebook-output-image img')].filter(img => img.naturalWidth).reverse(),
             })
-          : [{ file: source, reference: { kind: 'photo', name: source.name } }];
+          : [{ file: source }];
         signal.throwIfAborted();
         const additions = [];
         for (const { file, reference, original } of captures) {
@@ -287,9 +286,8 @@ export function createChat() {
           frame.reference = reference;
           const { image } = await viewImage(frame.data, 720);
           signal.throwIfAborted();
-          const item = { id: file.name + '-' + randomUUID(), file, frame, preview: image, original: original ?? file };
+          const item = photoAttachment(file, frame, image, original);
           item.previewId = preview?.id ?? attachments[editIndex]?.previewId;
-          if (attachments[editIndex]?.goal) item.goal = attachments[editIndex].goal;
           additions.push(item);
         }
         if (!additions.length) continue;
@@ -613,6 +611,7 @@ export function createChat() {
     plus.title = chat.binding ? msg.createMode.attachMedia : msg.createMode.attach;
     plus.setAttribute('aria-label', plus.title);
     plus.disabled = shot.disabled;
+    for (const card of messages.querySelectorAll('.rua-prompt')) card.disabled = shot.disabled;
     renderAttachments(attachments, shot.disabled || locked(), selectedPreview, chat.binding ? null : selectedObject);
     form.querySelectorAll('.studio-send').forEach((button) => button.remove());
     if (task) {
@@ -661,7 +660,8 @@ export function createChat() {
     const time = element('time', '', sent.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }));
     time.dateTime = sent.toISOString();
     time.title = sent.toLocaleString(locale);
-    tools.append(time, copyButton(msg.createMode.copyPrompt, prompt, notice));
+    tools.append(time);
+    if (prompt) tools.append(copyButton(msg.createMode.copyPrompt, prompt, notice));
     if (item.state) {
       const status = element('span', 'agent-delivery', msg.createMode[item.state]);
       if (item.state === 'queued')
@@ -708,10 +708,22 @@ export function createChat() {
     });
     leaving.onfinish = renderMessages;
   }
-  function addGoal(items) {
-    for (const item of items)
-      if (!attachments.some(a => a.goal && a.demo === item.demo)) attachments.push(item);
+  function appendPrompt(prompt) {
+    const draft = input.value.trimEnd();
+    if (prompt && draft.trimStart() !== prompt && !draft.endsWith('\n' + prompt)) {
+      input.value = [draft, prompt].filter(Boolean).join('\n');
+      input.host.dispatchEvent(new Event('draftchange'));
+    }
+    input.focus();
+  }
+  function usePrompt({ prompt, images }) {
+    for (const { name, frame, preview } of images) {
+      if (attachments.some((item) => item.frame?.data === frame.data)) continue;
+      const file = new File([frame.data], name, { type: frame.mediaType });
+      attachments.push(photoAttachment(file, frame, preview));
+    }
     controls();
+    appendPrompt(prompt);
   }
   function renderMessages() {
     if (leaving) {
@@ -724,12 +736,13 @@ export function createChat() {
     messages.replaceChildren();
     if (activeId === bridgeId) messages.append(connectionPage());
     else {
-      const live = runtime();
-      const goal = simulationGoal(live, chat.binding);
-      if (!chat.length || goal)
+      if (!chat.length) {
+        const live = runtime();
+        const prompts = ruaPrompts(live, chat.binding, locale);
         messages.append(
-          welcome(title(), chat.binding ? null : live?.motion?.welcome, input, chat.binding, goal, addGoal),
+          welcome(title(), chat.binding ? null : live?.motion?.welcome, input, chat.binding, prompts, usePrompt),
         );
+      }
       for (const item of chat) {
         if (item === task?.item) messages.append(task.view.user, task.view.turn);
         else message(item);
@@ -931,7 +944,7 @@ export function createChat() {
       )
         return notice(msg.createMode.ruaUnavailable);
     }
-    const prompt = draft.trim() || msg.createMode.attachmentPrompt,
+    const prompt = draft.trim() || (chat.binding ? '' : msg.createMode.attachmentPrompt),
       config = composer.config(chat);
     if (!modelConfigured(config)) {
       configure();
@@ -972,7 +985,7 @@ export function createChat() {
     const focused = chat === conversation;
     notice(null, conversation);
     if (focused) {
-      messages.querySelector('.cr-welcome:not(.rua-goal)')?.remove();
+      messages.querySelector('.cr-welcome')?.remove();
       for (const group of messages.querySelectorAll('.agent-steps[open]')) group.open = false;
       for (const toggle of messages.querySelectorAll('.agent-duration[aria-expanded=true]')) toggle.click();
       messages.querySelector('.agent-diff')?.remove();
@@ -1129,10 +1142,9 @@ export function createChat() {
         signal.throwIfAborted();
       }
       if (pending.length) {
-        if (pending.some(a => a.frame || a.object || a.video || a.demo)) item.references = pending;
-        item.attachments = await Promise.all(pending.map(async ({ id, folder, path, frame, file, object, video, demo }) => {
+        if (pending.some(a => a.frame || a.object || a.video)) item.references = pending;
+        item.attachments = await Promise.all(pending.map(async ({ id, folder, path, frame, file, object, video }) => {
           if (object) return { id, object };
-          if (demo) return { id, name: file.name, demo: new Uint8Array(await file.arrayBuffer()) };
           if (folder) {
             if (!workspaces.get(folder).files.has(path)) throw Error('File missing: ' + id);
             return { id, name: path.split('/').pop() };
@@ -1321,11 +1333,7 @@ export function createChat() {
     suggest(text, general = false) {
       if (bridge.connected && (general || !chat.binding)) return local();
       if (directory() !== runtime().project.id || (general && chat.binding)) menus.newChat();
-      if (text && input.value.trim() !== text) {
-        input.value = [input.value.trimEnd(), text].filter(Boolean).join('\n');
-        input.host.dispatchEvent(new Event('draftchange'));
-      }
-      input.focus();
+      appendPrompt(text);
     },
     show() {
       if (firstVisit) {

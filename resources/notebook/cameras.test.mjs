@@ -23,7 +23,7 @@ test('The SIM default is a private overhead camera. Explicit layouts override it
     assert.throws(() => cameraLayout({ cameras: [{ ...camera, ...changes }] }));
 });
 
-test('Onboard channels count the head once, preferring wide angle then the first available lens', () => {
+test('Onboard channels use the two wrists and only the wide-angle head camera', () => {
   const lenses = ['head_right_camera', 'head_left_camera'];
   const channels = cameraChannels([
     ...lenses,
@@ -32,12 +32,12 @@ test('Onboard channels count the head once, preferring wide angle then the first
     'right/right_wrist_camera',
     'scene',
   ]);
-  assert.deepEqual(
-    channels.map((c) => c.key),
-    ['right_wrist_camera', 'left_wrist_camera', 'head'],
-  );
-  assert.equal(channels[2].name, 'head_camera');
-  assert.equal(cameraChannels(lenses)[0].name, 'head_right_camera');
+  assert.deepEqual(channels, [
+    { side: 1, key: 'right_wrist_camera', name: 'right/right_wrist_camera' },
+    { side: 0, key: 'left_wrist_camera', name: 'left/left_wrist_camera' },
+    { side: 2, key: 'head', name: 'head_camera' },
+  ]);
+  assert.deepEqual(cameraChannels(lenses), []);
   assert.deepEqual(cameraChannels([]), []);
 });
 

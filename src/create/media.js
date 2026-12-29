@@ -1,5 +1,5 @@
 import { randomUUID } from '../authoring/uuid.js';
-import { fromBase64 } from '../authoring/base64.js';
+import { fromBase64, toBase64 } from '../authoring/base64.js';
 
 const videos = {
   mp4: 'mp4',
@@ -33,11 +33,41 @@ function videoExtension(type) {
 const types = { png: '89504e470d0a1a0a', jpeg: 'ffd8ff', gif: '47494638', webp: '52494646' };
 const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 
-export function simulationGoal(live, binding) {
-  if (binding?.backend !== 'sim' || binding.project !== live?.project.id) return;
-  const goal = live.status().config?.simGoal;
-  const data = goal && live.project.files.get(goal.image);
-  if (data) return { ...goal, image: imageBytes({ data }) };
+export function isImage({ type, name }) {
+  return /^image\/(png|jpeg|webp|gif)$/.test(type) || /\.(png|jpe?g|gif|webp)$/i.test(name);
+}
+
+export function ruaPrompts(live, binding, locale) {
+  if (!binding?.id || binding.backend !== 'sim' || binding.project !== live?.project.id) return [];
+  const entries = live.status().config?.ruaPrompts;
+  if (!Array.isArray(entries)) return [];
+  const prompts = [];
+  for (const entry of entries) {
+    if (entry?.robot !== binding.id) continue;
+    const text = typeof entry.prompt === 'string' ? entry.prompt : entry.prompt?.[locale];
+    const prompt = typeof text === 'string' ? text.trim() : '';
+    const images = [];
+    const paths = Array.isArray(entry.images) ? entry.images : [];
+    for (const path of new Set(paths)) {
+      if (typeof path !== 'string' || !isImage({ name: path })) continue;
+      const data = live.project.files.get(path);
+      if (!(data instanceof Uint8Array)) continue;
+      try {
+        const frame = imageBytes({ data });
+        const preview = 'data:' + frame.mediaType + ';base64,' + toBase64(data);
+        images.push({ name: path.split('/').at(-1), frame, preview });
+      } catch {
+        // A damaged project image should not hide the remaining suggestions.
+      }
+    }
+    if (prompt || images.length) prompts.push({ prompt, images });
+  }
+  return prompts;
+}
+
+export function photoAttachment(file, frame, preview, original = file) {
+  const reference = frame.reference ?? { kind: 'photo', name: file.name };
+  return { id: randomUUID(), file, frame: { ...frame, reference }, preview, original };
 }
 
 export function imageBytes(input) {

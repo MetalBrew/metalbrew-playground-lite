@@ -6,7 +6,7 @@ import { z } from 'zod/mini';
 import { conversationModel } from '../../src/create/storage.js';
 import { ruaReply } from '../../src/create/rua/outcome.js';
 import { runLoop, compact } from '../../src/create/engine.js';
-import { imageBytes, collectMedia, mediaThrough } from '../../src/create/media.js';
+import { imageBytes, collectMedia, mediaThrough, photoAttachment, ruaPrompts } from '../../src/create/media.js';
 import { contextBudget, protocol } from '../../src/authoring/reasoning.js';
 
 const png =
@@ -265,6 +265,47 @@ test('Truncation and filtering cannot report an earlier progress message as fina
     assert.equal(state.item.reason, reason);
     assert.equal(state.item.final, undefined);
   }
+});
+
+test('RUA suggestions use only the bound robot’s visible text and project images', () => {
+  const binding = { backend: 'sim', project: 'example', id: 'Cyan' };
+  const first = 'scene/assets/first.png', second = 'scene/assets/second.png';
+  const files = new Map([
+    [first, imageBytes(png).data],
+    [second, imageBytes(png).data],
+    ['broken.png', Uint8Array.of(1, 2, 3)],
+    ['file.npz', Uint8Array.of(80, 75, 3, 4)],
+  ]);
+  const config = {
+    ruaPrompts: [
+      { robot: 'Cyan', prompt: 'Look around' },
+      { robot: 'Cyan', images: [first] },
+      { robot: 'Cyan', images: [second, first, second] },
+      { robot: 'Cyan', prompt: { zh: '按图摆放', en: 'Match the photo' }, images: [second] },
+      { robot: 'Cyan', images: ['missing.png', 'broken.png', 'file.npz'], prompt: '  ' },
+      { robot: 'Amber', prompt: 'Another robot' },
+      { prompt: 'Unbound' },
+    ],
+  };
+  const live = { project: { id: 'example', files }, status: () => ({ config }) };
+  const entries = ruaPrompts(live, binding, 'en');
+  assert.deepEqual(entries.map(({ prompt, images }) => [prompt, images.map((image) => image.name)]), [
+    ['Look around', []],
+    ['', ['first.png']],
+    ['', ['second.png', 'first.png']],
+    ['Match the photo', ['second.png']],
+  ]);
+  assert.equal(ruaPrompts(live, binding, 'zh').at(-1).prompt, '按图摆放');
+  for (const target of [null, { ...binding, project: 'other' }, { ...binding, backend: 'real' }])
+    assert.deepEqual(ruaPrompts(live, target, 'en'), []);
+  const { name, frame, preview } = entries[1].images[0];
+  assert.equal(preview, 'data:image/png;base64,' + png);
+  assert.equal(frame.data, files.get(first));
+  const file = new File([frame.data], name, { type: frame.mediaType });
+  const photo = photoAttachment(file, frame, preview);
+  assert.equal(photo.original, file);
+  assert.deepEqual(photo.frame.reference, { kind: 'photo', name });
+  assert.deepEqual(Object.keys(photo).sort(), ['file', 'frame', 'id', 'original', 'preview']);
 });
 
 test('Normalize raw and prefixed PNG including Python newlines, reject invalid frames and keep index across compaction', async (t) => {

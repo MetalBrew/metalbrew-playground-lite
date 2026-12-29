@@ -403,8 +403,11 @@ test('Every bundled notebook keeps its private modules separate from the runtime
       for (const key of ['zh', 'en']) assert.equal(files.get('scene/ui/home_' + key + '.html'), homes[key]);
       assert.equal(files.get(config.objects).trim(), '<mujoco>\n  <worldbody/>\n</mujoco>');
       assert.deepEqual(JSON.parse(files.get('playground.json')), config);
-      assert.match(intro, /href="#file\/notebook.ipynb"/);
-      assert.match(intro, /href="#chat"/);
+      assert.ok(intro.includes(`href="#file/${mainFile}"`), name + ' ' + lang);
+      for (const [, attrs, body] of intro.matchAll(/<a\b([^>]*href="#chat"[^>]*)>([\s\S]*?)<\/a>/g)) {
+        const draft = attrs.match(/data-prompt="([^"]*)"/)?.[1] ?? body.replace(/<[^>]+>/g, '');
+        assert.ok(draft.trim(), name + ' ' + lang + ' empty chat draft');
+      }
       const book = parseDocument(files.get(mainFile));
       assert.equal(book.metadata.metalbrew.id, name);
       if (/^B\d\d_/.test(name) || name === 'C01_tag_pick') {

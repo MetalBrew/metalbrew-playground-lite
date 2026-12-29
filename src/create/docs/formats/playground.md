@@ -24,6 +24,10 @@ scene/
 - `robots` 描述实例。省略时创建一台 Cyan，设为 `[]` 可只保留环境。所有 ID 地位相同，包括 `main`。ID 以英文字母开头，后接字母、数字、下划线或短横线，在场景内唯一。
   例如 `[{"id":"Cyan","color":"#25c5ce"},{"id":"Amber","model":"semi_lv1","effector":"hand","pos":[0,1.4,0.72],"quat":[1,0,0,0]}]`。
   机型还可选 `semi_lv1_lift`，升降版使用夹爪。根节点位置单位为米，旋转按 wxyz。颜色可用六位十六进制 RGB 指定。ZIP 保留布局，REAL 配对和运行期身份只在当前会话中有效。
+- `ruaPrompts` 为 SIM 机器人的 RUA 欢迎页配置推荐卡片，每项用 `robot` 绑定当前项目的机器人 ID。
+  `images` 是按附加顺序排列的项目相对路径列表，支持 PNG、JPEG、WebP 和 GIF。`prompt` 是可编辑的提示词字符串，也可按 `zh` 和 `en` 提供译文。
+  图片和文字至少提供一项。点击卡片只将显示的内容加入草稿，确认后再发送。
+  例如 `"ruaPrompts": [{"robot":"Cyan","images":["scene/assets/target.webp"],"prompt":"请按图摆放。"}]`。
 - 点击顶栏的机器人头像，同时打开「机器人」列表和模拟交互屏。机器人型号和执行器分别由 `model` 和 `effector` 指定。可在列表中点选、添加、编辑或移除一行。
   位置和朝向在 `playground.json` 中设置。多机时可点头顶的名字切换当前视图。标签位于场景图层，拍摄的图片中不含标签。
 - 主 XML 只描述环境，例如 `<mujoco><compiler angle="radian"/><worldbody/></mujoco>`。装配器从共享模型加载所需机型。

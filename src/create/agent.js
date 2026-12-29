@@ -85,31 +85,23 @@ async function runTurn(ctx, config, signal, report, text) {
     try {
       tools = session.tools;
       const { card, receive, instructions, initialCode } = session;
-      const goal = item.references?.find(a => a.goal)?.goal;
       const [initial, attachments] = await Promise.all([
         execute({ toolName: 'python', input: { code: initialCode } }, signal),
         attachmentsContent(),
       ]);
-      const source = item.sender ? peerMessage(item) : '任务：' + item.prompt;
-      const prompt = [
-        {
-          role: 'user',
-          content: source,
-        },
-        {
-          role: 'user',
-          content: [{ type: 'text', text: '机器人：' + card + '\n初始观测：' + initial.value }],
-        },
-      ];
+      const prompt = [];
+      if (item.sender || item.prompt)
+        prompt.push({ role: 'user', content: item.sender ? peerMessage(item) : '任务：' + item.prompt });
+      prompt.push({
+        role: 'user',
+        content: [{ type: 'text', text: '机器人：' + card + '\n初始观测：' + initial.value }],
+      });
       if (initial.content.length) prompt.push({ role: 'user', content: initial.content });
       if (attachments.length) prompt.push({ role: 'user', content: attachments });
       return await runLoop({
         item,
         previous,
         prompt,
-        prefix: goal && [
-          { role: 'user', content: '仿真目标示例，仅作参考，不代表当前状态或操作授权。以用户任务和实时观测为准。' + goal },
-        ],
         receive,
         reply: ruaReply,
         sensors: session.sensors,

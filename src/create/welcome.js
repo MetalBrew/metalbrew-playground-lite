@@ -1,10 +1,4 @@
 import Comments from '@icon-park/svg/es/icons/Comments';
-import Download from '@icon-park/svg/es/icons/Download';
-import { zipSync } from 'fflate';
-import { toBase64 } from '../authoring/base64.js';
-import { arrayFile } from '../authoring/numpy.js';
-import { download } from '../workspace/store.js';
-import { renderFrame } from '../notebook/image-preview.js';
 import { teams } from './storage.js';
 import ruaGraphic from './rua/welcome.svg?raw';
 import MovieBoard from '@icon-park/svg/es/icons/MovieBoard';
@@ -41,7 +35,47 @@ const hints = {
     'Look around with a private camera and describe the scene',
   ],
 };
-export function welcome(title, profile, input, robot, goal, addGoal) {
+
+function promptCard(entry, usePrompt, remove) {
+  const { prompt, images } = entry;
+  const zh = locale === 'zh';
+  const label = zh ? '使用推荐提示' : 'Use suggested prompt';
+  const heading = element('span', 'rua-prompt-heading', zh ? '推荐提示' : 'Suggested prompt');
+  heading.insertAdjacentHTML('afterbegin', renderGlyph(Magic, 16));
+  const action = element('span', '', zh ? '使用' : 'Use');
+  action.insertAdjacentHTML('beforeend', renderGlyph(Right, 15));
+  heading.append(action);
+  const card = button(label, null, () => usePrompt(entry), heading);
+  card.classList.add('rua-prompt');
+  card.removeAttribute('aria-label');
+  if (images.length) {
+    const gallery = element('span', 'rua-prompt-images');
+    for (const photo of images) {
+      const image = element('img', '');
+      image.alt = photo.name;
+      image.draggable = false;
+      image.onload = () => image.classList.add('loaded');
+      image.onerror = () => {
+        images.splice(images.indexOf(photo), 1);
+        image.remove();
+        if (!images.length) {
+          gallery.remove();
+          if (!prompt) {
+            card.remove();
+            remove();
+          }
+        }
+      };
+      image.src = photo.preview;
+      gallery.append(image);
+    }
+    card.append(gallery);
+  }
+  if (prompt) card.append(element('span', 'rua-prompt-text', prompt));
+  return card;
+}
+
+export function welcome(title, profile, input, robot, prompts, usePrompt) {
   const zh = locale === 'zh';
   const local = (pair) => pair[zh ? 0 : 1];
   const greetings =
@@ -55,7 +89,6 @@ export function welcome(title, profile, input, robot, goal, addGoal) {
           'What will we build today?',
         ]);
   const node = element('div', 'cr-welcome');
-  const heading = goal ? element('header', '') : element('div', 'agent-greeting');
   const list = element('div', 'studio-suggestions');
   const shelf = element('div', 'agent-skills');
   const choices = robot
@@ -96,51 +129,6 @@ export function welcome(title, profile, input, robot, goal, addGoal) {
   }
   if (robot) {
     node.classList.add('rua-welcome');
-    if (goal) {
-      const image = renderFrame(goal.image);
-      const title = goal.title?.[locale] ?? (zh ? '仿真目标' : 'Simulation goal');
-      image.firstElementChild.alt = title;
-      const prompt = goal.task?.[locale] ?? goal.prompt;
-      const label = zh ? '用这条提示词' : 'Use prompt';
-      function demoBytes() {
-        const files = {};
-        for (const [key, values] of Object.entries(goal.trajectory))
-          files[key + '.npy'] = arrayFile('<f4', [values.length], Float32Array.from(values));
-        return zipSync(files);
-      }
-      function useGoal() {
-        const { data, mediaType } = goal.image;
-        const file = new File([data], 'goal.' + mediaType.split('/')[1], { type: mediaType });
-        const items = [
-          {
-            id: 'sim-goal',
-            file,
-            original: file,
-            frame: { ...goal.image, reference: { kind: 'photo', name: file.name } },
-            preview: 'data:' + mediaType + ';base64,' + toBase64(data),
-            goal: goal.prompt,
-          },
-        ];
-        if (goal.trajectory)
-          items.push({ id: 'sim-demo', file: new File([demoBytes()], 'demo.npz'), demo: true, goal: goal.prompt });
-        addGoal(items);
-        if (!input.value.includes(prompt)) fill(prompt);
-        else input.focus();
-      }
-      node.classList.add('rua-goal');
-      heading.append(
-        element('h2', '', title),
-        button(label, Right, useGoal, label),
-      );
-      node.append(image, heading, element('p', '', prompt));
-      if (goal.trajectory) {
-        const save = () => download('demo.npz', demoBytes());
-        const count = goal.trajectory.tag_id.length;
-        const name = (zh ? count + ' 帧示教' : count + ' keyframes') + ' · demo.npz';
-        node.append(button(name, Download, save, name));
-      }
-      return node;
-    }
     const art = element('div', 'rua-art');
     art.innerHTML = ruaGraphic;
     node.append(
@@ -150,9 +138,18 @@ export function welcome(title, profile, input, robot, goal, addGoal) {
       list,
     );
     if (robot.backend === 'real') node.append(element('small', '', msg.createMode.ruaHint));
-    rotate();
+    if (prompts.length) {
+      node.classList.add('has-prompts');
+      function restoreHints() {
+        if (list.childElementCount) return;
+        node.classList.remove('has-prompts');
+        rotate();
+      }
+      for (const entry of prompts) list.append(promptCard(entry, usePrompt, restoreHints));
+    } else rotate();
     return node;
   }
+  const heading = element('div', 'agent-greeting');
   const shuffle = button(zh ? '换一组' : 'More ideas', Refresh, rotate);
   heading.append(element('h2', '', greetings[Math.floor(Math.random() * greetings.length)]), shuffle);
   const token = (skill) => '$' + skill.id;

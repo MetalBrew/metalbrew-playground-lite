@@ -90,7 +90,7 @@ self.onmessage = ({ data }) => {
     if (prefix !== null) {
       const code = data.partial ? (prefix += data.code) : data.code;
       sourceEnd = code.length;
-      saved = await execute.callPromising(code, !!data.partial, data.keyik, data.demo);
+      saved = await execute.callPromising(code, !!data.partial, data.keyik);
       sourceEnd = 0;
     }
     if (data.partial) return;

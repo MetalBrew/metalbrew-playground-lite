@@ -270,6 +270,47 @@ test('Unified file and execution surface preserves cell identity, atomic edits, 
   assert.match((await call('read_file', { path: '/docs/sdk.md' })).text, /\]\(\/sdk\/metalbrew_sdk/);
 });
 
+test('RUA uses the current language and shares instructions and CAD metadata across backends', async (t) => {
+  const { state, project, skillText, server } = await workspace(t);
+  const { episode } = await server.ssrLoadModule('/src/create/rua/harness.js');
+  const { switchLanguage } = await server.ssrLoadModule('/src/locales/index.js');
+  const runtime = { project, status: () => state, prepareRua: () => ({ terminate() {} }) };
+  state.config = {
+    models: { plain: { body: 'objects/part' }, marked: { source: 'a.obj', description: 'Blue' } },
+  };
+  function prompt(backend) {
+    state.backend = backend;
+    const binding = { ...state.robots[0], project: project.id, backend };
+    const skill = skillText('rua', runtime, binding, true);
+    const { instructions, card, reminders, close } = episode(
+      runtime,
+      new AbortController().signal,
+      (name) => [name, {}],
+      null,
+      skill,
+      binding,
+      { keyik: true },
+    );
+    const restored = reminders(true);
+    close();
+    assert.deepEqual(JSON.parse(card).models, { plain: '', marked: 'Blue' });
+    return { instructions, card, restored };
+  }
+  const zh = prompt('sim');
+  assert.match(zh.instructions, /中文/);
+  assert.deepEqual(prompt('real'), zh);
+  globalThis.NodeFilter = { SHOW_ELEMENT: 1, SHOW_TEXT: 4 };
+  t.after(() => delete globalThis.NodeFilter);
+  document.createTreeWalker = () => ({ nextNode: () => null });
+  document.title = '';
+  localStorage.setItem = () => {};
+  switchLanguage();
+  const en = prompt('real');
+  assert.match(en.instructions, /English/);
+  assert.doesNotMatch(en.instructions, /中文/);
+  assert.deepEqual(prompt('sim'), en);
+});
+
 test('RUA guidance follows the bound tools, including mixed and bare wrists', async (t) => {
   const { state, skillText } = await workspace(t);
   const runtime = { status: () => state };

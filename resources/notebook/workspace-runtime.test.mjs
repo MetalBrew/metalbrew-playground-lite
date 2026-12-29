@@ -179,6 +179,8 @@ test('default IDLE uses the OS absolute first frame, rate, velocity and both end
 
 test('SIM ramps down, releases motor forces, then starts waist before arms', () => {
   const meta = {
+    base: 1,
+    wrists: [2, 3],
     joints: ['waist_yaw_joint', 'right_elbow_joint'],
     qadr: [1, 2],
     dofs: [1, 2],
@@ -193,7 +195,10 @@ test('SIM ramps down, releases motor forces, then starts waist before arms', () 
     home: [0, 0],
     dt: 0.002,
   };
-  const data = { time: -4, qpos: [0, 1, 2], qvel: [0, 1, 1], qfrc_bias: [0, 8, 6] };
+  const xpos = new Float64Array(12);
+  xpos[3 * meta.base + 2] = 0.72;
+  for (const wrist of meta.wrists) xpos[3 * wrist + 2] = 0.72 + idle.desk + 0.1;
+  const data = { time: -4, qpos: [0, 1, 2], qvel: [0, 1, 1], qfrc_bias: [0, 8, 6], xpos };
   const robot = createRobot(meta, data);
   robot.initialize(idle);
   data.qpos = [0, 1, 2];
@@ -228,8 +233,9 @@ test('SIM ramps down, releases motor forces, then starts waist before arms', () 
   assert.deepEqual(sample(8.5), [0, 1, torque(0.5), 0]);
   data.qpos[2] = 1;
   assert.deepEqual(sample(11), [0, 1, torque(1), 0]);
-  assert.equal(sample(12.25)[0], 0.5);
-  data.time = 13.5;
+  assert.equal(sample(16)[0], 0.5);
+  assert.equal(robot.status().phase, 'ramp_up');
+  data.time = 21;
   assert.deepEqual(
     [...robot.update().position],
     [waist, idle.position[idle.joints.indexOf('right_elbow_joint')]],

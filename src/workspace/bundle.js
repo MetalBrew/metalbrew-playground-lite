@@ -26,7 +26,7 @@ for (const key of Object.keys(manifest)) {
 }
 const decode = new TextDecoder();
 const encode = new TextEncoder();
-export const binaries = (path) => /\.(bin|webp|png|jpg|mbxr|gz)$/i.test(path);
+export const binaries = (path) => /\.(bin|webp|png|jpe?g|gif|mbxr|gz)$/i.test(path);
 
 async function seed(entry, report) {
   const { config, id } = entry;
@@ -84,7 +84,7 @@ async function seed(entry, report) {
   for (const file of modelFiles.get(src) ?? []) {
     if (/^(preview|gallery|highlight)/.test(file)) continue;
     const path = src + file;
-    if (/\.(webp|png|jpg|txt)$/.test(file)) resources.set(path, 'scene/assets/' + file);
+    if (/\.(webp|png|jpe?g|gif|txt)$/i.test(file)) resources.set(path, 'scene/assets/' + file);
     if (config.resources?.includes(file)) resources.set(path, modelFolder + file);
   }
   for (const file of config.assets ?? []) resources.set(file, 'scene/assets/' + file.split('/').at(-1));
