@@ -5,7 +5,7 @@
 ## 接入和职责
 
 以 OS Beta 的 `metalbrew_sdk` 为接口基准。
-`npm run prepare:python` 从 PyPI 获取并校验锁定的 metalbrew wheel，提取入口、位姿、夹爪换算、相机帧和 AprilTag 模块。共享源码在 OS 的 metalbrew_sdk 维护。升级时同步 resources/notebook/python-runtime.mjs 中的文件名、下载地址与 SHA-256，再生成检索索引。
+`npm run prepare:python` 从 PyPI 获取并校验锁定的 metalbrew wheel，提取相机帧和 AprilTag 模块，位姿导入指向 Lite 的 `metalbrew_sdk.geometry`。浏览器入口、位姿和夹爪换算由 Lite 维护。升级时同步 resources/notebook/python-runtime.mjs 中的文件名、下载地址与 SHA-256，再生成检索索引。
 可移植的关节、设备、相机和控制会话归 [metalbrew_sdk](../../src/python/metalbrew_sdk/)，浏览器数据转换集中在包内的 `browser.py`。
 位姿、逆解、TCP 运动、夹爪和 RGB-D 定位也在 SDK 内实现。
 [metalbrew_playground](../../src/python/metalbrew_playground/) 提供 Notebook 内核及 Lite 仿真扩展。

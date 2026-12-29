@@ -8,7 +8,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-cad-pose = { git = "https://github.com/el-j/cad-pose", rev = "04e96385eb03f1ffb8e3a21625ba2af82d03c455", default-features = false }
+cad-pose = { git = "https://github.com/el-j/cad-pose", rev = "9d3e2a41f22886b0860c93b4f900b15e8d2f6e1d", default-features = false }
 nalgebra = "0.35"
 
 [profile.release]

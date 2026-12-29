@@ -15,29 +15,25 @@ for (const name of ['pyodide.mjs', 'pyodide.asm.mjs', 'pyodide.asm.wasm', 'pytho
 const lock = JSON.parse(readFileSync(new URL('pyodide-lock.json', source)));
 const { packages } = lock;
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const sdk = 'metalbrew-0.0.1.dev0-1-py3-none-any.whl';
-const sdkHash = '5528b8ffd26d1d0bcc8c0245c4727180db8f2617f817b36190c0b8dbe8bef9d1';
+const sdk = 'metalbrew-0.0.1.dev0-3-py3-none-any.whl';
+const sdkHash = '207dc5c06334269f65b74d7969b4efcb9c8effca8fa02d91a90b8684b9fd40fc';
 const cache = new URL('tmp/', root);
 mkdirSync(cache, { recursive: true });
 const file = new URL(sdk, cache);
 if (!existsSync(file) || digest(readFileSync(file)) !== sdkHash) {
   const response = await fetch(
-    'https://files.pythonhosted.org/packages/4b/c7/3a230ddbc01d0cea1a37e42bf819d20a32ae95da039f332e4d9e6f66a82a/' + sdk,
+    'https://files.pythonhosted.org/packages/d4/ec/8d6220ef7cebab544d32c886d2d1b580e173399da8b10309772ae54ee6b9/' + sdk,
   );
   if (!response.ok) throw new Error(`MetalBrew SDK download: ${response.status}`);
   const bytes = Buffer.from(await response.arrayBuffer());
   if (digest(bytes) !== sdkHash) throw new Error('MetalBrew SDK checksum mismatch');
   writeFileSync(file, bytes);
 }
-const modules = unzipSync(readFileSync(file));
-for (const path of [
-  'metalbrew.py',
-  'metalbrew_sdk/geometry.py',
-  'metalbrew_sdk/jaw.py',
-  'metalbrew_sdk/camera/frame.py',
-  'metalbrew_sdk/camera/tags.py',
-]) {
-  writeFileSync(new URL('src/python/' + path, root), modules[path]);
+const camera = ['metalbrew_sdk/camera/frame.py', 'metalbrew_sdk/camera/tags.py'];
+const modules = unzipSync(readFileSync(file), { filter: ({ name }) => camera.includes(name) });
+for (const path of camera) {
+  const source = Buffer.from(modules[path]).toString().replace('from core.camera import', 'from ..geometry import');
+  writeFileSync(new URL('src/python/' + path, root), source);
 }
 const local = new Map();
 for (const [name, { url, package: npmPackage, ...item }] of Object.entries(notebookPackages)) {

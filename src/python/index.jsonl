@@ -75,6 +75,27 @@
 {"path": "/sdk/metalbrew_sdk/camera/camera.py", "line": 65, "signature": "Cameras.snapshot(self)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/camera/camera.py", "line": 69, "signature": "Cameras.next_frame(self, name, after_sequence=None, timeout=None)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/camera/camera.py", "line": 90, "signature": "Cameras.close(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 11, "signature": "opencv()", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 20, "signature": "calibration_maps(width, height, focal, center, distortion, fisheye, yaw, pitch)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 61, "signature": "CameraFrame", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 62, "signature": "CameraFrame.__init__(self, rgb, depth=None, position=None, rotation=None, focal=None, time=None, *, camera=None, instance=None, sequence=None, ev=0, principal=None, frame_id=None, sync='simulation', calibration=None)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 95, "signature": "CameraFrame.from_sim(cls, value, instance, origin, R)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 115, "signature": "CameraFrame.from_packet(cls, packet, camera, instance)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 127, "signature": "CameraFrame.calibrated(self, *, focal=None, principal=None, distortion=(), fisheye=None, yaw=0, pitch=0)", "doc": "Rectify RGB with pixel intrinsics and optional virtual view angles in degrees."}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 180, "signature": "CameraFrame.registered(self, xyz, pixels)", "doc": "Estimate camera pose from corresponding base landmarks and rectified pixels."}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 200, "signature": "CameraFrame.sharpness(self)", "doc": "Relative focus score for the same crop, scale and scene."}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 207, "signature": "CameraFrame.rotated(self, turns=1)", "doc": "Rotate by clockwise quarter turns, preserving pixel geometry."}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 223, "signature": "CameraFrame.K(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 229, "signature": "CameraFrame.crop(self, roi)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 249, "signature": "CameraFrame.resized(self, width)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 270, "signature": "CameraFrame.project(self, xyz)", "doc": "Project base-frame points into this (possibly cropped) frame."}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 279, "signature": "CameraFrame._repr_png_(self)", "doc": "Show a small color preview without resizing the captured arrays."}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 294, "signature": "CameraFrame.center(self)", "doc": "Pixel coordinates (x, y) at the center of this frame."}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 299, "signature": "CameraFrame.rays(self, uv)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/frame.py", "line": 309, "signature": "CameraFrame.deproject(self, uv)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/tags.py", "line": 9, "signature": "pixels(frame, family)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/tags.py", "line": 30, "signature": "detect(frame, size, family)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/camera/tags.py", "line": 87, "signature": "edge_fit(img, corners)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 12, "signature": "mesh_arrays(mesh)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 29, "signature": "compute_model(op, model, image, width, height, params)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/camera/vision.py", "line": 43, "signature": "project_model(op, frame, model, pose)", "doc": ""}
@@ -118,6 +139,17 @@
 {"path": "/sdk/metalbrew_sdk/eef/wuji_hand2.py", "line": 74, "signature": "WujiHand.get_feedback(self, position, effort)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/eef/wuji_hand2.py", "line": 79, "signature": "WujiHand.control_pos(self, value)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/eef/wuji_hand2.py", "line": 89, "signature": "WujiHand.close(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/geometry.py", "line": 4, "signature": "Pose", "doc": "Metres and a unit quaternion in wxyz order."}
+{"path": "/sdk/metalbrew_sdk/geometry.py", "line": 7, "signature": "Pose.__init__(self, position, quaternion=(1, 0, 0, 0))", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/geometry.py", "line": 21, "signature": "Pose.rotation(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/geometry.py", "line": 32, "signature": "Pose.from_rotation(cls, position, rotation)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/geometry.py", "line": 37, "signature": "Pose.offset(self, *, x=0, y=0, z=0)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/geometry.py", "line": 40, "signature": "Pose.__repr__(self)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/geometry.py", "line": 44, "signature": "rotation_error(current, target)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/geometry.py", "line": 65, "signature": "rotation_vector(vector)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/geometry.py", "line": 75, "signature": "target_pose(goal, current)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/jaw.py", "line": 6, "signature": "jaw_width(drive)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/jaw.py", "line": 13, "signature": "jaw_angle(width)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/lift/lift.py", "line": 8, "signature": "LiftControl", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/lift/lift.py", "line": 9, "signature": "LiftControl.__init__(self, can_interface='can2', *, instance=None)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/lift/lift.py", "line": 12, "signature": "LiftControl.bind(self, backend, interface)", "doc": ""}
@@ -217,28 +249,28 @@
 {"path": "/sdk/metalbrew_sdk/rua.py", "line": 101, "signature": "RUA._tile_layout(self, sizes)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/rua.py", "line": 106, "signature": "RUA._tile(self, frames)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/rua.py", "line": 131, "signature": "RUA.look(self, cam='head', *, grid=False, marks=(), crop=None, tile=False, **settings)", "doc": "Display RGB with optional pixel grid and marks, return the clean frame."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 217, "signature": "RUA.to_world(self, cam, xy, *, z=None, pair=None)", "doc": "Base xyz from depth, a known base z plane or (second frame, pixel)."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 234, "signature": "RUA.to_pixel(self, xyz, cam='head')", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 238, "signature": "RUA.tag_pixels(self, cam, family='36h11')", "doc": "Return AprilTag pixel corners without requiring camera geometry."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 247, "signature": "RUA.tags(self, cam='head', size=0.024, family='36h11')", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 258, "signature": "RUA.find(self, cam, *, at=None, box=None, mask=None, tolerance=0.008, horizontal=False)", "doc": "Select a surface by depth or an RGB object by point, box or mask."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 311, "signature": "RUA.measure(self, target, *others)", "doc": "Visible surface statistics in the base frame, not the hidden object centre."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 342, "signature": "RUA.goto(self, xyz=None, *, by=None, left=None, right=None, quaternion=None, pitch=None, yaw=None, roll=None, grip=None, hand=None, hands=None, anchor=None, side='right', speed=0.15, linear=True, dry_run=False)", "doc": "Move TCP or a hand anchor in base metres. Use hand=pose or hands={side: pose}."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 413, "signature": "RUA.arc(self, center, angle, *, axis='z', side='right', speed=0.15, grip=None, hand=None, dry_run=False)", "doc": "Rotate TCP and orientation around a base-frame line. Right-hand degrees."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 446, "signature": "RUA.gripper(self, opening, *, side='right')", "doc": "Desired parallel jaw width in metres, 'open' or 'close'."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 450, "signature": "RUA.home(self, duration=1.0)", "doc": "Return to the joint pose captured at the first state() of this episode."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 457, "signature": "RUA.lift(self, height)", "doc": "Move to an absolute lift height in metres and return measured height."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 216, "signature": "RUA.to_world(self, cam, xy, *, z=None, pair=None)", "doc": "Base xyz from depth, a known base z plane or (second frame, pixel)."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 233, "signature": "RUA.to_pixel(self, xyz, cam='head')", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 237, "signature": "RUA.tag_pixels(self, cam, family='36h11')", "doc": "Return AprilTag pixel corners without requiring camera geometry."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 246, "signature": "RUA.tags(self, cam='head', size=0.024, family='36h11')", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 257, "signature": "RUA.find(self, cam, *, at=None, box=None, mask=None, tolerance=0.008, horizontal=False)", "doc": "Select a surface by depth or an RGB object by point, box or mask."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 310, "signature": "RUA.measure(self, target, *others)", "doc": "Visible surface statistics in the base frame, not the hidden object centre."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 341, "signature": "RUA.goto(self, xyz=None, *, by=None, left=None, right=None, quaternion=None, pitch=None, yaw=None, roll=None, grip=None, hand=None, hands=None, anchor=None, side='right', speed=0.15, linear=True, dry_run=False)", "doc": "Move TCP or a hand anchor in base metres. Use hand=pose or hands={side: pose}."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 412, "signature": "RUA.arc(self, center, angle, *, axis='z', side='right', speed=0.15, grip=None, hand=None, dry_run=False)", "doc": "Rotate TCP and orientation around a base-frame line. Right-hand degrees."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 445, "signature": "RUA.gripper(self, opening, *, side='right')", "doc": "Desired parallel jaw width in metres, 'open' or 'close'."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 449, "signature": "RUA.home(self, duration=1.0)", "doc": "Return to the joint pose captured at the first state() of this episode."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 456, "signature": "RUA.lift(self, height)", "doc": "Move to an absolute lift height in metres and return measured height."}
 {"path": "/sdk/metalbrew_sdk/rua.py", "line": 460, "signature": "RUA.measure_pose(self, joints=None)", "doc": "Evaluate FK with unclamped radian overrides. Negative near_limit_deg means outside limits."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 465, "signature": "RUA.gaze(self, target='between', *, duration=0.6, dry_run=False)", "doc": "Aim the head camera once at left, right or between using measured FK."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 473, "signature": "RUA.keyframes(self, frames, *, dry_run=False)", "doc": "Smooth [time_s, joint radians] frames from the current measured pose."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 477, "signature": "RUA.write(self, joints, duration=1.0, *, dry_run=False)", "doc": "Move named joints in radians or preview the path without commanding motion."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 484, "signature": "RUA.write_chain(self, angles, *, side='right', duration=1.0, dry_run=False)", "doc": "One synchronized target in state.chains[side] order, waist first."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 490, "signature": "RUA.hand_pose(self, name, *, side='right', amount=None, spread=0, gap_m=None, **fingers)", "doc": "Build a 5×4 Wuji posture without moving. Use amount, thumb-index gap_m or a dict of minimum thumb gaps by finger."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 506, "signature": "RUA.hand_geometry(self, side='right', pose=None)", "doc": "Predict tips in base and palm metres, palm orientation and thumb gaps without moving."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 510, "signature": "RUA.hand(self, side='right')", "doc": "Read 5 × 4 joint angles and efforts, limits and five base-frame fingertip positions."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 514, "signature": "RUA._hand_result(self, feedback)", "doc": ""}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 522, "signature": "RUA.hands(self, *, left=None, right=None, duration=0.8, frames=None)", "doc": "Send whole poses, named fingers or a timed sequence of two-hand poses."}
-{"path": "/sdk/metalbrew_sdk/rua.py", "line": 528, "signature": "RUA.wait(self, seconds)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 464, "signature": "RUA.gaze(self, target='between', *, duration=0.6, dry_run=False)", "doc": "Aim the head camera once at left, right or between using measured FK."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 472, "signature": "RUA.keyframes(self, frames, *, dry_run=False)", "doc": "Smooth [time_s, joint radians] frames from the current measured pose."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 476, "signature": "RUA.write(self, joints, duration=1.0, *, dry_run=False)", "doc": "Move named joints in radians or preview the path without commanding motion."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 483, "signature": "RUA.write_chain(self, angles, *, side='right', duration=1.0, dry_run=False)", "doc": "One synchronized target in state.chains[side] order, waist first."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 489, "signature": "RUA.hand_pose(self, name, *, side='right', amount=None, spread=0, gap_m=None, **fingers)", "doc": "Build a 5×4 Wuji posture without moving. Use amount, thumb-index gap_m or a dict of minimum thumb gaps by finger."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 505, "signature": "RUA.hand_geometry(self, side='right', pose=None)", "doc": "Predict tips in base and palm metres, palm orientation and thumb gaps without moving."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 509, "signature": "RUA.hand(self, side='right')", "doc": "Read 5 × 4 joint angles and efforts, limits and five base-frame fingertip positions."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 513, "signature": "RUA._hand_result(self, feedback)", "doc": ""}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 521, "signature": "RUA.hands(self, *, left=None, right=None, duration=0.8, frames=None)", "doc": "Send whole poses, named fingers or a timed sequence of two-hand poses."}
+{"path": "/sdk/metalbrew_sdk/rua.py", "line": 527, "signature": "RUA.wait(self, seconds)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/rua_device.py", "line": 21, "signature": "pack_pose(p)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/rua_device.py", "line": 25, "signature": "pose_error(actual, goal)", "doc": ""}
 {"path": "/sdk/metalbrew_sdk/rua_device.py", "line": 34, "signature": "robot_state(robot, hands=False, observation=False)", "doc": ""}
