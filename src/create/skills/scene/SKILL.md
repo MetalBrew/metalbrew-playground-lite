@@ -123,7 +123,7 @@ For a native Three.js layer, write a project .json file. No MJCF required.
 Use scene with action preview or apply and that path. Example:
 
 ```json
-{"nodes":[{"id":"box","type":"box","position":[0.5,0,1],"size":[0.12,0.12,0.12],"color":"#c05040"}],"cameras":[{"id":"top","position":[0.5,0,1.6],"target":[0.5,0,1],"fov":45,"resolution":[960,720],"ev":0}]}
+{"nodes":[{"id":"box","type":"box","position":[0.5,0,1],"size":[0.12,0.12,0.12],"color":"#c05040"}],"cameras":[{"id":"top","position":[0.5,0,1.6],"target":[0.5,0,1],"fov":45}]}
 ```
 
 Z up, XYZ Euler radians.
@@ -148,7 +148,7 @@ Confirm dimensions with robot.model("part") and see /docs/scene.md for scan clea
 Use web_fetch with path to save public images or self-contained GLB files.
 Set texture to a project image path on a box, plane, cylinder or sphere.
 Use observe(view="top",save="check.png") after apply to verify geometry, framing and lighting.
-The optional ev and resolution override a view for one shot.
+SIM captures 1920×1080. Pixel coordinates and saved files use this size. resized=false sends the full image to the model.
 
 For a three-ring Hanoi task on C01_tag_pick, copy /assets/hanoi.xml to the project and apply it as MJCF.
 The user can then open /RUA for camera-only manipulation.

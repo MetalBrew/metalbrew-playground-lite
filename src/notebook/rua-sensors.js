@@ -55,44 +55,19 @@ export function sampleSensor(spec, transport, emit) {
 }
 
 function record({ cam, side }, transport, emit) {
-  let timer, closed, busy, sequence, lastJaw, canvas;
+  let timer, closed, busy, sequence, lastJaw;
   const started = performance.now();
   let due = started;
   async function capture(at) {
     busy = true;
     try {
-      const frame = await transport.trackFrame(cam);
+      const frame = await transport.trackFrame(cam, true);
       if (closed || !frame) return;
       const stamp = frame.sequence ?? frame.time;
       if (stamp != null && stamp === sequence) return;
       sequence = stamp;
-      let { rgb, width, height } = frame;
-      if (frame.jpeg) {
-        const bitmap = await createImageBitmap(new Blob([frame.jpeg], { type: 'image/jpeg' }));
-        try {
-          if (closed) return;
-          const scale = Math.min(1, 320 / bitmap.width, 180 / bitmap.height);
-          width = Math.max(1, Math.round(bitmap.width * scale));
-          height = Math.max(1, Math.round(bitmap.height * scale));
-          if (!canvas || canvas.width !== width || canvas.height !== height)
-            canvas = new OffscreenCanvas(width, height);
-          const ctx = canvas.getContext('2d', { willReadFrequently: true });
-          ctx.drawImage(bitmap, 0, 0, width, height);
-          const rgba = ctx.getImageData(0, 0, width, height).data;
-          rgb = new Uint8Array(width * height * 3);
-          for (let j = 0, k = 0; j < rgba.length; j += 4) {
-            rgb[k++] = rgba[j];
-            rgb[k++] = rgba[j + 1];
-            rgb[k++] = rgba[j + 2];
-          }
-          at = performance.timeOrigin + performance.now();
-        } finally {
-          bitmap.close();
-        }
-      }
-      if (!rgb || width > 320 || height > 180 || rgb.length !== width * height * 3)
-        throw Error('Invalid recording frame');
-      emit({ at, width, height, rgb, time: frame.time, sequence: frame.sequence });
+      if (!frame.jpeg?.byteLength) throw Error('Invalid recording frame');
+      emit({ at, jpeg: frame.jpeg, time: frame.time, sequence: frame.sequence });
     } catch (error) {
       if (!closed) emit({ error: error.message });
     } finally {

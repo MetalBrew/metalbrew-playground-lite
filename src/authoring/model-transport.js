@@ -1,4 +1,5 @@
 import { languageModel } from './language-model.js';
+import { nativeInput, prependWindow, instructed } from './model-compaction.js';
 import { protocol } from './reasoning.js';
 import { endpoint } from './endpoint.js';
 
@@ -71,7 +72,11 @@ function socketRequest(socket, { body, signal }) {
             const event = JSON.parse(data);
             if (event.type === 'error' || event.type === 'response.failed') {
               const detail = event.error ?? event.response?.error ?? event;
-              return end(Error([detail.code, detail.message].filter(Boolean).join(' ') || 'Responses error'));
+              const error = Error(
+                [detail.code, detail.message].filter(Boolean).join(' ') || 'Responses error',
+              );
+              if (detail.code === 'context_length_exceeded') error.statusCode = 400;
+              return end(error);
             }
             if (!event.type?.startsWith('response.')) return end(Error('Unexpected WebSocket event'));
             if (!started) {
@@ -96,8 +101,8 @@ export async function modelTransport(config, trace, debug, signal, probe = false
   signal.throwIfAborted();
   const key = deployment(config);
   const kind = protocol(config);
-  const reasons = probe ? [] : latest.get(key)?.reasons.slice() ?? [];
-  let socket, mode, previous, anchor, status;
+  const reasons = probe ? [] : (latest.get(key)?.reasons.slice() ?? []);
+  let socket, mode, previous, anchor, status, prefix;
   function close() {
     socket?.close();
     socket = undefined;
@@ -113,6 +118,7 @@ export async function modelTransport(config, trace, debug, signal, probe = false
     if (!socket) reasons.push('socket');
   }
   function send(url, init) {
+    init = prependWindow(init, prefix);
     const request = mode && socket ? (_, options) => socketRequest(socket, options) : fetch;
     return trace ? trace.fetch(url, init, request, mode, kind) : request(url, init);
   }
@@ -132,32 +138,47 @@ export async function modelTransport(config, trace, debug, signal, probe = false
   }
   return {
     close,
-    adapter,
+    get triggerSocket() {
+      // Compaction supplies a complete earlier prefix and never advances the chat anchor.
+      if (socket?.readyState === 1) return (_, init) => socketRequest(socket, init);
+    },
+    get canContinue() {
+      return !!previous && !!anchor?.length;
+    },
     get status() {
       return status;
     },
-    async step(messages, invoke, verify) {
+    async step(messages, invoke, verify, instructions) {
       signal.throwIfAborted();
-      if (socket && socket.readyState !== 1) throw Error('Responses WebSocket interrupted');
-      const incremental = !!previous && !!anchor?.length && anchor.every((message, i) => message === messages[i]);
+      if (socket && socket.readyState !== 1) {
+        close();
+        previous = undefined;
+        reasons.push('socket');
+      }
+      const incremental =
+        !!previous && !!anchor?.length && anchor.every((message, i) => message === messages[i]);
       mode = socket ? 'responses-ws' : incremental ? kind + '-http' : 'http-sse';
       const attempt = { protocol: kind, mode, incremental, reasons };
       debug?.record('api.transport', attempt);
       try {
-        const step = await invoke(options(incremental), incremental ? messages.slice(anchor.length) : messages);
+        const input = nativeInput(incremental ? messages.slice(anchor.length) : messages);
+        prefix = input.prefix;
+        const step = await invoke(instructed(options(incremental), instructions), input.messages);
         const continuation = incremental ? verify?.(step) : undefined;
         if (continuation === false) reasons.push('continuation');
         previous = undefined;
         if (!reasons.includes('continuation')) {
-          if (kind === 'responses') previous = step.providerMetadata?.openai?.responseId;
-          if (kind === 'interactions' && config.storeResponses) previous = step.providerMetadata?.google?.interactionId;
+          if (kind === 'responses' && (socket || config.storeResponses === true))
+            previous = step.providerMetadata?.openai?.responseId;
+          if (kind === 'interactions' && config.storeResponses)
+            previous = step.providerMetadata?.google?.interactionId;
         }
         status = { ...attempt, continuation };
         latest.set(key, status);
         events.dispatchEvent(new Event('change'));
         return step;
       } finally {
-        mode = undefined;
+        prefix = mode = undefined;
       }
     },
     commit(prefix) {

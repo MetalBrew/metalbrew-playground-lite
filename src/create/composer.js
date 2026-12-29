@@ -139,24 +139,29 @@ export function createComposerControls({ actions, configure }) {
   function usage() {
     const settings = config();
     const { baseUrl, model: id } = settings;
-    const last = turns().at(-1)?.usage;
-    const used = last && last.model === id && last.baseUrl === baseUrl ? last.totalTokens : undefined;
-    const { context: capacity } = contextBudget(settings, settings.metadata);
+    const item = turns().at(-1);
+    const last = item?.usage;
+    const measured = last?.model === id && last.baseUrl === baseUrl ? item.contextUsage : undefined;
+    const used = measured?.used;
+    const limits = contextBudget(settings, settings.metadata);
+    const capacity = limits.context;
     const fraction = capacity > 0 && Number.isFinite(used) ? used / capacity : null;
-    return { used, capacity, fraction };
+    return { used, capacity, fraction, limits, lastInput: measured?.lastInput };
   }
   function renderContext() {
-    const { used, capacity, fraction } = usage();
+    const { used, capacity, fraction, limits, lastInput } = usage();
     const rows = element('dl', '');
     const row = (label, value) => rows.append(element('dt', '', label), element('dd', '', value));
     const tokens = (count) =>
       Number.isFinite(count) ? count.toLocaleString() + ' tokens' : msg.createMode.notReported;
-    row(msg.createMode.capacity, tokens(capacity));
+    row(msg.createMode.capacity + ' (' + msg.api[limits.contextSource] + ')', tokens(capacity));
     row(
-      msg.createMode.tokensUsed,
-      tokens(used) + (fraction == null ? '' : ' · ' + Math.round(fraction * 100) + '%'),
+      msg.createMode.estimatedUse,
+      tokens(used) + (fraction == null ? '' : ' (' + Math.round(fraction * 100) + '%)'),
     );
     const last = turns().at(-1)?.usage;
+    row(msg.createMode.compactAt + ' (' + msg.api[limits.thresholdSource] + ')', tokens(limits.threshold));
+    if (lastInput) row(msg.createMode.lastInput, tokens(lastInput));
     if (last) row(msg.createMode.io, tokens(last.input) + ' / ' + tokens(last.output));
     context.replaceChildren(element('strong', '', msg.createMode.context), rows);
   }

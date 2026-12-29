@@ -16,6 +16,7 @@ from types import SimpleNamespace
 
 import numpy as np
 from metalbrew_sdk.browser import ensure_package
+from metalbrew_sdk.camera.camera import jpeg_rgb
 from metalbrew_sdk.camera.frame import CameraFrame
 from metalbrew_sdk.rua import RUA, Result
 from pyodide.ffi import run_sync
@@ -25,6 +26,7 @@ moved = False
 launching = False
 keyik_enabled = False
 observing = False
+automatic = False
 MOTIONS = ("goto", "arc", "hands", "gripper", "write", "keyframes", "lift")
 
 
@@ -61,10 +63,9 @@ def call(op, *, channel=None, **args):
     if "frame" not in result:
         value = json.loads(result["json"])
         if "images" in result:
-            value["images"] = [
-                np.asarray(im, np.uint8).reshape(row["height"], row["width"], 3)
-                for row, im in zip(value["frames"], result["images"], strict=True)
-            ]
+            value["images"] = [jpeg_rgb(bytes(im)) for im in result["images"]]
+            for row, rgb in zip(value["frames"], value["images"], strict=True):
+                row["height"], row["width"] = rgb.shape[:2]
         if motion:
             if isinstance(value, dict) and value.get("submitted") is False:
                 raise Rejected(op, value["why"])
@@ -106,13 +107,30 @@ def photo(image):
     if image is None:
         return None
     picture = as_image(image).convert("RGB")
-    picture.thumbnail((1280, 1280))
     output = io.BytesIO()
     picture.save(output, format="JPEG", quality=90)
     return "data:image/jpeg;base64," + base64.b64encode(output.getvalue()).decode()
 
 
-def preview(image, shared=False):
+def model_size(resized):
+    if resized is None or resized is False or (type(resized) is int and resized > 0):
+        return resized
+    raise ValueError(
+        "resized expects a positive long edge in pixels or False for native size"
+    )
+
+
+def preview(
+    image,
+    shared=False,
+    *,
+    camera=None,
+    crop=None,
+    timestamp=None,
+    review=None,
+    resized=None,
+    tiles=None,
+):
     output = io.BytesIO()
     picture = as_image(image)
     reserve([picture.size], True)
@@ -121,17 +139,28 @@ def preview(image, shared=False):
     else:
         picture.save(output, format="PNG", compress_level=1)
     original = output.getvalue()
-    preview_bytes = None
-    if shared and picture.mode == "RGB" and len(original) > 65536:
-        compressed = io.BytesIO()
-        picture.save(compressed, format="JPEG", quality=85)
-        if compressed.tell() < len(original):
-            preview_bytes = compressed.getvalue()
-    publish(original, shared, picture.width, picture.height, preview_bytes)
+    if isinstance(image, CameraFrame):
+        camera, timestamp = image.camera, image.time
+    metadata = dict(
+        camera=camera,
+        crop=crop,
+        timestamp=timestamp,
+        automatic=automatic,
+        resized=model_size(resized),
+        tiles=tiles,
+        review=review,
+    )
+    publish(
+        original,
+        shared,
+        picture.width,
+        picture.height,
+        json.dumps(metadata, default=lambda v: v.tolist()),
+    )
 
 
-def display(image):
-    preview(image, shared=True)
+def display(image, *, resized=None):
+    preview(image, shared=True, resized=resized)
 
 
 def compact(value):
@@ -192,7 +221,7 @@ def arguments(signature, args, kwargs):
                 {
                     k: compact(v)
                     for k, v in value.items()
-                    if k in ("resolution", "depth", "ev")
+                    if k in ("resized", "depth", "raw")
                 }
             )
         elif (small := compact(value)) is not None:
@@ -327,27 +356,65 @@ class Review(Result):
 
 
 class SessionRobot(RUA):
+    def mark(self, image, label):
+        return call("mark", channel="context", id=image, label=label)
+
+    def marks(self):
+        return call("marks", channel="context")
+
+    def recall(self, id, *, section=None, offset=0, resized=None):
+        return call(
+            "recall",
+            channel="context",
+            id=id,
+            section=section,
+            offset=offset,
+            resized=model_size(resized),
+        )
+
+    def source_pixel(self, id, xy):
+        """Map a pixel in the latest visible rendering to the source view."""
+        return call("source_pixel", channel="context", id=id, xy=xy)
+
+    def environment(self):
+        return call("environment", channel="context")
+
+    def _tile(self, frames):
+        previous = self.display
+        times = [
+            round(frame.time, 4) if frame.time is not None else None
+            for frame in frames.values()
+        ]
+        self.display = functools.partial(
+            previous,
+            camera=",".join(frames),
+            tiles=[frame.rgb.shape[1::-1] for frame in frames.values()],
+            timestamp=times if any(t is not None for t in times) else None,
+        )
+        try:
+            return super()._tile(frames)
+        finally:
+            self.display = previous
+
     def _tile_layout(self, sizes):
         widths, height = super()._tile_layout(sizes)
         reserve([(sum(widths), height)])
         return widths, height
 
-    def _plan_views(self, cam, *, crop=None, resolution=None, tile=False, **_):
+    def _plan_views(self, cam, *, crop=None, tile=False, **_):
         keys = self.cameras if cam == "all" else [cam]
         if not keys:
             return
         sizes = []
         for key in keys:
-            size = resolution
-            if size is None:
-                size = self.cameras.get(key, {}).get("resolution")
+            size = self.cameras.get(key, {}).get("resolution")
             if (
                 not isinstance(size, (tuple, list))
                 or len(size) != 2
                 or not all(isinstance(v, (int, np.integer)) and v > 0 for v in size)
             ):
                 return
-            if crop is not None and not (tile and cam == "all"):
+            if crop is not None:
                 x, y, w, h = crop
                 if (
                     min(x, y) < 0
@@ -365,11 +432,36 @@ class SessionRobot(RUA):
 
     @functools.wraps(RUA.look)
     def look(self, cam="head", **settings):
+        previous = self.display
+        if "resized" in settings:
+            self.display = functools.partial(
+                previous, resized=model_size(settings.pop("resized"))
+            )
+        camera = cam.camera if isinstance(cam, CameraFrame) else cam
+        self.display = functools.partial(
+            self.display,
+            camera=camera,
+            crop=settings.get("crop"),
+            timestamp=cam.time if isinstance(cam, CameraFrame) else None,
+        )
+        try:
+            return self._look(cam, **settings)
+        finally:
+            self.display = previous
+
+    def _look(self, cam, **settings):
         if isinstance(cam, str):
             if cam != "all":
                 self._plan_views(cam, **settings)
                 try:
-                    return super().look(cam, **settings)
+                    drawing = {
+                        key: settings.pop(key)
+                        for key in ("grid", "marks", "tile")
+                        if key in settings
+                    }
+                    frame = self.camera(cam, **settings)
+                    self.display = functools.partial(self.display, timestamp=frame.time)
+                    return super().look(frame, **drawing)
                 finally:
                     reserve([])
             live = settings.pop("live", False)
@@ -402,7 +494,7 @@ class SessionRobot(RUA):
                 extra[key] = camera_frame(packet)
             if settings.get("tile") and extra:
                 ensure_package("PIL")
-                self._tile(extra)
+                self._tile({k: f.crop(settings.get("crop")) for k, f in extra.items()})
             else:
                 for frame in extra.values():
                     self.look(frame, **options)
@@ -414,17 +506,17 @@ class SessionRobot(RUA):
                 reserve([tuple(map(int, size))], True)
         return super().look(cam, **settings)
 
-    def camera(self, cam="head", **settings):
+    def camera(self, cam="head", *, crop=None, depth=True, raw=False):
         if cam.startswith("external/"):
-            return self.external(cam.split("/", 1)[1], crop=settings.get("crop"))
+            return self.external(cam.split("/", 1)[1], crop=crop)
         if cam.startswith("onboard/"):
             return call(
                 "onboard",
                 channel="environment",
                 id=cam.split("/", 1)[1],
-                crop=settings.get("crop"),
+                crop=crop,
             )
-        return super().camera(cam, **settings)
+        return super().camera(cam, crop=crop, depth=depth, raw=raw)
 
     def onboard(self, name):
         return call("onboard", channel="environment", id=name)
@@ -480,7 +572,12 @@ class SessionRobot(RUA):
             cam=cam,
             side=side,
         )
-        preview(review_sheet(clip, width))
+        preview(
+            review_sheet(clip, width),
+            camera=clip["cam"],
+            resized=False,
+            review=dict(origin=clip["origin"], action=clip.get("action")),
+        )
         print(
             "review",
             len(clip["frames"]),
@@ -683,15 +780,15 @@ allowed["__import__"] = load
 allowed["type"] = lambda value: type(value)
 
 
-def brief(value):
+def brief(value, digits=5):
     if isinstance(value, dict):
-        return {k: brief(v) for k, v in value.items()}
+        return {k: brief(v, digits) for k, v in value.items()}
     if isinstance(value, list):
-        return [brief(v) for v in value]
-    return round(value, 5) if isinstance(value, float) else value
+        return [brief(v, digits) for v in value]
+    return round(value, digits) if isinstance(value, float) else value
 
 
-def observe(cam="all", crop=None):
+def observe(cam="all", crop=None, *, resized=None):
     """Refresh state. A named camera returns only the requested region, keeping the full frame."""
     global moved, observing
     moved = False
@@ -714,11 +811,22 @@ def observe(cam="all", crop=None):
         "unchanged" if previous and state.time == previous.time else "",
     )
     if state.targets:
-        print("target - measured rad", brief(state.error_rad))
+        errors = {k: v for k, v in state.error_rad.items() if abs(v) >= 0.001}
+        prior_errors = (
+            {k: v for k, v in previous.error_rad.items() if abs(v) >= 0.001}
+            if previous
+            else {}
+        )
+        if brief(errors, 3) != brief(prior_errors, 3):
+            print("target - measured rad", brief(errors))
         missing = state.targets.keys() - state.error_rad.keys()
         if missing:
             print("missing feedback", sorted(missing))
-    if not previous or state.cameras != previous.cameras:
+    if (
+        not previous
+        or state.cameras != previous.cameras
+        or state.capabilities != previous.capabilities
+    ):
         print(state.capabilities, state.cameras)
     if "lift" in state:
         height = state.lift["height"]
@@ -730,27 +838,40 @@ def observe(cam="all", crop=None):
             prior = previous.get("lift", {}).get("height") if previous else None
             if prior is not None and prior != height:
                 lift["stationary_target_dz"] = prior - height
-        print("lift (m)", brief(lift))
-    print(brief(state.arms))
+        if not previous or state.lift != previous.get("lift"):
+            print("lift (m)", brief(lift))
+    changed = {
+        side: brief(arm)
+        for side, arm in state.arms.items()
+        if not previous or brief(arm, 4) != brief(previous.arms.get(side), 4)
+    }
+    if changed:
+        print(changed)
     if not previous:
         print("waist+arm order", state.chains)
     for side, names in state.chains.items():
-        print(side, "rad", brief([state.joints.get(n, (None,))[0] for n in names]))
+        angles = brief([state.joints.get(n, (None,))[0] for n in names])
+        if not previous or brief(angles, 3) != brief(
+            [previous.joints.get(n, (None,))[0] for n in names], 3
+        ):
+            print(side, "rad", angles)
         if not previous:
             print(side, "limits rad", brief([state.limits[n] for n in names]))
-    if "posture" in state:
+    if "posture" in state and (
+        not previous or brief(state.posture, 4) != brief(previous.get("posture"), 4)
+    ):
         print("FK", brief(state.posture))
     if cam is not None:
         try:
             if cam == "all":
                 if crop is not None:
                     raise ValueError("Select a camera for crop")
-                views = robot.look("all", tile=True, raw=True)
+                views = robot.look("all", tile=True, raw=True, resized=resized)
             else:
                 robot._plan_views(cam, crop=crop)
                 frame = robot.camera(cam, raw=cam == "head")
                 views = {cam: frame}
-                robot.look(frame, crop=crop)
+                robot.look(frame, crop=crop, resized=resized)
                 if crop is not None:
                     print(cam, "ROI xywh", crop)
         except (RuntimeError, ValueError, OSError) as exc:
@@ -764,24 +885,29 @@ def observe(cam="all", crop=None):
                 if missing:
                     print("Missing current views", sorted(missing), "f source", first)
             for key, frame in views.items():
-                print(
-                    key,
-                    frame.rgb.shape[1::-1],
-                    frame.sync,
-                    f"seq={frame.sequence}"
-                    if frame.sequence is not None
-                    else f"t={brief(frame.time)}",
-                )
+                prior = before["views"].get(key)
+                if (
+                    prior is None
+                    or prior.rgb.shape != frame.rgb.shape
+                    or prior.sync != frame.sync
+                ):
+                    print(key, frame.rgb.shape[1::-1], frame.sync)
+                if frame.sequence is not None:
+                    print(key, f"seq={frame.sequence}")
     for side, arm in state.arms.items():
         if previous:
             old = previous.arms[side]
-            if "tcp" in arm and "tcp" in old:
+            if side in changed and "tcp" in arm and "tcp" in old:
                 print(
                     side,
                     "delta_xyz_m",
                     np.round(np.subtract(arm["tcp"][:3], old["tcp"][:3]), 5),
                 )
-            if arm.get("width_m") is not None and old.get("width_m") is not None:
+            if (
+                arm.get("width_m") is not None
+                and old.get("width_m") is not None
+                and brief(arm["width_m"]) != brief(old["width_m"])
+            ):
                 print(side, "delta_width_m", round(arm["width_m"] - old["width_m"], 5))
         if arm["tool"] == "wuji_hand2":
             hand = state.hands.get(side)
@@ -858,6 +984,7 @@ last_value = None
 
 
 def execute(code, partial=False, keyik=False, auto_observe=True, team=True):
+    global automatic
     global prefix, last_value, keyik_enabled
     keyik_enabled = keyik
     if not team:
@@ -995,7 +1122,10 @@ def execute(code, partial=False, keyik=False, auto_observe=True, team=True):
         if not partial:
             prefix, last_value = "", None
             if moved and auto_observe:
+                automatic = True
                 try:
                     observe()
                 except (RuntimeError, ValueError, TimeoutError) as exc:
                     print("Observation incomplete:", exc)
+                finally:
+                    automatic = False

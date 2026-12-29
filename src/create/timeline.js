@@ -265,7 +265,14 @@ export function timeline(turn, item, userMessage, binding, follow) {
       body = element('div', 'notebook-markdown');
       box.append(body);
     }
-    body.innerHTML = renderAgentMarkdown(text);
+    const formatted = item.citations?.length
+      ? text.replace(/\[image:([^\]]+)\]/g, (tag, label) => {
+          const index = item.citations.findIndex(frame => frame.label === label);
+          if (index < 0) return tag;
+          return (locale === 'zh' ? '图 ' : 'Image ') + (index + 1) + ' (' + label + ')';
+        })
+      : text;
+    body.innerHTML = renderAgentMarkdown(formatted);
   }
   function split(at) {
     markdown(at);
@@ -301,10 +308,17 @@ export function timeline(turn, item, userMessage, binding, follow) {
       let strip;
       for (const call of item.calls) {
         for (const frame of call.frames || []) {
-          if (!frame.shared) continue;
+          if (!frame.shared || item.citations?.some(c => c.data === frame.data)) continue;
           strip ??= frameStrip(box);
           strip.append(renderFrame(frame));
         }
+      }
+      for (const [index, frame] of (item.citations ?? []).entries()) {
+        strip ??= frameStrip(box);
+        const image = renderFrame(frame);
+        image.dataset.reference = index + 1;
+        image.title = image.querySelector('img').alt = frame.label;
+        strip.append(image);
       }
       return box;
     }

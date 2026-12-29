@@ -166,6 +166,19 @@ export function createModelSettings({ capability } = {}) {
   let revision = 0,
     unwatch;
   const channel = (state) => (state.mode === 'responses-ws' ? 'WebSocket' : 'HTTP + SSE');
+  function compactionResult(result) {
+    const route = (mode) => (mode === 'compact' ? 'HTTP /compact' : 'Trigger (' + channel({ mode }) + ')');
+    if (result.compaction)
+      return result.protocol === 'responses'
+        ? msg.api.passed + '  ' + route(result.triggerMode ?? 'compact')
+        : msg.api.passed;
+    const failures = (result.compactionFailures ?? []).map(
+      ({ mode, status }) => route(mode) + ' ' + (status ?? msg.api.failedCheck),
+    );
+    if (result.compactionStatus) failures.push('HTTP ' + result.compactionStatus);
+    if (result.compaction === false && !failures.length) failures.push(msg.api.failedCheck);
+    return [...failures, msg.api.summaryFallback].join('  ');
+  }
   const transportName = (state) =>
     channel(state) +
     ' / ' +
@@ -208,7 +221,7 @@ export function createModelSettings({ capability } = {}) {
     const profile = await reasoningProfile(config, meta).catch(() => ({}));
     if (id !== revision) return;
     const details = Object.entries(meta).filter(([key]) =>
-      /^(capabilities|modalities|input_modalities|output_modalities|architecture|supported_endpoint_types|supported_parameters|context_length|context_window|max_context_window|auto_compact_token_limit|output_reserve|reserved_output_tokens|max_.*tokens|inputTokenLimit|outputTokenLimit|reasoning_efforts|cache)$/i.test(
+      /^(capabilities|modalities|input_modalities|output_modalities|architecture|supported_endpoint_types|supported_parameters|context_length|context_window|max_context_window|auto_compact_token_limit|output_reserve|reserved_output_tokens|max_.*tokens|max_images|max_request_bytes|inputTokenLimit|outputTokenLimit|reasoning_efforts|cache)$/i.test(
         key,
       ),
     );
@@ -291,7 +304,7 @@ export function createModelSettings({ capability } = {}) {
             ? checked(result.continuation)
             : result.reasons.includes('continuation')
               ? msg.api.failedCheck
-              : result.protocol === 'interactions' && !config.storeResponses
+              : ['interactions', 'responses'].includes(result.protocol) && !config.storeResponses && result.mode !== 'responses-ws'
                 ? msg.api.storageOff
                 : ['interactions', 'responses'].includes(result.protocol)
                   ? msg.api.noId
@@ -305,6 +318,7 @@ export function createModelSettings({ capability } = {}) {
             [msg.api.stream, checked(result.stream)],
             [msg.api.tools, checked(result.tools)],
             [msg.api.image, checked(result.image)],
+            [msg.api.compaction, compactionResult(result)],
             [msg.api.cached, result.cached == null ? msg.createMode.notReported : result.cached + ' tokens'],
             [msg.api.requestId, result.request],
           ]);

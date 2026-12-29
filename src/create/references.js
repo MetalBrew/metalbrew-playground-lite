@@ -148,7 +148,7 @@ export async function videoPoster(file, signal) {
 
 export async function previewFrame({ shot, id }, live, binding) {
   if (!(shot.video?.videoWidth ?? shot.width)) throw Error(t('等待相机画面', 'Waiting for camera'));
-  const reference = { kind: 'photo', capturedAt: new Date().toISOString() };
+  const reference = { kind: 'snapshot', capturedAt: new Date().toISOString() };
   if (!binding) {
     const { backend } = live.status();
     const lens = live.cameraNodes.mounted(backend).find((c) => c.id === id);
@@ -407,7 +407,7 @@ export function captureReferences({
             : [];
         const reference =
           binding && source.info.camera
-            ? { kind: 'photo', capturedAt: source.info.capturedAt, marks: selection }
+            ? { kind: 'snapshot', capturedAt: source.info.capturedAt, marks: selection }
             : { ...source.info, marks: selection };
         source.original ??= file && !video ? file : await encode(source.shot);
         const image = selection.length ? await encode(source.shot, selection) : source.original;

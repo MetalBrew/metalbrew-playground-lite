@@ -71,7 +71,6 @@ class CameraFrame:
         camera=None,
         instance=None,
         sequence=None,
-        ev=0,
         principal=None,
         frame_id=None,
         sync="simulation",
@@ -83,7 +82,7 @@ class CameraFrame:
         self.calibration = calibration
         self.position, self.rotation = position, rotation
         self.focal, self.time = focal, time
-        self.camera, self.sequence, self.ev = camera, sequence, ev
+        self.camera, self.sequence = camera, sequence
         self.frame_id = frame_id if frame_id is not None else next(frame_ids)
         self.principal = (
             (np.array(rgb.shape[1::-1]) - 1) / 2
@@ -106,7 +105,6 @@ class CameraFrame:
             value["time"],
             camera=value["name"].split("/")[-1],
             instance=instance,
-            ev=value["ev"],
             sync="raw" if angle else "simulation",
             calibration=("simulation", None, None, angle) if angle else None,
         )
@@ -277,7 +275,7 @@ class CameraFrame:
         return p[:, :2] * self.focal / p[:, 2:] + self.principal
 
     def _repr_png_(self):
-        """Show a small color preview without resizing the captured arrays."""
+        """Display the native frame."""
         from io import BytesIO
 
         if browser := sys.modules.get("metalbrew_sdk.browser"):
@@ -285,7 +283,6 @@ class CameraFrame:
         from PIL import Image
 
         preview = Image.fromarray(self.rgb)
-        preview.thumbnail((1152, 1152))
         output = BytesIO()
         preview.save(output, format="PNG")
         return output.getvalue()

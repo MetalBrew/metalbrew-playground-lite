@@ -65,7 +65,7 @@ test('slip wakes Python and notifies the next model step without interrupting mo
   assert.equal(callback, null);
 });
 test('tracks image motion in full-resolution coordinates, ignores repeats and flags occlusion', async () => {
-  const track = roiTracker([16, 16, 24, 24], 0.8);
+  const track = roiTracker([8, 8, 12, 12], 0.8);
   const frame = (time, x) => {
     const rgb = new Uint8Array(64 * 64 * 3);
     for (let j = 0; j < 12 && x !== null; j++)
@@ -73,11 +73,11 @@ test('tracks image motion in full-resolution coordinates, ignores repeats and fl
         const p = ((j + 8) * 64 + x + i) * 3;
         rgb.fill((i * 17 + j * 41) % 255, p, p + 3);
       }
-    return { rgb, width: 64, height: 64, sourceWidth: 128, sourceHeight: 128, time };
+    return { rgb, width: 64, height: 64, time };
   };
-  assert.deepEqual((await track(frame(1, 8))).box, [16, 16, 24, 24]);
+  assert.deepEqual((await track(frame(1, 8))).box, [8, 8, 12, 12]);
   assert.equal(await track(frame(1, 14)), undefined);
-  assert.deepEqual((await track(frame(2, 14))).box, [28, 16, 24, 24]);
+  assert.deepEqual((await track(frame(2, 14))).box, [14, 8, 12, 12]);
   assert.equal((await track(frame(3, null))).lost, true);
   assert.equal((await track(frame(4, 12))).lost, false);
 });
@@ -153,6 +153,12 @@ test('a close with a measured gap starts a grip watch that survives previews, re
   assert(!callback);
   await send(close, held);
   callback({ time: 1, ...held });
+  assert.equal(m.compactDelay(), 'feedback');
+  callback({ time: 1.1, ...held });
+  callback({ time: 1.2, ...held });
+  assert.equal(m.compactDelay(), undefined);
+  callback({ time: 1.25, ...held, width_m: held.width_m - 0.0015 });
+  assert.equal(m.compactDelay(), 'grip');
   const first = callback;
   await send({ op: 'goto', grip: 'open', dry_run: true }, { ok: true });
   await send({ op: 'goto', grip: 'open' }, { ok: false, submitted: false });

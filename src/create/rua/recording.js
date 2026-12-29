@@ -4,6 +4,7 @@ const seconds = (ms) => Math.round(ms) / 1000;
 export function motionRecording(subscribe, signal) {
   let clip,
     timer,
+    firstFrame,
     revision = 0;
 
   function prune(at) {
@@ -17,6 +18,7 @@ export function motionRecording(subscribe, signal) {
       clip.end = Math.min(now(), clip.start + 60000);
       clip.active = false;
       prune(clip.end);
+      firstFrame?.();
       subscribe(null, ++revision);
     }
   }
@@ -33,24 +35,26 @@ export function motionRecording(subscribe, signal) {
     if (!clip?.active || id !== revision) return;
     if (value.error) {
       clip.error = value.error;
+      firstFrame?.();
       return;
     }
     if (value.at < clip.start || value.at > clip.start + 60000) return;
-    if (value.rgb) {
+    if (value.jpeg) {
       clip.frames.push(value);
+      firstFrame?.();
       clip.error = undefined;
     } else clip.curve.push(value);
     prune(now());
   }
 
-  function mark({ op, dry_run, side }) {
+  function mark({ op, dry_run, side }, id) {
     if (
       !clip?.active ||
       dry_run ||
       !['goto', 'arc', 'write', 'keyframes', 'gripper', 'hands', 'lift'].includes(op)
     )
       return;
-    const action = { op, side, start: now() };
+    const action = { id, op, side, start: now() };
     clip.actions.push(action);
     if (clip.actions.length > 128) clip.actions.shift();
     return action;
@@ -70,6 +74,7 @@ export function motionRecording(subscribe, signal) {
       frames: frames.length,
       samples: curve.length,
       actions: actions.map((a) => ({
+        id: a.id,
         op: a.op,
         side: a.side,
         start: seconds(a.start - start),
@@ -133,15 +138,16 @@ export function motionRecording(subscribe, signal) {
         side: clip.side,
         error: clip.error,
         origin,
+        action: ['start', 'end'].includes(origin) ? actions.at(action)?.id : undefined,
         truncated: limited || from < Math.max(last - 10000, clip.start) || anchor + end * 1000 > last,
-        frames: selected.map(({ rgb, ...row }) => relative(row)),
+        frames: selected.map(({ jpeg, ...row }) => relative(row)),
         curve: samples.map(relative),
       }),
-      images: selected.map((r) => r.rgb),
+      images: selected.map((r) => r.jpeg),
     };
   }
 
-  function request(input) {
+  function request(input, moving = false) {
     const { op, cam, side } = input;
     if (clip?.active && now() >= clip.start + 60000) stop();
     if (op === 'review') return review(input);
@@ -153,6 +159,16 @@ export function motionRecording(subscribe, signal) {
       clip.observed = clip.start;
       subscribe({ kind: 'record', cam, side }, ++revision);
       timer = setTimeout(stop, 60000);
+      // Give short actions a baseline frame without delaying an ongoing motion.
+      if (!moving && !clip.frames.length && !clip.error)
+        return new Promise((resolve) => {
+          firstFrame = () => {
+            clearTimeout(timeout);
+            firstFrame = undefined;
+            resolve({ json: JSON.stringify(status()) });
+          };
+          const timeout = setTimeout(firstFrame, 2000);
+        });
     } else if (op === 'stop_recording') stop();
     else if (op !== 'recording') throw Error('Unknown recording operation');
     return { json: JSON.stringify(status()) };

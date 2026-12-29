@@ -19,7 +19,7 @@ function canvas(width, height) {
   node.height = height;
   return node.getContext('2d');
 }
-export async function viewImage(value, limit = 1280, crop) {
+export async function viewImage(value, limit = Infinity, crop) {
   if (!(value instanceof Uint8Array)) throw Error('Expected an image file');
   const bitmap = await createImageBitmap(new Blob([value]));
   const [x, y, w, h] = crop || [0, 0, bitmap.width, bitmap.height];
@@ -49,8 +49,6 @@ export async function observe(ctx, input, signal) {
   const frame = await ctx.stage.captureCamera({
     ...pose,
     depth: !pose.fisheye,
-    resolution: input.resolution ?? pose.resolution,
-    ev: input.ev,
   });
   signal.throwIfAborted();
   const { width, height, rgb, depth } = frame;
@@ -59,16 +57,22 @@ export async function observe(ctx, input, signal) {
   let x = 0,
     y = 0,
     count = 0;
-  const color = input.rgb;
+  const color = input.rgb,
+    tolerance2 = (input.tolerance ?? 48) ** 2;
   for (let i = 0; i < width * height; i++) {
-    const [r, g, b] = rgb.subarray(i * 3, i * 3 + 3);
-    if (color && Math.hypot(r - color[0], g - color[1], b - color[2]) <= (input.tolerance ?? 48)) {
+    const r = rgb[i * 3],
+      g = rgb[i * 3 + 1],
+      b = rgb[i * 3 + 2];
+    if (color && (r - color[0]) ** 2 + (g - color[1]) ** 2 + (b - color[2]) ** 2 <= tolerance2) {
       count++;
       x += i % width;
       y += Math.floor(i / width);
     }
-    const gray = depth?.[i] ? 255 / (1 + depth[i]) : 0;
-    pixels.data.set(input.depth ? [gray, gray, gray, 255] : [r, g, b, 255], i * 4);
+    const gray = input.depth && depth?.[i] ? 255 / (1 + depth[i]) : 0;
+    pixels.data[i * 4] = input.depth ? gray : r;
+    pixels.data[i * 4 + 1] = input.depth ? gray : g;
+    pixels.data[i * 4 + 2] = input.depth ? gray : b;
+    pixels.data[i * 4 + 3] = 255;
   }
   view.putImageData(pixels, 0, 0);
   const point =

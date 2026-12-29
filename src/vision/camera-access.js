@@ -1,13 +1,13 @@
 import { msg } from '../locales/index.js';
 
-export function openCamera({ deviceId, facingMode = 'environment' } = {}) {
+export function openCamera({ deviceId, facingMode = 'environment', native = false } = {}) {
   if (!navigator.mediaDevices?.getUserMedia) throw Error(msg.camera.secureContext);
   return navigator.mediaDevices.getUserMedia({
     video: {
       ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode }),
-      width: { exact: 1280 },
-      height: { exact: 720 },
-      frameRate: { exact: 30 },
+      ...(native
+        ? { frameRate: { ideal: 30 } }
+        : { width: { exact: 1280 }, height: { exact: 720 }, frameRate: { exact: 30 } }),
       resizeMode: { exact: 'none' },
     },
   });

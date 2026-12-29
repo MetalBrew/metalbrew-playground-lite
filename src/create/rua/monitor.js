@@ -141,24 +141,75 @@ export function handCurve({ fingers, window_s, drop_m, error_rad }, empty) {
   };
 }
 
-export function monitor(live, binding, debug, signal, options = {}) {
+export function monitor(live, binding, debug, signal, options = {}, evidence) {
   const sensors = new Map(),
     alerts = [];
-  let revision = 0,
+  let lastFeedback,
+    movingAt = -Infinity,
+    revision = 0,
     motion,
     wake;
   const recording = motionRecording((spec, id) => live.ruaSensor('record', spec, id, sample), signal);
   function notify(event) {
     if (signal.aborted) return;
+    if (evidence?.current) event.action = evidence.current.id;
     debug?.record('rua.event', { event });
     alerts.push(event);
     if (alerts.length > 32) alerts.shift();
     wake?.();
   }
+  // A stationary grasp can last minutes. Look at recent motion, not the presence of contact.
+  function observeSpeed(joints) {
+    if (joints && Object.values(joints).some((row) => Math.abs(row?.[1] ?? 0) > 0.05))
+      movingAt = performance.now();
+  }
+  function instability() {
+    const now = performance.now();
+    if (now - movingAt < 350) return 'joints';
+    for (const sensor of sensors.values()) {
+      if (!sensor.curve) continue;
+      const last = sensor.latest;
+      if (
+        !last ||
+        last.error ||
+        now - sensor.at > 1000 ||
+        last.warning === 'feedback_missing' ||
+        last.warnings?.includes('feedback_missing')
+      )
+        return 'feedback';
+      if (
+        last.warning === 'closing_trend' ||
+        last.warnings?.includes('closing_trend') ||
+        last.warnings?.includes('possible_slip')
+      )
+        return 'grip';
+      const rows = sensor.curve.history.filter((row) => last.time - row.time <= 0.3);
+      if (rows.length < 3) return 'feedback';
+      const gaps = last.gaps_m ?? { width_m: last.width_m };
+      for (const [key, gap] of Object.entries(gaps)) {
+        if (
+          gap == null ||
+          rows.some((row) => {
+            const prior = (row.gaps_m ?? row)[key];
+            return prior == null || Math.abs(gap - prior) >= sensor.tolerance;
+          })
+        )
+          return 'grip';
+      }
+    }
+  }
   function sample({ key, revision, value }) {
     if (key === 'record') return recording.sample(revision, value);
     const sensor = sensors.get(key);
     if (!sensor || sensor.revision !== revision || signal.aborted) return;
+    const action = evidence?.current;
+    if (action)
+      action.samples.push({
+        key,
+        elapsed: (Math.round(performance.timeOrigin + performance.now()) - action.start) / 1000,
+        value,
+      });
+    if (key === 'joints') observeSpeed(value.joints);
     const old = sensor.latest;
     let alert;
     if (value.error) {
@@ -222,6 +273,7 @@ export function monitor(live, binding, debug, signal, options = {}) {
       sensors.set(key, {
         revision: ++revision,
         grasp,
+        tolerance: spec.drop_m / 2,
         curve: kind === 'grip' ? gripCurve(spec) : kind === 'hand' ? handCurve(spec, empty) : null,
       });
     } else sensors.delete(key);
@@ -247,24 +299,38 @@ export function monitor(live, binding, debug, signal, options = {}) {
       );
       payload = JSON.stringify(input);
     }
-    const marker = recording.mark(input);
+    const action =
+      !input.dry_run && ['goto', 'arc', 'gripper', 'hands', 'write', 'keyframes', 'lift'].includes(input.op)
+        ? evidence?.begin(input)
+        : undefined;
+    const marker = recording.mark(input, action?.id);
     let reply;
     try {
       reply = await live.rua(payload, binding);
+      if (action && reply.json) action.result = JSON.parse(reply.json);
+    } catch (error) {
+      if (action) action.error = error.message;
+      throw error;
     } finally {
+      if (action) action.end = Math.round(performance.timeOrigin + performance.now());
       if (marker) marker.end = performance.timeOrigin + performance.now();
     }
     if (input.op === 'state') {
       if (input.observation) recording.observe();
-      if (reply.json && options.cameras) {
+      if (reply.json && (options.cameras || evidence)) {
         const state = JSON.parse(reply.json);
-        for (const [name, info] of Object.entries(state.cameras)) {
-          if (!cameraEnabled(options, name)) delete state.cameras[name];
-          else if (options.cameras?.[name]?.depth === false) info.depth = false;
+        if (options.cameras) {
+          for (const [name, info] of Object.entries(state.cameras)) {
+            if (!cameraEnabled(options, name)) delete state.cameras[name];
+            else if (options.cameras?.[name]?.depth === false) info.depth = false;
+          }
+          if (!Object.keys(state.cameras).length)
+            state.capabilities = state.capabilities.filter((key) => key !== 'camera');
+          reply = { json: JSON.stringify(state) };
         }
-        if (!Object.keys(state.cameras).length)
-          state.capabilities = state.capabilities.filter((key) => key !== 'camera');
-        return { json: JSON.stringify(state) };
+        observeSpeed(state.joints);
+        evidence?.current?.states.push(state);
+        lastFeedback = { time: state.time, arms: state.arms };
       }
     }
     if (signal.aborted || !reply.json) return reply;
@@ -294,6 +360,7 @@ export function monitor(live, binding, debug, signal, options = {}) {
     }
     if (warnings.length) {
       result.warning = warnings.join(' ');
+      if (action) action.result = result;
       notify({ op, side, alert: result.warning, error_m, width_m, delta_width_m, effort });
       return { ...reply, json: JSON.stringify(result) };
     }
@@ -363,8 +430,22 @@ export function monitor(live, binding, debug, signal, options = {}) {
   function receive() {
     if (!alerts.length) return;
     const last = alerts.at(-1);
+    const events = [];
+    let previous;
+    for (const { result, effort, angles, target, tips, ...event } of alerts) {
+      const { key, side, action, alert, motion, error } = event;
+      const identity = [key, side, action, alert, motion, error].join('|');
+      // Only collapse adjacent repeats. Losing and reacquiring contact are ordered transitions.
+      if (identity === previous) {
+        const last = events.pop();
+        event.count = (last.count ?? 1) + 1;
+        event.since = last.since ?? last.time;
+      }
+      previous = identity;
+      events.push(event);
+    }
     return {
-      data: snapshot(),
+      data: { motion: motion?.status ?? 'idle', action: evidence?.current?.id, events },
       acknowledge() {
         const i = alerts.indexOf(last);
         if (i >= 0) alerts.splice(0, i + 1);
@@ -382,6 +463,31 @@ export function monitor(live, binding, debug, signal, options = {}) {
   return {
     execute,
     recording,
+    snapshot,
+    get lastFeedback() {
+      return lastFeedback;
+    },
+    compactDelay() {
+      if (motion?.status === 'running') return 'motion';
+      if (alerts.length) return 'events';
+      return instability();
+    },
+    async settleForCompaction() {
+      signal.throwIfAborted();
+      const abort = Promise.withResolvers();
+      const stop = () => abort.reject(signal.reason);
+      signal.addEventListener('abort', stop, { once: true });
+      try {
+        if (motion?.status === 'running') await Promise.race([motion.done, abort.promise]);
+        // At the hard limit no new inference fits. Allow a short settling interval
+        // for feedback but never wait indefinitely for a missing sensor.
+        const deadline = performance.now() + 1000;
+        while (instability() && performance.now() < deadline)
+          await Promise.race([new Promise((resolve) => setTimeout(resolve, 50)), abort.promise]);
+      } finally {
+        signal.removeEventListener('abort', stop);
+      }
+    },
     launch,
     request,
     receive,

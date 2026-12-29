@@ -105,8 +105,8 @@ self.onmessage = async ({ data: { entries, documents = [], cwd, command } }) => 
     const { exitCode, stdout, stderr } = await bash.exec(command);
     self.postMessage({
       exitCode,
-      stdout: stdout.slice(-16000),
-      stderr: stderr.slice(-4000),
+      stdout,
+      stderr,
       entries: await snapshot(),
     });
   } catch (error) {

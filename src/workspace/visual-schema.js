@@ -11,8 +11,6 @@ const camera = z.strictObject({
   position: xyz,
   target: xyz,
   fov: z.optional(z.number().check(z.gte(8), z.lte(140))),
-  resolution: z.optional(z.array(z.int().check(z.positive(), z.lte(4096))).check(z.length(2))),
-  ev: z.optional(z.number()),
 });
 const node = z.strictObject({
   id,

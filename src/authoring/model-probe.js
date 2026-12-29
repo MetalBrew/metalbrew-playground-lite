@@ -1,5 +1,6 @@
 import { streamText, tool } from 'ai';
 import { z } from 'zod/mini';
+import { probeCompaction } from './model-compaction.js';
 import { modelTransport } from './model-transport.js';
 
 export async function probeModel(config, abortSignal) {
@@ -13,11 +14,13 @@ export async function probeModel(config, abortSignal) {
   const image = { type: 'file', mediaType: 'image/png', data: canvas.toDataURL().split(',')[1] };
 
   const code = crypto.getRandomValues(new Uint32Array(1))[0].toString(16);
+  const suffix = crypto.getRandomValues(new Uint16Array(1))[0].toString(16);
   const tools = {
     check_connection: tool({ inputSchema: z.object({ color: z.string() }), execute: ({ color }) => color }),
   };
   const transport = await modelTransport(config, null, null, abortSignal, true);
-  let functions = true, stream = false;
+  let functions = true,
+    stream = false;
   const send = (messages) =>
     transport.step(
       messages,
@@ -39,10 +42,11 @@ export async function probeModel(config, abortSignal) {
         if (!step?.text && !step?.toolCalls.length) throw Error('Empty model response');
         return step;
       },
-      (step) => step.text.includes(code),
+      (step) => step.text.includes(code + '-' + suffix),
+      `Follow the connection test. After the tool returns, reply with the code in the first user message followed immediately by -${suffix}.`,
     );
   try {
-    const text = `Call check_connection once with the image color in English. After the tool returns, reply only with the code ${code}.`;
+    const text = `Call check_connection once with the image color in English. The test code is ${code}. After the tool returns, format it as instructed.`;
     const messages = [{ role: 'user', content: [{ type: 'text', text }, image] }];
     const first = await send(messages);
     const called = first.toolResults[0];
@@ -58,6 +62,7 @@ export async function probeModel(config, abortSignal) {
     }
     return {
       ...transport.status,
+      ...(await probeCompaction(config, abortSignal, transport.triggerSocket)),
       model: last.response.modelId || config.model,
       stream,
       tools: !!called && last.finishReason === 'stop' && !!last.text,

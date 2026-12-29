@@ -317,7 +317,7 @@
   color: var(--error-ink);
 }
 .cr-chat .rua-reference b,
-.agent-files [data-reference]::before {
+:is(.agent-files, .agent-frames) [data-reference]::before {
   font-size: 12px;
   font-weight: 600;
   color: var(--on-accent);
@@ -327,7 +327,7 @@
   line-height: 20px;
   text-align: center;
 }
-.agent-files [data-reference]::before {
+:is(.agent-files, .agent-frames) [data-reference]::before {
   content: attr(data-reference);
   position: absolute;
   top: 5px;

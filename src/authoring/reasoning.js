@@ -57,13 +57,21 @@ export function contextBudget(config, meta = {}) {
   const headroom = first(meta.output_reserve, meta.reserved_output_tokens);
   const suggested = first(meta.auto_compact_token_limit, headroom && context - headroom);
   const requested = tokenCount(config.threshold);
-  const threshold = [requested, suggested].find((value) => value < context) ?? Math.floor(context * 0.9);
+  const threshold = Math.min(
+    [requested, suggested].find((value) => value < context) ?? Math.floor(context * 0.9),
+    first(meta.max_input_tokens, meta.inputTokenLimit) ?? Infinity,
+    headroom < context ? context - headroom : context,
+  );
   return {
     context,
     threshold,
     contextSource: custom === context ? 'manual' : window ? 'provider' : 'fallback',
     thresholdSource:
-      requested === threshold ? 'manual' : suggested === threshold ? 'provider' : 'automaticThreshold',
+      requested === threshold
+        ? 'manual'
+        : suggested === threshold || threshold !== Math.floor(context * 0.9)
+          ? 'provider'
+          : 'automaticThreshold',
   };
 }
 

@@ -5,7 +5,8 @@ import { tool } from 'ai';
 import { z } from 'zod/mini';
 import { conversationModel } from '../../src/create/storage.js';
 import { ruaReply } from '../../src/create/rua/outcome.js';
-import { runLoop, compact } from '../../src/create/engine.js';
+import { compact, contextMeter, estimate } from '../../src/create/context.js';
+import { runLoop } from '../../src/create/engine.js';
 import { imageBytes, collectMedia, mediaThrough, photoAttachment, ruaPrompts } from '../../src/create/media.js';
 import { contextBudget, protocol } from '../../src/authoring/reasoning.js';
 
@@ -673,21 +674,55 @@ test('Automatic token budgets use provider metadata, allow overrides and revert 
   );
 });
 
+test('Server input calibrates the prefix and only retained reasoning counts toward the next step', () => {
+  const meter = contextMeter(config, {});
+  meter.configure('system', {});
+  const frame = { type: 'file', ...imageBytes(png), width: 360, height: 202 };
+  const sent = [
+    { role: 'user', content: [{ type: 'text', text: 'a'.repeat(9000) }, frame] },
+    { role: 'assistant', content: [{ type: 'tool-call', toolName: 'python', toolCallId: 'id', input: {} }] },
+  ];
+  const usage = {
+    inputTokens: 500, outputTokens: 80,
+    inputTokenDetails: { cacheReadTokens: 400 },
+    outputTokenDetails: { reasoningTokens: 60 },
+    raw: { attribution: { items: [{ input_tokens: 500, content: [{}, { input_tokens: 101 }] }] } },
+  };
+  const next = [...sent, { role: 'user', content: [frame] }];
+  meter.commit(sent, usage);
+  assert.equal(meter.measure(next).used, 500 + 20 + 4 + 101);
+  meter.commit(sent, usage, true);
+  meter.commit(next, {});
+  assert.equal(meter.measure(next).used, 500 + 80 + 4 + 101);
+});
+
 test('manual compaction preserves the last instruction and requires a summary', async () => {
   const messages = [
-    { role: 'user', content: 'Keep the current workspace' },
+    { role: 'user', layer: 'task', content: 'Keep the current workspace' },
+    { role: 'user', layer: 'task', content: [{ type: 'file', ...imageBytes(png), width: 32, height: 32 }] },
     { role: 'assistant', content: 'Ready' },
   ];
   await assert.rejects(
-    compact(messages, 500, async () => '  ', true, true),
+    compact(messages, 500, async () => '  ', { manual: true }),
     /Empty summary/,
   );
-  const result = await compact(messages, 500, async () => 'Project setup complete', true, true);
+  const result = await compact(messages, 500, async () => 'Project setup complete', { manual: true });
   assert.match(result[0].content, /Project setup complete/);
   assert.match(result[0].content, /tmp\/attachments\/.*inspect_video/);
-  const rua = await compact(messages, 500, async () => 'Reference', false, true);
+  const rua = await compact(messages, 500, async () => 'Reference', { rua: true, manual: true });
   assert.doesNotMatch(rua[0].content, /tmp\/attachments|read_file/);
-  assert.deepEqual(result[1], messages[0]);
+  assert.deepEqual(result.slice(1), messages.slice(0, 2));
+  assert.deepEqual(rua.slice(1), messages.slice(0, 2));
+  const frames = Array.from({ length: 24 }, (_, i) => ({
+    ...messages[1].content[0], observation: true, id: i,
+  }));
+  const kept = await compact([...messages, { role: 'user', content: frames }], 500, async () => 'Progress', {
+    rua: true, manual: true,
+  });
+  assert.deepEqual(kept.at(-1).content, frames.slice(-8));
+  assert.equal(estimate(messages), estimate([...messages.slice(0, -1), {
+    role: 'assistant', content: [{ type: 'reasoning', text: '', providerOptions: { openai: { reasoningEncryptedContent: 'x'.repeat(500000) } } }, { type: 'text', text: 'Ready' }],
+  }]));
 });
 
 test('RUA wakes to read instructions and peer data once, without running later commands from before sleep', async (t) => {
@@ -1065,4 +1100,21 @@ test('Explicit conversation models override only the matching provider and survi
   assert.equal(conversationModel(chat, { ...defaults, model: 'new' }).model, 'other');
   assert.equal(conversationModel(chat, { ...defaults, baseUrl: 'https://else.example' }).model, config.model);
   assert.equal(conversationModel(chat, { ...defaults, model: 'other' }).context, 40000);
+});
+
+test('A context rejection before streaming recovers once without replaying the completed tool', async (t) => {
+  let requests = 0;
+  const state = setup(t, body => {
+    if (!body.stream) return Response.json({
+      model: config.model, choices: [{ index: 0, message: { role: 'assistant', content: 'write complete' }, finish_reason: 'stop' }],
+    });
+    requests++;
+    if (requests === 1) return stream([call(1)], 'tool_calls');
+    if (requests === 2) return Response.json({ error: { message: 'maximum context length exceeded' } }, { status: 400 });
+    assert.match(JSON.stringify(body.messages), /write complete/);
+    return stream('done');
+  });
+  await runLoop(state.options);
+  assert.equal(state.item.final, 'done');
+  assert.deepEqual(state.effects, ['id1']);
 });

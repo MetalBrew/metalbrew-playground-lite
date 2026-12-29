@@ -9,18 +9,10 @@ class Camera:
     def __init__(self, robot, name):
         self.robot, self.name = robot, name
 
-    def capture(self, *, depth=True, resolution=None, ev=0, crop=None, raw=False):
-        """SIM resolution (width, height), exposure compensation in stops, optional (x,y,w,h) ROI."""
-        if resolution is not None:
-            resolution = list(resolution)
-            if len(resolution) != 2:
-                raise ValueError("Expected (width, height)")
+    def capture(self, *, depth=True, crop=None, raw=False):
+        """Capture at native resolution, optionally cropping (x, y, width, height) in source pixels."""
         backend = self.robot.connect()
         if backend.environment == "real":
-            if resolution is not None or ev:
-                raise NotImplementedError(
-                    "REAL camera uses device exposure and resolution"
-                )
             name = self.name
             channel = (
                 "global" if name == "head_camera" else name.removesuffix("_camera")
@@ -38,7 +30,7 @@ class Camera:
         if name is None:
             raise ValueError(f"Unavailable camera: {self.name}")
         origin, R = backend.base()
-        value = backend.capture(name, depth=depth, resolution=resolution, ev=ev)
+        value = backend.capture(name, depth=depth)
         frame = CameraFrame.from_sim(value, backend.instance, origin, R)
         return (frame if raw else frame.calibrated()).crop(crop)
 

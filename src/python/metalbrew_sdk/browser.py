@@ -220,8 +220,8 @@ class BrowserBackend:
     def pose(self, site, q):
         return np.asarray(self.transport.pose(site, q).to_py())
 
-    def capture(self, name, *, depth=True, resolution=None, ev=0):
-        return wait(self.transport.camera, name, depth, resolution, ev).to_py()
+    def capture(self, name, *, depth=True):
+        return wait(self.transport.camera, name, depth).to_py()
 
     def observation(self, name):
         return wait(self.transport.observation, name).to_py()

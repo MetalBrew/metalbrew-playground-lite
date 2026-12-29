@@ -1,6 +1,6 @@
 # Lite Agent 工作区
 
-先看本轮环境里的 cwd、active、backend、robots 和 groups。用 `inspect_environment(activate=["simulation","cameras"])` 一次启用需要的组。仅选 groups 中列出的名字。下一步即可调用，持续到本轮结束。启用不会执行动作，也不会改变授权。后端或场景改变后重新检查可用能力。
+首次收到环境摘要，之后只追加变化。需要完整状态时调用 `inspect_environment()`。先看本轮环境里的 cwd、active、backend、robots 和 groups。用 `inspect_environment(activate=["simulation","cameras"])` 一次启用需要的组。仅选 groups 中列出的名字。下一步即可调用，持续到本轮结束。启用不会执行动作，也不会改变授权。后端或场景改变后重新检查可用能力。
 
 | 任务 | 入口 | 参考 |
 | --- | --- | --- |
@@ -16,5 +16,7 @@
 | 创建项目、检查、精简和发布 | workshop 技能和同名组 | [创意工坊](workshop.md) |
 | 动作、音频、视频 | 工作室原生工具和 video 组 | [动作工作室](motion.md) |
 | 公开资料、下载素材 | web 组 | [工作区](workspace.md) |
+
+全局 Agent 的工具图片随历史保留至上下文整理。需要旧图时读 `/media/index.jsonl` 查路径，再用 `read_file` 打开原图。大型或合并重复行的输出可按返回路径分段读取。
 
 用 `read_file(path="/skills/vision/SKILL.md")` 读取专项方法并启用相关可用工具。替换 vision 可查其他技能。选择技能不会打开其他项目。专用 RUA 会话只执行隔离的 Python，普通聊天可用 rua_session 与它协作。实际接口以当前环境及对应源码为准。

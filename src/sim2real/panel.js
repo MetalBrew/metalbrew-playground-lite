@@ -136,7 +136,7 @@ function localCameras(signal, activate) {
           await addLocalCamera(id, signal);
           if (!signal.aborted && localCamera(id)) activate();
         } else {
-          temporary = await openCamera();
+          temporary = await openCamera({ native: true });
           await refresh();
         }
       } catch (error) {

@@ -58,12 +58,16 @@ async function init() {
       });
     },
     reserve,
-    publish(bytes, shared, width, height, preview) {
+    publish(bytes, shared, width, height, metadata) {
       planned.shift();
-      const frame = { data: bytes.toJs(), shared, width, height, preview: preview?.toJs() };
-      const transfer = [frame.data.buffer];
-      if (frame.preview) transfer.push(frame.preview.buffer);
-      self.postMessage({ frame }, transfer);
+      const frame = {
+        ...JSON.parse(metadata),
+        data: bytes.toJs(),
+        shared,
+        width,
+        height,
+      };
+      self.postMessage({ frame }, [frame.data.buffer]);
     },
   });
   py.setStdout({ batched: print });

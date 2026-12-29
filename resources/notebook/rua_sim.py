@@ -158,7 +158,7 @@ assert [a["op"] for a in info["actions"]] == ["keyframes","goto","gripper"], inf
 r = robot.review(-5,0,origin="end",interval=.25,width=192)
 assert 0 < len(r.images) <= 12 and len(r.curve) > 1, info
 assert all(len(row["tcp_m"]) == 3 and row["t"] <= 0 for row in r.curve)
-assert all(im.shape == (180,320,3) for im in r.images)
+assert all(im.shape == (1080,1920,3) for im in r.images)
 assert len(robot.review(0,5,origin="previous",count=2).images) <= 2""")
         page.evaluate("endTask()")
         print(
@@ -289,8 +289,8 @@ observe(None)""")
 
     run('''observe()
 assert set(views) == {"head", "left", "right"}
-assert all(c["resolution"] == [1280, 720] for c in s.cameras.values())
-assert all(f.rgb.shape == (720, 1280, 3) for f in views.values())
+assert all(c["resolution"] == [1920, 1080] for c in s.cameras.values())
+assert all(f.rgb.shape == (1080, 1920, 3) for f in views.values())
 assert views["head"].sync == "raw"''')
     state = page.evaluate("host.runtime().status().simulation.robot")
     assert state["state"] == "IDLE" and state["task"] is None, state
@@ -308,7 +308,7 @@ assert views["head"].sync == "raw"''')
         """robot.state()
 if False:
     robot.home()
-views = robot.look("all", tile=True, resolution=(160, 120))
+views = robot.look("all", tile=True)
 for i in range(2):
     robot.image(views["head"])
 try:
@@ -323,7 +323,7 @@ except ValueError:
         "image",
         "wait",
     ], activity
-    assert shape == [480, 120] and activity[-1]["failed"], (shape, activity)
+    assert shape == [5760, 1080] and activity[-1]["failed"], (shape, activity)
 
     error = run("robot.write({'left_shoulder_roll_joint':-1.0})", success=False)
     assert "Self-collision" in error and "rejected before motion" in error, error
@@ -347,7 +347,7 @@ assert robot.arc(center, 5, dry_run=True).ok
 assert robot.arc(center, 5, grip='open')['error_m'] < .001
 assert robot.arc(center, -5)['error_m'] < .001
 robot.home()
-g = robot.camera(resolution=(640,480), ev=-1, crop=(20,12,512,400))
+g = robot.camera("left", crop=(20,12,512,400))
 assert g.rgb.shape == (400,512,3)
 assert np.allclose(robot.to_pixel(robot.to_world(g,g.center),g),g.center)
 f = robot.camera()
@@ -410,7 +410,7 @@ assert list(views)==["head"] and views["head"].rgb.shape==rgb.rgb.shape""")
 # An idle robot may have moved since calibration. Approach vertically.
 vertical = dict(yaw=48, pitch=90, roll=0)
 robot.goto(pick, by=[0,0,.08], **vertical)
-w = robot.camera('right', depth=False, resolution=(2304,2304))
+w = robot.camera('right', depth=False)
 close = robot.pose(w,model,pick+[.005,0,0],a.quaternion)
 assert close['converged'] and np.linalg.norm(close['pose'].position-pick)<.002
 assert robot.outline(w,model,close['pose'])['median_px'] < 4

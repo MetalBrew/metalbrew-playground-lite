@@ -31,20 +31,21 @@ function harness(t) {
   function sample(ms, id = revision) {
     stamp = ms;
     const at = performance.timeOrigin + ms;
-    rec.sample(id, { at, rgb: new Uint8Array(3), width: 1, height: 1 });
+    rec.sample(id, { at, jpeg: new Uint8Array(3) });
     rec.sample(id, { at, width_m: 0.04 });
   }
   return { rec, record, query, review, sample, lifetime, subscription: () => ({ spec, revision }) };
 }
 
-test('Recorded action and observation offsets share a clock, preserve real stamps and skip previews', (t) => {
+test('Recorded action and observation offsets share a clock, preserve real stamps and skip previews', async (t) => {
   const { rec, record, query, review, sample } = harness(t);
-  record();
+  const ready = record();
   assert.throws(record, /Stop/);
   assert.equal(rec.mark({ op: 'goto', dry_run: true }), undefined);
   sample(50);
+  assert.equal(JSON.parse((await ready).json).frames, 1);
   rec.observe();
-  const marker = rec.mark({ op: 'keyframes' });
+  const marker = rec.mark({ op: 'keyframes' }, 'A1.1');
   for (const ms of [151, 248, 352, 451]) sample(ms);
   marker.end = performance.timeOrigin + 451;
   rec.observe();
@@ -54,6 +55,7 @@ test('Recorded action and observation offsets share a clock, preserve real stamp
   assert.equal(info.active, false);
   sample(654);
   const clip = review({ origin: 'start', start: 0, end: 0.41 });
+  assert.equal(clip.action, 'A1.1');
   assert.deepEqual(
     clip.frames.map((r) => r.t),
     [0, 0.101, 0.198, 0.302, 0.401],

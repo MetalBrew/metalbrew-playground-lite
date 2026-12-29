@@ -12,7 +12,7 @@ def check_reorder(page):
         return tiles.evaluate_all("items => items.map(item => item.dataset.cameraId)")
 
     before = order()
-    assert len(before) == 3
+    assert len(before) == 2
     tiles.first.hover()
     page.mouse.down()
     page.locator("figure.lifted").wait_for()
@@ -39,7 +39,7 @@ def check_color(browser, origin):
         origin + "/camera-test",
         lambda route: route.fulfill(
             content_type="text/html",
-            body='<canvas style="width:320px;height:240px"></canvas>',
+            body='<canvas style="width:1920px;height:1080px"></canvas>',
         ),
     )
     page.goto(origin + "/camera-test")
@@ -64,13 +64,13 @@ def check_color(browser, origin):
       camera.near = .005;
       camera.far = 10;
       camera.updateProjectionMatrix();
-      stage.renderFrame();
-      const ctx = new OffscreenCanvas(320,240).getContext('2d');
-      ctx.drawImage(canvas,0,0);
-      const reference = ctx.getImageData(0,0,320,240).data;
+      stage.withCameraScene(() => stage.renderFrame());
+      const ctx = new OffscreenCanvas(1920,1080).getContext('2d');
+      ctx.drawImage(canvas,0,0,1920,1080);
+      const reference = ctx.getImageData(0,0,1920,1080).data;
       const pose = virtualCamera({position:[0,-1,.4], target:[0,0,.4], fov:camera.fov});
-      const frame = await capture({...pose, resolution:[320,240], depth:true});
-      if (Math.abs(frame.depth[120*320+160] - .95) > .001) throw Error('Depth changed');
+      const frame = await capture({...pose, depth:true});
+      if (Math.abs(frame.depth[540*1920+960] - .95) > .001) throw Error('Depth changed');
       let error = 0;
       for (let i=0; i<frame.rgb.length; i++) error += Math.abs(frame.rgb[i]-reference[i+Math.floor(i/3)]);
       if (error/frame.rgb.length > 1) throw Error('Camera color differs from the viewport');
@@ -79,7 +79,7 @@ def check_color(browser, origin):
       overlay.layers.set(1);
       stage.scene.add(overlay);
       setThemeMode('dark');
-      const dark = await capture({...pose, resolution:[320,240]});
+      const dark = await capture(pose);
       if (dark.rgb.some((v,i)=>v!==frame.rgb[i])) throw Error('Theme or overlay leaked into camera');
       capture.dispose();
       stage.dispose();
@@ -102,7 +102,7 @@ def check_angle(page, editor, default):
 
     page.mouse.move(x(120), y)
     page.mouse.down()
-    page.mouse.move(x(default + 1), y)
+    page.mouse.move(x(default), y)
     page.mouse.up()
     assert slider.input_value() == degrees.input_value() == str(default)
     slider.press("ArrowRight")
@@ -120,6 +120,7 @@ def exercise(browser):
         page = browser.new_page(
             viewport={"width": width, "height": 910}, device_scale_factor=0.6
         )
+        page.add_init_script("performance.setResourceTimingBufferSize(5000)")
         page.route_web_socket("**/*", lambda ws: None)
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.set_default_timeout(90000)
@@ -171,7 +172,7 @@ def exercise(browser):
     degrees.fill("180")
     assert not editor.evaluate("form => form.checkValidity()")
     degrees.fill("71.2")
-    note = "机器人视角的备注，例如：桌子对面的相机"
+    note = "相机位置，例如桌子对面"
     assert editor.get_by_placeholder(note).is_visible()
     assert editor.locator(".nb-position").inner_text() == "编辑位置"
     editor.locator("input").first.fill("Desk")
@@ -186,27 +187,18 @@ def exercise(browser):
     page.evaluate("""async () => {
       const list = await nodes.agent({action:'edit',id:'Desk',name:'Front',fov:35});
       const {image,width,height} = await nodes.agent({action:'read',id:'Cyan/head'});
-      if(width!==1280 || height!==720 || list.mounted.length!==3)throw Error('Head camera');
+      if(width!==1920 || height!==1080 || list.mounted.length!==3)throw Error('Head camera');
       if(!image.startsWith('data:image/jpeg')||list.nodes[1].note!=='侧面'||list.nodes[1].fov!==35)throw Error('Camera edit');
       await nodes.agent({action:'remove',id:'Front'});
       if(JSON.parse(rt.project.files.get('playground.json')).cameras.length!==1)throw Error('Camera manifest');
     }""")
     head = menu.locator('[data-wrist-camera-side="2"]')
     head.click()
-    page.wait_for_function("document.querySelector('.camera-picture')?.width===1280")
+    page.wait_for_function("document.querySelector('.camera-picture')?.width===1920")
     assert "头部广角" in page.locator(".camera-group").text_content()
-    menu.locator(".camera-head > button").last.click()
-    page.locator(".camera-lenses label").filter(has_text="左目").click()
-    assert page.locator(".camera-lenses input:checked").count() == 2
-    assert page.locator(".camera-group figure").count() == 2
-    assert "头部相机组" in page.locator(".camera-group-title").inner_text()
-    assert "头部左目" in page.locator(".camera-group").text_content()
-    page.locator(".camera-lenses label").filter(has_text="右目").click()
-    page.keyboard.press("Escape")
     assert page.locator(".camera-group").count() == 1
     page.keyboard.press("Escape")
     menu.wait_for(state="hidden")
-    check_reorder(page)
     cam.click()
     head.click()
     menu.locator('[data-wrist-camera-side="0"]').click()
@@ -227,7 +219,8 @@ def exercise(browser):
     top.get_by_role("button", name="编辑", exact=True).click()
     assert degrees.input_value() == saved
     editor.get_by_role("button", name="取消").click()
-    page.keyboard.press("Escape")
+    cam.click()
+    menu.wait_for(state="hidden")
     windows = page.locator(".camera-group")
     assert windows.count() == 2
     assert page.locator("figure.selected").count() == 1
@@ -236,10 +229,10 @@ def exercise(browser):
     page.locator("#scene").click(position={"x": 730, "y": 750})
     assert page.locator("figure.selected").count() == 0
     assert sprite.get_attribute("aria-pressed") == "false"
-    sprite.click()
+    sprite.press("Enter")
     assert windows.count() == 2
     assert sprite.get_attribute("aria-pressed") == "true"
-    assert not menu.is_visible()
+    menu.wait_for(state="hidden")
     first, second = windows.first.bounding_box(), windows.last.bounding_box()
     page.mouse.move(first["x"] + 50, first["y"] + 50)
     page.mouse.down()
@@ -250,6 +243,7 @@ def exercise(browser):
     page.mouse.up()
     assert windows.count() == 1
     page.wait_for_timeout(350)
+    check_reorder(page)
     box = windows.first.bounding_box()
     page.mouse.move(box["x"] + box["width"] - 2, box["y"] + box["height"] - 2)
     page.mouse.down()
@@ -309,18 +303,18 @@ def exercise(browser):
       const scoped=await host.readyRuntime(rt.project.id,signal,chat);
       const h=(await import('/src/create/rua/harness.js')).createHarness(scoped,signal,chat.binding,{});
       try{
-        const meta=JSON.parse(h.card).external[0];
-        if(meta.id!=='Top'||'position' in meta||'target' in meta)throw Error('External metadata');
+        if('external' in JSON.parse(h.card))throw Error('Dynamic metadata in static card');
         const result=await h.python({code:[
-          "assert robot.external_cameras()[0]['id']=='Top'",
+          "meta=robot.external_cameras()[0]",
+          "assert meta['id']=='Top' and 'position' not in meta and 'target' not in meta",
           "e=robot.external('Top')",
-          "assert e.rgb.shape==(720,1280,3) and e.focal>0 and e.position is None and e.rotation is None",
-          "assert robot.onboard('head').rgb.shape==(720,1280,3)",
+          "assert e.rgb.shape==(1080,1920,3) and e.focal>0 and e.position is None and e.rotation is None",
+          "assert robot.onboard('head').rgb.shape==(1080,1920,3)",
           "robot.look(e)"
         ].join('\\n')});
         if(!result.success||result.framesForChat.length!==1)throw Error(result.output);
         await nodes.agent({action:'access',id:'Top',robot:'Cyan',enabled:false});
-        const current=await h.python({code:"assert robot.external('Top').rgb.shape==(720,1280,3)"});
+        const current=await h.python({code:"assert robot.external('Top').rgb.shape==(1080,1920,3)"});
         if(!current.success)throw Error(current.output);
         if(nodes.visible('Cyan').length)throw Error('Access was not updated for the next turn');
       }finally{h.close();rt.endAgentTask(signal)}

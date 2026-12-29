@@ -43,9 +43,9 @@ export function chatControls(header, actions, change, notice) {
   function robots() {
     const live = runtime();
     const previous = turns();
-    const { switching, backend } = live.status();
+    const { switching, backend, config } = live.status();
     if (switching) return;
-    syncRua(live.project.id, live.roster?.() ?? {}, live.entry.config);
+    syncRua(live.project.id, live.roster?.() ?? {}, config);
     if (turns()?.binding && turns().binding.backend !== backend) {
       if (!openRua()) newChat();
       return;

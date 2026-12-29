@@ -54,7 +54,7 @@ function streaming(video) {
 
 async function readReal(camera, crop) {
   const { connection, name, video } = camera;
-  let ctx, sequence;
+  let ctx, sequence, time;
   if (video) {
     await camera.ready;
     if (!streaming(video)) throw Error('Camera offline');
@@ -69,6 +69,7 @@ async function readReal(camera, crop) {
     ctx.drawImage(bitmap, 0, 0);
     bitmap.close();
     sequence = frame.sequence;
+    time = frame.time;
   }
   const view = crop && region(ctx.canvas.width, ctx.canvas.height, crop);
   const { width, height } = view || ctx.canvas;
@@ -80,7 +81,7 @@ async function readReal(camera, crop) {
     rgb[j++] = data[i++];
     i++;
   }
-  return { ...view, width, height, rgb, sequence, fov: camera.fov };
+  return { ...view, width, height, rgb, sequence, time, fov: camera.fov };
 }
 
 export function createCameraNodes({ project, entry, stage, lab, state, changed }) {
@@ -229,7 +230,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     } else frame = await readReal(body || node, crop);
     if (backend() !== mode || revision !== version) throw Error('Camera changed');
     const { rgb, width, height, sequence, principal, fullHeight } = frame;
-    return { rgb, width, height, sequence, principal, fullHeight, fov: node?.fov ?? frame.fov, fisheye: frame.fisheye };
+    return { rgb, width, height, sequence, time: frame.time, principal, fullHeight, fov: node?.fov ?? frame.fov, fisheye: frame.fisheye };
   }
   async function rua({ op, id, crop, live }, robot, options) {
     if (op === 'list') return { json: JSON.stringify(visible(robot, options)) };
@@ -290,6 +291,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
         rotation: null,
         focal,
         sequence,
+        time: frame.time,
         sync: fisheye ? 'raw' : sync,
         calibration: fisheye && !crop ? [sync, null, null, fisheye] : null,
       }),

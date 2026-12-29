@@ -35,7 +35,7 @@ window.RTCPeerConnection = class {
 
 def check_sdk(page, video):
     page.locator(".sim2real-entry").click()
-    page.locator("#sim2real-code").fill("TEST")
+    page.locator("#sim2real-code").fill("0001")
     page.locator(".sim2real-submit").click()
     page.locator(".is-connected .sim2real-entry").click()
     assert page.evaluate("channels") == ["session", "state", "camera"]
@@ -62,7 +62,10 @@ def check_sdk(page, video):
 
 
 def check_motion(page):
-    page.locator('[data-motion="demo-joint-limits-left"]').click()
+    action = page.locator('[data-motion="demo-joint-limits-left"]')
+    if not action.is_visible():
+        page.locator("details.catalog-group", has=action).locator("summary").click()
+    action.click()
     player = page.locator(".studio-player")
     toggle = player.locator(".demo-toggle")
     toggle.wait_for()
@@ -137,7 +140,6 @@ if __name__ == "__main__":
             page.wait_for_function("""document.querySelector('.cr-time')
                 && !document.body.matches('.is-loading,.is-finishing-load')""")
             assert page.locator(".cr-time").inner_text() == "--:--"
-            page.locator('a[href="#library"]').first.click()
             check(page)
             check_sdk(page, check is check_video)
             page.goto("about:blank")

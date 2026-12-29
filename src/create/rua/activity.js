@@ -34,6 +34,7 @@ const actions = {
   depth: ['camera', '读取深度图', 'Read depth map'],
   display: ['camera', '显示图像', 'Display image'],
   to_world: ['target', '计算空间坐标', 'Calculate 3D coordinates'],
+  source_pixel: ['target', '换算原图坐标', 'Map to source pixels'],
   to_pixel: ['target', '计算像素坐标', 'Calculate pixel coordinates'],
   tags: ['scan', '识别视觉标签', 'Detect visual tags'],
   find: ['scan', '查找目标表面', 'Find target surface'],

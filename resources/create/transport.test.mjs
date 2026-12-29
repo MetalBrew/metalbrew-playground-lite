@@ -12,6 +12,7 @@ const config = {
   model: 'gpt-test',
   apiKey: 'test-only',
   protocol: 'responses',
+  storeResponses: true,
 };
 function events(action, probe = false) {
   const response = {
@@ -113,9 +114,10 @@ for (const rejected of [false, true])
     assert.equal(requests.length, 2);
     assert.equal(requests[1].previous_response_id, 'resp_1');
     assert.deepEqual(
-      requests[1].input.filter((i) => i.type).map((i) => i.type),
+      requests[1].input.map((i) => i.type),
       ['function_call_output'],
     );
+    assert.deepEqual(requests.map(r => r.instructions), ['Use Python', 'Use Python']);
     assert.equal(requests[1].input.at(-1).output, 'result');
     assert.equal(task.item.answer, rejected ? '' : 'OK');
     assert.equal(transportStatus(config).incremental, !rejected);
@@ -168,7 +170,7 @@ test('Responses WS keeps a connection, forwards deltas, closes after the task an
   );
   assert.deepEqual(
     requests[1].input.map((item) => item.type ?? item.role),
-    ['system', 'function_call_output'],
+    ['function_call_output'],
   );
   assert(!JSON.stringify(task.item.debug.events).includes(config.apiKey));
   assert(!('stream' in requests[0]));
@@ -181,21 +183,29 @@ test('Responses WS keeps a connection, forwards deltas, closes after the task an
   assert.equal(requests.length, 3);
   assert(broken.calls() <= 1);
 });
-test('image window preserves latest batch, user images and local originals', () => {
-  const file = { type: 'file', data: new Uint8Array(2) };
-  const images = Array.from({ length: 9 }, (_, i) => ({
+test('RUA batches images by visual cost, preserving references and recent actions', () => {
+  const file = { type: 'file', data: new Uint8Array(2), mediaType: 'image/jpeg', width: 768, height: 432 };
+  const ref = { role: 'user', layer: 'task', content: [file] };
+  const images = Array.from({ length: 64 }, (_, i) => ({
     role: 'user',
-    content: [{ ...file, observation: true, filename: String(i) }],
+    content: [
+      { type: 'text', text: 'frame', caption: String(i) },
+      { ...file, observation: true, action: 'A' + Math.floor(i / 2), filename: String(i) },
+    ],
   }));
-  const m = [{ role: 'user', content: [file] }, ...images];
-  const win = imageWindow(m);
-  assert.equal(win.archived, 5);
-  assert.deepEqual(
-    win.messages.flatMap((x) => x.content.filter((p) => p.type === 'file').map((p) => p.filename)),
-    [undefined, '0', '6', '7', '8'],
-  );
-  assert.equal(images[1].content[0].type, 'file');
+  const messages = [ref, ...images];
+  assert.equal(imageWindow(messages.slice(0, 39)), undefined);
+  assert.equal(imageWindow(messages, { stable: false }), undefined);
+  const expensive = { visualCost: () => 5000 };
+  assert.equal(imageWindow(messages.slice(0, 24), expensive), undefined); // reference + 23
+  assert.equal(imageWindow(messages.slice(0, 25), expensive).messages.length, 1 + 8);
+  const win = imageWindow(messages);
+  assert.equal(win.messages[0], ref);
+  assert.equal(win.archived, 50);
+  assert.equal(win.messages[1], images[50]);
+  assert.equal(win.messages.at(-1), images.at(-1));
   assert.equal(imageWindow(win.messages), undefined);
+  assert.ok(imageWindow(win.messages, { meta: { max_images: 10 } }).messages.length <= 10);
 });
 
 test('WS loss before output does not replay the action or resend over HTTP', async (t) => {
@@ -250,12 +260,24 @@ test('the settings connection test uses the same incremental transport as the ag
   const requests = [];
   t.mock.method(globalThis, 'fetch', async (_, init) => {
     requests.push(JSON.parse(init.body));
+    if (String(_).endsWith('/responses/compact')) return new Response(null, { status: 503 });
+    if (requests.at(-1).input.at(-1).type === 'compaction_trigger') {
+      const item = { type: 'compaction', id: 'cmp_item', encrypted_content: 'packed' };
+      return sse([
+        { type: 'response.output_item.done', item },
+        { type: 'response.completed', response: { output: [item] } },
+      ]);
+    }
     return stream(requests.length === 1, true);
   });
   const result = await probeModel(config, new AbortController().signal);
   assert.equal(result.image, true);
   assert.equal(result.continuation, false);
-  assert.equal(requests.length, 2);
+  assert.equal(result.compaction, true);
+  assert.equal(result.triggerMode, 'http-sse');
+  assert.equal(requests.length, 3);
+  assert.equal(requests.at(-1).stream, true);
+  assert.equal(requests.at(-1).store, false);
   assert.equal(requests[1].previous_response_id, 'resp_1');
   assert.deepEqual(
     requests[1].input.map((item) => item.type),
@@ -447,12 +469,78 @@ test('An expanded workspace catalog updates schemas and budget without restartin
     requests[1].tools.map((t) => t.name),
     ['check_connection', 'observe'],
   );
-  assert.equal(requests[1].previous_response_id, 'resp_1');
+  assert.equal(requests[1].previous_response_id, undefined);
   assert.deepEqual(
     requests[1].input.map((i) => i.type ?? i.role),
-    ['system', 'function_call_output'],
+    ['user', 'function_call', 'function_call_output'],
   );
   assert.equal(budgets.length, 2);
   assert.ok(budgets[1].schemaBytes > budgets[0].schemaBytes);
   assert.ok(budgets[1].budget < budgets[0].budget);
+});
+
+test('Native compaction uses the open socket, then SSE if the socket trigger fails', async (t) => {
+  const { probeCompaction } = await import('../../src/authoring/model-compaction.js');
+  const signal = new AbortController().signal;
+  const calls = [];
+  const reply = () => sse([{
+    type: 'response.completed',
+    response: { output: [{ type: 'compaction', id: 'cmp_test', encrypted_content: 'packed' }] },
+  }]);
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push(url);
+    if (url.endsWith('/compact')) return new Response(null, { status: 503 });
+    assert.equal(JSON.parse(init.body).stream, true);
+    return reply();
+  });
+  const ws = async (_, init) => {
+    calls.push('ws');
+    const body = JSON.parse(init.body);
+    assert.equal(body.input.at(-1).type, 'compaction_trigger');
+    assert.equal(body.previous_response_id, undefined);
+    assert.equal(body.store, false);
+    if (calls.length > 1) throw Error('Socket closed');
+    return reply();
+  };
+  assert.equal((await probeCompaction(config, signal, ws)).triggerMode, 'responses-ws');
+  assert.deepEqual(calls, ['ws']);
+  assert.equal((await probeCompaction(config, signal, ws)).triggerMode, 'http-sse');
+  assert.deepEqual(calls, ['ws', 'ws', config.baseUrl + '/responses']);
+});
+
+test('Native compaction restores the entire provider window and pinned task on stateless HTTP', async (t) => {
+  const { compactHistory } = await import('../../src/create/engine.js');
+  const provider = { ...config, baseUrl: 'https://native.example/v1', storeResponses: false };
+  const output = [
+    { role: 'user', content: 'retained evidence' },
+    { type: 'compaction', id: 'cmp_1', encrypted_content: 'opaque-payload' },
+  ];
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.input.at(-1).type === 'compaction_trigger') return new Response(null, { status: 503 });
+    if (url.endsWith('/responses/compact')) {
+      assert.equal(body.input.at(-1).role, 'assistant');
+      return Response.json({ output, usage: { output_tokens: 30 } });
+    }
+    requests.push(body);
+    return stream(requests.length === 1);
+  });
+  const goal = { role: 'user', layer: 'task', content: 'original task' };
+  const previous = await compactHistory({ messages: [goal, { role: 'assistant', content: 'progress' }] }, provider, false);
+  const item = { answer: '', notes: [], debug: createTrace([]) };
+  await runLoop({
+    item, previous, config: provider, signal: new AbortController().signal, instructions: 'Use Python',
+    prompt: [{ role: 'user', content: 'continue' }],
+    tools: { python: tool({ inputSchema: z.object({ code: z.string() }) }) },
+    execute: async () => ({ value: 'OK', content: [] }), usage() {}, text() {},
+  });
+  assert.equal(requests.length, 2);
+  for (const body of requests) {
+    assert.equal(body.previous_response_id, undefined);
+    assert.deepEqual(body.input.slice(0, 2), output);
+    assert.equal(body.input.filter(p => p.type === 'compaction').length, 1);
+    assert.match(JSON.stringify(body.input[2]), /original task/);
+  }
+  assert(!JSON.stringify(item.debug.events).includes('opaque-payload'));
 });

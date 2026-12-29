@@ -81,7 +81,7 @@ export function localCamera(deviceId) {
     if (camera.connection === local && camera.name === deviceId) return camera;
 }
 export async function addLocalCamera(deviceId, signal) {
-  const stream = await openCamera({ deviceId });
+  const stream = await openCamera({ deviceId, native: true });
   const [track] = stream.getVideoTracks();
   if (signal.aborted || localCamera(deviceId)) return track.stop();
   attach(local, locale === 'zh' ? '本机' : 'This device', {

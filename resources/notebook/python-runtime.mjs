@@ -32,7 +32,15 @@ if (!existsSync(file) || digest(readFileSync(file)) !== sdkHash) {
 const camera = ['metalbrew_sdk/camera/frame.py', 'metalbrew_sdk/camera/tags.py'];
 const modules = unzipSync(readFileSync(file), { filter: ({ name }) => camera.includes(name) });
 for (const path of camera) {
-  const source = Buffer.from(modules[path]).toString().replace('from core.camera import', 'from ..geometry import');
+  // Lite uses the device exposure. Its SIM packets carry no exposure override.
+  const source = Buffer.from(modules[path])
+    .toString()
+    .replace('from core.camera import', 'from ..geometry import')
+    .replace('        ev=0,\n', '')
+    .replace('self.sequence, self.ev = camera, sequence, ev', 'self.sequence = camera, sequence')
+    .replace('            ev=value["ev"],\n', '')
+    .replace('Show a small color preview without resizing the captured arrays.', 'Display the native frame.')
+    .replace('        preview.thumbnail((1152, 1152))\n', '');
   writeFileSync(new URL('src/python/' + path, root), source);
 }
 const local = new Map();

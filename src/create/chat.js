@@ -28,7 +28,7 @@ import { captureReferences, previewFrame, videoPoster } from './references.js';
 import { icon, renderGlyph } from '../ui/lite-icons.js';
 import { copyText } from '../ui/scene-controls.js';
 import { imageBytes, isImage, mediaThrough, photoAttachment, ruaPrompts, videoType } from './media.js';
-import { viewImage } from '../workspace/observation.js';
+import { toBase64 } from '../authoring/base64.js';
 import { edgeViewport, observeScrollEdges } from '../ui/list.js';
 import { motion } from '../ui/lite-motion.js';
 import { welcome } from './welcome.js';
@@ -232,10 +232,11 @@ export function createChat() {
       const next = await compactHistory(item, await composer.withReasoning(config), !conversation.binding);
       if (conversation.at(-1) !== last || conversation.task) return;
       if (!next || item.messages !== history) return notice(null, conversation);
-      item.debug?.record('context.compacted', { manual: true, before: history.length, after: next.length });
+      item.debug?.record('context.compacted', { manual: true, before: history.length, after: next.messages.length });
       item.debug?.snapshot(history);
-      item.messages = next;
-      if (item.usage) delete item.usage.totalTokens;
+      Object.assign(item, next);
+      delete item.calibration;
+      delete item.environment;
       if (chat === conversation) composer.refreshUsage();
       notice(msg.createMode.compacted, conversation, 'check');
     } catch (error) {
@@ -285,7 +286,7 @@ export function createChat() {
         for (const { file, reference, original } of captures) {
           const frame = imageBytes({ data: new Uint8Array(await file.arrayBuffer()) });
           frame.reference = reference;
-          const { image } = await viewImage(frame.data, 720);
+          const image = 'data:' + frame.mediaType + ';base64,' + toBase64(frame.data);
           signal.throwIfAborted();
           const item = photoAttachment(file, frame, image, original);
           item.previewId = preview?.id ?? attachments[editIndex]?.previewId;
@@ -1160,7 +1161,7 @@ export function createChat() {
           };
         }));
       }
-      const media = photo ? [photo] : item.attachments?.filter(a => a.mediaType) ?? [];
+      const media = photo ? [{ data: photo, resized: null }] : item.attachments?.filter(a => a.mediaType) ?? [];
       item.previews = pending.map(a => a.preview);
       signal.throwIfAborted();
       item.paths = pending.map(a => a.folder || a.object ? a.id : a.file.name);

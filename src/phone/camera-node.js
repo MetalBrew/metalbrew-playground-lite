@@ -251,7 +251,7 @@ function add(device, i, initial) {
     cameras.set(camera.name, camera);
     update();
     try {
-      const media = stream ?? (await openCamera(device));
+      const media = stream ?? (await openCamera({ ...device, native: true }));
       if (!row.isConnected) return stopStream(media);
       row.hidden = false;
       preview = bindCameraPreview(frame);
@@ -295,7 +295,7 @@ async function connect() {
   display(msg.camera.opening);
   let stream;
   try {
-    stream = await openCamera();
+    stream = await openCamera({ native: true });
     const devices = await cameraInputs();
     if (controller.signal.aborted) return stopStream(stream);
     const [track] = stream.getVideoTracks();

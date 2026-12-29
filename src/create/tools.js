@@ -23,10 +23,11 @@ const path = z.string().check(z.minLength(1)),
   source = z.string(),
   index = z.int().check(z.nonnegative());
 const point = z.array(z.number()).check(z.length(3));
+const resized = z.optional(z.union([z.literal(false), z.int().check(z.positive())])).check(
+  z.describe('Model image long edge in pixels (default 768, false for native). Coordinates use source pixels.'),
+);
 const camera = {
-  resolution: z.optional(z.array(z.int().check(z.positive(), z.lte(4096))).check(z.length(2)))
-    .check(z.describe('[width,height], same vertical FOV')),
-  ev: z.optional(z.number()).check(z.describe('Exposure compensation in stops')),
+  resized,
   position: z.optional(point),
   target: z.optional(point),
   fov: z.optional(z.number().check(z.gte(8), z.lte(140))),
@@ -416,6 +417,7 @@ export async function createTools(
       'camera_node',
       'List or read active SIM/REAL cameras by id (including mounted). Add SIM with id, position, target in metres Z up. Edit note, vertical fov (degrees), SIM pose or name. Remove by id. Set access for a robot with enabled. Pair REAL using a four-digit code.',
       {
+        resized,
         action: z.enum(['list', 'read', 'edit', 'remove', 'access', 'pair', ...(sim ? ['add'] : [])]),
         id: z.optional(path),
         ...(sim && { name: z.optional(path), position: z.optional(point), target: z.optional(point) }),

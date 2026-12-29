@@ -2,7 +2,7 @@ import { pack } from '../../resources/workshop/archive.mjs';
 import { byteIndex, inlineMedia, privateField, redact, TraceMedia } from './debug.js';
 
 const fields =
-  'prompt sender userTask photo sent directory paths previews attachments scene backend model answer final finalAt reason outcome elapsed error notes skills capabilities undone'.split(
+  'prompt sender userTask photo sent directory paths previews attachments scene backend model answer final finalAt reason outcome elapsed error notes skills capabilities contextUsage citations undone'.split(
     ' ',
   );
 
@@ -95,6 +95,10 @@ export function debugFile(chat, id, apiKey) {
       write(path, data);
       records.push(path + '.json');
     }
+    if (item.evidence) {
+      const { actions, labels, outputs } = item.evidence;
+      save('rua/evidence', { actions, labels, outputs });
+    }
     if (item.calls.length) save('tools/calls', item.calls);
     if (item.executions?.length)
       save(
@@ -128,15 +132,19 @@ export function debugFile(chat, id, apiKey) {
   write('conversation/turns', turns);
   write(
     'conversation/messages',
-    Array.from(messages.keys(), ({ role, content }) => ({
+    Array.from(messages.keys(), ({ role, content, layer }) => ({
       role,
+      layer,
       content:
         typeof content === 'string'
           ? content
           : content.filter((p) => ['text', 'file', 'image', 'tool-call', 'tool-result'].includes(p.type)),
     })),
   );
-  write('api/blocks', Array.from(blocks.keys(), (json) => JSON.parse(json)));
+  write(
+    'api/blocks',
+    Array.from(blocks.keys(), (json) => JSON.parse(json)),
+  );
   write('session', {
     format: 'lite-agent-debug-v3',
     blocks: 'api/blocks.json',

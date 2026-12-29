@@ -16,12 +16,11 @@ export function createExecution(workspace, toast, mode = 'workspace') {
   }
   function print(text, cell, error = false) {
     if (!text) return;
+    const line = String(text).replace(/\x1b\[[0-9;]*m/g, '');
     const item = {
       cell,
       path: current?.path,
-      text: String(text)
-        .replace(/\x1b\[[0-9;]*m/g, '')
-        .slice(-12000),
+      text: line.slice(-12000),
       error,
     };
     if (log.length >= 150) log.shift();
@@ -29,11 +28,13 @@ export function createExecution(workspace, toast, mode = 'workspace') {
     if (current) {
       if (current.streams) {
         const key = error ? 'stderr' : 'stdout';
-        current.streams[key] = (current.streams[key] + item.text).slice(-12000);
+        current.streams[key] += line;
+      } else if (current.owner === 'agent') {
+        // Keep full tool output for paging. The UI log is independently bounded.
+        current.text += line;
+      } else {
+        current.text = (current.text + item.text).slice(-12000);
       }
-      const value = current.text + item.text;
-      current.cursor = Math.max(0, current.cursor - Math.max(0, value.length - 12000));
-      current.text = value.slice(-12000);
     }
     output?.(item);
   }

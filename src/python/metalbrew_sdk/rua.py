@@ -73,15 +73,11 @@ class RUA(Vision):
             state["at"] = arm["tcp"][:3]
         return state
 
-    def camera(
-        self, cam="head", *, resolution=None, ev=0, crop=None, depth=True, raw=False
-    ):
+    def camera(self, cam="head", *, crop=None, depth=True, raw=False):
         """Capture head, left or right. raw=True selects the original head fisheye RGB."""
         return self.request(
             "camera",
             cam=cam,
-            resolution=resolution,
-            ev=ev,
             crop=crop,
             depth=depth,
             raw=raw,
@@ -101,9 +97,7 @@ class RUA(Vision):
         return self.frame(cam).depth
 
     def _tile_layout(self, sizes):
-        ratios = [w / h for w, h in sizes]
-        height = max(1, min(576, int(2304 / sum(ratios)), *(h for _, h in sizes)))
-        return [max(1, round(height * ratio)) for ratio in ratios], height
+        return [w for w, _ in sizes], max(h for _, h in sizes)
 
     def _tile(self, frames):
         from PIL import Image, ImageDraw
@@ -116,13 +110,11 @@ class RUA(Vision):
         x = 0
         for (key, frame), width in zip(frames.items(), widths, strict=True):
             image = Image.fromarray(frame.rgb)
-            if image.size != (width, height):
-                image = image.resize((width, height), Image.Resampling.LANCZOS)
             sheet.paste(image, (x, 0))
             draw.text(
                 (x + 9, 7),
                 key,
-                font_size=max(10, height // 19),
+                font_size=max(10, image.height // 19),
                 fill="white",
                 stroke_width=2,
                 stroke_fill="black",
@@ -144,18 +136,14 @@ class RUA(Vision):
                 self.state()
             from .camera.frame import CameraFrame
 
-            packets = None
-            if self.cameras and settings.keys() <= {"raw", "depth"}:
-                packets = self.request(
-                    "raw_views",
-                    depth=settings.get("depth", True),
-                )
+            if settings.keys() - {"raw", "depth"}:
+                raise TypeError("Capture accepts only raw and depth")
+            if not self.cameras:
+                raise ValueError("No camera available")
+            packets = self.request("raw_views", depth=settings.get("depth", True))
             frames = {}
             for key in self.cameras:
                 try:
-                    if packets is None:
-                        frames[key] = self.camera(key, **settings)
-                        continue
                     packet = packets[key]
                     if "error" in packet:
                         raise RuntimeError(packet["error"])
@@ -177,7 +165,7 @@ class RUA(Vision):
             if not frames:
                 raise ValueError("No camera available")
             if tile:
-                self._tile(frames)
+                self._tile({key: f.crop(crop) for key, f in frames.items()})
             else:
                 for f in frames.values():
                     self.look(f, grid=grid, marks=marks, crop=crop)
@@ -193,7 +181,12 @@ class RUA(Vision):
 
         def label(point, value):
             draw.text(
-                point, str(value), fill="white", stroke_width=2, stroke_fill="black"
+                point,
+                str(value),
+                font_size=max(12, image.width // 90),
+                fill="white",
+                stroke_width=2,
+                stroke_fill="black",
             )
 
         if grid:

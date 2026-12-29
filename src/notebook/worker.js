@@ -408,7 +408,7 @@ async function lab(input, request) {
   return { ...inspect(mj, model, data), trajectory };
 }
 
-function requestCamera(owner, meta, names, depth, jpeg = false, timeout, resolution, ev = 0, sensor = false) {
+function requestCamera(owner, meta, names, depth, jpeg = false, timeout, sensor = false) {
   if (owner.stopped) throw new Error(msg.kernel.stopped);
 
   const cameras = (typeof names === 'string' ? [names] : names).map((name) => {
@@ -418,15 +418,13 @@ function requestCamera(owner, meta, names, depth, jpeg = false, timeout, resolut
   });
   snapshot(sensor);
   mj.mj_camlight(model, data);
-  const poses = cameras.map(({ id, name, fov, fisheye, resolution: native }, i) => ({
+  const poses = cameras.map(({ id, name, fov, fisheye }, i) => ({
     name,
     fov,
     fisheye,
     depth: (Array.isArray(depth) ? depth[i] : depth) && !fisheye,
     live: sensor,
     time: data.time,
-    ev,
-    resolution: resolution ?? native,
     position: Array.from(data.cam_xpos.slice(id * 3, id * 3 + 3)),
     rotation: Array.from(data.cam_xmat.slice(id * 9, id * 9 + 9)),
   }));
@@ -932,7 +930,6 @@ function createTransport(slot, owner) {
           depth: !remote && !camera.fisheye,
           calibrated: remote ? side !== 'head' : !camera.fisheye,
           resolution: remote ? remote.info.cameras[key] : camera.resolution,
-          configurable: !remote,
         };
       }
       return info;
@@ -1106,8 +1103,8 @@ function createTransport(slot, owner) {
       if (height == null) data.ctrl[meta.lift.actuator] = data.qpos[meta.lift.qadr];
       slot.liftTarget = height ?? null;
     },
-    camera(name, depth, resolution, ev) {
-      return requestCamera(owner, meta, name, depth, false, undefined, resolution && toArray(resolution), ev);
+    camera(name, depth) {
+      return requestCamera(owner, meta, name, depth);
     },
     cameraJpeg(name, timeout) {
       return requestCamera(owner, meta, name, false, true, timeout);
@@ -1154,17 +1151,14 @@ function createTransport(slot, owner) {
       forward(q);
       return baseFrame(query, meta.base).position(query.site_xpos, site);
     },
-    async trackFrame(cam) {
+    async trackFrame(cam, recording = false) {
       const name = channels[cam];
       if (!name) throw Error('Camera unavailable');
       if (remote) return remote.preview(name);
-      const [sourceWidth, sourceHeight] = this.cameraInfo[cam].resolution;
-      const scale = Math.min(1, 320 / sourceWidth, 180 / sourceHeight);
-      const frame = await requestCamera(owner, meta, name, false, false, undefined, [
-        Math.max(1, Math.round(sourceWidth * scale)),
-        Math.max(1, Math.round(sourceHeight * scale)),
-      ], 0, true);
-      return { ...frame, sourceWidth, sourceHeight };
+      const capture = requestCamera(owner, meta, name, false, recording, undefined, true);
+      if (!recording) return capture;
+      const time = data.time;
+      return { time, jpeg: await capture };
     },
     deviceInfo() {
       return remote.info;
@@ -1746,7 +1740,7 @@ self.onmessage = async ({ data: message }) => {
       if (!spec) return;
       const slot = activeSlots().get(owner.target);
       const emit = (value) => send('rua-sample', { session, key, value, revision: message.revision },
-        value.rgb ? [value.rgb.buffer] : undefined);
+        value.jpeg && !physical ? [value.jpeg.buffer] : undefined);
       if (!slot || (physical && slot.client !== owner))
         return emit({ error: 'Sensor unavailable for this session' });
       sensors.set(key, sampleSensor(spec, transport(slot, owner), emit));

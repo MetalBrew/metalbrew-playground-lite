@@ -11,7 +11,7 @@ import numpy as np
 
 a, b = sim(), sim()
 assert a.instance == 'Cyan' and a.instance != b.instance
-assert b.head.capture(resolution=(128, 128)).instance == b.instance
+assert b.head.capture().instance == b.instance
 lift = Robot(instance=a.instance).lift
 assert lift.status == dict(height=a.lift.height, position_valid=True, motor_enabled=False, faults=[])
 a.lift.enable()
