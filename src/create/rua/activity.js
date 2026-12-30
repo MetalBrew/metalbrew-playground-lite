@@ -68,7 +68,7 @@ const actions = {
 };
 
 const cameras = {
-  head: ['头部广角', 'Wide-angle head camera'],
+  head: ['头部', 'Head camera'],
   left: ['左腕相机', 'Left wrist camera'],
   right: ['右腕相机', 'Right wrist camera'],
   all: ['全部相机', 'All cameras'],

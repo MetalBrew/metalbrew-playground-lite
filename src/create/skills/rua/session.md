@@ -38,9 +38,9 @@
 
 - 有双轴头时用 robot.gaze('left')、robot.gaze('right') 或 robot.gaze('between') 按当前双手 FK 一次转头，随后 robot.look('head') 验证。可先 dry_run=True 检查 .ok 与 .aim_error_deg。手或腰移动后重新瞄准。也可用空闲腕相机从侧面观察执行侧。
 - f=robot.camera('head') 取帧，相机名有 'head'、'left'、'right'。robot.look(f,grid=True,marks=[(x,y),('world',xyz,'goal')]) 显示标注。
-  robot.look('all',tile=True) 按名称返回用于测量的原帧。crop=(x,y,w,h) 同步调整内参。robot.image() 或 raw=True 读取原始 RGB。
+  robot.look('all',tile=True) 按名称返回用于测量的帧。crop=(x,y,w,h) 同步调整内参。robot.image() 或 raw=True 读取原始 RGB。
 - 帧数据按相机能力提供 f.rgb、f.depth（光轴深度，米）、f.K、f.rotation、f.position。二维像素 (u,v) 以左上角为原点，u 向右、v 向下，数组按 [v,u] 索引。原始帧先用 g=f.calibrated() 再读 g.K、投影或裁剪。外参使用收帧时估计的位姿。
-  查看头部边缘时对完整原帧调用 .calibrated(yaw=65) 或设 yaw=-65，此处 yaw 向右、pitch 向下为正（度），仅用于选择校正视角。其他鱼眼用 fisheye=True 并传实测 focal 和 distortion。
+  REAL 头部和双腕默认按各自的针孔内参校正。SIM 查看头部鱼眼边缘时对完整原帧调用 .calibrated(yaw=65) 或设 yaw=-65，此处 yaw 向右、pitch 向下为正（度），仅用于选择校正视角。其他鱼眼用 fisheye=True 并传实测 focal 和 distortion。
   校正会改变像素位置。robot.look(g,grid=True) 上的刻度对应 g 的像素，可直接用于 robot.to_world(g,xy)。细节不足时可在原帧上选取局部 robot.look(g,crop=box,resized=False)。裁剪帧的网格以选区左上角为原点。
 - 无标记也可按轮廓、颜色和掩码跨视图识别。模糊时比较同一场景新帧的 f.crop(box).sharpness 或换视角，倒置用 f.rotated(2)。
   f,mask=robot.segment(f,at=xy) 用 SlimSAM 分割，可传 box= 或 exclude=[xy]。有深度时 robot.measure(robot.find(f,at=xy,tolerance=.008)) 返回可见中心、范围、顶部和 box_xy，查找还支持 box=(x,y,w,h)、mask= 或 horizontal=True。

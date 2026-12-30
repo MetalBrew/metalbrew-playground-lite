@@ -950,7 +950,7 @@ function createTransport(slot, owner) {
         const camera = remote ? null : meta.cameras[key];
         info[side] = {
           depth: !remote && !camera.fisheye,
-          calibrated: remote ? side !== 'head' : !camera.fisheye,
+          calibrated: !!remote || !camera.fisheye,
           resolution: remote ? remote.info.cameras[key] : camera.resolution,
         };
       }

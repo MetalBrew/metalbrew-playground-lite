@@ -334,6 +334,7 @@ export function motionRecording(live, binding, options, target, clock, evidence,
           decodedWidth,
           signal,
           crop,
+          input.raw ? null : geometry[cam]?.intrinsics,
         );
         Object.assign(stats[cam], {
           selected: rows.length,

@@ -345,7 +345,7 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
         !spec.box.every(Number.isFinite) ||
         !(spec.threshold > 0 && spec.threshold <= 1)
       )
-        throw Error('Expected a raw pixel box xywh and threshold in (0,1]');
+        throw Error('Expected a camera pixel box xywh and threshold in (0,1]');
       let empty;
       if (kind === 'hand' && spec.empty) {
         const sensor = sensors.get(key);

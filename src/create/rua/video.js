@@ -1,3 +1,4 @@
+import { rectifiedSource } from '../../sim2real/rectify.js';
 import { recordingSize } from '../../simulation/wrist-camera-mounts.js';
 
 const [width, height] = recordingSize;
@@ -203,7 +204,7 @@ export function recordVideo(cameras, source, clock, signal, nodes) {
   return streams;
 }
 
-export async function decode(stream, frames, selected, width, signal, crop) {
+export async function decode(stream, frames, selected, width, signal, crop, intrinsics) {
   const wanted = new Set(selected.map((row) => row.chunk.timestamp));
   const images = new Map();
   const canvas = new OffscreenCanvas(width, Math.round((width * 9) / 16));
@@ -213,14 +214,15 @@ export async function decode(stream, frames, selected, width, signal, crop) {
     output(frame) {
       try {
         if (!wanted.has(frame.timestamp)) return;
+        const { displayWidth: w, displayHeight: h } = frame;
+        const source = intrinsics ? rectifiedSource(frame, w, h, intrinsics) : frame;
         if (crop) {
-          const { displayWidth: w, displayHeight: h } = frame;
           const [x, y, dx, dy] = crop;
           const scale = Math.min(width / (dx * w), canvas.height / (dy * h));
           const dw = dx * w * scale,
             dh = dy * h * scale;
           ctx.drawImage(
-            frame,
+            source,
             x * w,
             y * h,
             dx * w,
@@ -230,7 +232,7 @@ export async function decode(stream, frames, selected, width, signal, crop) {
             dw,
             dh,
           );
-        } else ctx.drawImage(frame, 0, 0, width, canvas.height);
+        } else ctx.drawImage(source, 0, 0, width, canvas.height);
         const rgba = ctx.getImageData(0, 0, width, canvas.height).data;
         images.set(frame.timestamp, new Uint8Array(rgba.buffer));
       } catch (error) {

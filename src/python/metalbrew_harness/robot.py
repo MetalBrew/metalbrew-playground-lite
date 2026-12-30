@@ -20,7 +20,7 @@ from .bridge import (
     photo,
     scope,
 )
-from .views import RobotViews, model_size
+from .views import RobotViews, channel_name, model_size
 
 
 class SessionRobot(RobotViews):
@@ -93,7 +93,7 @@ class SessionRobot(RobotViews):
                     reserve([])
             live = settings.pop("live", False)
             if live and settings.keys() - {"grid", "marks", "crop", "tile"}:
-                raise ValueError("Live views are raw RGB only")
+                raise ValueError("Live views accept grid, marks, crop and tile only")
             capture = invoke(json.dumps({"op": "views", "live": live}), "views")
             frames = {}
             try:
@@ -137,6 +137,9 @@ class SessionRobot(RobotViews):
         if cam.startswith("external/"):
             return self.external(cam.split("/", 1)[1], crop=crop)
         if cam.startswith("onboard/"):
+            lens = channel_name(cam.split("/", 1)[1])
+            if raw and lens in ("left", "right", "head"):
+                return super().camera(lens, crop=crop, depth=depth, raw=True)
             return call(
                 "onboard",
                 channel="environment",

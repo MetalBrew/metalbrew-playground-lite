@@ -114,7 +114,7 @@ npm run integrate:demo -- tmp/recordings/demo.mbxr --scene "<例程ID>"
 
 ## REAL 相机标定
 
-使用[相机与标定参考](../../src/create/docs/cameras.md#real-相机标定)核对鱼眼校正、腕部内参、位姿估计和缺失反馈。头部模组的规格与实测边界见[双目相机参考](head-stereo-camera.md)。
+使用[相机与标定参考](../../src/create/docs/cameras.md#real-相机标定)核对 REAL 三路内参、位姿估计和缺失反馈。内置配置见 [real-camera.json](../../src/sim2real/real-camera.json)。更新默认参数时替换对应镜头的 JSON 对象并重新构建。浏览器按网关设备 ID 和镜头单独保存覆盖值，恢复默认后使用当前构建的数值。
 
 - 离线回放测试用 `VITE_PORT=5173 uv run --with playwright python resources/notebook/rua_real.py`，它替换网关并屏蔽真实 WebRTC。
   浏览器可通过 CHROMIUM 指定。真机标定精度和动态同步另行实测。

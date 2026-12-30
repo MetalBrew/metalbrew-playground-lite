@@ -131,7 +131,9 @@ def sample(robot, cam=None):
     views = {}
     if cam is not None:
         channel = channel_name(cam)
-        views[cam] = robot.camera(channel, raw=channel == "head")
+        views[cam] = robot.camera(
+            channel, raw=state.backend == "sim" and channel == "head"
+        )
     return Snapshot(s=state, views=views, hands=hands)
 
 
@@ -158,11 +160,15 @@ def observe(cam="all", crop=None, *, resized=None, detail="brief"):
             if cam == "all":
                 if crop is not None:
                     raise ValueError("Select a camera for crop")
-                views = robot.look("all", tile=True, raw=True, resized=resized)
+                views = robot.look(
+                    "all", tile=True, raw=state.backend == "sim", resized=resized
+                )
             else:
                 channel = channel_name(cam)
                 robot._plan_views(channel, crop=crop)
-                frame = robot.camera(channel, raw=channel == "head")
+                frame = robot.camera(
+                    channel, raw=state.backend == "sim" and channel == "head"
+                )
                 views = {cam: frame}
                 robot.look(frame, crop=crop, resized=resized)
                 if crop is not None:

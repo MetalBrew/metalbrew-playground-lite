@@ -1,6 +1,8 @@
 """Exercise Lite's REAL adapter with synthetic JPEGs and joint updates only."""
 
+import json
 import os
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
@@ -108,6 +110,8 @@ def exercise(page):
         assert ok, log
         print(log.strip())
 
+    config = Path(__file__).resolve().parents[2] / "src/sim2real/real-camera.json"
+    check(f"profiles={json.loads(config.read_text())!r}")
     check("""s=robot.state()
 assert s.arms['right']['tool']=='wuji_hand2' and 'width_m' not in s.arms['right']
 h=robot.hand('right')
@@ -131,15 +135,69 @@ for f in [head,right,left]:
     assert np.allclose(f.rotation.T@f.rotation,np.eye(3))
     assert np.allclose(f.project(f.position+f.rays(f.center)[0])[0],f.center)
 assert np.allclose(left.position,[.36033159,.16573595,.20400305],atol=1e-6)
-focal = 180 / np.tan(np.deg2rad(50))
-assert np.allclose(right.K,[[focal,0,299.5],[0,focal,169.5],[0,0,1]])
+def expected(side):
+    p = profiles[side]
+    K = np.array(p["K"])
+    scale = 640 / p["size"][0]
+    f = (K[0,0]+K[1,1])*scale/2
+    x,y = (K[:2,2]+.5)*scale-.5
+    return np.array([[f,0,x],[0,f,y],[0,0,1]])
+lk, rk = expected("left"), expected("right")
+assert np.allclose(left.K,lk) and np.allclose(head.K,expected("head"))
+assert np.allclose(right.K,rk-[[0,0,20],[0,0,10],[0,0,0]])
 raw=robot.camera("left",raw=True)
-assert np.array_equal(raw.rgb,raw.calibrated().rgb) and np.array_equal(raw.rgb,left.rgb)
+assert not np.array_equal(raw.rgb,left.rgb)
+assert np.array_equal(raw.calibrated().rgb,left.rgb) and left.calibrated() is left
+assert np.array_equal(right.rgb,robot.camera("right").rgb[10:190,20:220])
+assert np.array_equal(robot.camera("head",raw=True).rgb,raw.rgb)
+assert np.array_equal(robot.image("onboard/left"),raw.rgb)
+assert np.allclose(robot.look("all")["right"].K,rk)
+preview=robot.onboard("left")
+assert np.allclose(preview.K,lk)
+assert np.mean(np.abs(preview.rgb.astype(float)-left.rgb)) < 1.0
+observe()
+assert np.allclose(views["head"].K,head.K) and np.allclose(views["left"].K,lk)
 assert robot.model("cylinder")["size"][0]>.047
 assert robot.outline(right,"cylinder",robot.locate(
     [[-.024,-.024,0],[.024,-.024,0],[.024,.024,0],[-.024,.024,0]],
     (right,[[60,50],[140,50],[140,130],[60,130]]))["pose"])["mask"].any()
 """)
+    page.locator(".cr-camera").click()
+    controls = page.locator(".camera-calibration")
+    assert not controls.count()
+    edit = page.locator(".camera-robot .camera-edit")
+    edit.click()
+    controls.wait_for(state="visible")
+    assert controls.get_by_text("默认", exact=True).count() == 3
+    assert controls.locator(".camera-lens").count() == 3
+    left = controls.locator('[data-lens="left"]')
+    upload = left.locator("input")
+    upload.set_input_files(
+        {"name": "bad.json", "mimeType": "application/json", "buffer": b"{}"}
+    )
+    left.get_by_role("alert").wait_for()
+    upload.set_input_files(
+        {
+            "name": "test.json",
+            "mimeType": "application/json",
+            "buffer": b'{"size":[640,360],"fisheye":false,"K":[[301,0,319],[0,301,179],[0,0,1]],"D":[0,0,0,0,0,0,0,0]}',
+        }
+    )
+    controls.get_by_text("自定义", exact=False).wait_for()
+    check("""assert robot.camera("left").focal==301
+assert np.allclose(robot.camera("head").K,head.K)
+assert np.allclose(raw.calibrated().K,lk)""")
+    left.get_by_role("button", name="左腕更多操作").click()
+    with page.expect_download() as download:
+        left.get_by_role("button", name="下载内参 JSON").click()
+    assert json.loads(download.value.path().read_text())["K"][0][0] == 301
+    left.get_by_role("button", name="左腕更多操作").click()
+    left.get_by_role("button", name="恢复默认").click()
+    assert not left.get_by_text("自定义").count()
+    page.keyboard.press("Escape")
+    assert edit.evaluate("el => el === document.activeElement")
+    check('assert np.allclose(robot.camera("left").K,lk)')
+    page.keyboard.press("Escape")
     page.evaluate("window.drop=true")
     check("""observe()
 assert list(views)==['left'] and f is views['left']
@@ -259,6 +317,7 @@ else:
 assert robot.camera('head').sync=='current-state-estimate'""")
     assert page.evaluate("!window.unexpected")
     page.evaluate("h.close();host.runtime().endAgentTask(signal);window.hand=true")
+    page.locator(".sim2real-entry").click()
     assert page.locator(".sim2real-devices").is_visible()
     page.locator(".sim2real-devices button").last.click()
     page.locator("#sim2real-code").fill("0002")

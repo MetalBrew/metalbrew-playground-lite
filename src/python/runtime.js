@@ -1,3 +1,4 @@
+import cameraFrame from './real_camera.py?raw';
 import packagesSource from './metalbrew_packages.py?raw';
 import { manifest } from '../scenes/downloads.js';
 import { locale, msg } from '../locales/index.js';
@@ -138,6 +139,10 @@ export function installPythonSources(py, sources) {
   for (const [path, source] of Object.entries(sources)) {
     const file = path.replace(/^(?:\.\.\/)+(?:sdk|python)\//, '/home/pyodide/');
     py.FS.mkdirTree(file.slice(0, file.lastIndexOf('/')));
-    py.FS.writeFile(file, source);
+    // The wheel is regenerated on every build. Install the same adapter in both Python workers.
+    if (file.endsWith('/metalbrew_sdk/camera/frame.py')) {
+      py.FS.writeFile(file.replace('/frame.py', '/_frame.py'), source);
+      py.FS.writeFile(file, cameraFrame);
+    } else py.FS.writeFile(file, source);
   }
 }

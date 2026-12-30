@@ -190,7 +190,7 @@ v = (y + 0.5) * H / h - 0.5
 
 | 调用 | 作用 |
 | --- | --- |
-| `camera = robot.head`、`robot.left.camera`、`robot.right.camera` | 选择头部广角、左腕或右腕。头部只提供 RGB，默认校正，`raw=True` 取鱼眼原帧。 |
+| `camera = robot.head`、`robot.left.camera`、`robot.right.camera` | 选择头部、左腕或右腕。REAL 三路按各自内参默认校正，`raw=True` 保留原帧。SIM 头部为鱼眼。 |
 | `frame = camera.capture(*, depth=True, crop=None, raw=False)` | 返回 `CameraFrame`。有 Pillow 时，在单元格末尾写 `robot.head.capture()` 或 `frame` 会直接显示彩色预览，原图尺寸不变。`frame.rgb` 为 H × W × 3，`frame.depth` 为光轴深度（m）。设置 `depth=False` 或设备未提供深度时为 `None`。 |
 | `frame.center` | 当前帧中心的像素坐标 `(x, y)`。使用 `frame.rgb[y, x]` 读取颜色。 |
 | `crop=(x,y,宽,高)` | 在原图像素上裁剪。SIM 固定 1920 × 1080，REAL 取设备实际输出，曝光使用默认或自动设置。 |
@@ -248,7 +248,7 @@ else:
 - 任务摘要按模型最终回复区分已完成、已停止和待解决。未声明结果时显示已结束，用户停止显示已停止，运行异常显示已中断。调试导出保留每轮的 `outcome`。
 - `robot.state().cameras` 按 head、left、right 给出 depth、calibrated 和声明的 resolution。实际尺寸以帧的 `rgb.shape` 为准。
   真机 `s.arms[side]["tool"]` 表示安装工具，电动工具的 `online` 表示网关已注册相应通道。动力学与自碰撞按安装侧装配夹爪、灵巧手、球拍或空腕。旧网关只能按在线通道推断安装配置。
-  REAL 下 `robot.image()` 和 `robot.camera("head", raw=True)` 直接读取最新 RGB。
+  REAL 下默认观测使用[本体相机内参](cameras.md#real-相机标定)。`robot.image()` 和 `robot.camera("head", raw=True)` 直接读取最新 RGB。
   `g = views["head"].calibrated()` 可直接校正已有完整原帧，再在 `g` 中选点和裁剪。已校正帧直接返回自身。SIM 的 `observe()` 默认取 1920 × 1080 头部广角原帧、左右腕和已开放的环境相机图像。读取状态和观测不接管仿真控制，不执行回位。
   默认标定帧用当前关节估计外参，`sync="current-state-estimate"`，不保证与曝光同步。缺少外参仍能读 RGB。
 - RUA 会话的 `observe`、`robot.look`、`display`、`robot.recall` 只在发送给模型时缩图。单图默认长边上限 768，三路 1080p 拼图默认发送 1440 × 270。传 `resized=False` 查看原尺寸，或填正整数设置发送长边上限，小图不放大。
@@ -320,10 +320,10 @@ else:
   - REAL 允许单独指定腰部横滚或俯仰，未选轴保持原目标。
   - REAL 自动观察包含已开放的外部相机。本体通道读取网关当前帧，不保证曝光晚于动作结束。专用会话将本地收帧时刻记为会话秒。外部相机读取当前画面，各镜头和关节采样不保证同步。单路取图或解码失败时保留其他有效帧。所有镜头都不可用时，仍可读取关节和夹爪状态。
   - `observe("left", crop=(x,y,w,h))` 仅发送局部图，`views["left"]` 仍保留这次完整标定帧。`observe(None)` 只刷新状态。要复用已有帧可调用 `robot.look(views["head"].calibrated(), crop=box)`。
-  - `r = control(policy, steps=4, cam=None)` 在当前 RUA 单元内逐步采样、决策、同步执行。每次 `policy(obs, last)` 读取新的 `obs.s`、`obs.hands`，指定单路相机时还有 `obs.views[cam]`（头部为原帧）。图像与状态分别采集，可比较 `frame.time` 和 `obs.s.time`，REAL 时间不保证曝光同步。中间采样不展示、不覆盖 `s` 或 `history`，单元结束沿用自动观测设置。
+  - `r = control(policy, steps=4, cam=None)` 在当前 RUA 单元内逐步采样、决策、同步执行。每次 `policy(obs, last)` 读取新的 `obs.s`、`obs.hands`，指定单路相机时还有 `obs.views[cam]`（SIM 头部为原帧，REAL 使用校正帧）。图像与状态分别采集，可比较 `frame.time` 和 `obs.s.time`，REAL 时间不保证曝光同步。中间采样不展示、不覆盖 `s` 或 `history`，单元结束沿用自动观测设置。
     策略只做判断，返回 `None` 停止或返回 `(动作名, 关键字参数字典)`，可用 `launch` 支持的单个动作，不嵌套闭环或预演。首次 `last=None`，之后 `last.action`、`last.result` 为上次动作名和原始回执，`sample_ms`、`decision_ms`、`action_ms` 为该步本地单调时钟耗时。`r.steps` 为已执行步数，`r.last` 为最后回执。`r.reason` 为 `stop`、`limit` 或 `failed`（回执 `ok=False`）。普通策略达到上限后结束。分阶段生成器会再接收一次末步反馈以便返回 `outcome`，不会超额执行动作。
   - `robot.launch("control", policy, steps=4, cam="left", stop_if=stop)` 在后台运行同一闭环，支持普通策略和分阶段生成器。相机与中断条件可省略。可先结束单元，稍后用 `done=robot.join()` 收取，检查 `done.motion` 和 `r=done.result`。每轮每台机器人同时保留一个待收取任务。中断后 `r.steps` 只计已收到回执的步骤，`r.stages` 记录已完成阶段的步数和耗时。策略打印和异常在收取时反馈。前后台共享 Python 变量，等待 SDK 时可交错运行，耗时的纯计算会延迟其他回调。
-  - `robot.track("head", (x,y,w,h), threshold=.65)` 用该相机默认分辨率下的原始像素选框，每路同时一个目标。后台按首帧纹理做局部归一化相关匹配。查看 `track.head` 的 `box`、`score`、`lost` 和 `age_ms`。大位移、尺度变化、遮挡和重复纹理可能导致丢失或误匹配。传入 `None` 取消。
+  - `robot.track("head", (x,y,w,h), threshold=.65)` 用该相机默认分辨率选框，REAL 采用校正像素，SIM 采用原始像素，每路同时一个目标。后台按首帧纹理做局部归一化相关匹配。查看 `track.head` 的 `box`、`score`、`lost` 和 `age_ms`。大位移、尺度变化、遮挡和重复纹理可能导致丢失或误匹配。传入 `None` 取消。
   - 每轮使用同一条时间轴。图像 `I1.2`、动作 `A1.2`、事件 `E1.2` 的首个数字标识轮次。动作开始对应首次发送控制指令，等待下发或被拒绝时用请求时间。结束对应执行返回。每个 Python 单元回传 `result t`，推理期间保持为下一单元的默认回看锚点。`robot.monitor()` 的 `time` 为当前时间，`anchor` 为上次结果时间。
   - 「能力」相机页的滚动录制默认开启。SIM 默认录制已启用的本体相机，REAL 默认录制全部已启用的相机。更改在下一轮会话生效，关闭后不提供以下接口。滚动保留最近 60 秒，视频目标 15 Hz，夹爪及灵巧手反馈目标 30 Hz。结束本轮释放录像。用 `robot.recording()` 查看各相机实际范围、帧数、编码、字节数、丢帧、最近动作和事件。回看使用压缩画面，定位仍用原尺寸观测。
   - 执行摘要的流式列表单独显示录制状态查询和回看。回看行标注所选视角、实际区间与采样数量。展开可区分本次查询的执行时间与被回看的时间段。
@@ -331,7 +331,7 @@ else:
   - `robot.review(-3,0,origin="now")` 查询调用前 3 秒，`robot.review(5,7,origin="absolute")` 查询本轮第 5 到 7 秒。动作以开始为零点，`robot.review(action="A1.2")` 默认展示全程及前后各 0.5 秒。`robot.review(-1,.5,action=-1,origin="end")` 查看末次动作结束前后。`robot.review(event="E1.2")` 默认展示事件前 2 秒到后 1 秒。异步动作中也可回看，只返回已录到的部分。
   - 先看较宽区间，确认变化发生在哪两帧之间。画面足以判断时可继续动作。若错过变化，在下个单元及时移动或扩展窗口。细节不清可换单路、缩窗或裁切。使用事件编号或会话秒可避免再次查询时默认锚点改变。
   - 视觉回看优先覆盖全段及事件，`interval` 表示期望间隔（至少 1/15 秒）。过密时拉开间隔覆盖首尾，过疏或实际帧不足时，先在两侧各扩展最多 1 秒，再用不同的实录帧补齐空位。图像、曲线和事件共用调整后的 `r["from"]` 至 `r.to`，锚点不变。拼图在单元结束后交给模型，展示后本单元新的运动请求在提交前返回错误。
-  - 传 `show=False` 只在 Python 取数据，保留指定区间和固定间隔，允许继续编程控制。纯曲线和数据查询默认按动作起止或事件前两秒取样，不自动扩窗。单路视图可复用 `v=dict(cam="head", rotate=3, crop=(x,y,w,h), raw=False)`，分别调用 `robot.look(**v)` 和 `robot.review(action=-1, **v)`。先校正，再顺时针旋转若干个 90°，最后按旋转后的原图像素裁剪。raw=True 跳过校正。未指定变换时回看默认使用录制原画面。
+  - 传 `show=False` 只在 Python 取数据，保留指定区间和固定间隔，允许继续编程控制。纯曲线和数据查询默认按动作起止或事件前两秒取样，不自动扩窗。单路视图可复用 `v=dict(cam="head", rotate=3, crop=(x,y,w,h), raw=False)`，分别调用 `robot.look(**v)` 和 `robot.review(action=-1, **v)`。先校正，再顺时针旋转若干个 90°，最后按旋转后的原图像素裁剪。raw=True 跳过校正。未指定变换时，REAL 本体相机按当前内参校正，SIM 和外部相机沿用录制画面。
   - `r.coverage[cam]` 返回窗口内 first、last、frames、max_gap_s 和选中数 selected。selected_first 和 selected_last 给出实际选中的首末帧会话秒。回执会指出指定事件是否落在所有视角的展示范围之外。可用帧不足两帧时最大间隔为 None。没有新反馈时不重复计样。r.frame_age_s 和 r.curve_age_s 分别是返回的最新画面和末端反馈距查询的秒数，无对应采样时为 None。用 `robot.recall("I1.2")` 调出历史拼图时默认保留拼图尺寸，也可传 resized 指定长边。
   - `r=robot.review(-2,0,cam=[],side="right",samples=8,show=False)` 只取至多八个均匀分布的实际采样，省略 samples 取全部。灵巧手按侧读取 angles、target（弧度）和 effort，均为可用时的 5×4 数组。gaps_m 为拇指到其余指尖的距离，图上 T-I 展示拇食指距。例 `[(x["t"], x["right"].get("gaps_m")) for x in r.curve]`。
   - `r.frames` 和 `r.images` 是逐帧元数据与同序的回看 RGB 数组，`r.curve` 的每项按 left 和 right 区分末端，夹爪保存 width_m 与 effort。图像、曲线和事件均含会话秒 time、相对查询锚点的 t、距查询时刻的 ago，动作内还有 action 和 elapsed。图上的红线表示事件。掉帧或异步采样时按实际时间对照。truncated 表示查询超出保留时间或固定间隔取样达到帧数上限，errors 说明缺失通道，已过期的区间不自动替换为当前画面。
@@ -444,7 +444,7 @@ Notebook 和原生 SDK 不提供页面会话工具。
 - [升降台](../../sdk/metalbrew_sdk/web/lift.py)用 `LiftControl("can2")` 创建对象，`height` 返回行程（m）。
   可动仿真模型用 `enable()`、`control_height(height)` 和 `disable()`，调节期间需要推进仿真。
 - [原始相机](../../sdk/metalbrew_sdk/web/camera.py)可从 `metalbrew` 导入 `Cameras`，用 `with Cameras(name) as cameras` 和 `cameras.next_frame(name, after_sequence=None, timeout=None)` 读取序号及 JPEG。
-  等待超时（秒）或已关闭时返回 `None`。REAL 可指定上次序号，SIM 每次请求渲染。SIM 原始头部流为 1920 × 1080、水平 210° 的等距鱼眼单帧。REAL 按设备输出，视场角未经标定。
+  等待超时（秒）或已关闭时返回 `None`。REAL 可指定上次序号，SIM 每次请求渲染。SIM 原始头部流为 1920 × 1080、水平 210° 的等距鱼眼单帧。REAL 原始 JPEG 按设备输出。
   `metalbrew_sdk.camera.frame.jpeg_rgb(data)` 和高层 `capture()` 都返回 RGB。
 - REAL 设备列表用 `metalbrew.available_devices()` 获取。
   详见[设备说明](devices.md)。

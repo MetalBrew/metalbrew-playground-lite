@@ -1,3 +1,4 @@
+import { onboardIntrinsics } from './intrinsics.js';
 import { msg } from '../locales/index.js';
 
 export function deviceRoutes(permissionFor, active) {
@@ -65,7 +66,14 @@ export function deviceRoutes(permissionFor, active) {
         }
         if (current())
           port.postMessage(
-            { type: 'remote-result', request: data.request, result },
+            {
+              type: 'remote-result',
+              request: data.request,
+              result:
+                data.op === 'camera' && data.args.preview && result
+                  ? { ...result, intrinsics: onboardIntrinsics(device.info.id, data.args.name) }
+                  : result,
+            },
             result?.jpeg && !data.args.preview ? [result.jpeg.buffer] : [],
           );
       } catch (error) {
