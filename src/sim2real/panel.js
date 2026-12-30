@@ -247,6 +247,7 @@ export function createRobotPanel({
   host,
   change,
   state,
+  statusChanged,
   control,
   pairing,
   switchMode,
@@ -412,11 +413,13 @@ export function createRobotPanel({
     pathChoice;
   const { devices } = pool;
   function refresh() {
+    statusChanged?.();
     const controlling = !pending && remote && (selected?.running || selected?.acquiring);
     stopControl.closest('.sim2real-section').inert = !controlling;
     const copy = msg.robot;
     const guidance = hasCamera ? copy.notebook : copy.studio;
-    if (controlling) hint.textContent = copy.holding;
+    if (controlling && selected.compensatedArm) hint.textContent = copy.guiding;
+    else if (controlling) hint.textContent = copy.holding;
     else if (!remote || pending) hint.textContent = guidance;
     else hint.textContent = copy.connectedHint;
     stopControl.disabled = !!selected?.stopping;

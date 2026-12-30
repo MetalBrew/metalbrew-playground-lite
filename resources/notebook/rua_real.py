@@ -10,7 +10,7 @@ GATEWAY = """
 export function openRobot({onState,onClose}) {
   const joints = window.axes ??= [...new Set([...host.runtime().status().joints, 'head_yaw_joint', 'head_pitch_joint'])];
   const channels = (window.hand ? ['global'] : ['global','left_wrist','right_wrist']).map(s => 'observation.images.'+s);
-  let sequence = 0;
+  let sequence = 0, feedback;
   function tick() {
     sequence++;
     onState({t: sequence/60, grippers: {left:[0,0,0],right:[0,0,0]}, hands:window.fingers ? {right:[window.fingers]} : {}, joints: joints.map((name,i) =>
@@ -22,7 +22,9 @@ export function openRobot({onState,onClose}) {
     connect() {
       window.pairCount = (window.pairCount || 0) + 1;
       tick();
-      return { id:'replay', cameras:Object.fromEntries(channels.map(c=>[c,[640,360]])), joints, robot:'LV1', registered_joints:joints, gains:joints.map(()=>[20,2]),
+      // State feedback is independent of camera requests and JPEG encoding.
+      feedback = setInterval(tick, 1000/60);
+      return { id:'replay', gravity_compensation:true, cameras:Object.fromEntries(channels.map(c=>[c,[640,360]])), joints, robot:'LV1', registered_joints:joints, gains:joints.map(()=>[20,2]),
         model:window.hand?'semi_lv1_lift':'semi_lv1', link:{address:'offline',ethernet:false},
         grippers:window.hand?[]:['left'], wuji_hand2:window.hand?['left','right']:['right'] };
     },
@@ -33,7 +35,16 @@ export function openRobot({onState,onClose}) {
         tick();
       }
     },
-    async request(op,{name,joints:selection,hands}={}) {
+    async request(op,{name,joints:selection,hands,compensatedArm,side}={}) {
+      if (op==='hold') {
+        if (side !== window.guided) throw Error('Wrong arm');
+        window.guided = null;
+        return true;
+      }
+      if (op==='release' && compensatedArm) {
+        window.guided = compensatedArm;
+        return {compensatedArm};
+      }
       if(op==='acquire') {
         window.requested = selection;
         return {lease:'offline',joints:selection,hands};
@@ -55,7 +66,7 @@ export function openRobot({onState,onClose}) {
       tick();
       return {sequence, jpeg:new Uint8Array(await image.arrayBuffer())};
     },
-    async disconnect() { this.close(); }, close() { onClose(); }
+    async disconnect() { this.close(); }, close() { clearInterval(feedback); onClose(); }
   };
 }
 """
@@ -203,6 +214,8 @@ assert np.allclose(raw.calibrated().K,lk)""")
 assert list(views)==['left'] and f is views['left']
 assert 0 <= f.time <= robot.monitor()["time"]""")
     page.evaluate("window.drop=false")
+    badge = page.locator(".cr-robot strong")
+    assert "IDLE" in badge.inner_text(), badge.inner_text()
     check("""p=robot.goto(by=[0,-.24,0],side="left",dry_run=True)
 assert not p.ok and not p.submitted and "Self-collision" in p.why, p
 for action in ("goto","write","launch"):
@@ -238,6 +251,7 @@ print(s.chains["left"])""")
       requested.some(n=>n.startsWith('right_')) && requested.length===17 &&
       requested.length===lastRows.length &&
       requested.some((n,i)=>n.startsWith('waist_') && Math.abs(lastRows[i][2])>.00001)""")
+    assert "RUN · RUA" in badge.inner_text()
     check("""robot.watch_grip("left")
 robot.track("left",(40,20,85,100))
 for _ in range(40):
@@ -316,7 +330,23 @@ else:
     raise AssertionError("motion before review delivery")
 assert robot.camera('head').sync=='current-state-estimate'""")
     assert page.evaluate("!window.unexpected")
-    page.evaluate("h.close();host.runtime().endAgentTask(signal);window.hand=true")
+    page.evaluate("h.close();host.runtime().endAgentTask(signal);window.moving=false")
+    assert "RUN · Playground" in badge.inner_text()
+    page.locator("#create-tab-1").click()
+    page.evaluate("""async () => {
+      const result = await host.runtime().runCode(`from metalbrew import robot
+robot.gravity_compensation("left")
+assert robot.compensated_arm == "left"`, 'arm', 'user');
+      if (!result.success) throw Error(result.output);
+    }""")
+    assert "RUN · 工作区" in badge.inner_text()
+    assert page.evaluate("window.guided === 'left'")
+    page.locator(".workspace-robots .release-control").click()
+    page.wait_for_function(
+        "window.guided === null && document.querySelector('.cr-robot strong').textContent.includes('RUN · Playground')"
+    )
+    page.locator("#create-tab-0").click()
+    page.evaluate("window.hand=true")
     page.locator(".sim2real-entry").click()
     assert page.locator(".sim2real-devices").is_visible()
     page.locator(".sim2real-devices button").last.click()

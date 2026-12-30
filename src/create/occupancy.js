@@ -1,17 +1,31 @@
 import { element } from '../ui/controls.js';
 import { horizontalList } from '../ui/list.js';
-import { locale } from '../locales/index.js';
+import LinkBreak from '@icon-park/svg/es/icons/LinkBreak';
+import { renderGlyph } from '../ui/lite-icons.js';
+import { locale, msg } from '../locales/index.js';
 
 const colorOf = (robot) => robot.color || '#25c5ce';
 
 export function robotChip(robot) {
-  const chip = element('span', 'robot-chip', robot.id);
+  const chip = element('span', 'robot-chip');
+  chip.append(element('bdi', '', robot.id));
   chip.dataset.id = robot.id;
   if (robot.backend === 'real') chip.append(element('span', 'real-badge', 'REAL'));
   chip.style.setProperty('--robot-color', colorOf(robot));
   chip.title = robot.id + ' · ' + (locale === 'zh' ? '控制中' : 'In control');
   chip.setAttribute('aria-label', chip.title);
+  if (robot.release) chip.append(releaseButton(robot));
   return chip;
+}
+
+export function releaseButton(robot) {
+  const button = element('button', 'release-control');
+  button.type = 'button';
+  button.title = robot.id + ' · ' + msg.createMode.releaseControl;
+  button.setAttribute('aria-label', button.title);
+  button.innerHTML = renderGlyph(LinkBreak, 14);
+  button.onclick = robot.release;
+  return button;
 }
 
 export function robotTrack(row) {

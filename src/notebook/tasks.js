@@ -69,6 +69,10 @@ export function agentTasks({
       execution,
       permission,
       interrupt,
+      stopMotion() {
+        if (execution.owner === 'rua') interruptRua(msg.robot.ended);
+        else if (execution.owner) stop(msg.robot.ended, true);
+      },
       interruptControl(reason, event) {
         if (chat.binding)
           return event === 'command-rejected' ? interruptRua(reason) : chat.task?.stop(reason);
@@ -91,11 +95,11 @@ export function agentTasks({
       release(id, true);
       send('interrupt-rua', { session: id });
     }
-    function stop(reason) {
+    function stop(reason, retain = false) {
       if (!execution.owner) return;
       execution.cancel(reason);
       if (interrupt) interrupt[0] = 2;
-      send('stop', { session: id });
+      send('stop', { session: id, ...(retain && { retain }) });
     }
     function run({ cells, name, fast, restart, rua }) {
       signal.throwIfAborted();

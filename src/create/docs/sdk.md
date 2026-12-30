@@ -117,7 +117,7 @@ else:
   省略地址时取任务开始时选中的设备。断线后原句柄失效。不同真机的控制周期独立。
 - 普通聊天或 Notebook 可以分别创建 `cyan = RUA(instance="Cyan")` 和 `amber = RUA(instance="Amber")`，也可以按当前连接 ID 指定真机。每个对象的动作同步执行，切换顶栏选中项不会改变绑定。设备被替换或重连后，按当前 ID 重新创建对象。需要同一仿真周期控制多机时，用上面的 `Robot` 和 `scene.run`。
   相机返回的 `frame.instance` 可用于检查来源。
-- **控制会话**　`session()` 管理当前控制循环。Playground 任务结束时释放浏览器内部占用，SIM 状态由浏览器维护，REAL 应用生命周期由 OS 管理。
+- **控制会话**　`session()` 管理当前控制循环。工作区跨单元保留机器人。点右侧栏机器人名称旁的释放图标交给其他会话。回到 IDLE 需单独退出 Playground。
   SIM 和 REAL 支持 `position_filter`，`loop` 或 `run` 可用 `torque_compensation` 提供补偿上下文。
 
 ## Lite 新增接口
@@ -414,6 +414,29 @@ Notebook 和原生 SDK 不提供页面会话工具。
 这些气泡与名称标签只在页面显示，不进入机器人相机画面。
 
 ## 关节与控制会话
+
+单纯读取反馈或相机不会占用机器人。首次控制后进入 RUN。每台机器人同时只接受一个控制方。
+
+- **结束指令**　退出 Python 的 `with robot.session()` 或停止当前单元后，工作区保留控制权，可在下一格继续操作。
+- **交给其他会话**　点右侧栏机器人名称旁的释放图标。Agent 和 RUA 在任务结束时自动释放。若正在手动移动手臂，先扶稳并等待位置控制恢复。界面显示 `RUN · Playground` 后，其他会话可从当前目标接管。
+- **回到 IDLE**　先取下工具，清空回程路径。REAL 在机器人菜单点「回到 IDLE」，SIM 在机器人交互屏退出应用。回程中手臂会移动，夹爪可能张开。REAL 保留配对，等机器人实际停稳后再靠近。
+
+需要手动移动时，先托稳手臂，在控制循环外运行下面的代码。一次只能选择一侧，参数为 `"left"` 或 `"right"`。
+
+```python
+from metalbrew import robot
+robot.gravity_compensation("right")
+```
+
+等调用返回后再移动。该臂的位置刚度逐渐降为零，保留阻尼。SIM 或机端按反馈逐周期重算重力矩。补偿持续跨越单元，可以读取相机和关节。其他关节和夹爪保留目标。载荷、摩擦和模型误差可能引起漂移，全程都要扶稳。
+
+调整结束后，在下一格运行以下代码。等位置控制恢复后再松手或执行新的运动。
+
+```python
+side = robot.compensated_arm
+if side is not None:
+    robot.hold_position(side)
+```
 
 [机器人入口](../../sdk/metalbrew.py)导出 `Robot`、`real`、`sim` 和 `Pose`。以下用同步入口举例。
 

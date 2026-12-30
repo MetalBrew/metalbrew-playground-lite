@@ -106,7 +106,8 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
   function sendRequest(op, args = {}) {
     if (op === 'release' || op === 'exit') {
       pendingCommand = undefined;
-      if (op === 'release' && !args.rows && lastCommand?.lease === args.lease) args = lastCommand;
+      if (op === 'release' && !args.compensatedArm && !args.rows && lastCommand?.lease === args.lease)
+        args = lastCommand;
       if (args.rows) args.sequence = ++sequence;
       lastCommand = undefined;
     }

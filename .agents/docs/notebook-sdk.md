@@ -4,7 +4,7 @@
 
 ## 接入和职责
 
-OS 的 `metalbrew_sdk` 是唯一源码。运行 `npm run prepare:python` 时，脚本通过 pip 将 PyPI 上 `metalbrew==0.0.1.dev0` 的最新构建装入临时目录，再提取浏览器模块并生成索引到 `src/sdk/`。缺少 pip 时，脚本会下载并校验 pip wheel，在临时目录中加载。`src/sdk/` 由构建覆盖，不提交。桌面和浏览器共用 `metalbrew`，Pyodide 通过 `web/bridge.py` 调用 JS 宿主。
+OS 的 `metalbrew_sdk` 是唯一源码。运行 `npm run prepare:python` 时，脚本通过 pip 将 PyPI 上 `metalbrew==0.0.1.dev0` 的最新构建装入临时目录，再提取浏览器模块并生成索引到 `src/sdk/`。若 wheel 尚未包含单臂补偿接口，构建时对临时副本应用 OS 导出的 [SDK 补丁](../../resources/notebook/sdk-arm-control.patch)，将补丁摘要写入 build.json。缺少 pip 时，脚本会下载并校验 pip wheel，在临时目录中加载。`src/sdk/` 由构建覆盖，不提交。桌面和浏览器共用 `metalbrew`，Pyodide 通过 `web/bridge.py` 调用 JS 宿主。
 构建脚本读取 pip 安装报告，将实际 wheel 的版本、构建号、文件名和 SHA-256 写入 `src/sdk/build.json`。此记录不锁定 wheel。构建详情和会话导出的 `session.json` 共用构建信息。更新 SDK 时同步检查双语例程、工作区模板和[旧工作区脚本迁移指南](../../src/create/docs/sdk.md#旧工作区脚本迁移)。
 
 [metalbrew_playground](../../src/python/metalbrew_playground/) 提供 Notebook 内核。多机器人仿真从 `metalbrew` 导入 `scene`。内核为 `CameraFrame` 的 PNG 输出附加 `frameSize` 和 `previewSize`，均按宽、高排列。Notebook 和全局 Agent 复用同一份输出，不重复编码原图。
@@ -17,7 +17,7 @@ OS 的 `metalbrew_sdk` 是唯一源码。运行 `npm run prepare:python` 时，�
 - 各例程按现行入口组织双语 `home_zh.html`、`home_en.html`、可选的 `notebook.ipynb` 及必要的 Python 模块，如 `geometry.py`。
   例程通用的教程原语才放进公共 Python 包。
 - [场景入口](../../src/scenes/index.js) 自动加载当前语言的文档及例程目录直属的 `.py` 文件，无需单独的 `index.js`。
-  私有模块用 `metalbrew_playground.scenes.<例程ID>.<模块>` 区分归属。环境状态由物理扩展管理并支持停止、检查点和恢复。环境与视图之间的桥接只服务于模拟和显示。
+  例程目录中的 Python 私有模块按文件名直接导入。环境状态由物理扩展管理并支持停止、检查点和恢复。环境与视图之间的桥接只服务于模拟和显示。
   JS 与 Python 桥接变化时同步 [类型声明](../../src/python/) 和受影响调用。
 - 在 [工作区配置](workspace-runtime-plan.md) 选择对应模型和控制模式。仅声明启动必需的包。脚本使用基础 Pyodide、NumPy 和 SDK。Notebook 单元和显式富输出脚本按需在同一解释器内加载 IPython 和控件。
   Pillow、OpenCV、SciPy、Matplotlib 保留同源 wheel，首次静态导入或 SDK 相机调用时才加载。
@@ -70,8 +70,8 @@ RUA 观测按关节链顺序列出实测角，首次附限位。在[「能力」
 用户可切换会话分别安排任务，运行中的 RUA 在下次模型请求时收到新留言，空闲的 RUA 在下轮对话接收。从任一机器人入口查看公共留言板或一段私聊后，其他入口会同步清除该会话的未读绿点。
 用户查看记录不影响机器人接收消息。`team.wake` 可启动或唤醒队友，默认附上本轮用户原话。私信留言按需附上，公共留言不附加。委派保留发送方署名，沿用各机器人的控制权限。详见 [RUA 协作接口](../../src/create/docs/sdk.md#rua-会话协作)。
 
-SIM 顶栏和交互屏在 RUN 时显示遥操、工作区、全局会话或 RUA。Python 的 `session()` 管理当前控制循环，同一任务可多次调用工具。应用释放控制权后，SIM 立即回到 IDLE 并平滑恢复待机姿态。
-REAL 由 OS 的 Playground 应用管理。同页任务结束或取消只交还写入权。单元格之间、Agent 思考和 RUA 多轮操作期间保持 RUN 与最后目标。
+SIM 和 REAL 共用[控制会话](../../src/control/session.js)。Playground 管理应用的 RUN 周期。工作区、Agent、RUA 按机器人互斥，SIM 遥操也遵守相同的占用规则。Python 的 `session()` 只管理本段控制循环。纯读取不申请控制权。
+工作区在单元之间保留占用。右侧栏可单独释放一台机器人，Agent 和 RUA 在任务结束时释放。若处于持续重力补偿，先恢复当前位置的控制并等待确认。无人占用时显示 RUN · Playground，下一位从当前目标接管。SIM 从交互屏退出应用才回到 IDLE。
 离开例程或点击连接面板的「回到 IDLE」时，结束 RUN，保留配对，由 OS 恢复待机，不请求失能。断开和故障由机端处理。REAL 的全局会话按每段代码执行已有的权限检查，RUA 会话沿用独立权限规则。
 需要控制末端的 SDK 脚本应在首次控制前用 `robot.eef.init()` 选择末端。
 
@@ -154,7 +154,7 @@ await robot.right_elbow.q
 | Agent 的 `simulation(action="reset")` | 释放外力，恢复物理和工作件初态，保留当前 Notebook 代码、变量和控件。 |
 | 重置工作区 | 恢复当前例程的文件和默认折叠，清空变量、回调与输出，保留 Agent 会话。仿真中恢复场景并重新运行启动单元格。 |
 | 从头运行 | 通常重建 Python 命名空间。存在跳过单元格时沿用会话，保留被跳过输出。物理回位由例程代码显式执行。 |
-| 停止、报错、结束或切换 | 释放控制和外力。正常停止保留编辑与输出，切换项目释放旧界面。停止超时可从完整检查点重建 Worker。 |
+| 停止、报错、结束或切换 | 结束本段指令并释放外力。工作区停止执行后保留占用、编辑与输出，切换项目释放旧界面。停止超时可从完整检查点重建 Worker。 |
 
 浏览器对象持有所属环境代次。旧环境的设备、模型和场景 IO 退出后不可再使用，已复制的数值数据仍可复用。
 
@@ -165,7 +165,7 @@ await robot.right_elbow.q
 - [顶栏](../../src/ui/topbar.js) 在品牌旁提供 SIM / REAL 切换，在右侧显示仿真时长、速度、重置场景、拖拽设置、机器人、遥操与相机。各入口随场景能力显示。
   进入 SIM 时自动运行仿真，执行代码期间禁用重置场景。真机控制生效后显示设备标识和紫罗兰色提示。
 - [项目生成](../../src/workspace/project.js) 从场景入口读取当前语言的 `notebook.ipynb`和例程直属 Python 文件。
-  `metalbrew_playground` 是运行时和工作区共用的命名空间，例程私有模块放在 `scene/metalbrew_playground/scenes/<ID>/`，包根目录不放 `__init__.py` 或 `scene.py`。
+  例程根目录中的 Python 文件会原样放入工作区 `scene/`，例如 `import workflow`。不要与 SDK 或标准库模块重名。
   若项目包含 Notebook，它是工作区初始打开的文件，可以关闭、重命名、移动或删除。新增动态依赖时须确认实际项目文件。ZIP 包含工作区文件和各 Notebook 的运行输出。
   SDK、仿真扩展、运行内核、公共机器人资源与科学计算依赖单独提供，场景专属模型和资源随包导出。
 - [Worker 文件系统](../../src/workspace/filesystem.js) 挂载 `/workspace`，执行前同步编辑，执行结束收回文件变化。场景重载时重建文件树和运行状态。

@@ -1226,6 +1226,32 @@ body.mobile-workspace.is-notebook #playground > .cr-sidebar > [role='tabpanel'],
   border: 1px solid color-mix(in srgb, var(--robot-color) 72%, transparent);
   background: color-mix(in srgb, var(--robot-color) 15%, transparent);
 }
+.robot-chip:has(.release-control) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 2px 0 8px;
+  max-width: 22ch;
+}
+.workspace-robots .robot-chip > bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:is(.robot-chip, .agent-title) button.release-control {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+:is(.robot-chip, .agent-title) button.release-control:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
 .notebook-window-actions:has(.robot-chip) .notebook-execution {
   flex-shrink: 0;
 }

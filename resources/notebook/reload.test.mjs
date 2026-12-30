@@ -103,6 +103,7 @@ test('RUA keeps REAL history across projects and isolates SIM, robots and backen
   first.push({ prompt: 'Hello' });
   let stopped = 0;
   conversations.get(amber).task = {
+    item: { capabilities: { team: false } },
     stop() {
       stopped++;
     },

@@ -51,6 +51,22 @@ export function createRobot(meta, data) {
   let phase = null,
     since = data.time;
   let lowArms = null;
+  let compensatedArm = null, ramp, resolveRamp;
+  let stiffness = 1;
+  function rampArm(to) {
+    ramp = { from: stiffness, to, start: data.time };
+    return new Promise((resolve) => { resolveRamp = resolve; });
+  }
+  function finishRamp() {
+    resolveRamp?.();
+    resolveRamp = ramp = null;
+  }
+  const guided = new Uint8Array(pose.length);
+  function selectArm(side) {
+    compensatedArm = side;
+    guided.fill(0);
+    if (side) for (const i of meta.groups[side + '_arm']) guided[i] = 1;
+  }
   function capturePose() {
     meta.qadr.forEach((q, i) => {
       pose[i] = data.qpos[q];
@@ -89,11 +105,14 @@ export function createRobot(meta, data) {
     }
     return sample;
   }
-  function enter(next, app = null, ramp = null) {
-    if (state === next && task === app && phase === ramp) return;
+  function enter(next, app = null, nextPhase = null) {
+    if (state === next && task === app && phase === nextPhase) return;
+    finishRamp();
+    selectArm(null);
+    stiffness = 1;
     state = next;
     task = app;
-    phase = ramp;
+    phase = nextPhase;
     rebase();
   }
   function rebase() {
@@ -117,10 +136,14 @@ export function createRobot(meta, data) {
       rebase();
     },
     checkpoint() {
-      return { state, phase, task, error, since, lowArms, pose, sourceVelocity, fingers };
+      return { state, phase, task, error, since, lowArms, compensatedArm, ramp, stiffness, pose, sourceVelocity, fingers };
     },
     restore(saved) {
       ({ state, phase, task, error, since, lowArms } = saved);
+      finishRamp();
+      ramp = saved.ramp;
+      stiffness = saved.stiffness;
+      selectArm(saved.compensatedArm);
       pose.set(saved.pose);
       sourceVelocity.set(saved.sourceVelocity);
       if (saved.fingers.length === fingers.length) fingers.set(saved.fingers);
@@ -131,6 +154,32 @@ export function createRobot(meta, data) {
     get hold() {
       return pose;
     },
+    get compensatedArm() {
+      return compensatedArm;
+    },
+    get guided() {
+      return guided;
+    },
+    get stiffness() {
+      return stiffness;
+    },
+    compensate(side) {
+      if (state !== 'RUN' || !task || ramp) throw Error('Requires active control');
+      if (!['right', 'left'].includes(side) || !meta.groups?.[side + '_arm']?.length)
+        throw Error('Unknown arm');
+      if (compensatedArm) throw Error('Arm already controlled');
+      selectArm(side);
+      return rampArm(0);
+    },
+    async holdPosition(side) {
+      if (!side || side !== compensatedArm) throw Error('Arm is not under gravity compensation');
+      finishRamp();
+      for (const i of meta.groups[side + '_arm']) pose[i] = data.qpos[meta.qadr[i]];
+      await rampArm(1);
+    },
+    get holding() {
+      return ramp?.to === 1;
+    },
     get task() {
       return task;
     },
@@ -140,6 +189,10 @@ export function createRobot(meta, data) {
     acquire(name) {
       if (!name) return false;
       if (task === name) return true;
+      if (state === 'RUN' && !task) {
+        task = name;
+        return true;
+      }
       if (state !== 'IDLE') return false;
       if (name === 'rua') enter('RUN', name);
       else enter('BUSY', name, 'enter_app');
@@ -147,7 +200,13 @@ export function createRobot(meta, data) {
     },
     release(name) {
       if (!name || name !== task) return;
-      enter('IDLE', null, 'return_idle');
+      if (state === 'RUN') {
+        if (compensatedArm) throw Error('Restore position control before release');
+        task = null;
+      } else this.exit();
+    },
+    exit() {
+      if (state === 'RUN' || phase === 'enter_app') enter('IDLE', null, 'return_idle');
     },
     rebase,
     captureHold: capturePose,
@@ -164,11 +223,20 @@ export function createRobot(meta, data) {
       enter('FAULT');
     },
     status(period) {
-      const interval = task && task !== 'teleop' ? period : meta.dt;
+      const interval = task && task !== 'teleop' && !compensatedArm ? period : meta.dt;
       const hz = state !== 'STBY' && state !== 'FAULT' && interval > 0 ? Math.round(1 / interval) : null;
-      return { state, phase, task, elapsed: Math.max(0, data.time - since), hz, error };
+      const application = state === 'RUN' || phase === 'enter_app' ? 'playground' : null;
+      return { state, phase, application, task, compensatedArm, elapsed: Math.max(0, data.time - since), hz, error };
     },
     update() {
+      if (ramp) {
+        const t = Math.min(1, (data.time - ramp.start) / 0.4);
+        stiffness = ramp.from + (ramp.to - ramp.from) * cubic(t);
+        if (t === 1) {
+          if (ramp.to === 1) selectArm(null);
+          finishRamp();
+        }
+      }
       const elapsed = data.time - since;
       if (phase === 'ramp_down' && elapsed >= stopTime) enter('STBY');
       if (phase === 'ramp_up' && elapsed >= rampTime) enter('IDLE');

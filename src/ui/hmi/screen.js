@@ -175,14 +175,14 @@ function feedback(meta) {
   return html;
 }
 
-function appName(task) {
+export function appName(task) {
   const copy = msg.createMode;
-  const names = { agent: copy.globalChat, rua: 'RUA', workspace: copy.workspace, teleop: copy.teleop };
-  return names[task] ?? copy.idlePose;
+  const names = { agent: 'Agent', rua: 'RUA', workspace: copy.workspace, teleop: copy.teleop };
+  return names[task] ?? 'Playground';
 }
 
 function systemList(current, meta, name, glyph) {
-  const { state, task, hz, error } = current;
+  const { state, hz, error } = current;
   const copy = msg.createMode;
   const phase = {
     STBY: text('已失能', 'Disabled'),
@@ -202,7 +202,7 @@ function systemList(current, meta, name, glyph) {
   if (state === 'IDLE')
     content = button('stop', '<span>' + icon(HmiStop) + '</span>' + copy.standby, 'hmi-service hmi-end');
   if (error) content += '<div class="hmi-error">' + escape(error) + '</div>';
-  if (task) {
+  if (current.application) {
     content +=
       '<div class="hmi-task">' +
       button(
@@ -265,7 +265,7 @@ function watchList(list) {
 }
 
 function home(current, meta, name, glyph) {
-  const { state, task } = current;
+  const { state } = current;
   const cameras = meta.cameraMounts?.filter(Boolean).length ?? 0;
   const model = robotModels[meta.model];
   const hand = meta.end_effector === 'wuji_hand2';
@@ -282,7 +282,7 @@ function home(current, meta, name, glyph) {
       : '';
   const system = button('system', icon(HmiInfo, 27) + systemTitle() + icon(HmiNext, 23), 'hmi-system');
   const controls = '<div class="hmi-controls">' + system + slider + '</div>';
-  if (!task) return strip + matrix + controls;
+  if (!current.application) return strip + matrix + controls;
   const session = button(
     'task',
     '<span>' +
@@ -376,12 +376,12 @@ export function mountRobotScreen(screen, badge, control, display, onEffector) {
     const mounts = meta.cameraMounts ?? [];
     if (history.at(-1) === 'camera' && !mounts[camera]) history.pop();
     const page = history.at(-1) ?? 'home';
-    const name = appName(task);
+    const name = current.application ? appName(task) : copy.idlePose;
     const glyph = task === 'teleop' ? HmiTeleop : Connect;
     screen.dataset.page = page;
     screen.dataset.state = state;
     screen.style.setProperty('--state', colors[state]);
-    screen.toggleAttribute('data-active', Boolean(task));
+    screen.toggleAttribute('data-active', Boolean(current.application));
     if (page === 'home') {
       panel.innerHTML = home(current, meta, name, glyph);
       lockTools();
@@ -417,10 +417,10 @@ export function mountRobotScreen(screen, badge, control, display, onEffector) {
         '<div class="hmi-session"><span>' +
         icon(glyph, 60) +
         '</span><time></time></div>' +
-        button('stop', icon(HmiStop) + text('停止', 'Stop'), 'hmi-action');
+        button('stop', icon(HmiStop) + copy.stopTask, 'hmi-action');
     } else if (page === 'stop') {
       panel.innerHTML =
-        heading(task ? copy.stopTask : copy.standby) +
+        heading(current.application ? copy.stopTask : copy.standby) +
         '<div class="hmi-confirm"><span>' +
         icon(HmiStop, 60) +
         '</span>' +
@@ -428,7 +428,7 @@ export function mountRobotScreen(screen, badge, control, display, onEffector) {
         '<time></time></div>' +
         button(
           'accept',
-          icon(HmiStop) + (task ? copy.confirmStop : text('确认退出', 'Confirm exit')),
+          icon(HmiStop) + (current.application ? copy.confirmStop : text('确认退出', 'Confirm exit')),
           'hmi-action',
         );
     }
@@ -464,7 +464,7 @@ export function mountRobotScreen(screen, badge, control, display, onEffector) {
     if (id === 'idle') return control({ type: 'idle' });
     if (id === 'accept') {
       history.pop();
-      control({ type: current.task ? 'task-stop' : 'standby' });
+      control({ type: current.application ? 'task-stop' : 'standby' });
     } else if (id === 'back') history.pop();
     else if (id.startsWith('view-')) {
       camera = Number(id.slice(5));

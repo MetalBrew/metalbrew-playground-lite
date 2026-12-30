@@ -49,10 +49,7 @@ export async function projectSources(entry) {
     ...modules.map(([, load]) => load()),
   ]);
   const pythonModules = Object.fromEntries(
-    modules.map(([path], i) => [
-      `metalbrew_playground.scenes.${entry.id}.${path.slice(root.length, -3)}`,
-      files[i],
-    ]),
+    modules.map(([path], i) => [path.slice(root.length, -3), files[i]]),
   );
   return { entry, homes: { zh, en }, notebook: source && JSON.parse(source), pythonModules };
 }

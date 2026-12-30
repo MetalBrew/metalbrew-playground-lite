@@ -162,8 +162,11 @@ export function codeFoldButton(expand, action, sourceId) {
 
 export function updateCodeFold(row, editor, folded, selector, previewLines = 5) {
   const lineHeight = parseFloat(getComputedStyle(editor.contentDOM).lineHeight);
-  const previewHeight = previewLines * lineHeight + 22;
-  const available = Math.max(editor.contentHeight, editor.state.doc.lines * lineHeight) > previewHeight + 1;
+  const hideSource = previewLines === 0;
+  const previewHeight = hideSource ? 36 : previewLines * lineHeight + 22;
+  const available =
+    hideSource || Math.max(editor.contentHeight, editor.state.doc.lines * lineHeight) > previewHeight + 1;
+  row.classList.toggle('is-source-hidden', hideSource && folded);
   const collapsed = available && folded;
   row.querySelector('.cell-source').style.height = `${collapsed ? previewHeight : editor.dom.offsetHeight}px`;
   row.classList.toggle('is-collapsed', collapsed);

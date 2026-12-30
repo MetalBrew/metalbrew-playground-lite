@@ -14,7 +14,7 @@ import { createPanelFocus } from './focus-backdrop.js';
 import { glyph, icon } from './lite-icons.js';
 import { attachPopover, button, element, rangeDetent } from './controls.js';
 import './topbar.css';
-import { mountRobotScreen } from './hmi/screen.js';
+import { mountRobotScreen, appName } from './hmi/screen.js';
 
 export function createTopbar({
   interaction,
@@ -265,6 +265,13 @@ export function createTopbar({
       if (time.textContent !== stamp) time.textContent = stamp;
       const value = Number.isFinite(speed) ? speed.toFixed(1) + '×' : '—';
       if (rate.textContent !== value) rate.textContent = value;
+    },
+    remoteStatus(device, owner) {
+      if (!physical || selected?.id !== device.id) return;
+      const state = device.idleError ? 'FAULT' : device.stopping || device.acquiring && !device.running
+        ? 'BUSY' : device.running ? 'RUN' : 'IDLE';
+      badge.dataset.state = state;
+      badge.textContent = 'REAL · ' + state + (state === 'RUN' ? ' · ' + appName(owner) : '');
     },
     environment(real) {
       if (physical === real) return;

@@ -367,7 +367,7 @@ test('Every bundled notebook keeps its private modules separate from the runtime
     optimizeDeps: { noDiscovery: true },
   });
   t.after(() => server.close());
-  const { createProject } = await server.ssrLoadModule('/src/workspace/project.js');
+  const { createProject, projectSources } = await server.ssrLoadModule('/src/workspace/project.js');
   const sample = createProject({
     entry: { id: 'test', config: { home: 'scene/ui/home_{lang}.html', objects: 'scene/models/objects.xml' } },
     homes: { zh: '<h1>测试</h1>', en: '<h1>Test</h1>' },
@@ -380,14 +380,10 @@ test('Every bundled notebook keeps its private modules separate from the runtime
   for (const name of readdirSync('src/scenes')) {
     const dir = 'src/scenes/' + name + '/';
     if (!existsSync(dir + 'zh/notebook.ipynb')) continue;
-    const pythonModules = Object.fromEntries(
-      readdirSync(dir)
-        .filter((path) => path.endsWith('.py'))
-        .map((path) => [
-          'metalbrew_playground.scenes.' + name + '.' + path.slice(0, -3),
-          readFileSync(dir + path, 'utf8'),
-        ]),
-    );
+    const privateFiles = readdirSync(dir).filter((path) => path.endsWith('.py'));
+    const { pythonModules } = await projectSources({ id: name });
+    for (const path of privateFiles)
+      assert.equal(pythonModules[path.slice(0, -3)], readFileSync(dir + path, 'utf8'));
     for (const lang of ['zh', 'en']) {
       const notebook = JSON.parse(readFileSync(dir + lang + '/notebook.ipynb', 'utf8'));
       const config = JSON.parse(readFileSync(dir + 'playground.json', 'utf8'));

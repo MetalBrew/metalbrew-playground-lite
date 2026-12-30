@@ -73,3 +73,41 @@ test('REAL hand feedback reports missing data without stopping an unrelated leas
   assert.deepEqual(robot.handFeedback(0), [angles, undefined, '']);
   assert.equal(robot.active, true);
 });
+
+test('ending a writer retains the acknowledged arm until gateway standby', async () => {
+  const sent = [],
+    joints = ['elbow'];
+  const remote = createRemote((type, data) => sent.push(data), { joints }, { joints });
+  await assert.rejects(remote.gravityCompensation('left', joints));
+  assert.equal(sent.length, 0);
+  remote.info.gravity_compensation = true;
+  const pending = remote.gravityCompensation('left', joints);
+  remote.response({ request: sent[0].request, result: { compensatedArm: 'left' } });
+  await pending;
+  remote.stop();
+  assert.equal(remote.active, false);
+  assert.equal(remote.compensatedArm, 'left');
+  remote.controlEvent({ event: 'standby' });
+  assert.equal(remote.compensatedArm, null);
+});
+
+test('the same REAL workspace can resume motion only after a confirmed hold', async () => {
+  const sent = [],
+    joints = ['elbow'];
+  const remote = createRemote(
+    (type, data) => sent.push(data),
+    { joints, compensatedArm: 'right' },
+    { joints },
+  );
+  await assert.rejects(remote.holdPosition('left'));
+  const pending = remote.holdPosition('right');
+  assert.equal(sent[0].op, 'hold');
+  await assert.rejects(remote.start(null, [], true, joints));
+  remote.response({ request: sent[0].request, result: true });
+  await pending;
+  assert.equal(remote.compensatedArm, null);
+  const next = remote.start(null, [], true, joints);
+  remote.response({ request: sent[1].request, result: { lease: 'next', joints, hands: [] } });
+  await next;
+  assert.ok(remote.active);
+});

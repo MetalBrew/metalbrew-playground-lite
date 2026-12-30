@@ -284,9 +284,11 @@ export default {
     noRobot: 'No robots',
     idle: 'Enter idle',
     standby: 'Exit idle',
+    releaseControl: 'Release control and keep RUN active',
+    compensationUnsupported: 'Update the robot gateway to use continuous gravity compensation.',
     idlePose: 'Idle pose',
-    stopTask: 'Stop task',
-    confirmStop: 'Confirm stop',
+    stopTask: 'Return to IDLE',
+    confirmStop: 'Confirm return to IDLE',
     screenBack: 'Back',
     currentTask: 'Current task',
     more: 'More',
@@ -944,6 +946,8 @@ export default {
     basics: 'Basic Examples',
     basicsHint: 'Learn Python robot control, from joint feedback to visual localization.',
     automation: 'Automation',
+    calibration: 'Calibration',
+    calibrationHint: 'Calibrate wrist cameras and check tool positioning against a fixture.',
     automationHint: 'Find an object, pick it up and place it at a target.',
     creative: 'Studios',
     detection: 'Detect people in the video',
@@ -973,6 +977,7 @@ export default {
     notebook: 'Pairing switches to REAL, where code can move the robot. Switching modes stops running code.',
     studio:
       'After pairing, Playground switches to REAL mode. The robot will perform the motions you play.',
+    guiding: 'Support the guided arm and restore position control before moving. Clear the path before returning to IDLE.',
     holding:
       'The robot keeps its last target pose after a task or a switch to SIM. Select “Return to IDLE” to end control.',
     connectedHint:

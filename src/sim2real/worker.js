@@ -19,6 +19,7 @@ export function createRemote(send, info, meta, onState) {
     lease,
     activation,
     fault;
+  let compensatedArm = info.compensatedArm ?? null;
   let body = true,
     commandRows,
     rows;
@@ -91,6 +92,22 @@ export function createRemote(send, info, meta, onState) {
     status,
     read,
     stop,
+    get compensatedArm() {
+      return compensatedArm;
+    },
+    async gravityCompensation(side, joints) {
+      if (!info.gravity_compensation) throw Error(msg.createMode.compensationUnsupported);
+      if (compensatedArm === side) return;
+      if (compensatedArm || lease || activation) throw Error(msg.robot.active);
+      const result = await request('gravityCompensation', { side, joints });
+      if (result?.compensatedArm !== side) throw Error(msg.robot.ended);
+      compensatedArm = side;
+    },
+    async holdPosition(side) {
+      if (!side || compensatedArm !== side) throw Error(msg.robot.ended);
+      if (await request('hold', { side }) !== true) throw Error(msg.robot.ended);
+      compensatedArm = null;
+    },
     get active() {
       return !!lease && !activation;
     },
@@ -104,6 +121,7 @@ export function createRemote(send, info, meta, onState) {
       onState?.(state);
     },
     controlEvent(event) {
+      if (event.event === 'standby') compensatedArm = null;
       if (!lease || event.lease !== lease) return;
       if (!fault || event.event === 'standby') fault = new Error(event.error);
     },
@@ -114,7 +132,7 @@ export function createRemote(send, info, meta, onState) {
       else task?.resolve(result);
     },
     async start(kind, handSides, controlBody, selection) {
-      if (activation || lease) throw new Error(msg.robot.active);
+      if (compensatedArm || activation || lease) throw new Error(msg.robot.active);
       const grippers = kind === 'gripper',
         wuji = kind === 'wuji_hand2',
         lift = kind === 'lift' && info.lift;

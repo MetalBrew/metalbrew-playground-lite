@@ -523,7 +523,7 @@ assert placement.error_m < .004""")
         return ['cylinder', 'pad'].map(id => bodies.find(b => b.name === 'objects/' + id).position);
     }""")
     page.wait_for_function("host.runtime().status().simulation.robot.task === null")
-    assert page.evaluate("host.runtime().status().simulation.robot.state") == "IDLE"
+    assert page.evaluate("host.runtime().status().simulation.robot.state") == "RUN"
     xy = dist(cylinder[:2], pad[:2])
     height = cylinder[2] - pad[2]
     if xy > 0.005 or abs(height - 0.0314) > 0.002:

@@ -12,6 +12,7 @@ export function openDevice() {
     connectionId: {},
     async acquire(args, current) {
       const previous = item.acquiring;
+      if (item.compensatedArm && !item.releasing) throw Error(msg.robot.guiding);
       if (item.lease || previous?.current()) throw Error(msg.robot.active);
       if (previous?.request) {
         await Promise.allSettled([previous.request]);
@@ -23,7 +24,7 @@ export function openDevice() {
       try {
         if (item.stopping) await item.stopping;
         if (item.releasing) await item.releasing;
-        if (item.acquiring !== attempt || !current()) throw Error(msg.robot.ended);
+        if (item.acquiring !== attempt || !current() || item.compensatedArm) throw Error(msg.robot.ended);
         attempt.request = item.connection.request('acquire', args);
         const result = await attempt.request;
         if (item.acquiring !== attempt) throw Error(msg.robot.ended);
@@ -44,10 +45,38 @@ export function openDevice() {
     release(lease, final) {
       if (!lease || item.lease !== lease) return;
       item.lease = null;
-      item.releasing = item.connection.request('release', final ?? { lease }).finally(() => {
-        item.releasing = null;
-      });
+      item.releasing = item.connection
+        .request('release', final ?? { lease })
+        .then((result) => {
+          if (final?.compensatedArm) {
+            if (result?.compensatedArm !== final.compensatedArm || !item.running || item.stopping)
+              throw Error(msg.robot.ended);
+            item.compensatedArm = result.compensatedArm;
+          }
+          return result;
+        })
+        .finally(() => {
+          item.releasing = null;
+          pool.listener?.refresh();
+        });
       item.releasing.catch(report);
+      return item.releasing;
+    },
+    async holdPosition(side) {
+      if (item.releasing) await item.releasing;
+      if (!side || item.compensatedArm !== side || !item.running || item.stopping)
+        throw Error(msg.robot.ended);
+      item.releasing = item.connection
+        .request('hold', { side })
+        .then((result) => {
+          if (result !== true || !item.running) throw Error(msg.robot.ended);
+          item.compensatedArm = null;
+          return true;
+        })
+        .finally(() => {
+          item.releasing = null;
+          pool.listener?.refresh();
+        });
       return item.releasing;
     },
     idle() {
@@ -64,6 +93,7 @@ export function openDevice() {
         item.stopping.catch((reason) => {
           item.idleError = reason;
           report(reason);
+          pool.listener?.refresh();
         });
       }
       pool.listener?.control?.({ event: 'standby', lease, error: msg.robot.ended }, item);
@@ -79,6 +109,7 @@ export function openDevice() {
     if (!item.running) return;
     await item.connection.request('exit');
     item.running = false;
+    item.compensatedArm = null;
   }
   function report(reason) {
     if (pool.devices.has(item.connection)) pool.listener?.error(item.id + ' · ' + reason.message);
@@ -86,6 +117,7 @@ export function openDevice() {
   function standby() {
     item.acquiring = item.lease = null;
     item.idleError = null;
+    item.compensatedArm = null;
     item.running = false;
     pool.listener?.refresh();
   }
@@ -95,7 +127,7 @@ export function openDevice() {
       pool.listener?.state?.(value, item);
     },
     onControl(event) {
-      if (event.lease && item.lease !== event.lease) return;
+      if (event.lease && item.lease !== event.lease && (item.lease || event.event !== 'standby')) return;
       if (event.event === 'standby') standby();
       pool.listener?.control?.(event, item);
     },

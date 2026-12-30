@@ -72,6 +72,20 @@ with TemporaryDirectory(dir=sdk.parent) as directory:
         "wheel": filename,
         "sha256": download["archive_info"]["hashes"]["sha256"],
     }
+    # Carry the exact browser SDK delta until the OS wheel includes both methods.
+    robot = package / "web/robot.py"
+    if "def gravity_compensation(" not in robot.read_text():
+        patch = Path(__file__).with_name("sdk-arm-control.patch").resolve()
+        subprocess.run(
+            ["git", "apply", "--no-index", f"--directory={source.relative_to(root).as_posix()}", str(patch)],
+            cwd=root,
+            check=True,
+        )
+        build["patch"] = sha256(patch.read_bytes()).hexdigest()
+    api = robot.read_text()
+    for method in ("gravity_compensation", "hold_position", "compensated_arm"):
+        if f"def {method}(" not in api:
+            raise RuntimeError(f"Missing SDK method {method}")
     (bundle / "build.json").write_text(json.dumps(build) + "\n")
     (source / "metalbrew.py").rename(bundle / "metalbrew.py")
     for name in ("web", "rua", "camera", "geometry.py", "robot.py", "trajectory.py"):

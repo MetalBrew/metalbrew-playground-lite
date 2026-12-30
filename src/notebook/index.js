@@ -209,12 +209,13 @@ export function createNotebook({
       owners.set(robot, session);
     } else if (owners.get(robot) === session) owners.delete(robot);
     else return;
+    refreshControl();
     const color =
       backend === 'real'
         ? roster().real.find((r) => r.id === robot)?.color
         : latestMeta.robots?.find((r) => r.id === robot)?.color;
     if (task) {
-      if (active) task.chat.robots.set(robot, { id: robot, color, backend });
+      if (active) task.chat.robots.set(robot, { id: robot, color, backend, release: () => releaseRobot(robot, session) });
       else task.chat.robots.delete(robot);
       task.chat.task?.changed();
       taskChanged();
@@ -222,9 +223,30 @@ export function createNotebook({
       const row = elements?.detail.querySelector('.workspace-robots');
       if (!row) return;
       const track = robotTrack(row);
-      if (active) track.append(robotChip({ id: robot, color, backend }));
-      else [...track.children].find((chip) => chip.dataset.id === robot)?.remove();
+      const chip = [...track.children].find((item) => item.dataset.id === robot);
+      if (!active) return chip?.remove();
+      if (chip) return;
+      track.append(robotChip({ id: robot, color, backend, release: () => releaseRobot(robot, session) }));
     }
+  }
+  function refreshControl() {
+    if (!topbar || backend !== 'real' || !remote) return;
+    const session = owners.get(remote.id);
+    const owner = session === 'workspace' ? session : session && (tasks.get(session)?.chat.binding ? 'rua' : 'agent');
+    topbar.remoteStatus(remote, owner);
+  }
+  function releaseRobot(robot, session) {
+    if (owners.get(robot) !== session) return;
+    if (session === 'workspace') stop();
+    else tasks.get(session)?.stopMotion();
+    send('release-control', { session, robot });
+  }
+  function exitRobot(id) {
+    if (backend === 'real') return paired.find((device) => device.id === id)?.idle();
+    const owner = owners.get(id);
+    if (owner) releaseRobot(id, owner);
+    else create?.leaveTeleop();
+    control({ type: 'task-stop', robot: id });
   }
   function releaseSession(session, retain = false) {
     for (const route of routes.values()) if (route.lease?.session === session) releaseRemote(route);
@@ -249,6 +271,7 @@ export function createNotebook({
     notice.querySelector('[data-real-id]').textContent = remote?.id || '';
     topbar.environment(real);
     topbar.instances(real ? paired.map(realRobot) : latestMeta.robots, real ? remote?.id : selected, real);
+    refreshControl();
     topbar.refreshLayout();
     cameraUI?.refresh();
     updateReset();
@@ -406,6 +429,7 @@ export function createNotebook({
       editor,
       folds.get(id) ?? !!c.metadata?.metalbrew?.collapsed,
       '[data-nb="toggle-cell"]',
+      c.metadata?.metalbrew?.previewLines === 0 ? 0 : undefined,
     );
   }
 
@@ -560,7 +584,7 @@ export function createNotebook({
     tasks.dispose();
     releaseSession('workspace');
     permission.end();
-    releaseRemote();
+    closeRoutes();
     create?.stopAgent({ reason: message });
     execution.finish(false, message);
     follow?.finish();
@@ -732,7 +756,7 @@ export function createNotebook({
         queueOutput({ cell: data.cell, kind: 'stream', content: { name: data.name, text: data.text } });
       } else if (data.type === 'finished') {
         permission.end();
-        releaseSession('workspace');
+        releaseSession('workspace', true);
         cancelRecovery();
         const version = outputGeneration;
         void outputQueue.then(() => {
@@ -1046,7 +1070,7 @@ export function createNotebook({
     follow?.cancel();
     if (!busy) return;
     permission.end();
-    releaseSession('workspace');
+    releaseSession('workspace', true);
     runtime.stop();
     setStatus(msg.common.stopping);
     forceInput?.cancel();
@@ -1198,7 +1222,7 @@ export function createNotebook({
             const status = latestFrame.status.robots[selected];
             if (owners.has(selected) || status?.task)
               return ui.toast(selected + ' · ' + msg.kernel.controlActive);
-            if (status?.state !== 'IDLE') return ui.toast(selected + ' · ' + msg.createMode.teleopIdle);
+            if (!['IDLE', 'RUN'].includes(status?.state)) return ui.toast(selected + ' · ' + msg.createMode.teleopIdle);
           }
           create.showTeleop(method, robot);
           return true;
@@ -1214,12 +1238,8 @@ export function createNotebook({
         preview: wristCameras.preview,
       },
       control(message) {
-        if (message.type === 'task-stop' && owners.has(selected))
-          interruptControl(owners.get(selected), selected + ' stopped from the SIM screen');
-        else {
-          if (message.type === 'task-stop') create?.leaveTeleop();
-          control(message);
-        }
+        if (message.type === 'task-stop') return exitRobot(backend === 'real' ? remote?.id : selected);
+        control(message);
       },
       onLayout(panel) {
         if (disposed) return;
@@ -1520,6 +1540,7 @@ export function createNotebook({
         host: topbar,
         change: syncRemote,
         state: remoteState,
+        statusChanged: refreshControl,
         hasCamera,
         switchMode: (real) => setBackend(real ? 'real' : 'sim'),
         control(event, device) {
@@ -1853,7 +1874,7 @@ export function createNotebook({
       tasks.dispose();
       releaseSession('workspace');
       permission.end();
-      releaseRemote();
+      closeRoutes();
       dismissSceneError?.();
       topbar?.dispose();
       execution.finish(false, 'Scene changed');
