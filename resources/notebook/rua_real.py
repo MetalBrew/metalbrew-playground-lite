@@ -219,7 +219,7 @@ p=robot.preview_pose({"right_elbow_joint":-.05},hand=pose,cam=robot.camera("head
 assert "thumb" in p.xyz["candidate"] and "wrist" in p.xyz["current"]
 w={"waist_pitch_joint":.01}
 for plan in (robot.write(w,dry_run=True),robot.keyframes([[.4,w]],dry_run=True)):
-    assert not plan.ok and "waist_roll_joint" in plan.why,plan
+    assert plan.ok and plan.joints==w,plan
 assert robot.keyframes([[.4,w],[.8,{"waist_roll_joint":0}]],dry_run=True).ok""")
     page.evaluate("window.missingRight=true")
     check("""robot.camera('head',raw=True)

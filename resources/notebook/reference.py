@@ -8,6 +8,7 @@ from hashlib import sha256
 from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import unquote, urlsplit
 from urllib.request import urlopen
 from xml.etree import ElementTree as ET
 
@@ -43,6 +44,8 @@ with TemporaryDirectory(dir=sdk.parent) as directory:
             "https://pypi.org/simple",
             "--target",
             directory,
+            "--report",
+            str(source / "install.json"),
             "--python-version",
             "3.14",
             "--only-binary=:all:",
@@ -59,6 +62,17 @@ with TemporaryDirectory(dir=sdk.parent) as directory:
     bundle = source / "sdk"
     modules = bundle / "metalbrew_sdk"
     modules.mkdir(parents=True)
+    (installed,) = json.loads((source / "install.json").read_text())["install"]
+    download = installed["download_info"]
+    filename = Path(unquote(urlsplit(download["url"]).path)).name
+    parts = filename.split("-")
+    build = {
+        "version": installed["metadata"]["version"],
+        "build": parts[2] if len(parts) == 6 else None,
+        "wheel": filename,
+        "sha256": download["archive_info"]["hashes"]["sha256"],
+    }
+    (bundle / "build.json").write_text(json.dumps(build) + "\n")
     (source / "metalbrew.py").rename(bundle / "metalbrew.py")
     for name in ("web", "rua", "camera", "geometry.py", "robot.py", "trajectory.py"):
         (package / name).rename(modules / name)

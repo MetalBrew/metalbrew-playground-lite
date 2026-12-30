@@ -229,7 +229,11 @@ export function createChat() {
       compacting.add(conversation);
       notice(msg.createMode.compacting, conversation, 'busy');
       const { compactHistory } = await import('./engine.js');
-      const next = await compactHistory(item, await composer.withReasoning(config), !conversation.binding);
+      const next = await compactHistory(
+        item,
+        await composer.withReasoning(config, !!conversation.binding),
+        !conversation.binding,
+      );
       if (conversation.at(-1) !== last || conversation.task) return;
       if (!next || item.messages !== history) return notice(null, conversation);
       item.debug?.record('context.compacted', { manual: true, before: history.length, after: next.messages.length });

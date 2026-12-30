@@ -95,7 +95,9 @@ export function createRemote(send, info, meta, onState) {
       return !!lease && !activation;
     },
     joint(name) {
-      return status().joints[jointIndices.get(name)]?.slice(0, 3) ?? [NaN, NaN, NaN];
+      const row = status().joints[jointIndices.get(name)];
+      if (!Number.isFinite(row?.[0])) throw Error(msg.robot.incomplete + ' · ' + name);
+      return [row[0], row[1] ?? undefined, row[2] ?? undefined];
     },
     receive(state) {
       sample = state;

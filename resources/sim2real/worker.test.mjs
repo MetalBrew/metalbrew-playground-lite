@@ -26,6 +26,13 @@ test('REAL endpoints keep independent command leases, feedback and request IDs',
   assert.equal(b.robot.active, true);
   assert.equal(b.robot.joint('elbow')[0], 0.2);
   b.robot.stop();
+  b.robot.receive({ joints: [[0.1, null, null]] });
+  assert.deepEqual(b.robot.joint('elbow'), [0.1, undefined, undefined]);
+  for (const row of [null, [null, 0, 0]]) {
+    b.robot.receive({ joints: [row] });
+    assert.throws(() => b.robot.joint('elbow'), /elbow/);
+    assert.ok(Number.isNaN(b.robot.read({ qpos: [0], qvel: [0] }).qpos[0]));
+  }
   for (const { robot, sent } of [a, b]) {
     assert.equal(sent.at(-1).lease, robot.info.id);
     assert.ok(sent.filter((row) => row.value).every((row) => row.value.lease === robot.info.id));

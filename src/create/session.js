@@ -102,7 +102,8 @@ export function createExecution(workspace, toast, mode = 'workspace') {
         for (const format of ['image/png', 'image/jpeg']) {
           const encoded = content.data?.[format];
           if (typeof encoded !== 'string') continue;
-          current.framesForChat.push({ mediaType: format, data: encoded });
+          const frameSize = content.metadata?.[format]?.frameSize;
+          current.framesForChat.push({ mediaType: format, data: encoded, frameSize });
           break;
         }
       const error = kind === 'error' || content.name === 'stderr';

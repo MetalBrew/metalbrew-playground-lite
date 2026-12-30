@@ -5,8 +5,12 @@
 ## 接入和职责
 
 OS 的 `metalbrew_sdk` 是唯一源码。运行 `npm run prepare:python` 时，脚本通过 pip 将 PyPI 上 `metalbrew==0.0.1.dev0` 的最新构建装入临时目录，再提取浏览器模块并生成索引到 `src/sdk/`。缺少 pip 时，脚本会下载并校验 pip wheel，在临时目录中加载。`src/sdk/` 由构建覆盖，不提交。桌面和浏览器共用 `metalbrew`，Pyodide 通过 `web/bridge.py` 调用 JS 宿主。
-[metalbrew_playground](../../src/python/metalbrew_playground/) 提供 Notebook 内核。多机器人仿真从 `metalbrew` 导入 `scene`。
-SDK 不反向依赖 Playground。
+构建脚本读取 pip 安装报告，将实际 wheel 的版本、构建号、文件名和 SHA-256 写入 `src/sdk/build.json`。此记录不锁定 wheel。构建详情和会话导出的 `session.json` 共用构建信息。更新 SDK 时同步检查双语例程、工作区模板和[旧工作区脚本迁移指南](../../src/create/docs/sdk.md#旧工作区脚本迁移)。
+
+[metalbrew_playground](../../src/python/metalbrew_playground/) 提供 Notebook 内核。多机器人仿真从 `metalbrew` 导入 `scene`。内核为 `CameraFrame` 的 PNG 输出附加 `frameSize` 和 `previewSize`，均按宽、高排列。Notebook 和全局 Agent 复用同一份输出，不重复编码原图。
+[metalbrew_harness](../../src/python/metalbrew_harness/) 仅由 RUA Worker 装入。每台机器人每轮使用独立的 Python 会话，保留 `robot`、`observe`、`control`、`compact` 等入口。SDK 不反向依赖 Playground。
+
+[调度器](../../src/python/metalbrew_harness/scheduler.py) 管理单动作、闭环和本地中断条件的生命周期，保留 Python 回调、生成器、结果和异常。前后台在同一解释器中协作，SDK 等待期间可以交错执行。Worker 按请求编号匹配响应，[浏览器宿主](../../src/create/rua/monitor.js) 负责设备调用、传感器订阅、时间轴和执行面板所需的状态。整轮结束时释放订阅和 Worker。
 
 - JS 宿主和编辑器、输出区、场景输入、运行调度由 [src/notebook/](../../src/notebook/) 管理。
   Pyodide 下载和会话支持由 [src/python/](../../src/python/) 提供，Notebook 和 Studio 共用。
@@ -47,7 +51,7 @@ REAL 不快进。
 RUA 开始任务后才创建任务执行环境，结束后释放。输入草稿不启动解释器。
 每轮开始时 REAL 用 `observe(None)` 仅读状态，SIM 用 `observe()`。有实际动作的代码单元结束后自动执行 `observe()`，保留各视角原帧。
 显式在最后一次动作后调用 `observe()` 可复用该次观察。自动观察更新 `s`、`views` 和 `f`，同时报告夹爪反馈或灵巧手关节、力矩和可用的指尖位置。
-自动推理强度优先选模型支持的 minimal 或 low，手动选择优先。
+RUA 未手动指定推理强度时，优先选模型支持的 minimal 或 low。
 模型流中已完成的简单语句按序执行；变量和观测只保留一轮，显式保存的 [@skill 函数](../../src/create/docs/sdk.md#rua-机器人直推)可在同一机器人会话跨轮复用。
 需要持久保存的普通脚本和结果写入工作区。不同会话共用场景和物理时钟。多个全局会话同时编辑时，不提供可能覆盖其他会话修改的整轮撤销。
 
@@ -186,6 +190,7 @@ await robot.right_elbow.q
 ## 模型传输与 RUA 验证
 
 - 「默认模型」用于设置页测试和未指定模型的会话。在会话栏选定模型后，仅该会话优先使用所选模型。后台唤起 RUA 时沿用目标会话的选择。
+- 手动推理强度按服务地址和模型保存在浏览器，同一模型的全局会话与 RUA 共用。切回默认会移除该项，模型不再支持该档时使用自动策略。「设置 → 通用」中的重置清除 Lite 的浏览器偏好、API 配置和例程偏好，保留工作区与聊天。
 - 在「模型 → 高级」查看同一供应商与模型最近一次 Agent 请求或连接测试的 Model Transport。调试数据中的 `api.transport` 记录通道、增量标记和回退原因，`api.request` 记录对应请求。每轮独立建链，历史压缩或图片窗口变化后重建。
   浏览器直连供应商。Responses 优先通过 WebSocket 子协议鉴权，握手不可用时走 HTTP。WebSocket 使用 `store=false`。HTTP 默认不允许保存，勾选后可使用 `store=true`。
   自动模式按模型和端点声明选择协议。Gemini 允许保存后优先使用 Interactions 和 `previous_interaction_id`。全局会话与 RUA 的 Responses 完整请求以一条 developer 指令开头，随后是原生压缩窗口和历史。增量通过 `previous_response_id` 只追加新增内容。无存储 HTTP 发完整历史。指令、工具定义、协议或历史变化后重新建链。原生压缩单独传顶层 instructions，避免把固定指令重复写进窗口。只有服务商在生成前明确拒绝历史过长时才可整理已完成的历史并恢复一次，执行中的动作及断流都不重放。
@@ -201,8 +206,13 @@ await robot.right_elbow.q
   | L3 | 未投递的环境变化、传感器告警、提醒、同伴消息和照片进入预算，确认投递后才消费。 |
   | L4 | Harness 保留会话媒体、完整工具日志、工作区和动作记录，按需查询。短时录像和 Python 快照仍各自遵循原窗口。 |
 
-  [主循环](../../src/create/engine.js) 优先采用服务商最近实测输入，加可见输出、仍随续接或签名块保留的推理用量和新增消息。图片归档扣除移出的图文估算，切换部署、改变工具及压缩后重新分项计量。服务商提供可对齐的逐项用量时，按当前部署和图片尺寸校准视觉开销。调试导出中的 context.budget、context.estimate、context.calibration 和 context.trigger 分别记录阈值、估算、实际输入及触发原因。缓存读取计入容量。加密协议字段只估传输体积。默认在约 70% 时寻找整理时机，硬阈值默认 90%，受配置、服务商输入上限和输出预留约束。
-  RUA 在软阈值后按运动和待投递事件决定整理时机。达到硬限制时等待已发出的动作结束，保留异步结果和最新观测，不等待传感器趋稳。
+  [主循环](../../src/create/engine.js) 优先采用服务商最近实测输入，加可见输出、仍随续接或签名块保留的推理用量和新增消息。图片归档扣除移出的图文估算，切换部署、改变工具及压缩后重新分项计量。服务商提供可对齐的逐项用量时，按当前部署和图片尺寸校准视觉开销。调试导出中的 context.budget、context.estimate、context.calibration 和 context.trigger 分别记录阈值、估算、实际输入及触发原因。缓存读取计入容量。加密协议字段只估传输体积。全局 Agent 默认在约 70% 时寻找整理时机，硬阈值默认 90%，受配置、服务商输入上限和输出预留约束。
+  RUA 的上下文浮窗显示三个实际阈值。调试记录 `context.trigger.tier` 区分三种触发方式。
+
+  - 主动（`active`）。默认达到 70% 时在消息尾部提醒一次。模型在阶段稳定时调用 `compact()`，成功单元提交请求，整批工具结果配对后整理。Python 会话、异步动作和待取结果保留。
+  - 被动（`passive`）。达到自动压缩阈值（默认 90%）且没有进行中的动作或待处理反馈时整理。为留出延后空间，该阈值最多取强制阈值的 95%，主动提醒最多取被动阈值的 85%。
+  - 强制（`forced`）。达到窗口容量的 97% 时整理，服务商输入上限和输出预留优先。等待已发出的动作结束后重新采样，无需回位或等待传感器趋稳。媒体超限或服务商在生成前拒绝超长请求也可提前触发。
+
   全局 Agent 依靠上下文预算和服务商限制管理图片。相机采集、标定、跟踪与观测归档保留原尺寸。仅向模型发送副本时缩图，单图默认长边 768，拼图长边最多 1440 且面积不超过约 39 万像素。媒体索引记录原始尺寸和缩小后的 modelSize，视觉估算与服务端分辨率校准按实际发送尺寸计算。RUA 观测的视觉软上限为 16,384 token，整理目标为 6,144 token，小窗口按硬阈值的 15% 和该值的 3/8 缩放。至少积累 24 张观测图才按估算整理，整理后至少留 8 张。历史摘要也遵循这两个下限，少于 24 张时保留全部观测图。优先保留最近的完整动作组。尚未稳定时可暂缓至软上限两倍或硬阈值的四分之一。观测编码体积超过 8 MiB 也可触发整理，同样遵循张数下限。明确的服务商张数和字节硬限制优先。用户参考图单独保留。完整图和元数据留在媒体索引，动作与标记可在调试导出的 rua/evidence 下查找。
 - 专用 RUA 按会话秒记录动作、图像和事件，SIM 使用物理时间，REAL 使用本地单调时间。回看默认对齐上一个执行结果，显式时间、动作和事件查询见 [SDK](../../src/create/docs/sdk.md#rua-机器人直推)。
   相机页的录制总开关默认开启，关闭时不注入录制技能和 Python 接口。SIM 默认勾选本体相机，REAL 默认勾选全部相机。仅录制本轮有权访问的相机。

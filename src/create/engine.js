@@ -446,14 +446,14 @@ export async function runLoop({
   let messages = (item.messages = await prepareVideos(input, config, signal, item));
   const trace = item.debug?.model(config, 'chat');
   const python = tools && Object.keys(tools).length === 1 && tools.python?.inputSchema;
-  const meter = contextMeter(config, item, same ? previous : undefined);
+  const meter = contextMeter(config, item, same ? previous : undefined, !!python);
   const transport = await modelTransport(config, trace, item.debug, signal);
   const notices = new Set();
   let currentTools,
     recovery,
     waited = false,
     pendingFeedback = false,
-    deferred = false,
+    notified = false,
     compacted = false;
   function rebuild(next, reason) {
     item.debug?.snapshot?.(messages);
@@ -515,20 +515,29 @@ export async function runLoop({
         }
       }
       let pressure = meter.measure(sent);
-      if (pressure.soft && delay && !pressure.full && !recovery && !compacted && !deferred) {
-        deferred = true;
-        item.debug?.record('context.deferred', { reason: delay });
+      let tier;
+      if (compacted) {
+        if (pressure.full) throw recovery ?? Error('Task, references and pending input exceed the model budget');
+      } else if (pressure.full || recovery) tier = 'forced';
+      else if (python && item.compactRequested) tier = 'active';
+      else if (pressure.passive && ready) tier = 'passive';
+      else if (pressure.soft && !notified) {
+        notified = true;
+        if (delay) item.debug?.record('context.deferred', { reason: delay });
         if (python) {
-          const notice = '上下文接近整理阈值，整理期间推理会暂停。可在当前操作相对稳定时留出一个单元边界。';
-          const message = user('RUA 运行提醒（非用户请求）：' + notice);
+          const message = user(
+            'RUA 运行提醒（非用户请求）：上下文接近整理阈值。可在当前阶段完成、动作基本稳定时，在单元末调用 compact()。' +
+              '无需放下物体或回到初始姿态。整理期间推理暂停，Python 会话和已提交的动作保留，时间仍可能推进。',
+          );
           additions.push(message);
           sent.push(message);
           pressure = meter.measure(sent);
+          if (pressure.full) tier = 'forced';
         }
       }
-      if (pressure.full || (!compacted && (recovery || (pressure.soft && ready)))) {
-        if (compacted) throw recovery ?? Error('Task, references and pending input exceed the model budget');
-        if (delay && settleForCompaction && !waited) {
+      if (tier) {
+        if (item.compactRequested) delete item.compactRequested;
+        if (tier === 'forced' && delay && settleForCompaction && !waited) {
           waited = true;
           await settleForCompaction();
           continue; // Re-sample events and usage after the wait.
@@ -549,22 +558,21 @@ export async function runLoop({
           manual: forceText,
           forceText,
         });
-        item.debug?.record('context.trigger', {
-          reason: recovery
-            ? 'provider'
-            : pressure.oversized
-              ? 'media'
-              : pressure.full
-                ? 'threshold'
-                : 'boundary',
-        });
+        const reason = recovery
+          ? 'provider'
+          : pressure.oversized
+            ? 'media'
+            : pressure.full
+              ? 'threshold'
+              : 'boundary';
+        item.debug?.record('context.trigger', { reason, tier });
         if (next) {
           rebuild(next, 'compacted');
           compacted = true;
-          deferred = false;
+          notified = false;
           continue;
         }
-        if (pressure.full || recovery) throw recovery ?? Error('No complete history fits the model budget');
+        if (tier === 'forced') throw recovery ?? Error('No complete history fits the model budget');
       }
       const start = item.answer.length;
       function streamTextDelta(delta) {

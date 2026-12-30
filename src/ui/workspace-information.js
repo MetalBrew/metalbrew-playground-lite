@@ -201,6 +201,9 @@ export function createWorkspaceInformation(leftPanels) {
       [msg.ui.buildBase, import.meta.env.BASE_URL],
       [import.meta.env.DEV ? msg.ui.buildStarted : msg.ui.buildTime, time],
       [msg.ui.buildCommit, build.commit ?? msg.ui.buildUnavailable],
+      ['MetalBrew SDK', build.sdk.version],
+      [msg.ui.wheelBuild, build.sdk.build ?? msg.ui.buildUnavailable],
+      ['Wheel SHA-256', build.sdk.sha256],
     ]);
   }
 

@@ -16,6 +16,7 @@ const actions = {
   track: ['target', '跟踪目标', 'Track target'],
   monitor: ['read', '读取实时反馈', 'Read live feedback'],
   launch: ['move', '执行动作', 'Run motion'],
+  control: ['move', '闭环控制', 'Closed-loop control'],
   goto: ['move', '移动机械臂', 'Move arm'],
   arc: ['rotation', '沿圆弧移动机械臂', 'Move arm in an arc'],
   gripper: ['hand', '调整夹爪', 'Adjust gripper'],
@@ -141,7 +142,7 @@ function reviewAction(args, result, en) {
   return [title, 'video', parts.filter((p) => p != null && p !== '').join(' ')];
 }
 
-export function describeAction({ method, args = {}, result }, locale) {
+export function describeAction({ method, args = {}, result, outcome }, locale) {
   const en = locale === 'en';
   if (method === 'launch' && args.params) {
     method = args.action;
@@ -174,6 +175,10 @@ export function describeAction({ method, args = {}, result }, locale) {
   if (!Object.hasOwn(actions, method)) return;
   const [icon, zh, english] = actions[method];
   let hint = args.peer || args.name || args.model || args.action || args.id;
+  if (method === 'control') {
+    if (outcome) hint = outcome.steps + (en ? (outcome.steps === 1 ? ' step' : ' steps') : ' 步');
+    else if (args.steps) hint = en ? 'Up to ' + args.steps + ' steps' : '最多 ' + args.steps + ' 步';
+  }
   if (method === 'recording' && result) {
     const streams = Object.values(result.cameras);
     const recorded = streams.filter((s) => s.frames && !s.error).length;
@@ -264,7 +269,7 @@ export function drivesRobot({ method, args }) {
 
 export function countMotion(totals, step) {
   if (!step.action || !drivesRobot(step)) return;
-  totals.count++;
+  totals.count += step.actions ?? 1;
   if (step.failed) totals.failed++;
 }
 
@@ -281,16 +286,19 @@ export function recordActivity(call, event) {
   }
 }
 
-export function completeMotion(step, { motion, error, result, time, elapsed, action, id }) {
+export function completeMotion(step, { motion, error, result, time, elapsed, action, id, start, actions }) {
   step.motion = motion;
-  if (time != null && elapsed != null) step.start = seconds(time - elapsed);
+  if (start != null) {
+    step.start = start;
+    step.actions = actions;
+  } else if (time != null && elapsed != null) step.start = seconds(time - elapsed);
   step.end = time;
   step.action = action;
   step.event = id;
   step.outcome = result;
-  if (motion !== 'completed' || result?.ok === false) {
+  if (motion !== 'completed' || result?.ok === false || result?.reason === 'failed') {
     step.failed = true;
-    step.error = error || result?.why || motion;
+    step.error = error || result?.why || result?.reason || motion;
   }
 }
 

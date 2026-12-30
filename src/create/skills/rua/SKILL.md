@@ -21,7 +21,7 @@
   s.lift["height"] 和 s.lift["range"] 单位为米。robot.lift(height) 接受绝对行程并返回实测高度，移动后重新观测。
   静止目标的新基座高度为 old_z + old_height - measured_height，stationary_target_dz 表示相对上次采样的有符号变化量，不适用于手持物。
 - 操作后用新观测核对结果，遮挡时换视角。放置后留意支撑、朝向和后续碰动。
-- 重复微调可在本地执行 `r=control(policy,steps=3,cam="left")`。只读 `policy(obs,last)` 从新 `obs.views["left"]`、`obs.s` 与前次 `last.result`（首次 `last=None`）判断；目标丢失、反馈异常或已达标时返回 `None`，否则返回一个动作及参数，如 `("goto", {"by":delta,"side":"left"})`。不需要视觉时省略 cam。检查 `r.reason` 和实际结果，`limit` 只表示耗尽步数。
+- 重复微调可用 `robot.launch("control",policy,steps=3,cam="left")` 在后台闭环，稍后用 `r=robot.join().result` 收取。短循环可同步用 `r=control(policy,steps=3,cam="left")`。只读 `policy(obs,last)` 从新 `obs.views["left"]`、`obs.s` 与前次 `last.result`（首次 `last=None`）判断；目标丢失、反馈异常或已达标时返回 `None`，否则返回一个动作及参数，如 `("goto", {"by":delta,"side":"left"})`。不需要视觉时省略 cam。检查 `r.reason` 和实际结果，`limit` 只表示耗尽步数。
 
 <!-- gripper -->
 <!-- recording -->

@@ -4,7 +4,7 @@ import { modelLabel, modelMenu } from './model-menu.js';
 import { contextBudget, reasoningProfile } from '../authoring/reasoning.js';
 import { msg } from '../locales/index.js';
 import { listModels } from '../authoring/api.js';
-import { loadAPI, modelConfigured, observeAPI } from '../authoring/api-config.js';
+import { loadAPI, modelConfigured, modelEffort, observeAPI } from '../authoring/api-config.js';
 import { attachPopover, button, element } from '../ui/controls.js';
 import { conversationModel, turns } from './storage.js';
 
@@ -47,7 +47,6 @@ export function createComposerControls({ actions, configure }) {
   let levels = [''],
     effort = '',
     revision = 0;
-  const preferences = new Map();
   const label = (level) =>
     !level
       ? msg.api.fallback
@@ -56,7 +55,7 @@ export function createComposerControls({ actions, configure }) {
         : level;
   slider.oninput = () => {
     effort = levels[slider.valueAsNumber];
-    preferences.set(config().model, effort);
+    modelEffort(config(), effort);
     refreshEffort();
   };
   attachPopover(select, options, fetchModels, { above: true });
@@ -102,7 +101,7 @@ export function createComposerControls({ actions, configure }) {
     return conversationModel(chat, loadAPI(), catalog);
   }
   async function reasoning(settings, rua) {
-    const preferred = preferences.get(settings.model);
+    const preferred = modelEffort(settings);
     const { levels, mode } = await reasoningProfile(settings, settings.metadata);
     const automatic = rua && ['minimal', 'low'].find((level) => levels.includes(level));
     return { levels, effortMode: mode, effort: levels.includes(preferred) ? preferred : automatic || '' };
@@ -110,7 +109,6 @@ export function createComposerControls({ actions, configure }) {
   function refresh(updatedModels) {
     const defaults = loadAPI();
     const changed = provider?.apiKey !== defaults.apiKey || provider?.baseUrl !== defaults.baseUrl;
-    if (changed) preferences.clear();
     if (changed || updatedModels) {
       request?.abort();
       request = null;
@@ -143,7 +141,7 @@ export function createComposerControls({ actions, configure }) {
     const last = item?.usage;
     const measured = last?.model === id && last.baseUrl === baseUrl ? item.contextUsage : undefined;
     const used = measured?.used;
-    const limits = contextBudget(settings, settings.metadata);
+    const limits = contextBudget(settings, settings.metadata, !!turns().binding);
     const capacity = limits.context;
     const fraction = capacity > 0 && Number.isFinite(used) ? used / capacity : null;
     return { used, capacity, fraction, limits, lastInput: measured?.lastInput };
@@ -160,7 +158,11 @@ export function createComposerControls({ actions, configure }) {
       tokens(used) + (fraction == null ? '' : ' (' + Math.round(fraction * 100) + '%)'),
     );
     const last = turns().at(-1)?.usage;
-    row(msg.createMode.compactAt + ' (' + msg.api[limits.thresholdSource] + ')', tokens(limits.threshold));
+    if (limits.hard != null) {
+      row(msg.createMode.compactPrompt, tokens(limits.soft));
+      row(msg.createMode.compactAuto, tokens(limits.passive));
+      row(msg.createMode.compactForced, tokens(limits.hard));
+    } else row(msg.createMode.compactAt + ' (' + msg.api[limits.thresholdSource] + ')', tokens(limits.threshold));
     if (lastInput) row(msg.createMode.lastInput, tokens(lastInput));
     if (last) row(msg.createMode.io, tokens(last.input) + ' / ' + tokens(last.output));
     context.replaceChildren(element('strong', '', msg.createMode.context), rows);

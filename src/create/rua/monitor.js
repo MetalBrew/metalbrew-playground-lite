@@ -210,28 +210,29 @@ export function handCurve({ fingers, window_s, drop_m, error_rad }, empty) {
 export function monitor(live, binding, debug, signal, options = {}, evidence = evidenceStore([], {}), target) {
   const sensors = new Map(),
     alerts = [];
-  const disabledHands = new Set();
+  const disabledHands = new Set(),
+    wakes = new Set();
   let lastFeedback,
     gripChange,
     revision = 0,
-    motion,
-    wake;
+    motion;
   const clock = sessionClock(live, binding);
   const recording = options.recording
     ? motionRecording(live, binding, options, target, clock, evidence, signal, sample)
     : undefined;
-  function notify(event) {
+  function notify(event, firstAction = 0) {
     if (signal.aborted) return;
     event.time ??= clock.now();
     const { events } = evidence.records;
     event.id = 'E' + evidence.turn + '.' + (events.length + 1);
-    const action = evidence.records.actions.findLast((a) => a.start <= event.time);
+    const action = evidence.records.actions.findLast((a, i) => i >= firstAction && a.start <= event.time);
     if (action) {
       event.action = action.id;
       event.elapsed = seconds(event.time - action.start);
     }
     const { id, time, elapsed, key, alert, motion, side } = event;
     const record = { id, time, elapsed, action: action?.id, key, alert, motion, side };
+    if (event.steps != null) Object.assign(record, { steps: event.steps, reason: event.reason });
     events.push(record);
     if (
       alert?.includes('possible_slip') ||
@@ -244,7 +245,7 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
     debug?.record('rua.event', { event });
     alerts.push(event);
     if (alerts.length > 32) alerts.shift();
-    wake?.();
+    for (const wake of wakes) wake();
   }
   let lastPosture;
   function observePosture({ posture, time }) {
@@ -301,7 +302,7 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
     sensor.latest = value;
     sensor.at = value.time;
     if (alert) notify({ key, alert, ...value });
-    else wake?.(true);
+    else for (const wake of wakes) wake(true);
   }
   function reading(sensor, time, history = false) {
     return {
@@ -371,8 +372,7 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
     live.ruaSensor(key, spec.enabled ? spec : null, revision, sample);
     return { key, enabled: spec.enabled };
   }
-  async function execute(payload) {
-    const input = JSON.parse(payload);
+  async function execute(payload, input = JSON.parse(payload)) {
     if (input.op === 'camera' || input.op === 'tags') {
       if (!cameraEnabled(options, input.cam)) throw Error('Camera disabled');
       if (options.cameras?.[input.cam]?.depth === false) {
@@ -489,35 +489,24 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
   }
   function launch(payload) {
     if (motion) throw Error('Join the previous action first');
-    const action = (motion = { status: 'running' });
-    action.done = execute(payload)
-      .then((reply) => {
-        const result = JSON.parse(reply.json);
-        action.status = result?.submitted === false ? 'rejected' : 'completed';
-        action.result = result;
-      })
-      .catch((error) => {
-        action.status = action.interrupted
-          ? 'interrupted'
-          : error.submitted === false
-            ? 'rejected'
-            : 'unknown';
-        action.error = error.message;
-      })
-      .then(() => {
-        action.event = {
-          time: evidence.current?.end,
-          motion: action.status,
-          error: action.error,
-          result: action.result,
-        };
-        notify(action.event);
-        return action.event;
-      });
-    return { motion: 'running', action: evidence.current?.id, time: clock.now() };
+    const input = JSON.parse(payload);
+    const loop = input.op === 'control';
+    const time = clock.now();
+    motion = {
+      status: 'running',
+      time,
+      loop,
+      first: evidence.records.actions.length,
+      ...Promise.withResolvers(),
+    };
+    if (!loop) {
+      // Dispatch now so the SDK receipt carries the action ID. Python owns the job.
+      motion.device = execute(payload, input).catch((error) => ({ error }));
+    }
+    return { motion: 'running', action: loop ? null : evidence.current?.id, time };
   }
   function untilEvent(timeout, samples = false) {
-    if (alerts.length || signal.aborted) return;
+    if ((!samples && alerts.length) || signal.aborted) return;
     return new Promise((resolve) => {
       const snapshots = !clock.real && live.cameraNodes?.events;
       const deadline = clock.now() + Math.min(60, timeout);
@@ -529,14 +518,15 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
       function done() {
         clearTimeout(timer);
         if (timeout && snapshots) snapshots.removeEventListener('snapshot', check);
-        wake = undefined;
+        wakes.delete(wake);
         signal.removeEventListener('abort', done);
         resolve();
       }
       signal.addEventListener('abort', done, { once: true });
-      wake = (sample) => {
+      const wake = (sample) => {
         if (!sample || samples) done();
       };
+      wakes.add(wake);
     });
   }
   async function request(input) {
@@ -545,20 +535,46 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
       if (input.next && motion?.status === 'running') await untilEvent(0, true);
       else if (input.timeout > 0 && (!motion || motion.status === 'running')) await untilEvent(input.timeout);
       const result = snapshot(input.history);
-      alerts.length = 0;
+      if (!input.peek) alerts.length = 0;
       return result;
     }
-    if (!motion || !['join', 'interrupt'].includes(input.op)) throw Error('No pending action');
-    if (input.op === 'interrupt' && motion.status === 'running' && live.execution.owner === 'rua') {
-      motion.interrupted = true;
-      live.interruptRua();
+    if (!motion) throw Error('No pending action');
+    if (input.op === 'wait') {
+      const reply = await motion.device;
+      if (reply.error) throw reply.error;
+      return JSON.parse(reply.json);
     }
-    await motion.done;
-    const { status, error, result, event } = motion;
-    const index = alerts.indexOf(event);
+    if (input.op === 'interrupt') {
+      motion.interrupted = true;
+      if (live.execution.owner === 'rua') live.interruptRua();
+      return null;
+    }
+    if (input.op === 'finish') {
+      const { motion: status, error, steps, reason } = input;
+      const event = {
+        time: motion.loop ? clock.now() : evidence.current?.end,
+        motion: status,
+        error,
+        result: motion.loop ? { steps, reason } : evidence.current?.result,
+      };
+      if (motion.loop)
+        Object.assign(event, {
+          steps,
+          reason,
+          start: motion.time,
+          actions: evidence.records.actions.length - motion.first,
+        });
+      motion.status = status;
+      motion.event = event;
+      notify(event, motion.first);
+      motion.resolve(event);
+      return { motion: status, error, event: event.id, time: event.time, action: event.action };
+    }
+    if (input.op !== 'collect') throw Error('Unknown monitor request');
+    const index = alerts.indexOf(motion.event);
     if (index >= 0) alerts.splice(index, 1);
     motion = undefined;
-    return { motion: status, error, result, event: event.id, time: event.time, action: event.action };
+    return null;
   }
   function receive() {
     if (!alerts.length) return;
@@ -616,7 +632,7 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
       const stop = () => abort.reject(signal.reason);
       signal.addEventListener('abort', stop, { once: true });
       try {
-        await Promise.race([motion.done, abort.promise]);
+        await Promise.race([motion.promise, abort.promise]);
       } finally {
         signal.removeEventListener('abort', stop);
       }
@@ -625,7 +641,7 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
     request,
     receive,
     get outcome() {
-      return motion?.done;
+      return motion?.promise;
     },
     get pending() {
       return !!motion;

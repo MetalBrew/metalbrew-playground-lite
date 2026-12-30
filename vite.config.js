@@ -33,7 +33,8 @@ function buildDetails() {
     normalizeBuildCommit(process.env.PLAYGROUND_BUILD_COMMIT) ??
     normalizeBuildCommit(process.env.GITHUB_SHA) ??
     sourceBuildCommit(root);
-  return { time: new Date().toISOString(), commit };
+  const sdk = JSON.parse(readFileSync(join(root, 'src/sdk/build.json'), 'utf8'));
+  return { time: new Date().toISOString(), commit, sdk };
 }
 
 function cacheResources(server) {
@@ -260,9 +261,10 @@ function bridgeSource(path, revision = 'master') {
   return guide;
 }
 const files = sceneFiles();
+const build = buildDetails();
 let compressed;
 export default defineConfig(({ command, mode }) => ({
-  define: { __PLAYGROUND_BUILD__: JSON.stringify(buildDetails()) },
+  define: { __PLAYGROUND_BUILD__: JSON.stringify(build) },
   optimizeDeps: {
     include: [
       'occt-import-js',
@@ -301,7 +303,7 @@ export default defineConfig(({ command, mode }) => ({
       },
       generateBundle() {
         if (mode === 'recorder') return;
-        const revision = buildDetails().commit ?? 'master';
+        const revision = build.commit ?? 'master';
         for (const path of bridgeFiles.keys())
           this.emitFile({ type: 'asset', fileName: path.slice(1), source: bridgeSource(path, revision) });
       },

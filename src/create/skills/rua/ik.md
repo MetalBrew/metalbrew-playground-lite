@@ -9,5 +9,5 @@
   robot.goto(left=xyz,right=xyz) 每侧可传 xyz 或 xyz+wxyz，返回 .tcps。
   根据目标几何和可用空间选择候选朝向。r=robot.goto(xyz,side=side,yaw=yaws,pitch=pitches,roll=roll,dry_run=True) 可传角度列表进行搜索。
   预演先看 r.ok，失败读 r.why，成功比较 r.duration（预计运动秒数）和 r.posture。r.timing 给出关节限速段数 joint_limited、总段数 segments 及最大单步转角 peak_step_rad 对应的 peak_joint。局部大转角可尝试换姿或关节预定位。列表预演按 yaw 外层、pitch 内层搜索，找到首个可行解即返回 r.yaw、r.pitch。r.rejected 记录已拒绝的组合及原因。执行时传选定的单个角度，拒绝会在运动前抛 ValueError。路径冲突时可比较不同途经点、对侧臂姿态或升降高度。
-  预演与执行共用 opts=dict(side=side,profile="gentle")。先用 p=robot.goto(xyz,**opts,dry_run=True) 检查。普通移动直接 robot.goto(xyz,**opts)。需要按反馈中断时，用 robot.launch("goto",xyz,**opts) 后紧接 r=robot.join(stop_if=stop)。r.motion 为 "completed" 时从 r.result 字典读取回执。
+  预演与执行共用 opts=dict(side=side,profile="gentle")。先用 p=robot.goto(xyz,**opts,dry_run=True) 检查。普通移动直接 robot.goto(xyz,**opts)。需要按反馈中断时，用 robot.launch("goto",xyz,stop_if=stop,**opts) 同时开始监测，稍后 r=robot.join()。r.motion 为 "completed" 时从 r.result 字典读取回执。
   执行 .ok 表示命令完成，.ik_error 是估计值。检查 goto 和 arc 返回的 .get("warning")。position_error 提示末端偏差较大。根据实测 .at、.error_m、.err_deg 和当前操作容差决定是否重新观测和修正。

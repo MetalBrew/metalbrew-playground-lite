@@ -3,6 +3,7 @@ import { Marked } from 'marked';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { renderOutputImage } from './image-preview.js';
+import { msg } from '../locales/index.js';
 
 function math(level, pattern) {
   const name = level + 'Math';
@@ -51,7 +52,7 @@ const richMimes = [
 const ansi = /\x1b\[[0-?]*[ -/]*[@-~]/g;
 const asText = (value) => (Array.isArray(value) ? value.join('') : String(value ?? ''));
 
-export function renderBundle(data) {
+export function renderBundle(data, metadata) {
   const wrapper = document.createElement('div');
   wrapper.className = 'notebook-rich-output';
   const mime = richMimes.find((type) => Object.hasOwn(data, type));
@@ -61,6 +62,13 @@ export function renderBundle(data) {
         ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(asText(data[mime]))
         : `data:${mime};base64,${asText(data[mime])}`;
     wrapper.append(renderOutputImage(image));
+    const { frameSize, previewSize } = metadata?.[mime] ?? {};
+    if (Array.isArray(frameSize) && Array.isArray(previewSize) && frameSize.join() !== previewSize.join()) {
+      const caption = document.createElement('small');
+      caption.className = 'notebook-frame-size';
+      caption.textContent = msg.notebook.framePreview(frameSize.join('×'), previewSize.join('×'));
+      wrapper.append(caption);
+    }
   } else if (mime === 'text/markdown' || mime === 'text/html') {
     wrapper.classList.add('notebook-markdown');
     wrapper.innerHTML =

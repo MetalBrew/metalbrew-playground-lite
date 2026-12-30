@@ -129,7 +129,8 @@ export async function collectMedia(files, items, origin, signal) {
     if (item.recalled) {
       const { info } = item.recalled;
       const data = files.get(info.path);
-      content.push(...(await imageParts(info, data, item.resized ?? null, true)));
+      const resized = item.resized ?? (info.review ? false : null);
+      content.push(...(await imageParts(info, data, resized, true)));
       previews.push({ ...info, data });
       continue;
     }
@@ -147,6 +148,9 @@ export async function collectMedia(files, items, origin, signal) {
       if (!width || !height) throw Error('Empty frame');
       frame.width = width;
       frame.height = height;
+      const size = item.frameSize;
+      if (Array.isArray(size) && size.length === 2 && size.every((n) => Number.isSafeInteger(n) && n > 0))
+        frame.frameSize = size;
       frame.frame = number++;
       frame.reference = item.reference && { ...item.reference, number };
       frame.timestamp = times?.[frame.frame];
@@ -232,6 +236,7 @@ async function imageParts(info, data, resized, recalled = false) {
     info;
   const sent = await modelImage(info, data, resized);
   const scaled = width !== sent.width || height !== sent.height;
+  const preview = info.frameSize && (info.frameSize[0] !== width || info.frameSize[1] !== height);
   if (scaled && !recalled) info.modelSize = [sent.width, sent.height];
   const capture = Array.isArray(timestamp) && new Set(timestamp).size === 1 ? timestamp[0] : timestamp;
   const caption = [
@@ -240,7 +245,9 @@ async function imageParts(info, data, resized, recalled = false) {
     id ?? path,
     action,
     typeof camera === 'string' && camera,
-    width && width + '×' + height + (scaled ? '→' + sent.width + '×' + sent.height : ''),
+    preview && 'frame.rgb=' + info.frameSize.join('×'),
+    width &&
+      (preview ? 'preview=' : '') + width + '×' + height + (scaled ? '→' + sent.width + '×' + sent.height : ''),
     tiles?.length > 1 &&
       tiles.some(([w, h]) => w !== tiles[0][0] || h !== tiles[0][1]) &&
       'tiles=' + tiles.map((size) => size.join('×')).join(','),

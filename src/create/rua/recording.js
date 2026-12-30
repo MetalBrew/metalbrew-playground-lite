@@ -39,14 +39,16 @@ export function reviewWindow(input, records, now, anchor) {
   )
     throw Error('Expected 1–12 frames and interval >= 1/15 seconds');
   const duration = origin === 'start' ? (step.end ?? now) - base : 0;
-  const brief = origin === 'start' && start == null && end == null && duration < 1 / 15;
-  const a = start ?? (brief ? -0.2 : origin === 'start' ? 0 : origin === 'absolute' ? now - 2 : -2);
-  const b = end ?? (brief ? duration + 0.3 : origin === 'absolute' ? now : duration);
+  const overview = input.show !== false && input.cam?.length !== 0 && start == null && end == null;
+  const margin = overview && origin === 'start' ? 0.5 : 0;
+  const a = start ?? (origin === 'start' ? -margin : origin === 'absolute' ? now - 2 : -2);
+  const b = end ?? (origin === 'absolute' ? now : overview && origin === 'event' ? 1 : duration + margin);
   if (![a, b].every(Number.isFinite) || a > b) throw Error('Expected ordered offsets in seconds');
   const left = Math.max(0, seconds(now - recordingSeconds));
   const from = Math.max(left, seconds(base + a)),
     to = Math.min(now, seconds(base + b));
-  if (from > to) throw Error('Outside retained window t=' + left + '…' + now);
+  if (from > to || (overview && ['start', 'event'].includes(origin) && base + duration < left))
+    throw Error('Outside retained window t=' + left + '…' + now);
   return {
     now,
     origin,
@@ -70,22 +72,96 @@ function coverage(rows) {
   };
 }
 
-function pick(rows, window, count, interval) {
-  const { from, to } = window;
-  if (!rows.length) return [];
-  const step = interval ?? Math.max(1 / 15, (to - from) / Math.max(1, count - 1));
-  const selected = [];
-  const first = !interval && count === 1 ? to : from;
-  if (interval && first + count * step <= to + 0.0005) window.truncated = true;
-  let i = 0;
-  for (let slot = 0; slot < count && i < rows.length; slot++) {
-    const t = first + slot * step;
-    if (t > to + 0.0005) break;
-    while (i + 1 < rows.length && Math.abs(rows[i + 1].time - t) < Math.abs(rows[i].time - t)) i++;
-    if (count > 1 && Math.abs(rows[i].time - t) > Math.max(1 / 15, step / 2) + 0.001) continue;
-    selected.push({ slot, row: rows[i++] });
+// Use local footage on both sides of a short request, never a different part of the recording.
+function widen(window, sources, count, interval) {
+  const { from, to, now } = window;
+  const nearby = sources
+    .map(({ frames }) =>
+      frames.map(({ time }) => Math.max(0, from - time, time - to)).filter((distance) => distance <= 1),
+    )
+    .filter((distances) => distances.some((d) => d <= 1 / 15));
+  if (!nearby.length) return;
+  const distances = nearby.flat().sort((a, b) => a - b);
+  const span = (Math.floor(count / nearby.length) - 1) * (interval ?? 0);
+  const needed = distances[Math.min(count, distances.length) - 1];
+  const pad = Math.min(1, Math.max((span - (to - from)) / 2, needed));
+  if (pad <= 0) return;
+  const extra = Math.ceil(pad * 1000) / 1000;
+  window.from = Math.max(0, seconds(now - recordingSeconds), seconds(from - extra));
+  window.to = Math.min(now, seconds(to + extra));
+}
+
+export function reviewFrames(window, sources, { count, interval, show = true }, events = []) {
+  if (show) widen(window, sources, count, interval);
+  const { from, to, anchor, event } = window;
+  const available = sources.map(({ frames }) => frames.filter((r) => r.time >= from && r.time <= to));
+  const views = show ? available.filter((rows) => rows.length).length : sources.length;
+  const slots = Math.floor(count / Math.max(1, views));
+  const fixed = !show && interval != null;
+  const step = fixed ? interval : (to - from) / Math.max(1, slots - 1);
+  const targets = Array.from({ length: slots }, (_, i) => from + i * step);
+  if (fixed) {
+    if (from + slots * step <= to + 0.0005) window.truncated = true;
+  } else if (slots === 1) {
+    targets[0] = event && from <= anchor && anchor <= to ? anchor : to;
+  } else if (show && slots > 2 && step > 0) {
+    // Keep both endpoints. Prefer the requested event, otherwise include nearby alerts.
+    for (const time of event ? [anchor] : events.filter((e) => e.alert).map((e) => e.time)) {
+      if (time <= from || time >= to) continue;
+      const slot = Math.max(1, Math.min(slots - 2, Math.round((time - from) / step)));
+      targets[slot] = time;
+    }
+  }
+
+  const selected = available.map((frames, index) => {
+    const rows = [];
+    let i = 0;
+    for (const target of targets) {
+      if (target > to + 0.0005 || i >= frames.length) break;
+      while (
+        i + 1 < frames.length &&
+        Math.abs(frames[i + 1].time - target) < Math.abs(frames[i].time - target)
+      )
+        i++;
+      const row = frames[i];
+      const close = Math.abs(row.time - target) <= Math.max(1 / 15, step / 2) + 0.001;
+      if (!show && slots > 1 && !close) continue;
+      if (rows.at(-1)?.row !== row) rows.push({ target: !show || close ? target : row.time, row });
+      if (!show) i++;
+    }
+    return { ...sources[index], rows, stats: { ...coverage(frames), selected: 0 } };
+  });
+
+  // A dropped frame or an uneven camera split can leave cells free. Fill the largest gaps first.
+  if (show) fillGaps(selected, available, count);
+  const times = show
+    ? [...new Set(selected.flatMap(({ rows }) => rows.map((r) => r.target)))].sort((a, b) => a - b)
+    : targets;
+  for (const { rows } of selected) {
+    rows.sort((a, b) => a.row.time - b.row.time);
+    for (const r of rows) r.slot = times.indexOf(r.target);
   }
   return selected;
+}
+
+function fillGaps(selected, available, count) {
+  let left = count - selected.reduce((n, view) => n + view.rows.length, 0);
+  while (left-- > 0) {
+    let best,
+      distance = 0;
+    for (const [index, frames] of available.entries()) {
+      const { rows } = selected[index];
+      for (const row of frames) {
+        const gap = Math.min(...rows.map((r) => Math.abs(r.row.time - row.time)));
+        if (gap > distance) {
+          best = { rows, row };
+          distance = gap;
+        }
+      }
+    }
+    if (!best) break;
+    best.rows.push({ target: best.row.time, row: best.row });
+  }
 }
 
 const liveStreams = new WeakMap();
@@ -177,9 +253,9 @@ export function motionRecording(live, binding, options, target, clock, evidence,
   async function request(input) {
     if (input.op === 'recording') return { json: JSON.stringify(status()) };
     if (input.op !== 'review') throw Error('Unknown recording operation');
-    const { cam, side, count, interval, width } = input;
-    const window = reviewWindow(input, evidence.records, clock.now(), clock.anchor);
+    const { cam, side, count, width } = input;
     const views = cam == null || cam === 'all' ? cameras : Array.isArray(cam) ? cam : [cam];
+    const window = reviewWindow(input, records, clock.now(), clock.anchor);
     if (views.length > count || new Set(views).size !== views.length || views.some((id) => !streams.has(id)))
       throw Error('Select distinct recorded cameras, at most one per frame slot. Check robot.recording()');
     if (side != null && !sides.includes(side)) throw Error('End effector not recorded');
@@ -187,6 +263,11 @@ export function motionRecording(live, binding, options, target, clock, evidence,
     if (!Number.isInteger(limit) || limit < 1 || limit > recordingSeconds * 30 + 1)
       throw Error('Expected 1–1801 samples');
     if (!Number.isInteger(width) || width < 96 || width > 640) throw Error('Expected width 96–640');
+    const sources = views.map((cam) => {
+      const stream = streams.get(cam);
+      return { cam, stream, frames: stream.ring.frames(window.now - recordingSeconds) };
+    });
+    const selection = views.length ? reviewFrames(window, sources, input, records.events) : [];
     const { anchor, from, to, now } = window;
     prune(now);
     const history = range(from, to, now, anchor);
@@ -235,19 +316,12 @@ export function motionRecording(live, binding, options, target, clock, evidence,
         crop = [x / w, y / h, dx / w, dy / h];
     }
     const decodedWidth = input.transform && !crop ? recordingSize[0] : width;
-    const selection = views.map((cam) => {
-      const stream = streams.get(cam);
-      geometry[cam] = stream.read?.geometry;
-      const frames = stream.ring.frames(now - recordingSeconds);
-      const available = frames.filter((r) => r.time >= from && r.time <= to);
-      const rows = pick(available, window, Math.floor(count / views.length), interval);
-      stats[cam] = { ...coverage(available), selected: 0 };
-      return { cam, stream, frames, rows };
-    });
     const frames = [],
       errors = {};
     if (error) errors.effectors = error;
-    for (const { cam, stream, frames: all, rows } of selection) {
+    for (const { cam, stream, frames: all, rows, stats: available } of selection) {
+      geometry[cam] = stream.read?.geometry;
+      stats[cam] = available;
       if (!rows.length) {
         errors[cam] = stream.error || 'No retained frames in interval';
         continue;

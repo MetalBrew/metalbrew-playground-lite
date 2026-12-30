@@ -356,11 +356,7 @@ test('D01 loads the full performance skill without unrelated Notebook instructio
   assert.match(motion.text, /check_sync\(motion, robot, contacts\)/);
   assert.ok(selectSkills(['vision'], { video: false }).some((s) => s.id === 'vision'));
   assert.deepEqual(selectSkills([]), []);
-  const [rua] = selectSkills(['rua']);
-  assert.equal(rua.id, 'rua');
-  const hand = rua.render(new Set(['wuji_hand2']));
-  assert.match(hand, /## Wuji Hand 2/);
-  assert.doesNotMatch(hand, /## Parallel jaws/);
+  assert.deepEqual(selectSkills(['rua']), []);
   assert.ok(selectSkills(['motion']).includes(motion));
 });
 
@@ -472,10 +468,7 @@ test('REAL approval covers one execution on one device and cannot survive revoca
     },
     () => stops++,
   );
-  permission.begin('agent', 'test', device);
-  assert.equal(await permission.acquire(device), false);
-  permission.end();
-  permission.set('ask');
+  assert.equal(permission.mode, 'ask');
   permission.begin('agent', 'test', device);
   const denied = permission.acquire(device);
   resolve(false);
@@ -503,6 +496,7 @@ test('REAL approval covers one execution on one device and cannot survive revoca
   permission.end();
   assert.equal(await permission.acquire(device), false);
   permission.revoke();
+  assert.equal(permission.mode, 'ask');
   permission.begin('user', 'manual', device);
   assert.equal(await permission.acquire(device), true);
   assert.equal(approvals, 3);
@@ -570,7 +564,10 @@ test('Cancelled worker cannot write into a new turn. Multiple MIME variants repr
   for (let i = 0; i < 2; i++)
     execution.receive({
       kind: 'display_data',
-      content: { data: { 'image/png': 'data', 'image/jpeg': 'alternative' } },
+      content: {
+        data: { 'image/png': 'data', 'image/jpeg': 'alternative' },
+        metadata: { 'image/png': { frameSize: [1920, 1080] } },
+      },
     });
   execution.cancel();
   execution.receive({ type: 'files', changes: new Map([['late.txt', 'late']]) });
@@ -578,6 +575,7 @@ test('Cancelled worker cannot write into a new turn. Multiple MIME variants repr
   const result = await done;
   assert.equal(result.success, false);
   assert.equal(result.framesForChat.length, 2);
+  assert.deepEqual(result.framesForChat[0].frameSize, [1920, 1080]);
   assert(!project.files.has('late.txt'));
   const next = execution.begin('agent');
   assert(next.changes.has('late.txt'));
@@ -619,10 +617,8 @@ test('RUA hardware access is scoped to a single dedicated operation and device',
     () => {
       stopped = true;
     },
+    'full',
   );
-  access.begin('rua', '', device);
-  assert.equal(await access.acquire(device), false);
-  access.set('full');
   access.begin('rua', '', device);
   assert.equal(await access.acquire({}), false);
   assert.equal(await access.acquire(device), true);
@@ -631,8 +627,8 @@ test('RUA hardware access is scoped to a single dedicated operation and device',
   access.revoke();
   assert(signal.aborted && stopped);
   assert.equal(access.allowed(device), false);
-  access.begin('agent', 'unrelated code', device);
   assert.equal(await access.acquire(device), false);
+  assert.equal(access.mode, 'full');
 });
 
 test('Robot calls do not consume Notebook file synchronization or include workspace output', async () => {

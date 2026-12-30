@@ -10,6 +10,7 @@ Robot.run on each REAL device.
 
 Read /docs/sdk.md and search /sdk/index.jsonl for exact signatures, docstrings, units, supported backends and
 exceptions.
+For older workspaces, use the migration table in /docs/sdk.md to update imports, joint access and hand configuration.
 Trace exports and helper calls, cite path and symbol. Compare the matching /examples code before editing.
 Never guess a device, import path, sync/async behavior or joint order.
 Use run with ast.parse or a minimal SIM invocation when useful.

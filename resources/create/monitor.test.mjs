@@ -60,7 +60,11 @@ test('slip wakes Python and notifies the next model step without interrupting mo
   event.acknowledge();
   assert(!m.receive());
   assert.equal(stops, 0);
-  assert.equal((await m.request({ op: 'interrupt' })).motion, 'interrupted');
+  await m.request({ op: 'interrupt' });
+  await assert.rejects(m.request({ op: 'wait' }), /interrupted/);
+  await m.request({ op: 'finish', motion: 'interrupted' });
+  assert.equal((await m.outcome).motion, 'interrupted');
+  await m.request({ op: 'collect' });
   assert.equal(stops, 1);
   lifetime.abort();
   assert.equal(callback, null);
@@ -232,9 +236,9 @@ test('motion feedback reaches Python and the next model step even without printe
   result.delta_width_m = 0;
   m.launch(payload);
   assert.match(evidence.changes(), /A1\.2 goto left .*pending/);
-  const joined = await m.request({ op: 'join' });
-  assert.equal(joined.motion, 'completed');
-  assert.equal(joined.result.warning, 'position_error');
+  assert.equal((await m.request({ op: 'wait' })).warning, 'position_error');
+  await m.request({ op: 'finish', motion: 'completed' });
+  await m.request({ op: 'collect' });
   assert.match(evidence.changes(), /A1\.2 goto left .*position_error.*"error_m":0.04806.*"effort":0.061/);
   assert.equal(evidence.changes(), '');
   assert.equal(m.receive().data.events.at(-1).alert, 'position_error');

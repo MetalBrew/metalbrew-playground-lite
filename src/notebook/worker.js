@@ -32,7 +32,7 @@ import scriptSource from '../python/metalbrew_playground/notebook/script.py?raw'
 import kernelSource from '../python/metalbrew_playground/notebook/kernel.py?raw';
 const sources = import.meta.glob('../sdk/**/*.py', { query: '?raw', import: 'default', eager: true });
 import { simulationResources } from './environment.js';
-import { installSdk, loadPython, registerPackages } from '../python/runtime.js';
+import { installPythonSources, loadPython, registerPackages } from '../python/runtime.js';
 import { notebookCameraMounts } from '../simulation/wrist-camera-mounts.js';
 import { randomUUID } from '../authoring/uuid.js';
 import { createRemote } from '../sim2real/worker.js';
@@ -1476,7 +1476,7 @@ async function pythonBase(base, report = () => {}) {
     clearTimeout(downloading);
   }
   const start = performance.now();
-  installSdk(py, sources);
+  installPythonSources(py, sources);
   performance.measure('Lite Python · SDK', { start });
   return py;
 }

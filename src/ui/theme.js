@@ -24,7 +24,15 @@ export function useWorkshopDecorations(active) {
   setHolidayDecorations(preference.enabled);
 }
 
-export function setHolidayDecorations(enabled = preference.initial) {
+export function resetHolidayDecorations() {
+  for (const item of [builtin, workshop]) {
+    item.enabled = item.initial;
+    localStorage.removeItem(item.key);
+  }
+  setHolidayDecorations(preference.enabled);
+}
+
+export function setHolidayDecorations(enabled) {
   if (preference.enabled !== enabled) {
     preference.enabled = enabled;
     try {

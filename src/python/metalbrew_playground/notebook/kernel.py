@@ -1,11 +1,13 @@
 import json
 from base64 import b64decode, b64encode
 from contextvars import ContextVar
+from struct import unpack_from
 
 import pyodide_kernel as lite
 from ipywidgets import Widget
 from metalbrew_output import publish
 from metalbrew_packages import load_imports, prepare
+from metalbrew_script import sdk_hint
 from metalbrew_sdk.web.messages import messages
 from pyodide_kernel import kernel as lite_kernel
 from pyodide_kernel.jsonutil import json_clean
@@ -15,6 +17,19 @@ kernel = lite.kernel_instance
 context = ContextVar("notebook_request", default=(None, None))
 kernel.get_parent = lambda: {"header": {"msg_id": context.get()[1]}}
 lite_kernel._load_packages_from_imports = load_imports
+
+
+def camera_png(frame):
+    png = frame._repr_png_()
+    height, width = frame.rgb.shape[:2]
+    # PNG IHDR gives the encoded size, including rounding of odd crop dimensions.
+    preview = unpack_from(">II", png, 16)
+    return png, {"frameSize": [width, height], "previewSize": list(preview)}
+
+
+shell.display_formatter.formatters["image/png"].for_type_by_name(
+    "metalbrew_sdk.camera.frame", "CameraFrame", camera_png
+)
 
 
 def binary(value):
@@ -113,6 +128,8 @@ async def execute(source, cell, request):
     try:
         reply = await kernel.run(await prepare(source))
         if reply["status"] == "error":
+            if hint := sdk_hint(source, reply["evalue"]):
+                reply["traceback"].append("MetalBrew SDK → " + hint)
             send("error", {key: reply[key] for key in ("ename", "evalue", "traceback")})
             return False
         for entry in reply["payload"]:

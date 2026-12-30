@@ -460,6 +460,12 @@
   height: auto;
   border-radius: 8px;
 }
+.notebook-frame-size {
+  display: block;
+  margin-top: 4px;
+  color: var(--soft-ink);
+  font-size: var(--text-caption);
+}
 .notebook-rich-output table {
   border-collapse: collapse;
   width: 100%;

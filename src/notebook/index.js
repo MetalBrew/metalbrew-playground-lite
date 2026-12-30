@@ -814,7 +814,7 @@ export function createNotebook({
     if (!item.data) return renderTextOutput(item);
     return item.data[widgetViewMime] && widgetUI
       ? widgetUI.render(item.data[widgetViewMime], item.data)
-      : renderBundle(item.data);
+      : renderBundle(item.data, item.metadata);
   }
   function appendOutput(data, book) {
     const visible = book === notebook;

@@ -134,9 +134,9 @@ export function registerPackages(py, send, report = false) {
   return refresh;
 }
 
-export function installSdk(py, sources) {
+export function installPythonSources(py, sources) {
   for (const [path, source] of Object.entries(sources)) {
-    const file = '/home/pyodide/' + path.split('/sdk/')[1];
+    const file = path.replace(/^(?:\.\.\/)+(?:sdk|python)\//, '/home/pyodide/');
     py.FS.mkdirTree(file.slice(0, file.lastIndexOf('/')));
     py.FS.writeFile(file, source);
   }
