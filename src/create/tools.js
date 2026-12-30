@@ -1,4 +1,4 @@
-import { videoType } from './media.js';
+import { cameraPixel, videoType } from './media.js';
 import { videoMode } from './video.js';
 import { replay } from './replay.js';
 import { randomUUID } from '../authoring/uuid.js';
@@ -15,9 +15,10 @@ import { runtime, openScene, readyRuntime } from './host.js';
 import { fetchResource, searchAvailable, searchWeb } from './web.js';
 import { scene } from '../workspace/scene.js';
 import { defaultIK, ikSolvers } from '../workspace/ik.js';
+import { cameraSide } from '../workspace/cameras.js';
 import { observe } from '../workspace/observation.js';
 import { askUser } from './request.js';
-import { skills, skillGroups, ruaGuide } from './skills.js';
+import { skills, skillGroups, ruaSession } from './skills.js';
 import { loadSpeechKey } from '../authoring/api-config.js';
 
 const path = z.string().check(z.minLength(1)),
@@ -56,9 +57,12 @@ function settings(ctx, input = {}) {
 
 export function skillText(id, ctx, binding, options = {}) {
   const skill = skills.find((skill) => skill.id === id);
-  if (id === 'rua' && binding) {
-    const robot = ctx.status().robots.find((r) => r.id === binding.id);
-    const mounted = new Set(Object.values(robot.tools));
+  if (id === 'rua') {
+    const robots = ctx.status().robots ?? [];
+    const targets = binding ? robots.filter((r) => r.id === binding.id) : robots;
+    const mounted = new Set(targets.flatMap((r) => Object.values(r.tools ?? {})));
+    if (!binding) return skill.render(mounted);
+    if (mounted.has('gripper')) mounted.add('gripper_session');
     if (mounted.has('wuji_hand2')) mounted.add('wuji_hand2_session');
     if (options.cad !== false) mounted.add('cad');
     if (options.recording !== false) {
@@ -74,7 +78,7 @@ export function skillText(id, ctx, binding, options = {}) {
       mounted.add('ik');
       if (mounted.has('wuji_hand2')) mounted.add('wuji_hand2_ik');
     }
-    return ruaGuide.render(mounted).replaceAll('{solver}', ikSolvers[ik]);
+    return skill.render(mounted, ruaSession).replaceAll('{solver}', ikSolvers[ik]);
   }
   if (id !== 'motion' || !ctx.motion) return skill?.text;
   if (ctx.motion.video) return skill.render(new Set(['video']));
@@ -265,6 +269,7 @@ export async function createTools(
         if (missing?.length)
           throw Error('Unavailable: ' + missing + '. Groups: ' + Object.keys(snapshot().groups));
         activate(input.activate ?? []);
+        const status = ctx.status();
         return {
           scenes: input.scenes
             ? scenes().map(({ id, title, summary, config, studio }) => ({
@@ -275,7 +280,18 @@ export async function createTools(
                 motion: !!studio,
               }))
             : undefined,
-          ...ctx.status(),
+          ...status,
+          rua: status.robots?.length
+            ? {
+                ik: Object.keys(ikSolvers),
+                cameras: ctx.cameraNodes?.mounted?.().map(({ robot, key, depth }) => ({
+                  robot,
+                  cam: cameraSide(key),
+                  depth,
+                })),
+                models: Object.keys(status.config?.models ?? {}),
+              }
+            : undefined,
           ...snapshot(),
           settings: settings(ctx),
           editor: ctx.editor.context(),
@@ -411,6 +427,13 @@ export async function createTools(
         const { check, publish } = await import('../workshop/publish.js');
         return input.action === 'publish' ? publish(ctx, signal, true, input.id) : check(ctx, input.id);
       },
+    );
+    action(
+      !local && ctx.cameraNodes?.agent && 'cameras',
+      'source_pixel',
+      'Map a pixel in the latest RUA.look or preview_pose output at a /media/ path to its robot, camera and source xy.',
+      { path, xy: z.array(z.number()).check(z.length(2)) },
+      ({ path, xy }) => cameraPixel(media, path, xy),
     );
     action(
       ctx.cameraNodes?.agent && 'cameras',

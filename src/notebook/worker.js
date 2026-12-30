@@ -2,6 +2,7 @@ import { baseFrame, landmarkIds, measureLandmarks } from '../simulation/pose-lan
 import { checkPath } from './self-collision.js';
 import { runJavaScript } from './javascript.js';
 import { requireIK } from '../workspace/ik.js';
+import { toBase64 } from '../authoring/base64.js';
 import { sampleSensor, recordEffectors } from './rua-sensors.js';
 import { wallTime } from '../create/rua/clock.js';
 import { replyBuffers } from './frame-buffers.js';
@@ -30,7 +31,10 @@ import { createMuJoCoDrag } from '../simulation/mujoco-drag.js';
 import { PhysicsClock } from '../simulation/physics-clock.js';
 import scriptSource from '../python/metalbrew_playground/notebook/script.py?raw';
 import kernelSource from '../python/metalbrew_playground/notebook/kernel.py?raw';
-const sources = import.meta.glob('../sdk/**/*.py', { query: '?raw', import: 'default', eager: true });
+const sources = import.meta.glob(
+  ['../sdk/**/*.py', '../python/metalbrew_harness/{__init__,views,workspace}.py'],
+  { query: '?raw', import: 'default', eager: true },
+);
 import { simulationResources } from './environment.js';
 import { installPythonSources, loadPython, registerPackages } from '../python/runtime.js';
 import { notebookCameraMounts } from '../simulation/wrist-camera-mounts.js';
@@ -1497,6 +1501,21 @@ async function initializeKernel(owner, files) {
   const start = performance.now();
   py.registerJsModule('metalbrew_bridge', { bridge: deviceBridge(owner) });
   py.registerJsModule('metalbrew_output', {
+    preview(bytes, width, height, metadata) {
+      const data = bytes.toJs();
+      const mediaType = data[0] === 0xff ? 'image/jpeg' : 'image/png';
+      if (owner === workspace) {
+        emit('kernel', {
+          kind: 'display_data',
+          content: { data: { [mediaType]: toBase64(data) }, metadata: {} },
+        });
+        return;
+      }
+      const { instance, camera, crop, timestamp, tiles, resized } = JSON.parse(metadata);
+      const observation = { instance, camera, crop, timestamp, tiles };
+      const frame = { data, mediaType, width, height, resized, observation };
+      send('preview', { session: owner.id, frame }, [data.buffer]);
+    },
     publish(value) {
       const event = JSON.parse(value);
       if (owner.stopped && event.kind === 'error') return;
@@ -1536,6 +1555,8 @@ async function initializeKernel(owner, files) {
       }),
     () => token,
   );
+  // Install the browser views on the public SDK entry shared by scripts and IPython.
+  py.runPython('import metalbrew\nfrom metalbrew_harness.workspace import RUA\nmetalbrew.RUA = RUA');
   py.FS.writeFile('/home/pyodide/metalbrew_script.py', scriptSource);
   const kernel = py.pyimport('metalbrew_script');
   const filesystem = createFilesystem(py);

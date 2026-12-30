@@ -8,6 +8,7 @@
 | Python、单元格、后台任务、运行卡片 | run、job、show_run_card | [运行时](runtime.md)、[Notebook](formats/notebook.md) |
 | 仿真 Worker、MuJoCo 字段与物理扩展 | run，language="javascript" | [JavaScript 运行环境](javascript.md) |
 | 例程自定义操作 | scene_command，由当前 SIM 例程提供 | [例程指令](scene.md#例程指令) |
+| 操作指定机器人、观测、预演 | [$rua 技能](../skills/rua/SKILL.md)，在 run 中调用 RUA(instance=id) | [机器人操作](sdk.md#rua-机器人直推) |
 | 关节、位姿、末端、视觉、多机 | Python SDK，按签名搜索 /sdk/index.jsonl | [SDK](sdk.md) |
 | 配对与设置、切换项目 | devices 组 | [设备和后端](devices.md) |
 | 本体和环境相机 | cameras 组 | [相机](cameras.md) |

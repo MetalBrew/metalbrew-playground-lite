@@ -1,12 +1,10 @@
 """RUA robot and team interfaces for a single session."""
 
-import functools
 import inspect
 import json
 
 import numpy as np
 from metalbrew_sdk.camera.frame import CameraFrame
-from metalbrew_sdk.rua import RUA, Result
 from metalbrew_sdk.web.bridge import ensure_package
 from pyodide.ffi import run_sync
 from rua_session import invoke, reserve
@@ -18,76 +16,14 @@ from .bridge import (
     background,
     call,
     camera_frame,
-    channel_name,
     display,
-    model_size,
     photo,
-    preview,
     scope,
 )
+from .views import RobotViews, model_size
 
 
-class Projection(Result):
-    def __repr__(self):
-        return f"Projection({self.camera}, {self.sync}, {len(self.pixels['candidate'])} candidate points)"
-
-
-class SessionRobot(RUA):
-    def preview_pose(
-        self, joints=None, *, side="right", hand=None, cam="head", resized=None
-    ):
-        """Project current and candidate FK into one fixed calibrated view. No collision test."""
-        ensure_package("PIL")
-        from PIL import Image, ImageDraw
-
-        frame = self.frame(channel_name(cam))
-        if frame.sync == "raw":
-            frame = frame.calibrated()
-        if frame.focal is None or frame.rotation is None or frame.position is None:
-            raise ValueError(
-                "Use a calibrated frame with base extrinsics or frame.registered(xyz, pixels)"
-            )
-        xyz = call("preview_pose", joints=joints, side=side, hand=hand)
-        image = Image.fromarray(frame.rgb)
-        draw = ImageDraw.Draw(image)
-        size = max(2, image.width // 400)
-        pixels = {}
-        for i, (name, color) in enumerate(
-            (("current", "#40eaff"), ("candidate", "#ffab35"))
-        ):
-            uv = pixels[name] = {}
-            for key, point in xyz[name].items():
-                if ((point - frame.position) @ frame.rotation)[2] > 0.001:
-                    uv[key] = tuple(frame.project(point)[0])
-            for a, b in (
-                ("shoulder", "elbow"),
-                ("elbow", "wrist"),
-                ("wrist", "tcp"),
-                ("tcp", "normal"),
-                ("jaw_a", "jaw_b"),
-            ):
-                if a in uv and b in uv:
-                    draw.line([uv[a], uv[b]], fill=color, width=size)
-            for key, (x, y) in uv.items():
-                draw.ellipse(
-                    (x - size, y - size, x + size, y + size),
-                    fill=color,
-                    outline="black",
-                )
-                if i and key not in ("shoulder", "elbow"):
-                    draw.text(
-                        (x + size, y),
-                        key,
-                        fill=color,
-                        stroke_width=1,
-                        stroke_fill="black",
-                    )
-            draw.text(
-                (6, 5 + 16 * i), name, fill=color, stroke_width=1, stroke_fill="black"
-            )
-        preview(image, camera=frame.camera, timestamp=frame.time, resized=resized)
-        return Projection(camera=frame.camera, sync=frame.sync, xyz=xyz, pixels=pixels)
-
+class SessionRobot(RobotViews):
     def mark(self, image, label):
         return call("mark", channel="context", id=image, label=label)
 
@@ -110,23 +46,6 @@ class SessionRobot(RUA):
 
     def environment(self):
         return call("environment", channel="context")
-
-    def _tile(self, frames):
-        previous = self.display
-        times = [
-            round(frame.time, 4) if frame.time is not None else None
-            for frame in frames.values()
-        ]
-        self.display = functools.partial(
-            previous,
-            camera=",".join(frames),
-            tiles=[frame.rgb.shape[1::-1] for frame in frames.values()],
-            timestamp=times if any(t is not None for t in times) else None,
-        )
-        try:
-            return super()._tile(frames)
-        finally:
-            self.display = previous
 
     def _tile_layout(self, sizes):
         widths, height = super()._tile_layout(sizes)
@@ -162,52 +81,14 @@ class SessionRobot(RUA):
         else:
             reserve(sizes)
 
-    @functools.wraps(RUA.look)
-    def look(self, cam="head", **settings):
+    def _look(self, cam, **settings):
         if background.get():
             raise ValueError("Use obs.views or robot.camera() in a background policy")
-        cam = channel_name(cam)
-        previous = self.display
-        if "resized" in settings:
-            self.display = functools.partial(
-                previous, resized=model_size(settings.pop("resized"))
-            )
-        camera = cam.camera if isinstance(cam, CameraFrame) else cam
-        self.display = functools.partial(
-            self.display,
-            camera=camera,
-            crop=settings.get("crop"),
-            timestamp=cam.time if isinstance(cam, CameraFrame) else None,
-        )
-        try:
-            return self._look(cam, **settings)
-        finally:
-            self.display = previous
-
-    def _look(self, cam, **settings):
-        rotate = settings.pop("rotate", 0)
-        if rotate:
-            if isinstance(cam, str):
-                if cam == "all":
-                    raise ValueError("Select one camera to rotate")
-                cam = self.camera(
-                    cam,
-                    **{k: settings.pop(k) for k in ("raw", "depth") if k in settings},
-                )
-                self.display = functools.partial(self.display, timestamp=cam.time)
-            cam = cam.rotated(rotate)
         if isinstance(cam, str):
             if cam != "all":
                 self._plan_views(cam, **settings)
                 try:
-                    drawing = {
-                        key: settings.pop(key)
-                        for key in ("grid", "marks", "tile")
-                        if key in settings
-                    }
-                    frame = self.camera(cam, **settings)
-                    self.display = functools.partial(self.display, timestamp=frame.time)
-                    return super().look(frame, **drawing)
+                    return super()._look(cam, **settings)
                 finally:
                     reserve([])
             live = settings.pop("live", False)
@@ -221,7 +102,7 @@ class SessionRobot(RUA):
                         self.state()
                     if self.cameras:
                         self._plan_views(cam, **settings)
-                        frames = super().look(cam, **settings)
+                        frames = super()._look(cam, **settings)
             except (RuntimeError, ValueError, OSError) as exc:
                 print("Onboard views unavailable:", exc)
             finally:
@@ -250,7 +131,7 @@ class SessionRobot(RUA):
             size = cam.rgb.shape[1::-1] if crop is None else crop[2:]
             if len(size) == 2 and min(size) > 0:
                 reserve([tuple(map(int, size))], True)
-        return super().look(cam, **settings)
+        return super()._look(cam, **settings)
 
     def camera(self, cam="head", *, crop=None, depth=True, raw=False):
         if cam.startswith("external/"):

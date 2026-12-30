@@ -6,6 +6,7 @@ const sources = import.meta.glob(
   [
     '../../sdk/metalbrew_sdk/{geometry,rua/__init__,web/bridge,web/messages,camera/*}.py',
     '../../python/metalbrew_harness/*.py',
+    '!../../python/metalbrew_harness/workspace.py',
   ],
   { eager: true, query: '?raw', import: 'default' },
 );
@@ -76,7 +77,7 @@ async function init() {
   });
   py.setStdout({ batched: print });
   py.setStderr({ batched: print });
-  return py.runPython('from metalbrew_harness import execute\nexecute');
+  return py.runPython('from metalbrew_harness.session import execute\nexecute');
 }
 
 const ready = init().catch((error) => self.postMessage({ error: error.message }));

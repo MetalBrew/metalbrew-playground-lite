@@ -1,15 +1,15 @@
 """Adapter for SDK calls and image transfer to the browser."""
 
 import base64
-import io
 import json
 from contextvars import ContextVar
 
 import numpy as np
 from metalbrew_sdk.camera.frame import CameraFrame
-from metalbrew_sdk.web.bridge import ensure_package
 from pyodide.ffi import run_sync
 from rua_session import invoke, publish, reserve
+
+from .views import as_image, channel_name, encode_image, model_size
 
 scope = {}
 cell = 1
@@ -24,15 +24,6 @@ review_cell = None
 compact_cell = None
 MOTIONS = ("goto", "arc", "hands", "gripper", "write", "keyframes", "lift")
 ACTIONS = (*MOTIONS, "write_chain")
-CAMERA_ALIASES = {
-    "head_camera": "head",
-    "left_wrist_camera": "left",
-    "right_wrist_camera": "right",
-}
-
-
-def channel_name(cam):
-    return CAMERA_ALIASES.get(cam, cam) if isinstance(cam, str) else cam
 
 
 class Rejected(ValueError):
@@ -125,32 +116,12 @@ def camera_frame(result):
     return CameraFrame(rgb, depth, **meta)
 
 
-def as_image(image):
-    ensure_package("PIL")
-    from PIL import Image
-
-    if isinstance(image, CameraFrame):
-        image = image.rgb
-    if not isinstance(image, Image.Image):
-        image = Image.fromarray(np.asarray(image, np.uint8))
-    return image
-
-
 def photo(image):
     if image is None:
         return None
     picture = as_image(image).convert("RGB")
-    output = io.BytesIO()
-    picture.save(output, format="JPEG", quality=90)
-    return "data:image/jpeg;base64," + base64.b64encode(output.getvalue()).decode()
-
-
-def model_size(resized):
-    if resized is None or resized is False or (type(resized) is int and resized > 0):
-        return resized
-    raise ValueError(
-        "resized expects a positive long edge in pixels or False for native size"
-    )
+    data = encode_image(picture, quality=90)
+    return "data:image/jpeg;base64," + base64.b64encode(data).decode()
 
 
 def preview(
@@ -158,6 +129,7 @@ def preview(
     shared=False,
     *,
     camera=None,
+    instance=None,
     crop=None,
     timestamp=None,
     review=None,
@@ -166,18 +138,14 @@ def preview(
 ):
     if background.get():
         raise ValueError("Display images from a foreground cell")
-    output = io.BytesIO()
     picture = as_image(image)
     reserve([picture.size], True)
-    if not shared and picture.mode == "RGB":
-        picture.save(output, format="JPEG", quality=90 if review else 85)
-    else:
-        picture.save(output, format="PNG", compress_level=1)
-    original = output.getvalue()
+    original = encode_image(picture, shared=shared, quality=90 if review else 85)
     if isinstance(image, CameraFrame):
         camera, timestamp = image.camera, image.time
     metadata = {
         "camera": camera,
+        "instance": instance,
         "crop": crop,
         "timestamp": timestamp,
         "automatic": automatic,

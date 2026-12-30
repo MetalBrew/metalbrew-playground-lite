@@ -7,6 +7,8 @@ Use (x + 0.5) * W / w - 0.5 and the same formula for y, with the current frame s
 B10_tags and C01_tag_pick show tag transforms.
 Treat occlusion and reprojection errors as measurements, not automatic stops.
 
+For the following APIs use `from metalbrew import RUA`, `robot=RUA(instance=robot_id)` and
+`f=robot.look("left",grid=True)`. The grid uses source pixels. Use `robot.camera("left")` for silent capture.
 Use robot.estimate(id, (f, mask)) with a calibrated instance mask, or pass robot.segment(f, at=xy)
 as the pair. Add (g, other_mask) for the same static instance in another calibrated view. Inspect iou
 and depth_error_m per view. Rotation about a declared symmetry axis can be ambiguous.

@@ -1,6 +1,8 @@
 # SDK 查询 / SDK reference
 
 Check inspect_environment().robots for active IDs. Bind an existing instance with Robot(instance=id).
+For direct operation in run use RUA(instance=id) from metalbrew. See /skills/rua/SKILL.md.
+Robot.pose solves wrist IK. RUA.pose refines a CAD object pose.
 Use sim(model=None) to allocate a distinct SIM robot, creating one if needed.
 real(ip=None, *, model=None) selects a paired REAL device by ID or address.
 Use REAL connection IDs such as R1, separate from SIM IDs. Recheck IDs after reconnect.

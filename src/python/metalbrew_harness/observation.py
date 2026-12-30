@@ -7,17 +7,10 @@ import numpy as np
 from metalbrew_sdk.rua import Result
 
 from . import bridge
-from .bridge import channel_name, scope
+from .bridge import scope
+from .views import brief, channel_name, hand_feedback
 
 history = deque(maxlen=10)
-
-
-def brief(value, digits=5):
-    if isinstance(value, dict):
-        return {k: brief(v, digits) for k, v in value.items()}
-    if isinstance(value, list):
-        return [brief(v, digits) for v in value]
-    return round(value, digits) if isinstance(value, float) else value
 
 
 class Snapshot(Result):
@@ -134,21 +127,7 @@ def sample(robot, cam=None):
         state = robot.state(hands=True)
     finally:
         bridge.observing.reset(token)
-    hands = {
-        side: hand for side, hand in state.hands.items() if hand.angles is not None
-    }
-    for hand in hands.values():
-        tips = hand.tips
-        hand.update(gaps=None, pinch_center=None, tripod_center=None)
-        if tips is not None:
-            gaps = np.linalg.norm(tips[1:] - tips[0], axis=1)
-            hand.update(
-                gaps=dict(
-                    zip(("index", "middle", "ring", "little"), gaps, strict=True)
-                ),
-                pinch_center=tips[:2].mean(axis=0),
-                tripod_center=tips[:3].mean(axis=0),
-            )
+    hands = hand_feedback(state)
     views = {}
     if cam is not None:
         channel = channel_name(cam)

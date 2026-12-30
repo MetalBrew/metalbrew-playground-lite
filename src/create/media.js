@@ -99,6 +99,38 @@ export function imageBytes(input) {
 
 const index = '/media/index.jsonl';
 
+export function sourcePixel(info, sent, xy) {
+  if (
+    !Array.isArray(xy) ||
+    xy.length !== 2 ||
+    !xy.every((v, i) => Number.isFinite(v) && v >= 0 && v < (i ? sent.height : sent.width))
+  )
+    throw Error('Pixel outside model image');
+  let x = Math.floor(((xy[0] + 0.5) * info.width) / sent.width);
+  const y = Math.floor(((xy[1] + 0.5) * info.height) / sent.height);
+  const names = info.camera?.split(',');
+  for (const [i, [w, h]] of (info.tiles ?? [[info.width, info.height]]).entries()) {
+    if (x < w) {
+      if (y >= h) break;
+      return { camera: names?.[i], xy: [x + (info.crop?.[0] ?? 0), y + (info.crop?.[1] ?? 0)] };
+    }
+    x -= w;
+  }
+  throw Error('Pixel outside camera tiles');
+}
+
+export function cameraPixel(files, path, xy) {
+  const entries = (files.get(index) ?? '').split('\n');
+  for (let i = entries.length - 1; i >= 0; i--) {
+    if (!entries[i].includes(path)) continue;
+    const info = JSON.parse(entries[i]);
+    if (info.path !== path || !info.instance || !info.camera) continue;
+    const [width, height] = info.modelSize ?? [info.width, info.height];
+    return { instance: info.instance, ...sourcePixel(info, { width, height }, xy) };
+  }
+  throw Error('Expected a camera image path from RUA.look or preview_pose');
+}
+
 export function mediaThrough(files, turn) {
   const kept = new Map();
   if (!files || !turn) return kept;
@@ -244,6 +276,7 @@ async function imageParts(info, data, resized, recalled = false) {
     info.review && 'Review@' + info.review,
     id ?? path,
     action,
+    info.instance,
     typeof camera === 'string' && camera,
     preview && 'frame.rgb=' + info.frameSize.join('×'),
     width &&

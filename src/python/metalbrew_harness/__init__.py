@@ -1,5 +1,1 @@
-"""RUA Python entry point. One interpreter per robot turn."""
-
-from .session import execute
-
-__all__ = ["execute"]
+"""Browser middleware for robot views, workspace scripts and dedicated RUA sessions."""

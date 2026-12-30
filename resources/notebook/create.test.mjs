@@ -356,7 +356,7 @@ test('D01 loads the full performance skill without unrelated Notebook instructio
   assert.match(motion.text, /check_sync\(motion, robot, contacts\)/);
   assert.ok(selectSkills(['vision'], { video: false }).some((s) => s.id === 'vision'));
   assert.deepEqual(selectSkills([]), []);
-  assert.deepEqual(selectSkills(['rua']), []);
+  assert.match(selectSkills(['rua'])[0].text, /RUA\(instance=robot_id\)/);
   assert.ok(selectSkills(['motion']).includes(motion));
 });
 

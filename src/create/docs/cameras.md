@@ -2,6 +2,8 @@
 
 启用 cameras 组，用 camera_node 的 list 获取当前模式的本体和环境相机，read 按 id 抓图。SIM 支持 add，edit 可改备注和视场角，access 用 robot 与 enabled 调整环境相机可见性。REAL 配对使用设备提供的四位数字码。专用 RUA 的 `observe()` 和 `robot.look("all")` 按[能力设置](formats/playground.md#rua-能力)一次读取已启用的本体通道和所有已对该机器人开放的环境镜头，包含 REAL 已配对的外部相机。每轮开始时确定通道和深度权限，运行期间的设置更改在下一轮生效。通过 `views["external/Top"]` 读取环境镜头 Top 的原帧。`observe(None)` 不采图。
 
+全局 Agent 选用 `$rua` 或启用 cameras 组后，可用工具 `source_pixel({path,xy:[u,v]})` 查询 `robot.look` 或 `robot.preview_pose` 图注中的 `/media/` 路径。按该路径最近一次操作输出的模型尺寸换算，返回 `instance`、`camera` 和原帧 `xy`，包含拼图偏移和本次 `crop` 偏移。若传入已旋转、校正或裁剪的帧，坐标基于该帧。网格标记已是选区像素。原图、尺寸和采样信息可从 `/media/index.jsonl` 追溯。
+
 ## 摄像机节点
 
 `playground.json` 的可选 `cameras` 数组定义 SIM 环境相机。省略时提供一台俯视相机 Top，显式空数组不创建。例子中只有 Cyan 的 RUA 默认能读取 Desk。

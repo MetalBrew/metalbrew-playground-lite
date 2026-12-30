@@ -89,6 +89,11 @@ def index(node, prefix=""):
     for member in node.body:
         if isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             name = prefix + member.name
+            # Index the browser constructor and the inherited preview under metalbrew.RUA.
+            if package == "metalbrew_sdk" and name == "RUA.__init__":
+                continue
+            if name == "RobotViews.preview_pose":
+                name = "RUA.preview_pose"
             signature = (
                 name
                 if isinstance(member, ast.ClassDef)
@@ -109,8 +114,11 @@ def index(node, prefix=""):
 for python, package in (
     (sdk, "metalbrew_sdk"),
     (root / "src/python", "metalbrew_playground"),
+    (root / "src/python", "metalbrew_harness"),
 ):
     for path in sorted((python / package).rglob("*.py")):
+        if package == "metalbrew_harness" and path.stem not in ("views", "workspace"):
+            continue
         index(ast.parse(path.read_text()))
 (sdk / "index.jsonl").write_text(
     "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in symbols)

@@ -115,7 +115,7 @@ else:
   工作区位姿不能用作真机外参。
 - REAL 按连接顺序分配独立代号。连接两台后核对当前列表，重连后代号会改变。用 `Robot(instance="R1")` 指定真机，或用 `real(ip)` 按地址选择。
   省略地址时取任务开始时选中的设备。断线后原句柄失效。不同真机的控制周期独立。
-- 普通聊天或 Notebook 用 `RUA(instance=id)` 绑定一台。每台机器人都有独立的 RUA 会话。切换面板或顶栏选中设备不会改变已有会话的目标。移除、改名或替换机器人时，旧会话会被清除。
+- 普通聊天或 Notebook 可以分别创建 `cyan = RUA(instance="Cyan")` 和 `amber = RUA(instance="Amber")`，也可以按当前连接 ID 指定真机。每个对象的动作同步执行，切换顶栏选中项不会改变绑定。设备被替换或重连后，按当前 ID 重新创建对象。需要同一仿真周期控制多机时，用上面的 `Robot` 和 `scene.run`。
   相机返回的 `frame.instance` 可用于检查来源。
 - **控制会话**　`session()` 管理当前控制循环。Playground 任务结束时释放浏览器内部占用，SIM 状态由浏览器维护，REAL 应用生命周期由 OS 管理。
   SIM 和 REAL 支持 `position_filter`，`loop` 或 `run` 可用 `torque_compensation` 提供补偿上下文。
@@ -207,16 +207,26 @@ v = (y + 0.5) * H / h - 0.5
 
 升降版在 `s = robot.state()` 中提供 `s.lift["height"]` 和 `s.lift["range"]`（米）。`robot.lift(0.16)` 设置绝对行程，返回动作结束时的实测高度。
 
-专用 RUA 会话按能力加载操作技能。Notebook 可直接调用 [RUA SDK](../../sdk/metalbrew_sdk/rua/__init__.py)。
+全局 Agent 可选择 `$rua` 或读取 [RUA 技能](../skills/rua/SKILL.md)。`inspect_environment()` 的 `robots` 列出设备 ID 与左右末端，`rua` 列出可选 IK、本体相机、深度支持与例程模型 ID。用 `run` 调用下列 Python 接口，变量在本轮内保留。Notebook 使用相同入口。
 
 ```python
 from metalbrew import RUA
 
-robot = RUA()
-s = robot.state()
+robot = RUA(instance="Cyan")
+s = robot.observe()
 f = robot.look("head", grid=True)
+p = robot.goto(by=[0, 0, .01], side="left", dry_run=True)
+if p.ok:
+    overlay = robot.preview_pose(p.joints, side="left", cam=f)
+else:
+    print(p.why)
 ```
 
+- `RUA()` 绑定创建时的选中设备。默认 KeyIK，可传 `ik="policyik"`。每次调用沿用全局会话的权限和设备占用。同步动作、手部几何和视觉定位见 [RUA SDK](../../sdk/metalbrew_sdk/rua/__init__.py)。`Robot.pose` 求腕部逆解，`RUA.pose` 精修物体的 CAD 位姿。
+- 全局 Agent 与 Notebook 的 [robot.observe()](../../python/metalbrew_harness/workspace.py) 打印设备、时间、相机、双臂 TCP 和可用的末端反馈，返回含灵巧手数据的完整状态。默认不拍照，传 `cam="left"` 或 `cam="all"` 同时显示视图。静默读取用 `robot.state(hands=True)`、`robot.camera("left")`。需要图像数组时用 `f = robot.look("left")` 或 `f = robot.camera("left")` 后读 `f.rgb`。
+- 全局和专用会话共用 [look 与 preview_pose](../../python/metalbrew_harness/views.py)。模型侧单图默认长边 768，三张 1080p 拼图默认 1440 × 270，`resized=False` 发送原尺寸。全局聊天可用 [source_pixel 工具](cameras.md) 换算坐标。
+- `p=robot.preview_pose(joints, side="right", cam="head")` 只读预览。传部分关节角字典或预演的 .joints，可加 hand=手形。青色为实测 FK，橙色为候选，标出肩肘腕、可用的 TCP、按实测开度估计的夹爪两侧位置，或指尖和 5 cm 掌心法向。p.xyz 为基座米，p.pixels 为正深度点在固定帧的像素，可在画面外。cam 可传带内外参的 CameraFrame。预览不模拟相机跟随、遮挡或物体碰撞。参考[相机标定](cameras.md#real-相机标定)。
+- `/RUA` 打开单台机器人的专用会话，预置 `robot`，按能力提供自动观察、异步动作、监测与回看。全局会话使用同步接口，操作不会启动专用会话。
 - `views = robot.look("all", tile=True)` 按原尺寸从左至右顶端对齐拼接，较矮的视图底部留黑。
   SIM 默认把各视角的 RGB、腕部深度和相机位姿放在同一批次，使用相同的仿真时间。
   用 `views["head"]`、`views["left"]` 和 `views["right"]` 原帧测量，不用拼图坐标。
@@ -307,7 +317,6 @@ f = robot.look("head", grid=True)
   - `robot.recall("A1.2")` 查看动作起止时间（会话秒）、关联图号和记录数量。传 `section="input"`、`"result"`、`"states"` 或 `"samples"` 查看命令、结果、采集的状态或监测样本。超长输出按返回的编号调用 `robot.recall("O1.2", offset=0)`，分页用返回的 next 作为下一个 offset。
   - 首次观测显示完整摘要，之后按上次实际报告的值累计变化。可用 `observe(None, detail="full")` 重看。默认阈值为 TCP 平移 2 mm 或转动 1°、关节 0.5°、升降 1 mm、开度和指距 0.5 mm。姿态进入限位余量 8° 内、越限或灵活度比低于 0.03 时单独报告变化。
   - `observe(None, detail="silent")` 只刷新状态和历史，不打印或展示图像，不重置摘要基准。指定单个相机时还静默保留完整帧。最近十次完整快照在 `history` 中。需要核实时读取 `s`、`history` 或调用 `robot.state()` 获取新状态。`robot.environment()` 按需查看本轮能力、相机、最新监测、标记与可用技能，读取环境信息不会执行动作或消费告警。
-  - `p=robot.preview_pose(joints, side="right", cam="head")` 只读预览。传部分关节角字典或预演的 .joints，可加 hand=手形。青色为实测 FK，橙色为候选，标出肩肘腕、可用的 TCP、按实测开度估计的夹爪两侧位置，或指尖和 5 cm 掌心法向。p.xyz 为基座米，p.pixels 为正深度点在固定帧的像素，可在画面外。cam 可传带内外参的 CameraFrame。预览不模拟相机跟随、遮挡或物体碰撞。参考[相机标定](cameras.md#real-相机标定)。
   - REAL 允许单独指定腰部横滚或俯仰，未选轴保持原目标。
   - REAL 自动观察包含已开放的外部相机。本体通道读取网关当前帧，不保证曝光晚于动作结束。专用会话将本地收帧时刻记为会话秒。外部相机读取当前画面，各镜头和关节采样不保证同步。单路取图或解码失败时保留其他有效帧。所有镜头都不可用时，仍可读取关节和夹爪状态。
   - `observe("left", crop=(x,y,w,h))` 仅发送局部图，`views["left"]` 仍保留这次完整标定帧。`observe(None)` 只刷新状态。要复用已有帧可调用 `robot.look(views["head"].calibrated(), crop=box)`。

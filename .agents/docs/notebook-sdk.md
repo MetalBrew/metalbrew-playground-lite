@@ -8,7 +8,7 @@ OS 的 `metalbrew_sdk` 是唯一源码。运行 `npm run prepare:python` 时，�
 构建脚本读取 pip 安装报告，将实际 wheel 的版本、构建号、文件名和 SHA-256 写入 `src/sdk/build.json`。此记录不锁定 wheel。构建详情和会话导出的 `session.json` 共用构建信息。更新 SDK 时同步检查双语例程、工作区模板和[旧工作区脚本迁移指南](../../src/create/docs/sdk.md#旧工作区脚本迁移)。
 
 [metalbrew_playground](../../src/python/metalbrew_playground/) 提供 Notebook 内核。多机器人仿真从 `metalbrew` 导入 `scene`。内核为 `CameraFrame` 的 PNG 输出附加 `frameSize` 和 `previewSize`，均按宽、高排列。Notebook 和全局 Agent 复用同一份输出，不重复编码原图。
-[metalbrew_harness](../../src/python/metalbrew_harness/) 仅由 RUA Worker 装入。每台机器人每轮使用独立的 Python 会话，保留 `robot`、`observe`、`control`、`compact` 等入口。SDK 不反向依赖 Playground。
+[metalbrew_harness](../../src/python/metalbrew_harness/) 的 `views.py` 共享姿态投影、手部反馈、图像和拼版处理。普通 Python 内核在 `metalbrew.RUA` 装入 `workspace.py` 的同步扩展，全局 Agent 的 [`$rua`](../../src/create/skills/rua/SKILL.md) 沿用 `run`、全局权限和按实例占用。图片直接传输给会话，模型缩图和像素换算复用 [media.js](../../src/create/media.js)。仅专用 RUA Worker 启动 `session.py`，每台机器人每轮使用独立的 Python 会话，保留 `robot`、`observe`、`control`、`compact` 等入口。SDK 不反向依赖 Playground。
 
 [调度器](../../src/python/metalbrew_harness/scheduler.py) 管理单动作、闭环和本地中断条件的生命周期，保留 Python 回调、生成器、结果和异常。前后台在同一解释器中协作，SDK 等待期间可以交错执行。Worker 按请求编号匹配响应，[浏览器宿主](../../src/create/rua/monitor.js) 负责设备调用、传感器订阅、时间轴和执行面板所需的状态。整轮结束时释放订阅和 Worker。
 
@@ -55,7 +55,7 @@ RUA 未手动指定推理强度时，优先选模型支持的 minimal 或 low。
 模型流中已完成的简单语句按序执行；变量和观测只保留一轮，显式保存的 [@skill 函数](../../src/create/docs/sdk.md#rua-机器人直推)可在同一机器人会话跨轮复用。
 需要持久保存的普通脚本和结果写入工作区。不同会话共用场景和物理时钟。多个全局会话同时编辑时，不提供可能覆盖其他会话修改的整轮撤销。
 
-同一台机器人同时只允许一个任务控制。全局会话可用多个 `Robot(instance=...)` 控制多台。每台机器人在当前例程中有一个固定的 RUA 会话。
+同一台机器人同时只允许一个任务控制。全局会话可分别用 `Robot(instance=...)` 或 `RUA(instance=...)` 控制多台。每台机器人在当前例程中有一个固定的专用 RUA 会话。
 点机器人头像直接对话，点重置并确认即可清空这台机器人的对话。切换例程时重建 SIM 会话。
 REAL 会话的对话和已保存技能跟随本页同一设备连接，任务和控制权限随例程释放。
 SIM 和 REAL 的会话及留言板独立，切换后端保留各自的历史，全局会话历史按例程分组保留。

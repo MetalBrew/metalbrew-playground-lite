@@ -96,6 +96,10 @@ export function createExecution(workspace, toast, mode = 'workspace') {
         }
         return;
       }
+      if (data.type === 'preview' && current?.owner === 'agent') {
+        current.framesForChat.push(data.frame);
+        return;
+      }
       const { content, cell, kind } = data;
       if (!content) return;
       if (current?.owner === 'agent')

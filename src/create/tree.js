@@ -32,6 +32,7 @@ const documents = import.meta.glob(
     '../ui/home.css',
     '../sdk/**/*.{py,jsonl}',
     '../python/metalbrew_playground/**/*.py',
+    '../python/metalbrew_harness/{views,workspace}.py',
     '../python/*.{pyi,py,jsonl}',
     './docs/**/*.md',
     '../scenes/*/scripts/**/*.{js,json}',
