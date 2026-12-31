@@ -213,9 +213,10 @@ export function createRemote(send, info, meta, onState) {
       return frame;
     },
     async observation(name) {
-      const frame = await this.preview(name);
       const joints = sample && status().joints;
-      const q = joints && sources.map((i) => joints[i]?.[0]);
+      const q = joints && sources.map((i) => joints[i]?.[0] ?? NaN);
+      const frame = await this.camera(name, null, 2);
+      if (!frame) throw Error(name + ': no camera frame');
       const group = name.endsWith('.global') ? 'head' : name.split('.').at(-1).replace('_wrist', '_arm');
       const measured = (indices) => indices.every((i) => Number.isFinite(q[i]));
       return q && measured(meta.groups.waist) && measured(meta.groups[group])

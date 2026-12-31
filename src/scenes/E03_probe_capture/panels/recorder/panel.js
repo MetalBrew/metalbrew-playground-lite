@@ -119,8 +119,8 @@ async function control({ arm, command, label }) {
   if (result) {
     const hint =
       command === 'clamp'
-        ? t('已执行预紧，请确认稳固', 'Preload commanded. Check seating')
-        : t('已松开，请确认间隙', 'Release commanded. Check clearance');
+        ? t('已发送夹紧指令，请确认稳固', 'Clamp commanded. Check seating')
+        : t('已发送松开指令，请确认间隙', 'Release commanded. Check clearance');
     text = result.mm == null ? hint : result.mm + ' mm · ' + hint;
   }
   message('feedback', armName(arm) + ' · ' + text);

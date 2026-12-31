@@ -281,11 +281,11 @@ if kit.data:
   if (id === 'release' && removing) {
     if (side === 'left') {
       side = 'right';
-      message(t('左爪已松开，请取下 L10。', 'Left jaw open. Remove L10.'));
+      message(t('确认左爪张开后取下 L10。', 'Check the left jaw is open before removing L10.'));
       return;
     }
     clear();
-    message(t('已松开，请取下套件。', 'Released. Remove the tool.'));
+    message(t('确认夹爪张开后取下套件。', 'Check the jaw is open before removing the tool.'));
     return;
   }
   if (id === 'load' && mounted)

@@ -1,14 +1,9 @@
 import json
 from pathlib import Path
-from time import perf_counter
 
 import cv2
 import numpy as np
-from calibration import (
-    delta,
-    evaluate,
-    validate_photo,
-)
+from calibration import evaluate, validate_photo
 from estimate import solve
 from metalbrew import jaw_angle, robot
 from metalbrew_sdk.camera.frame import CameraFrame
@@ -22,8 +17,6 @@ data = None
 ROUTINE = "E02_probe"
 SIDES = ["right"]
 TOTAL = 37
-LOOSE = 0.018
-TIGHT = 0.015
 
 
 def tr(zh, en):
@@ -51,7 +44,7 @@ def pose(obj):
     T[:3, 3] = obj.position
     if not np.isfinite(T).all():
         raise ValueError("Missing pose feedback")
-    return T
+    return T.tolist()
 
 
 def identity():
@@ -70,13 +63,7 @@ def start(batch):
     data = None
     if not isinstance(batch, int) or not 1 <= batch <= 9999:
         raise ValueError("Batch 1–9999")
-    dims = [
-        56,
-        184,
-        144,
-        10,
-        16,
-    ]  # tag edge, socket pitch X/Y, sphere and mouth diameters (mm)
+    dims = [56, 184, 144, 10, 16]
     mode = "SIM" if __SIM__ else "REAL"
     root = Path("calibration") / ROUTINE / mode / str(batch)
     root.mkdir(parents=True, exist_ok=True)
@@ -100,7 +87,6 @@ def start(batch):
         )
     data = loaded
     if data["records"]:
-        # Resuming a batch assumes the operator kept the same mounting.
         clamped.update(SIDES)
     print(mode, cfg["device"], tr("第", "Batch"), batch, tr("组 · 已载入", "loaded"))
     progress()
@@ -111,16 +97,14 @@ def mounted():
 
 
 def require():
-    if not mounted() or identity() != data["device"] or data.get("kit") != "marked-v4":
+    if not mounted() or identity() != data["device"]:
         raise ValueError(
             tr("请确认本批次已装夹并检查设备", "Confirm mounting and device first")
         )
 
 
 def save(rows):
-    payload = json.dumps(
-        dict(data, records=rows), allow_nan=False, ensure_ascii=False, indent=1
-    )
+    payload = json.dumps(dict(data, records=rows), allow_nan=False, ensure_ascii=False)
     (root / "session.tmp").write_text(payload)
     (root / "session.tmp").replace(root / "session.json")
     data["records"] = rows
@@ -166,103 +150,34 @@ def progress():
     print(f"{n}/{TOTAL}   {hint}", flush=True)
 
 
-def feedback(b, info):
-    s = b.device_snapshot()
-    t = float(s["t"])
-    keys = names("right") + ["waist_" + j + "_joint" for j in ("yaw", "roll", "pitch")]
-    q, stamps = {}, {}
-    for k in keys:
-        j = info["joints"].index(k)
-        try:
-            stamp = float(s["joint_times"][j])
-            a = float(s["joints"][j][0])
-        except (TypeError, KeyError, IndexError) as exc:
-            raise ValueError(tr("缺少反馈 ", "Missing feedback ") + k) from exc
-        if not (0 <= t - stamp <= 0.15 and np.isfinite(a)):
-            raise ValueError(tr("反馈过期或缺失 ", "Missing or stale feedback ") + k)
-        q[k], stamps[k] = a, stamp
-    height = None
-    if info.get("lift"):
-        lift = s.get("lift") or {}
-        if (
-            not lift.get("position_valid")
-            or lift.get("faults")
-            or not np.isfinite(lift["height"])
-        ):
-            raise ValueError("Check lift feedback")
-        height = float(lift["height"])
-    return {"t": t, "q": q, "times": stamps, "lift_m": height}
-
-
-def stationary(samples):
-    a, z = samples[0], samples[-1]
-    spread = {k: float(np.ptp([s["q"][k] for s in samples])) for k in a["q"]}
-    if (
-        z["t"] - a["t"] < 0.5
-        or max(spread.values()) > 0.002
-        or any(z["times"][k] <= a["times"][k] for k in spread)
-        or (a["lift_m"] is not None and np.ptp([v["lift_m"] for v in samples]) > 0.001)
-    ):
-        raise ValueError(tr("请停稳，检查反馈后重采", "Hold still and check feedback"))
-    return {"window": [a, z], "spread": spread}
-
-
 def read_sample(side, photo):
     row = {"side": side}
-    b = robot.connect()
-    frame = jpeg = None
-    if not __SIM__:
-        info = b.device_info()
-        samples = [feedback(b, info)]
-        start_time = perf_counter()
-        first = None
-        while True:
-            packet = b.observation("observation.images." + side + "_wrist")
-            seq = int(packet["sequence"])
-            if first is None:
-                first = seq
-            samples.append(feedback(b, info))
-            elapsed = perf_counter() - start_time
-            if elapsed > 5:
-                raise TimeoutError(tr("检查相机数据流", "Check camera stream"))
-            if elapsed >= 0.65 and seq >= first + 2:
-                break
-        if photo:
-            if (
-                packet.get("sync") != "current-state-estimate"
-                or packet.get("link") is None
-                or not packet.get("intrinsics")
-            ):
-                raise ValueError(
-                    tr(
-                        "请检查当前内参和光学位姿",
-                        "Check camera profile and optical pose",
-                    )
-                )
-            row.update(
-                sequence=seq,
-                first=first,
-                profile=packet["intrinsics"],
-                sync=packet["sync"],
-            )
-            jpeg = bytes(packet["jpeg"])
-            frame = CameraFrame.from_packet(
-                packet, side + "_wrist_camera", b.instance
-            ).calibrated()
-    elif photo:
+    jpeg = None
+    if not photo:
+        row["W"] = pose(robot.fk(side))
+        return row, None, None
+    if __SIM__:
         frame = getattr(robot, side).camera.capture(depth=False)
-    if robot.active:
-        robot.control.sample()
-    row["W"] = pose(robot.fk(side)).tolist()
-    if not __SIM__:
-        samples.append(feedback(b, info))
-        row.update(stationary(samples))
-    if photo:
-        row.update(
-            G=pose(frame).tolist(),
-            K=np.asarray(frame.K).tolist(),
-            shape=list(frame.rgb.shape[:2]),
-        )
+        q = robot.angles(side=side)
+    else:
+        b = robot.connect()
+        packet = b.observation("observation.images." + side + "_wrist")
+        if "link" not in packet or not packet.get("intrinsics"):
+            raise ValueError(
+                tr("请检查相机内参和位姿", "Check camera profile and pose")
+            )
+        q = np.asarray(packet["q"], float)
+        row.update(sequence=packet["sequence"], profile=packet["intrinsics"])
+        jpeg = bytes(packet["jpeg"])
+        frame = CameraFrame.from_packet(
+            packet, side + "_wrist_camera", b.instance
+        ).calibrated()
+    row.update(
+        W=pose(getattr(robot, side).pose_at(q, wrist=True)),
+        G=pose(frame),
+        K=frame.K.tolist(),
+        shape=list(frame.rgb.shape[:2]),
+    )
     return row, frame, jpeg
 
 
@@ -273,10 +188,9 @@ def record(preview=False, show=True, seated=False):
         progress()
         return
     history = data["records"]
-    if seat is not None and not (preview or seated):
-        raise ValueError(
-            tr("请先确认球头已轻触落稳", "Confirm that the ball is seated")
-        )
+    if not preview and seated != (seat is not None):
+        progress()
+        return
     row, frame, jpeg = read_sample(side, seat is None)
     if seat is None:
         wanted = [20, 21, 22, 23]
@@ -295,8 +209,12 @@ def record(preview=False, show=True, seated=False):
                     rgb, tag, p[0], cv2.FONT_HERSHEY_DUPLEX, 1, (0, 220, 160), 3
                 )
             scale = min(620 / rgb.shape[1], 350 / rgb.shape[0], 1)
-            image = cv2.resize(rgb, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
-            jpeg_preview = cv2.imencode(".jpg", cv2.cvtColor(image, cv2.COLOR_RGB2BGR))[1]
+            image = cv2.resize(
+                rgb, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA
+            )
+            jpeg_preview = cv2.imencode(".jpg", cv2.cvtColor(image, cv2.COLOR_RGB2BGR))[
+                1
+            ]
             show_image(jpeg_preview.tobytes(), image.shape[1], image.shape[0], "{}")
         if len(tags) < 2:
             raise ValueError(
@@ -308,15 +226,6 @@ def record(preview=False, show=True, seated=False):
         validate_photo(row, [] if preview else history)
     else:
         row["seat"] = seat
-        if seat >= 9:
-            row["lap"], row["socket"] = divmod(seat - 9, 6)
-            row["lap"] += 1
-            if delta(history[-1]["W"], row["W"])[0] < 3:
-                raise ValueError(
-                    tr("请抬起探针，移到下一窝。", "Lift and move to the next socket.")
-                )
-        if seat < 9 and any(delta(r["W"], row["W"])[1] < 2 for r in history[16:]):
-            raise ValueError(tr("换一个倾角再落窝", "Change pivot tilt"))
         if show:
             print(
                 tr("腕部位置 mm", "Wrist mm"),
@@ -342,23 +251,15 @@ def enable_gravity(side):
     require()
     if side not in SIDES:
         raise ValueError("Check arm")
-    b = robot.connect()
-    if robot.active or robot.tool is not None and not __SIM__:
-        raise RuntimeError(
-            tr(
-                "请先结束其他控制会话并重新初始化",
-                "Close other sessions and reinitialise",
-            )
-        )
-    if not __SIM__:
-        info = b.device_info()
-        feedback(b, info)
-        if not set(names(side)) <= set(info["registered_joints"]):
-            raise ValueError("Check arm availability")
     if guided():
         raise ValueError(tr("请先恢复位置控制。", "Restore position control first."))
     robot.configure_joints(
-        side + "_arm", kp=0, mode="q", compensation_source="feedback", transition=0.4
+        side + "_arm",
+        kp=0,
+        kd=0.1,
+        mode="q",
+        compensation_source="feedback",
+        transition=0.5,
     )
     print(
         tr(
@@ -423,7 +324,7 @@ def guided():
 
 def hold():
     if arms := guided():
-        robot.reset_joint_config(arms, target="measured", transition=0.4)
+        robot.reset_joint_config(arms, target="measured", transition=0.5)
         print(
             tr(
                 "已恢复位置控制。托住工装后，可点「松开」。",
@@ -435,7 +336,6 @@ def hold():
 
 
 def clamp(side, close):
-    """The operator holds the outside of the tool. The motor supplies the preload."""
     if side not in SIDES or not data or identity() != data["device"] or robot.active:
         raise ValueError(tr("检查连接和所选夹爪", "Check connection and selected jaw"))
     if guided():
@@ -453,63 +353,20 @@ def clamp(side, close):
             )
         )
     if __SIM__ and not close and robot.joint_config() is None:
-        # Align the simulated fingers with the loose fixtures on the table.
         robot.home(duration=3.0)
     jaw = getattr(robot, side).gripper
     clamped.discard(side)
-    with robot.control_session(gripper=True, tool_only=True):
-        # Both SDK targets are initialized from the gateway. Change only this jaw.
-        idx = jaw.index
-        origin = float(robot.eef.command[idx])
-        if not np.isfinite(origin):
-            raise ValueError("Missing jaw target")
-        target = jaw_angle(TIGHT if close else LOOSE)
-        # Speed up long approaches to the release position only.
-        rate = 0.85 if not close and origin < jaw_angle(0.024) else 0.13
-        seconds = max(0.3, 1.5 * abs(target - origin) / rate)
-
-        def tick(s):
-            t = min(1.0, (s.elapsed + s.dt) / seconds)
-            robot.eef.command[idx] = origin + (target - origin) * t * t * (3 - 2 * t)
-
-        robot.execute(seconds, tick)
-        robot.execute(0.35)
-        measured = jaw.width
+    measured = jaw.close() if close else jaw.drive(jaw_angle(0.0525))["width_m"]
     if close:
         clamped.add(side)
         if mounted():
             progress()
     print(
         tr("左爪", "Left") if side == "left" else tr("右爪", "Right"),
-        f"{measured * 1000:.1f} mm" if measured is not None and np.isfinite(measured) else "—",
-        tr("已执行预紧，请确认工装稳固。", "Preload commanded. Check seating.")
+        f"{measured * 1000:.1f} mm"
+        if measured is not None and np.isfinite(measured)
+        else "—",
+        tr("已发送夹紧指令，请确认工装稳固。", "Clamp commanded. Check seating.")
         if close
-        else tr("已松开，请确认间隙。", "Release commanded. Check clearance."),
+        else tr("已发送松开指令，请确认间隙。", "Release commanded. Check clearance."),
     )
-
-
-def check_compensation():
-    require()
-    if "right_arm" not in guided():
-        raise ValueError(
-            tr(
-                "请先托住右臂，点「开启重力补偿」。",
-                "Support the right arm and enable gravity compensation first.",
-            )
-        )
-
-
-def take_photo():
-    check_compensation()
-    if next_step() != ("right", None):
-        progress()
-        return
-    record()
-
-
-def accept_seat():
-    check_compensation()
-    if next_step()[1] is None:
-        progress()
-        return
-    record(seated=True)

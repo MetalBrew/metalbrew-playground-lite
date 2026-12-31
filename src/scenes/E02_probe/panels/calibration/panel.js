@@ -256,8 +256,8 @@ async function execute(id) {
     preview: 'record(preview=True)',
     solve: 'finish()',
     guideRight: "enable_gravity('right')",
-    photo: 'take_photo()',
-    seat: 'accept_seat()',
+    photo: 'record()',
+    seat: 'record(seated=True)',
   };
   const check = ['load', 'hold'].includes(id)
     ? ''
@@ -282,7 +282,7 @@ if kit.data:
   if (id === 'hold') guided = false;
   if (id === 'release' && removing) {
     clear();
-    message(t('已松开，请取下套件。', 'Released. Remove the tool.'));
+    message(t('确认夹爪张开后取下套件。', 'Check the jaw is open before removing the tool.'));
     return;
   }
   if (id === 'load' && mounted)

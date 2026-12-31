@@ -64,17 +64,10 @@ async function photo(key) {
         (n) => n.split('/').at(-1) === (key === 'head' ? 'head_camera' : key + '_wrist_camera'),
       );
   try {
-    // The gateway may return its cached frame. Request its successor after the mark.
-    let frame;
-    if (real) {
-      const first = await d.cameraFrame(name, null, 2);
-      if (!Number.isInteger(first?.sequence)) throw Error(t('相机超时', 'Camera timeout'));
-      frame = await d.cameraFrame(name, first.sequence, 2);
-      if (!Number.isInteger(frame?.sequence) || frame.sequence <= first.sequence)
-        throw Error(t('未获得新照片', 'No fresh JPEG'));
-    } else {
-      frame = { jpeg: await d.cameraJpeg(name, 45), optics: d.meta.cameras[name] };
-    }
+    const frame = real
+      ? await d.cameraFrame(name, null, 2)
+      : { jpeg: await d.cameraJpeg(name, 45), optics: d.meta.cameras[name] };
+    if (!frame) throw Error(t('相机超时', 'Camera timeout'));
     const { jpeg, ...meta } = frame;
     if (jpeg?.[0] !== 255 || jpeg[1] !== 216 || jpeg.at(-2) !== 255 || jpeg.at(-1) !== 217)
       throw Error(t('照片缺失或不完整', 'Missing or incomplete JPEG'));

@@ -902,14 +902,14 @@ function createTransport(slot, owner, native = false) {
   }
   async function observation(name) {
     if (!Object.hasOwn(remote.info.cameras, name)) throw Error('Camera unavailable');
-    const { q, ...frame } = await remote.observation(name);
+    const frame = await remote.observation(name);
     if (owner.target) frame.time = wallTime();
     const channel = name === 'observation.images.global' ? 'head' : name.split('.').at(-1);
     const camera = cameraFor(channel + '_camera');
     if (!camera) return { ...frame, sync: 'missing-link' };
     frame.fov = model.cam_fovy[camera.id];
-    if (!q) return frame;
-    forward(q);
+    if (!frame.q) return frame;
+    forward(frame.q);
     mj.mj_camlight(model, query);
     const base = meta.base,
       id = camera.id;

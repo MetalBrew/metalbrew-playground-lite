@@ -128,13 +128,8 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
     });
   }
 
-  // The gateway accepts one preview request per lens, including waits for the next frame.
   async function preview({ name, after }) {
-    while (previews.has(name)) {
-      const frame = await previews.get(name);
-      if (after == null || frame?.sequence !== after) return frame;
-      // A concurrent snapshot may have returned the frame already on screen.
-    }
+    if (previews.has(name)) return previews.get(name);
     const request = sendRequest('camera', { name, after, timeout: imageTimeoutMs / 1000, preview: true });
     previews.set(name, request);
     try {

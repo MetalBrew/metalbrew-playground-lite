@@ -28,7 +28,7 @@ return {id: d.id, time: d.sampleTime, positions}
 ```
 
 - `deviceBridge.environment` 为 sim 或 real。`deviceBridge.resolve(id)` 默认使用本次执行选中的设备，显式 ID 必须存在。`d.joint(name)` 返回位置、速度和力矩，`d.cameraInfo` 列出机载相机。REAL 的 `d.deviceInfo()` 和 `d.deviceSnapshot()` 分别提供关节顺序与反馈。
-- `await d.jointConfig()` 读取本次 RUN 的配置。`await d.jointConfig({joints, kp, kd, mode, compensation_source, transition})` 按关节名数组更新，增益接受标量或等长数组。脚本结束后配置继续生效。用 `await d.jointConfig({joints, reset:true, target:'measured', transition:0.4})` 按当前实测位置恢复默认配置。
+- `await d.jointConfig()` 读取本次 RUN 的配置。`await d.jointConfig({joints, kp, kd, mode, compensation_source, transition})` 按关节名数组更新，增益接受标量或等长数组。脚本结束后配置继续生效。用 `await d.jointConfig({joints, reset:true, target:'measured', transition:0.5})` 按当前实测位置恢复默认配置。
 - 周期控制用 `const {id} = await d.start(dt, true, null, [], true, joints)`，dt 单位为秒。用 `d.control(command)` 提交按模型关节顺序排列的五段数值向量（kp、kd、目标位置、目标速度、前馈力矩），`await d.cycle(false)` 等待下一周期，在 finally 中 `await d.stop(id)`。
 - `args` 接收页面传入的结构化参数。`signal` 是本次执行的 AbortSignal。通过 `workspace.write(path, textOrUint8Array)` 暂存项目相对路径的文本或二进制内容。脚本成功时整批写入，失败或中止时丢弃。文件对后续 Python 和 Agent 可见，刷新前请导出。
 - 以下示例使用空闲 SIM 的 MuJoCo 上下文。在 REAL 或仿真控制被占用时 `runtime` 为空，使用设备接口读取和控制。

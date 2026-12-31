@@ -428,7 +428,7 @@ Notebook 和原生 SDK 不提供页面会话工具。
 ```python
 from metalbrew import robot
 robot.configure_joints(
-    "right_arm", kp=0, mode="q", compensation_source="feedback", transition=0.4
+    "right_arm", kp=0, kd=0.1, mode="q", compensation_source="feedback", transition=0.5
 )
 print(robot.joint_config("right_arm"))
 ```
@@ -436,7 +436,7 @@ print(robot.joint_config("right_arm"))
 右臂保留阻尼，位置刚度降为零。SIM 或机端按反馈逐周期重算重力矩。拍照、读取关节、执行其他关节的动作时，这组参数都保留。载荷、摩擦和模型误差可能引起漂移，全程扶稳。结束时运行下一格，等恢复位置控制后再松手。
 
 ```python
-robot.reset_joint_config("right_arm", target="measured", transition=0.4)
+robot.reset_joint_config("right_arm", target="measured", transition=0.5)
 ```
 
 `joint_config()` 只读，应用尚未运行时返回 `None`。省略关节选择时，读取和复位作用于全部本体关节。恢复刚度时从实测角度接管，避免拉回旧位置。

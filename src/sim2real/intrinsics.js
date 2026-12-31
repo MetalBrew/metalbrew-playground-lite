@@ -34,12 +34,14 @@ function parseIntrinsics(file) {
     (sum, row, i) => sum + (Math.max(row[2], size[i] - row[2]) / focal) ** 2,
     0,
   );
-  // Reject singular rational maps before replacing a working profile.
+  let previous = -1;
   for (let i = 0; i <= 128; i++) {
     const r = (r2 * i) / 128;
     const denominator = 1 + r * (k4 + r * (k5 + r * k6));
     const ratio = (1 + r * (k1 + r * (k2 + r * k3))) / denominator;
-    if (!(denominator > 0 && ratio > 0 && Number.isFinite(ratio))) throw Error('Invalid radial map');
+    const radius = Math.sqrt(r) * ratio;
+    if (!(denominator > 0 && radius > previous && Number.isFinite(radius))) throw Error('Invalid radial map');
+    previous = radius;
   }
   return { K, D, size, fisheye };
 }

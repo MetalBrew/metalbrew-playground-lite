@@ -27,28 +27,36 @@ def solve(samples, edge=0.060):
             initial.append(g @ transform(np.r_[r.ravel(), t.ravel()]))
     if not initial:
         raise ValueError("No valid PnP initialisation")
-    y = np.median(initial, axis=0)
-    seed = np.r_[cv.Rodrigues(y[:3, :3])[0].ravel(), y[:3, 3]]
+    poses = np.asarray(initial)
+    seed = poses[
+        np.argmin(np.linalg.norm(poses - np.median(poses, axis=0), axis=(1, 2)))
+    ]
     pts = np.c_[P, np.ones(4)].T
+    relative = np.linalg.inv(G) @ seed
 
     def errors(v, mask):
-        M = np.linalg.inv(G[mask] @ transform(v[:6])) @ transform(v[6:])
+        M = relative[mask] @ transform(v[-6:])
+        if len(v) == 12:
+            M = np.linalg.inv(transform(v[:6])) @ M
         uv = K[mask] @ M[:, :3] @ pts
         if (uv[:, 2] <= 0).any():
             raise ValueError("Tag behind camera")
         return (uv[:, :2] / uv[:, 2:]).transpose(0, 2, 1) - U[mask]
 
-    def optimize(z, free):
-        def cost(x):
-            return errors(x if free else np.r_[np.zeros(6), x], fit).ravel()
-
-        res = least_squares(cost, z, loss="soft_l1", max_nfev=100)
+    def optimize(z):
+        res = least_squares(
+            lambda x: errors(x, fit).ravel(),
+            z,
+            loss="soft_l1",
+            x_scale="jac",
+        )
         if not res.success or np.linalg.cond(res.jac) > 1e5:
             raise ValueError("Vary distance and rotate about two axes")
         return res.x
 
-    base = np.r_[np.zeros(6), optimize(seed, False)]
-    result = optimize(base, True)
+    base = np.r_[np.zeros(6), optimize(np.zeros(6))]
+    result = optimize(base)
+    target = seed @ transform(result[6:])
 
     def stats(x, mask):
         return np.percentile(np.linalg.norm(errors(x, mask), axis=2), [50, 95]).tolist()
@@ -56,7 +64,7 @@ def solve(samples, edge=0.060):
     return {
         "n": len(G),
         "nominal_from_optical": transform(result[:6]).tolist(),
-        "base_from_target": transform(result[6:]).tolist(),
+        "base_from_target": target.tolist(),
         "train_px": stats(result, fit),
         "test_before_px": stats(base, ~fit),
         "test_after_px": stats(result, ~fit),
