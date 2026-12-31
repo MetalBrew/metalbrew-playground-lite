@@ -6,7 +6,8 @@ import { createNotebookRuntime } from '../../src/notebook/runtime.js';
 import { renderEnvironment } from '../../src/notebook/environment-view.js';
 import { projectEnvironment } from '../../src/workspace/config.js';
 import { loadProject, projectFor, visualInputs } from '../../src/workspace/bundle.js';
-import { scenes, previewZoom } from '../../src/scenes/resources.js';
+import { loadSceneModule, scriptSources } from '../../src/workspace/modules.js';
+import { scenes, previewZoom, sceneAsset } from '../../src/scenes/resources.js';
 import { catalog, sceneEntry } from '../../src/scenes/index.js';
 
 const galleryCameras = {
@@ -77,34 +78,56 @@ function frameGalleryModel(model, { frameArticulation, fill = 0.83 } = {}) {
   stage.setCamera({ position: position.toArray(), target: target.toArray() });
 }
 
-async function workspaceModel(entry) {
+async function workspaceModel(entry, time) {
   const project = await projectFor(entry);
   const page = await loadProject(entry, undefined, { current: project });
   const runtime = createNotebookRuntime({ ...projectEnvironment(page.entry.config), physics: page.physics });
   try {
     const key = page.entry.preview;
+    let advance, failed;
     const state = new Promise((resolve, reject) => {
       let world;
       runtime.connect(
         1,
         {
-          error: reject,
+          error: (error) => (failed ?? reject)(error),
           message(data) {
             if (data.type === 'loaded') world = data;
-            if (data.type === 'snapshot') resolve({ ...world, frame: data });
-            if (data.type === 'error') reject(Error(data.message));
+            if (data.type === 'snapshot') {
+              if (advance) advance(data);
+              else resolve({ ...world, frame: data });
+            }
+            if (data.type === 'error') (failed ?? reject)(Error(data.message));
           },
         },
         project.files,
       );
     });
     const [source, { meta, render, frame }] = await Promise.all([visualInputs(page, downloads), state]);
+    if (source.visualFiles)
+      source.extension = await loadSceneModule(scriptSources(entry.id), 'visual', (file) => sceneAsset(entry.id, file));
     const model = await stage.loadModel(key, downloads, undefined, source, entry.id);
     await model.prepareRobots(page.physics.robots);
     model.applyLayout(meta);
     const environment = renderEnvironment(model, render);
-    model.update(frame, false, meta.visualBodies);
-    environment.update(frame.poses);
+    function display(snapshot) {
+      model.update(snapshot, false, meta.visualBodies);
+      environment.update(snapshot.poses);
+    }
+    display(frame);
+    if (time)
+      await new Promise((resolve, reject) => {
+        failed = reject;
+        advance = (snapshot) => {
+          try {
+            display(snapshot);
+            if (snapshot.status.time >= time) resolve();
+          } catch (error) {
+            reject(error);
+          }
+        };
+        runtime.send('activate');
+      });
     return {
       scene: model.scene,
       camera: page.camera.camera,
@@ -127,7 +150,7 @@ window.captureScene = async (name, theme, gallery = false) => {
     stage.setModel(null);
     visual?.dispose();
     visual = workspaces.has(name)
-      ? await workspaceModel(workspaces.get(name))
+      ? await workspaceModel(workspaces.get(name), gallery && entry?.galleryTime)
       : await stage.loadModel(name, downloads);
     stage.setModel(visual.scene, { frameCamera: false, studio: !!entry?.studio });
     current = name;
@@ -137,7 +160,7 @@ window.captureScene = async (name, theme, gallery = false) => {
   stage.camera.zoom = gallery ? 1 : previewZoom;
   stage.camera.updateProjectionMatrix();
   stage.setCamera(preset?.position ? preset : (visual.camera ?? scenes[name].camera));
-  if (gallery && !preset?.position) frameGalleryModel(visual.scene, preset);
+  if (gallery && entry?.galleryCamera !== 'scene' && !preset?.position) frameGalleryModel(visual.scene, preset);
   stage.renderFrame();
   return stage.renderer.domElement.toDataURL('image/png');
 };

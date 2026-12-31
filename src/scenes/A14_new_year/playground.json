@@ -1,0 +1,16 @@
+{
+  "model": "A14_new_year",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "objects": "scene/models/objects.xml",
+  "teleop": false,
+  "real": false,
+  "mode": "workcell",
+  "robots": [{"id": "Cyan", "effector": "hand", "color": "#de382d"}],
+  "title": {"zh": "元旦挥毫", "en": "New Year in Ink"},
+  "summary": {
+    "zh": "右手挥毫写下「2027 元旦快乐」，左手盖上朱红色的 MetalBrew 印记。",
+    "en": "Write a New Year greeting for 2027 and finish with the MetalBrew seal."
+  },
+  "gallery": {"galleryCamera": "scene", "galleryTime": 44}
+}

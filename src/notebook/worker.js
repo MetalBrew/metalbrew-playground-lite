@@ -241,6 +241,8 @@ async function switchModel(input, preserve = false, startup = false, request, in
     const slots = new Map();
     for (const info of instances) {
       const slot = slotFor(info.id, info, next);
+      const motion = extension.idleMotion?.(info, idleMotion.joints);
+      slot.idleMotion = motion ? { ...idleMotion, ...motion } : idleMotion;
       slot.motors = info.joints.map((name, i) => {
         const id = mj.mj_name2id(compiled, mj.mjtObj.mjOBJ_ACTUATOR.value, info.id + '/' + name);
         compiled.actuator_forcelimited[id] = 1;
@@ -585,7 +587,7 @@ function initializeRobot(slot) {
     slot.liftTarget = null;
   }
   slot.robot = createRobot(meta, data);
-  slot.robot.initialize(idleMotion, mj, slot.context.model);
+  slot.robot.initialize(slot.idleMotion, mj, slot.context.model);
   slot.position = meta.qadr.map((i) => data.qpos[i]);
 }
 function sceneCommand(input) {
@@ -1915,7 +1917,7 @@ self.onmessage = async ({ data: message }) => {
           else sessions.teleop(focus, false);
         }
       } else if (input.type === 'idle') {
-        robot.idle(idleMotion);
+        robot.idle(focus.idleMotion);
       } else if (input.type === 'standby') robot.standby();
       else if (input.type === 'inputs') {
         if (teleopRequested && input.robot === selected)
