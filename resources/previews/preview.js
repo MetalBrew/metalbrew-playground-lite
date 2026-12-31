@@ -78,7 +78,7 @@ function frameGalleryModel(model, { frameArticulation, fill = 0.83 } = {}) {
   stage.setCamera({ position: position.toArray(), target: target.toArray() });
 }
 
-async function workspaceModel(entry, time) {
+async function workspaceModel(entry, gallery) {
   const project = await projectFor(entry);
   const page = await loadProject(entry, undefined, { current: project });
   const runtime = createNotebookRuntime({ ...projectEnvironment(page.entry.config), physics: page.physics });
@@ -115,17 +115,18 @@ async function workspaceModel(entry, time) {
       environment.update(snapshot.poses);
     }
     display(frame);
-    if (time)
+    if (gallery && entry.galleryTime)
       await new Promise((resolve, reject) => {
         failed = reject;
         advance = (snapshot) => {
           try {
             display(snapshot);
-            if (snapshot.status.time >= time) resolve();
+            if (snapshot.status.time >= entry.galleryTime) resolve();
           } catch (error) {
             reject(error);
           }
         };
+        if (entry.galleryCommand) runtime.send('control', { message: { type: entry.galleryCommand } });
         runtime.send('activate');
       });
     return {
@@ -150,7 +151,7 @@ window.captureScene = async (name, theme, gallery = false) => {
     stage.setModel(null);
     visual?.dispose();
     visual = workspaces.has(name)
-      ? await workspaceModel(workspaces.get(name), gallery && entry?.galleryTime)
+      ? await workspaceModel(workspaces.get(name), gallery)
       : await stage.loadModel(name, downloads);
     stage.setModel(visual.scene, { frameCamera: false, studio: !!entry?.studio });
     current = name;

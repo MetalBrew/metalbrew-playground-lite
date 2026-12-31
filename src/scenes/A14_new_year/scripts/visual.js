@@ -97,8 +97,8 @@ function sheet(root) {
   const paper = mesh(root, new T.PlaneGeometry(0.486, 0.324), new T.MeshStandardMaterial({ map, roughness: 1 }), 0.488, 0, 0.7406);
   paper.rotation.z = -Math.PI / 2;
   let last = Infinity, x, y, width, stamped;
-  return ({ timeInLoop, pressure, hairs }, base) => {
-    if (timeInLoop < last) {
+  return ({ writingTime, pressure, hairs }, base) => {
+    if (writingTime < last) {
       ctx.fillStyle = '#fffdf8';
       ctx.fillRect(0, 0, 1800, 1200);
       ctx.fillStyle = '#16131a';
@@ -106,7 +106,7 @@ function sheet(root) {
       width = 0;
       stamped = false;
     }
-    last = timeInLoop;
+    last = writingTime;
     if (!stamped && base.z <= 0.7416 && base.y < 0.22) {
       ctx.save();
       ctx.translate(900 - base.y / 0.00027, 600 + (0.488 - base.x) / 0.00027);

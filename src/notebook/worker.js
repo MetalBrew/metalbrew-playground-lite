@@ -241,7 +241,7 @@ async function switchModel(input, preserve = false, startup = false, request, in
     const slots = new Map();
     for (const info of instances) {
       const slot = slotFor(info.id, info, next);
-      const motion = extension.idleMotion?.(info, idleMotion.joints);
+      const motion = extension.idleMotion?.(info, idleMotion.joints, app?.runtime);
       slot.idleMotion = motion ? { ...idleMotion, ...motion } : idleMotion;
       slot.motors = info.joints.map((name, i) => {
         const id = mj.mj_name2id(compiled, mj.mjtObj.mjOBJ_ACTUATOR.value, info.id + '/' + name);

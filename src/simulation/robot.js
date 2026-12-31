@@ -266,7 +266,7 @@ export function createRobot(meta, data) {
         }
         return sample;
       }
-      return state === 'IDLE' ? sampleIdle(data.time - since) : null;
+      return state === 'IDLE' ? sampleIdle(motion.time?.() ?? data.time - since) : null;
     },
     ramp(applied) {
       if (state !== 'BUSY') return 0;

@@ -12,5 +12,5 @@
     "zh": "右手挥毫写下「2027 元旦快乐」，左手盖上朱红色的 MetalBrew 印记。",
     "en": "Write a New Year greeting for 2027 and finish with the MetalBrew seal."
   },
-  "gallery": {"galleryCamera": "scene", "galleryTime": 44}
+  "gallery": {"galleryCamera": "scene", "galleryCommand": "start", "galleryTime": 44}
 }
