@@ -117,7 +117,7 @@ else:
   省略地址时取任务开始时选中的设备。断线后原句柄失效。不同真机的控制周期独立。
 - 普通聊天或 Notebook 可以分别创建 `cyan = RUA(instance="Cyan")` 和 `amber = RUA(instance="Amber")`，也可以按当前连接 ID 指定真机。每个对象的动作同步执行，切换顶栏选中项不会改变绑定。设备被替换或重连后，按当前 ID 重新创建对象。需要同一仿真周期控制多机时，用上面的 `Robot` 和 `scene.run`。
   相机返回的 `frame.instance` 可用于检查来源。
-- **控制会话**　`session()` 管理当前控制循环。工作区跨单元保留机器人。点右侧栏机器人名称旁的释放图标交给其他会话。回到 IDLE 需单独退出 Playground。
+- **控制会话**　`session()` 管理当前控制循环。每次执行结束后自动释放控制权，关节设置保留到退出应用。回到 IDLE 需单独退出 Playground。
   SIM 和 REAL 支持 `position_filter`，`loop` 或 `run` 可用 `torque_compensation` 提供补偿上下文。
 
 ## Lite 新增接口
@@ -301,7 +301,7 @@ else:
 - `robot.write(joints, duration=1)`、`robot.hands(left=L, right=R)`、`robot.gripper("open")` 和 `robot.home()` 都会驱动设备。
   `gripper` 和带 `grip=` 的移动返回实测 `width_m` 和 `effort`，缺测项为 `None`。结合开度和试提时物体是否跟随判断是否抓牢。
   需要回位时，移动前先用 `robot.state()` 记录本轮起点。REAL 读取状态和相机不申请控制，不用仿真数据补全。SIM 首次使用时进入工作姿态。
-  REAL 首次控制进入 Playground RUN。同页任务结束或取消后保留最后目标。离开例程或点击「回到 IDLE」时恢复待机，保留配对，不请求失能。切页回位期间，新控制申请等待机端允许。网关拒绝单帧时，RUA 结束当前动作并返回原因；根据实测状态重新规划，不自动重发被拒动作。
+  REAL 首次控制进入 Playground RUN。同页任务结束或取消后保留最后目标。离开例程或点击「退出 Playground」时恢复待机，保留配对，不请求失能。切页回位期间，新控制申请等待机端允许。网关拒绝单帧时，RUA 结束当前动作并返回原因；根据实测状态重新规划，不自动重发被拒动作。
 - `goto` 和 `arc` 共用两档。默认 `profile="normal"` 的末端规划加速度为 0.8 m/s²、角加速度为 15 rad/s²。持物可选 `profile="gentle"`，分别为 0.25 m/s² 和 5 rad/s²。两档保留 `speed` 指定的巡航上限（默认 0.15 m/s）。圆弧同时计入切向和向心加速度。上述数值用于目标轨迹的时间规划，实际跟踪受 IK 误差、负载和控制周期影响。`linear=False` 为关节插值，末端只指定终点。
 - `goto` 和 `arc` 的 `dry_run=True` 返回末点关节解的正运动学残差。用 `ik_error[side]` 读取位置误差 `error_m` 和旋转误差 `err_deg`。该值不包含真机跟踪误差。预演时长 `duration` 包含夹爪行程所需时间，向上取整到控制周期。预演的 `timing` 给出总段数 `segments`、受关节速度限制的段数 `joint_limited` 及最大单步转角 `peak_step_rad` 和对应关节 `peak_joint`。
 - `robot.tags()` 从头部相机直接返回标签 ID 到 `Pose` 的映射。
@@ -417,26 +417,29 @@ Notebook 和原生 SDK 不提供页面会话工具。
 
 单纯读取反馈或相机不会占用机器人。首次控制后进入 RUN。每台机器人同时只接受一个控制方。
 
-- **结束指令**　退出 Python 的 `with robot.session()` 或停止当前单元后，工作区保留控制权，可在下一格继续操作。
-- **交给其他会话**　点右侧栏机器人名称旁的释放图标。Agent 和 RUA 在任务结束时自动释放。若正在手动移动手臂，先扶稳并等待位置控制恢复。界面显示 `RUN · Playground` 后，其他会话可从当前目标接管。
-- **回到 IDLE**　先取下工具，清空回程路径。REAL 在机器人菜单点「回到 IDLE」，SIM 在机器人交互屏退出应用。回程中手臂会移动，夹爪可能张开。REAL 保留配对，等机器人实际停稳后再靠近。
+- **结束执行**　单元、脚本、控件回调或工具执行完成后自动释放控制权。RUA 后台动作完成后才释放。机器人显示 `RUN · Playground` 时，下一次执行沿用当前目标和关节设置。
+- **停止当前控制方**　点控制方旁的断开图标。正在运行的代码或遥操会停止，Playground 仍处于 RUN。这个操作会影响本次执行控制的所有机器人。
+- **回到 IDLE**　先取下工具，清空回程路径。REAL 在机器人菜单点「退出 Playground」，SIM 在机器人交互屏退出应用。回程中手臂会移动，夹爪可能张开。REAL 保留配对，等机器人实际停稳后再靠近。
 
-需要手动移动时，先托稳手臂，在控制循环外运行下面的代码。一次只能选择一侧，参数为 `"left"` 或 `"right"`。
+用 `configure_joints` 在控制循环外设置一个关节、关节组或名称列表。增益 `kp`、`kd` 可填标量或按关节顺序给值。省略的设置保持不变。`mode` 可选重力补偿 `q`、带速度项的 `qd` 或 `none`。`compensation_source` 指定按目标 `command` 或反馈 `feedback` 计算。增益过渡时间以秒为单位。
+
+需要手动移动右臂时，先托稳，再运行下面的代码。等执行完成后再移动。
 
 ```python
 from metalbrew import robot
-robot.gravity_compensation("right")
+robot.configure_joints(
+    "right_arm", kp=0, mode="q", compensation_source="feedback", transition=0.4
+)
+print(robot.joint_config("right_arm"))
 ```
 
-等调用返回后再移动。该臂的位置刚度逐渐降为零，保留阻尼。SIM 或机端按反馈逐周期重算重力矩。补偿持续跨越单元，可以读取相机和关节。其他关节和夹爪保留目标。载荷、摩擦和模型误差可能引起漂移，全程都要扶稳。
-
-调整结束后，在下一格运行以下代码。等位置控制恢复后再松手或执行新的运动。
+右臂保留阻尼，位置刚度降为零。SIM 或机端按反馈逐周期重算重力矩。拍照、读取关节、执行其他关节的动作时，这组参数都保留。载荷、摩擦和模型误差可能引起漂移，全程扶稳。结束时运行下一格，等恢复位置控制后再松手。
 
 ```python
-side = robot.compensated_arm
-if side is not None:
-    robot.hold_position(side)
+robot.reset_joint_config("right_arm", target="measured", transition=0.4)
 ```
+
+`joint_config()` 只读，应用尚未运行时返回 `None`。省略关节选择时，读取和复位作用于全部本体关节。恢复刚度时从实测角度接管，避免拉回旧位置。
 
 [机器人入口](../../sdk/metalbrew.py)导出 `Robot`、`real`、`sim` 和 `Pose`。以下用同步入口举例。
 
@@ -446,14 +449,14 @@ if side is not None:
 | `robot.name`、`robot.dt`、`robot.joints` | 查看型号、控制周期（秒）和已注册关节名。 |
 | `robot.read(name=None)` | 如 `robot.read("right_elbow")` 返回角度、角速度、力矩。省略名字返回按完整关节名索引的字典。会话内读取已选关节。真机会话外批量读取只返回有位置反馈的关节，按名查询缺失位置会报出关节名。不等待新帧。约束位置后端力矩为 `None`。 |
 | `robot.write(*, kp=None, kd=None, dq=None, tau=None, duration=1.0, **joints)` | 如 `robot.write(right_elbow=0.8, left_elbow=0.9)` 同时设置两肘，按参数顺序返回实测角度。时长用秒。显式 `dq` 或 `tau` 直接设置 MIT 目标，不插值。显式 `tau` 替代自动补偿，REAL 与原生 SDK 一样不接受手动注入非零力矩。 |
-| `state = robot.prepare()` | SIM、REAL 共用 `start_zero=False`、`joints`、`gains`、`control_hz=100`、`compensation_source="command"`、`mode="qd"`（也可用 `q`、`none`）。默认位置轨迹从相邻指令估算补偿速度，MIT 目标速度为零。`position_control=False` 直接采用指令速度。 |
+| `state = robot.prepare()` | SIM、REAL 共用 `start_zero=False`、`joints`、`gains`、`control_hz=100`、`compensation_source="command"`、`mode="q"`（也可用 `qd`、`none`）。显式选择 `qd` 后位置轨迹从相邻指令估算补偿速度，MIT 目标速度为零。`position_control=False` 直接采用指令速度。 |
 | `robot.run(step=None, *, duration=None, **session)` | 自动开关会话，循环调用同步函数 `step(state)`，回调返回 `False` 结束。省略回调时保持目标。 |
 | `with robot.session() as state`、`robot.loop(step=None, *, duration=None)` | 默认以当前反馈保持姿态。传入 `initialize=回调` 时由回调设置初始目标，需保留其他轴时先调用 `state.hold()`。`start_zero=True` 时在初始化后将目标角清零，每段循环开始时将目标角和目标角速度清零。该选项会改变实际运动目标。用 `robot.request_shutdown()` 请求停止，`robot.stopped()` 查询停止状态。 |
 | `state.names`、`state.indices(names)`、`state.q` | 关节顺序、按完整名称查下标、当前角度向量。跨周期保存数组用 `.copy()`。REAL 子集控制时，未受控且无反馈的轴以 `NaN` 标记。 |
 | `state.read(group=None)`、`state.hold()` | 会话内读取单关节三元组或关节组反馈。批量读取要求力矩反馈。`hold()` 把当前关节角写入位置目标。 |
 | `state.check_target(name, angle)` | 按完整关节名校验弧度值。非有限值或超出关节范围时抛出 `ValueError`，不改变目标。 |
 | `state.target`、`state.command`、`state.applied` | `target` 指向五行指令 kp、kd、q、dq、tau 的 q 行。`applied` 是 Lite 补偿后的 MIT 指令，不是执行回执。周期、运行时间和序号用 `state.dt`、`state.elapsed`、`state.index`。SIM 按物理时间、REAL 按本地单调时钟推进，不等待反馈时间戳变化。 |
-| `robot.comp()`、`state.comp.tau(mode="q")` | 获得补偿器或从控制器计算重力补偿。REAL 默认 `q`，SIM 默认 `qd`。显式选择 `qd` 可包含速度效应。用 `state.comp.act_dofs` 将完整自由度结果映射到关节顺序。 |
+| `robot.comp()`、`state.comp.tau(mode="q")` | 获得补偿器或从控制器计算重力补偿。SIM 和 REAL 默认 `q`。显式选择 `qd` 可包含速度效应。用 `state.comp.act_dofs` 将完整自由度结果映射到关节顺序。 |
 
 ## 设备层
 

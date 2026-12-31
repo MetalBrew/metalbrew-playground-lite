@@ -3,22 +3,15 @@ import { msg } from '../locales/index.js';
 
 export function deviceRoutes(permissionFor, active) {
   const routes = new Map();
-  function releaseRemote(route) {
-    if (!route) {
-      routes.forEach(releaseRemote);
-      return;
-    }
-    if (!route.lease) return;
-    const { id } = route.lease;
-    route.lease = null;
-    route.device.release(id);
+  function releaseRemote(route, cancel = true) {
+    if (!route.session) return route.device.pending;
+    route.session = null;
+    if (route.device.running && !route.device.stopping) return route.device.change('commit', { cancel });
   }
   function closeRoutes() {
-    releaseRemote();
-    for (const { port, device } of routes.values()) {
-      port.close();
-      if (device.compensatedArm && !device.stopping && !device.releasing)
-        device.holdPosition(device.compensatedArm).catch(() => device.idle());
+    for (const route of routes.values()) {
+      releaseRemote(route)?.catch(reportError);
+      route.port.close();
     }
     routes.clear();
   }
@@ -38,68 +31,47 @@ export function deviceRoutes(permissionFor, active) {
     const { port, device } = route;
     const { session } = data;
     const grant = permissionFor(session);
-    const owns = () => route.lease?.session === session;
-    const authorized = (lease) => active() && grant?.allowed(device) && owns() && route.lease.id === lease;
     const current = () => routes.get(device) === route;
     if (!current()) return;
-    if (data.type === 'remote-release') {
-      if (owns() && route.lease.id === data.lease) releaseRemote(route);
-    } else if (data.type === 'remote-command') {
-      if (authorized(data.value.lease)) device.connection.command(data.value);
+    if (data.type === 'remote-command') {
+      if (
+        session &&
+        session === route.session &&
+        grant?.allowed(device) &&
+        active() &&
+        device.running &&
+        !device.stopping
+      )
+        device.connection.command({ ...data.value, run: device.run });
     } else if (data.type === 'remote-request') {
-      const gravityCompensation = data.op === 'gravityCompensation';
-      const hold = data.op === 'hold';
-      const control = !hold && data.op !== 'camera' && data.op !== 'lift';
-      let attempt;
       try {
-        if (data.op === 'lift' && !authorized(data.args.lease)) throw Error('REAL control not authorized');
-        if (control) {
+        let result;
+        if (data.op === 'camera') result = await device.connection.request('camera', data.args);
+        else if (data.op === 'snapshot') {
+          if (device.pending) await device.pending;
+          result = device.running ? device.config : null;
+        } else if (data.op === 'commit') {
+          if (session && session === route.session) await releaseRemote(route, data.args.cancel);
+          else await device.pending;
+          result = true;
+        } else if (data.op === 'lift') {
+          if (!session || session !== route.session || !grant?.allowed(device)) throw Error(msg.robot.ended);
+          result = await device.change('lift', data.args);
+        } else {
           if (
-            (data.op !== 'acquire' && !gravityCompensation) ||
-            (gravityCompensation &&
-              (!device.info.gravity_compensation || !['left', 'right'].includes(data.args.side))) ||
-            !(await grant?.acquire(device, data)) ||
-            !current() ||
-            !grant?.allowed(device) ||
-            !active()
+            !['start', 'configure'].includes(data.op) ||
+            route.session ||
+            !(await grant?.acquire(device, data))
           )
             throw Error('REAL control not authorized');
-          attempt = grant.signal;
+          const signal = grant.signal;
+          const valid = () => current() && signal && !signal.aborted && grant.allowed(device) && active();
+          if (!valid()) throw Error(msg.robot.ended);
+          result = await device.enter();
+          if (!valid()) throw Error(msg.robot.ended);
+          if (data.op === 'configure') result = await device.change('configure', data.args);
+          else route.session = session;
         }
-        let result;
-        if (hold) {
-          if (!session || route.guiding !== session || data.args.side !== device.compensatedArm)
-            throw Error('REAL control not authorized');
-          result = await device.holdPosition(data.args.side);
-          route.guiding = null;
-        } else if (control) {
-          result = await device.acquire(
-            gravityCompensation ? { joints: data.args.joints } : data.args,
-            () => !attempt.aborted && current() && active(),
-          );
-          if (device.lease !== result.lease) throw Error(msg.robot.ended);
-          route.lease = { session, id: result.lease };
-          if (attempt.aborted || !current() || !active()) {
-            releaseRemote(route);
-            throw Error('REAL control interrupted');
-          }
-          if (gravityCompensation) {
-            route.lease = null;
-            try {
-              result = await device.release(result.lease, {
-                lease: result.lease,
-                compensatedArm: data.args.side,
-              });
-              if (result?.compensatedArm !== data.args.side) throw Error(msg.robot.ended);
-              if (attempt.aborted || !current() || !active()) await device.holdPosition(data.args.side);
-              else route.guiding = session;
-            } catch (error) {
-              device.idle();
-              throw error;
-            }
-            if (!route.guiding) throw Error(msg.robot.ended);
-          }
-        } else result = await device.connection.request(data.op, data.args);
         if (current())
           port.postMessage(
             {
@@ -120,7 +92,7 @@ export function deviceRoutes(permissionFor, active) {
   }
   function interruptOwned(stop) {
     const sessions = new Set();
-    for (const { lease } of routes.values()) if (lease) sessions.add(lease.session);
+    for (const { session } of routes.values()) if (session) sessions.add(session);
     sessions.forEach(stop);
   }
   return { routes, releaseRemote, closeRoutes, connectRoute, interruptOwned };

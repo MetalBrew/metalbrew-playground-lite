@@ -2,107 +2,105 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { controlSessions } from '../../src/control/session.js';
 
-test('one writer per robot, release waits for hold, idle supersedes pending hold', async () => {
+function fixture(device) {
   const events = [];
-  let hold = Promise.withResolvers();
-  const remote = {
-    compensatedArm: 'right',
-    stop() {},
-    holdPosition(side) {
-      assert.equal(side, 'right');
-      return hold.promise;
-    },
-  };
-  const slot = { id: 'A', remote };
+  const slot = { id: 'robot', ...device };
   const slots = new Map([[slot.id, slot]]);
-  const sessions = controlSessions({
-    slots: () => slots,
-    notify: (event) => events.push(event),
-    report: assert.fail,
-    snapshot() {},
+  const sessions = controlSessions({ slots: () => slots, notify: (event) => events.push(event) });
+  const client = (id) => ({ id, run: true });
+  return { events, slot, sessions, workspace: client('workspace'), agent: client('agent') };
+}
+
+test('one writer per robot until final acknowledgement, even with concurrent stop', async () => {
+  const result = Promise.withResolvers(),
+    calls = [];
+  const { events, slot, sessions, workspace, agent } = fixture({
+    remote: {
+      stop(cancel) {
+        calls.push(cancel);
+        return result.promise;
+      },
+    },
   });
-  const workspace = { id: 'workspace', run: true };
-  const agent = { id: 'agent', run: true };
   sessions.acquire(slot, workspace);
-  sessions.interrupt(slot);
-  assert.equal(slot.client, workspace);
-  const pending = sessions.release(slot, workspace);
+  sessions.acquire(slot, workspace);
+  const action = sessions.endAction(slot, false);
+  const finish = sessions.release(slot, workspace, true);
   assert.throws(() => sessions.acquire(slot, agent));
-  assert.throws(() => sessions.acquire(slot, workspace));
-  assert.equal(events.length, 1);
-  hold.resolve();
-  await pending;
-  assert.equal(slot.client, null);
+  assert.deepEqual(calls, [false]);
+  result.resolve();
+  await Promise.all([action, finish]);
   sessions.acquire(slot, agent);
-  hold = Promise.withResolvers();
-  const cancelled = sessions.release(slot, agent);
-  sessions.idle(slot);
-  sessions.acquire(slot, workspace);
-  hold.resolve();
-  await cancelled;
-  assert.equal(slot.client, workspace);
   assert.deepEqual(
-    events.map(({ active }) => active),
-    [true, false, true, false, true],
+    events.map((e) => [e.session, e.active]),
+    [
+      ['workspace', true],
+      ['workspace', false],
+      ['agent', true],
+    ],
   );
 });
 
-test('release joins a pending SDK hold and keeps the owner on failed acknowledgement', async () => {
-  let requests = 0;
+test('idle supersedes a late cancellation and cannot clear a subsequent execution', async () => {
   const result = Promise.withResolvers();
-  const remote = {
-    compensatedArm: 'left',
-    stop: assert.fail,
-    holdPosition() {
-      requests++;
-      return result.promise;
+  const { slot, sessions, workspace, agent } = fixture({
+    remote: {
+      stop(cancel) {
+        assert.ok(cancel);
+        return result.promise;
+      },
+      disconnect() {},
     },
-  };
-  const slot = { id: 'A', remote };
-  const errors = [];
-  const sessions = controlSessions({
-    slots: () => new Map([[slot.id, slot]]),
-    notify() {},
-    report: (id, error) => errors.push([id, error]),
-    snapshot() {},
   });
-  const client = { id: 'workspace', run: true };
-  sessions.acquire(slot, client);
-  const pending = sessions.hold(slot, 'left');
-  client.interrupted = true;
-  sessions.interrupt(slot);
-  const released = sessions.release(slot, client);
-  result.reject(Error('hold failed'));
-  await assert.rejects(pending);
-  await released;
-  assert.equal(requests, 1);
-  assert.equal(slot.client, client);
-  assert.deepEqual(errors, [['A', 'hold failed']]);
+  sessions.acquire(slot, workspace);
+  const finish = sessions.release(slot, workspace, true);
+  sessions.idle(slot);
+  sessions.acquire(slot, agent);
+  result.reject(Error('offline'));
+  await assert.rejects(finish, /offline/);
+  assert.equal(slot.client, agent);
 });
 
-test('teleoperation and code exclude each other on the same robot', () => {
-  const robot = {
-    acquire(task) {
-      this.task = task;
-      return true;
-    },
-    release(task) {
-      if (this.task === task) this.task = null;
-    },
-  };
-  const slot = { id: 'A', robot };
-  const sessions = controlSessions({
-    slots: () => new Map([[slot.id, slot]]),
-    notify() {},
-    report: assert.fail,
-    snapshot() {},
+test('teleoperation and code exclude each other, release preserves RUN', async () => {
+  let running = false;
+  const { slot, sessions, workspace } = fixture({
+    robot: { start: () => (running = true), exit: () => (running = false) },
   });
-  const client = { id: 'workspace', app: 'workspace', run: true };
-  sessions.acquire(slot, client);
-  assert.equal(sessions.teleop(slot, true), false);
-  sessions.release(slot, client);
-  assert.equal(sessions.teleop(slot, true), true);
-  assert.throws(() => sessions.acquire(slot, client));
+  assert.ok(sessions.teleop(slot, true));
+  assert.throws(() => sessions.acquire(slot, workspace));
   sessions.teleop(slot, false);
-  sessions.acquire(slot, client);
+  sessions.acquire(slot, workspace);
+  assert.equal(sessions.teleop(slot, true), false);
+  await sessions.release(slot, workspace, false);
+  assert.equal(running, true);
+  assert.equal(slot.client, null);
+  sessions.idle(slot);
+  assert.equal(running, false);
+  workspace.stopped = true;
+  assert.throws(() => sessions.acquire(slot, workspace));
+});
+
+test('SIM stops the lift on action end and on exit, leaving a gain transition to finish', async () => {
+  const data = { ctrl: [1], qpos: [0.3] };
+  const { sessions, slot, workspace } = fixture({
+    robot: { start: () => true, exit() {} },
+    meta: { lift: { actuator: 0, qadr: 0 } },
+    context: { data },
+  });
+  sessions.acquire(slot, workspace);
+  slot.liftTarget = 1;
+  sessions.endAction(slot, false);
+  assert.equal(data.ctrl[0], 0.3);
+  assert.equal(slot.liftTarget, null);
+  slot.robot.transitioning = true;
+  await sessions.release(slot, workspace, true);
+  assert.throws(() => sessions.acquire(slot, workspace));
+  assert.equal(sessions.teleop(slot, true), false);
+  slot.robot.transitioning = false;
+  sessions.acquire(slot, workspace);
+  slot.liftTarget = 0.6;
+  data.qpos[0] = 0.4;
+  sessions.idle(slot);
+  assert.equal(data.ctrl[0], 0.4);
+  assert.equal(slot.liftTarget, null);
 });

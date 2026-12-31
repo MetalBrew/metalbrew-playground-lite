@@ -418,8 +418,7 @@ export function createRobotPanel({
     stopControl.closest('.sim2real-section').inert = !controlling;
     const copy = msg.robot;
     const guidance = hasCamera ? copy.notebook : copy.studio;
-    if (controlling && selected.compensatedArm) hint.textContent = copy.guiding;
-    else if (controlling) hint.textContent = copy.holding;
+    if (controlling) hint.textContent = copy.holding;
     else if (!remote || pending) hint.textContent = guidance;
     else hint.textContent = copy.connectedHint;
     stopControl.disabled = !!selected?.stopping;

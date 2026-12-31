@@ -1,3 +1,5 @@
+import { controllerName } from '../../control/session.js';
+import LinkBreak from '@icon-park/svg/es/icons/LinkBreak';
 import Connect from '@icon-park/svg/es/icons/Connect';
 import HandUp from '@icon-park/svg/es/icons/HandUp';
 import {
@@ -54,7 +56,7 @@ function board(canvas, state, previous) {
       const letter = letters[word[Math.floor((x - 1) / 6)]];
       ctx.fillStyle = colors[word];
       for (let y = 0; y < 7; y++) {
-        ctx.globalAlpha = letter?.[y] & (1 << ((x - 1) % 6)) ? 1 : 0.1875;
+        ctx.globalAlpha = letter?.[y] & (1 << (x - 1) % 6) ? 1 : 0.1875;
         ctx.beginPath();
         ctx.arc(8.35 + x * 11.3, y * 11 + 5.5, radius, 0, 2 * Math.PI);
         ctx.fill();
@@ -175,10 +177,9 @@ function feedback(meta) {
   return html;
 }
 
-export function appName(task) {
-  const copy = msg.createMode;
-  const names = { agent: 'Agent', rua: 'RUA', workspace: copy.workspace, teleop: copy.teleop };
-  return names[task] ?? 'Playground';
+export function robotBadge(state, task, real = false) {
+  if (state === 'RUN' && task) return controllerName(task);
+  return (real ? 'REAL · ' : '') + (state === 'RUN' ? 'RUN · Playground' : state);
 }
 
 function systemList(current, meta, name, glyph) {
@@ -187,12 +188,7 @@ function systemList(current, meta, name, glyph) {
   const phase = {
     STBY: text('已失能', 'Disabled'),
     IDLE: text('待命', 'Idle'),
-    BUSY:
-      current.phase === 'enter_app'
-        ? text('进入应用', 'Starting app')
-        : current.phase === 'ramp_down'
-          ? text('缓停中', 'Stopping')
-          : text('缓启中', 'Starting'),
+    BUSY: current.phase === 'ramp_down' ? text('缓停中', 'Stopping') : text('缓启中', 'Starting'),
     RUN: text('运行中', 'Running'),
     FAULT: text('故障', 'Fault'),
   }[state];
@@ -286,13 +282,11 @@ function home(current, meta, name, glyph) {
   const session = button(
     'task',
     '<span>' +
-      icon(glyph, 50) +
+      icon(glyph, 42) +
       '</span><strong>' +
       name +
       '</strong>' +
-      '<div><em>' +
-      state +
-      '</em> <time></time></div>',
+      (current.task ? '' : '<div><em>' + state + '</em> <time></time></div>'),
     'hmi-app',
     msg.createMode.currentTask,
   );
@@ -302,6 +296,14 @@ function home(current, meta, name, glyph) {
     controls +
     '<div class="hmi-running">' +
     session +
+    (current.task
+      ? button(
+          'disconnect',
+          controllerName(current.task) + icon(LinkBreak, 25),
+          'hmi-disconnect',
+          msg.createMode.releaseControl,
+        )
+      : '') +
     button('stop', icon(HmiStop, 36), 'hmi-end', msg.createMode.stopTask) +
     '</div>'
   );
@@ -376,7 +378,7 @@ export function mountRobotScreen(screen, badge, control, display, onEffector) {
     const mounts = meta.cameraMounts ?? [];
     if (history.at(-1) === 'camera' && !mounts[camera]) history.pop();
     const page = history.at(-1) ?? 'home';
-    const name = current.application ? appName(task) : copy.idlePose;
+    const name = current.application ? 'Playground' : copy.idlePose;
     const glyph = task === 'teleop' ? HmiTeleop : Connect;
     screen.dataset.page = page;
     screen.dataset.state = state;
@@ -461,6 +463,7 @@ export function mountRobotScreen(screen, badge, control, display, onEffector) {
       return;
     }
     if (!id) return;
+    if (id === 'disconnect') return control({ type: 'stop-controller' });
     if (id === 'idle') return control({ type: 'idle' });
     if (id === 'accept') {
       history.pop();
@@ -504,15 +507,21 @@ export function mountRobotScreen(screen, badge, control, display, onEffector) {
     current = value;
     if (before?.state !== value.state || before?.task !== value.task || badge.lang !== locale) {
       badge.lang = locale;
-      badge.textContent = value.state === 'RUN' ? 'RUN · ' + appName(value.task) : value.state;
+      badge.textContent = robotBadge(value.state, value.task);
       badge.dataset.state = value.state;
     }
     if (!popup.matches(':popover-open')) return;
-    const changed =
-      before?.state !== value.state || before?.task !== value.task || value.elapsed < before.elapsed;
+    const changed = before?.state !== value.state || value.elapsed < before.elapsed;
+    const controllerChanged = before?.task !== value.task && !history.length;
     if (changed && history.at(-1) === 'stop') history.pop();
     if (changed && history.at(-1) === 'task') history.pop();
-    if (lastMeta !== display.meta || lastLang !== locale || changed || before.hz !== value.hz) {
+    if (
+      lastMeta !== display.meta ||
+      lastLang !== locale ||
+      changed ||
+      controllerChanged ||
+      before.hz !== value.hz
+    ) {
       render(changed ? before?.state : null);
     } else refresh();
   }

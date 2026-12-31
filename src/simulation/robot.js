@@ -38,34 +38,45 @@ export function createRobot(meta, data) {
   const pose = new Float64Array(meta.joints.length);
   const sourceVelocity = new Float64Array(pose.length);
   const hand = (meta.hand_a ?? []).flat();
-  const fingers = new Float64Array(hand.length),
-    homeHand = meta.handHome ?? hand.map((id) => data.ctrl[id]);
+  const fingers = new Float64Array(hand.length);
   const sample = { position: new Float64Array(pose.length), velocity: new Float64Array(pose.length) };
   let motion, columns, ticks;
   const waist = meta.joints.map((name) => name.startsWith('waist_'));
   const waistTime = waist.includes(true) && waist.includes(false) ? waistRamp : 0;
   const arm = meta.joints.map((name) => (name.startsWith('left_') ? 1 : name.startsWith('right_') ? 2 : 0));
   let state = 'IDLE',
-    task = null,
     error;
   let phase = null,
     since = data.time;
   let lowArms = null;
-  let compensatedArm = null, ramp, resolveRamp;
-  let stiffness = 1;
-  function rampArm(to) {
-    ramp = { from: stiffness, to, start: data.time };
-    return new Promise((resolve) => { resolveRamp = resolve; });
+  let config = null,
+    changes,
+    groups;
+  function defaults(i) {
+    const [kp, kd] = meta.gains[i];
+    return { kp, kd, mode: 'q', compensation_source: 'command', transitioning: false };
   }
-  function finishRamp() {
-    resolveRamp?.();
-    resolveRamp = ramp = null;
+  function regroup() {
+    const entries = new Map();
+    for (let i = 0; i < config.length; i++) {
+      const { mode, compensation_source } = config[i];
+      const key = mode + compensation_source;
+      if (!entries.has(key)) entries.set(key, { mode, source: compensation_source, axes: [] });
+      entries.get(key).axes.push(i);
+    }
+    groups = [...entries.values()];
   }
-  const guided = new Uint8Array(pose.length);
-  function selectArm(side) {
-    compensatedArm = side;
-    guided.fill(0);
-    if (side) for (const i of meta.groups[side + '_arm']) guided[i] = 1;
+  function updateGains() {
+    if (!changes) return;
+    const { axes, time, duration } = changes;
+    const t = duration ? Math.min(1, (data.time - time) / duration) : 1;
+    for (const { i, start, end } of axes) {
+      const current = config[i];
+      for (const key of ['kp', 'kd'])
+        current[key] = t === 1 ? end[key] : start[key] + (end[key] - start[key]) * cubic(t);
+      current.transitioning = t < 1;
+    }
+    if (t === 1) changes = null;
   }
   function capturePose() {
     meta.qadr.forEach((q, i) => {
@@ -105,13 +116,10 @@ export function createRobot(meta, data) {
     }
     return sample;
   }
-  function enter(next, app = null, nextPhase = null) {
-    if (state === next && task === app && phase === nextPhase) return;
-    finishRamp();
-    selectArm(null);
-    stiffness = 1;
+  function enter(next, nextPhase = null) {
+    if (state === next && phase === nextPhase) return;
+    changes = config = groups = null;
     state = next;
-    task = app;
     phase = nextPhase;
     rebase();
   }
@@ -136,14 +144,11 @@ export function createRobot(meta, data) {
       rebase();
     },
     checkpoint() {
-      return { state, phase, task, error, since, lowArms, compensatedArm, ramp, stiffness, pose, sourceVelocity, fingers };
+      return { state, phase, error, since, lowArms, config, changes, pose, sourceVelocity, fingers };
     },
     restore(saved) {
-      ({ state, phase, task, error, since, lowArms } = saved);
-      finishRamp();
-      ramp = saved.ramp;
-      stiffness = saved.stiffness;
-      selectArm(saved.compensatedArm);
+      ({ state, phase, error, since, lowArms, config, changes } = saved);
+      if (config) regroup();
       pose.set(saved.pose);
       sourceVelocity.set(saved.sourceVelocity);
       if (saved.fingers.length === fingers.length) fingers.set(saved.fingers);
@@ -154,111 +159,89 @@ export function createRobot(meta, data) {
     get hold() {
       return pose;
     },
-    get compensatedArm() {
-      return compensatedArm;
+    get config() {
+      return config;
     },
-    get guided() {
-      return guided;
+    get groups() {
+      return groups;
     },
-    get stiffness() {
-      return stiffness;
+    get transitioning() {
+      return !!changes;
     },
-    compensate(side) {
-      if (state !== 'RUN' || !task || ramp) throw Error('Requires active control');
-      if (!['right', 'left'].includes(side) || !meta.groups?.[side + '_arm']?.length)
-        throw Error('Unknown arm');
-      if (compensatedArm) throw Error('Arm already controlled');
-      selectArm(side);
-      return rampArm(0);
+    snapshot() {
+      return config && Object.fromEntries(meta.joints.map((name, i) => [name, { ...config[i] }]));
     },
-    async holdPosition(side) {
-      if (!side || side !== compensatedArm) throw Error('Arm is not under gravity compensation');
-      finishRamp();
-      for (const i of meta.groups[side + '_arm']) pose[i] = data.qpos[meta.qadr[i]];
-      await rampArm(1);
-    },
-    get holding() {
-      return ramp?.to === 1;
-    },
-    get task() {
-      return task;
+    configure(options, position) {
+      if (!config || changes) throw Error('Joint control unavailable');
+      const axes = options.joints.map((name, j) => {
+        const i = meta.joints.indexOf(name);
+        if (i < 0) throw Error('Unknown joint: ' + name);
+        const start = config[i],
+          end = options.reset
+            ? defaults(i)
+            : {
+                kp: options.kp?.[j] ?? start.kp,
+                kd: options.kd?.[j] ?? start.kd,
+                mode: options.mode ?? start.mode,
+                compensation_source: options.compensation_source ?? start.compensation_source,
+              };
+        return { i, start, end };
+      });
+      for (const { i, start, end } of axes) {
+        if (options.target === 'measured' || start.kp === 0) pose[i] = position[i] = data.qpos[meta.qadr[i]];
+        config[i] = { ...end };
+      }
+      changes = { axes, time: data.time, duration: options.transition };
+      regroup();
+      updateGains();
     },
     get state() {
       return state;
     },
-    acquire(name) {
-      if (!name) return false;
-      if (task === name) return true;
-      if (state === 'RUN' && !task) {
-        task = name;
-        return true;
-      }
+    start() {
+      if (state === 'RUN') return true;
       if (state !== 'IDLE') return false;
-      if (name === 'rua') enter('RUN', name);
-      else enter('BUSY', name, 'enter_app');
+      enter('RUN');
+      config = meta.joints.map((_, i) => defaults(i));
+      regroup();
       return true;
     },
-    release(name) {
-      if (!name || name !== task) return;
-      if (state === 'RUN') {
-        if (compensatedArm) throw Error('Restore position control before release');
-        task = null;
-      } else this.exit();
-    },
     exit() {
-      if (state === 'RUN' || phase === 'enter_app') enter('IDLE', null, 'return_idle');
+      if (state === 'RUN') enter('IDLE', 'return_idle');
     },
     rebase,
-    captureHold: capturePose,
     idle(trajectory) {
       if (state !== 'STBY') return;
       bindIdle(trajectory);
-      enter('BUSY', null, 'ramp_up');
+      enter('BUSY', 'ramp_up');
     },
     standby() {
-      if (state === 'IDLE') enter('BUSY', null, 'ramp_down');
+      if (state === 'IDLE') enter('BUSY', 'ramp_down');
     },
     fault(message) {
       error = message;
       enter('FAULT');
     },
-    status(period) {
-      const interval = task && task !== 'teleop' && !compensatedArm ? period : meta.dt;
+    status(period, task = null) {
+      const interval = task && task !== 'teleop' ? period : meta.dt;
       const hz = state !== 'STBY' && state !== 'FAULT' && interval > 0 ? Math.round(1 / interval) : null;
-      const application = state === 'RUN' || phase === 'enter_app' ? 'playground' : null;
-      return { state, phase, application, task, compensatedArm, elapsed: Math.max(0, data.time - since), hz, error };
+      const application = state === 'RUN' ? 'playground' : null;
+      return { state, phase, application, task, elapsed: Math.max(0, data.time - since), hz, error };
     },
     update() {
-      if (ramp) {
-        const t = Math.min(1, (data.time - ramp.start) / 0.4);
-        stiffness = ramp.from + (ramp.to - ramp.from) * cubic(t);
-        if (t === 1) {
-          if (ramp.to === 1) selectArm(null);
-          finishRamp();
-        }
-      }
+      updateGains();
       const elapsed = data.time - since;
       if (phase === 'ramp_down' && elapsed >= stopTime) enter('STBY');
       if (phase === 'ramp_up' && elapsed >= rampTime) enter('IDLE');
-      if (phase === 'enter_app' || phase === 'return_idle') {
-        const returning = phase === 'return_idle';
+      if (phase === 'return_idle') {
         if (elapsed >= startTime) {
-          if (!returning) {
-            enter('RUN', task);
-            return null;
-          }
           enter('IDLE');
           return sampleIdle(0);
         }
         const t = elapsed / startTime,
           u = 1 - t;
         const blend = stopping(u);
-        const target = returning ? sampleIdle(0, blend).position : meta.home;
-        if (!returning) {
-          hand.forEach((id, i) => {
-            data.ctrl[id] = fingers[i] + blend * (homeHand[i] - fingers[i]);
-          });
-        }
+        const target = sampleIdle(0, blend).position;
         const weight = cubic(t),
           rate = (6 * t * u) / startTime;
         for (let i = 0; i < pose.length; i++) {

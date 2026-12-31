@@ -58,20 +58,24 @@ export function agentTasks({
     changed?.();
     if (task.submitted) send('end-task', { session: task.id });
   }
-  function begin(signal, chat, live) {
+  function begin(signal, chat, live, source = 'agent') {
     const { id, interrupt } = allocate();
     const permission = permissionFor(chat);
     const execution = createExecution(project, report, chat.binding ? 'rua' : 'agent');
     const task = {
       id,
+      source: chat.binding ? 'rua' : source,
       signal,
       chat,
       execution,
       permission,
       interrupt,
       stopMotion() {
-        if (execution.owner === 'rua') interruptRua(msg.robot.ended);
-        else if (execution.owner) stop(msg.robot.ended, true);
+        permission.end();
+        release(id, true);
+        if (source !== 'local') chat.task?.stop(msg.kernel.stopped);
+        if (execution.owner) stop(msg.kernel.stopped);
+        else send('release-control', { session: id });
       },
       interruptControl(reason, event) {
         if (chat.binding)
@@ -80,7 +84,7 @@ export function agentTasks({
         permission.end();
         if (execution.owner) stop(error);
         else send('release-control', { session: id });
-        release(id);
+        release(id, true);
         if (!execution.owner || (execution.job && !execution.job.result)) chat.task?.controlError(error);
       },
       submitted: false,
@@ -93,13 +97,13 @@ export function agentTasks({
       execution.cancel(reason);
       permission.end();
       release(id, true);
-      send('interrupt-rua', { session: id });
+      send('release-control', { session: id });
     }
-    function stop(reason, retain = false) {
+    function stop(reason) {
       if (!execution.owner) return;
       execution.cancel(reason);
       if (interrupt) interrupt[0] = 2;
-      send('stop', { session: id, ...(retain && { retain }) });
+      send('stop', { session: id });
     }
     function run({ cells, name, fast, restart, rua }) {
       signal.throwIfAborted();
@@ -126,6 +130,7 @@ export function agentTasks({
         );
       const files = !target && !task.mounted ? project.files : undefined;
       send('run', {
+        source: task.source,
         session: id,
         selected: task.selected,
         target,
@@ -142,22 +147,19 @@ export function agentTasks({
       changed?.();
       return done;
     }
-    function releaseForEdit() {
+    function requireIdleSim() {
       signal.throwIfAborted();
       const state = live.status();
       if (state.backend !== 'sim' || state.busy || execution.owner || chat.binding || !tasks.has(id))
         throw Error('Requires idle SIM');
       const blockers = Object.entries(state.simulation?.robots ?? {})
-        .filter(([robot, status]) => status.task && !chat.robots?.has(robot))
+        .filter(([, status]) => status.task)
         .map(([robot, status]) => robot + ' (' + status.task + ')');
       if (blockers.length) throw Error('Requires idle SIM · ' + blockers.join(', '));
       for (const other of tasks.values()) {
         if (other !== task && (other.execution.owner || other.chat.robots?.size))
           throw Error('Requires idle SIM · another task is active');
       }
-      if (!chat.robots?.size) return;
-      send('release-control', { session: id });
-      release(id);
     }
     const code = (c) => ({ id: c.id, source: sourceText(c.source) });
     return {
@@ -171,11 +173,11 @@ export function agentTasks({
         return createRuaWorker();
       },
       resetScene() {
-        releaseForEdit();
+        requireIdleSim();
         return live.resetScene();
       },
       lab(input) {
-        if (input.action === 'apply' || input.action === 'reset') releaseForEdit();
+        if (input.action === 'apply' || input.action === 'reset') requireIdleSim();
         return live.lab(input);
       },
       async selectRobot(backend, robot) {
@@ -200,6 +202,9 @@ export function agentTasks({
         return run({ cells: [{ id: 'script', source }], name, fast });
       },
       interruptRua,
+      ruaBackground(active) {
+        send('rua-background', { session: id, active });
+      },
       ruaSensor(key, spec, revision, receive) {
         if (!tasks.has(id) || !chat.binding) return;
         task.sample = receive;
@@ -225,6 +230,7 @@ export function agentTasks({
     if (data.type === 'rua-start') return task.started?.(data.time);
     if (data.type === 'rua-sample') return task.sample?.(data);
     if (data.type === 'finished') {
+      if (!task.chat.binding) task.permission.end();
       if (data.mounted) task.mounted = true;
       task.execution.finish(
         data.success && !data.stopped,

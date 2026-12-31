@@ -4,87 +4,28 @@ import { once } from 'node:events';
 import { deviceRoutes } from '../../src/sim2real/routes.js';
 import { createPermission } from '../../src/create/permission.js';
 
-test('Only owners are interrupted and a cancelled acquisition releases its late lease', async (t) => {
+function setup(t) {
   const permission = createPermission(assert.fail, assert.fail);
   const routes = deviceRoutes(
     () => permission,
     () => true,
   );
-  const releases = [],
-    started = Promise.withResolvers(),
-    late = Promise.withResolvers();
-  function connect(id, acquire) {
-    const device = {
-      id,
-      async acquire() {
-        this.lease = await acquire();
-        return { lease: this.lease };
-      },
-      release(lease) {
-        releases.push(lease);
-      },
-    };
-    const { port } = routes.connectRoute(device);
-    t.after(() => port.close());
-    return { device, port };
-  }
-  t.after(routes.closeRoutes);
-  const a = connect('A', () => 'first');
-  const b = connect('B', () => {
-    started.resolve();
-    return late.promise;
-  });
-  permission.set('full');
-  permission.begin('rua', '', [a.device, b.device]);
-  async function acquire({ port }, session) {
-    port.postMessage({ type: 'remote-request', op: 'acquire', request: 1, session });
-    const [reply] = await once(port, 'message');
-    return reply;
-  }
-  assert.equal((await acquire(a, 'active')).result.lease, 'first');
-  const pending = acquire(b, 'waiting');
-  await started.promise;
-  const interrupted = [];
-  routes.interruptOwned((session) => interrupted.push(session));
-  assert.deepEqual(interrupted, ['active']);
-  permission.end();
-  late.resolve('second');
-  assert.match((await pending).error, /interrupted/);
-  routes.closeRoutes();
-  assert.deepEqual(releases, ['second', 'first']);
-});
-
-test('gravity compensation requires support, a fresh grant and a matching live acknowledgement', async (t) => {
-  const grant = createPermission(assert.fail, assert.fail);
-  const routes = deviceRoutes(
-    () => grant,
-    () => true,
-  );
-  const joints = ['elbow'];
-  let acquired = 0,
-    exits = 0,
-    result;
+  const calls = [];
   const device = {
-    id: 'test',
-    info: {},
-    async acquire(args) {
-      assert.deepEqual(args, { joints });
-      this.lease = ++acquired;
-      return { lease: this.lease };
+    id: 'A',
+    connection: { command: (frame) => calls.push(frame) },
+    async enter() {
+      if (!this.running) {
+        this.running = true;
+        this.run = 'one';
+        calls.push('enter');
+      }
+      return { run: this.run, config: this.config };
     },
-    async release(lease, args) {
-      assert.equal(lease, this.lease);
-      assert.deepEqual(args, { lease, compensatedArm: 'right' });
-      this.lease = null;
-      return result();
-    },
-    async holdPosition(side) {
-      assert.equal(side, 'right');
-      this.compensatedArm = null;
-      return true;
-    },
-    idle() {
-      exits++;
+    async change(op, args) {
+      calls.push([op, args]);
+      if (op === 'configure') this.config = args;
+      return { config: this.config };
     },
   };
   const { port } = routes.connectRoute(device);
@@ -92,39 +33,59 @@ test('gravity compensation requires support, a fresh grant and a matching live a
     port.close();
     routes.closeRoutes();
   });
-  async function request() {
-    grant.begin('user', '', device);
-    port.postMessage({
-      type: 'remote-request',
-      request: 1,
-      op: 'gravityCompensation',
-      session: 'workspace',
-      args: { side: 'right', joints },
-    });
-    return (await once(port, 'message'))[0];
+  let request = 0;
+  async function send(op, args = {}, session = 'work') {
+    const reply = once(port, 'message');
+    port.postMessage({ type: 'remote-request', request: ++request, session, op, args });
+    return (await reply)[0];
   }
-  assert.ok((await request()).error);
-  assert.equal(acquired, 0);
-  device.info.gravity_compensation = true;
-  result = () => ({ compensatedArm: 'right' });
-  assert.deepEqual((await request()).result, result());
-  assert.equal(routes.routes.get(device).lease, null);
-  assert.equal(exits, 0);
-  device.compensatedArm = 'right';
-  grant.end();
-  async function hold(session) {
-    port.postMessage({ type: 'remote-request', request: 2, op: 'hold', session, args: { side: 'right' } });
-    return (await once(port, 'message'))[0];
-  }
-  assert.ok((await hold('different')).error);
-  assert.equal((await hold('workspace')).result, true);
-  assert.ok((await hold('workspace')).error);
-  result = () => ({ compensatedArm: 'left' });
-  assert.ok((await request()).error);
-  result = () => {
-    grant.end();
-    return { compensatedArm: 'right' };
+  return { permission, device, routes, port, calls, send };
+}
+
+test('reads remain idle, actions and configuration share RUN across executions', async (t) => {
+  const { permission, device, port, calls, send, routes } = setup(t);
+  assert.equal((await send('snapshot')).result, null);
+  assert.ok((await send('start')).error);
+  assert.equal(calls.length, 0);
+  permission.begin('user', '', device);
+  const config = { joints: ['arm'], kp: [0] };
+  await send('configure', config);
+  assert.deepEqual((await send('snapshot')).result, config);
+  assert.equal((await send('start')).result.run, 'one');
+  const owners = [];
+  routes.interruptOwned((session) => owners.push(session));
+  assert.deepEqual(owners, ['work']);
+  for (const session of ['other', 'work'])
+    port.postMessage({ type: 'remote-command', session, value: { rows: { arm: [1] } } });
+  await send('commit', { cancel: false });
+  permission.end();
+  permission.begin('user', '', device);
+  assert.deepEqual((await send('start', {}, 'next')).result.config, config);
+  await send('commit', { cancel: true }, 'next');
+  assert.deepEqual(calls, [
+    'enter',
+    ['configure', config],
+    { rows: { arm: [1] }, run: 'one' },
+    ['commit', { cancel: false }],
+    ['commit', { cancel: true }],
+  ]);
+  assert.ok(device.running);
+});
+
+test('late RUN entry cannot authorize a cancelled execution', async (t) => {
+  const { permission, device, routes, send, calls } = setup(t);
+  const started = Promise.withResolvers(),
+    late = Promise.withResolvers();
+  device.enter = () => {
+    started.resolve();
+    return late.promise;
   };
-  assert.ok((await request()).error);
-  assert.equal(exits, 1);
+  permission.begin('user', '', device);
+  const reply = send('configure', { joints: ['arm'], kp: [0] });
+  await started.promise;
+  permission.end();
+  late.resolve({});
+  assert.ok((await reply).error);
+  routes.interruptOwned(assert.fail);
+  assert.deepEqual(calls, []);
 });

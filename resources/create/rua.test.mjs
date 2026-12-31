@@ -540,7 +540,7 @@ test('Opening a verified archive reuses triangles, editing its source invalidate
   assert.equal((await geometrySource(project, path)).triangles, 3);
 });
 
-test('REAL acquires a new write scope without sending an initial measured pose', async () => {
+test('REAL begins an action without sending an initial measured pose', async () => {
   const { createRemote } = await import('../../src/sim2real/worker.js');
   const calls = [];
   const joints = ['right_elbow_joint'];
@@ -551,30 +551,23 @@ test('REAL acquires a new write scope without sending an initial measured pose',
         queueMicrotask(() =>
           device.response({
             request: data.request,
-            result: { lease: 'one', joints, hands: [], state: device.status() },
+            result: { tools: {}, config: {}, state: device.status() },
           }),
         );
     },
-    { joints },
+    { joints, registered_joints: joints },
     { joints },
   );
   device.receive({ t: 1, joints: [[0.9, 0, 0]] });
   await device.start(null, [], true, null);
   device.write([[20], [1], [1], [0], [0]]);
   await assert.rejects(device.start(null, [], true, null));
-  device.stop();
+  await device.stop(false);
   await device.start(null, [], true, null);
   device.write([[20], [1], [0.8], [0], [0]]);
-  device.stop();
-  device.stop();
-  assert.deepEqual(calls, [
-    'acquire',
-    'remote-command',
-    'remote-release',
-    'acquire',
-    'remote-command',
-    'remote-release',
-  ]);
+  await device.stop(false);
+  await device.stop(false);
+  assert.deepEqual(calls, ['start', 'remote-command', 'commit', 'start', 'remote-command', 'commit']);
 });
 
 test('REAL head and left gripper tasks work without right hand or torque feedback', async () => {
@@ -583,37 +576,35 @@ test('REAL head and left gripper tasks work without right hand or torque feedbac
     calls = [];
   const device = createRemote(
     (type, data) => {
-      if (type === 'remote-release') calls.push('release');
       if (type !== 'remote-request') return;
       calls.push(data.op);
       const result = {
-        lease: data.request,
-        joints: data.args.joints,
-        hands: [],
+        tools: {},
+        config: {},
         state: {
           t: data.request + 1,
           joints: [[0.1]],
-          grippers: { left: data.args.grippers ? [0.3] : null },
+          grippers: { left: data.request >= 3 ? [0.3] : null },
         },
       };
       queueMicrotask(() => device.response({ request: data.request, result }));
     },
-    { joints, grippers: ['left'] },
+    { joints, registered_joints: joints, grippers: ['left'] },
     { joints },
   );
   device.receive({ t: 1, joints: [[0.1]], grippers: { left: null }, hands: { right: [[], [], ''] } });
   await device.start(null, [], true, joints);
   assert.ok(Number.isNaN(device.deviceState(0, 'gripper')[0][0]));
-  device.stop();
+  await device.stop(false);
   await device.start('gripper', [], false, null);
   assert.equal(device.deviceState(0, 'gripper')[0][0], 0.3);
   assert.ok(Number.isNaN(device.deviceState(0, 'gripper')[1][0]));
-  device.stop();
+  await device.stop(false);
   await device.start(null, [], true, joints);
-  assert.deepEqual(calls, ['acquire', 'release', 'acquire', 'release', 'acquire']);
+  assert.deepEqual(calls, ['start', 'commit', 'start', 'commit', 'start']);
   assert.deepEqual(device.deviceState(1, 'wuji_hand2'), [undefined, undefined]);
   assert.match(device.handFeedback(1)[2], /right/);
-  device.stop();
+  await device.stop(false);
 });
 
 test('switching REAL arms only writes the selected arm and ignores unrelated missing positions', async () => {
@@ -626,10 +617,10 @@ test('switching REAL arms only writes the selected arm and ignores unrelated mis
       if (type === 'remote-command') frames.push(structuredClone(data.value));
       if (type !== 'remote-request') return;
       requests.push(data.op);
-      const result = { lease: data.request, joints: data.args.joints, hands: [], state: device.status() };
+      const result = { tools: {}, config: {}, state: device.status() };
       queueMicrotask(() => device.response({ request: data.request, result }));
     },
-    { joints },
+    { joints, registered_joints: joints },
     { joints },
   );
   device.receive({
@@ -647,7 +638,7 @@ test('switching REAL arms only writes the selected arm and ignores unrelated mis
     [0, 0],
     [0.1, 0.2],
   ]);
-  device.stop();
+  await device.stop(false);
   await device.start(null, [], true, [joints[0]]);
   device.write([
     [10, 20],
@@ -656,13 +647,12 @@ test('switching REAL arms only writes the selected arm and ignores unrelated mis
     [0, 0],
     [0.1, 0.2],
   ]);
-  device.stop();
-  assert.deepEqual(requests, ['acquire', 'acquire']);
+  await device.stop(false);
+  assert.deepEqual(requests, ['start', 'commit', 'start', 'commit']);
   assert.deepEqual(
     frames.map((frame) => frame.rows),
-    [[[20, 2, 0.8, 0, 0.2]], [[10, 1, 0.6, 0, 0.1]]],
+    [{ right_elbow_joint: [20, 2, 0.8, 0] }, { left_elbow_joint: [10, 1, 0.6, 0] }],
   );
-  assert.notEqual(frames[0].lease, frames[1].lease);
 });
 
 test('All built-in model handles reference a local geometric source in their environment', async () => {

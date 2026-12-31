@@ -10,115 +10,70 @@ export function idleRobots() {
 export function openDevice() {
   const item = {
     connectionId: {},
-    async acquire(args, current) {
-      const previous = item.acquiring;
-      if (item.compensatedArm && !item.releasing) throw Error(msg.robot.guiding);
-      if (item.lease || previous?.current()) throw Error(msg.robot.active);
-      if (previous?.request) {
-        await Promise.allSettled([previous.request]);
-        if (item.stopping || !current()) throw Error(msg.robot.ended);
-        if (item.lease || item.acquiring) throw Error(msg.robot.active);
+    get running() {
+      return !!item.run;
+    },
+    async enter() {
+      if (item.stopping) await item.stopping;
+      if (item.pending) await item.pending;
+      if (!item.run) {
+        item.acquiring ??= item.connection
+          .request('enter')
+          .then(({ run, state, config, tools }) => {
+            Object.assign(item, { run, state, config, tools });
+          })
+          .finally(() => {
+            item.acquiring = null;
+            pool.listener?.refresh();
+          });
+        pool.listener?.refresh();
+        await item.acquiring;
       }
-      const attempt = (item.acquiring = { current });
-      pool.listener?.refresh();
+      if (!item.run || item.stopping) throw Error(msg.robot.ended);
+      return { run: item.run, state: item.state, config: item.config, tools: item.tools };
+    },
+    async change(op, args = {}) {
+      if (item.pending) await item.pending;
+      if (!item.run || item.stopping) throw Error(msg.robot.ended);
+      const run = item.run;
+      const request = (item.pending = item.connection.request(op, { ...args, run }));
       try {
-        if (item.stopping) await item.stopping;
-        if (item.releasing) await item.releasing;
-        if (item.acquiring !== attempt || !current() || item.compensatedArm) throw Error(msg.robot.ended);
-        attempt.request = item.connection.request('acquire', args);
-        const result = await attempt.request;
-        if (item.acquiring !== attempt) throw Error(msg.robot.ended);
-        item.running = true;
-        item.lease = result.lease;
-        if (!current()) {
-          item.release(result.lease);
-          throw Error(msg.robot.ended);
-        }
+        const result = await request;
+        if (item.run !== run) throw Error(msg.robot.ended);
+        item.config = result.config;
+        item.tools = result.tools;
         return result;
+      } catch (error) {
+        if (op === 'commit' && item.run === run) item.idle();
+        throw error;
       } finally {
-        if (item.acquiring === attempt) {
-          item.acquiring = null;
-          pool.listener?.refresh();
-        }
+        if (item.pending === request) item.pending = null;
       }
-    },
-    release(lease, final) {
-      if (!lease || item.lease !== lease) return;
-      item.lease = null;
-      item.releasing = item.connection
-        .request('release', final ?? { lease })
-        .then((result) => {
-          if (final?.compensatedArm) {
-            if (result?.compensatedArm !== final.compensatedArm || !item.running || item.stopping)
-              throw Error(msg.robot.ended);
-            item.compensatedArm = result.compensatedArm;
-          }
-          return result;
-        })
-        .finally(() => {
-          item.releasing = null;
-          pool.listener?.refresh();
-        });
-      item.releasing.catch(report);
-      return item.releasing;
-    },
-    async holdPosition(side) {
-      if (item.releasing) await item.releasing;
-      if (!side || item.compensatedArm !== side || !item.running || item.stopping)
-        throw Error(msg.robot.ended);
-      item.releasing = item.connection
-        .request('hold', { side })
-        .then((result) => {
-          if (result !== true || !item.running) throw Error(msg.robot.ended);
-          item.compensatedArm = null;
-          return true;
-        })
-        .finally(() => {
-          item.releasing = null;
-          pool.listener?.refresh();
-        });
-      return item.releasing;
     },
     idle() {
-      const { lease, acquiring, running, stopping } = item;
-      const shouldExit = !stopping && (running || acquiring?.request);
-      if (!acquiring && !shouldExit) return;
-      item.acquiring = item.lease = null;
-      if (shouldExit) {
-        item.idleError = null;
-        item.stopping = exit(acquiring?.request).finally(() => {
+      if (item.stopping || (!item.acquiring && !item.run)) return;
+      item.idleError = null;
+      item.stopping = item.connection
+        .request('exit')
+        .then(standby)
+        .catch((reason) => {
+          item.idleError = reason;
+          report(reason);
+        })
+        .finally(() => {
           item.stopping = null;
           pool.listener?.refresh();
         });
-        item.stopping.catch((reason) => {
-          item.idleError = reason;
-          report(reason);
-          pool.listener?.refresh();
-        });
-      }
-      pool.listener?.control?.({ event: 'standby', lease, error: msg.robot.ended }, item);
+      pool.listener?.control?.({ event: 'standby', run: item.run, error: msg.robot.ended }, item);
       pool.listener?.refresh();
     },
   };
-  async function exit(request) {
-    if (request) {
-      const [result] = await Promise.allSettled([request]);
-      if (result.status === 'fulfilled') item.running = true;
-    }
-    if (item.releasing) await Promise.allSettled([item.releasing]);
-    if (!item.running) return;
-    await item.connection.request('exit');
-    item.running = false;
-    item.compensatedArm = null;
-  }
   function report(reason) {
     if (pool.devices.has(item.connection)) pool.listener?.error(item.id + ' · ' + reason.message);
   }
   function standby() {
-    item.acquiring = item.lease = null;
+    item.run = item.config = item.tools = null;
     item.idleError = null;
-    item.compensatedArm = null;
-    item.running = false;
     pool.listener?.refresh();
   }
   item.connection = openRobot({
@@ -127,7 +82,7 @@ export function openDevice() {
       pool.listener?.state?.(value, item);
     },
     onControl(event) {
-      if (event.lease && item.lease !== event.lease && (item.lease || event.event !== 'standby')) return;
+      if (event.run && event.run !== item.run) return;
       if (event.event === 'standby') standby();
       pool.listener?.control?.(event, item);
     },

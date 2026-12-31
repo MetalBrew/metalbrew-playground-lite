@@ -356,14 +356,11 @@ def enable_gravity(side):
         feedback(b, info)
         if not set(names(side)) <= set(info["registered_joints"]):
             raise ValueError("Check arm availability")
-    if "gravity_compensation" not in b.capabilities:
-        raise RuntimeError(
-            tr(
-                "当前设备不支持持续重力补偿，请更新 Lite 和机端服务。",
-                "Update Lite and the robot service to enable continuous gravity compensation.",
-            )
-        )
-    robot.gravity_compensation(side)
+    if guided():
+        raise ValueError(tr("请先恢复位置控制。", "Restore position control first."))
+    robot.configure_joints(
+        side + "_arm", kp=0, mode="q", compensation_source="feedback", transition=0.4
+    )
     print(
         tr(
             "重力补偿已开启。请持续扶稳手臂。结束时运行「恢复位置控制」。",
@@ -438,10 +435,20 @@ def check_width(side):
     return width
 
 
+def guided():
+    config = robot.joint_config([side + "_arm" for side in SIDES])
+    if not config:
+        return []
+    return [
+        side + "_arm"
+        for side in SIDES
+        if all(config[name]["kp"] == 0 for name in names(side))
+    ]
+
+
 def hold():
-    side = robot.compensated_arm
-    if side in SIDES:
-        robot.hold_position(side)
+    if arms := guided():
+        robot.reset_joint_config(arms, target="measured", transition=0.4)
         print(
             tr(
                 "已恢复位置控制。托住工装后，可用 ② 松开。",
@@ -457,7 +464,7 @@ def clamp(side, close):
     global installed
     if side not in SIDES or not data or identity() != data["device"] or robot.active:
         raise ValueError(tr("检查连接和所选夹爪", "Check connection and selected jaw"))
-    if robot.compensated_arm in ("left", "right"):
+    if guided():
         raise ValueError(
             tr(
                 "请先扶稳手臂，运行「恢复位置控制」。",
@@ -471,6 +478,9 @@ def clamp(side, close):
                 "Choose a fresh group in ① before remounting.",
             )
         )
+    if __SIM__ and not close and robot.joint_config() is None:
+        # Align the simulated fingers with the loose fixtures on the table.
+        robot.home(duration=3.0)
     jaw = getattr(robot, side).gripper
     if jaw.width is None:
         raise ValueError(tr("缺少夹爪反馈", "Missing gripper feedback"))
@@ -534,7 +544,7 @@ def clamp(side, close):
 
 def check_compensation():
     require()
-    if robot.compensated_arm != "right":
+    if "right_arm" not in guided():
         raise ValueError(
             tr(
                 "请先托住右臂，点 ③ 开启重力补偿。",

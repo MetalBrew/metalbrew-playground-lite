@@ -10,10 +10,11 @@ GATEWAY = """
 export function openRobot({onState,onClose}) {
   const joints = window.axes ??= [...new Set([...host.runtime().status().joints, 'head_yaw_joint', 'head_pitch_joint'])];
   const channels = (window.hand ? ['global'] : ['global','left_wrist','right_wrist']).map(s => 'observation.images.'+s);
-  let sequence = 0, feedback;
+  let sequence = 0, feedback, state, config;
+  const defaults = () => ({kp:20,kd:2,mode:'q',compensation_source:'command',transitioning:false});
   function tick() {
     sequence++;
-    onState({t: sequence/60, grippers: {left:[0,0,0],right:[0,0,0]}, hands:window.fingers ? {right:[window.fingers]} : {}, joints: joints.map((name,i) =>
+    onState(state={t: sequence/60, grippers: {left:[0,0,0],right:[0,0,0]}, hands:window.fingers ? {right:[window.fingers]} : {}, joints: joints.map((name,i) =>
       window.missingRight && name.startsWith('right_') ? null :
       [window.moving && (name.startsWith('right_') || name === 'head_pitch_joint') ? sequence*.02 :
        name==='head_yaw_joint' ? window.yaw || 0 : 0,0,0])});
@@ -24,32 +25,35 @@ export function openRobot({onState,onClose}) {
       tick();
       // State feedback is independent of camera requests and JPEG encoding.
       feedback = setInterval(tick, 1000/60);
-      return { id:'replay', gravity_compensation:true, cameras:Object.fromEntries(channels.map(c=>[c,[640,360]])), joints, robot:'LV1', registered_joints:joints, gains:joints.map(()=>[20,2]),
+      return { id:'replay', cameras:Object.fromEntries(channels.map(c=>[c,[640,360]])), joints, robot:'LV1', registered_joints:joints, gains:joints.map(()=>[20,2]),
         model:window.hand?'semi_lv1_lift':'semi_lv1', link:{address:'offline',ethernet:false},
         grippers:window.hand?[]:['left'], wuji_hand2:window.hand?['left','right']:['right'] };
     },
     command({rows,hands}) {
-      window.lastRows = rows;
+      window.lastRows = rows; window.requested = Object.keys(rows);
       if (hands?.right) {
         window.fingers = hands.right;
         tick();
       }
     },
-    async request(op,{name,joints:selection,hands,compensatedArm,side}={}) {
-      if (op==='hold') {
-        if (side !== window.guided) throw Error('Wrong arm');
-        window.guided = null;
-        return true;
+    async request(op,args={}) {
+      const {name}=args;
+      if(op==='enter') {
+        window.entries=(window.entries||0)+1;
+        config=Object.fromEntries(joints.map(j=>[j, defaults()]));
+        return {run:'offline',config,tools:{},state};
       }
-      if (op==='release' && compensatedArm) {
-        window.guided = compensatedArm;
-        return {compensatedArm};
+      if(op==='configure') {
+        args.joints.forEach((j,i)=>{
+          if(args.reset) config[j]=defaults();
+          else {
+            for (const k of ['mode','compensation_source']) if(k in args) config[j][k]=args[k];
+            for (const k of ['kp','kd']) if(k in args) config[j][k]=args[k][i];
+          }
+        });
       }
-      if(op==='acquire') {
-        window.requested = selection;
-        return {lease:'offline',joints:selection,hands};
-      }
-      if(op==='release' || op==='exit')return {};
+      if(['configure','commit'].includes(op)) return {config,tools:{}};
+      if(op==='exit') return true;
 
       if (op !== 'camera') { window.unexpected = op; throw Error(op); }
       if (!channels.includes(name)) { window.unexpected = name; throw Error(name); }
@@ -249,9 +253,9 @@ print(s.chains["left"])""")
     assert page.evaluate("""() => requested.some(n=>n.startsWith('waist_')) &&
       requested.some(n=>n.startsWith('left_')) &&
       requested.some(n=>n.startsWith('right_')) && requested.length===17 &&
-      requested.length===lastRows.length &&
-      requested.some((n,i)=>n.startsWith('waist_') && Math.abs(lastRows[i][2])>.00001)""")
-    assert "RUN · RUA" in badge.inner_text()
+      requested.length===Object.keys(lastRows).length &&
+      requested.some((n,i)=>n.startsWith('waist_') && Math.abs(lastRows[n][2])>.00001)""")
+    assert "RUN · Playground" in badge.inner_text()
     check("""robot.watch_grip("left")
 robot.track("left",(40,20,85,100))
 for _ in range(40):
@@ -335,16 +339,21 @@ assert robot.camera('head').sync=='current-state-estimate'""")
     page.locator("#create-tab-1").click()
     page.evaluate("""async () => {
       const result = await host.runtime().runCode(`from metalbrew import robot
-robot.gravity_compensation("left")
-assert robot.compensated_arm == "left"`, 'arm', 'user');
+robot.configure_joints("left_arm",kp=0,compensation_source="feedback",transition=.1)
+assert all(j["kp"] == 0 for j in robot.joint_config("left_arm").values())`, 'arm', 'user');
       if (!result.success) throw Error(result.output);
     }""")
-    assert "RUN · 工作区" in badge.inner_text()
-    assert page.evaluate("window.guided === 'left'")
-    page.locator(".workspace-robots .release-control").click()
-    page.wait_for_function(
-        "window.guided === null && document.querySelector('.cr-robot strong').textContent.includes('RUN · Playground')"
-    )
+    assert "RUN · Playground" in badge.inner_text()
+    assert not page.locator(".workspace-robots .release-control").count()
+    page.evaluate("""async () => {
+      const result = await host.runtime().runCode(`from metalbrew import Robot
+a = Robot()
+assert all(j["kp"] == 0 for j in a.joint_config("left_arm").values())
+a.reset_joint_config("left_arm")
+assert all(j["kp"] == 20 for j in a.joint_config("left_arm").values())`, 'restore', 'user');
+      if (!result.success) throw Error(result.output);
+    }""")
+    assert page.evaluate("entries===1")
     page.locator("#create-tab-0").click()
     page.evaluate("window.hand=true")
     page.locator(".sim2real-entry").click()

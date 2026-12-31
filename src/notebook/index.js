@@ -215,7 +215,13 @@ export function createNotebook({
         ? roster().real.find((r) => r.id === robot)?.color
         : latestMeta.robots?.find((r) => r.id === robot)?.color;
     if (task) {
-      if (active) task.chat.robots.set(robot, { id: robot, color, backend, release: () => releaseRobot(robot, session) });
+      if (active)
+        task.chat.robots.set(robot, {
+          id: robot,
+          color,
+          backend,
+          release: () => releaseRobot(robot, session),
+        });
       else task.chat.robots.delete(robot);
       task.chat.task?.changed();
       taskChanged();
@@ -232,14 +238,13 @@ export function createNotebook({
   function refreshControl() {
     if (!topbar || backend !== 'real' || !remote) return;
     const session = owners.get(remote.id);
-    const owner = session === 'workspace' ? session : session && (tasks.get(session)?.chat.binding ? 'rua' : 'agent');
+    const owner = session === 'workspace' ? session : tasks.get(session)?.source;
     topbar.remoteStatus(remote, owner);
   }
   function releaseRobot(robot, session) {
     if (owners.get(robot) !== session) return;
     if (session === 'workspace') stop();
     else tasks.get(session)?.stopMotion();
-    send('release-control', { session, robot });
   }
   function exitRobot(id) {
     if (backend === 'real') return paired.find((device) => device.id === id)?.idle();
@@ -249,7 +254,7 @@ export function createNotebook({
     control({ type: 'task-stop', robot: id });
   }
   function releaseSession(session, retain = false) {
-    for (const route of routes.values()) if (route.lease?.session === session) releaseRemote(route);
+    for (const route of routes.values()) if (route.session === session) releaseRemote(route)?.catch(onError);
     if (retain) return;
     for (const [robot, owner] of owners) if (owner === session) ownership({ session, robot, active: false });
   }
@@ -370,7 +375,7 @@ export function createNotebook({
         if (!paired.includes(device)) {
           removed.push(device.id);
           interruptControl(owners.get(device.id), device.id + ' · ' + disconnected);
-          releaseRemote(route);
+          releaseRemote(route)?.catch(onError);
           route.port.close();
           routes.delete(device);
         }
@@ -399,6 +404,7 @@ export function createNotebook({
   let loaded = false,
     disposed = false,
     busy = false,
+    widgetRunning = false,
     stopTimer,
     overdue = false;
   let selected;
@@ -435,6 +441,7 @@ export function createNotebook({
 
   function resetWidgets() {
     outputGeneration++;
+    widgetRunning = false;
     clearOnOutput.clear();
     widgetUI?.dispose();
     widgetUI = undefined;
@@ -621,8 +628,7 @@ export function createNotebook({
         python = data.packages ? data : null;
         return elements?.ui.configurePython(python);
       }
-      if (data.type === 'cell' && data.state === 'running' && backend === 'sim' && !switching)
-        prepareSpare();
+      if (data.type === 'cell' && data.state === 'running' && backend === 'sim' && !switching) prepareSpare();
       if (data.type === 'ownership') return ownership(data);
       if (data.type === 'teleop-denied') {
         create?.leaveTeleop();
@@ -750,13 +756,19 @@ export function createNotebook({
           (error) =>
             cameraRuntime.send('camera-result', { id: data.id, request: data.request, error: error.message }),
         );
+      } else if (data.type === 'comm-start') {
+        widgetRunning = true;
+        if (backend === 'real') permission.begin('user', '', paired);
       } else if (data.type === 'kernel' || data.type === 'comm-done') {
+        if (data.type === 'comm-done' && widgetRunning) {
+          widgetRunning = false;
+          permission.end();
+        }
         queueOutput(data);
       } else if (data.type === 'output') {
         queueOutput({ cell: data.cell, kind: 'stream', content: { name: data.name, text: data.text } });
       } else if (data.type === 'finished') {
         permission.end();
-        releaseSession('workspace', true);
         cancelRecovery();
         const version = outputGeneration;
         void outputQueue.then(() => {
@@ -1068,9 +1080,10 @@ export function createNotebook({
   }
   function stop() {
     follow?.cancel();
-    if (!busy) return;
+    if (!busy && !widgetRunning) return;
     permission.end();
     releaseSession('workspace', true);
+    if (widgetRunning) return runtime.stop('release-control');
     runtime.stop();
     setStatus(msg.common.stopping);
     forceInput?.cancel();
@@ -1087,7 +1100,7 @@ export function createNotebook({
       setStatus(msg.notebook.preparing);
       return;
     }
-    if (busy) return;
+    if (busy || widgetRunning) return;
     cancelPlacement?.();
     follow?.cancel();
     if (restart) {
@@ -1222,7 +1235,8 @@ export function createNotebook({
             const status = latestFrame.status.robots[selected];
             if (owners.has(selected) || status?.task)
               return ui.toast(selected + ' · ' + msg.kernel.controlActive);
-            if (!['IDLE', 'RUN'].includes(status?.state)) return ui.toast(selected + ' · ' + msg.createMode.teleopIdle);
+            if (!['IDLE', 'RUN'].includes(status?.state))
+              return ui.toast(selected + ' · ' + msg.createMode.teleopIdle);
           }
           create.showTeleop(method, robot);
           return true;
@@ -1238,6 +1252,13 @@ export function createNotebook({
         preview: wristCameras.preview,
       },
       control(message) {
+        if (message.type === 'stop-controller') {
+          const id = backend === 'real' ? remote?.id : selected;
+          const session = owners.get(id);
+          if (session) releaseRobot(id, session);
+          else if (backend === 'sim') create?.leaveTeleop();
+          return;
+        }
         if (message.type === 'task-stop') return exitRobot(backend === 'real' ? remote?.id : selected);
         control(message);
       },
@@ -1546,10 +1567,10 @@ export function createNotebook({
         control(event, device) {
           const route = routes.get(device);
           route?.port.postMessage({ type: 'remote-control', event });
-          if (route && (!event.lease || event.lease === route.lease?.id)) {
-            const session = route.lease?.session ?? owners.get(device.id);
+          if (route) {
+            const session = route.session ?? owners.get(device.id);
             interruptControl(session, device.id + ' · ' + (event.error || event.event), event.event);
-            releaseRemote(route);
+            releaseRemote(route)?.catch(onError);
           }
         },
       });
@@ -1631,7 +1652,7 @@ export function createNotebook({
       beginAgentTask(signal, chat, live) {
         if (sceneError && chat.binding) throw Error(sceneError);
         cancelPlacement?.();
-        return tasks.begin(signal, chat, live);
+        return tasks.begin(signal, chat, live, signal === live.localSignal ? 'local' : 'agent');
       },
       endAgentTask: tasks.end,
       vision,

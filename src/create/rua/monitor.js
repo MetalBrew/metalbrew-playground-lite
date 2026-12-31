@@ -499,6 +499,7 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
       first: evidence.records.actions.length,
       ...Promise.withResolvers(),
     };
+    live.ruaBackground(true);
     if (!loop) {
       // Dispatch now so the SDK receipt carries the action ID. Python owns the job.
       motion.device = execute(payload, input).catch((error) => ({ error }));
@@ -564,6 +565,7 @@ export function monitor(live, binding, debug, signal, options = {}, evidence = e
           start: motion.time,
           actions: evidence.records.actions.length - motion.first,
         });
+      live.ruaBackground(false);
       motion.status = status;
       motion.event = event;
       notify(event, motion.first);

@@ -23,106 +23,81 @@ test('workspace modules can allocate IDs on HTTP origins without crypto.randomUU
 
 const idle = decodeIdle(readFileSync(new URL('../simulation/idle.npz', scenes)));
 
-test('SIM stays in RUN between clients and returns to idle only on application exit', () => {
+test('SIM keeps the measured pose in RUN and only returns on explicit exit', () => {
   const data = { time: 0, qpos: [0, 0], qvel: [0, 0], ctrl: [] };
   const meta = {
-    joints: ['right_shoulder_pitch_joint', 'right_shoulder_roll_joint'],
+    joints: ['right_elbow_joint', 'left_elbow_joint'],
+    gains: [
+      [80, 2],
+      [90, 3],
+    ],
     qadr: [0, 1],
     dofs: [0, 1],
-    home: [-0.56, -0.33],
-    hand_q: [],
     dt: 0.002,
   };
   const robot = createRobot(meta, data);
   robot.initialize(idle);
-  const first = data.qpos.slice();
-  assert.equal(robot.state, 'IDLE');
-  assert.equal(robot.task, null);
-  assert.ok(robot.acquire('playground'));
-  assert.equal(robot.status().phase, 'enter_app');
-  assert.equal(robot.acquire('teleop'), false);
-  data.time = 1.25;
-  assert.equal(robot.update().position[0], first[0] + 0.15625 * (meta.home[0] - first[0]));
-  data.time = 2.5;
-  const midpoint = robot.update().position.slice();
-  assert.ok(Math.abs(midpoint[1] - (first[1] + meta.home[1]) / 2) < 1e-12);
-  data.qpos = meta.home.slice();
-  data.time = 5;
+  const first = [...data.qpos];
+  assert.equal(robot.snapshot(), null);
+  data.qpos = [0.5, 0.6];
+  assert.ok(robot.start());
+  assert.deepEqual([...robot.hold], [0.5, 0.6]);
+  assert.equal(robot.status(0.01, 'workspace').hz, 100);
+  data.time = 53;
   robot.update();
-  assert.equal(robot.state, 'RUN');
-  assert.equal(robot.status(0.01).hz, 100);
-  assert.ok(robot.acquire('playground'));
-  data.time = 71;
-  assert.equal(robot.update(), null);
-  assert.equal(robot.status().elapsed, 66);
-  robot.release('teleop');
-  assert.equal(robot.task, 'playground');
-  robot.release('playground');
-  assert.equal(robot.state, 'RUN');
+  assert.ok(robot.start());
+  assert.equal(robot.status().elapsed, 53);
+  assert.equal(robot.status().task, null);
   assert.equal(robot.status().application, 'playground');
   robot.exit();
-  assert.equal(robot.task, null);
-  assert.equal(robot.state, 'IDLE');
-  assert.deepEqual([...robot.update().position], meta.home);
-  data.time += 5;
+  assert.equal(robot.phase, 'return_idle');
+  assert.equal(robot.snapshot(), null);
+  data.time += 2.5;
+  assert.ok(Math.abs(robot.update().position[0] - (first[0] + 0.5) / 2) < 1e-12);
+  data.time += 2.5;
   assert.deepEqual([...robot.update().position], first);
-  assert.equal(robot.acquire(''), false);
-  assert.ok(robot.acquire('teleop'));
-  assert.equal(robot.state, 'BUSY');
-  assert.equal(robot.task, 'teleop');
-  robot.release('teleop');
-  assert.equal(robot.task, null);
   robot.fault('Invalid torque');
-  assert.equal(robot.state, 'FAULT');
   assert.equal(robot.status().error, 'Invalid torque');
-  assert.equal(robot.acquire('playground'), false);
+  assert.equal(robot.start(), false);
 });
 
-test('both arms follow OS interpolation from the measured pose, including an interrupted start', () => {
-  const joints = idle.joints,
-    qadr = joints.map((_, i) => i);
-  const home = joints.map((name, i) => (name.endsWith('elbow_joint') ? 1.45 : i % 2 ? -0.56 : 0.33));
-  const data = { time: 0, qpos: [], qvel: qadr.map((i) => 0.01 * (i - 7)), ctrl: [] };
-  const robot = createRobot({ joints, home, qadr, dofs: qadr, dt: 0.002 }, data);
-  robot.initialize(idle);
-  robot.acquire('teleop');
-  function check(at) {
-    data.time = at;
-    const { position, velocity } = robot.update();
-    const t = at / 5,
-      u = 1 - t;
-    for (const i of qadr) {
-      const delta = home[i] - data.qpos[i],
-        v0 = data.qvel[i];
-      const q = data.qpos[i] + delta * t * t * (3 - 2 * t) + 5 * t * u * u * v0;
-      const v = (delta * 6 * t * u) / 5 + v0 * u * (1 - 3 * t);
-      assert.ok(Math.abs(position[i] - q) < 1e-12);
-      assert.ok(Math.abs(velocity[i] - v) < 1e-12);
-    }
-    return { qpos: Array.from(position), qvel: Array.from(velocity) };
-  }
-  check(0);
-  Object.assign(data, check(2));
-  robot.release('teleop');
-  assert.deepEqual([...robot.hold], data.qpos);
-  assert.equal(robot.task, null);
-  assert.equal(robot.state, 'IDLE');
-  assert.deepEqual([...robot.update().position], data.qpos);
-  assert.ok(robot.acquire('rua'));
-  assert.equal(robot.state, 'RUN');
-  assert.deepEqual([...robot.hold], data.qpos);
-  data.time += 5;
-  assert.equal(robot.update(), null);
-  assert.equal(robot.state, 'RUN');
-  assert.equal(robot.status().task, 'rua');
-  robot.release('rua');
-  assert.equal(robot.state, 'RUN');
-  assert.equal(robot.task, null);
-  assert.ok(robot.acquire('workspace'));
-  assert.equal(robot.state, 'RUN');
-  assert.deepEqual([...robot.hold], data.qpos);
+test('RUN config survives controller changes and restores measured angles independently', () => {
+  const data = { time: 0, qpos: [0.1, 0.2], qvel: [0, 0], ctrl: [] };
+  const meta = {
+    joints: ['left', 'right'],
+    gains: [
+      [80, 2],
+      [90, 3],
+    ],
+    qadr: [0, 1],
+    dofs: [0, 1],
+    dt: 0.002,
+  };
+  const robot = createRobot(meta, data);
+  const position = [...data.qpos];
+  robot.start();
+  const initial = robot.snapshot();
+  robot.configure({ joints: ['right'], kp: [0], transition: 1, compensation_source: 'feedback' }, position);
+  data.time = 0.5;
+  robot.update();
+  assert.equal(robot.snapshot().right.kp, 45);
+  assert.equal(robot.snapshot().right.transitioning, true);
+  data.time = 1;
+  robot.update();
+  assert.equal(robot.status(0.01, 'agent').task, 'agent');
+  robot.start();
+  assert.equal(robot.snapshot().right.kp, 0);
+  assert.equal(robot.groups.length, 2);
+  assert.deepEqual(robot.snapshot().left, initial.left);
+  data.qpos = [0.4, 0.9];
+  robot.configure({ joints: ['right'], reset: true, transition: 0, target: 'measured' }, position);
+  assert.deepEqual([...robot.hold], [0.1, 0.9]);
+  assert.deepEqual(position, [0.1, 0.9]);
+  assert.deepEqual(robot.snapshot(), initial);
+  robot.configure({ joints: ['left'], kp: [12], transition: 0 }, position);
   robot.exit();
-  assert.equal(robot.state, 'IDLE');
+  robot.start();
+  assert.deepEqual(robot.snapshot(), initial);
 });
 
 test('OS idle recording loops every 18 seconds', () => {
@@ -139,6 +114,7 @@ test('default IDLE uses the OS absolute first frame, rate, velocity and both end
     const data = { time: 0, qpos: [-0.6], qvel: [0], ctrl: new Float64Array(count) };
     const meta = {
       joints: ['right_elbow_joint'],
+      gains: [[40, 1]],
       qadr: [0],
       dofs: [0],
       hand_a: [hand],
@@ -181,8 +157,8 @@ test('default IDLE uses the OS absolute first frame, rate, velocity and both end
     );
     data.time = idle.frames / idle.fps;
     assert.equal(robot.update().position[0], idle.position[elbow]);
-    assert.ok(robot.acquire('playground'));
-    assert.equal(robot.phase, 'enter_app');
+    assert.ok(robot.start());
+    assert.equal(robot.phase, null);
   }
 });
 
@@ -216,7 +192,7 @@ test('SIM ramps down, releases motor forces, then starts waist before arms', () 
   robot.standby();
   assert.equal(robot.state, 'BUSY');
   assert.equal(robot.status().phase, 'ramp_down');
-  assert.equal(robot.acquire('playground'), false);
+  assert.equal(robot.start(), false);
   const sample = (time) => {
     data.time = time;
     robot.update();
@@ -228,7 +204,7 @@ test('SIM ramps down, releases motor forces, then starts waist before arms', () 
   assert.deepEqual(sample(6), [0, 1, 0, 0]);
   assert.equal(robot.state, 'STBY');
   assert.equal(robot.status().hz, null);
-  assert.equal(robot.acquire('teleop'), false);
+  assert.equal(robot.start(), false);
   const restored = createRobot(meta, data);
   restored.initialize(idle);
   restored.restore(robot.checkpoint());
@@ -250,7 +226,7 @@ test('SIM ramps down, releases motor forces, then starts waist before arms', () 
     [waist, idle.position[idle.joints.indexOf('right_elbow_joint')]],
   );
   assert.equal(robot.state, 'IDLE');
-  assert.ok(robot.acquire('playground'));
+  assert.ok(robot.start());
 });
 
 test('hand power leaves independent lift and scene servos alone and restores model gains', () => {
@@ -467,51 +443,4 @@ test('lab previews map the desktop cycle onto the motion editor joint order', ()
   const offset = idle.fps * 40;
   assert.deepEqual([...pose.slice(19, 39)], [...idle.wuji_hand2.slice(offset + 20, offset + 40)]);
   assert.deepEqual([...pose.slice(39)], [...idle.wuji_hand2.slice(offset, offset + 20)]);
-});
-
-test('release waits for current pose hold and keeps Playground running for the next owner', async () => {
-  const data = { time: 0, qpos: [0, 0], qvel: [0, 0], ctrl: [] };
-  const robot = createRobot({
-    joints: ['right_shoulder_pitch_joint', 'left_shoulder_pitch_joint'],
-    groups: { right_arm: [0], left_arm: [1] },
-    qadr: [0, 1], dofs: [0, 1], home: [0, 0], dt: 0.002,
-  }, data);
-  robot.initialize(idle);
-  assert.throws(() => robot.compensate('left'));
-  assert.ok(robot.acquire('workspace'));
-  data.time = 6;
-  robot.update();
-  robot.hold[1] = 0.37;
-  robot.compensate('right');
-  assert.throws(() => robot.compensate('left'));
-  const saved = structuredClone(robot.checkpoint());
-  assert.throws(() => robot.release('workspace'));
-  robot.exit();
-  assert.equal(robot.compensatedArm, null);
-  robot.restore(saved);
-  data.time += 900;
-  assert.equal(robot.update(), null);
-  assert.ok(robot.acquire('workspace'));
-  assert.equal(robot.acquire('agent'), false);
-  assert.equal(robot.state, 'RUN');
-  assert.equal(robot.task, 'workspace');
-  assert.equal(robot.hold[1], 0.37);
-  assert.deepEqual([...robot.guided], [1, 0]);
-  assert.equal(robot.stiffness, 0);
-  data.qpos[0] = 0.62;
-  const ready = robot.holdPosition('right');
-  data.time += 0.2;
-  robot.update();
-  assert.ok(Math.abs(robot.stiffness - 0.5) < 1e-8);
-  assert.equal(robot.acquire('agent'), false);
-  data.time += 0.21;
-  robot.update();
-  await ready;
-  robot.release('workspace');
-  assert.equal(robot.state, 'RUN');
-  assert.equal(robot.task, null);
-  assert.ok(robot.acquire('agent'));
-  assert.deepEqual([...robot.hold], [0.62, 0.37]);
-  assert.equal(robot.stiffness, 1);
-  assert.deepEqual([...robot.guided], [0, 0]);
 });

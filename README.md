@@ -28,7 +28,7 @@
 
 ## 本地启动
 
-本地需要 Python 3。安装依赖、启动开发服务和构建时，`npm run prepare:python` 从 PyPI 获取 `metalbrew==0.0.1.dev0` 的最新构建并生成 `src/sdk/`。缺少 pip 时，脚本会下载并校验 pip wheel，仅在当前构建的临时目录中使用。
+本地需要 Python 3。安装依赖、启动开发服务和构建时，`npm run prepare:python` 从随仓的浏览器 SDK wheel 生成 `src/sdk/`。更新方法见 [Notebook 与 SDK](.agents/docs/notebook-sdk.md)。
 
 ```sh
 npm ci

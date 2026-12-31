@@ -104,11 +104,10 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
   }
 
   function sendRequest(op, args = {}) {
-    if (op === 'release' || op === 'exit') {
+    if (['configure', 'commit', 'lift', 'exit'].includes(op)) {
       pendingCommand = undefined;
-      if (op === 'release' && !args.compensatedArm && !args.rows && lastCommand?.lease === args.lease)
-        args = lastCommand;
-      if (args.rows) args.sequence = ++sequence;
+      if (op === 'commit' && !args.cancel && !args.rows && args.run === lastCommand?.run) args = lastCommand;
+      args.sequence = ++sequence;
       lastCommand = undefined;
     }
     const id = ++serial;
@@ -162,10 +161,9 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
     if (
       (cameraNode && ['camera-ended', 'camera-rotation'].includes(message.event)) ||
       message.event === 'standby' ||
-      message.event === 'control-error' ||
       message.event === 'command-rejected'
     ) {
-      if (!message.lease || message.lease === lastCommand?.lease) pendingCommand = lastCommand = undefined;
+      if (!message.run || message.run === lastCommand?.run) pendingCommand = lastCommand = undefined;
       onControl?.(message);
       return;
     }
@@ -285,6 +283,7 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
         for (const channel of channels) channel.onopen = null;
       }
       if (!!info.cameraNode !== cameraNode) throw new Error(msg.robot.protocol);
+      if (!cameraNode && info.playgroundProtocol !== 2) throw new Error(msg.robot.protocolVersion);
       if (address && address !== info.link?.address) throw new Error(msg.robot.addressMismatch);
       if (cameraNode) cameras.attach(info);
       else video = await cameraVideo(pc, info.cameraVideo);
