@@ -730,7 +730,7 @@ function faultSlot(slot, error) {
 function stepRobot(slot) {
   const { meta, robot, position, velocity } = slot;
   if (teleopRequested && slot.id === selected && !slot.client) sessions.teleop(slot, true);
-  const idle = robot.update();
+  const idle = robot.update(slot.running && slot.commands);
   if (slot.openHands) {
     if (robot.state !== 'IDLE') slot.openHands = null;
     else for (const [id, value] of slot.openHands) data.ctrl[id] = value;
@@ -813,7 +813,7 @@ function afterSteps(elapsed) {
   for (const tick of effectorRecorders) tick(data.time);
   if (performance.now() - lastSnapshot >= 30) snapshot(true);
   for (const [owner, wait] of waits)
-    if (wait.robot ? !wait.robot.transitioning : data.time + 1e-9 >= wait.time) {
+    if (data.time + 1e-9 >= wait.time) {
       waits.delete(owner);
       wait.resolve();
     }
@@ -822,8 +822,7 @@ const clock = new PhysicsClock({
   timestep: () => meta.dt,
   interval() {
     let dt = 0.01;
-    for (const wait of waits.values())
-      if (!wait.robot) dt = Math.min(dt, Math.max(meta.dt, wait.time - data.time));
+    for (const wait of waits.values()) dt = Math.min(dt, Math.max(meta.dt, wait.time - data.time));
     return dt;
   },
   canStep: () => waits.size > 0 || !controlling(),
@@ -944,7 +943,7 @@ function createTransport(slot, owner, native = false) {
     async jointConfig(input) {
       const options = native ? input && { ...input } : JSON.parse(input);
       if (!options) {
-        const config = remote ? await remote.jointConfig(null) : (slot.robot.snapshot() ?? null);
+        const config = remote ? await remote.jointConfig(null) : slot.robot.snapshot();
         return native ? config : JSON.stringify(config);
       }
       if (native) {
@@ -987,19 +986,7 @@ function createTransport(slot, owner, native = false) {
         } finally {
           slot.closing = null;
         }
-      } else {
-        slot.robot.configure(options, slot.position);
-        if (accelerated) {
-          while (slot.robot.transitioning) {
-            advance(stepPhysics);
-            if (performance.now() - lastYield > 16) await yieldControl(owner);
-          }
-          forwardPhysics();
-        } else if (slot.robot.transitioning) {
-          startClock();
-          await new Promise((resolve, reject) => waits.set(owner, { resolve, reject, robot: slot.robot }));
-        }
-      }
+      } else slot.robot.configure(options, slot.position);
       checkOwner(slot, owner);
       snapshot();
       return native ? null : 'null';
@@ -1024,8 +1011,8 @@ function createTransport(slot, owner, native = false) {
       if (remote ? Object.keys(remote.info.cameras).length : Object.keys(meta.cameras).length)
         base.push('camera');
       if (remote) {
-        if (remote.info.grippers?.length) base.push('gripper');
-        if (remote.info.wuji_hand2?.length) base.push('wuji_hand2');
+        if (remote.info.grippers.length) base.push('gripper');
+        if (remote.info.wuji_hand2.length) base.push('wuji_hand2');
       } else if (meta.end_effector) base.push(meta.end_effector);
       if (remote ? remote.info.lift : meta.lift) base.push('lift');
       return [...base, 'model'];
@@ -1162,15 +1149,10 @@ function createTransport(slot, owner, native = false) {
       const palm = sitePose(meta, query, meta.sites[side ? 'right_tcp' : 'left_tcp']);
       return [palm, tips];
     },
-    handFeedback(side) {
-      if (remote) return remote.handFeedback(side);
-      const [p, e] = this.deviceState(side, 'wuji_hand2');
-      return [p, e, ''];
-    },
     deviceState(side, kind) {
       if (remote) return remote.deviceState(side, kind);
       const joints = deviceSide(meta, side);
-      return [joints.map((q) => data.qpos[q]), meta.hand_a[side].map((id) => data.actuator_force[id])];
+      return [joints.map((q) => data.qpos[q]), meta.hand_a[side].map((id) => data.actuator_force[id]), ''];
     },
     liftStatus() {
       if (remote) return remote.status().lift;
@@ -1222,7 +1204,7 @@ function createTransport(slot, owner, native = false) {
     },
     handSample(side) {
       const index = side === 'left' ? 0 : 1;
-      const [angles, effort] = this.handFeedback(index);
+      const [angles, effort] = this.deviceState(index, 'wuji_hand2');
       const time = this.sampleTime;
       if (!angles) return { time };
       const target = remote ? handTargets[side] : meta.hand_a[index].map((id) => data.ctrl[id]);

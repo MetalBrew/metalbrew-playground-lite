@@ -962,7 +962,6 @@ export default {
     coreBoard: (address) => `无法连接核心板 ${address}`,
     timeout: '连接超时，请检查机器人是否在线并重试',
     protocol: '设备类型不匹配',
-    protocolVersion: 'Playground 控制协议不匹配，请使用配套版本的 Lite 和机端 Gateway。',
     addressMismatch: '连接地址与所选地址不符，请重新选择',
     connectRobot: '连接真机',
     mode: '运行模式',

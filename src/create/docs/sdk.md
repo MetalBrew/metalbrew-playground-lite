@@ -54,10 +54,10 @@ for name, (angle, velocity, torque) in robot.read().items():
 ```python
 from metalbrew import robot
 
-print(await robot.right_elbow.q)
+print(robot.right_elbow.angle)
 ```
 
-从 `metalbrew` 单独导入 `Robot` 时，`Robot()` 自动绑定面板选择的后端，无需再调 `init()`。切换环境后重新创建句柄。默认使用 KeyIK，可用 `Robot(ik="policyik")` 选择 PolicyIK。遥操和 RUA 分别选择求解器。RUA 的 IK 也可以关闭，下一轮会话生效。PolicyIK 用腰臂联合求解接近目标，再由策略精调双腕位姿。`await robot.right_elbow.q` 读取当前角度，单位为弧度。同步脚本使用 `robot.right_elbow.angle`。
+从 `metalbrew` 单独导入 `Robot` 时，`Robot()` 自动绑定面板选择的后端，无需再调 `init()`。切换环境后重新创建句柄。默认使用 KeyIK，可用 `Robot(ik="policyik")` 选择 PolicyIK。遥操和 RUA 分别选择求解器。RUA 的 IK 也可以关闭，下一轮会话生效。PolicyIK 用腰臂联合求解接近目标，再由策略精调双腕位姿。`robot.right_elbow.angle` 读取当前角度，单位为弧度。
 动作和拍照完成后才执行下一行。用 print 或显示函数输出要核对的反馈。
 
 同步等待依赖 WebAssembly JSPI 和可挂起的 Python 执行上下文。浏览器或回调不支持时，等待类调用会在执行前报错，读取当前快照不受影响。
@@ -247,7 +247,7 @@ else:
 - RUA 会话在聊天中逐行展示实际运行的外层 SDK 调用。点开可查看参数、反馈和这段 Python 代码。预演不会驱动机器人，指令完成也不代表任务成功。
 - 任务摘要按模型最终回复区分已完成、已停止和待解决。未声明结果时显示已结束，用户停止显示已停止，运行异常显示已中断。调试导出保留每轮的 `outcome`。
 - `robot.state().cameras` 按 head、left、right 给出 depth、calibrated 和声明的 resolution。实际尺寸以帧的 `rgb.shape` 为准。
-  真机 `s.arms[side]["tool"]` 表示安装工具，电动工具的 `online` 表示网关已注册相应通道。动力学与自碰撞按安装侧装配夹爪、灵巧手、球拍或空腕。旧网关只能按在线通道推断安装配置。
+  真机 `s.arms[side]["tool"]` 表示安装工具，电动工具的 `online` 表示网关已注册相应通道。动力学与自碰撞按安装侧装配夹爪、灵巧手、球拍或空腕。
   REAL 下默认观测使用[本体相机内参](cameras.md#real-相机标定)。`robot.image()` 和 `robot.camera("head", raw=True)` 直接读取最新 RGB。
   `g = views["head"].calibrated()` 可直接校正已有完整原帧，再在 `g` 中选点和裁剪。已校正帧直接返回自身。SIM 的 `observe()` 默认取 1920 × 1080 头部广角原帧、左右腕和已开放的环境相机图像。读取状态和观测不接管仿真控制，不执行回位。
   默认标定帧用当前关节估计外参，`sync="current-state-estimate"`，不保证与曝光同步。缺少外参仍能读 RGB。
@@ -423,7 +423,7 @@ Notebook 和原生 SDK 不提供页面会话工具。
 
 用 `configure_joints` 在控制循环外设置一个关节、关节组或名称列表。增益 `kp`、`kd` 可填标量或按关节顺序给值。省略的设置保持不变。`mode` 可选重力补偿 `q`、带速度项的 `qd` 或 `none`。`compensation_source` 指定按目标 `command` 或反馈 `feedback` 计算。增益过渡时间以秒为单位。
 
-需要手动移动右臂时，先托稳，再运行下面的代码。等执行完成后再移动。
+需要手动移动右臂时，先托稳，再运行下面的代码。等刚度降为零后再移动。
 
 ```python
 from metalbrew import robot
@@ -436,10 +436,10 @@ print(robot.joint_config("right_arm"))
 右臂保留阻尼，位置刚度降为零。SIM 或机端按反馈逐周期重算重力矩。拍照、读取关节、执行其他关节的动作时，这组参数都保留。载荷、摩擦和模型误差可能引起漂移，全程扶稳。结束时运行下一格，等恢复位置控制后再松手。
 
 ```python
-robot.reset_joint_config("right_arm", target="measured", transition=0.5)
+robot.configure_joints("right_arm", reset=True, transition=0.5)
 ```
 
-`joint_config()` 只读，应用尚未运行时返回 `None`。省略关节选择时，读取和复位作用于全部本体关节。恢复刚度时从实测角度接管，避免拉回旧位置。
+`joint_config()` 只读，应用尚未运行时返回 `None`。省略关节选择时作用于全部本体关节。`reset=True` 恢复默认配置，默认从实测角度接管。配置生效后立即返回，过渡由控制循环推进。
 
 [机器人入口](../../sdk/metalbrew.py)导出 `Robot`、`real`、`sim` 和 `Pose`。以下用同步入口举例。
 

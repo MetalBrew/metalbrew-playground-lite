@@ -22,7 +22,7 @@ window.RTCPeerConnection = class {
       const {id,op} = frame
       const joints = ['waist_pitch_joint','left_elbow_joint','head_yaw_joint']
       const result = op === 'hello' ? {
-        id:'replay',playgroundProtocol:2,robot:'LV1',model:'semi_lv1',joints,registered_joints:joints,gains:joints.map(()=>[20,2]),link:{address:'offline',ethernet:true},grippers:[],wuji_hand2:['left','right']
+        id:'replay',cameras:{},tools:{left:'wuji_hand2',right:'wuji_hand2'},robot:'LV1',model:'semi_lv1',joints,registered_joints:joints,gains:joints.map(()=>[20,2]),link:{address:'offline',ethernet:true},grippers:[],wuji_hand2:['left','right']
       } : op === 'enter' ? {
         run:'offline',tools:{},config:{},state:{joints:[[0],[0],[0]],hands:{left:[Array(20).fill(0)],right:[Array(20).fill(0)]}}
       } : {}

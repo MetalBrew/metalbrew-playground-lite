@@ -12,10 +12,10 @@
 
 <h2><i data-icon="CodeComputer"></i>从一行代码读懂反馈</h2>
 
-<pre><code>await robot.right_elbow.q</code></pre>
+<pre><code>robot.right_elbow.angle</code></pre>
 
 <p>
-  用 <code>await</code> 读取右肘角度，单位是弧度。把 <code>right</code> 改成
+  读取右肘角度，单位是弧度。把 <code>right</code> 改成
   <code>left</code> 再运行，就能和下一格 <code>robot.read("left_elbow")</code> 的第一个数对照。
 </p>
 

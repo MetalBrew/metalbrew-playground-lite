@@ -267,11 +267,11 @@ def guided():
 
 def hold():
     if arms := guided():
-        robot.reset_joint_config(arms, target="measured", transition=0.5)
+        robot.configure_joints(arms, reset=True, transition=0.5)
         print(
             tr(
-                "已恢复位置控制。托住工装后，可点「松开」。",
-                "Position control restored. Support the fixture before releasing.",
+                "正在恢复位置控制，请扶稳手臂 0.5 秒。托住工装后，可点「松开」。",
+                "Restoring position control. Support the arm for 0.5 s. Support the fixture before releasing.",
             )
         )
     else:

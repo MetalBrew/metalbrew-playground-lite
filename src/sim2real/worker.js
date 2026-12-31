@@ -139,7 +139,7 @@ export function createRemote(send, info, meta, onState) {
         rows = Object.fromEntries(names.map((name) => [name, []]));
         if (grippers)
           for (const side of info.grippers) {
-            const angle = result.tools['dm_' + side + '_gripper_drive_joint'] ?? sample.grippers[side]?.[0];
+            const angle = result.tools['dm_' + side + '_gripper_drive_joint'];
             if (!Number.isFinite(angle)) throw Error(msg.robot.incomplete + ' · ' + side);
             jaws[side] = angle;
           }
@@ -184,16 +184,10 @@ export function createRemote(send, info, meta, onState) {
     jawTargets() {
       return sides.map((side) => jaws[side] ?? NaN);
     },
-    handFeedback(side) {
-      return handFeedback(status(), sides[side]);
-    },
     deviceState(side, kind) {
-      if ((kind ?? endEffector) === 'wuji_hand2') {
-        const [positions, efforts] = handFeedback(status(), sides[side]);
-        return [positions, efforts];
-      }
-      const values = status().grippers?.[sides[side]];
-      return [[values?.[0] ?? NaN], [values?.[2] ?? NaN]];
+      if ((kind ?? endEffector) === 'wuji_hand2') return handFeedback(status(), sides[side]);
+      const values = status().grippers[sides[side]];
+      return [[values?.[0] ?? NaN], [values?.[2] ?? NaN], ''];
     },
     sendTools() {
       if (body || !active) throw Error(msg.robot.invalidCommand);

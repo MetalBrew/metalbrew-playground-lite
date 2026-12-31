@@ -3,14 +3,10 @@ import { assemble } from '../workspace/instances.js';
 let sequence = 0;
 
 export function prepareDevice(info) {
-  info.cameras ??= {};
   if (!['semi_lv1', 'semi_lv1_lift'].includes(info.model)) throw Error('Unsupported robot: ' + info.model);
   const tools = {};
   for (const side of ['left', 'right']) {
-    const jaw = info.grippers.includes(side),
-      hand = info.wuji_hand2.includes(side);
-    if (jaw && hand) throw Error('Conflicting end effectors on ' + side);
-    const tool = info.tools?.[side] ?? (jaw ? 'gripper' : hand ? 'wuji_hand2' : 'none');
+    const tool = info.tools[side];
     tools[side] = tool === 'none' ? null : tool;
   }
   const effector =

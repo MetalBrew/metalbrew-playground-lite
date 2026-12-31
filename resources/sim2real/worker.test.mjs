@@ -61,8 +61,8 @@ test('a hand can start with angles alone, while invalid angles and device errors
     await started;
     return robot.deviceState(0);
   }
-  assert.deepEqual(await start([angles]), [angles, undefined]);
-  assert.deepEqual(await start([angles, angles]), [angles, angles]);
+  assert.deepEqual(await start([angles]), [angles, undefined, '']);
+  assert.deepEqual(await start([angles, angles]), [angles, angles, '']);
   await assert.rejects(start([[1]]));
   await assert.rejects(start([angles, null, 'device error']), /device error/);
 });
@@ -76,13 +76,13 @@ test('REAL hand feedback reports missing data without stopping an unrelated acti
     result: { config: {}, tools: {}, state: { t: 1, joints: [[0]] } },
   });
   await start;
-  assert.match(robot.handFeedback(0)[2], /left/);
+  assert.match(robot.deviceState(0, 'wuji_hand2')[2], /left/);
   robot.receive({ t: 2, hands: { left: [[], [], 'offline'] } });
-  assert.deepEqual(robot.handFeedback(0), [undefined, undefined, 'offline']);
+  assert.deepEqual(robot.deviceState(0, 'wuji_hand2'), [undefined, undefined, 'offline']);
   robot.write([[20], [1], [0.2], [0], [0]]);
   const angles = Array(20).fill(0);
   robot.receive({ t: 3, hands: { left: [angles, []] } });
-  assert.deepEqual(robot.handFeedback(0), [angles, undefined, '']);
+  assert.deepEqual(robot.deviceState(0, 'wuji_hand2'), [angles, undefined, '']);
   assert.equal(robot.active, true);
 });
 

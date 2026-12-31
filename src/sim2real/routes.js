@@ -48,7 +48,11 @@ export function deviceRoutes(permissionFor, active) {
         let result;
         if (data.op === 'camera') result = await device.connection.request('camera', data.args);
         else if (data.op === 'snapshot') {
-          if (device.pending) await device.pending;
+          const { run, config } = device;
+          if (run && Object.values(config).some((joint) => joint.transitioning)) {
+            const snapshot = await device.connection.request('snapshot', { run });
+            if (device.config === config) device.config = snapshot.config;
+          }
           result = device.running ? device.config : null;
         } else if (data.op === 'commit') {
           if (session && session === route.session) await releaseRemote(route, data.args.cancel);

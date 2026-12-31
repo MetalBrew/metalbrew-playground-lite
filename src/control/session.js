@@ -35,15 +35,13 @@ export function controlSessions({ slots, notify }) {
       throw Error(msg.kernel.stopped);
     if (slot.client && slot.client !== client)
       throw Error(msg.kernel.controlActive + ' · ' + controllerName(slot.client.app));
-    if (slot.robot?.transitioning) throw Error(msg.kernel.controlActive);
     if (slot.robot && !slot.robot.start()) throw Error(msg.kernel.awaitIdle);
     assign(slot, client);
   }
 
   function teleop(slot, enabled) {
     if (enabled) {
-      if ((slot.client && slot.client !== teleoperation) || slot.robot.transitioning || !slot.robot.start())
-        return false;
+      if ((slot.client && slot.client !== teleoperation) || !slot.robot.start()) return false;
       assign(slot, teleoperation);
     } else if (slot.client === teleoperation) {
       slot.targets = undefined;

@@ -18,10 +18,10 @@
 
 <h2><i data-icon="CodeComputer"></i>Read a joint in one line</h2>
 
-<pre><code>await robot.right_elbow.q</code></pre>
+<pre><code>robot.right_elbow.angle</code></pre>
 
 <p>
-  Use <code>await</code> to read the right elbow angle in radians.
+  Read the right elbow angle in radians.
   Change <code>right</code> to <code>left</code> and compare the result with the first value from
   <code>robot.read("left_elbow")</code>.
 </p>

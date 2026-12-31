@@ -115,7 +115,7 @@ async function control({ arm, command, label }) {
   let text =
     command === 'guide'
       ? t('已开启重力补偿', 'Gravity compensation on')
-      : t('已恢复位置控制', 'Position control restored');
+      : t('正在恢复位置控制，请扶稳手臂 0.5 秒', 'Restoring position control. Support the arm for 0.5 s');
   if (result) {
     const hint =
       command === 'clamp'

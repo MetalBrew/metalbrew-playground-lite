@@ -81,7 +81,7 @@ test('RUN config survives controller changes and restores measured angles indepe
   robot.configure({ joints: ['right'], kp: [0], transition: 1, compensation_source: 'feedback' }, position);
   data.time = 0.5;
   robot.update();
-  assert.equal(robot.snapshot().right.kp, 45);
+  assert.equal(robot.config[1].kp, 45);
   assert.equal(robot.snapshot().right.transitioning, true);
   data.time = 1;
   robot.update();

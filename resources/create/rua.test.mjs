@@ -579,7 +579,7 @@ test('REAL head and left gripper tasks work without right hand or torque feedbac
       if (type !== 'remote-request') return;
       calls.push(data.op);
       const result = {
-        tools: {},
+        tools: { dm_left_gripper_drive_joint: 0.3 },
         config: {},
         state: {
           t: data.request + 1,
@@ -602,8 +602,8 @@ test('REAL head and left gripper tasks work without right hand or torque feedbac
   await device.stop(false);
   await device.start(null, [], true, joints);
   assert.deepEqual(calls, ['start', 'commit', 'start', 'commit', 'start']);
-  assert.deepEqual(device.deviceState(1, 'wuji_hand2'), [undefined, undefined]);
-  assert.match(device.handFeedback(1)[2], /right/);
+  assert.deepEqual(device.deviceState(1, 'wuji_hand2').slice(0, 2), [undefined, undefined]);
+  assert.match(device.deviceState(1, 'wuji_hand2')[2], /right/);
   await device.stop(false);
 });
 

@@ -54,7 +54,7 @@ export function createRobot(meta, data) {
     groups;
   function defaults(i) {
     const [kp, kd] = meta.gains[i];
-    return { kp, kd, mode: 'q', compensation_source: 'command', transitioning: false };
+    return { kp, kd, mode: 'q', compensation_source: 'command' };
   }
   function regroup() {
     const entries = new Map();
@@ -66,17 +66,23 @@ export function createRobot(meta, data) {
     }
     groups = [...entries.values()];
   }
-  function updateGains() {
-    if (!changes) return;
-    const { axes, time, duration } = changes;
-    const t = duration ? Math.min(1, (data.time - time) / duration) : 1;
-    for (const { i, start, end } of axes) {
-      const current = config[i];
-      for (const key of ['kp', 'kd'])
-        current[key] = t === 1 ? end[key] : start[key] + (end[key] - start[key]) * cubic(t);
-      current.transitioning = t < 1;
+  function updateGains(commands) {
+    if (!changes?.size) return;
+    for (const [i, { start, end, time, duration }] of changes) {
+      const t = (data.time - time) / duration;
+      if (t >= 1) {
+        config[i] = end;
+        changes.delete(i);
+      } else {
+        const blend = cubic(t);
+        config[i].kp = start.kp + (end.kp - start.kp) * blend;
+        config[i].kd = start.kd + (end.kd - start.kd) * blend;
+      }
+      if (commands) {
+        commands[0][i] = config[i].kp;
+        commands[1][i] = config[i].kd;
+      }
     }
-    if (t === 1) changes = null;
   }
   function capturePose() {
     meta.qadr.forEach((q, i) => {
@@ -165,35 +171,43 @@ export function createRobot(meta, data) {
     get groups() {
       return groups;
     },
-    get transitioning() {
-      return !!changes;
-    },
     snapshot() {
-      return config && Object.fromEntries(meta.joints.map((name, i) => [name, { ...config[i] }]));
+      if (!config) return null;
+      return Object.fromEntries(
+        meta.joints.map((name, i) => {
+          const change = changes.get(i);
+          return [name, { ...(change?.end ?? config[i]), transitioning: !!change }];
+        }),
+      );
     },
     configure(options, position) {
-      if (!config || changes) throw Error('Joint control unavailable');
+      if (!config) throw Error('Joint control unavailable');
       const axes = options.joints.map((name, j) => {
         const i = meta.joints.indexOf(name);
         if (i < 0) throw Error('Unknown joint: ' + name);
         const start = config[i],
+          target = changes.get(i)?.end ?? start,
           end = options.reset
             ? defaults(i)
             : {
-                kp: options.kp?.[j] ?? start.kp,
-                kd: options.kd?.[j] ?? start.kd,
-                mode: options.mode ?? start.mode,
-                compensation_source: options.compensation_source ?? start.compensation_source,
+                kp: options.kp?.[j] ?? target.kp,
+                kd: options.kd?.[j] ?? target.kd,
+                mode: options.mode ?? target.mode,
+                compensation_source: options.compensation_source ?? target.compensation_source,
               };
         return { i, start, end };
       });
       for (const { i, start, end } of axes) {
         if (options.target === 'measured' || start.kp === 0) pose[i] = position[i] = data.qpos[meta.qadr[i]];
-        config[i] = { ...end };
+        if (options.transition) {
+          changes.set(i, { start, end, time: data.time, duration: options.transition });
+          config[i] = { ...end, kp: start.kp, kd: start.kd };
+        } else {
+          changes.delete(i);
+          config[i] = end;
+        }
       }
-      changes = { axes, time: data.time, duration: options.transition };
       regroup();
-      updateGains();
     },
     get state() {
       return state;
@@ -202,6 +216,7 @@ export function createRobot(meta, data) {
       if (state === 'RUN') return true;
       if (state !== 'IDLE') return false;
       enter('RUN');
+      changes = new Map();
       config = meta.joints.map((_, i) => defaults(i));
       regroup();
       return true;
@@ -228,8 +243,8 @@ export function createRobot(meta, data) {
       const application = state === 'RUN' ? 'playground' : null;
       return { state, phase, application, task, elapsed: Math.max(0, data.time - since), hz, error };
     },
-    update() {
-      updateGains();
+    update(commands) {
+      updateGains(commands);
       const elapsed = data.time - since;
       if (phase === 'ramp_down' && elapsed >= stopTime) enter('STBY');
       if (phase === 'ramp_up' && elapsed >= rampTime) enter('IDLE');

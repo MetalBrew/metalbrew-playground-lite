@@ -95,7 +95,7 @@ robot.name
 下一格再展示本课的第一个操作。
 
 ```python
-await robot.right_elbow.q
+robot.right_elbow.angle
 ```
 
 - 入门例程从 `metalbrew` 导入 `robot`，自动绑定面板当前设备。

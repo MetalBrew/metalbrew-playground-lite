@@ -6,7 +6,7 @@ const real = d.environment === 'real';
 const info = real ? d.deviceInfo() : d.meta;
 if (action === 'guide' || action === 'hold') {
   const joints = d.meta.groups[side + '_arm'].map((i) => d.meta.joints[i]);
-  const available = info.registered_joints ?? info.joints;
+  const available = real ? info.registered_joints : info.joints;
   if (!joints.length || !joints.every((name) => available.includes(name)))
     throw Error(t('手臂关节不可用', 'Arm joints unavailable'));
   const config =

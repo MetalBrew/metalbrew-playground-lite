@@ -80,7 +80,7 @@ test('teleoperation and code exclude each other, release preserves RUN', async (
   assert.throws(() => sessions.acquire(slot, workspace));
 });
 
-test('SIM stops the lift on action end and on exit, leaving a gain transition to finish', async () => {
+test('SIM stops the lift on action end and on exit', async () => {
   const data = { ctrl: [1], qpos: [0.3] };
   const { sessions, slot, workspace } = fixture({
     robot: { start: () => true, exit() {} },
@@ -92,11 +92,7 @@ test('SIM stops the lift on action end and on exit, leaving a gain transition to
   sessions.endAction(slot, false);
   assert.equal(data.ctrl[0], 0.3);
   assert.equal(slot.liftTarget, null);
-  slot.robot.transitioning = true;
   await sessions.release(slot, workspace, true);
-  assert.throws(() => sessions.acquire(slot, workspace));
-  assert.equal(sessions.teleop(slot, true), false);
-  slot.robot.transitioning = false;
   sessions.acquire(slot, workspace);
   slot.liftTarget = 0.6;
   data.qpos[0] = 0.4;

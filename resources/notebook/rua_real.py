@@ -27,6 +27,7 @@ export function openRobot({onState,onClose}) {
       feedback = setInterval(tick, 1000/60);
       return { id:'replay', cameras:Object.fromEntries(channels.map(c=>[c,[640,360]])), joints, robot:'LV1', registered_joints:joints, gains:joints.map(()=>[20,2]),
         model:window.hand?'semi_lv1_lift':'semi_lv1', link:{address:'offline',ethernet:false},
+        tools:{left:window.hand?'wuji_hand2':'gripper',right:'wuji_hand2'},
         grippers:window.hand?[]:['left'], wuji_hand2:window.hand?['left','right']:['right'] };
     },
     command({rows,hands}) {
@@ -41,7 +42,7 @@ export function openRobot({onState,onClose}) {
       if(op==='enter') {
         window.entries=(window.entries||0)+1;
         config=Object.fromEntries(joints.map(j=>[j, defaults()]));
-        return {run:'offline',config,tools:{},state};
+        return {run:'offline',config,tools:window.hand?{}:{dm_left_gripper_drive_joint:0},state};
       }
       if(op==='configure') {
         args.joints.forEach((j,i)=>{
@@ -52,7 +53,7 @@ export function openRobot({onState,onClose}) {
           }
         });
       }
-      if(['configure','commit'].includes(op)) return {config,tools:{}};
+      if(['configure','commit'].includes(op)) return {config,tools:window.hand?{}:{dm_left_gripper_drive_joint:0}};
       if(op==='exit') return true;
 
       if (op !== 'camera') { window.unexpected = op; throw Error(op); }
@@ -349,7 +350,7 @@ assert all(j["kp"] == 0 for j in robot.joint_config("left_arm").values())`, 'arm
       const result = await host.runtime().runCode(`from metalbrew import Robot
 a = Robot()
 assert all(j["kp"] == 0 for j in a.joint_config("left_arm").values())
-a.reset_joint_config("left_arm")
+a.configure_joints("left_arm", reset=True)
 assert all(j["kp"] == 20 for j in a.joint_config("left_arm").values())`, 'restore', 'user');
       if (!result.success) throw Error(result.output);
     }""")

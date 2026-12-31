@@ -278,7 +278,6 @@ export function openRobot({ onState, onControl, onClose, cameraNode: cameraOnly 
         for (const channel of channels) channel.onopen = null;
       }
       if (!!info.cameraNode !== cameraNode) throw new Error(msg.robot.protocol);
-      if (!cameraNode && info.playgroundProtocol !== 2) throw new Error(msg.robot.protocolVersion);
       if (address && address !== info.link?.address) throw new Error(msg.robot.addressMismatch);
       if (cameraNode) cameras.attach(info);
       else video = await cameraVideo(pc, info.cameraVideo);

@@ -972,7 +972,6 @@ export default {
     coreBoard: (address) => `Cannot connect to the core board at ${address}`,
     timeout: 'Connection timed out. Check that the robot is online and try again.',
     protocol: 'Device type mismatch',
-    protocolVersion: 'Playground protocol mismatch. Use matching versions of Lite and the robot Gateway.',
     addressMismatch: 'The connected address does not match your selection. Choose the address again.',
     connectRobot: 'Connect robot',
     mode: 'Run mode',
