@@ -97,7 +97,7 @@
                                 <geom name="right/dm_right_gripper_base_collision" pos="-4.44089e-16 1.14492e-16 -7.11237e-17" quat="1 0 0 0" type="mesh" group="3" mesh="right/dm_right_gripper_base" />
                                 <site name="right/dm_right_gripper_tcp" size="0.001" pos="0.13069 -0.0230011 0" rgba="0 0 0 0" />
                                 <site name="right_tcp" size="0.001" pos="0.13069 -0.0230011 0" rgba="0 0 0 0" />
-                                <camera name="right/right_wrist_camera" quat="0.579228 0.40558 -0.40558 -0.579228" resolution="1920 1080" pos="0.103431 -0.0230011 0.0389283" fovy="100" />
+                                <camera name="right/right_wrist_camera" quat="0.59168267 0.39222634 -0.38780658 -0.58794232" resolution="1920 1080" pos="0.10045827 -0.02414552 0.04093660" fovy="100" />
                                 <body name="right/dm_right_gripper_drive" pos="0.0879042 -0.0230011 3.80713e-10">
                                   <inertial pos="0.00346619 -9.31337e-08 -8.29957e-08" quat="0.807693 0.589603 6.65877e-06 -1.13207e-05" mass="0.00536882" diaginertia="1.04832e-06 7.88695e-07 3.86522e-07" />
                                   <joint name="right/dm_right_gripper_drive_joint" range="0 2.52901" armature="0.000270848" damping="0.006027" frictionloss="0.05139" axis="-1 0 0" />
@@ -185,7 +185,7 @@
                                 <geom name="left/dm_left_gripper_base_collision" pos="-4.16334e-16 -1.07553e-16 -6.59195e-17" quat="1 0 0 0" type="mesh" group="3" mesh="left/dm_left_gripper_base" />
                                 <site name="left/dm_left_gripper_tcp" size="0.001" pos="0.13069 0.0230011 0" rgba="0 0 0 0" />
                                 <site name="left_tcp" size="0.001" pos="0.13069 0.0230011 0" rgba="0 0 0 0" />
-                                <camera name="left/left_wrist_camera" quat="0.579228 0.40558 -0.40558 -0.579228" resolution="1920 1080" pos="0.103431 0.0230011 0.0389283" fovy="100" />
+                                <camera name="left/left_wrist_camera" quat="0.57513453 0.38202822 -0.42683803 -0.58402397" resolution="1920 1080" pos="0.09742042 0.02433389 0.04082440" fovy="100" />
                                 <body name="left/dm_left_gripper_drive" pos="0.0879042 0.0230011 3.80713e-10">
                                   <inertial pos="0.00346619 9.31337e-08 -8.29957e-08" quat="0.589603 0.807693 1.13207e-05 -6.65877e-06" mass="0.00536882" diaginertia="1.04832e-06 7.88695e-07 3.86522e-07" />
                                   <joint name="left/dm_left_gripper_drive_joint" range="0 2.52901" armature="0.000270848" damping="0.006027" frictionloss="0.05139" axis="1 0 0" />
