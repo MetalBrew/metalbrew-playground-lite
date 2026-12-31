@@ -195,6 +195,11 @@ export async function createTools(
       };
       (groups[group] ??= {})[name] = () => (definition ??= register(name, description, schema, execute)[1]);
     }
+    if (ctx.role) action('core', 'role_project',
+      'List, create, validate or open a SIM role project. Create seeds editable actions. Open resets the rehearsal.',
+      { action: z.enum(['list', 'create', 'validate', 'open']), id: z.optional(z.string()), name: z.optional(z.string()), persona: z.optional(z.string()) },
+      (input) => active(input).role.manage(input),
+    );
     action(
       'web',
       'web_fetch',

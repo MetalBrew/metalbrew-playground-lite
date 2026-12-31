@@ -363,7 +363,7 @@ test('catalog and recorder discover the declared capabilities and keep labs sepa
     for (const lang of ['zh', 'en']) assert.ok(config.title[lang] && config.summary[lang], id);
     if (id.startsWith('D')) {
       assert.equal(entry.workspace, false);
-      assert.ok(['motion', 'video'].includes(entry.lab), id);
+      assert.ok(['motion', 'video', 'roleplay'].includes(entry.lab), id);
       assert.equal(typeof entry.load, 'function');
       assert.equal(typeof entry.loadStudio, 'function');
       for (const lang of ['zh', 'en']) assert.ok(read(id + '/ui/home_' + lang + '.html').trim());

@@ -31,7 +31,7 @@ import { createSpeechRuntime } from './speech-runtime.js';
 import { createPresetLoader, presetRow } from './presets.js';
 import { createSpeechPlayback } from './speech-playback.js';
 
-import { button, insertStudioLibrary, mountStudioPanels } from '../../../authoring/panels.js';
+import { button, insertStudioLibrary, mountStudioPanels, studioGroup } from '../../../authoring/panels.js';
 import { download, openWorkspace, equal } from '../../../workspace/store.js';
 import { createTopbar } from '../../../ui/topbar.js';
 import { mountWorkspace } from '../../../authoring/workspace.js';
@@ -340,13 +340,7 @@ export function createStudio({ page, stage, environment, generation, resource, p
       visible,
       (group) => group.dir,
       (group, existing) => {
-        const node = existing ?? document.createElement('details');
-        if (!existing) {
-          node.className = 'catalog-group';
-          node.open = group.expanded;
-          node.innerHTML = `<summary aria-expanded="${node.open}"><span></span>${icon('up', 16)}</summary><div class="catalog-items"></div>`;
-          node.rows = new Map();
-        }
+        const node = existing ?? studioGroup(group.expanded);
         const [summary, items] = node.children;
         summary.firstChild.textContent = group.title;
         const rows = byDir.get(group.dir) ?? [];

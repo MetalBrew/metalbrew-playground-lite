@@ -436,17 +436,8 @@ function executionBody(panel, phase, binding, item, signal) {
   return { cameras, append, post, recording };
 }
 
-export function execution(box, item, binding, index, follow) {
+export function executionPanel() {
   const t = msg.createMode;
-  const live = item.elapsed == null;
-  const phase = (item.executions[index] ??= {
-    start: index ? Date.now() : item.sent,
-    messages: [],
-    cameras: [],
-    count: 0,
-    failed: 0,
-    frames: 0,
-  });
   const panel = element('details', 'rua-execution disclosure');
   panel.setAttribute('aria-label', t.execution);
   const header = element('summary', '');
@@ -467,6 +458,21 @@ export function execution(box, item, binding, index, follow) {
       );
     }
   }
+  return { panel, header, title, showState };
+}
+
+export function execution(box, item, binding, index, follow) {
+  const t = msg.createMode;
+  const live = item.elapsed == null;
+  const phase = (item.executions[index] ??= {
+    start: index ? Date.now() : item.sent,
+    messages: [],
+    cameras: [],
+    count: 0,
+    failed: 0,
+    frames: 0,
+  });
+  const { panel, header, title, showState } = executionPanel();
   if (live) showState('thinking');
   const primary = element('span', 'rua-primary');
   header.append(title, primary);

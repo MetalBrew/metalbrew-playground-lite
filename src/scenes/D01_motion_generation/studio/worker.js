@@ -276,6 +276,14 @@ async function request(message) {
     return;
   }
   if (message.id !== token) return;
+  if (message.type === 'studio-pose') {
+    idle = null;
+    runtime().target.set(message.pose);
+    applyTarget();
+    runtime().data.time = message.time;
+    snapshot();
+    return;
+  }
   if (message.type === 'next-frame') {
     if (idle) snapshot();
     else if (transition || playback?.playing) {

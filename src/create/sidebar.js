@@ -163,7 +163,7 @@ export function createSidebar(context) {
   function selectPage(index, toggle) {
     if (mobileWorkspace.matches && (current !== index || toggle)) {
       const expand =
-        current === index ? panels.parentElement.dataset.sheet === 'half' : index === 0 || index === 1;
+        current === index ? panels.parentElement.dataset.sheet === 'half' : index === 0 || index === 1 || (index === 2 && !!context.role);
       panels.dispatchEvent(
         new CustomEvent('sheetrequest', { bubbles: true, detail: expand ? 'expanded' : 'half' }),
       );
@@ -177,7 +177,7 @@ export function createSidebar(context) {
     panels.querySelectorAll(':popover-open').forEach((menu) => menu.hidePopover());
     pages.forEach((page, i) => {
       const active = i === index;
-      if (page === context.home && !mobileWorkspace.matches) return;
+      if (page === context.home && !mobileWorkspace.matches && !context.role) return;
       page.hidden = !active;
       buttons[i].setAttribute('aria-selected', String(active));
       buttons[i].tabIndex = active ? 0 : -1;
@@ -194,7 +194,7 @@ export function createSidebar(context) {
     [msg.createMode.chat, Message],
     [msg.createMode.workspace, CodeComputer],
   ];
-  if (context.library) labels.push([context.libraryTitle ?? msg.studio.motions, Library]);
+  if (context.library) labels.push([context.libraryTitle ?? msg.studio.motions, context.libraryIcon ?? Library]);
   const custom = new Map();
   for (const panel of context.entry?.config?.panels ?? []) {
     const page = element('section', 'glass cr-workspace-panel');
@@ -225,7 +225,7 @@ export function createSidebar(context) {
   }
   const homeIndex = pages.length;
   pages.push(context.home);
-  labels.push([msg.createMode.example, Home]);
+  labels.push(context.role ? [context.role.title, Library] : [msg.createMode.example, Home]);
   const buttons = labels.map(([label, icon], i) => {
     const tab = button(label, icon, () => choose(i, true));
     tab.append(element('span', 'cr-nav-label', label));
@@ -240,7 +240,7 @@ export function createSidebar(context) {
   if (context.teleop) buttons[teleopIndex].classList.add('teleop-tab');
   function arrange() {
     order.length = 0;
-    if (mobileWorkspace.matches) order.push(homeIndex);
+    if (context.role || mobileWorkspace.matches) order.push(homeIndex);
     if (context.picker?.active) order.push(teleopIndex);
     if (context.library) order.push(2);
     order.push(...custom.keys(), 0, 1);
@@ -255,6 +255,7 @@ export function createSidebar(context) {
   }
   const dock = panels.parentElement.querySelector('.example-dock');
   function positionHome() {
+    if (context.role) return arrange();
     if (mobileWorkspace.matches) {
       panels.insertBefore(context.home, detail);
       context.home.hidden = current !== homeIndex;
@@ -356,6 +357,7 @@ export function createSidebar(context) {
       if (fresh) chat.newChat();
       choose(0);
     },
+    showHome() { choose(homeIndex); },
     showLibrary() {
       choose(2);
     },

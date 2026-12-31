@@ -19,7 +19,8 @@ export function mountPanel(parent, context, path) {
     previous;
   function state() {
     const { backend, selected, ready, switching, busy } = status();
-    return { backend, selected, ready: ready && !switching && !!context.runJavaScript, busy };
+    return { backend, selected, ready: ready && !switching && !!(context.rolePanel || context.runJavaScript), busy,
+      ...(context.rolePanel && { scene: context.rolePanel.state() }) };
   }
   function sync() {
     const current = state();
@@ -35,11 +36,17 @@ export function mountPanel(parent, context, path) {
   }
   const approved = new Map();
   async function request({ method, code, args, backend, selected }) {
+    if (context.rolePanel && (method === 'read' || method === 'asset') && !code.startsWith(context.rolePanel.root))
+      throw Error('Resource outside character folder');
     if (method === 'read') return read(code);
     if (method === 'asset') {
       const bytes = project.files.get(code);
       if (bytes == null) throw Error('Missing file · ' + code);
       return bytes;
+    }
+    if (context.rolePanel) {
+      if (method !== 'scene' || disposed || !frame.getClientRects().length) throw Error('Invalid scene request');
+      return context.rolePanel.invoke(code, args);
     }
     if (method === 'stop') {
       if (running) context.stop();

@@ -34,7 +34,7 @@ export function motionExecution(project, runtime, status, onError) {
   return { execution, permission, runCode };
 }
 
-export function mountWorkspace({ panels, project, stage, runtime, status, motion, onError }) {
+export function mountWorkspace({ panels, project, stage, runtime, status, motion, role, onError }) {
   const { detail } = panels;
   detail.classList.add('notebook-window');
   const toolbar = element('header', 'notebook-toolbar');
@@ -61,12 +61,14 @@ export function mountWorkspace({ panels, project, stage, runtime, status, motion
     editors: new Map(),
     runCode,
     motion,
-    openConnection: motion.openConnection,
-    resetScene: motion.reset,
+    role,
+    leaveLibrary: role?.pause,
+    openConnection: motion?.openConnection,
+    resetScene: (role ?? motion).reset,
     status: () => ({
       ...status(),
       permission: permission.mode,
-      runtime: 'Motion studio · Python + NumPy, no robot SDK. Playback via UI only.',
+      runtime: role ? 'Roleplay studio · SIM only. Use role_project and the roleplay skill. No RUA or real devices.' : 'Motion studio · Python + NumPy, no robot SDK. Playback via UI only.',
     }),
     stop() {
       toolbar.querySelector('.notebook-running-label').textContent = '';

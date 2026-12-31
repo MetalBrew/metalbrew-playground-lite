@@ -155,7 +155,7 @@ async function runTurn(ctx, config, signal, report, text) {
       evidence.cite();
     }
   }
-  const selected = selectSkills(ctx.selected, live.motion);
+  const selected = selectSkills(live.role ? [...ctx.selected, 'roleplay'] : ctx.selected, live.motion);
   const catalog = await createTools(action, signal, {
     media: files,
     config,

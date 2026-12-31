@@ -34,6 +34,7 @@ window.addEventListener(
       get status() {
         return status;
       },
+      ...(initial.status.scene && { scene: (tool, args = {}) => call('scene', tool, args) }),
       params: initial.params ?? {},
       asset: (path) => call('asset', path),
       run: (code, args) => call('run', code, args),

@@ -8,7 +8,7 @@ import Caution from '@icon-park/svg/es/icons/Caution';
 import Plus from '@icon-park/svg/es/icons/Plus';
 import Send from '@icon-park/svg/es/icons/ArrowUp';
 import Square from '@icon-park/svg/es/icons/Square';
-import { glyph } from '../ui/lite-icons.js';
+import { glyph, icon } from '../ui/lite-icons.js';
 
 import { sceneEntry } from '../scenes/index.js';
 
@@ -69,4 +69,13 @@ export function insertStudioLibrary(interaction, title, items, actions = '') {
   library.innerHTML = `<header><div class="studio-library-heading"><h2>${escape(title)}</h2>${actions}</div></header>${items}`;
   interaction.after(library);
   return library;
+}
+
+export function studioGroup(expanded) {
+  const group = document.createElement('details');
+  group.className = 'catalog-group';
+  group.open = expanded;
+  group.innerHTML = `<summary aria-expanded="${group.open}"><span></span>${icon('up', 16)}</summary><div class="catalog-items"></div>`;
+  group.rows = new Map();
+  return group;
 }

@@ -1,0 +1,114 @@
+<style>
+  body {
+    background: radial-gradient(ellipse at 20% 10%, #1e315c, transparent 62%), #090f1d;
+    color: #cce0ff;
+    margin: 0;
+    padding: 20px;
+    min-height: 100vh;
+    box-sizing: border-box;
+    font: 14px system-ui;
+  }
+  header {
+    font: 12px monospace;
+    letter-spacing: 0.17em;
+    border-bottom: 1px solid #acc8ff4a;
+    padding-bottom: 15px;
+  }
+  figure {
+    width: min(45vw, 18vh);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 24% 32%, #fff, var(--tint) 28%, #08112a 77%);
+    margin: 3vh auto;
+    box-shadow: 0 0 48px #759cff2b;
+    position: relative;
+  }
+  figure:after {
+    content: '';
+    position: absolute;
+    inset: 40% -30%;
+    border: 2px solid #ffc59b;
+    border-top-color: transparent;
+    rotate: -22deg;
+    border-radius: 50%;
+  }
+  strong {
+    display: block;
+    font: 38px monospace;
+    margin: 10px 0 18px;
+  }
+  section,
+  label {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  input,
+  button {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid #879ed755;
+    border-radius: 12px;
+    padding: 12px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+  }
+  button {
+    cursor: pointer;
+  }
+  button[aria-pressed='true'] {
+    color: #080e1f;
+    background: #c8dbff;
+  }
+  section {
+    margin: 12px 0;
+  }
+</style>
+<header>ORBIT / LAB 03</header>
+<figure></figure>
+<p></p>
+<strong></strong>
+<label><span></span><input aria-label="kg" type="number" min="0.01" max="1000" step="any" /> kg</label>
+<section><button data-id="moon"></button><button data-id="mars"></button></section>
+<output></output>
+<h3></h3>
+<article></article>
+<script>
+  const zh = document.documentElement.lang === 'zh',
+    $ = (s) => document.querySelector(s);
+  $('label span').textContent = zh ? '样品质量' : 'Mass';
+  $('h3').textContent = zh ? '测量单 · 最近四次' : 'Lab slips · Last four';
+  function draw() {
+    const s = lite.status.scene;
+    $('figure').style.setProperty('--tint', s.tint);
+    $('p').textContent = zh ? '测力台 · 重量' : 'Weigh station';
+    $('strong').textContent = s.force + ' N';
+    if (!lite.status.busy) $('input').value = s.mass;
+    $('article').replaceChildren(
+      ...s.records.map((r) => {
+        const row = document.createElement('p');
+        const planet = r.planet === 'moon' ? (zh ? '月球' : 'Moon') : zh ? '火星' : 'Mars';
+        row.textContent = '#' + r.number + '　' + planet + '　' + r.mass + ' kg　→　' + r.force + ' N';
+        return row;
+      }),
+    );
+    if (!s.records.length) $('article').textContent = zh ? '选择天体开始测量' : 'Select a planet to measure';
+    document.querySelectorAll('button').forEach((b, i) => {
+      b.disabled = lite.status.busy;
+      b.textContent = (zh ? ['测量 · 月球', '测量 · 火星'] : ['Test · Moon', 'Test · Mars'])[i];
+      b.setAttribute('aria-pressed', b.dataset.id === s.planet);
+      b.onclick = async () => {
+        $('output').textContent = zh ? '正在计算…' : 'Computing…';
+        try {
+          await lite.scene('weigh', { planet: b.dataset.id, mass: Number($('input').value) });
+          $('output').textContent = '';
+        } catch (e) {
+          $('output').textContent = e.message;
+        }
+      };
+    });
+  }
+  addEventListener('lite-status', draw);
+  draw();
+</script>

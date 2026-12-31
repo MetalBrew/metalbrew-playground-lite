@@ -1,0 +1,11 @@
+{
+  "usher": {
+    "description": "Sweep the right arm towards the gate to guide visitors through",
+    "seconds": 3,
+    "tracks": {
+      "right_shoulder_roll_joint": [0, -0.95, -0.95, 0],
+      "right_shoulder_pitch_joint": [0, -0.78, -0.3, 0],
+      "waist_yaw_joint": [0, -0.42, -0.42, 0]
+    }
+  }
+}

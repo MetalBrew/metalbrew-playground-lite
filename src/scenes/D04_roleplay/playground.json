@@ -1,0 +1,12 @@
+{
+  "lab": "roleplay",
+  "model": "D01_motion_generation",
+  "teleop": false,
+  "real": false,
+  "title": { "zh": "角色扮演工作室", "en": "Roleplay Studio" },
+  "summary": {
+    "zh": "创作机器人角色，编排动作，在互动场景中与它实时对话。",
+    "en": "Create a character, compose gestures and talk to a robot in an interactive scene."
+  },
+  "gallery": { "galleryCamera": "articulated", "minViewAspect": 1.03, "mobileMinViewAspect": 1.48 }
+}

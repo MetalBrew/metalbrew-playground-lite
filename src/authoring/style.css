@@ -447,3 +447,18 @@
 .mobile-workspace .studio-library > header {
   padding-block: 4px 8px;
 }
+
+.studio-actions {
+  transform: translateZ(0);
+}
+.studio-actions > .catalog-group {
+  margin-block-end: 4px;
+}
+.studio-actions summary {
+  transition: color var(--motion-feedback);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.studio-actions summary:is(:hover, :focus-visible) {
+  color: var(--accent-ink);
+}

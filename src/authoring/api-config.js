@@ -1,4 +1,17 @@
 const storageKey = 'metalbrew.playground.api';
+const liveKey = 'metalbrew.playground.live';
+export const liveBase = 'https://api.openai.com/v1';
+export function loadLive() {
+  let live;
+  try {
+    live = JSON.parse(localStorage.getItem(liveKey));
+  } catch {}
+  return { model: live?.model || 'gpt-live-1.2', apiKey: live?.apiKey || '', baseUrl: liveBase };
+}
+export function saveLive({ model, apiKey }) {
+  localStorage.setItem(liveKey, JSON.stringify({ model, apiKey }));
+  changed();
+}
 const speechKey = 'metalbrew.playground.minimax';
 const effortKey = 'metalbrew.playground.reasoning';
 const apiEvent = 'playground-api-config';
@@ -75,6 +88,7 @@ export function revokeGift() {
 }
 
 export function resetAPI() {
+  localStorage.removeItem(liveKey);
   localStorage.removeItem(effortKey);
   localStorage.removeItem(storageKey);
   localStorage.removeItem(speechKey);

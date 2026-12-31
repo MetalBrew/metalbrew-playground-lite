@@ -1,17 +1,3 @@
-.studio-actions {
-  transform: translateZ(0);
-}
-.studio-actions > .catalog-group {
-  margin-block-end: 4px;
-}
-.studio-actions summary {
-  transition: color var(--motion-feedback);
-  cursor: pointer;
-  overflow-wrap: anywhere;
-}
-.studio-actions summary:is(:hover, :focus-visible) {
-  color: var(--accent-ink);
-}
 #motion-library .studio-library-buttons:not([hidden]) {
   display: grid;
   grid-template-columns: repeat(3, max-content);

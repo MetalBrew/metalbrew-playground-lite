@@ -1,0 +1,12 @@
+{
+  "present": {
+    "description": "Present a bouquet with the left arm, proud and warm",
+    "seconds": 3.1,
+    "tracks": {
+      "left_shoulder_roll_joint": [0, 0.65, 0.65, 0],
+      "left_shoulder_pitch_joint": [0, -0.84, -0.8, 0],
+      "left_wrist_roll_joint": [0, -1.2, -1.2, 0],
+      "left_elbow_joint": [0, -0.5, -0.5, 0]
+    }
+  }
+}

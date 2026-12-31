@@ -648,7 +648,7 @@ async function loadSelection(
     ui.endDemo();
   }
   current = name;
-  useWorkshopDecorations(sceneCategory(name) === workshop);
+  useWorkshopDecorations(sceneCategory(name) === workshop || entry.lab === 'roleplay');
   if (entry.teleop === false || demo) stopInputs();
   const loadingStarted = performance.now();
   sceneView.classList.remove('is-resetting');
@@ -764,7 +764,7 @@ async function loadSelection(
     modelProgress?.('done');
     return model;
   }
-  ui.select(entry, releaseUI, !demo && (notebookEntry || entry.studio));
+  ui.select(entry, releaseUI, !demo && entry.lab !== 'roleplay' && (notebookEntry || entry.studio));
   const needsTeleop = entry.teleop && !demo && !readOnlyDevice && xr === idle;
   if (!demo) {
     const steps = loadingPlan(entry, {

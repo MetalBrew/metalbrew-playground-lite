@@ -749,7 +749,7 @@ export function createChat() {
         const live = runtime();
         const prompts = ruaPrompts(live, chat.binding, locale);
         messages.append(
-          welcome(title(), chat.binding ? null : live?.motion?.welcome, input, chat.binding, prompts, usePrompt),
+          welcome(title(), chat.binding ? null : (live?.role ?? live?.motion)?.welcome, input, chat.binding, prompts, usePrompt),
         );
       }
       for (const item of chat) {

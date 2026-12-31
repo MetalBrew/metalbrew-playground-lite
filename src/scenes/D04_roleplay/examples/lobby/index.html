@@ -1,0 +1,118 @@
+<style>
+  body {
+    background: #f6c747;
+    color: #20241f;
+    padding: 20px;
+    margin: 0;
+    font: 600 15px system-ui;
+    min-height: 100vh;
+    box-sizing: border-box;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    border-block: 3px solid;
+    padding: 10px 0;
+    letter-spacing: 0.08em;
+  }
+  h1 {
+    font: 900 clamp(62px, 28vw, 133px) / 0.95 system-ui;
+    letter-spacing: -0.09em;
+    margin: 2vh 0 0;
+  }
+  aside {
+    display: flex;
+    height: clamp(44px, 10vh, 90px);
+    overflow: hidden;
+    background: #328452;
+    margin: 16px 0;
+    gap: 3px;
+  }
+  i {
+    flex: 1;
+    background: repeating-linear-gradient(120deg, #20241f 0 14px, #f6c747 14px 28px);
+    transition: translate 0.6s;
+  }
+  .open i:first-child {
+    translate: -100%;
+  }
+  .open i:last-child {
+    translate: 100%;
+  }
+  button,
+  select {
+    border: 0;
+    padding: 12px;
+    font: inherit;
+    border-radius: 6px;
+    background: #20241f;
+    color: #f6c747;
+    cursor: pointer;
+  }
+  button {
+    flex: 1;
+  }
+  section {
+    display: flex;
+    gap: 6px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    i {
+      transition: none;
+    }
+  }
+</style>
+<header>METRO MUSEUM <span>12 ↗</span></header>
+<h1></h1>
+<p></p>
+<aside><i></i><i></i></aside>
+<section>
+  <select aria-label="Visitors">
+    <option>1</option>
+    <option>2</option>
+    <option>3</option>
+    <option>4</option></select
+  ><button></button>
+</section>
+<p role="status"></p>
+<hr />
+<h3></h3>
+<output></output>
+<script>
+  const zh = document.documentElement.lang === 'zh',
+    $ = (s) => document.querySelector(s);
+  function draw() {
+    const { open, left, last, entries } = lite.status.scene;
+    $('h3').textContent = zh ? '入馆记录' : 'Admission log';
+    $('output').textContent = entries.length
+      ? entries
+          .map((n, i) => '#' + String(i + 1).padStart(2, '0') + '  × ' + n)
+          .reverse()
+          .join('   /   ')
+      : zh
+        ? '暂无记录'
+        : 'No entries yet';
+
+    $('aside').classList.toggle('open', open);
+    $('h1').textContent = String(left).padStart(2, '0');
+    $('p').textContent = zh ? '剩余名额 · 12 号入口' : 'Spaces left · Gate 12';
+    $('button').textContent = open ? (zh ? '关门' : 'Close gate') : zh ? '验票放行' : 'Admit';
+    for (const option of $('select').options) option.disabled = Number(option.value) > left;
+    if (Number($('select').value) > left) $('select').value = '1';
+    $('select').disabled = open || !left;
+    $('button').disabled = lite.status.busy || (!left && !open);
+    $('[role=status]').textContent = open
+      ? zh
+        ? '验票通过 · 已放行 ' + last + ' 人'
+        : 'Admitted ' + last
+      : zh
+        ? '等待验票'
+        : 'Ready for visitors';
+    $('button').onclick = () =>
+      lite
+        .scene(open ? 'close_gate' : 'admit', open ? {} : { people: Number($('select').value) })
+        .catch((e) => ($('[role=status]').textContent = e.message));
+  }
+  addEventListener('lite-status', draw);
+  draw();
+</script>

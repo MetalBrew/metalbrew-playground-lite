@@ -1,6 +1,7 @@
 import { msg } from '../locales/index.js';
 import Connect from '@icon-park/svg/es/icons/Connect';
 import '../sim2real/style.css';
+import Headset from '@icon-park/svg/es/icons/Headset';
 import Magic from '@icon-park/svg/es/icons/Magic';
 import MovieBoard from '@icon-park/svg/es/icons/MovieBoard';
 import GameHandle from '@icon-park/svg/es/icons/GameHandle';
@@ -9,7 +10,7 @@ import { Mujoco } from '../ui/custom-icons.js';
 import { renderGlyph } from '../ui/icon-park.js';
 import { canTeleop, mobileDevice } from '../ui/device.js';
 
-export const studioIcons = { motion: Magic, video: MovieBoard };
+export const studioIcons = { motion: Magic, video: MovieBoard, roleplay: Headset };
 const glyphs = { sim2real: Connect, studio: Magic, particles: Cube, teleop: GameHandle };
 let iconId = 0;
 function filledIcon(name, size) {
@@ -36,7 +37,7 @@ export function sceneFeatures(entry) {
           {
             kind: 'studio',
             label: 'Studio',
-            description: entry.lab === 'video' ? msg.features.imitationHint : msg.features.studioHint,
+            description: entry.lab === 'roleplay' ? entry.summary : entry.lab === 'video' ? msg.features.imitationHint : msg.features.studioHint,
           },
         ]
       : []),

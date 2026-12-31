@@ -76,7 +76,9 @@ export async function resolveProject(id) {
       projects.get(id)?.base ??
       (id === 'D01_motion_generation'
         ? (await import('../scenes/D01_motion_generation/studio/library.js')).libraryBase()
-        : new Map());
+        : id === 'D04_roleplay'
+          ? (await import('../scenes/D04_roleplay/projects.js')).libraryBase()
+          : new Map());
     return openWorkspace(id, base);
   }
   if (sceneEntry(id)?.workspace) {

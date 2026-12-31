@@ -39,6 +39,7 @@ import { switchInput } from './toggle-field.js';
 import './settings.css';
 
 async function modelFactory(provider) {
+  if (provider === 'live') return (await import('../authoring/live-settings.js')).createLiveSettings;
   if (provider === 'speech')
     return (await import('../scenes/D01_motion_generation/studio/speech-settings.js')).createSpeechSettings;
   const { createModelSettings } = await import('../authoring/api-settings.js');
@@ -135,7 +136,7 @@ export function openSettings(section = 'general', provider = 'llm') {
         <section data-panel="general">${generalSettings(t)}</section>
         <section data-panel="models">
           <div class="gift-banner" hidden>${glyph(Gift, 18)}<span class="gift-message"></span><button data-revoke>${msg.gift.revoke}</button></div>
-          <div class="settings-choices">${['llm', 'speech'].map((key) => `<button data-provider="${key}">${t[key]}</button>`).join('')}</div>
+          <div class="settings-choices">${['llm', 'live', 'speech'].map((key) => `<button data-provider="${key}">${t[key]}</button>`).join('')}</div>
           ${bridgeAvailable ? bridgeBanner(t) : ''}
           <div class="settings-fields"></div>
         </section>

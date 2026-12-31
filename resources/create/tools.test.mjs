@@ -380,7 +380,7 @@ test('D01 reads categories from the workspace and only exposes motion publishing
   );
   assert.deepEqual(
     creativeStudios.items.map((item) => item.lab),
-    ['motion', 'video'],
+    ['motion', 'video', 'roleplay'],
   );
   for (const item of creativeStudios.items) {
     setSceneRoute(params, item.id);

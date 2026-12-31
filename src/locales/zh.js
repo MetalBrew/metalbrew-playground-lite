@@ -38,6 +38,7 @@ export default {
     close: '关闭设置',
     done: '配置已重置',
     warning: '清除本机保存的 Lite 设置、API Key 和例程偏好。保留工作区和聊天记录。',
+    live: 'Live',
     llm: '语言模型',
     speech: '语音合成',
     saved: '自动保存到此浏览器',

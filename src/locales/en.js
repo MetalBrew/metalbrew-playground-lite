@@ -38,6 +38,7 @@ export default {
     close: 'Close settings',
     done: 'Settings reset',
     warning: 'Clear saved Lite settings, API keys and example preferences. Keep workspace files and chats.',
+    live: 'Live',
     llm: 'Language model',
     speech: 'Speech',
     saved: 'Saved in this browser',
