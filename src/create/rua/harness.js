@@ -57,12 +57,13 @@ export function createHarness(live, signal, binding, item, evidence) {
   worker.onerror = (e) => close(Error(e.message || 'RUA Worker failed'));
   worker.onmessage = async ({ data }) => {
     if (data.error) return close(Error(data.error));
-    if (!pending || closed) return;
+    if (closed || (!pending && !data.background && data.type !== 'vision')) return;
     if (data.activity) {
       const step = data.activity;
       step[step.done ? 'end' : 'start'] = sensors.clock.now();
-      if (!step.done) activityAction = evidence.current;
-      else if (activityAction !== evidence.current) {
+      // A concurrent read or join does not own the policy's next action.
+      if (!step.done) activityAction = sensors.pending ? null : evidence.current;
+      else if (activityAction !== null && activityAction !== evidence.current) {
         const action = evidence.current;
         step.action = action.id;
         if (action.start != null) step.start = action.start;
@@ -94,6 +95,7 @@ export function createHarness(live, signal, binding, item, evidence) {
     }
     if (data.result) {
       if (data.skills) item.skills = { ...item.skills, ...data.skills };
+      if (data.compact) item.compactRequested = true;
       const status = live.status();
       if (status.switching || status.backend !== backend) return close(Error('Robot changed'));
       failures = data.result.success ? 0 : failures + 1;
@@ -112,7 +114,7 @@ export function createHarness(live, signal, binding, item, evidence) {
       pending = null;
       return;
     }
-    if ((data.type !== 'vision' && typeof data.payload !== 'string') || operating)
+    if (data.type !== 'vision' && typeof data.payload !== 'string')
       return close(Error('Invalid robot request'));
     const status = live.status();
     if (
@@ -132,7 +134,6 @@ export function createHarness(live, signal, binding, item, evidence) {
     });
     const views = data.type === 'views';
     const robot = !data.type;
-    if (robot) operating = true;
     try {
       let reply;
       if (data.type === 'context') {
@@ -167,14 +168,19 @@ export function createHarness(live, signal, binding, item, evidence) {
         launched = true;
         pending.progress?.motion?.(sensors.outcome);
       } else if (robot) {
-        if (sensors.pending)
+        if (operating || (sensors.pending && !data.background))
           throw Object.assign(
             Error(
               'Use robot.join() or robot.interrupt() before SDK access, or use robot.look("all", live=True) for RGB',
             ),
             { submitted: false },
           );
-        reply = await sensors.execute(data.payload);
+        operating = true;
+        try {
+          reply = await sensors.execute(data.payload);
+        } finally {
+          operating = false;
+        }
       } else {
         const request = JSON.parse(data.payload);
         if (!options.team || binding.team === false) throw Error('RUA team disabled');
@@ -185,13 +191,11 @@ export function createHarness(live, signal, binding, item, evidence) {
         }
       }
       item.debug?.ruaReply(operation, reply);
-      if (!closed) worker.postMessage({ reply, views }, replyBuffers(reply));
+      if (!closed) worker.postMessage({ reply, id: data.id }, replyBuffers(reply));
     } catch (error) {
       const reply = { error: error.message, submitted: error.submitted };
       item.debug?.record('rua.reply', { operation, ...reply });
-      if (!closed) worker.postMessage({ reply, views });
-    } finally {
-      if (robot) operating = false;
+      if (!closed) worker.postMessage({ reply, id: data.id });
     }
   };
   function submit(message, job) {
@@ -273,7 +277,7 @@ export function createHarness(live, signal, binding, item, evidence) {
       notes.push(
         `${id} ${key ?? side} 出现 ${alert}，仅凭这项反馈无法确认物体是否滑脱。` +
           (review
-            ? `可用 robot.review(-.4,.3,event="${id}",cam=${JSON.stringify(cam)},count=12) 密集回看变化前后，比较物体与指尖的相对运动。`
+            ? `可用 robot.review(event="${id}",cam=${JSON.stringify(cam)}) 查看事件前后的相对运动。若开头已发生变化，可沿时间轴向前查。`
             : '可对照物体与指尖的相对运动。'),
       );
     }
@@ -338,12 +342,12 @@ export function episode(live, signal, action, schema, skill, binding, item, evid
     outcomeGuide,
     '参考图和视频按附件顺序编号 reference.number（从 1 开始）。结合标注和备注与当前观测匹配目标。点 [x,y]、框 [x,y,width,height] 以原图左上角为像素原点，seconds 是视频时间。通过相机标定和当前视角将像素定位到机器人坐标系。',
     'Python 按行流式执行。单元报错时可对照动作编号、回执和当前状态判断从哪里继续。completed 表示指令执行结束，实际效果看反馈。',
-    '重复短动作可用 control(policy,steps=4,cam=None) 本地闭环。只读 policy(obs,last) 按新 obs.s、obs.hands、可选单路 obs.views[cam] 和上次 last.result（首次 last=None）返回 (动作名,关键字参数字典) 或 None 停止。动作同 launch。中间快照不进 history。检查返回的 reason、steps、last，达到上限不代表成功。',
+    '重复微调可在本地闭环，短循环用 r=control(policy,steps=4,cam=None)，后台用 robot.launch("control",policy,steps=4,cam=None)，稍后用 r=robot.join().result 取结果。policy(obs,last) 按新 obs.s、obs.hands、可选单路 obs.views[cam] 和上次 last.result（首次 last=None）返回 (动作名,关键字参数字典) 或 None 停止。中间快照不进 history。检查 r.reason、steps、last，耗尽步数不代表成功。',
     '普通动作直接同步调用。较长动作优先用 robot.launch 异步执行。需要在运动中观测、计算或根据反馈中断时也用异步。持物搬运或大幅换姿前，用 dry_run=True 预演支持的动作。成功后检查 .duration 和 .posture。耗时异常时可先结束单元，比较其他姿态、途经点或关节方案再执行。推理时环境仍在变化，抓取前可先规划后续动作。',
     '异步运动期间可用 robot.monitor(timeout=.25,history=True) 查传感器和事件、用 robot.onboard(name)、robot.external(id) 或 robot.look("all",live=True,tile=True) 取实时 RGB，也可结束单元并行推理。读取 SDK 状态、observe() 或下一动作前用 robot.join() 收取结果，或 robot.interrupt() 请求中断并收取。',
-    '试提和持物搬运前核对当前反馈。需要实时响应时，按任务定义中断条件，launch 后紧接 r=robot.join(stop_if=predicate)，本地对当前快照及每次传感器更新调用 predicate(m)，返回 True 即请求中断，无需等下一轮推理。判断函数只读快照，留意 age_ms、缺测和错误。核对 r.motion、动作回执中的误差和告警，失持或中断时重新观测再决定下一步。',
+    '试提和持物搬运前核对反馈。单个动作和闭环都可在 robot.launch(...,stop_if=predicate) 时开始本地监测，推理期间仍生效。也可稍后在 robot.join(stop_if=predicate) 开始。predicate(m) 只读当前快照和后续传感器更新，返回 True 请求中断。留意 age_ms、缺测和错误，收取后检查 motion、误差和告警。',
     session.recorded?.length &&
-      '怀疑打滑、结果不明、观测与预期不符或多次尝试未成功时，即使没有告警，也在重试前尽早回看。短动作和瞬间变化选看得清的一路，前后各留一小段，用默认 12 帧尽量逐帧看全，省略 interval 自动密采。长动作先用 robot.review(action=-1) 定位，再围绕变化时刻缩窗复查。单路可复用 look 的 crop、rotate、raw，指定 width=640 放大细节。画面在单元结束后送达，依赖画面的动作放在下一单元。',
+      '怀疑打滑、结果不明或多次尝试未成功时，即使没有告警，也在重试前尽早回看。先用 robot.review(action=-1) 看动作全程及前后，或按事件看较宽时段。画面在单元结束后送达。证据足够就继续。若没看到关键变化，下一单元趁录像还在，按帧时间前移、后移或扩大区间。若变化发生在两帧之间，缩窗用单路取满 12 帧。遮挡或细节不清可换视角，或复用 look 的 crop、rotate、raw。',
     '本轮保留 robot、np、math、display(rgb_array) 和自定义函数。只按需导入 cv2、numpy、math、itertools、statistics、random、collections、io（StringIO、BytesIO）、contextlib（redirect_stdout、redirect_stderr）。',
     'observe 首次显示完整摘要，此后按变化报告。detail="full" 可重看完整摘要。observe(None) 只刷新状态 s 和末端反馈，清空 views 和 f。observe(None,detail="silent") 静默更新，按需自行提取数据。s.posture 含肘位、双臂灵活度和限位余量，进入近限或低灵活度区域时另有事件。',
     autoObserve

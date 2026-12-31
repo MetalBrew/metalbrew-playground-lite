@@ -264,6 +264,28 @@
   color: var(--state);
   font: 700 17px system-ui;
 }
+.hmi-running .hmi-disconnect {
+  color: var(--state);
+  background: #75ceff18;
+  border-radius: 12px;
+  padding-inline: 12px;
+  gap: 6px;
+  font-size: 20px;
+}
+.hmi-running .hmi-disconnect:is(:hover, :focus-visible) {
+  background: #75ceff36;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hmi-running .hmi-disconnect {
+    transition:
+      opacity var(--motion-panel),
+      background var(--motion-feedback),
+      filter var(--motion-feedback);
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
 .hmi-running .hmi-end {
   width: 54px;
   background: #ff91952e;

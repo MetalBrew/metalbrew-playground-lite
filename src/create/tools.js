@@ -1,4 +1,4 @@
-import { videoType } from './media.js';
+import { cameraPixel, videoType } from './media.js';
 import { videoMode } from './video.js';
 import { replay } from './replay.js';
 import { randomUUID } from '../authoring/uuid.js';
@@ -15,9 +15,10 @@ import { runtime, openScene, readyRuntime } from './host.js';
 import { fetchResource, searchAvailable, searchWeb } from './web.js';
 import { scene } from '../workspace/scene.js';
 import { defaultIK, ikSolvers } from '../workspace/ik.js';
+import { cameraSide } from '../workspace/cameras.js';
 import { observe } from '../workspace/observation.js';
 import { askUser } from './request.js';
-import { skills, skillGroups, ruaGuide } from './skills.js';
+import { skills, skillGroups, ruaSession } from './skills.js';
 import { loadSpeechKey } from '../authoring/api-config.js';
 
 const path = z.string().check(z.minLength(1)),
@@ -56,9 +57,12 @@ function settings(ctx, input = {}) {
 
 export function skillText(id, ctx, binding, options = {}) {
   const skill = skills.find((skill) => skill.id === id);
-  if (id === 'rua' && binding) {
-    const robot = ctx.status().robots.find((r) => r.id === binding.id);
-    const mounted = new Set(Object.values(robot.tools));
+  if (id === 'rua') {
+    const robots = ctx.status().robots ?? [];
+    const targets = binding ? robots.filter((r) => r.id === binding.id) : robots;
+    const mounted = new Set(targets.flatMap((r) => Object.values(r.tools ?? {})));
+    if (!binding) return skill.render(mounted);
+    if (mounted.has('gripper')) mounted.add('gripper_session');
     if (mounted.has('wuji_hand2')) mounted.add('wuji_hand2_session');
     if (options.cad !== false) mounted.add('cad');
     if (options.recording !== false) {
@@ -74,7 +78,7 @@ export function skillText(id, ctx, binding, options = {}) {
       mounted.add('ik');
       if (mounted.has('wuji_hand2')) mounted.add('wuji_hand2_ik');
     }
-    return ruaGuide.render(mounted).replaceAll('{solver}', ikSolvers[ik]);
+    return skill.render(mounted, ruaSession).replaceAll('{solver}', ikSolvers[ik]);
   }
   if (id !== 'motion' || !ctx.motion) return skill?.text;
   if (ctx.motion.video) return skill.render(new Set(['video']));
@@ -265,6 +269,7 @@ export async function createTools(
         if (missing?.length)
           throw Error('Unavailable: ' + missing + '. Groups: ' + Object.keys(snapshot().groups));
         activate(input.activate ?? []);
+        const status = ctx.status();
         return {
           scenes: input.scenes
             ? scenes().map(({ id, title, summary, config, studio }) => ({
@@ -275,7 +280,18 @@ export async function createTools(
                 motion: !!studio,
               }))
             : undefined,
-          ...ctx.status(),
+          ...status,
+          rua: status.robots?.length
+            ? {
+                ik: Object.keys(ikSolvers),
+                cameras: ctx.cameraNodes?.mounted?.().map(({ robot, key, depth }) => ({
+                  robot,
+                  cam: cameraSide(key),
+                  depth,
+                })),
+                models: Object.keys(status.config?.models ?? {}),
+              }
+            : undefined,
           ...snapshot(),
           settings: settings(ctx),
           editor: ctx.editor.context(),
@@ -322,13 +338,13 @@ export async function createTools(
       (ctx.runCode || ctx.runAll || ctx.runCell) && 'core',
       'run',
       'Execute Python code or a script in the active runtime.' +
-        (lab
-          ? ' Or language="javascript" for trusted synchronous code in the idle SIM Worker. Live runtime, mj, model, data and extension. Use console.log and return a JSON value. Writes survive errors. 10 s limit. See /docs/javascript.md.'
+        (ctx.runJavaScript
+          ? ' Or language="javascript" for async Worker scripts using deviceBridge in SIM or REAL. SIM also exposes runtime, mj, model, data and extension. Use console.log and return JSON. See /docs/javascript.md.'
           : '') +
         (ctx.runCell ? ' For .ipynb pass cell ID or run all.' : '') +
         (background ? ' SIM background returns an ID and enables job (read, wait, cancel).' : ''),
       {
-        language: z.optional(lab ? z.enum(['python', 'javascript']) : z.literal('python')),
+        language: z.optional(ctx.runJavaScript ? z.enum(['python', 'javascript']) : z.literal('python')),
         ...(ctx.runCode && { code: z.optional(source) }),
         path: z.optional(path),
         ...(ctx.runCell && { cell: z.optional(path) }),
@@ -341,11 +357,11 @@ export async function createTools(
       async (input) => {
         const { path, cell, fast, background } = input;
         if ((input.code != null) === !!path) throw Error('Specify exactly one of code or path');
-        if (input.language === 'javascript') {
-          if (!lab || cell || fast || background || isNotebook(path))
-            throw Error('JavaScript requires idle SIM and synchronous code or a script');
+        if (input.language === 'javascript' || (!input.language && path?.endsWith('.js'))) {
+          if (!ctx.runJavaScript || cell || fast || background || isNotebook(path))
+            throw Error('JavaScript requires code or a script without cell, fast or background');
           const code = path ? await text(path) : input.code;
-          return active(input).lab({ action: 'javascript', code });
+          return active(input).runJavaScript(code, path ?? 'Agent', 'agent');
         }
         if (isNotebook(path)) {
           if (fast || background) throw Error('fast and background require Python code or a script');
@@ -413,6 +429,13 @@ export async function createTools(
       },
     );
     action(
+      !local && ctx.cameraNodes?.agent && 'cameras',
+      'source_pixel',
+      'Map a pixel in the latest RUA.look or preview_pose output at a /media/ path to its robot, camera and source xy.',
+      { path, xy: z.array(z.number()).check(z.length(2)) },
+      ({ path, xy }) => cameraPixel(media, path, xy),
+    );
+    action(
       ctx.cameraNodes?.agent && 'cameras',
       'camera_node',
       'List or read active SIM/REAL cameras by id (including mounted). Add SIM with id, position, target in metres Z up. Edit note, vertical fov (degrees), SIM pose or name. Remove by id. Set access for a robot with enabled. Pair REAL using a four-digit code.',
@@ -453,7 +476,7 @@ export async function createTools(
     action(
       ctx.editor.run && !ctx.library && 'core',
       'show_run_card',
-      'Insert a clickable chat card for a saved .py or .ipynb workflow in the active project. Does not execute it. Prefer a short action title.',
+      'Insert a clickable chat card for a saved .js, .py or .ipynb workflow in the active project. Does not execute it. Prefer a short action title.',
       {
         path,
         title: z.optional(path.check(z.trim(), z.minLength(1), z.maxLength(60))),
@@ -463,8 +486,15 @@ export async function createTools(
         if (ref.project !== ctx.project)
           throw Error('Use the active project path: /workspace/' + ctx.project.id + '/');
         const source = ref.project.files.get(ref.path);
-        if (typeof source !== 'string' || !(isNotebook(ref.path) || ref.path.endsWith('.py')))
-          throw Error('Expected an existing Python script or notebook');
+        if (
+          typeof source !== 'string' ||
+          !(
+            isNotebook(ref.path) ||
+            ref.path.endsWith('.py') ||
+            (ctx.runJavaScript && ref.path.endsWith('.js'))
+          )
+        )
+          throw Error('Expected an existing script or notebook');
         if (isNotebook(ref.path) && !ctx.runAll) throw Error('Notebook execution unavailable');
         if (
           isNotebook(ref.path)

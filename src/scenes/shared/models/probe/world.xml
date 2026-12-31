@@ -1,0 +1,187 @@
+<mujoco model="Semi_MetalBrew_LV1_scene">
+  <compiler angle="radian" />
+  <option timestep="0.001" tolerance="1e-10" integrator="discrete" jacobian="sparse" solver="Newton" iterations="100" />
+  <statistic extent="1" center="0.15 0 0.3" />
+  <visual>
+    <global azimuth="140" elevation="-20" />
+    <headlight ambient="0.4 0.4 0.4" diffuse="0.6 0.6 0.6" specular="0.1 0.1 0.1" />
+    <scale framelength="0.08" framewidth="0.003" />
+    <rgba haze="0.15 0.25 0.35 1" />
+  </visual>
+  <default>
+    <geom condim="1" density="0" />
+    <default class="objects/main">
+      <geom condim="3" density="1000" />
+    </default>
+  </default>
+  <asset>
+    <include file="meshes.xml" />
+  </asset>
+  <worldbody>
+    <geom name="floor" size="0 0 0.05" type="plane" contype="2" conaffinity="511" condim="4" priority="1" friction="0.8" />
+    <light pos="0 0 2.5" type="directional" />
+    <geom name="objects/tabletop" size="0.41 0.625 0.025" pos="0.49 0 0.715" type="box" contype="256" conaffinity="511" condim="4" group="3" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg0" size="0.022 0.345" pos="0.14 -0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg1" size="0.022 0.345" pos="0.84 -0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg2" size="0.022 0.345" pos="0.14 0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/table_leg3" size="0.022 0.345" pos="0.84 0.565 0.345" type="cylinder" contype="256" conaffinity="511" condim="4" friction="0.8 0.01 0.001" solref="0.006" density="1000" />
+    <geom name="objects/worktable_surface" size="0.001" pos="0.49 0 0.715" contype="0" conaffinity="0" condim="3" density="1000" />
+    <body name="objects/fixture" pos="0.355 -0.195 0.74" quat="0.707107 0 0 -0.707107">
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" rgba="0.97 0.97 0.97 1" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" rgba="0.008 0.008 0.008 1" />
+      <geom size="0.108 0.088 0.001" pos="0 0 0.001" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.003 0.026 0.003" pos="-0.105 0.062 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.018 0.026 0.003" pos="-0.064 0.062 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.01 0.013 0.003" pos="-0.092 0.049 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.01 0.003 0.003" pos="-0.092 0.085 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom pos="5.13478e-16 -4.71845e-16 -2.86229e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_0_0" />
+      <geom pos="4.44089e-16 -4.16334e-16 -2.51535e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_0_1" />
+      <geom pos="3.05311e-16 -2.77556e-16 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_0_2" />
+      <geom pos="2.77556e-16 -2.498e-16 -1.47451e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_0_3" />
+      <geom pos="3.33067e-16 -2.77556e-16 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_0_4" />
+      <geom pos="3.46945e-16 -2.77556e-16 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_0_5" />
+      <geom pos="6.245e-16 -4.85723e-16 -2.94903e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_0_6" />
+      <geom pos="6.245e-16 -4.57967e-16 -2.86229e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_0_7" />
+      <geom pos="6.245e-16 -4.44089e-16 -2.86229e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_0_8" />
+      <geom pos="4.44089e-16 -2.91434e-16 -2.08167e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_0_9" />
+      <geom pos="3.88578e-16 -2.63678e-16 -1.9082e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_0_10" />
+      <geom pos="2.91434e-16 -1.94289e-16 -1.47451e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_0_11" />
+      <geom pos="2.77556e-16 -1.94289e-16 -1.47451e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_0_12" />
+      <geom pos="3.46945e-16 -2.63678e-16 -1.9082e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_0_13" />
+      <geom pos="4.16334e-16 -3.19189e-16 -2.34188e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_0_14" />
+      <geom pos="6.10623e-16 -4.85723e-16 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_0_15" />
+      <geom size="0.018 0.026 0.003" pos="0.064 0.062 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.003 0.026 0.003" pos="0.105 0.062 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.01 0.013 0.003" pos="0.092 0.049 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.01 0.003 0.003" pos="0.092 0.085 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom pos="-6.245e-16 -4.57967e-16 -2.86229e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_1_0" />
+      <geom pos="-5.27356e-16 -4.16334e-16 -2.51535e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_1_1" />
+      <geom pos="-3.88578e-16 -3.19189e-16 -1.9082e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_1_2" />
+      <geom pos="-3.33067e-16 -2.77556e-16 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_1_3" />
+      <geom pos="-3.19189e-16 -2.77556e-16 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_1_4" />
+      <geom pos="-3.88578e-16 -3.46945e-16 -2.08167e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_1_5" />
+      <geom pos="-4.44089e-16 -4.16334e-16 -2.51535e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_1_6" />
+      <geom pos="-4.44089e-16 -3.88578e-16 -2.42861e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_1_7" />
+      <geom pos="-5.55112e-16 -4.71845e-16 -3.03577e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_1_8" />
+      <geom pos="-3.747e-16 -2.91434e-16 -2.08167e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_1_9" />
+      <geom pos="-3.05311e-16 -2.35922e-16 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_1_10" />
+      <geom pos="-2.77556e-16 -1.94289e-16 -1.47451e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_1_11" />
+      <geom pos="-3.33067e-16 -2.22045e-16 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_1_12" />
+      <geom pos="-3.46945e-16 -2.35922e-16 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_1_13" />
+      <geom pos="-4.44089e-16 -2.91434e-16 -2.08167e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_1_14" />
+      <geom pos="-6.245e-16 -4.44089e-16 -2.86229e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_1_15" />
+      <geom size="0.003 0.026 0.003" pos="-0.105 -0.062 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.018 0.026 0.003" pos="-0.064 -0.062 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.01 0.003 0.003" pos="-0.092 -0.085 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.01 0.013 0.003" pos="-0.092 -0.049 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom pos="5.27356e-16 4.44089e-16 -2.86229e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_2_0" />
+      <geom pos="3.747e-16 2.91434e-16 -2.08167e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_2_1" />
+      <geom pos="3.05311e-16 2.35922e-16 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_2_2" />
+      <geom pos="2.77556e-16 1.94289e-16 -1.47451e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_2_3" />
+      <geom pos="3.33067e-16 2.22045e-16 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_2_4" />
+      <geom pos="3.46945e-16 2.35922e-16 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_2_5" />
+      <geom pos="4.44089e-16 2.91434e-16 -2.08167e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_2_6" />
+      <geom pos="5.68989e-16 4.02456e-16 -2.68882e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_2_7" />
+      <geom pos="5.68989e-16 4.30211e-16 -2.68882e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_2_8" />
+      <geom pos="5.27356e-16 4.16334e-16 -2.51535e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_2_9" />
+      <geom pos="3.88578e-16 3.19189e-16 -1.9082e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_2_10" />
+      <geom pos="3.33067e-16 2.77556e-16 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_2_11" />
+      <geom pos="3.19189e-16 2.77556e-16 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_2_12" />
+      <geom pos="3.88578e-16 3.46945e-16 -2.08167e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_2_13" />
+      <geom pos="4.44089e-16 4.16334e-16 -2.51535e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_2_14" />
+      <geom pos="4.44089e-16 3.88578e-16 -2.42861e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_2_15" />
+      <geom size="0.018 0.026 0.003" pos="0.064 -0.062 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.003 0.026 0.003" pos="0.105 -0.062 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.01 0.003 0.003" pos="0.092 -0.085 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.01 0.013 0.003" pos="0.092 -0.049 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom pos="-5.68989e-16 4.02456e-16 -2.68882e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_3_0" />
+      <geom pos="-4.44089e-16 2.91434e-16 -2.08167e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_3_1" />
+      <geom pos="-3.88578e-16 2.63678e-16 -1.9082e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_3_2" />
+      <geom pos="-3.33067e-16 2.22045e-16 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_3_3" />
+      <geom pos="-2.77556e-16 1.94289e-16 -1.47451e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_3_4" />
+      <geom pos="-3.46945e-16 2.63678e-16 -1.9082e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_3_5" />
+      <geom pos="-3.747e-16 2.91434e-16 -2.08167e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_3_6" />
+      <geom pos="-5.96745e-16 4.996e-16 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_3_7" />
+      <geom pos="-5.27356e-16 4.57967e-16 -2.86229e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_3_8" />
+      <geom pos="-4.44089e-16 4.16334e-16 -2.51535e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_3_9" />
+      <geom pos="-3.05311e-16 2.77556e-16 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_3_10" />
+      <geom pos="-2.77556e-16 2.498e-16 -1.47451e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_3_11" />
+      <geom pos="-3.33067e-16 2.77556e-16 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_3_12" />
+      <geom pos="-3.46945e-16 2.77556e-16 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_3_13" />
+      <geom pos="-5.68989e-16 4.44089e-16 -2.77556e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_3_14" />
+      <geom pos="-6.245e-16 4.57967e-16 -2.86229e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_3_15" />
+      <geom size="0.018 0.088 0.003" pos="-0.028 0 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.018 0.088 0.003" pos="0.028 0 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.01 0.039 0.003" pos="0 -0.049 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.01 0.039 0.003" pos="0 0.049 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_4_0" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_4_1" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_4_2" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_4_3" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_4_4" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_4_5" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_4_6" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_4_7" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_4_8" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_4_9" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_4_10" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_4_11" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_4_12" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_4_13" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_4_14" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_4_15" />
+      <geom size="0.003 0.036 0.003" pos="-0.105 0 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.018 0.036 0.003" pos="-0.064 0 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.01 0.013 0.003" pos="-0.092 -0.023 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.01 0.013 0.003" pos="-0.092 0.023 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom pos="5.96745e-16 -1.12757e-17 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_5_0" />
+      <geom pos="4.44089e-16 -3.29597e-17 -2.51535e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_5_1" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_5_2" />
+      <geom pos="3.19189e-16 -2.77556e-17 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_5_3" />
+      <geom pos="3.33067e-16 -2.86229e-17 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_5_4" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_5_5" />
+      <geom pos="4.85723e-16 -2.60209e-17 -2.34188e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_5_6" />
+      <geom pos="7.07767e-16 -1.40946e-17 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_5_7" />
+      <geom pos="6.245e-16 1.27936e-17 -2.86229e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_5_8" />
+      <geom pos="5.27356e-16 2.34188e-17 -2.51535e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_5_9" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_5_10" />
+      <geom pos="3.33067e-16 2.68882e-17 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_5_11" />
+      <geom pos="2.77556e-16 2.34188e-17 -1.47451e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_5_12" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_5_13" />
+      <geom pos="4.44089e-16 2.86229e-17 -2.51535e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_5_14" />
+      <geom pos="5.55112e-16 1.06252e-17 -3.03577e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_5_15" />
+      <geom size="0.018 0.036 0.003" pos="0.064 0 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.003 0.036 0.003" pos="0.105 0 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.01 0.013 0.003" pos="0.092 -0.023 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom size="0.01 0.013 0.003" pos="0.092 0.023 0.005" type="box" contype="128" conaffinity="511" condim="3" group="3" />
+      <geom pos="-6.245e-16 -9.97466e-18 -2.86229e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_6_0" />
+      <geom pos="-5.27356e-16 -2.34188e-17 -2.51535e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_6_1" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_6_2" />
+      <geom pos="-2.91434e-16 -2.25514e-17 -1.47451e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_6_3" />
+      <geom pos="-3.19189e-16 -2.60209e-17 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_6_4" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_6_5" />
+      <geom pos="-4.85723e-16 -3.03577e-17 -2.77556e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_6_6" />
+      <geom pos="-5.55112e-16 -5.85469e-18 -3.03577e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_6_7" />
+      <geom pos="-5.96745e-16 1.12757e-17 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_6_8" />
+      <geom pos="-4.44089e-16 3.29597e-17 -2.51535e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_6_9" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_6_10" />
+      <geom pos="-2.77556e-16 2.34188e-17 -1.47451e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_6_11" />
+      <geom pos="-3.33067e-16 2.68882e-17 -1.64799e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_6_12" />
+      <geom quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_6_13" />
+      <geom pos="-5.27356e-16 2.34188e-17 -2.51535e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_6_14" />
+      <geom pos="-7.07767e-16 2.23346e-17 -3.29597e-17" quat="1 0 0 0" type="mesh" contype="128" conaffinity="511" condim="3" group="3" mesh="objects/seat_6_15" />
+    </body>
+    <body name="objects/probe" pos="0.51 -0.27 0.7537">
+      <inertial pos="0.0228661 0 0" quat="0.5 0.5 0.5 0.5" mass="0.023" diaginertia="1.30906e-05 1.26426e-05 1.86102e-06" />
+      <joint type="free" />
+      <geom size="0.001" contype="0" conaffinity="0" condim="3" rgba="0.97 0.97 0.97 1" />
+      <geom size="0.01609 0.0083 0.01168" pos="0.0054 0 0" type="box" contype="128" conaffinity="511" condim="4" group="3" priority="2" friction="4 0.025" solref="0.0025" solimp="0.97 0.997 0.0005" mass="0.009" />
+      <geom size="0.01609 0.012 0.00096" pos="0.0054 0 -0.01264" type="box" contype="128" conaffinity="511" condim="4" group="3" priority="2" friction="4 0.025" solref="0.0025" solimp="0.97 0.997 0.0005" mass="0.001" />
+      <geom size="0.01609 0.012 0.00096" pos="0.0054 0 0.01264" type="box" contype="128" conaffinity="511" condim="4" group="3" priority="2" friction="4 0.025" solref="0.0025" solimp="0.97 0.997 0.0005" mass="0.001" />
+      <geom size="0.0015 0.013 0.0136" pos="0.02299 0 0" type="box" contype="128" conaffinity="511" condim="4" group="3" priority="2" friction="4 0.025" solref="0.0025" solimp="0.97 0.997 0.0005" mass="0.004" />
+      <geom size="0.009 0.01 0.01" pos="0.03349 0 0" type="box" contype="128" conaffinity="511" condim="4" group="3" priority="2" friction="4 0.025" solref="0.0025" solimp="0.97 0.997 0.0005" mass="0.005" />
+      <geom size="0.01991 0.0032 0.0032" pos="0.0624 0 0" type="box" contype="128" conaffinity="511" condim="4" group="3" priority="2" friction="4 0.025" solref="0.0025" solimp="0.97 0.997 0.0005" mass="0.002" />
+      <geom size="0.005" pos="0.08231 0 0" contype="128" conaffinity="511" condim="4" group="3" priority="2" friction="4 0.025" solref="0.0025" solimp="0.97 0.997 0.0005" mass="0.001" />
+    </body>
+  </worldbody>
+</mujoco>

@@ -1,3 +1,4 @@
+import { workspacePanels } from '../../src/workspace/panels.js';
 import { layout } from '../../src/workspace/layout.js';
 import { unzipSync, strFromU8, zipSync, strToU8 } from 'fflate';
 
@@ -176,6 +177,7 @@ export function checkPackage(bytes) {
   if (files['playground.json']?.length > 256 * 1024) throw Error('Invalid manifest size');
   const config = JSON.parse(read('playground.json'));
   layout(config);
+  workspacePanels(config, read);
   if (
     !['dynamics', 'workcell'].includes(config.mode) ||
     !config.model ||

@@ -1,0 +1,86 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header>
+      <h1 data-en="Probe and fixture">探针与工装标定</h1>
+      <small id="device"></small>
+    </header>
+    <ol>
+      <li data-en="Setup">准备</li>
+      <li data-en="Mount">装夹</li>
+      <li data-en="Capture">采集</li>
+      <li data-en="Verify">验证</li>
+    </ol>
+    <main>
+      <div id="art">
+        <svg viewBox="0 0 312 180" role="img" aria-label="20 21 22 23">
+          <g id="board">
+            <rect
+              x="2"
+              y="4"
+              width="216"
+              height="172"
+              rx="14"
+              fill="var(--surface-soft)"
+              stroke="var(--border)"
+            />
+            <g
+              fill="var(--ink)"
+              font-family="var(--font-mono)"
+              font-size="16"
+              font-weight="700"
+              text-anchor="middle"
+            >
+              <text x="58" y="55">20</text>
+              <text x="162" y="55">21</text>
+              <text x="58" y="137">22</text>
+              <text x="162" y="137">23</text>
+            </g>
+            <g fill="none" stroke="var(--muted)" stroke-width="2">
+              <rect x="36" y="27" width="44" height="44" rx="4" />
+              <rect x="140" y="27" width="44" height="44" rx="4" />
+              <rect x="36" y="109" width="44" height="44" rx="4" />
+              <rect x="140" y="109" width="44" height="44" rx="4" />
+              <path stroke="var(--accent-ink)" d="M91 19h38l-6-6m6 6-6 6" />
+              <circle cx="18" cy="18" r="7" />
+              <circle cx="202" cy="18" r="7" />
+              <circle cx="202" cy="90" r="7" />
+              <circle cx="202" cy="162" r="7" />
+              <circle cx="18" cy="162" r="7" />
+              <circle cx="18" cy="90" r="7" />
+              <circle cx="110" cy="90" r="7" />
+            </g>
+          </g>
+          <g id="probe" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round">
+            <path d="M256 14h38v66h-8l-7 24v34h-8v-34l-7-24h-8Z" />
+            <path d="M275 30v30m-6-8 6 8 6-8" stroke="var(--accent-ink)" stroke-width="3" />
+            <circle cx="275" cy="147" r="9" fill="var(--accent-ink)" stroke="none" />
+          </g>
+        </svg>
+      </div>
+      <img id="image" hidden alt="AprilTag" />
+      <div id="meter" hidden><progress value="0"></progress><output id="count"></output></div>
+      <h2 id="next"></h2>
+      <p id="hint"></p>
+      <label id="setup"
+        ><span data-en="Batch">记录组</span>
+        <input id="batch" type="number" min="1" max="9999" value="1" required />
+      </label>
+
+      <pre id="report" hidden></pre>
+      <output id="message" role="status"></output>
+      <button class="primary" id="action"></button>
+      <button id="hold" hidden data-en="Restore position control">恢复位置控制</button>
+      <button id="stop" class="danger-action" hidden data-en="Stop">停止</button>
+      <details>
+        <summary data-en="More actions">更多操作</summary>
+        <div id="tools"></div>
+      </details>
+    </main>
+    <script src="panel.js"></script>
+  </body>
+</html>

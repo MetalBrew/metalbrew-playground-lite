@@ -17,6 +17,7 @@ import { setPressed } from '../ui/choice-state.js';
 import { locale, msg } from '../locales/index.js';
 import { robotAvatar } from '../ui/robot-avatar.js';
 import { lensName, cameraInfo } from '../ui/camera-info.js';
+import { cameraCalibration } from './camera-calibration.js';
 import './camera-panel.css';
 
 const t = (zh, en) => (locale === 'zh' ? zh : en);
@@ -165,13 +166,14 @@ export function cameraPanel({
         open.replaceChildren(robotAvatar(robot.color, backend === 'real'), identity);
         open.disabled = !sensors.length;
         item.append(open);
-        const labels = ['L', 'R', t('广角', 'Wide')];
+        const labels = ['L', 'R', backend === 'real' ? t('头部', 'Head') : t('广角', 'Wide')];
         for (const camera of sensors) {
           const { side, id, lens } = camera;
           const mount = robot.cameraMounts?.[side];
           if (!item.inert) {
             const fov = backend === 'sim' && mount?.fisheye ? (mount.fisheye * 180) / Math.PI : mount?.fov;
-            source(id, { label: lensName(lens), device: robot.id, robot, side, fov }, mount);
+            const label = lensName(physical && side === 2 ? 'head' : lens);
+            source(id, { label, device: robot.id, robot, side, fov }, mount);
           }
           defaults.push(id);
           if (!item.inert && robot.id === selected()) primary[side] = id;
@@ -179,6 +181,15 @@ export function cameraPanel({
           toggle.dataset.wristCameraSide = side;
           if (!item.inert) toggle.dataset.camera = id;
           item.append(toggle);
+        }
+        if (backend === 'real' && physical && sensors.length) {
+          const modify = button(t('编辑相机内参', 'Edit camera intrinsics'), Edit, () => {
+            const panel = cameraCalibration(robot, () => cancelEdit());
+            showEditor(item, panel, panel.querySelector('button'));
+          });
+          modify.classList.add('camera-edit');
+          modify.disabled = !robot.deviceId;
+          item.append(modify);
         }
       }
     }
@@ -239,24 +250,7 @@ export function cameraPanel({
     save.type = 'submit';
     save.classList.add('primary');
     const avatar = cameraInfo({ label: data.id }).querySelector('.robot-avatar');
-    cancelEdit = () => {
-      resetAngle();
-      ui.animateLayout([items], () => {
-        if (item) form.replaceWith(item);
-        else form.remove();
-        for (const row of items.children) row.inert = !!row.dataset.backend && row.dataset.backend !== mode();
-      });
-      actions.inert = false;
-      error.textContent = '';
-      cancelEdit = null;
-    };
-    form.append(avatar, fields, button(msg.createMode.cancel, Close, cancelEdit), save);
-    form.onkeydown = (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        cancelEdit();
-      }
-    };
+    form.append(avatar, fields, button(msg.createMode.cancel, Close, () => cancelEdit()), save);
     function saveCamera() {
       const name = id.value.trim();
       const values = { note: note.value.trim(), fov: fov.value ? fov.valueAsNumber : undefined };
@@ -323,12 +317,34 @@ export function cameraPanel({
           placeCamera(camera);
         }),
       );
+    showEditor(item, form, physical ? note : id);
+    if (physical) note.select();
+    else if (!item) id.select();
+  }
+  function showEditor(item, form, focus) {
+    const trigger = document.activeElement;
+    cancelEdit = () => {
+      resetAngle();
+      ui.animateLayout([items], () => {
+        if (item) form.replaceWith(item);
+        else form.remove();
+        for (const row of items.children) row.inert = !!row.dataset.backend && row.dataset.backend !== mode();
+      });
+      actions.inert = false;
+      error.textContent = '';
+      cancelEdit = null;
+      if (menu.matches(':popover-open')) trigger?.focus({ preventScroll: true });
+    };
+    form.onkeydown = (event) => {
+      if (event.key === 'Escape' && !form.querySelector(':popover-open')) {
+        event.preventDefault();
+        cancelEdit();
+      }
+    };
     ui.animateLayout([items], () => (item ? item.replaceWith(form) : items.append(form)));
     for (const row of items.children) row.inert = row !== form;
     actions.inert = true;
-    (physical ? note : id).focus({ preventScroll: true });
-    if (physical) note.select();
-    else if (!item) id.select();
+    focus.focus({ preventScroll: true });
     form.scrollIntoView({ block: 'nearest' });
   }
   return {

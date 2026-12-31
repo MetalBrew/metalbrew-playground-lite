@@ -460,6 +460,12 @@
   height: auto;
   border-radius: 8px;
 }
+.notebook-frame-size {
+  display: block;
+  margin-top: 4px;
+  color: var(--soft-ink);
+  font-size: var(--text-caption);
+}
 .notebook-rich-output table {
   border-collapse: collapse;
   width: 100%;
@@ -490,6 +496,9 @@
 .is-collapsed .cell-source > .cell-editor {
   height: 100%;
   mask-image: linear-gradient(#000 calc(100% - 90px), transparent 100%);
+}
+.notebook-cell.is-source-hidden .cell-editor {
+  visibility: hidden;
 }
 .notebook-cell .cell-expand {
   position: absolute;

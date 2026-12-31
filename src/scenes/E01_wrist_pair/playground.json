@@ -1,0 +1,26 @@
+{
+  "model": "E01_wrist_pair",
+  "mode": "workcell",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "objects": "scene/models/objects.xml",
+  "panels": [
+    {
+      "path": "panels/calibration/index.html",
+      "title": { "zh": "标定", "en": "Calibration" }
+    }
+  ],
+  "teleop": true,
+  "real": true,
+  "title": {
+    "zh": "双腕相机互标",
+    "en": "Wrist camera calibration"
+  },
+  "summary": {
+    "zh": "两只夹爪轮流举起标记，换个角度检查腕部相机的安装偏差。",
+    "en": "Take turns observing the opposite gripper to refine each wrist camera pose."
+  },
+  "gallery": {
+    "galleryCamera": "worktableOblique"
+  }
+}

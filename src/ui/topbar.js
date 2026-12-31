@@ -1,5 +1,6 @@
 import { motion } from './lite-motion.js';
 import { robotAvatar } from './robot-avatar.js';
+import LinkBreak from '@icon-park/svg/es/icons/LinkBreak';
 import More from '@icon-park/svg/es/icons/More';
 import GameHandle from '@icon-park/svg/es/icons/GameHandle';
 import { mountTeleopMenu } from './teleop-menu.js';
@@ -14,7 +15,7 @@ import { createPanelFocus } from './focus-backdrop.js';
 import { glyph, icon } from './lite-icons.js';
 import { attachPopover, button, element, rangeDetent } from './controls.js';
 import './topbar.css';
-import { mountRobotScreen } from './hmi/screen.js';
+import { mountRobotScreen, robotBadge } from './hmi/screen.js';
 
 export function createTopbar({
   interaction,
@@ -81,6 +82,10 @@ export function createTopbar({
   robot.removeAttribute('aria-label');
   robot.replaceChildren(avatar, name, badge);
   const consolePanel = popover(robot, 'cr-robot-console', '');
+  const disconnect = button(copy.releaseControl, LinkBreak, () => control({ type: 'stop-controller' }));
+  disconnect.hidden = true;
+  disconnect.classList.add('cr-disconnect');
+  robot.after(disconnect);
   const screen = element('div', 'cr-hmi');
   const instances = element('section', 'nb-layout');
   consolePanel.append(instances, screen);
@@ -192,6 +197,8 @@ export function createTopbar({
       if (popup?.matches(':popover-open')) popup.hidePopover();
     }
   });
+  const robotResize = new ResizeObserver(fitControls);
+  robotResize.observe(robot);
   resize.observe(brand);
   resize.observe(node);
   return {
@@ -209,9 +216,11 @@ export function createTopbar({
       const target = items.find((r) => r.id === id);
       picker?.target(real || robot.disabled ? null : target);
       if (selected === target || (real && selected?.deviceId && selected.id === id)) return;
-      const animate = selected && (selected.id !== target?.id || selected.color !== target?.color) && !motion.reduced();
+      const animate =
+        selected && (selected.id !== target?.id || selected.color !== target?.color) && !motion.reduced();
       const width = robot.offsetWidth;
       selected = target;
+      disconnect.hidden = true;
       const next = robotAvatar(target?.color, real, !target);
       avatar.replaceWith(next);
       avatar = next;
@@ -266,6 +275,21 @@ export function createTopbar({
       const value = Number.isFinite(speed) ? speed.toFixed(1) + '×' : '—';
       if (rate.textContent !== value) rate.textContent = value;
     },
+    remoteStatus(device, owner) {
+      if (!physical || selected?.id !== device.id) return;
+      const state = device.idleError
+        ? 'FAULT'
+        : device.stopping || (device.acquiring && !device.running)
+          ? 'BUSY'
+          : device.running
+            ? 'RUN'
+            : 'IDLE';
+      const hide = state !== 'RUN' || !owner;
+      if (hide && document.activeElement === disconnect) robot.focus();
+      disconnect.hidden = hide;
+      badge.dataset.state = state;
+      badge.textContent = robotBadge(state, owner, true);
+    },
     environment(real) {
       if (physical === real) return;
       physical = real;
@@ -283,6 +307,7 @@ export function createTopbar({
       focus.dispose();
       hmi.dispose();
       resize.disconnect();
+      robotResize.disconnect();
       backdrop.remove();
       root.classList.remove('cr-real');
       const slide = node.getAnimations().find((a) => a.transitionProperty === 'translate');

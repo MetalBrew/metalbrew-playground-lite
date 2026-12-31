@@ -1,0 +1,15 @@
+<h1>Wrist camera calibration</h1>
+<p>One hand holds a tag still while the other observes it from different angles. The tag should stay fixed in the robot base frame as the wrist turns. Swap hands to estimate each camera mount.</p>
+<div class="guide-grid">
+  <div class="guide-stat"><strong>ID 10</strong>Left tag</div>
+  <div class="guide-stat"><strong>ID 11</strong>Right tag</div>
+</div>
+<a class="guide-card" href="#file/panels/calibration/index.html">
+  <i data-icon="WebPage"></i>
+  <span><strong>Open calibration panel</strong><small>Mount, capture and validate</small></span>
+  <i data-icon="Right"></i>
+</a>
+<h2><i data-icon="Ruler"></i>Check unseen viewpoints</h2>
+<p>Each camera captures 20 views. Every fifth image is reserved for testing. Smaller pixel errors mean the predicted black border tracks the image more closely.</p>
+<aside class="guide-note">Load a batch before mounting. Use a new batch after remounting. Candidates stay in the workspace.</aside>
+<a class="guide-inline" href="#teleop">Teleoperation</a>

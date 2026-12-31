@@ -1,6 +1,6 @@
 # JavaScript 运行环境
 
-在线全局 Agent 和 local-bridge 共用 `run`。省略 `language` 时运行 [Python](runtime.md)。以下内容适用于提供 JavaScript 的空闲 SIM 工作区，REAL 和独立 RUA 会话不提供这个入口。
+工作区的 .js 文件、[HTML 面板](formats/playground.md#工作区面板)、在线全局 Agent 和 LocalBridge 在同一类 Worker 会话执行原生 JavaScript。SIM 和 REAL 都可通过 `deviceBridge` 操作当前设备，无需启动 Python 内核。独立 RUA 会话使用自己的工具。
 
 - [调用与版本](#调用与版本) · [runtime](#runtime) · [runtime.meta](#元数据) · [runtime.instances](#机器人实例)
 - [model 与 data](#模型与状态) · [接触](#接触) · [extension](#物理扩展) · [重置与所有权](#生命周期与所有权)
@@ -8,15 +8,32 @@
 ## 调用与版本
 
 ```json
-{"language":"javascript","code":"console.log(data.time); return {nq:model.nq, q:data.qpos.slice(0,6)}"}
+{"language":"javascript","code":"const d = deviceBridge.resolve(); return {id:d.id, joints:d.meta.joints}"}
 ```
 
-也可传 `{"language":"javascript","path":"probe.js"}`。两种形式都把源码当作严格模式的同步函数体。下文每段 JS 可独立作为 `code`。工具参数 `runtime` 用于指定活动项目 ID，函数内同名变量指向仿真上下文。
+也可传 `{"path":"tasks/probe.js"}`，.js 文件自动选择 JavaScript。源码作为严格模式异步函数体执行，可直接 `await` 和 `return`，没有页面 DOM。工具参数 runtime 指定活动项目，脚本里的同名变量指向仿真上下文。
 
-- `code` 与 `path` 二选一。无 Notebook 单元格、`fast`、`background`、静态导入或顶层 `await`。返回 Promise 会报错。执行、控制占用、遥操或后端切换期间可能收到 `Requires idle SIM`。空闲允许仿真时钟在两次调用之间推进。
+- `code` 与 `path` 二选一。JS 不支持 Notebook 单元格、`fast`、`background` 或静态导入。
 - 成功返回 `{success:true, output, result}`。显式 `return` 提供结果，缺省为 `null`。上限为序列化后 1,000,000 字符。数值 TypedArray 转数组，Map、Set 可用展开语法转数组，非有限数转 `null`，循环引用和 BigInt 会报错。
 - `console.log/info/warn/error` 合并到 `output`，保留末尾 12,000 字符。函数体或结果序列化异常返回 `{success:false, output, reason}`。工具参数、占用或 Worker 故障也可能直接导致工具调用失败。
-- **只运行可信代码**。代码具有仿真 Worker 权限，无页面 DOM。写入立即生效，报错不回滚。执行限时 10 秒，超时会重启 Worker 并尝试从最近检查点恢复。
+- **只运行可信代码**。已下发的动作和对 SIM 内存的修改无法回滚。执行结束或停止后本次设备句柄失效，控制权释放。长任务用 `await` 让出执行，阻塞 Worker 心跳 10 秒可能触发重启。
+
+## 设备与文件
+
+```javascript
+const d = deviceBridge.resolve()
+const positions = Object.fromEntries(d.meta.joints.map(name => [name, d.joint(name)[0]]))
+workspace.write('recordings/pose.json', JSON.stringify(positions, null, 2))
+return {id: d.id, time: d.sampleTime, positions}
+```
+
+- `deviceBridge.environment` 为 sim 或 real。`deviceBridge.resolve(id)` 默认使用本次执行选中的设备，显式 ID 必须存在。`d.joint(name)` 返回位置、速度和力矩，`d.cameraInfo` 列出机载相机。REAL 的 `d.deviceInfo()` 和 `d.deviceSnapshot()` 分别提供关节顺序与反馈。
+- `await d.jointConfig()` 读取本次 RUN 的配置。`await d.jointConfig({joints, kp, kd, mode, compensation_source, transition})` 按关节名数组更新，增益接受标量或等长数组。脚本结束后配置继续生效。用 `await d.jointConfig({joints, reset:true, target:'measured', transition:0.4})` 按当前实测位置恢复默认配置。
+- 周期控制用 `const {id} = await d.start(dt, true, null, [], true, joints)`，dt 单位为秒。用 `d.control(command)` 提交按模型关节顺序排列的五段数值向量（kp、kd、目标位置、目标速度、前馈力矩），`await d.cycle(false)` 等待下一周期，在 finally 中 `await d.stop(id)`。
+- `args` 接收页面传入的结构化参数。`signal` 是本次执行的 AbortSignal。通过 `workspace.write(path, textOrUint8Array)` 暂存项目相对路径的文本或二进制内容。脚本成功时整批写入，失败或中止时丢弃。文件对后续 Python 和 Agent 可见，刷新前请导出。
+- 以下示例使用空闲 SIM 的 MuJoCo 上下文。在 REAL 或仿真控制被占用时 `runtime` 为空，使用设备接口读取和控制。
+
+## MuJoCo 版本
 
 Lite 使用 `@mujoco/mujoco@4.2.0` 默认单线程 WASM。当前引擎报告 `mj.mj_versionString() === "4.2.0"` 和 `mj.mj_version() === 4002000`。不同部署可用下方代码核对。
 
@@ -36,7 +53,7 @@ return {
 
 ## runtime
 
-函数参数为 `runtime, mj, model, data, extension, console`。其中 `mj` 是已加载的 WASM 模块。`model`、`data`、`extension` 分别与 `runtime` 上的同名字段引用相同。局部变量只活到本次调用结束。
+仿真上下文还提供 `runtime, mj, model, data, extension, console`。其中 `mj` 是已加载的 WASM 模块。`model`、`data`、`extension` 分别与 `runtime` 上的同名字段引用相同。局部变量只活到本次调用结束。
 
 **所有项目的四个字段**
 

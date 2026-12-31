@@ -1,3 +1,4 @@
+import { workspacePanels } from './panels.js';
 import { validateCapabilities } from './rua-capabilities.js';
 import { cameraLayout } from './cameras.js';
 import { layout } from './layout.js';
@@ -35,6 +36,7 @@ export function configuredEntry(base, source) {
       'playground.json · dynamics requires teleop=false. Teleoperation needs a workcell model with IK targets.',
     );
   layout(config);
+  workspacePanels(config);
   cameraLayout(config);
   validateCapabilities(config);
   return describeEntry(base, config);

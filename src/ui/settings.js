@@ -33,7 +33,7 @@ import { setPressed } from './choice-state.js';
 import { createUIOverlays } from './overlays.js';
 import { bindDialog } from './dialog.js';
 import { edgeViewport, observeScrollEdges } from './list.js';
-import { holidayDecorations, setHolidayDecorations, setThemeMode } from './theme.js';
+import { holidayDecorations, resetHolidayDecorations, setHolidayDecorations, setThemeMode } from './theme.js';
 import { performanceMode, defaultPerformanceMode, setPerformanceMode } from './performance-mode.js';
 import { switchInput } from './toggle-field.js';
 import './settings.css';
@@ -270,9 +270,27 @@ export function openSettings(section = 'general', provider = 'llm') {
     resetAPI();
     enableBridge(false);
     setThemeMode('auto');
-    setHolidayDecorations();
+    resetHolidayDecorations();
     setPerformanceMode(defaultPerformanceMode);
     if (locale !== 'zh') switchLanguage();
+    // The setters above also persist defaults. Remove only Lite's own preferences.
+    for (const key of Object.keys(localStorage)) {
+      if (
+        key.startsWith('metalbrew-rua:') ||
+        key.startsWith('metalbrew.cameraName.') ||
+        [
+          'metalbrew-theme',
+          'metalbrew-language',
+          'metalbrew.performanceMode',
+          'metalbrew.local-bridge',
+          'metalbrew.playground.real-rua-supervision',
+          'metalbrew.xr-mapping',
+          'metalbrew.xr.usb-device',
+          'metalbrew.xr.usb-devices',
+          'playground.explorerWidth',
+        ].includes(key)
+      ) localStorage.removeItem(key);
+    }
     sync();
     find('[data-cancel]').click();
     find('output').textContent = msg.settings.done;

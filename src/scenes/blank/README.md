@@ -31,7 +31,7 @@
    修改 camera.json 调整初始视角。
 3. 编辑 scene/ui/home_zh.html 和 home_en.html。用段落、步骤、图标、实时读数和链接组织页面。
    #chat 填入聊天草稿，#workspace 打开工作区，#file/README.md 打开文件。不要在首页内嵌脚本。
-4. 可新建 notebook.ipynb 编写 SDK 任务。复杂交互可新增 scene/scripts/index.js、physics.js、visual.js。visual.js 导出 initialize(root, invalidate)，可直接使用 Three.js。视觉扩展在 frame.reset 时恢复初始效果，详见 /docs/scene.md。
+4. scene/ 只放场景标准文件。可新建 notebooks/notebook.ipynb，独立页面放在 panels/，在 playground.json 的 panels 数组中声明。设备操作和计算脚本放在 tasks/。复杂交互可新增 scene/scripts/index.js、physics.js、visual.js。visual.js 导出 initialize(root, invalidate)，可直接使用 Three.js。视觉扩展在 frame.reset 时恢复初始效果，详见 /docs/scene.md。
    让 Agent 读取 /skills/workshop/SKILL.md、/docs/workshop.md、/assets/index.json 和 /docs/home.css，按你的目标创建和测试。
 5. 检查重置、碰撞、两种语言、导入与导出。发布会公开工作区文件，请清理凭据、私有图片和无关输出。发布前核对封面、作者、简介和社区约定。公开邮箱可留空。
 
@@ -41,7 +41,7 @@ Edit the boat position in scene/models/objects.xml and reset.
 Coordinates are metres, box sizes are half extents and the tabletop is 0.74 m high.
 Try adding the cargo body above. Set bilingual titles and summaries in playground.json.
 Keep the robot's world, bindings and visuals in sync.
-Edit both home pages, link #chat, #workspace or #file/README.md, and optionally add notebook.ipynb.
+Edit both home pages, link #chat, #workspace or #file/README.md, and optionally add notebooks/notebook.ipynb. Keep HTML panels in panels/, task scripts in tasks/, and only standard scene files in scene/.
 Ask the Agent to follow the workshop skill for simulation hooks, shared assets and testing.
 Export before refreshing. Publishing shares the workspace publicly.
 Remove secrets and private files first. A public contact email is optional.

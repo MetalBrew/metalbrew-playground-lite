@@ -116,6 +116,15 @@ else:
 loop=control(adjust,steps=1)
 assert loop.reason=="limit" and loop.steps==1 and loop.last.result.width_m>.05
 assert loop.last.action_ms>0 and loop.last.decision_ms>=0 and loop.last.sample_ms>0
+def staged(obs):
+    for i in range(2):
+        obs,last=yield "adjust","gripper",dict(opening="open",side="left")
+    return last.result.width_m
+robot.launch("control",staged,steps=2)''')
+        run('''done=robot.join()
+r=done.result
+assert done.motion=="completed" and r.reason=="stop" and r.outcome>.05
+assert r.steps==r.stages[0].steps==2 and r.stages[0].elapsed_ms>0
 assert len(history)==count''')
         prefix = 'robot.gripper("open", side="left")\n'
         page.evaluate("code => h.stream(code)", prefix)
@@ -184,13 +193,14 @@ assert info["samples"] > 0 and set(info["cameras"]) == {"head","left","right"}, 
 assert [a["op"] for a in info["actions"]][-3:] == ["keyframes","goto","gripper"], info
 r = robot.review(action=info["actions"][-3]["id"],cam=["left","head"],width=192)
 assert {row["cam"] for row in r.frames} == {"left","head"} and len(r.images) <= 12, info
-assert all("left" in row and "right" in row and row["t"] >= 0 for row in r.curve)
+assert all("left" in row and "right" in row and abs(row["time"]-r.anchor-row["t"]) < .001 for row in r.curve)
 assert all(im.shape == (108,192,3) for im in r.images)
 for name, stats in r.coverage.items():
     times = [row["time"] for row in r.frames if row["cam"] == name]
     assert (stats["selected_first"], stats["selected_last"]) == (min(times), max(times))
 assert r.frame_age_s == min(row["ago"] for row in r.frames) and r.curve_age_s == r.curve[-1]["ago"]
-assert robot.review(-1,0,cam="right").anchor == info["anchor"]""")
+r = robot.review(-1,0,cam="right")
+assert r.anchor == info["anchor"] and r.images[0].shape == (360,640,3)""")
         preview = run("p=robot.goto(by=[0,0,.02],speed=.002,dry_run=True)")
         assert "robot.launch" in preview and "10.0" in preview, preview
         receipt = run("""robot.launch("goto", by=[0,0,.01], side="left")
@@ -198,8 +208,9 @@ print(robot.join().motion)
 observe(None, detail="silent")""")
         assert "goto left" in receipt and '"error_m":' in receipt and '"width_m":' in receipt, receipt
         run("""robot.watch_grip("right")
-a = robot.launch("goto", by=[0,0,.02], speed=.002)
-done = robot.join(stop_if=lambda m: m["sensors"]["grip.right"].get("time",0) > a.time+.4)
+t0 = robot.monitor()["time"]
+a = robot.launch("goto", by=[0,0,.02], speed=.002, stop_if=lambda m: m["sensors"]["grip.right"].get("time",0) > t0+.4)
+done = robot.join()
 assert done.motion == "interrupted" and done.time < a.time + 2, done
 r = robot.review(-.5,0,event=done.event,cam="left")
 assert r.anchor == done.time and r.action == done.action and r.curve
@@ -512,7 +523,7 @@ assert placement.error_m < .004""")
         return ['cylinder', 'pad'].map(id => bodies.find(b => b.name === 'objects/' + id).position);
     }""")
     page.wait_for_function("host.runtime().status().simulation.robot.task === null")
-    assert page.evaluate("host.runtime().status().simulation.robot.state") == "IDLE"
+    assert page.evaluate("host.runtime().status().simulation.robot.state") == "RUN"
     xy = dist(cylinder[:2], pad[:2])
     height = cylinder[2] - pad[2]
     if xy > 0.005 or abs(height - 0.0314) > 0.002:

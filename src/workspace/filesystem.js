@@ -111,7 +111,7 @@ del refresh_workspace
       py.runPython(`
 import sys
 sys.dont_write_bytecode = True
-sys.path[:] = dict.fromkeys(['/workspace', '/workspace/scene', '/home/pyodide', *sys.path])
+sys.path[:] = dict.fromkeys(['/workspace', '/workspace/tasks', '/home/pyodide', *sys.path])
 `);
       mirror = new Map();
       stamps.clear();

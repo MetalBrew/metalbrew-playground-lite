@@ -7,12 +7,13 @@ import * as customIcons from '../../src/ui/custom-icons.js';
 import { archiveWorkspace } from '../../src/workspace/store.js';
 import { decodeIdle, idlePreview } from '../../src/simulation/idle.js';
 import { createRobot, servoPower } from '../../src/simulation/robot.js';
+import { workspacePanels } from '../../src/workspace/panels.js';
 import { randomUUID } from '../../src/authoring/uuid.js';
 
 const scenes = new URL('../../src/scenes/', import.meta.url);
 const read = (path) => readFileSync(new URL(path, scenes), 'utf8');
 const ids = readdirSync(scenes).filter(
-  (id) => /^[ABC]\d\d_/.test(id) && existsSync(new URL(id + '/playground.json', scenes)),
+  (id) => /^[ABCE]\d\d_/.test(id) && existsSync(new URL(id + '/playground.json', scenes)),
 );
 
 test('workspace modules can allocate IDs on HTTP origins without crypto.randomUUID', (t) => {
@@ -23,97 +24,81 @@ test('workspace modules can allocate IDs on HTTP origins without crypto.randomUU
 
 const idle = decodeIdle(readFileSync(new URL('../simulation/idle.npz', scenes)));
 
-test('SIM returns to idle when an app releases control', () => {
+test('SIM keeps the measured pose in RUN and only returns on explicit exit', () => {
   const data = { time: 0, qpos: [0, 0], qvel: [0, 0], ctrl: [] };
   const meta = {
-    joints: ['right_shoulder_pitch_joint', 'right_shoulder_roll_joint'],
+    joints: ['right_elbow_joint', 'left_elbow_joint'],
+    gains: [
+      [80, 2],
+      [90, 3],
+    ],
     qadr: [0, 1],
     dofs: [0, 1],
-    home: [-0.56, -0.33],
-    hand_q: [],
     dt: 0.002,
   };
   const robot = createRobot(meta, data);
   robot.initialize(idle);
-  const first = data.qpos.slice();
-  assert.equal(robot.state, 'IDLE');
-  assert.equal(robot.task, null);
-  assert.ok(robot.acquire('playground'));
-  assert.equal(robot.status().phase, 'enter_app');
-  assert.equal(robot.acquire('teleop'), false);
-  data.time = 1.25;
-  assert.equal(robot.update().position[0], first[0] + 0.15625 * (meta.home[0] - first[0]));
-  data.time = 2.5;
-  const midpoint = robot.update().position.slice();
-  assert.ok(Math.abs(midpoint[1] - (first[1] + meta.home[1]) / 2) < 1e-12);
-  data.qpos = meta.home.slice();
-  data.time = 5;
+  const first = [...data.qpos];
+  assert.equal(robot.snapshot(), null);
+  data.qpos = [0.5, 0.6];
+  assert.ok(robot.start());
+  assert.deepEqual([...robot.hold], [0.5, 0.6]);
+  assert.equal(robot.status(0.01, 'workspace').hz, 100);
+  data.time = 53;
   robot.update();
-  assert.equal(robot.state, 'RUN');
-  assert.equal(robot.status(0.01).hz, 100);
-  assert.ok(robot.acquire('playground'));
-  data.time = 71;
-  assert.equal(robot.update(), null);
-  assert.equal(robot.status().elapsed, 66);
-  robot.release('teleop');
-  assert.equal(robot.task, 'playground');
-  robot.release('playground');
-  assert.equal(robot.task, null);
-  assert.equal(robot.state, 'IDLE');
-  assert.deepEqual([...robot.update().position], meta.home);
-  data.time += 5;
+  assert.ok(robot.start());
+  assert.equal(robot.status().elapsed, 53);
+  assert.equal(robot.status().task, null);
+  assert.equal(robot.status().application, 'playground');
+  robot.exit();
+  assert.equal(robot.phase, 'return_idle');
+  assert.equal(robot.snapshot(), null);
+  data.time += 2.5;
+  assert.ok(Math.abs(robot.update().position[0] - (first[0] + 0.5) / 2) < 1e-12);
+  data.time += 2.5;
   assert.deepEqual([...robot.update().position], first);
-  assert.equal(robot.acquire(''), false);
-  assert.ok(robot.acquire('teleop'));
-  assert.equal(robot.state, 'BUSY');
-  assert.equal(robot.task, 'teleop');
-  robot.release('teleop');
-  assert.equal(robot.task, null);
   robot.fault('Invalid torque');
-  assert.equal(robot.state, 'FAULT');
   assert.equal(robot.status().error, 'Invalid torque');
-  assert.equal(robot.acquire('playground'), false);
+  assert.equal(robot.start(), false);
 });
 
-test('both arms follow OS interpolation from the measured pose, including an interrupted start', () => {
-  const joints = idle.joints,
-    qadr = joints.map((_, i) => i);
-  const home = joints.map((name, i) => (name.endsWith('elbow_joint') ? 1.45 : i % 2 ? -0.56 : 0.33));
-  const data = { time: 0, qpos: [], qvel: qadr.map((i) => 0.01 * (i - 7)), ctrl: [] };
-  const robot = createRobot({ joints, home, qadr, dofs: qadr, dt: 0.002 }, data);
-  robot.initialize(idle);
-  robot.acquire('teleop');
-  function check(at) {
-    data.time = at;
-    const { position, velocity } = robot.update();
-    const t = at / 5,
-      u = 1 - t;
-    for (const i of qadr) {
-      const delta = home[i] - data.qpos[i],
-        v0 = data.qvel[i];
-      const q = data.qpos[i] + delta * t * t * (3 - 2 * t) + 5 * t * u * u * v0;
-      const v = (delta * 6 * t * u) / 5 + v0 * u * (1 - 3 * t);
-      assert.ok(Math.abs(position[i] - q) < 1e-12);
-      assert.ok(Math.abs(velocity[i] - v) < 1e-12);
-    }
-    return { qpos: Array.from(position), qvel: Array.from(velocity) };
-  }
-  check(0);
-  Object.assign(data, check(2));
-  robot.release('teleop');
-  assert.deepEqual([...robot.hold], data.qpos);
-  assert.equal(robot.task, null);
-  assert.equal(robot.state, 'IDLE');
-  assert.deepEqual([...robot.update().position], data.qpos);
-  assert.ok(robot.acquire('rua'));
-  assert.equal(robot.state, 'RUN');
-  assert.deepEqual([...robot.hold], data.qpos);
-  data.time += 5;
-  assert.equal(robot.update(), null);
-  assert.equal(robot.state, 'RUN');
-  assert.equal(robot.status().task, 'rua');
-  robot.release('rua');
-  assert.equal(robot.state, 'IDLE');
+test('RUN config survives controller changes and restores measured angles independently', () => {
+  const data = { time: 0, qpos: [0.1, 0.2], qvel: [0, 0], ctrl: [] };
+  const meta = {
+    joints: ['left', 'right'],
+    gains: [
+      [80, 2],
+      [90, 3],
+    ],
+    qadr: [0, 1],
+    dofs: [0, 1],
+    dt: 0.002,
+  };
+  const robot = createRobot(meta, data);
+  const position = [...data.qpos];
+  robot.start();
+  const initial = robot.snapshot();
+  robot.configure({ joints: ['right'], kp: [0], transition: 1, compensation_source: 'feedback' }, position);
+  data.time = 0.5;
+  robot.update();
+  assert.equal(robot.snapshot().right.kp, 45);
+  assert.equal(robot.snapshot().right.transitioning, true);
+  data.time = 1;
+  robot.update();
+  assert.equal(robot.status(0.01, 'agent').task, 'agent');
+  robot.start();
+  assert.equal(robot.snapshot().right.kp, 0);
+  assert.equal(robot.groups.length, 2);
+  assert.deepEqual(robot.snapshot().left, initial.left);
+  data.qpos = [0.4, 0.9];
+  robot.configure({ joints: ['right'], reset: true, transition: 0, target: 'measured' }, position);
+  assert.deepEqual([...robot.hold], [0.1, 0.9]);
+  assert.deepEqual(position, [0.1, 0.9]);
+  assert.deepEqual(robot.snapshot(), initial);
+  robot.configure({ joints: ['left'], kp: [12], transition: 0 }, position);
+  robot.exit();
+  robot.start();
+  assert.deepEqual(robot.snapshot(), initial);
 });
 
 test('OS idle recording loops every 18 seconds', () => {
@@ -130,6 +115,7 @@ test('default IDLE uses the OS absolute first frame, rate, velocity and both end
     const data = { time: 0, qpos: [-0.6], qvel: [0], ctrl: new Float64Array(count) };
     const meta = {
       joints: ['right_elbow_joint'],
+      gains: [[40, 1]],
       qadr: [0],
       dofs: [0],
       hand_a: [hand],
@@ -172,8 +158,8 @@ test('default IDLE uses the OS absolute first frame, rate, velocity and both end
     );
     data.time = idle.frames / idle.fps;
     assert.equal(robot.update().position[0], idle.position[elbow]);
-    assert.ok(robot.acquire('playground'));
-    assert.equal(robot.phase, 'enter_app');
+    assert.ok(robot.start());
+    assert.equal(robot.phase, null);
   }
 });
 
@@ -207,7 +193,7 @@ test('SIM ramps down, releases motor forces, then starts waist before arms', () 
   robot.standby();
   assert.equal(robot.state, 'BUSY');
   assert.equal(robot.status().phase, 'ramp_down');
-  assert.equal(robot.acquire('playground'), false);
+  assert.equal(robot.start(), false);
   const sample = (time) => {
     data.time = time;
     robot.update();
@@ -219,7 +205,7 @@ test('SIM ramps down, releases motor forces, then starts waist before arms', () 
   assert.deepEqual(sample(6), [0, 1, 0, 0]);
   assert.equal(robot.state, 'STBY');
   assert.equal(robot.status().hz, null);
-  assert.equal(robot.acquire('teleop'), false);
+  assert.equal(robot.start(), false);
   const restored = createRobot(meta, data);
   restored.initialize(idle);
   restored.restore(robot.checkpoint());
@@ -241,7 +227,7 @@ test('SIM ramps down, releases motor forces, then starts waist before arms', () 
     [waist, idle.position[idle.joints.indexOf('right_elbow_joint')]],
   );
   assert.equal(robot.state, 'IDLE');
-  assert.ok(robot.acquire('playground'));
+  assert.ok(robot.start());
 });
 
 test('hand power leaves independent lift and scene servos alone and restores model gains', () => {
@@ -266,6 +252,12 @@ test('all workspace scenes include both local home pages, a single environment a
   assert.ok(ids.length);
   for (const id of ids) {
     const config = JSON.parse(read(id + '/playground.json'));
+    const panels = workspacePanels(config, (path) => read(id + '/' + path));
+    for (const { path } of panels) {
+      const file = id + '/' + path;
+      for (const [, name] of read(file).matchAll(/<(?:script|link).*?(?:src|href)="([^"]+)"/g))
+        assert.ok(existsSync(new URL(name, new URL(file, scenes))), name);
+    }
     assert.equal(config.scene, 'scene/models/world.xml', id);
     assert.equal(config.objects, 'scene/models/objects.xml', id);
     if (config.demo) {
@@ -278,6 +270,7 @@ test('all workspace scenes include both local home pages, a single environment a
       assert.ok(config.title[lang] && config.summary[lang], id);
       assert.equal(config.home.replace('{lang}', lang), 'scene/ui/home_' + lang + '.html');
       assert.match(html, /<h1>.+<\/h1>/, id);
+      for (const { path } of panels) assert.ok(html.includes('#file/' + path), id);
       for (const [, name] of html.matchAll(/data-icon="([^"]+)"/g)) {
         assert.ok(
           Object.hasOwn(customIcons, name) ||
@@ -300,8 +293,8 @@ test('all workspace scenes include both local home pages, a single environment a
       assert.equal(html.includes('href="#teleop"'), config.teleop, id);
       assert.equal(html.includes('href="#demo"'), Boolean(config.demo), id);
       assert.equal(
-        html.includes('#file/notebook.ipynb'),
-        existsSync(new URL(id + '/' + lang + '/notebook.ipynb', scenes)),
+        html.includes('#file/notebooks/notebook.ipynb'),
+        existsSync(new URL(id + '/notebooks/' + lang + '/notebook.ipynb', scenes)),
         id,
       );
     }
@@ -458,4 +451,28 @@ test('lab previews map the desktop cycle onto the motion editor joint order', ()
   const offset = idle.fps * 40;
   assert.deepEqual([...pose.slice(19, 39)], [...idle.wuji_hand2.slice(offset + 20, offset + 40)]);
   assert.deepEqual([...pose.slice(39)], [...idle.wuji_hand2.slice(offset, offset + 20)]);
+});
+
+test('HTML panels keep manifest order and reject invalid paths, duplicates and missing pages', () => {
+  assert.deepEqual(workspacePanels({}), []);
+  const first = { path: 'panels/a.html', title: { zh: '采集', en: 'Capture' } };
+  const second = { path: 'panels/tools.html', title: 'Tools' };
+  const panels = [first, second];
+  assert.deepEqual(
+    workspacePanels({ panels }, () => '<main/>'),
+    panels,
+  );
+  assert.throws(() => workspacePanels({ panels }, () => undefined), /Missing panel/);
+  for (const invalid of [
+    null,
+    {},
+    [first, first],
+    [
+      { ...first, path: 'panels/../page.html' },
+      { ...first, path: 'scene/ui/a.html' },
+    ],
+    [{ ...second, path: 'panels/script.js' }],
+    [{ ...first, title: {} }],
+  ])
+    assert.throws(() => workspacePanels({ panels: invalid }));
 });

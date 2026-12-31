@@ -29,12 +29,13 @@
 | 文件 | 编辑方式 |
 | --- | --- |
 | playground.json | title 和 summary 提供 zh、en。home 使用 scene/ui/home_{lang}.html。scene 和 objects 指向模型入口。mode、model、teleop、real 描述工位与能力。每台机器人的机型和末端写在 robots[].model 和 robots[].effector。 |
-| README.md、notebook.ipynb | 说明场景目标、复现步骤、依赖、素材作者及许可。Notebook 可选。用稳定的 cell id，重启后从第一格运行。 |
+| README.md、notebooks/notebook.ipynb | 说明场景目标、复现步骤、依赖、素材作者及许可。Notebook 可选。用稳定的 cell id，重启后从第一格运行。 |
+| panels/、tasks/ | [工作区面板](formats/playground.md#工作区面板)的 HTML、CSS 和页面 JS 放在 panels/。Worker JS 和 Python 任务脚本放在 tasks/。scene/ 仅放场景标准文件。 |
 | scene/models/world.xml、objects.xml | 前者是基础世界，后者放可独立应用的增量物体、灯、相机与约束。主世界网格相对 scene/，增量 CAD、网格和 PNG 相对物体文件所在目录。 |
 | scene/models/robot.json、scene.gltf、camera.json | 动力学关节 home、工作站 initial.qpos 与控制映射随模型而定。同步维护 glTF 节点、网格、关节索引。camera.position 与 target 是渲染器的相机和目标。需要时检查 mounts.xml 中的任务附件和 poses.json 中的起始姿态。 |
 | scene/ui/ | home_zh.html、home_en.html、可选 panel.css 和 preview.webp。预览图随 ZIP 导出。 |
 | scene/assets/ | 例程独有网格、纹理、说明及授权文件。自定义脚本可从 @lite/assets 导入 asset 后调用 asset('label.png')。 |
-| scene/scripts/ | 需要定制时再增加页面、物理、渲染模块或 Python 脚本。 |
+| scene/scripts/ | 仅放首页、物理、渲染、录制等场景标准扩展。 |
 | scene/teleop/ | 可选 demo.json 与 demo.mbxr。清单的 file 使用工作区路径。轨迹须与模型、物体顺序和末端一致。 |
 
 新道具优先保留 CAD、MJCF、参数化脚本或可读网格。可将内置刚体[导出为局部网格](scene.md#编辑和复用几何)，按需用于物理、视觉或位姿精修。发布前按下文核查中间副本。
@@ -86,7 +87,7 @@ RUA 会话只通过相机与机器人自身反馈观察，适合验证不依赖�
 ```
 
 聊天链接填入草稿。#workspace 打开文件面板。#teleop、#teleop/headset 和 #demo 需要匹配的遥操或录制能力。
-按钮 data-run 指向工作区 Python 文件，只由用户在空闲 SIM 中点击运行。
+按钮 data-run 指向工作区 .py 或 .js 文件，只由用户在空闲 SIM 中点击运行。
 
 ### 动态行为
 

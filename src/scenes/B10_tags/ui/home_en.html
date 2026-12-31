@@ -1,7 +1,7 @@
 <h1>AprilTag localization</h1>
 
 <p>
-  The head camera sees two black and white squares. These are <strong>AprilTags</strong>. Each pattern encodes
+  The camera sees two black and white squares. These are <strong>AprilTags</strong>. Each pattern encodes
   an ID, so the robot can tell the cylinder and coaster apart even if they swap places.
 </p>
 
@@ -10,7 +10,7 @@
   <div class="guide-stat"><strong>Tag 2</strong>Center of coaster</div>
 </div>
 
-<a class="guide-card" href="#file/notebook.ipynb">
+<a class="guide-card" href="#file/notebooks/notebook.ipynb">
   <i data-icon="Notebook"></i>
   <span
     ><strong>Open notebook</strong><small>Detect both tags in SIM and measure their separation</small></span
@@ -21,7 +21,8 @@
 <h2><i data-icon="Ruler"></i>Across the table or through space?</h2>
 
 <p>
-  Run <code>robot.head.tags()</code> to get two sets of coordinates. Each gives a tag center relative to the
+  In SIM, the right arm moves into position for a close-up with the wrist camera. A real robot uses its head camera.
+  The camera’s <code>tags()</code> method gives two sets of coordinates. Each gives a tag center relative to the
   robot base in meters. The final cell uses <code>math.dist</code> to measure the straight line between them.
 </p>
 

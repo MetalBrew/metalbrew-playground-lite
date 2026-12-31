@@ -145,7 +145,9 @@ test('Workspace tools are discoverable, runtime scoped and independent of notebo
   await assert.rejects(bound.call('run', { code: 'print(1)' }), /differs/);
   await assert.rejects(bound.call('run', { code: 'print(1)', runtime: 'Test' }), /read-only/);
   state.robots = [];
-  await assert.rejects(call('read_file', { path: '/skills/rua/SKILL.md' }));
+  const rua = await call('read_file', { path: '/skills/rua/SKILL.md' });
+  assert.match(rua.text, /RUA\(instance=robot_id\)/);
+  assert.doesNotMatch(rua.text, /robot\.(gripper|hands)\(/);
   const video = await mount({
     motion: { video: true },
     lab: null,
@@ -172,14 +174,14 @@ test('Workspace tools are discoverable, runtime scoped and independent of notebo
     assert.ok(d01[name], name);
 });
 
-test('run and scene_command use the live idle SIM and disappear or narrow in REAL', async (t) => {
+test('run uses the same JavaScript session in SIM and REAL while scene_command stays in SIM', async (t) => {
   const { mount, state, project, server } = await workspace(t);
   const { sceneCommand } = await server.ssrLoadModule('/src/scenes/C02_desk_tidy/scripts/index.js');
   state.simulation = { deskSeed: 42 };
   const { call, current } = await mount({
     sceneCommand,
+    runJavaScript: async (code) => ({ code }),
     lab(input) {
-      if (input.action === 'javascript') return { code: input.code };
       assert.equal(input.action, 'scene_command');
       assert.deepEqual(input.message, { type: 'desk-layout', seed: 43, reference: false });
       state.simulation = { deskSeed: input.message.seed };
@@ -202,7 +204,8 @@ test('run and scene_command use the live idle SIM and disappear or narrow in REA
   state.backend = 'real';
   assert.ok(!(await current()).scene_command);
   await assert.rejects(sim.scene_command.run({ action: 'reference' }), /unavailable/);
-  await assert.rejects(call('run', js));
+  assert.deepEqual(await call('run', js), { code });
+  assert.deepEqual(await call('run', { path: 'probe.js' }), { code });
   assert.deepEqual(await call('run', { code: 'print(1)' }), { code: 'print(1)' });
 });
 
@@ -359,7 +362,10 @@ test('RUA guidance follows the bound tools, including mixed and bare wrists', as
       for (const name of names)
         assert.equal(guide.includes('robot.' + name + '('), Object.values(robot.tools).includes(tool), name);
   }
-  assert.equal(skillText('rua', runtime), undefined);
+  const global = skillText('rua', runtime);
+  assert.match(global, /robot\.hand_pose\(/);
+  assert.match(global, /robot\.gripper\(/);
+  assert.doesNotMatch(global, /robot\.(review|launch|watch_hand|watch_grip)\(|team\./);
   assert.doesNotMatch(skillText('rua', runtime, state.robots[1], { recording: false }), /robot.review/);
 });
 

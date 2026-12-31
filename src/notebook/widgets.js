@@ -61,7 +61,7 @@ class OutputView extends base.DOMWidgetView {
       ...this.model.get('outputs').map((item) => {
         if (!item.data) return renderTextOutput(item);
         const widget = item.data[widgetViewMime];
-        return widget ? manager.render(widget, item.data) : renderBundle(item.data);
+        return widget ? manager.render(widget, item.data) : renderBundle(item.data, item.metadata);
       }),
     );
   }

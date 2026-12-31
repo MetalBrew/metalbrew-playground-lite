@@ -429,9 +429,9 @@ export function createStudio({ stage, environment, generation, resource, progres
     if (!real) updateClock();
   }
   let sequence = 0;
-  function sendMotion(done, stationary = done) {
-    const { positions, bias } = robot;
-    motionStream.frame({ sequence, positions, torque: bias.compute(positions, stationary), done });
+  function sendMotion(done) {
+    const { positions } = robot;
+    motionStream.frame({ sequence, positions, done });
   }
   const runClock = motionClock((now) => {
     step(now);
@@ -461,11 +461,10 @@ export function createStudio({ stage, environment, generation, resource, progres
       visual.setEnvironmentGhosted(real);
       stage.invalidate();
     },
-    send(type, { pose, real, target, dynamics }) {
+    send(type, { pose, real, target }) {
       if (pose) {
-        robot.bias.configure(dynamics);
         robot.setPose(pose);
-        sendMotion(false, true);
+        sendMotion(false);
       }
       transition = createPoseTransition(robot.positions, target, robot.jointNames);
       lastStep = performance.now();

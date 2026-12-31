@@ -1,6 +1,6 @@
 # 运动控制 / Motion control
 
-Bind one Robot per instance.
+Use Robot(instance=id) for control loops. For synchronous actions, IK previews and camera feedback use RUA(instance=id) from /skills/rua/SKILL.md.
 Only inside the Lite SIM branch (`if __SIM__:`), use from metalbrew import scene.
 Use scene.run([a, b], step, duration=seconds) for simultaneous targets and scene.local_pose(b,
 scene.world_pose(a, pose)) to convert a pose between bases.

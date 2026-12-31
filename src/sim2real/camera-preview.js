@@ -1,6 +1,8 @@
+import { drawRectified } from './rectify.js';
 import { msg } from '../locales/index.js';
 
-export function streamCamera(connection, name, canvas, onError, painted) {
+export function streamCamera(channel, canvas, onError, painted) {
+  const { connection, name } = channel;
   const context = canvas.getContext('2d');
   let unsubscribe, decoder, stalled, resizeTimer;
   let visible = false;
@@ -47,6 +49,8 @@ export function streamCamera(connection, name, canvas, onError, painted) {
       output(frame) {
         try {
           draw(frame);
+        } catch (error) {
+          fail(error);
         } finally {
           frame.close();
         }
@@ -90,7 +94,7 @@ export function streamCamera(connection, name, canvas, onError, painted) {
         height = bitmap.displayHeight ?? bitmap.height;
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;
-      context.drawImage(bitmap, 0, 0);
+      drawRectified(context, bitmap, channel.intrinsics);
     }
     painted?.();
   }

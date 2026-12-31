@@ -39,7 +39,7 @@ export function tokenCount(value) {
   return Number.isSafeInteger(n) && n > 1 ? n : undefined;
 }
 
-export function contextBudget(config, meta = {}) {
+export function contextBudget(config, meta = {}, rua = false) {
   const first = (...values) => values.map(tokenCount).find(Boolean);
   const window = first(
     meta.context_length,
@@ -57,12 +57,15 @@ export function contextBudget(config, meta = {}) {
   const headroom = first(meta.output_reserve, meta.reserved_output_tokens);
   const suggested = first(meta.auto_compact_token_limit, headroom && context - headroom);
   const requested = tokenCount(config.threshold);
-  const threshold = Math.min(
-    [requested, suggested].find((value) => value < context) ?? Math.floor(context * 0.9),
+  const inputLimit = Math.min(
     first(meta.max_input_tokens, meta.inputTokenLimit) ?? Infinity,
     headroom < context ? context - headroom : context,
   );
-  return {
+  const threshold = Math.min(
+    [requested, suggested].find((value) => value < context) ?? Math.floor(context * 0.9),
+    inputLimit,
+  );
+  const limits = {
     context,
     threshold,
     contextSource: custom === context ? 'manual' : window ? 'provider' : 'fallback',
@@ -73,6 +76,13 @@ export function contextBudget(config, meta = {}) {
           ? 'provider'
           : 'automaticThreshold',
   };
+  if (rua) {
+    // Leave room to defer automatic compaction even when the configured threshold is very high.
+    limits.hard = Math.min(Math.floor(context * 0.97), inputLimit);
+    limits.passive = Math.min(threshold, Math.floor(limits.hard * 0.95));
+    limits.soft = Math.min(Math.floor(context * 0.7), Math.floor(limits.passive * 0.85));
+  }
+  return limits;
 }
 
 function advertised(item) {

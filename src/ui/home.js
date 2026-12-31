@@ -16,9 +16,9 @@ export function homePath(config, lang) {
   return config.home.replace('{lang}', lang);
 }
 
+export const panelStyles = [theme, controls].join('\n').replace(/^@import .*$/gm, '');
 const styles = [
-  theme,
-  controls,
+  panelStyles,
   introduction,
   workspace,
   guide,
@@ -44,7 +44,7 @@ async function panelIcons(html) {
 }
 
 const fonts = new Map();
-function panelFonts(text) {
+export function panelFonts(text) {
   const codes = new Set([...text].map((c) => c.codePointAt(0)));
   const subsets = [];
   for (const sheet of document.styleSheets) {

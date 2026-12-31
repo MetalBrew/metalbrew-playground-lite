@@ -1,9 +1,11 @@
 # 自动化例程
 
-[SDK 速查](../../src/create/docs/sdk.md) · [圆柱取放](../../src/scenes/C01_tag_pick/zh/notebook.ipynb) ·
+[SDK 速查](../../src/create/docs/sdk.md) · [圆柱取放](../../src/scenes/C01_tag_pick/notebooks/zh/notebook.ipynb) ·
 [打印件与场景](../../src/scenes/shared/build/tags/)
 
-C01 在 SIM 加载和重置时改变两件道具的平面位置，运行 Notebook 不重置摆位。`robot.motion()` 内先确认两个标签可见，从 1 号标签计算抓点；`arm.pick_place(pick, locate_pad)` 抬起后调用 `locate_pad`，只用新画面的 2 号标签计算放点。标签缺失不复用旧坐标。
+B10 和 C01 在 SIM 中将腕部相机移至观察位，使用近景 RGB-D 识别标签，避开待机时的手臂遮挡和头部广角画面中的小标签。REAL 沿用头部相机，无需为拍照移动手臂。
+
+C01 在 SIM 加载和重置时改变两件道具的平面位置，运行 Notebook 不重置摆位。`robot.motion()` 内先确认两个标签可见，从 1 号标签计算抓点。`arm.pick_place(pick, locate_pad)` 抬起后调用 `locate_pad`，只用新画面的 2 号标签计算放点。标签缺失不复用旧坐标。
 1 号和 2 号均为 36h11，黑框外边长 24 mm。夹爪朝下，抓取高度取顶面下方 16 mm，落座高度取槽底上方 44 mm，给连杆夹爪底座留出间隙。左夹爪作业时把道具放在左臂可达区。
 重跑前移开圆柱露出两个标签，或重置场景。
 

@@ -1,0 +1,186 @@
+* {
+  box-sizing: border-box;
+}
+[hidden],
+#message:empty {
+  display: none !important;
+}
+html {
+  scrollbar-width: thin;
+}
+body {
+  margin: 0;
+  padding: 20px;
+  line-height: 1.6;
+}
+header,
+#meter,
+label,
+ol {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+h1,
+h2,
+p,
+ol {
+  margin: 0;
+}
+h1 {
+  font-size: var(--text-panel-title);
+  flex: 1;
+}
+h2 {
+  font-size: var(--text-card-title);
+  line-height: 1.5;
+}
+p {
+  margin: 6px 0 16px;
+  color: var(--muted);
+}
+small,
+summary,
+output,
+li,
+pre {
+  font-size: var(--text-compact);
+  color: var(--muted);
+}
+ol {
+  list-style: none;
+  padding: 0;
+  margin: 20px 0;
+  gap: 6px;
+}
+li {
+  flex: 1;
+  padding-top: 6px;
+  border-top: 3px solid var(--border);
+  text-align: center;
+}
+li.done {
+  border-color: var(--accent-ink);
+}
+li[aria-current] {
+  font-weight: var(--weight-heading);
+  color: var(--accent-ink);
+  border-color: currentColor;
+}
+#art,
+img {
+  width: 100%;
+  margin: 4px auto 20px;
+  border-radius: var(--radius-card);
+}
+#art {
+  color: var(--ink);
+  background: var(--surface-low);
+  padding: 14px;
+}
+svg {
+  display: block;
+  width: 100%;
+  max-height: 165px;
+  overflow: visible;
+}
+#meter {
+  margin: 8px 0 14px;
+}
+progress {
+  accent-color: var(--accent-ink);
+  height: 6px;
+  flex: 1;
+  min-width: 0;
+  border: none;
+  border-radius: 4px;
+  overflow: hidden;
+}
+progress::-webkit-progress-bar {
+  background: var(--surface-hover);
+}
+progress::-webkit-progress-value {
+  background: var(--accent-ink);
+}
+#count {
+  font-family: var(--font-mono);
+}
+label {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+input,
+select,
+button {
+  padding: 8px 14px;
+  min-height: 40px;
+  border-radius: var(--radius-control);
+}
+input,
+select {
+  background: var(--surface-inset);
+  border: 1px solid var(--border-soft);
+  color: inherit;
+}
+input {
+  width: 6em;
+}
+button {
+  width: 100%;
+  margin-top: 8px;
+}
+button:enabled:hover {
+  background: var(--button-hover-background, var(--card-hover));
+}
+button:enabled:active {
+  transform: scale(0.98);
+}
+details {
+  margin-top: 18px;
+  border-top: 1px solid var(--border-soft);
+}
+summary {
+  padding: 12px 0;
+}
+#tools button {
+  background: transparent;
+  text-align: left;
+  font-weight: var(--weight-body);
+  margin: 0;
+}
+#tools button:enabled:hover {
+  background: var(--surface-hover);
+}
+#message,
+pre {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 12px 0;
+}
+pre {
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: var(--surface-low);
+  color: var(--text);
+}
+#message.error {
+  color: var(--danger);
+}
+@media (max-width: 360px) {
+  body {
+    padding: 14px;
+  }
+}
+@media (pointer: coarse) {
+  button,
+  input,
+  select {
+    min-height: 44px;
+  }
+}
+#board circle.next {
+  fill: var(--accent-ink);
+  stroke: var(--accent-ink);
+  stroke-width: 4px;
+}

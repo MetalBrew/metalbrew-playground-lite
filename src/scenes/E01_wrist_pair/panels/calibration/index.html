@@ -1,0 +1,82 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header>
+      <h1 data-en="Wrist cameras">双腕相机互标</h1>
+      <small id="device"></small>
+    </header>
+    <ol>
+      <li data-en="Setup">准备</li>
+      <li data-en="Mount">装夹</li>
+      <li data-en="Capture">采集</li>
+      <li data-en="Verify">验证</li>
+    </ol>
+    <main>
+      <div id="art">
+        <svg viewBox="0 0 320 144" role="img" aria-label="L10 / R11">
+          <defs>
+            <g id="wrist" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round">
+              <rect x="-36" y="3" width="72" height="25" rx="9" />
+              <circle cy="15.5" r="7" />
+              <circle cy="15.5" r="3" fill="currentColor" />
+              <path d="M-26 33v31h11V41M26 33v31H15V41" />
+              <path
+                d="M0 58V37m-8 8 8-8 8 8"
+                stroke="var(--accent-ink)"
+                stroke-width="3"
+                stroke-linecap="round"
+              />
+              <rect x="-37" y="69" width="74" height="70" rx="8" fill="var(--surface-soft)" />
+              <rect x="-27" y="77" width="54" height="54" rx="3" stroke-width="5" />
+            </g>
+          </defs>
+          <g
+            font-family="var(--font-mono)"
+            font-size="19"
+            font-weight="700"
+            text-anchor="middle"
+            fill="currentColor"
+          >
+            <g id="left">
+              <use href="#wrist" x="88" />
+              <text x="88" y="111">L10</text>
+            </g>
+            <g id="right">
+              <use href="#wrist" x="232" />
+              <text x="232" y="111">R11</text>
+            </g>
+          </g>
+        </svg>
+      </div>
+      <img id="image" hidden alt="AprilTag" />
+      <div id="meter" hidden><progress value="0"></progress><output id="count"></output></div>
+      <h2 id="next"></h2>
+      <p id="hint"></p>
+      <label id="setup"
+        ><span data-en="Batch">记录组</span>
+        <input id="batch" type="number" min="1" max="9999" value="1" required />
+      </label>
+      <label id="method" hidden
+        ><span data-en="Mode">拍摄方式</span
+        ><select id="mode">
+          <option value="auto" data-en="Automatic">全自动</option>
+          <option value="step" data-en="Single step">半自动 · 单步</option>
+        </select></label
+      >
+      <pre id="report" hidden></pre>
+      <output id="message" role="status"></output>
+      <button class="primary" id="action"></button>
+      <button id="hold" hidden data-en="Restore position control">恢复位置控制</button>
+      <button id="stop" class="danger-action" hidden data-en="Stop">停止</button>
+      <details>
+        <summary data-en="More actions">更多操作</summary>
+        <div id="tools"></div>
+      </details>
+    </main>
+    <script src="panel.js"></script>
+  </body>
+</html>

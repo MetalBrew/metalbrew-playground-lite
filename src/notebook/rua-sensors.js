@@ -2,7 +2,7 @@ import { wallTime } from '../create/rua/clock.js';
 import { jawGeometry } from '../simulation/robot.js';
 import { roiTracker } from '../vision/roi-tracker.js';
 
-function gripSample({ time, drive, effort }) {
+export function gripSample({ time, drive, effort }) {
   const width = Number.isFinite(drive)
     ? 0.105 - 2 * jawGeometry(Math.max(0, Math.min(2.5290127834954, drive))).travel
     : null;

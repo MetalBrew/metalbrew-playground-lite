@@ -247,6 +247,7 @@ export function createRobotPanel({
   host,
   change,
   state,
+  statusChanged,
   control,
   pairing,
   switchMode,
@@ -412,6 +413,7 @@ export function createRobotPanel({
     pathChoice;
   const { devices } = pool;
   function refresh() {
+    statusChanged?.();
     const controlling = !pending && remote && (selected?.running || selected?.acquiring);
     stopControl.closest('.sim2real-section').inert = !controlling;
     const copy = msg.robot;

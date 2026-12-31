@@ -134,3 +134,38 @@ test('An active code spans time buckets and is reusable only after expiry', asyn
   assert.equal(next.code, original.code);
   assert.notEqual(next.room, original.room);
 });
+
+test('REAL intrinsics persist per device and lens with one pinhole model', async (t) => {
+  const data = new Map();
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key) => data.get(key),
+      setItem: (key, value) => data.set(key, value),
+      removeItem: (key) => data.delete(key),
+    },
+  });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    else delete globalThis.localStorage;
+  });
+  const { cameraProfile, onboardIntrinsics } = await import('../../src/sim2real/intrinsics.js');
+  const profile = cameraProfile('device-a', 'left');
+  const builtin = profile.current;
+  const value = { ...builtin, D: Array(8).fill(0) };
+  profile.set({ parameters: value });
+  assert.deepEqual(onboardIntrinsics('device-a', 'observation.images.left_wrist'), value);
+  assert.equal(onboardIntrinsics('device-a', 'external/Top'), undefined);
+  assert.equal(cameraProfile('device-a', 'right').custom, false);
+  assert.equal(cameraProfile('device-b', 'left').current, builtin);
+  const reload = await import('../../src/sim2real/intrinsics.js?reload');
+  assert.deepEqual(reload.cameraProfile('device-a', 'left').current, value);
+  for (const file of [{ ...value, fisheye: true }, { ...value, D: Array(5).fill(0) }, { left: value }]) {
+    assert.throws(() => profile.set(file));
+    assert.deepEqual(profile.current, value);
+  }
+  profile.set();
+  assert.equal(data.size, 0);
+  assert.equal(profile.current, builtin);
+});

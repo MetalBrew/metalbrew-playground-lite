@@ -2,7 +2,7 @@
 
 ## 仿真 Worker
 
-在线全局 Agent 和本地桥接共用 `run`，默认语言是 Python。空闲 SIM 支持 [JavaScript 运行环境](javascript.md)，包括实时 MuJoCo 对象、物理扩展及重置规则。例程面板操作见 [scene_command](scene.md#例程指令)。
+在线全局 Agent 和本地桥接共用 `run`，默认语言是 Python。SIM 和 REAL 均支持[原生 JavaScript](javascript.md)，可直接通过 deviceBridge 使用执行会话。空闲 SIM 还提供实时 MuJoCo 对象与物理扩展。例程面板操作见 [scene_command](scene.md#例程指令)。
 
 ## 工作区与 Python
 

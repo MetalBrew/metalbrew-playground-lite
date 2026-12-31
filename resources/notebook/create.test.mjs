@@ -15,7 +15,7 @@ import { importAttachments } from '../../src/create/attachments.js';
 import { changeSummary } from '../../src/create/change-summary.js';
 import { createExecution } from '../../src/create/session.js';
 
-const mainFile = 'notebook.ipynb';
+const mainFile = 'notebooks/notebook.ipynb';
 const base = new Map([['src/script.py', 'print(1)']]);
 function open(id, initial = base) {
   globalThis.window ??= new EventTarget();
@@ -317,7 +317,7 @@ test('Starting chat does not statically import other examples’ pages and noteb
   assert.ok(dynamicDeps.includes('/src/sdk/index.jsonl?raw'));
   for (const file of [
     'A04_parcel_ramps/ui/home_en.html',
-    'B01_feedback/zh/notebook.ipynb',
+    'B01_feedback/notebooks/zh/notebook.ipynb',
     'D01_motion_generation/ui/home_en.html',
   ]) {
     assert.ok(dynamicDeps.includes('/src/scenes/' + file + '?raw'), file);
@@ -356,11 +356,7 @@ test('D01 loads the full performance skill without unrelated Notebook instructio
   assert.match(motion.text, /check_sync\(motion, robot, contacts\)/);
   assert.ok(selectSkills(['vision'], { video: false }).some((s) => s.id === 'vision'));
   assert.deepEqual(selectSkills([]), []);
-  const [rua] = selectSkills(['rua']);
-  assert.equal(rua.id, 'rua');
-  const hand = rua.render(new Set(['wuji_hand2']));
-  assert.match(hand, /## Wuji Hand 2/);
-  assert.doesNotMatch(hand, /## Parallel jaws/);
+  assert.match(selectSkills(['rua'])[0].text, /RUA\(instance=robot_id\)/);
   assert.ok(selectSkills(['motion']).includes(motion));
 });
 
@@ -371,35 +367,30 @@ test('Every bundled notebook keeps its private modules separate from the runtime
     optimizeDeps: { noDiscovery: true },
   });
   t.after(() => server.close());
-  const { createProject } = await server.ssrLoadModule('/src/workspace/project.js');
+  const { createProject, projectSources } = await server.ssrLoadModule('/src/workspace/project.js');
   const sample = createProject({
     entry: { id: 'test', config: { home: 'scene/ui/home_{lang}.html', objects: 'scene/models/objects.xml' } },
     homes: { zh: '<h1>测试</h1>', en: '<h1>Test</h1>' },
     notebook: { metadata: { metalbrew: { id: 'test' } }, cells: [] },
     resources: new Map([['scene/models/objects.xml', '<worldbody><body name="custom"/></worldbody>']]),
-    pythonModules: { 'metalbrew_playground.scenes.test.geometry': 'def center(x, y): return (x + y) / 2' },
+    sources: [['tasks/geometry.py', 'def center(x, y): return (x + y) / 2']],
   });
   assert.match(sample.files.get('scene/models/objects.xml'), /name="custom"/);
-  assert(sample.files.has('scene/metalbrew_playground/scenes/test/geometry.py'));
+  assert(sample.files.has('tasks/geometry.py'));
   for (const name of readdirSync('src/scenes')) {
     const dir = 'src/scenes/' + name + '/';
-    if (!existsSync(dir + 'zh/notebook.ipynb')) continue;
-    const pythonModules = Object.fromEntries(
-      readdirSync(dir)
-        .filter((path) => path.endsWith('.py'))
-        .map((path) => [
-          'metalbrew_playground.scenes.' + name + '.' + path.slice(0, -3),
-          readFileSync(dir + path, 'utf8'),
-        ]),
-    );
+    if (!existsSync(dir + 'playground.json') || !existsSync(dir + 'ui/home_zh.html')) continue;
+    const { sources } = await projectSources({ id: name });
+    for (const [path, source] of sources) assert.equal(source, readFileSync(dir + path, 'utf8'));
+    if (!existsSync(dir + 'notebooks/zh/notebook.ipynb')) continue;
     for (const lang of ['zh', 'en']) {
-      const notebook = JSON.parse(readFileSync(dir + lang + '/notebook.ipynb', 'utf8'));
+      const notebook = JSON.parse(readFileSync(dir + 'notebooks/' + lang + '/notebook.ipynb', 'utf8'));
       const config = JSON.parse(readFileSync(dir + 'playground.json', 'utf8'));
       const homes = Object.fromEntries(
         ['zh', 'en'].map((key) => [key, readFileSync(dir + 'ui/home_' + key + '.html', 'utf8')]),
       );
       const intro = homes[lang];
-      const { files } = createProject({ entry: { id: name, config }, homes, pythonModules, notebook });
+      const { files } = createProject({ entry: { id: name, config }, homes, sources, notebook });
       for (const key of ['zh', 'en']) assert.equal(files.get('scene/ui/home_' + key + '.html'), homes[key]);
       assert.equal(files.get(config.objects).trim(), '<mujoco>\n  <worldbody/>\n</mujoco>');
       assert.deepEqual(JSON.parse(files.get('playground.json')), config);
@@ -431,11 +422,8 @@ test('Every bundled notebook keeps its private modules separate from the runtime
         }
       }
       const paths = [...files.keys()];
-      assert(!files.has('scene/metalbrew_playground/scene.py'));
-      assert(!files.has('scene/metalbrew_playground/__init__.py'));
-      assert(!paths.some((path) => path.startsWith('metalbrew_sdk') || path.includes('/notebook/')));
-      for (const key of Object.keys(pythonModules))
-        assert(files.has('scene/' + key.replaceAll('.', '/') + '.py'));
+      assert(!paths.some((path) => path.startsWith('scene/') && /\.(py|ipynb)$/.test(path)));
+      for (const [path] of sources) assert(files.has(path));
       for (const text of [...files.values(), ...book.cells.map((cell) => cell.source)]) {
         for (const [, module] of text.matchAll(/^\s*(?:from|import) (metalbrew(?:_sdk(?:\.\w+)*)?)\b/gm)) {
           const file = 'src/sdk/' + module.replaceAll('.', '/');
@@ -443,7 +431,7 @@ test('Every bundled notebook keeps its private modules separate from the runtime
         }
         for (const [, module] of text.matchAll(/^\s*(?:from|import) (metalbrew_playground(?:\.\w+)*)\b/gm)) {
           if (module === 'metalbrew_playground') continue;
-          const file = 'scene/' + module.replaceAll('.', '/');
+          const file = 'tasks/' + module.replaceAll('.', '/');
           assert(
             files.has(file + '.py') || paths.some((path) => path.startsWith(file + '/')),
             name + ' ' + file,
@@ -472,10 +460,7 @@ test('REAL approval covers one execution on one device and cannot survive revoca
     },
     () => stops++,
   );
-  permission.begin('agent', 'test', device);
-  assert.equal(await permission.acquire(device), false);
-  permission.end();
-  permission.set('ask');
+  assert.equal(permission.mode, 'ask');
   permission.begin('agent', 'test', device);
   const denied = permission.acquire(device);
   resolve(false);
@@ -503,6 +488,7 @@ test('REAL approval covers one execution on one device and cannot survive revoca
   permission.end();
   assert.equal(await permission.acquire(device), false);
   permission.revoke();
+  assert.equal(permission.mode, 'ask');
   permission.begin('user', 'manual', device);
   assert.equal(await permission.acquire(device), true);
   assert.equal(approvals, 3);
@@ -570,7 +556,10 @@ test('Cancelled worker cannot write into a new turn. Multiple MIME variants repr
   for (let i = 0; i < 2; i++)
     execution.receive({
       kind: 'display_data',
-      content: { data: { 'image/png': 'data', 'image/jpeg': 'alternative' } },
+      content: {
+        data: { 'image/png': 'data', 'image/jpeg': 'alternative' },
+        metadata: { 'image/png': { frameSize: [1920, 1080] } },
+      },
     });
   execution.cancel();
   execution.receive({ type: 'files', changes: new Map([['late.txt', 'late']]) });
@@ -578,6 +567,7 @@ test('Cancelled worker cannot write into a new turn. Multiple MIME variants repr
   const result = await done;
   assert.equal(result.success, false);
   assert.equal(result.framesForChat.length, 2);
+  assert.deepEqual(result.framesForChat[0].frameSize, [1920, 1080]);
   assert(!project.files.has('late.txt'));
   const next = execution.begin('agent');
   assert(next.changes.has('late.txt'));
@@ -619,10 +609,8 @@ test('RUA hardware access is scoped to a single dedicated operation and device',
     () => {
       stopped = true;
     },
+    'full',
   );
-  access.begin('rua', '', device);
-  assert.equal(await access.acquire(device), false);
-  access.set('full');
   access.begin('rua', '', device);
   assert.equal(await access.acquire({}), false);
   assert.equal(await access.acquire(device), true);
@@ -631,8 +619,8 @@ test('RUA hardware access is scoped to a single dedicated operation and device',
   access.revoke();
   assert(signal.aborted && stopped);
   assert.equal(access.allowed(device), false);
-  access.begin('agent', 'unrelated code', device);
   assert.equal(await access.acquire(device), false);
+  assert.equal(access.mode, 'full');
 });
 
 test('Robot calls do not consume Notebook file synchronization or include workspace output', async () => {
@@ -644,5 +632,48 @@ test('Robot calls do not consume Notebook file synchronization or include worksp
   assert.deepEqual((await done).reply, { json: '{}' });
   assert.equal(execution.begin('agent').changes.get('control.py'), 'print(1)');
   execution.finish(true);
+  project.reset();
+});
+
+test('Worker scripts preserve pending Python edits and stream panel output to the owning run only', async () => {
+  const project = open('J');
+  const execution = createExecution(project, assert.fail);
+  project.write('config.py', 'value = 7');
+  const events = [];
+  const job = execution.begin('user', 'panel.html', {
+    javascript: true,
+    onOutput: (item) => events.push(item),
+  });
+  assert.equal(job.changes, undefined);
+  execution.receive({ content: { text: 'sample' } });
+  execution.receive({ type: 'files', changes: new Map([['data/pose.json', '{}']]) });
+  execution.finish(true, undefined, { n: 1 });
+  const result = await job.done;
+  assert.deepEqual(result.result, { n: 1 });
+  assert.equal(result.output, 'sample');
+  const next = execution.begin('user', 'panel.html', { onOutput: (item) => events.push(item) });
+  assert.equal(next.changes.get('config.py'), 'value = 7');
+  assert.equal(next.changes.get('data/pose.json'), '{}');
+  execution.receive({ content: { data: { 'image/jpeg': 'abc' } } });
+  execution.finish(true);
+  execution.begin('user', 'other.py');
+  execution.receive({ content: { text: 'other' } });
+  execution.finish(true);
+  assert.equal(events.length, 2);
+  assert.equal(events[1].frame.data, 'abc');
+  const conflicting = execution.begin('user', 'job.js', { javascript: true });
+  project.write('data/pose.json', 'edit');
+  execution.receive({
+    type: 'files',
+    changes: new Map([
+      ['data/pose.json', 'new'],
+      ['data/pose.jpg', new Uint8Array(2)],
+    ]),
+  });
+  execution.finish(true);
+  assert.equal((await conflicting.done).success, false);
+  assert.equal(project.files.has('data/pose.jpg'), false);
+  assert.equal(project.files.get('data/pose.json'), 'edit');
+  execution.dispose();
   project.reset();
 });

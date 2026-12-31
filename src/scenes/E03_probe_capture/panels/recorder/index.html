@@ -1,0 +1,70 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header>
+      <h1 data-en="Probe capture">探针自由采集</h1>
+      <small id="device"></small>
+    </header>
+    <main>
+      <section>
+        <div class="row">
+          <h2 data-en="Live view">实时预览</h2>
+          <div id="cameras" class="choice-group">
+            <button data-camera="left" data-en="Left">左腕</button>
+            <button data-camera="right" data-en="Right">右腕</button>
+            <button data-camera="head" data-en="Head">头部</button>
+          </div>
+        </div>
+        <div id="view" hidden>
+          <img id="live" alt="" hidden />
+          <span id="state"></span>
+        </div>
+        <output id="camera-error" role="status"></output>
+        <div class="row">
+          <h2 data-en="Photos">拍照记录</h2>
+          <button id="new" hidden data-en="New group">新建一组</button>
+          <strong id="count">0</strong>
+        </div>
+        <input id="note" maxlength="120" autocomplete="off" />
+        <button class="primary" id="action" data-command="mark" data-en="Capture and mark">拍照并标记</button>
+        <output id="status" role="status"></output>
+      </section>
+      <section>
+        <div class="row">
+          <label for="side" data-en="Arm control">手臂控制</label>
+          <select id="side">
+            <option value="right" data-en="Right arm">右臂</option>
+            <option value="left" data-en="Left arm">左臂</option>
+          </select>
+        </div>
+        <div class="pair">
+          <button data-command="release" data-en="Release">松开夹爪</button>
+          <button data-command="clamp" data-en="Clamp probe">夹紧探针</button>
+        </div>
+        <p data-en="Support the probe. Insert to the shoulder and clear your fingers.">
+          托住探针，滑入至挡肩贴紧，手指离开后夹紧。
+        </p>
+        <div class="pair">
+          <button data-command="guide" data-en="Gravity assist">重力补偿</button>
+          <button data-command="hold" data-en="Hold position">恢复位置控制</button>
+        </div>
+        <p data-en="Support the arm when switching. Changing arms does not restore position control.">
+          切换模式时扶稳手臂。换臂不会自动恢复位置控制。
+        </p>
+        <output id="feedback" role="status"></output>
+      </section>
+      <figure hidden>
+        <img id="photo" alt="" />
+        <figcaption><a id="last" href="#"></a><span id="last-note"></span></figcaption>
+      </figure>
+      <small id="export" hidden data-en="Export the workspace before refreshing."
+        >刷新前请导出工作区，保留 recordings 目录。</small
+      >
+    </main>
+    <script src="panel.js"></script>
+  </body>
+</html>

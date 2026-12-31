@@ -38,7 +38,7 @@ import { timeline, showFiles, entryCard } from './timeline.js';
 import { taskQuote } from './rua/team-panel.js';
 import { syncPreviews } from './rua/capability-panel.js';
 import { commandMenu } from './commands.js';
-import { updateBadges } from './occupancy.js';
+import { releaseButton, updateBadges } from './occupancy.js';
 import { chatControls } from './chat-controls.js';
 import { conversations, directories, activeId, turns, directory, chooseChat, resetChat, ruaId, syncTeam } from './storage.js';
 import { showChanges } from './diff.js';
@@ -229,7 +229,11 @@ export function createChat() {
       compacting.add(conversation);
       notice(msg.createMode.compacting, conversation, 'busy');
       const { compactHistory } = await import('./engine.js');
-      const next = await compactHistory(item, await composer.withReasoning(config), !conversation.binding);
+      const next = await compactHistory(
+        item,
+        await composer.withReasoning(config, !!conversation.binding),
+        !conversation.binding,
+      );
       if (conversation.at(-1) !== last || conversation.task) return;
       if (!next || item.messages !== history) return notice(null, conversation);
       item.debug?.record('context.compacted', { manual: true, before: history.length, after: next.messages.length });
@@ -457,8 +461,11 @@ export function createChat() {
   header.append(heading, badges, exportChat);
   function indicators() {
     rua.hidden = !chat.binding;
+    heading.querySelector('.release-control')?.remove();
     if (chat.binding) {
-      const active = chat.robots?.has(chat.binding.id);
+      const robot = chat.robots?.get(chat.binding.id);
+      const active = !!robot;
+      if (robot?.release) rua.after(releaseButton(robot));
       rua.classList.toggle('is-idle', !active);
       rua.title = locale === 'zh' ? (active ? '控制中' : '空闲') : active ? 'In control' : 'Idle';
     }

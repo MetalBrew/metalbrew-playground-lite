@@ -26,7 +26,8 @@
 | [.agents/](../) | `docs/` 维护公共开发规范，`skills/` 管仓库技能。根目录 [AGENTS.md](../../AGENTS.md) 提供入口。例程文案与 Notebook 随例程，公共 Agent 资料在 src/create。 |
 
 例程全部收在 `src/scenes/<ID>/` 下。`playground.json` 描述能力和入口。
-`ui/` 保存双语首页与样式，`models/` 放可读的 MJCF，`scripts/` 放运行脚本，`teleop/` 保存录制，`build/` 放离线生成源，`runtime/` 放生成模型、图像和专属网格。
+工作区的 `scene/` 只放标准场景文件。双语 Notebook 源码放在 `notebooks/{zh,en}/`，当前语言的文件安装到 `notebooks/`。独立 HTML 页面及其浏览器代码放在 `panels/<名称>/`，Python 和 Worker JS 任务脚本放在 `tasks/`。后两者原样安装到工作区根目录。
+`ui/` 保存双语首页与样式，`models/` 放可读的 MJCF，`scripts/` 放场景标准扩展，`teleop/` 保存录制，`build/` 放离线生成源，`runtime/` 放生成模型、图像和专属网格。
 构建时将 build/assets/ 的 OBJ、CAD 和预编译缓存按版本提供给工作区 scene/assets/。
 Vite 将 runtime 和 teleop 直接映射到部署路径 `scenes/<ID>/` 和 `scenes/<ID>/teleop/`，无需在 public 下再维护副本。
 一个工位只维护一份环境，机器人节点通过 `robots[].effector` 选择公共末端。多文件功能可以在该例程内再分目录。新增共享代码按功能放入现有公共目录，例程之间避免互相导入私有实现。

@@ -109,6 +109,52 @@ test('No default step limit, valid pairs after 101 calls and compaction via the 
   assert.deepEqual([...new Set(summaries)], [config.model]);
 });
 
+for (const tier of ['active', 'passive', 'forced']) {
+  test('RUA compaction at a complete Python boundary: ' + tier, async (t) => {
+    let calls = 0,
+      waits = 0;
+    const triggers = [];
+    const { item, options } = setup(t, (body) => {
+      if (!body.stream) {
+        assert.equal(calls, tier === 'forced' ? 1 : 2);
+        return Response.json({
+          model: config.model,
+          choices: [{ index: 0, message: { role: 'assistant', content: 'progress' }, finish_reason: 'stop' }],
+        });
+      }
+      if (triggers.length) return stream('done');
+      assert.equal(body.messages.filter((m) => m.content?.includes('compact()')).length, 1);
+      assert.ok(calls < 2);
+      const code = calls && tier === 'active' ? 'compact()' : 'observe()';
+      return stream([call(++calls, 'python', JSON.stringify({ code }))], 'tool_calls');
+    });
+    item.debug = {
+      model() {},
+      record(name, data) {
+        if (name === 'context.trigger') triggers.push(data.tier);
+      },
+    };
+    await runLoop({
+      ...options,
+      tools: python,
+      config: { ...config, context: 10000 },
+      prompt: Array.from({ length: 9 }, () => ({ role: 'user', content: 'x'.repeat(2400) })),
+      compactDelay: () => (calls === 1 && !waits ? 'motion' : undefined),
+      settleForCompaction() {
+        waits++;
+      },
+      execute({ input }) {
+        if (input.code === 'compact()') item.compactRequested = true;
+        const size = tier === 'forced' ? 7500 : tier === 'passive' && calls === 1 ? 5250 : 0;
+        return { value: 'y'.repeat(size), content: [] };
+      },
+    });
+    assert.deepEqual(triggers, [tier]);
+    assert.equal(waits, tier === 'forced' ? 1 : 0);
+    assert.equal(item.final, 'done');
+  });
+}
+
 test('Schema errors reach the model but interrupted workspace calls never run or retry', async (t) => {
   let requests = 0;
   const state = setup(t, (body) => {
@@ -664,6 +710,9 @@ test('Automatic token budgets use provider metadata, allow overrides and revert 
   assert.equal(contextBudget({ model: 'gpt-6.2-sol' }).threshold, 450000);
   assert.equal(contextBudget({ context: 8000 }, meta).threshold, 7200);
   assert.equal(contextBudget({ threshold: 64000 }, meta).threshold, 48000);
+  const rua = contextBudget({ threshold: 60000 }, meta, true);
+  assert.deepEqual([rua.soft, rua.passive, rua.hard], [38760, 45600, 48000]);
+  assert.equal(contextBudget({ threshold: 32000 }, meta, true).passive, 32000);
   assert.equal(
     contextBudget({}, { context_length: 100000, auto_compact_token_limit: 92000 }).threshold,
     92000,

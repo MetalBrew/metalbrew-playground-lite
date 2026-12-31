@@ -4,52 +4,88 @@ import { once } from 'node:events';
 import { deviceRoutes } from '../../src/sim2real/routes.js';
 import { createPermission } from '../../src/create/permission.js';
 
-test('Only owners are interrupted and a cancelled acquisition releases its late lease', async (t) => {
+function setup(t) {
   const permission = createPermission(assert.fail, assert.fail);
   const routes = deviceRoutes(
     () => permission,
     () => true,
   );
-  const releases = [],
-    started = Promise.withResolvers(),
-    late = Promise.withResolvers();
-  function connect(id, acquire) {
-    const device = {
-      id,
-      async acquire() {
-        this.lease = await acquire();
-        return { lease: this.lease };
-      },
-      release(lease) {
-        releases.push(lease);
-      },
-    };
-    const { port } = routes.connectRoute(device);
-    t.after(() => port.close());
-    return { device, port };
+  const calls = [];
+  const device = {
+    id: 'A',
+    connection: { command: (frame) => calls.push(frame) },
+    async enter() {
+      if (!this.running) {
+        this.running = true;
+        this.run = 'one';
+        calls.push('enter');
+      }
+      return { run: this.run, config: this.config };
+    },
+    async change(op, args) {
+      calls.push([op, args]);
+      if (op === 'configure') this.config = args;
+      return { config: this.config };
+    },
+  };
+  const { port } = routes.connectRoute(device);
+  t.after(() => {
+    port.close();
+    routes.closeRoutes();
+  });
+  let request = 0;
+  async function send(op, args = {}, session = 'work') {
+    const reply = once(port, 'message');
+    port.postMessage({ type: 'remote-request', request: ++request, session, op, args });
+    return (await reply)[0];
   }
-  t.after(routes.closeRoutes);
-  const a = connect('A', () => 'first');
-  const b = connect('B', () => {
+  return { permission, device, routes, port, calls, send };
+}
+
+test('reads remain idle, actions and configuration share RUN across executions', async (t) => {
+  const { permission, device, port, calls, send, routes } = setup(t);
+  assert.equal((await send('snapshot')).result, null);
+  assert.ok((await send('start')).error);
+  assert.equal(calls.length, 0);
+  permission.begin('user', '', device);
+  const config = { joints: ['arm'], kp: [0] };
+  await send('configure', config);
+  assert.deepEqual((await send('snapshot')).result, config);
+  assert.equal((await send('start')).result.run, 'one');
+  const owners = [];
+  routes.interruptOwned((session) => owners.push(session));
+  assert.deepEqual(owners, ['work']);
+  for (const session of ['other', 'work'])
+    port.postMessage({ type: 'remote-command', session, value: { rows: { arm: [1] } } });
+  await send('commit', { cancel: false });
+  permission.end();
+  permission.begin('user', '', device);
+  assert.deepEqual((await send('start', {}, 'next')).result.config, config);
+  await send('commit', { cancel: true }, 'next');
+  assert.deepEqual(calls, [
+    'enter',
+    ['configure', config],
+    { rows: { arm: [1] }, run: 'one' },
+    ['commit', { cancel: false }],
+    ['commit', { cancel: true }],
+  ]);
+  assert.ok(device.running);
+});
+
+test('late RUN entry cannot authorize a cancelled execution', async (t) => {
+  const { permission, device, routes, send, calls } = setup(t);
+  const started = Promise.withResolvers(),
+    late = Promise.withResolvers();
+  device.enter = () => {
     started.resolve();
     return late.promise;
-  });
-  permission.set('full');
-  permission.begin('rua', '', [a.device, b.device]);
-  async function acquire({ port }, session) {
-    port.postMessage({ type: 'remote-request', op: 'acquire', request: 1, session });
-    const [reply] = await once(port, 'message');
-    return reply;
-  }
-  assert.equal((await acquire(a, 'active')).result.lease, 'first');
-  const pending = acquire(b, 'waiting');
+  };
+  permission.begin('user', '', device);
+  const reply = send('configure', { joints: ['arm'], kp: [0] });
   await started.promise;
-  const interrupted = [];
-  routes.interruptOwned((session) => interrupted.push(session));
-  assert.deepEqual(interrupted, ['active']);
   permission.end();
-  late.resolve('second');
-  assert.match((await pending).error, /interrupted/);
-  routes.closeRoutes();
-  assert.deepEqual(releases, ['second', 'first']);
+  late.resolve({});
+  assert.ok((await reply).error);
+  routes.interruptOwned(assert.fail);
+  assert.deepEqual(calls, []);
 });

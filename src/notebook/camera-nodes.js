@@ -1,3 +1,5 @@
+import { onboardIntrinsics } from '../sim2real/intrinsics.js';
+import { drawRectified } from '../sim2real/rectify.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { wallTime } from '../create/rua/clock.js';
 import { cameraResolution, recordingSize } from '../simulation/wrist-camera-mounts.js';
@@ -57,7 +59,7 @@ function streaming(video) {
 
 async function readReal(camera, crop) {
   const { connection, name, video } = camera;
-  let ctx, sequence, time;
+  let ctx, sequence, time, corrected;
   if (video) {
     await camera.ready;
     if (!streaming(video)) throw Error('Camera offline');
@@ -71,8 +73,11 @@ async function readReal(camera, crop) {
     time = wallTime();
     const bitmap = await createImageBitmap(new Blob([frame.jpeg], { type: 'image/jpeg' }));
     ctx = pixels(bitmap.width, bitmap.height);
-    ctx.drawImage(bitmap, 0, 0);
-    bitmap.close();
+    try {
+      corrected = drawRectified(ctx, bitmap, camera.intrinsics);
+    } finally {
+      bitmap.close();
+    }
     sequence = frame.sequence;
   }
   const view = crop && region(ctx.canvas.width, ctx.canvas.height, crop);
@@ -85,7 +90,12 @@ async function readReal(camera, crop) {
     rgb[j++] = data[i++];
     i++;
   }
-  return { ...view, width, height, rgb, sequence, time, fov: camera.fov };
+  const result = { ...view, width, height, rgb, sequence, time, fov: camera.fov };
+  if (corrected) {
+    result.focal = corrected.focal;
+    result.principal = corrected.principal.map((v, i) => v - (crop?.[i] ?? 0));
+  }
+  return result;
 }
 
 export function createCameraNodes({ project, entry, stage, lab, state, changed }) {
@@ -123,6 +133,9 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
         id: robot.id + '/' + channel.key,
         robot: robot.id,
         connection: robot.connection,
+        get intrinsics() {
+          return real ? onboardIntrinsics(robot.info.id, channel.name) : undefined;
+        },
       }));
     });
   }
@@ -249,7 +262,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
         codec,
         geometry: {
           resolution: instances(mode).find((r) => r.id === robot).info.cameras[channel.name],
-          fisheye: cam === 'head',
+          get intrinsics() { return channel.intrinsics; },
         },
         subscribe: (output, error) => subscribe(channel.name, h, output, error),
       };
@@ -282,7 +295,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
       try {
         read.geometry = {
           resolution: angle % 180 ? [height, width] : [width, height],
-          fisheye: cam === 'head',
+          get intrinsics() { return channel?.intrinsics; },
         };
         const scale = angle % 180 ? Math.min(w / height, h / width) : Math.min(w / width, h / height);
         ctx.clearRect(0, 0, w, h);
@@ -326,7 +339,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     } else frame = await readReal(body || node, crop);
     if (backend() !== mode || revision !== version) throw Error('Camera changed');
     const { rgb, width, height, sequence, principal, fullHeight } = frame;
-    return { rgb, width, height, sequence, time: frame.time, principal, fullHeight, fov: node?.fov ?? frame.fov, fisheye: frame.fisheye };
+    return { rgb, width, height, sequence, time: frame.time, principal, fullHeight, focal: frame.focal, fov: node?.fov ?? frame.fov, fisheye: frame.fisheye };
   }
   async function rua({ op, id, crop, live }, robot, options) {
     if (op === 'list') return { json: JSON.stringify(visible(robot, options)) };
@@ -394,7 +407,7 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
         shape: [height, width, 3],
         position: null,
         rotation: null,
-        focal,
+        focal: frame.focal ?? focal,
         sequence,
         time: frame.time,
         sync: fisheye ? 'raw' : sync,
@@ -451,8 +464,8 @@ export function createCameraNodes({ project, entry, stage, lab, state, changed }
     agent,
     rua,
     stream(id, canvas, onError, painted) {
-      const { connection, name } = mounted('real').find((c) => c.id === id);
-      return streamCamera(connection, name, canvas, onError, painted);
+      const channel = mounted('real').find((c) => c.id === id);
+      return streamCamera(channel, canvas, onError, painted);
     },
     refresh,
     dispose() {

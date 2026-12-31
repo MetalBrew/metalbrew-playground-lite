@@ -4,11 +4,10 @@ import { disableHandContacts } from '../../../simulation/engine.js';
 import { msg } from '../../../locales/index.js';
 import { createMotionBackend } from '../../../simulation/physics.js';
 import { advancePoseTransition, createPoseTransition } from '../../../simulation/pose-transition.js';
-import { createStudioBias } from '../../../simulation/studio-bias.js';
 import { studioRobot } from './hand-kinematics.js';
 
 let idle, idleStart, backend, robot, measurePose, token, playback, transition, validation, compiler;
-let motionSequence, bias;
+let motionSequence;
 const runClock = motionClock(tick);
 const send = (type, value = {}, transfer = []) => self.postMessage({ type, id: token, ...value }, transfer);
 const runtime = () => backend.runtime;
@@ -41,10 +40,9 @@ function applyTarget() {
   for (let i = 0; i < target.length; i++) qpos[meta.controlled_q[i]] = target[i];
 }
 
-function sendMotion(done, stationary = done) {
+function sendMotion(done) {
   const positions = runtime().target;
-  const torque = bias.compute(positions, stationary);
-  send('motion', { sequence: motionSequence, positions, torque, done });
+  send('motion', { sequence: motionSequence, positions, done });
 }
 
 function tick() {
@@ -269,8 +267,6 @@ async function request(message) {
     send('progress', { step: 'worker', status: 'done' });
     const [loaded, motion] = await Promise.all([createMotionBackend(message.scene, token), loadIdle()]);
     backend = loaded;
-    bias?.dispose();
-    bias = createStudioBias(backend.mj, runtime().meta.robot.joint_names);
     disableHandContacts(backend.mj, runtime().model);
     configureValidation(backend.mj, runtime().collision);
     ({ robot, measurePose } = studioRobot(backend.mj, runtime()));
@@ -328,10 +324,9 @@ async function request(message) {
     idle = null;
     motionSequence = message.real ? message.sequence : null;
     if (message.pose) {
-      bias.configure(message.dynamics);
       runtime().target.set(message.pose);
       applyTarget();
-      sendMotion(false, true);
+      sendMotion(false);
     }
   }
   if (message.type === 'play' || message.type === 'seek') {

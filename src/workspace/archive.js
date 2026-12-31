@@ -1,3 +1,4 @@
+import { workspacePanels } from './panels.js';
 import { unpack } from '../../resources/workshop/archive.mjs';
 import { configuredEntry } from './config.js';
 import { normalizePath, openWorkspace } from './store.js';
@@ -41,6 +42,7 @@ export async function readArchive(data) {
   const { config } = configuredEntry({}, files.get('playground.json'));
   const project = openWorkspace('', new Map());
   project.validate(files);
+  workspacePanels(config, (path) => files.get(path));
   for (const lang of ['zh', 'en']) {
     const path = config.home.replace('{lang}', lang);
     if (typeof files.get(path) !== 'string' || !files.get(path).trim()) throw Error('Missing ' + path);

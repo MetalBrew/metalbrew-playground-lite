@@ -131,7 +131,23 @@ export function createNotebook({
   let create,
     unsubscribe,
     applying = false;
-  const send = (...args) => runtime.send(...args);
+  const scripts = new Map();
+  function watchScript(session) {
+    clearTimeout(scripts.get(session));
+    scripts.set(
+      session,
+      setTimeout(() => {
+        runtimeError(Error('JavaScript Worker unresponsive'));
+        loaded = false;
+        if (backend === 'real') setBackend('real', true);
+        else runtime.restart();
+      }, 10000),
+    );
+  }
+  function send(type, value, transfer) {
+    if (type === 'run' && value.javascript) watchScript(value.session ?? 'workspace');
+    runtime.send(type, value, transfer);
+  }
   const environmentStyle = new Compartment();
   let backend = 'sim',
     switching,
@@ -209,12 +225,19 @@ export function createNotebook({
       owners.set(robot, session);
     } else if (owners.get(robot) === session) owners.delete(robot);
     else return;
+    refreshControl();
     const color =
       backend === 'real'
         ? roster().real.find((r) => r.id === robot)?.color
         : latestMeta.robots?.find((r) => r.id === robot)?.color;
     if (task) {
-      if (active) task.chat.robots.set(robot, { id: robot, color, backend });
+      if (active)
+        task.chat.robots.set(robot, {
+          id: robot,
+          color,
+          backend,
+          release: () => releaseRobot(robot, session),
+        });
       else task.chat.robots.delete(robot);
       task.chat.task?.changed();
       taskChanged();
@@ -222,12 +245,32 @@ export function createNotebook({
       const row = elements?.detail.querySelector('.workspace-robots');
       if (!row) return;
       const track = robotTrack(row);
-      if (active) track.append(robotChip({ id: robot, color, backend }));
-      else [...track.children].find((chip) => chip.dataset.id === robot)?.remove();
+      const chip = [...track.children].find((item) => item.dataset.id === robot);
+      if (!active) return chip?.remove();
+      if (chip) return;
+      track.append(robotChip({ id: robot, color, backend, release: () => releaseRobot(robot, session) }));
     }
   }
+  function refreshControl() {
+    if (!topbar || backend !== 'real' || !remote) return;
+    const session = owners.get(remote.id);
+    const owner = session === 'workspace' ? session : tasks.get(session)?.source;
+    topbar.remoteStatus(remote, owner);
+  }
+  function releaseRobot(robot, session) {
+    if (owners.get(robot) !== session) return;
+    if (session === 'workspace') stop();
+    else tasks.get(session)?.stopMotion();
+  }
+  function exitRobot(id) {
+    if (backend === 'real') return paired.find((device) => device.id === id)?.idle();
+    const owner = owners.get(id);
+    if (owner) releaseRobot(id, owner);
+    else create?.leaveTeleop();
+    control({ type: 'task-stop', robot: id });
+  }
   function releaseSession(session, retain = false) {
-    for (const route of routes.values()) if (route.lease?.session === session) releaseRemote(route);
+    for (const route of routes.values()) if (route.session === session) releaseRemote(route)?.catch(onError);
     if (retain) return;
     for (const [robot, owner] of owners) if (owner === session) ownership({ session, robot, active: false });
   }
@@ -249,6 +292,7 @@ export function createNotebook({
     notice.querySelector('[data-real-id]').textContent = remote?.id || '';
     topbar.environment(real);
     topbar.instances(real ? paired.map(realRobot) : latestMeta.robots, real ? remote?.id : selected, real);
+    refreshControl();
     topbar.refreshLayout();
     cameraUI?.refresh();
     updateReset();
@@ -347,7 +391,7 @@ export function createNotebook({
         if (!paired.includes(device)) {
           removed.push(device.id);
           interruptControl(owners.get(device.id), device.id + ' · ' + disconnected);
-          releaseRemote(route);
+          releaseRemote(route)?.catch(onError);
           route.port.close();
           routes.delete(device);
         }
@@ -376,6 +420,7 @@ export function createNotebook({
   let loaded = false,
     disposed = false,
     busy = false,
+    widgetRunning = false,
     stopTimer,
     overdue = false;
   let selected;
@@ -406,11 +451,13 @@ export function createNotebook({
       editor,
       folds.get(id) ?? !!c.metadata?.metalbrew?.collapsed,
       '[data-nb="toggle-cell"]',
+      c.metadata?.metalbrew?.previewLines === 0 ? 0 : undefined,
     );
   }
 
   function resetWidgets() {
     outputGeneration++;
+    widgetRunning = false;
     clearOnOutput.clear();
     widgetUI?.dispose();
     widgetUI = undefined;
@@ -508,17 +555,10 @@ export function createNotebook({
     if (input.robots) await visual.prepareRobots(input.robots);
     if (disposed) throw Error('Scene changed');
     const request = ++serial;
-    const result = new Promise((resolve, reject) => {
+    return new Promise((resolve, reject) => {
       pending.set(request, { resolve, reject, scene: input.action === 'apply' ? input : null });
       send('lab', { request, input });
     });
-    if (input.action !== 'javascript') return result;
-    const timer = setTimeout(() => {
-      runtimeError(Error('JavaScript timed out. Restarting SIM from the last checkpoint.'));
-      loaded = false;
-      runtime.restart();
-    }, 10000);
-    return result.finally(() => clearTimeout(timer));
   }
   let mountedAssembly;
   function clearLab(reason, keepEnvironment = false, file) {
@@ -528,6 +568,8 @@ export function createNotebook({
       custom = null;
       mountedAssembly = undefined;
     }
+    for (const timer of scripts.values()) clearTimeout(timer);
+    scripts.clear();
     for (const task of pending.values()) task.reject(Error(reason));
     pending.clear();
   }
@@ -560,7 +602,7 @@ export function createNotebook({
     tasks.dispose();
     releaseSession('workspace');
     permission.end();
-    releaseRemote();
+    closeRoutes();
     create?.stopAgent({ reason: message });
     execution.finish(false, message);
     follow?.finish();
@@ -593,12 +635,19 @@ export function createNotebook({
   const handlers = {
     error: runtimeError,
     message(data) {
+      if (data.type === 'js-alive') {
+        if (scripts.has(data.session)) watchScript(data.session);
+        return;
+      }
+      if (data.type === 'finished' && scripts.has(data.session)) {
+        clearTimeout(scripts.get(data.session));
+        scripts.delete(data.session);
+      }
       if (data.type === 'environment') {
         python = data.packages ? data : null;
         return elements?.ui.configurePython(python);
       }
-      if (data.type === 'cell' && data.state === 'running' && backend === 'sim' && !switching)
-        prepareSpare();
+      if (data.type === 'cell' && data.state === 'running' && backend === 'sim' && !switching) prepareSpare();
       if (data.type === 'ownership') return ownership(data);
       if (data.type === 'teleop-denied') {
         create?.leaveTeleop();
@@ -726,13 +775,19 @@ export function createNotebook({
           (error) =>
             cameraRuntime.send('camera-result', { id: data.id, request: data.request, error: error.message }),
         );
+      } else if (data.type === 'comm-start') {
+        widgetRunning = true;
+        if (backend === 'real') permission.begin('user', '', paired);
       } else if (data.type === 'kernel' || data.type === 'comm-done') {
+        if (data.type === 'comm-done' && widgetRunning) {
+          widgetRunning = false;
+          permission.end();
+        }
         queueOutput(data);
       } else if (data.type === 'output') {
         queueOutput({ cell: data.cell, kind: 'stream', content: { name: data.name, text: data.text } });
       } else if (data.type === 'finished') {
         permission.end();
-        releaseSession('workspace');
         cancelRecovery();
         const version = outputGeneration;
         void outputQueue.then(() => {
@@ -814,7 +869,7 @@ export function createNotebook({
     if (!item.data) return renderTextOutput(item);
     return item.data[widgetViewMime] && widgetUI
       ? widgetUI.render(item.data[widgetViewMime], item.data)
-      : renderBundle(item.data);
+      : renderBundle(item.data, item.metadata);
   }
   function appendOutput(data, book) {
     const visible = book === notebook;
@@ -884,6 +939,7 @@ export function createNotebook({
       leaveRobot();
     }
     selected = id;
+    create?.sync();
     custom?.select(id);
     if (id) control({ type: 'select-robot', id });
     const info = focused();
@@ -1044,9 +1100,10 @@ export function createNotebook({
   }
   function stop() {
     follow?.cancel();
-    if (!busy) return;
+    if (!busy && !widgetRunning) return;
     permission.end();
-    releaseSession('workspace');
+    releaseSession('workspace', true);
+    if (widgetRunning) return runtime.stop('release-control');
     runtime.stop();
     setStatus(msg.common.stopping);
     forceInput?.cancel();
@@ -1056,14 +1113,17 @@ export function createNotebook({
       taskChanged();
     }, 800);
   }
-  function run(cells, { batch = false, restart = false, owner = 'user', name, fast = false } = {}) {
+  function run(
+    cells,
+    { batch = false, restart = false, owner = 'user', name, fast = false, javascript, args, onOutput } = {},
+  ) {
     if (!cells.length || switching || resetting || reloading || disposed) return;
     if (sceneError) return { success: false, reason: sceneError };
     if (!loaded) {
       setStatus(msg.notebook.preparing);
       return;
     }
-    if (busy) return;
+    if (busy || widgetRunning) return;
     cancelPlacement?.();
     follow?.cancel();
     if (restart) {
@@ -1072,8 +1132,9 @@ export function createNotebook({
     } else if (!name) for (const c of cells) clearCell(c);
     executing = name ? undefined : notebook;
     setBusy(true);
+    if (javascript) setStatus(msg.notebook.runningJavaScript);
     if (batch && !elements.detail.hidden) follow?.start();
-    const { changes, done } = execution.begin(owner, name);
+    const { changes, done } = execution.begin(owner, name, { javascript, onOutput });
     if (backend === 'real') {
       if (owner === 'agent') {
         const chat = turns();
@@ -1083,6 +1144,8 @@ export function createNotebook({
     }
     send('run', {
       changes,
+      javascript,
+      args,
       notebook: !name,
       fast,
       cells: cells.map((c) => ({ id: c.id, source: sourceText(c.source) })),
@@ -1198,7 +1261,8 @@ export function createNotebook({
             const status = latestFrame.status.robots[selected];
             if (owners.has(selected) || status?.task)
               return ui.toast(selected + ' · ' + msg.kernel.controlActive);
-            if (status?.state !== 'IDLE') return ui.toast(selected + ' · ' + msg.createMode.teleopIdle);
+            if (!['IDLE', 'RUN'].includes(status?.state))
+              return ui.toast(selected + ' · ' + msg.createMode.teleopIdle);
           }
           create.showTeleop(method, robot);
           return true;
@@ -1214,12 +1278,15 @@ export function createNotebook({
         preview: wristCameras.preview,
       },
       control(message) {
-        if (message.type === 'task-stop' && owners.has(selected))
-          interruptControl(owners.get(selected), selected + ' stopped from the SIM screen');
-        else {
-          if (message.type === 'task-stop') create?.leaveTeleop();
-          control(message);
+        if (message.type === 'stop-controller') {
+          const id = backend === 'real' ? remote?.id : selected;
+          const session = owners.get(id);
+          if (session) releaseRobot(id, session);
+          else if (backend === 'sim') create?.leaveTeleop();
+          return;
         }
+        if (message.type === 'task-stop') return exitRobot(backend === 'real' ? remote?.id : selected);
+        control(message);
       },
       onLayout(panel) {
         if (disposed) return;
@@ -1520,15 +1587,16 @@ export function createNotebook({
         host: topbar,
         change: syncRemote,
         state: remoteState,
+        statusChanged: refreshControl,
         hasCamera,
         switchMode: (real) => setBackend(real ? 'real' : 'sim'),
         control(event, device) {
           const route = routes.get(device);
           route?.port.postMessage({ type: 'remote-control', event });
-          if (route && (!event.lease || event.lease === route.lease?.id)) {
-            const session = route.lease?.session ?? owners.get(device.id);
+          if (route) {
+            const session = route.session ?? owners.get(device.id);
             interruptControl(session, device.id + ' · ' + (event.error || event.event), event.event);
-            releaseRemote(route);
+            releaseRemote(route)?.catch(onError);
           }
         },
       });
@@ -1610,14 +1678,16 @@ export function createNotebook({
       beginAgentTask(signal, chat, live) {
         if (sceneError && chat.binding) throw Error(sceneError);
         cancelPlacement?.();
-        return tasks.begin(signal, chat, live);
+        return tasks.begin(signal, chat, live, signal === live.localSignal ? 'local' : 'agent');
       },
       endAgentTask: tasks.end,
       vision,
       runAll,
       runCell: (id, owner) => run([cellsById.get(id)], { owner }),
-      runCode: (source, name = 'script.py', owner, fast) =>
-        run([{ id: 'script', source }], { owner, name, fast }),
+      runCode: (source, name = 'script.py', owner, fast, onOutput) =>
+        run([{ id: 'script', source }], { owner, name, fast, onOutput }),
+      runJavaScript: (source, name = 'script.js', owner, args, onOutput) =>
+        run([{ id: 'script', source }], { owner, name, javascript: true, args, onOutput }),
       lab,
       sceneCommand: page.sceneCommand,
       getVisual: () => visual,
@@ -1657,7 +1727,8 @@ export function createNotebook({
     let timeout;
     try {
       if (!current()) throw Error('Scene changed during reload');
-      if (canTeleop(entry) !== canTeleop(next.entry)) return reload();
+      if (canTeleop(entry) !== canTeleop(next.entry) || !sameConfig(entry.config.panels, config.panels))
+        return reload();
       if (changes.panel || html !== homeSource || next.css !== homeStyle)
         panel = renderHome(home, next.entry, html, next.files, next.css, control, false, guide);
       worker = createRuntime(next);
@@ -1853,7 +1924,7 @@ export function createNotebook({
       tasks.dispose();
       releaseSession('workspace');
       permission.end();
-      releaseRemote();
+      closeRoutes();
       dismissSceneError?.();
       topbar?.dispose();
       execution.finish(false, 'Scene changed');

@@ -20,6 +20,7 @@ import Edit from '@icon-park/svg/es/icons/Edit';
 import Delete from '@icon-park/svg/es/icons/Delete';
 import { keymap } from '@codemirror/view';
 import { searchKeymap } from '@codemirror/search';
+import { javascript } from '@codemirror/lang-javascript';
 import { json } from '@codemirror/lang-json';
 import { createPythonEditor } from '../python/editor.js';
 import { button, element, menuButton } from '../ui/controls.js';
@@ -152,7 +153,10 @@ export function createFiles(context, signal, setColumn, picked, suggest) {
     }
   }
   async function add(folder, parent = '') {
-    const initial = uniquePath(parent + (folder ? 'src' : 'main.py'), project.occupied);
+    const initial = uniquePath(
+      parent + (folder ? 'src' : !parent && context.runJavaScript ? 'tasks/main.py' : 'main.py'),
+      project.occupied,
+    );
     const path = await ask(
       folder ? msg.createMode.newFolder : msg.createMode.newFile,
       msg.createMode.pathHint,
@@ -441,7 +445,10 @@ export function createFiles(context, signal, setColumn, picked, suggest) {
       run.title = file ? msg.createMode.runCurrentScript : msg.notebook.runAll;
       run.setAttribute('aria-label', run.title);
       run.querySelector('span').textContent = run.title;
-      run.hidden = file && (!path?.endsWith('.py') || typeof files.get(path) !== 'string');
+      run.hidden =
+        file &&
+        (!(path?.endsWith('.py') || (context.runJavaScript && path?.endsWith('.js'))) ||
+          typeof files.get(path) !== 'string');
       const { busy, ready } = status();
       run.disabled = busy || !ready || run.hidden;
     }
@@ -450,14 +457,17 @@ export function createFiles(context, signal, setColumn, picked, suggest) {
       const node = element('div', 'cr-source');
       body.append(node);
       let editor;
-      const preview = previewFile(node, path, project, () => filePlaceholder(pathLabel(path), source));
+      const preview = previewFile(node, path, context, () => filePlaceholder(pathLabel(path), source));
       if (!preview && typeof source === 'string') {
         editor = createPythonEditor({
           parent: node,
           source,
           label: path,
           language: path.endsWith('.py') ? 'Python' : 'Text',
-          extensions: [keymap.of(searchKeymap), ...(/\.(json|gltf)$/.test(path) ? [json()] : [])],
+          extensions: [
+            keymap.of(searchKeymap),
+            ...(path.endsWith('.js') ? [javascript()] : /\.(json|gltf)$/.test(path) ? [json()] : []),
+          ],
           change(value) {
             if (!updating) project.write(path, value, 'editor');
           },
@@ -487,6 +497,9 @@ export function createFiles(context, signal, setColumn, picked, suggest) {
   }
   function runActive(owner) {
     if (isNotebook(active)) return runAll(owner);
+    if (active?.endsWith('.js') && context.runJavaScript) {
+      return context.runJavaScript(files.get(active), active, owner);
+    }
     if (active?.endsWith('.py')) return runCode(files.get(active), active, owner);
   }
   run?.addEventListener('click', () => runActive('user'), { signal });
@@ -537,6 +550,7 @@ export function createFiles(context, signal, setColumn, picked, suggest) {
       open(project.book ?? (files.has('playground.json') ? 'playground.json' : undefined));
     },
     busy(value) {
+      for (const view of opened.values()) view.preview?.sync?.();
       if (run) run.disabled = value || run.hidden;
     },
     context() {

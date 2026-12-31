@@ -24,8 +24,9 @@ export async function confirmRealRua(signal) {
   const agreed = await pending;
   signal.throwIfAborted();
   if (!agreed) throw Error(zh ? '已取消真机任务' : 'REAL task cancelled');
-  accepted = true;
   try {
     localStorage.setItem(key, 'yes');
-  } catch {}
+  } catch {
+    accepted = true;
+  }
 }

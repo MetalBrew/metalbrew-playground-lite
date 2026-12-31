@@ -1,3 +1,4 @@
+import { workspacePanels } from './panels.js';
 import { coverPath, checkModel } from '../../resources/workshop/archive.mjs';
 import { configuredEntry } from './config.js';
 import { Downloads, manifest } from '../scenes/downloads.js';
@@ -13,7 +14,7 @@ import { moduleInputs, sameInputs, trackFiles, inputsMatch } from './reload.js';
 import { projectPage } from '../sandbox/project.js';
 import { scriptSources } from './modules.js';
 
-const sources = import.meta.glob(['../scenes/*/ui/*.css', '../scenes/*/models/**/*.{xml,json}'], {
+const sources = import.meta.glob(['../scenes/*/ui/panel.css', '../scenes/*/models/**/*.{xml,json}'], {
   query: '?raw',
   import: 'default',
 });
@@ -215,6 +216,7 @@ export async function loadProject(base, report, { demo = false, current, previou
   const { files } = project;
   const snapshot = new Map(files);
   const entry = configuredEntry(base, snapshot.get('playground.json'));
+  workspacePanels(entry.config, (path) => snapshot.get(path));
   if (!(await authorizeModules(project, snapshot))) throw Error(msg.createMode.interrupted);
   const panelInputs = moduleInputs(snapshot, 'index');
   const html = snapshot.get(entry.config.home.replace('{lang}', locale));

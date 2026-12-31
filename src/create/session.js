@@ -11,10 +11,11 @@ export function createExecution(workspace, toast, mode = 'workspace') {
         if (!item?.path || !changes.has(item.path) || changes.get(item.path) != null) continue;
         item.path = move && move.to + item.path.slice(move.from.length);
       }
-    if (mode === 'agent' || origin !== 'kernel')
+    if (current?.javascript) for (const path of changes.keys()) current.edited.add(path);
+    if (mode === 'agent' || origin !== 'kernel' || current?.javascript)
       for (const [path, value] of changes) pending.set(path, value);
   }
-  function print(text, cell, error = false) {
+  function print(text, cell, error = false, displayOnly = false) {
     if (!text) return;
     const line = String(text).replace(/\x1b\[[0-9;]*m/g, '');
     const item = {
@@ -25,7 +26,7 @@ export function createExecution(workspace, toast, mode = 'workspace') {
     };
     if (log.length >= 150) log.shift();
     log.push(item);
-    if (current) {
+    if (current && !displayOnly) {
       if (current.streams) {
         const key = error ? 'stderr' : 'stdout';
         current.streams[key] += line;
@@ -37,6 +38,7 @@ export function createExecution(workspace, toast, mode = 'workspace') {
       }
     }
     output?.(item);
+    current?.onOutput?.(item);
   }
   return {
     log,
@@ -56,19 +58,40 @@ export function createExecution(workspace, toast, mode = 'workspace') {
     get owner() {
       return current?.owner;
     },
-    begin(owner, name) {
-      const changes = owner === 'rua' ? undefined : new Map(pending);
+    begin(owner, name, { javascript, onOutput } = {}) {
+      const changes = owner === 'rua' || javascript ? undefined : new Map(pending);
       if (changes) pending.clear();
       const path = name ? (workspace.files.has(name) ? name : undefined) : workspace.book;
       const streams = name === 'Shell' && owner === 'agent' ? { stdout: '', stderr: '' } : null;
       const done = new Promise((resolve) => {
-        current = { owner, resolve, streams, text: '', cursor: 0, framesForChat: [], name, path };
+        current = {
+          owner,
+          resolve,
+          streams,
+          javascript,
+          edited: javascript && new Set(),
+          onOutput,
+          text: '',
+          cursor: 0,
+          framesForChat: [],
+          name,
+          path,
+        };
       });
       return { changes, done };
     },
     finish(success, reason, reply) {
+      if (
+        current?.javascript &&
+        !current.cancelled &&
+        !current.onOutput &&
+        current.owner === 'user' &&
+        success &&
+        reply != null
+      )
+        print(JSON.stringify(reply), current.name, false, true);
       current?.resolve({
-        reply,
+        ...(current.javascript ? { result: reply } : { reply }),
         success: !!success && !current.cancelled,
         reason: current.cancelled ?? reason,
         ...(current.streams ?? { output: current.text }),
@@ -83,6 +106,17 @@ export function createExecution(workspace, toast, mode = 'workspace') {
         return;
       }
       if (data.type === 'files') {
+        if (current?.javascript) {
+          try {
+            for (const path of data.changes.keys())
+              if (current.edited.has(path)) throw Error(msg.createMode.conflict + path);
+            workspace.apply(data.changes, current.owner === 'agent' ? 'agent' : 'kernel');
+          } catch (error) {
+            current.cancelled = error.message;
+            print(error.message, current.name, true);
+          }
+          return;
+        }
         const accepted = new Map();
         for (const [path, value] of data.changes) {
           if (pending.has(path)) toast(msg.createMode.conflict + path);
@@ -96,13 +130,20 @@ export function createExecution(workspace, toast, mode = 'workspace') {
         }
         return;
       }
+      if (data.type === 'preview' && current?.owner === 'agent') {
+        current.framesForChat.push(data.frame);
+        return;
+      }
       const { content, cell, kind } = data;
       if (!content) return;
-      if (current?.owner === 'agent')
+      if (current?.owner === 'agent' || current?.onOutput)
         for (const format of ['image/png', 'image/jpeg']) {
           const encoded = content.data?.[format];
           if (typeof encoded !== 'string') continue;
-          current.framesForChat.push({ mediaType: format, data: encoded });
+          const frameSize = content.metadata?.[format]?.frameSize;
+          const frame = { mediaType: format, data: encoded, frameSize };
+          if (current.onOutput) current.onOutput({ frame });
+          else current.framesForChat.push(frame);
           break;
         }
       const error = kind === 'error' || content.name === 'stderr';

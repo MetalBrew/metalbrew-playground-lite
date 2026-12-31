@@ -8,6 +8,8 @@ Skip the project steps below for motions.
 
 ## Projects
 
+Reserve scene/ for standard scene files. Use notebooks/ for notebooks, panels/ for HTML panels
+and their CSS and browser scripts, and tasks/ for Worker JS or Python tasks. Declare panels in playground.json.
 Verify playground.json robots and tool variants after reimporting.
 Keep IDs unique, check clearances and camera ownership, and exclude connection details or REAL endpoints from
 the package.

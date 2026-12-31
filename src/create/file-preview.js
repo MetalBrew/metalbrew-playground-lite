@@ -1,3 +1,4 @@
+import { mountPanel } from './panel.js';
 import Code from '@icon-park/svg/es/icons/Code';
 import Preview from '@icon-park/svg/es/icons/PreviewOpen';
 import { element, button } from '../ui/controls.js';
@@ -23,7 +24,9 @@ const types = {
 };
 const mime = (path) => types[path.split('.').pop().toLowerCase()];
 
-export function previewFile(node, path, project, fallback) {
+export function previewFile(node, path, context, fallback) {
+  const { project } = context;
+  const html = /\.html?$/i.test(path);
   const source = project.files.get(path);
   const urls = new Map();
   function url(name) {
@@ -54,7 +57,7 @@ export function previewFile(node, path, project, fallback) {
       },
     };
   }
-  if (!/\.(md|markdown)$/i.test(path) || typeof source !== 'string') return;
+  if ((!html && !/\.(md|markdown)$/i.test(path)) || typeof source !== 'string') return;
   const content = element('section', '');
   const toggle = button('', Code, () => render(!raw));
   node.classList.add('cr-markdown');
@@ -95,6 +98,8 @@ export function previewFile(node, path, project, fallback) {
         language: 'Text',
         change,
       });
+    } else if (html) {
+      editor = mountPanel(content, context, path);
     } else {
       try {
         const { richText } = await import('./rich-text.js');
@@ -112,8 +117,11 @@ export function previewFile(node, path, project, fallback) {
       editor?.destroy();
       release();
     },
+    sync() {
+      editor?.sync?.();
+    },
     selection() {
-      if (!editor) return;
+      if (!editor || (html && !raw)) return;
       if (raw) {
         const { from, to } = editor.state.selection.main;
         return editor.state.sliceDoc(from, to);

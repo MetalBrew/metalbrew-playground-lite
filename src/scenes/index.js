@@ -60,6 +60,16 @@ export const catalog = [
     },
     items: groupItems('C'),
   },
+  {
+    letter: 'E',
+    get title() {
+      return msg.catalog.calibration;
+    },
+    get summary() {
+      return msg.catalog.calibrationHint;
+    },
+    items: groupItems('E'),
+  },
 ];
 export const creativeStudios = {
   letter: 'studios',
@@ -69,7 +79,7 @@ export const creativeStudios = {
   items: groupItems('D'),
 };
 const collections = [...catalog, creativeStudios];
-export const entries = collections.flatMap((group) => group.items);
+export const entries = collections.flatMap((group) => group.items).sort((a, b) => a.id.localeCompare(b.id));
 export const firstScene = entries[0].id;
 export const highlightedScenes = entries
   .filter(({ highlight }) => highlight)

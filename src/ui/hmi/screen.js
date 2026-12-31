@@ -1,3 +1,5 @@
+import { controllerName } from '../../control/session.js';
+import LinkBreak from '@icon-park/svg/es/icons/LinkBreak';
 import Connect from '@icon-park/svg/es/icons/Connect';
 import HandUp from '@icon-park/svg/es/icons/HandUp';
 import {
@@ -54,7 +56,7 @@ function board(canvas, state, previous) {
       const letter = letters[word[Math.floor((x - 1) / 6)]];
       ctx.fillStyle = colors[word];
       for (let y = 0; y < 7; y++) {
-        ctx.globalAlpha = letter?.[y] & (1 << ((x - 1) % 6)) ? 1 : 0.1875;
+        ctx.globalAlpha = letter?.[y] & (1 << (x - 1) % 6) ? 1 : 0.1875;
         ctx.beginPath();
         ctx.arc(8.35 + x * 11.3, y * 11 + 5.5, radius, 0, 2 * Math.PI);
         ctx.fill();
@@ -175,24 +177,18 @@ function feedback(meta) {
   return html;
 }
 
-function appName(task) {
-  const copy = msg.createMode;
-  const names = { agent: copy.globalChat, rua: 'RUA', workspace: copy.workspace, teleop: copy.teleop };
-  return names[task] ?? copy.idlePose;
+export function robotBadge(state, task, real = false) {
+  if (state === 'RUN' && task) return controllerName(task);
+  return (real ? 'REAL · ' : '') + (state === 'RUN' ? 'RUN · Playground' : state);
 }
 
 function systemList(current, meta, name, glyph) {
-  const { state, task, hz, error } = current;
+  const { state, hz, error } = current;
   const copy = msg.createMode;
   const phase = {
     STBY: text('已失能', 'Disabled'),
     IDLE: text('待命', 'Idle'),
-    BUSY:
-      current.phase === 'enter_app'
-        ? text('进入应用', 'Starting app')
-        : current.phase === 'ramp_down'
-          ? text('缓停中', 'Stopping')
-          : text('缓启中', 'Starting'),
+    BUSY: current.phase === 'ramp_down' ? text('缓停中', 'Stopping') : text('缓启中', 'Starting'),
     RUN: text('运行中', 'Running'),
     FAULT: text('故障', 'Fault'),
   }[state];
@@ -202,7 +198,7 @@ function systemList(current, meta, name, glyph) {
   if (state === 'IDLE')
     content = button('stop', '<span>' + icon(HmiStop) + '</span>' + copy.standby, 'hmi-service hmi-end');
   if (error) content += '<div class="hmi-error">' + escape(error) + '</div>';
-  if (task) {
+  if (current.application) {
     content +=
       '<div class="hmi-task">' +
       button(
@@ -265,7 +261,7 @@ function watchList(list) {
 }
 
 function home(current, meta, name, glyph) {
-  const { state, task } = current;
+  const { state } = current;
   const cameras = meta.cameraMounts?.filter(Boolean).length ?? 0;
   const model = robotModels[meta.model];
   const hand = meta.end_effector === 'wuji_hand2';
@@ -282,17 +278,15 @@ function home(current, meta, name, glyph) {
       : '';
   const system = button('system', icon(HmiInfo, 27) + systemTitle() + icon(HmiNext, 23), 'hmi-system');
   const controls = '<div class="hmi-controls">' + system + slider + '</div>';
-  if (!task) return strip + matrix + controls;
+  if (!current.application) return strip + matrix + controls;
   const session = button(
     'task',
     '<span>' +
-      icon(glyph, 50) +
+      icon(glyph, 42) +
       '</span><strong>' +
       name +
       '</strong>' +
-      '<div><em>' +
-      state +
-      '</em> <time></time></div>',
+      (current.task ? '' : '<div><em>' + state + '</em> <time></time></div>'),
     'hmi-app',
     msg.createMode.currentTask,
   );
@@ -302,6 +296,14 @@ function home(current, meta, name, glyph) {
     controls +
     '<div class="hmi-running">' +
     session +
+    (current.task
+      ? button(
+          'disconnect',
+          controllerName(current.task) + icon(LinkBreak, 25),
+          'hmi-disconnect',
+          msg.createMode.releaseControl,
+        )
+      : '') +
     button('stop', icon(HmiStop, 36), 'hmi-end', msg.createMode.stopTask) +
     '</div>'
   );
@@ -376,12 +378,12 @@ export function mountRobotScreen(screen, badge, control, display, onEffector) {
     const mounts = meta.cameraMounts ?? [];
     if (history.at(-1) === 'camera' && !mounts[camera]) history.pop();
     const page = history.at(-1) ?? 'home';
-    const name = appName(task);
+    const name = current.application ? 'Playground' : copy.idlePose;
     const glyph = task === 'teleop' ? HmiTeleop : Connect;
     screen.dataset.page = page;
     screen.dataset.state = state;
     screen.style.setProperty('--state', colors[state]);
-    screen.toggleAttribute('data-active', Boolean(task));
+    screen.toggleAttribute('data-active', Boolean(current.application));
     if (page === 'home') {
       panel.innerHTML = home(current, meta, name, glyph);
       lockTools();
@@ -417,10 +419,10 @@ export function mountRobotScreen(screen, badge, control, display, onEffector) {
         '<div class="hmi-session"><span>' +
         icon(glyph, 60) +
         '</span><time></time></div>' +
-        button('stop', icon(HmiStop) + text('停止', 'Stop'), 'hmi-action');
+        button('stop', icon(HmiStop) + copy.stopTask, 'hmi-action');
     } else if (page === 'stop') {
       panel.innerHTML =
-        heading(task ? copy.stopTask : copy.standby) +
+        heading(current.application ? copy.stopTask : copy.standby) +
         '<div class="hmi-confirm"><span>' +
         icon(HmiStop, 60) +
         '</span>' +
@@ -428,7 +430,7 @@ export function mountRobotScreen(screen, badge, control, display, onEffector) {
         '<time></time></div>' +
         button(
           'accept',
-          icon(HmiStop) + (task ? copy.confirmStop : text('确认退出', 'Confirm exit')),
+          icon(HmiStop) + (current.application ? copy.confirmStop : text('确认退出', 'Confirm exit')),
           'hmi-action',
         );
     }
@@ -461,10 +463,11 @@ export function mountRobotScreen(screen, badge, control, display, onEffector) {
       return;
     }
     if (!id) return;
+    if (id === 'disconnect') return control({ type: 'stop-controller' });
     if (id === 'idle') return control({ type: 'idle' });
     if (id === 'accept') {
       history.pop();
-      control({ type: current.task ? 'task-stop' : 'standby' });
+      control({ type: current.application ? 'task-stop' : 'standby' });
     } else if (id === 'back') history.pop();
     else if (id.startsWith('view-')) {
       camera = Number(id.slice(5));
@@ -504,15 +507,21 @@ export function mountRobotScreen(screen, badge, control, display, onEffector) {
     current = value;
     if (before?.state !== value.state || before?.task !== value.task || badge.lang !== locale) {
       badge.lang = locale;
-      badge.textContent = value.state === 'RUN' ? 'RUN · ' + appName(value.task) : value.state;
+      badge.textContent = robotBadge(value.state, value.task);
       badge.dataset.state = value.state;
     }
     if (!popup.matches(':popover-open')) return;
-    const changed =
-      before?.state !== value.state || before?.task !== value.task || value.elapsed < before.elapsed;
+    const changed = before?.state !== value.state || value.elapsed < before.elapsed;
+    const controllerChanged = before?.task !== value.task && !history.length;
     if (changed && history.at(-1) === 'stop') history.pop();
     if (changed && history.at(-1) === 'task') history.pop();
-    if (lastMeta !== display.meta || lastLang !== locale || changed || before.hz !== value.hz) {
+    if (
+      lastMeta !== display.meta ||
+      lastLang !== locale ||
+      changed ||
+      controllerChanged ||
+      before.hz !== value.hz
+    ) {
       render(changed ? before?.state : null);
     } else refresh();
   }

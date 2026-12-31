@@ -77,7 +77,7 @@
 ## 动态内容和扩展
 
 - `output[data-state]` 支持点分字段，如 time、contacts、robot.state、robot.task 或物理扩展提供的状态。缺失时显示长横线。
-- `<button data-run="scene/scripts/check.py">检查</button>` 在用户点击且 SIM 空闲时运行项目脚本。不要在页面加载时自动执行。
+- `<button data-run="tasks/check.py">检查</button>` 在用户点击且 SIM 空闲时运行项目脚本，也支持 .js。不要在页面加载时自动执行。
 - 自定义交互可将一组控件放入 `<section data-panel>`，用 data-command 和例程模块响应。用于挂载的 data-panel 只取第一处。其余说明、状态输出和操作链接可随意穿插。
   自定义 SIM 操作同时通过 [scene_command](scene.md#例程指令) 提供给 Agent。面板与工具复用消息构造逻辑，控制值跟随仿真状态同步，保留用户正在编辑的输入。
 - 为自定义元素加类，在 `scene/ui/panel.css` 中编写样式，样式作用域为 `#example-page`。切换例程时，桌面预览会同时读取当前语言的 HTML 和面板样式。

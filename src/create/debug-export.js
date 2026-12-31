@@ -147,6 +147,7 @@ export function debugFile(chat, id, apiKey) {
   );
   write('session', {
     format: 'lite-agent-debug-v3',
+    build: typeof __PLAYGROUND_BUILD__ === 'undefined' ? undefined : __PLAYGROUND_BUILD__,
     blocks: 'api/blocks.json',
     requestBody: 'Replace top-level $block with blocks[index] and $blocks with indices.map(i => blocks[i]).',
     stream:

@@ -14,6 +14,16 @@ For a state-only reset within the same model use simulation(action="reset").
 Reset returns the simulated robot to IDLE. Keep the current project and chat active.
 Direct script edits are accepted on reload. Do not ask for a second approval or import untrusted scripts.
 
+## Project layout
+
+Reserve scene/ for the standard scene files, including models, assets, home pages, teleop demos
+and scene/scripts/ runtime hooks. Keep notebooks in notebooks/, standalone HTML pages and their
+local CSS and browser code in panels/<name>/, and Python or Worker JS task scripts in tasks/.
+Declare panels in playground.json in sidebar order. The first opens by default.
+Read /docs/formats/playground.md and /docs/javascript.md. Use lite.script("tasks/capture.js", args)
+from a user action to run async code with deviceBridge in SIM or REAL. Keep all workflow logic in the project.
+Verify the panel, links, script output and ZIP round trip.
+
 ## Scene physics
 
 Both dynamics (including shared/lift with teleop=false) and workcell run scene/scripts/physics.js.
@@ -76,8 +86,8 @@ Export the project ZIP on request.
   for IconPark names.
   Use explicit `<i data-icon="Camera"></i>` elements in your HTML.
   Add guide links #chat, #teleop, #teleop/headset (headset setup), #demo (if playground.json specifies a
-  recording), #workspace or #file/notebook.ipynb to the bilingual pages.
-  Use output data-state for frame values and button data-run for user-triggered Python in SIM.
+  recording), #workspace or #file/notebooks/notebook.ipynb to the bilingual pages.
+  Use output data-state for frame values and button data-run for user-triggered Python or JS in SIM.
   For custom behavior, see the script hooks and @lite imports in the runtime guide.
   Run only trusted scripts. Keep REAL authorization separate.
 

@@ -1,0 +1,26 @@
+{
+  "model": "shared/probe",
+  "mode": "workcell",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "objects": "scene/models/objects.xml",
+  "panels": [
+    {
+      "path": "panels/calibration/index.html",
+      "title": { "zh": "标定", "en": "Calibration" }
+    }
+  ],
+  "teleop": true,
+  "real": true,
+  "title": {
+    "zh": "探针与工装标定",
+    "en": "Probe and fixture calibration"
+  },
+  "summary": {
+    "zh": "中心变姿找球心，外圈顺时针走两圈，复核腕部相机定位。",
+    "en": "Pivot at the centre, then trace two clockwise laps to check wrist camera accuracy."
+  },
+  "gallery": {
+    "galleryCamera": "worktableOblique"
+  }
+}

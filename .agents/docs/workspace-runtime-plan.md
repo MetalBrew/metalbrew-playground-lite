@@ -64,7 +64,10 @@ D03 初始化只取首段。其余示例由列表选择或 show_motion 按需下
 
 页面结构、公共 CSS、图标、跳转和示例见[编写例程首页](../../src/create/docs/scene-home.md)。
 
-[例程面板](../../src/ui/home.js) 渲染经清理的 HTML。参考[扩展脚本与动态控件](../../src/create/docs/scene.md#首页和脚本)、[渲染器](../../src/rendering/stage.js)和[保温瓶示例](../../src/scenes/A10_thermos_filling/scripts/physics.js)。
+工作区的 `scene/` 只放模型、资源、首页、场景标准扩展和遥操演示。按需在根目录并列提供 `notebooks/`、`panels/`、`tasks/`。场景重载、导出和导入均保留这些路径。只有场景标准脚本放在 `scene/scripts/`。
+[工作区面板](../../src/create/docs/formats/playground.md#工作区面板)由例程自带 HTML、CSS 和浏览器脚本组成。首项默认打开。面板、工作区、全局 Agent 和 LocalBridge 共用 Worker 脚本执行和控制会话。面板流程和设备逻辑留在例程内。
+
+[例程首页](../../src/ui/home.js) 渲染经清理的 HTML。参考[扩展脚本与动态控件](../../src/create/docs/scene.md#首页和脚本)、[渲染器](../../src/rendering/stage.js)和[保温瓶示例](../../src/scenes/A10_thermos_filling/scripts/physics.js)。
 
 自定义 SIM 操作由例程在 `scene/scripts/index.js` 导出 [sceneCommand](../../src/create/docs/scene.md#例程指令)。面板和全局 Agent、本地桥接的 `scene_command` 共用参数语义和物理消息。状态从帧读取，公共工具不访问 DOM 或按例程 ID 分支。参考 [C02](../../src/scenes/C02_desk_tidy/scripts/index.js)。
 
@@ -94,8 +97,8 @@ D03 初始化只取首段。其余示例由列表选择或 show_motion 按需下
 
 ## SIM 和交接
 
-[机器人状态](../../src/simulation/robot.js) 在加载、重置和切回 SIM 时进入 IDLE，循环播放 OS 桌面呼吸。各机器人分别接受遥操、工作区、全局会话或 RUA 任务。
-读取状态、观测和预演不申请仿真控制权，不改变当前动作或暂停状态。RUA 首次执行动作时从当前姿态直接进入 RUN，不先回到工作区初始姿态。应用持有控制权期间，RUN 始终显示应用名称。释放控制权或取消启动时立即回到 IDLE，从当前姿态平滑恢复呼吸动作。
+[机器人状态](../../src/simulation/robot.js) 在加载、重置和切回 SIM 时进入 IDLE，循环播放 OS 桌面呼吸。每台机器人同时只接受一个控制方，包括工作区、Agent、LocalBridge、RUA 和遥操。
+读取状态、观测和预演不申请控制权。首次写入从当前姿态进入 RUN。顶栏有控制方时只显示控制方名称。执行完成后自动释放，点击断开按钮可提前结束当前执行。机器人继续显示 RUN · Playground，保留目标和关节配置，允许下一次执行接管。三轴移动仍可调整自由物体。退出应用时回到 IDLE，从当前姿态平滑恢复呼吸动作。
 IDLE 时可重新申请控制，或从「系统状态」缓停至 STBY。顶栏「遥操」作用于当前选中的机器人。键鼠和摄像头手势在选中方式时申请控制权，手机与头显在连接成功时申请。
 切换到聊天或工作区时保持遥操。点击「结束遥操」、断开设备、切换机器人或重置场景时释放。SIM 沿用 OS 的 5 秒三次关节插值与末端混合曲线，不增加中间姿态或轨迹偏移。
 该插值不感知工作区物体，无法保证避开工具和道具。真机仍由 OS 管理过渡。故障显示 FAULT。遥操演示直接读取录制，无需取得 SIM 任务。播放期间只挂载播放器，状态面板来自录制所属工作区。

@@ -1,3 +1,5 @@
+import WebPage from '@icon-park/svg/es/icons/WebPage';
+import { mountPanel } from './panel.js';
 import { mobileWorkspace } from '../ui/mobile-layout.js';
 import { resizeColumn } from './column.js';
 import { mountAgent } from './host.js';
@@ -9,7 +11,7 @@ import Message from '@icon-park/svg/es/icons/Message';
 import Terminal from '@icon-park/svg/es/icons/Terminal';
 import Down from '@icon-park/svg/es/icons/Down';
 import { glyph } from '../ui/lite-icons.js';
-import { msg } from '../locales/index.js';
+import { locale, msg } from '../locales/index.js';
 import { createCellControls } from './cells.js';
 import { createFiles } from './files.js';
 import { createChat } from './chat.js';
@@ -66,7 +68,8 @@ export function createSidebar(context) {
     setColumn(null);
   }
   document.addEventListener('keydown', escape, { signal });
-  const files = createFiles(context, signal, setColumn, picked, (prompt) => {
+  const panelContext = { ...context, reveal };
+  const files = createFiles(panelContext, signal, setColumn, picked, (prompt) => {
     choose(0);
     chat.suggest(prompt, true);
   });
@@ -180,6 +183,7 @@ export function createSidebar(context) {
       buttons[i].tabIndex = active ? 0 : -1;
     });
     tabs.style.setProperty('--cr-index', order.indexOf(index));
+    if (custom.has(index)) showPanel(index);
     if (index === 0) chat.show();
     else if (index === 1) {
       files.measure();
@@ -191,6 +195,28 @@ export function createSidebar(context) {
     [msg.createMode.workspace, CodeComputer],
   ];
   if (context.library) labels.push([context.libraryTitle ?? msg.studio.motions, Library]);
+  const custom = new Map();
+  for (const panel of context.entry?.config?.panels ?? []) {
+    const page = element('section', 'glass cr-workspace-panel');
+    const index = pages.length;
+    page.id = 'workspace-panel-' + index;
+    detail.before(page);
+    pages.push(page);
+    labels.push([typeof panel.title === 'string' ? panel.title : panel.title[locale], WebPage]);
+    custom.set(index, { path: panel.path, page });
+  }
+  function showPanel(index) {
+    const item = custom.get(index);
+    item.view ??= mountPanel(item.page, panelContext, item.path);
+  }
+  function resetPanels(reopen = true) {
+    for (const item of custom.values()) {
+      item.view?.destroy();
+      item.view = null;
+      if (!reopen) item.page.remove();
+    }
+    if (reopen && custom.has(current)) showPanel(current);
+  }
   const order = [];
   const teleopIndex = pages.length;
   if (context.teleop) {
@@ -217,7 +243,7 @@ export function createSidebar(context) {
     if (mobileWorkspace.matches) order.push(homeIndex);
     if (context.picker?.active) order.push(teleopIndex);
     if (context.library) order.push(2);
-    order.push(0, 1);
+    order.push(...custom.keys(), 0, 1);
     tabs.style.setProperty('--cr-count', order.length);
     tabs.replaceChildren(
       ...order.map((i, index) => {
@@ -280,14 +306,15 @@ export function createSidebar(context) {
     choose(next);
     buttons[next].focus();
   };
-  choose(chat.restoreChat ? 0 : order[0]);
+  choose(custom.keys().next().value ?? (chat.restoreChat ? 0 : order[0]));
   function navigate(event) {
     const request = event.type === 'example-navigate' ? event.detail : null;
     const script = request?.script ?? event.target.closest('button[data-run]')?.dataset.run;
     if (script) {
-      if (status().backend !== 'sim' || !script.endsWith('.py') || !project.files.has(script)) return;
+      const run = script.endsWith('.js') ? context.runJavaScript : script.endsWith('.py') && context.runCode;
+      if (status().backend !== 'sim' || !run || typeof project.files.get(script) !== 'string') return;
       if (status().busy || !status().ready) return context.ui.toast(msg.studio.busy);
-      context.runCode(project.files.get(script), script, 'user');
+      run(project.files.get(script), script, 'user');
       return;
     }
     const link = event.target.closest('a[href^="#"]');
@@ -304,7 +331,9 @@ export function createSidebar(context) {
     } else if (destination === 'workspace') choose(1);
     else if (destination.startsWith('file/')) {
       const path = destination.slice(5);
-      if (project.files.has(path)) reveal(path);
+      const tab = [...custom].find(([, item]) => item.path === path);
+      if (tab) choose(tab[0]);
+      else if (project.files.has(path)) reveal(path);
       else context.ui.toast(msg.createMode.entryMissing);
     } else return;
     event.preventDefault();
@@ -314,6 +343,7 @@ export function createSidebar(context) {
   function sync() {
     const { busy, ready } = status();
     files.busy(busy || !ready);
+    for (const item of custom.values()) item.view?.sync();
   }
   return {
     showTeleop,
@@ -335,12 +365,14 @@ export function createSidebar(context) {
     },
     renew(sceneCommand) {
       chat.renew(sceneCommand);
+      resetPanels();
       log.replaceChildren();
       logBackend = undefined;
       origin.textContent = '';
     },
     reset() {
       chat.reset();
+      resetPanels();
       log.replaceChildren();
       logBackend = undefined;
       origin.textContent = '';
@@ -357,6 +389,7 @@ export function createSidebar(context) {
       chat.detach();
       disposeCells?.();
       files.dispose();
+      resetPanels(false);
       for (const page of [detail, interaction]) {
         page.hidden = false;
         page.removeAttribute('role');

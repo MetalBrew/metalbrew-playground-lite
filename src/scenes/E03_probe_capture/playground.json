@@ -1,0 +1,21 @@
+{
+  "model": "shared/probe",
+  "mode": "workcell",
+  "home": "scene/ui/home_{lang}.html",
+  "scene": "scene/models/world.xml",
+  "objects": "scene/models/objects.xml",
+  "panels": [
+    {
+      "path": "panels/recorder/index.html",
+      "title": { "zh": "采集", "en": "Capture" }
+    }
+  ],
+  "teleop": true,
+  "real": true,
+  "title": { "zh": "探针自由采集", "en": "Freeform probe capture" },
+  "summary": {
+    "zh": "手动引导探针，每次标记保存相机照片和全身关节反馈。",
+    "en": "Guide the probe by hand. Each mark saves photos and whole-body joint feedback."
+  },
+  "gallery": { "galleryCamera": "worktableOblique" }
+}

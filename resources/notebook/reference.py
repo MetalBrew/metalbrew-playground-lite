@@ -1,49 +1,28 @@
 import ast
 import json
-import os
 import shutil
-import subprocess
-import sys
+from hashlib import sha256
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 from xml.etree import ElementTree as ET
 
 root = Path(__file__).resolve().parents[2]
 sdk = root / "src/sdk"
-with TemporaryDirectory(dir=sdk.parent) as directory:
-    subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pip",
-            "install",
-            "--index-url",
-            "https://pypi.org/simple",
-            "--target",
-            directory,
-            "--python-version",
-            "3.14",
-            "--only-binary=:all:",
-            "--no-compile",
-            "--force-reinstall",
-            "--no-cache-dir",
-            "--no-deps",
-            "metalbrew==0.0.1.dev0",
-        ],
-        check=True,
-        env={**os.environ, "PIP_CONFIG_FILE": os.devnull},
-    )
-    source = Path(directory)
-    package = source / "metalbrew_sdk"
-    bundle = source / "sdk"
-    modules = bundle / "metalbrew_sdk"
-    modules.mkdir(parents=True)
-    (source / "metalbrew.py").rename(bundle / "metalbrew.py")
-    for name in ("web", "rua", "camera", "geometry.py", "robot.py", "trajectory.py"):
-        (package / name).rename(modules / name)
-    if sdk.exists():
-        shutil.rmtree(sdk)
-    bundle.rename(sdk)
+(wheel,) = Path(__file__).parent.glob("metalbrew-*-emscripten_wasm32.whl")
+parts = wheel.name.split("-")
+if sdk.exists():
+    shutil.rmtree(sdk)
+with ZipFile(wheel) as archive:
+    for entry in archive.namelist():
+        if entry.endswith(".py"):
+            archive.extract(entry, sdk)
+build = {
+    "version": parts[1],
+    "build": parts[2] if len(parts) == 6 else None,
+    "wheel": wheel.name,
+    "sha256": sha256(wheel.read_bytes()).hexdigest(),
+}
+(sdk / "build.json").write_text(json.dumps(build) + "\n")
 
 target = root / "src/workspace/props"
 target.mkdir(exist_ok=True)
@@ -54,6 +33,11 @@ def index(node, prefix=""):
     for member in node.body:
         if isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             name = prefix + member.name
+            # Index the browser constructor and the inherited preview under metalbrew.RUA.
+            if package == "metalbrew_sdk" and name == "RUA.__init__":
+                continue
+            if name == "RobotViews.preview_pose":
+                name = "RUA.preview_pose"
             signature = (
                 name
                 if isinstance(member, ast.ClassDef)
@@ -74,8 +58,11 @@ def index(node, prefix=""):
 for python, package in (
     (sdk, "metalbrew_sdk"),
     (root / "src/python", "metalbrew_playground"),
+    (root / "src/python", "metalbrew_harness"),
 ):
     for path in sorted((python / package).rglob("*.py")):
+        if package == "metalbrew_harness" and path.stem not in ("views", "workspace"):
+            continue
         index(ast.parse(path.read_text()))
 (sdk / "index.jsonl").write_text(
     "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in symbols)

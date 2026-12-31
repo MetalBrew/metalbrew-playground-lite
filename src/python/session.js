@@ -7,7 +7,7 @@ export function createPythonRuntime(environment, createWorker) {
     mounted,
     checkpoint;
   function send(type, value = {}, transfer = []) {
-    if (type === 'run' && !value.session && !mounted) value = { ...value, files: sources };
+    if (type === 'run' && !value.javascript && !value.session && !mounted) value = { ...value, files: sources };
     worker?.postMessage({ type, id: current, ...value }, transfer);
   }
   function stop(type = 'stop') {

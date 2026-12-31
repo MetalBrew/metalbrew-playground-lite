@@ -1,5 +1,6 @@
 const storageKey = 'metalbrew.playground.api';
 const speechKey = 'metalbrew.playground.minimax';
+const effortKey = 'metalbrew.playground.reasoning';
 const apiEvent = 'playground-api-config';
 let temporary = {};
 let redeemed = false;
@@ -25,6 +26,26 @@ export function saveAPI(llm, models) {
   if (temporary.llm) temporary.llm = llm;
   else localStorage.setItem(storageKey, JSON.stringify({ llm }));
   changed(models);
+}
+
+// Model preferences are independent of credentials, including temporary gifts.
+export function modelEffort({ baseUrl, model }, value) {
+  if (!model) return;
+  const preferences = Object.create(null);
+  try {
+    Object.assign(preferences, JSON.parse(localStorage.getItem(effortKey)));
+  } catch {}
+  try {
+    const url = new URL(baseUrl);
+    const key = url.origin + url.pathname.replace(/\/+$/, '') + '#' + model;
+    if (value === undefined) return preferences[key];
+    if (value) preferences[key] = value;
+    else delete preferences[key];
+    if (Object.keys(preferences).length) localStorage.setItem(effortKey, JSON.stringify(preferences));
+    else localStorage.removeItem(effortKey);
+  } catch {
+    // Storage may be disabled.
+  }
 }
 
 export const loadSpeechKey = () => temporary.speechKey ?? localStorage.getItem(speechKey)?.trim() ?? '';
@@ -54,6 +75,7 @@ export function revokeGift() {
 }
 
 export function resetAPI() {
+  localStorage.removeItem(effortKey);
   localStorage.removeItem(storageKey);
   localStorage.removeItem(speechKey);
   revokeGift();
@@ -61,7 +83,7 @@ export function resetAPI() {
 
 export function observeAPI(change) {
   const storage = (event) => {
-    if (event.storageArea === localStorage && (event.key === storageKey || event.key === null)) change();
+    if (event.storageArea === localStorage && [storageKey, effortKey, null].includes(event.key)) change();
   };
   window.addEventListener(apiEvent, change);
   window.addEventListener('storage', storage);

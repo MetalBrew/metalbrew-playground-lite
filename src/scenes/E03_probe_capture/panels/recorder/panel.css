@@ -1,0 +1,163 @@
+* {
+  box-sizing: border-box;
+}
+[hidden],
+output:empty {
+  display: none !important;
+}
+body {
+  margin: 0;
+  padding: clamp(12px, 5vw, 20px);
+  line-height: 1.55;
+}
+header,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+h1,
+h2,
+p,
+figure {
+  margin: 0;
+}
+h1 {
+  font-size: var(--text-panel-title);
+}
+h2,
+label {
+  font-size: var(--text-body);
+  font-weight: var(--weight-heading);
+  margin-right: auto;
+}
+.row {
+  min-height: 32px;
+}
+section,
+main {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+main {
+  margin-top: 14px;
+  gap: 16px;
+}
+section + section {
+  border-top: 1px solid var(--border-soft);
+  padding-top: 14px;
+}
+#cameras,
+.pair {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 6px;
+}
+button,
+select,
+input {
+  min-height: 40px;
+  padding: 7px 10px;
+  border-radius: var(--radius-control);
+}
+input,
+select {
+  background: var(--surface-inset);
+  border: 1px solid var(--border-soft);
+  color: inherit;
+  min-width: 0;
+}
+button {
+  background: var(--surface-low);
+  color: var(--ink);
+}
+button.primary {
+  background: var(--action-bg);
+  color: var(--action-ink);
+  min-height: 44px;
+}
+button.danger-action {
+  background: var(--danger-action-bg);
+  color: var(--danger-action-ink);
+}
+button:enabled:hover {
+  background: var(--button-hover-background, var(--card-hover));
+}
+#cameras button,
+#new {
+  min-height: 34px;
+  padding: 5px 9px;
+  font-size: var(--text-compact);
+}
+#cameras button[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--selected-ink);
+}
+#new {
+  color: var(--accent-ink);
+  background: transparent;
+}
+#count {
+  font-family: var(--font-mono);
+  font-size: var(--text-card-title);
+}
+p,
+small,
+output,
+figcaption {
+  font-size: var(--text-compact);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+#device {
+  max-width: 48%;
+  text-align: right;
+}
+.error {
+  color: var(--danger);
+}
+img {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-card);
+  margin-bottom: 6px;
+}
+#view {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-card);
+  background: var(--surface-inset);
+  overflow: hidden;
+}
+#live {
+  position: absolute;
+  height: 100%;
+  object-fit: contain;
+}
+#state {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 7px;
+  font-size: var(--text-compact);
+  background: var(--surface-low);
+  color: var(--ink);
+  border-radius: var(--radius-control);
+}
+a {
+  color: var(--accent-ink);
+}
+@media (max-width: 320px) {
+  .row:has(#cameras) {
+    flex-wrap: wrap;
+  }
+  #cameras {
+    flex: 1 0 100%;
+  }
+  .pair button {
+    padding-inline: 5px;
+  }
+}

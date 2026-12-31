@@ -475,6 +475,17 @@
   max-width: min(12vw, 130px);
   font-weight: var(--weight-heading);
 }
+.cr-instruments > button.cr-disconnect {
+  color: var(--sim2real-accent);
+  padding-inline: 6px;
+}
+@media (max-width: 430px) {
+  .cr-robot strong {
+    max-width: 47vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
 .cr-robot strong {
   font-size: var(--text-caption);
   letter-spacing: 0.025em;

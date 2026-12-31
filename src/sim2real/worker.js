@@ -16,7 +16,7 @@ export function createRemote(send, info, meta, onState) {
   let deadline, timer, resume;
   let sample,
     serial = 0,
-    lease,
+    active = false,
     activation,
     fault;
   let body = true,
@@ -27,7 +27,7 @@ export function createRemote(send, info, meta, onState) {
     const id = ++serial;
     return new Promise((resolve, reject) => {
       send('remote-request', { request: id, op, args });
-      pending.set(id, { resolve, reject });
+      pending.set(id, { op, resolve, reject });
     });
   }
 
@@ -41,7 +41,7 @@ export function createRemote(send, info, meta, onState) {
     const now = performance.now();
     deadline ??= now;
     const time = now / 1000;
-    if (lease && !body) return { time };
+    if (active && !body) return { time };
     const snapshot = status();
     const q = data.qpos,
       v = data.qvel;
@@ -58,7 +58,7 @@ export function createRemote(send, info, meta, onState) {
 
   function sendCommand() {
     if (fault) throw fault;
-    send('remote-command', { value: { lease, rows, jaws, hands } });
+    send('remote-command', { value: { rows, jaws, hands } });
     return hands;
   }
 
@@ -68,22 +68,25 @@ export function createRemote(send, info, meta, onState) {
     resolve();
   }
 
-  function stop() {
+  function stop(cancel = true, disconnected = false) {
     if (resume) {
       clearTimeout(timer);
       wake();
     }
-    const owned = lease;
+    const owned = active;
     deadline = undefined;
-    lease = null;
+    active = false;
     activation = null;
     endEffector = null;
     jaws = {};
     hands = {};
     fault = null;
-    if (owned) send('remote-release', { lease: owned });
-    for (const task of pending.values()) task.reject(new Error(msg.robot.ended));
-    pending.clear();
+    for (const [id, task] of pending) {
+      if (!disconnected && (task.op === 'camera' || task.op === 'snapshot')) continue;
+      pending.delete(id);
+      task.reject(new Error(msg.robot.ended));
+    }
+    if (owned && !disconnected) return request('commit', { cancel });
   }
 
   return {
@@ -91,18 +94,24 @@ export function createRemote(send, info, meta, onState) {
     status,
     read,
     stop,
+    disconnect: () => stop(true, true),
+    jointConfig(options) {
+      return options ? request('configure', options) : request('snapshot');
+    },
     get active() {
-      return !!lease && !activation;
+      return active;
     },
     joint(name) {
-      return status().joints[jointIndices.get(name)]?.slice(0, 3) ?? [NaN, NaN, NaN];
+      const row = status().joints[jointIndices.get(name)];
+      if (!Number.isFinite(row?.[0])) throw Error(msg.robot.incomplete + ' · ' + name);
+      return [row[0], row[1] ?? undefined, row[2] ?? undefined];
     },
     receive(state) {
       sample = state;
       onState?.(state);
     },
     controlEvent(event) {
-      if (!lease || event.lease !== lease) return;
+      if (!active) return;
       if (!fault || event.event === 'standby') fault = new Error(event.error);
     },
     response({ request, result, error }) {
@@ -112,7 +121,7 @@ export function createRemote(send, info, meta, onState) {
       else task?.resolve(result);
     },
     async start(kind, handSides, controlBody, selection) {
-      if (activation || lease) throw new Error(msg.robot.active);
+      if (activation || active) throw new Error(msg.robot.active);
       const grippers = kind === 'gripper',
         wuji = kind === 'wuji_hand2',
         lift = kind === 'lift' && info.lift;
@@ -120,40 +129,42 @@ export function createRemote(send, info, meta, onState) {
       body = controlBody;
       const attempt = (activation = Symbol());
       try {
-        const result = await request('acquire', {
-          grippers,
-          lift,
-          hands: wuji ? handSides : [],
-          joints: body ? (selection ?? meta.joints) : [],
-        });
+        const names = body ? (selection ?? meta.joints) : [];
+        if (names.some((name) => !info.registered_joints.includes(name))) throw Error(msg.robot.mismatch);
+        const result = await request('start');
         if (activation !== attempt) throw new Error(msg.robot.ended);
-        lease = result.lease;
-        if (result.state) this.receive(result.state);
-        commandRows = result.joints.map((name) => meta.joints.indexOf(name));
-        rows = commandRows.map(() => new Array(5));
+        active = true;
+        this.receive(result.state);
+        commandRows = names.map((name) => [name, meta.joints.indexOf(name)]);
+        rows = Object.fromEntries(names.map((name) => [name, []]));
         if (grippers)
           for (const side of info.grippers) {
-            const angle = result.jaws?.[side] ?? sample.grippers[side]?.[0];
+            const angle = result.tools['dm_' + side + '_gripper_drive_joint'] ?? sample.grippers[side]?.[0];
             if (!Number.isFinite(angle)) throw Error(msg.robot.incomplete + ' · ' + side);
             jaws[side] = angle;
           }
-        hands = Object.fromEntries(result.hands.map((side) => [side, initialHandAngles(status(), side)]));
+        hands = Object.fromEntries(
+          (wuji ? handSides : []).map((side) => [side, initialHandAngles(status(), side)]),
+        );
         endEffector = kind;
         activation = null;
+        return result.config;
       } catch (error) {
-        if (activation === attempt) stop();
+        if (activation === attempt) await stop();
         throw error;
       }
     },
     lift(height) {
-      if (!lease || endEffector !== 'lift') throw Error(msg.robot.invalidCommand);
-      return request('lift', { lease, height });
+      if (!active || endEffector !== 'lift') throw Error(msg.robot.invalidCommand);
+      return request('lift', { height });
     },
-    write(command) {
-      if (!lease || !body) throw new Error(msg.robot.invalidCommand);
-      for (let i = 0; i < commandRows.length; i++) {
-        const axis = commandRows[i];
-        for (let k = 0; k < 5; k++) rows[i][k] = command[k][axis];
+    write(command, explicit) {
+      if (!active || !body) throw new Error(msg.robot.invalidCommand);
+      const width = explicit ? 5 : 4;
+      for (const [name, axis] of commandRows) {
+        const row = rows[name];
+        row.length = width;
+        for (let k = 0; k < width; k++) row[k] = command[k][axis];
       }
       return sendCommand();
     },
@@ -185,7 +196,7 @@ export function createRemote(send, info, meta, onState) {
       return [[values?.[0] ?? NaN], [values?.[2] ?? NaN]];
     },
     sendTools() {
-      if (body || !lease) throw Error(msg.robot.invalidCommand);
+      if (body || !active) throw Error(msg.robot.invalidCommand);
       return sendCommand();
     },
     cycle(dt) {

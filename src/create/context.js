@@ -73,13 +73,13 @@ function learnImages(prices, messages, attribution) {
   );
 }
 
-export function contextMeter(config, item, previous) {
+export function contextMeter(config, item, previous, rua = false) {
   const meta = config.metadata ?? {};
   const prices = (item.imageCosts = new Map(previous?.imageCosts));
   const visualCost = (part) => prices.get(part.width + 'x' + part.height) ?? visualTokens(part);
-  const limits = contextBudget(config, meta);
-  const { context, threshold: hard } = limits;
-  const soft = Math.min(Math.floor(context * 0.7), Math.floor(hard * 0.85));
+  const limits = contextBudget(config, meta, rua);
+  const { context, threshold, hard = threshold } = limits;
+  const soft = limits.soft ?? Math.min(Math.floor(context * 0.7), Math.floor(threshold * 0.85));
   let baseline = previous?.calibration,
     overhead,
     prefix,
@@ -100,7 +100,6 @@ export function contextMeter(config, item, previous) {
     if (baseline?.prefix !== prefix) reset();
     item.debug?.record('context.budget', {
       ...limits,
-      threshold: hard,
       soft,
       overhead,
       budget: hard - overhead,
@@ -151,7 +150,7 @@ export function contextMeter(config, item, previous) {
     }
     const local = overhead + parts.text + parts.tools + parts.visual + parts.native;
     const used = valid ? baseline.used + added : local;
-    item.contextUsage = { used, capacity: context, threshold: hard, lastInput: baseline?.input };
+    item.contextUsage = { used, capacity: context, threshold, lastInput: baseline?.input };
     const oversized =
       parts.images > (Number(meta.max_images) > 0 ? Number(meta.max_images) : Infinity) ||
       parts.bytes > (tokenCount(meta.max_request_bytes) ?? Infinity);
@@ -162,7 +161,13 @@ export function contextMeter(config, item, previous) {
       calibrated: !!valid,
       oversized,
     });
-    return { used, oversized, full: oversized || used >= hard, soft: used >= soft };
+    return {
+      used,
+      oversized,
+      full: oversized || used >= hard,
+      soft: used >= soft,
+      passive: used >= (limits.passive ?? soft),
+    };
   }
   function commit(sent, usage, continuation = false) {
     const input = usage.inputTokens ?? usage.totalTokens - usage.outputTokens;
@@ -203,7 +208,7 @@ export function contextMeter(config, item, previous) {
       cached: usage.inputTokenDetails?.cacheReadTokens,
     });
     baseline = item.calibration = { input, used, prefix, length: sent.length, last: sent.at(-1) };
-    item.contextUsage = { used, capacity: context, threshold: hard, lastInput: input };
+    item.contextUsage = { used, capacity: context, threshold, lastInput: input };
   }
   return {
     configure,
@@ -284,7 +289,9 @@ export async function compact(messages, budget, summarize, { rua, manual, hard, 
   const dynamic = (m) => m.layer !== 'task' && m.layer !== 'capabilities';
   const free = budget - estimate(messages.filter(fixed));
   if (free <= 0) throw Error('Task and references exceed the context budget');
-  let split = manual ? messages.length : tailStart(messages, free);
+  // An early RUA request can be far below capacity. Keep a fraction of the actual history.
+  const historyBudget = rua && !manual ? Math.min(free, estimate(messages.filter(dynamic))) : free;
+  let split = manual ? messages.length : tailStart(messages, historyBudget);
   if (!messages.slice(0, split).some(dynamic)) {
     if (!hard || !messages.some(dynamic)) return;
     split = messages.length;

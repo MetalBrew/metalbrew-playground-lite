@@ -1,10 +1,13 @@
 import { registerCad } from '../../vision/cad-pose.js';
-import { installSdk, loadPython, registerPackages } from '../../python/runtime.js';
+import { installPythonSources, loadPython, registerPackages } from '../../python/runtime.js';
 import { Downloads } from '../../scenes/downloads.js';
-import session from './session.py?raw';
 
 const sources = import.meta.glob(
-  '../../sdk/metalbrew_sdk/{geometry,rua/__init__,web/bridge,web/messages,camera/*}.py',
+  [
+    '../../sdk/metalbrew_sdk/{geometry,rua/__init__,web/bridge,web/messages,camera/*}.py',
+    '../../python/metalbrew_harness/*.py',
+    '!../../python/metalbrew_harness/workspace.py',
+  ],
   { eager: true, query: '?raw', import: 'default' },
 );
 
@@ -19,7 +22,8 @@ function reserve(sizes, currentOnly = false) {
 }
 
 const requests = new Map();
-let output = '',
+let sequence = 0,
+  output = '',
   sourceEnd = 0;
 function print(line) {
   output += line + '\n';
@@ -34,7 +38,7 @@ async function init() {
   );
   registerCad(py);
   registerPackages(py, () => {});
-  installSdk(py, sources);
+  installPythonSources(py, sources);
   py.registerJsModule('metalbrew_bridge', { bridge: null });
   py.registerJsModule('rua_session', {
     activity(event) {
@@ -42,12 +46,20 @@ async function init() {
       if (activity.method) activity.sourceEnd = sourceEnd;
       self.postMessage({ activity });
     },
-    invoke(payload, type) {
-      const views = type === 'views';
-      if (!sourceEnd || requests.has(views)) throw Error('Robot busy');
+    schedule(callback) {
+      const task = callback.copy();
+      const done = Promise.resolve()
+        .then(() => task.callPromising())
+        .finally(() => task.destroy());
+      done.catch((error) => self.postMessage({ error: error.message }));
+      return done;
+    },
+    invoke(payload, type, background = false) {
+      if (!sourceEnd && !background) throw Error('No active cell');
+      const id = ++sequence;
       return new Promise((resolve) => {
-        requests.set(views, resolve);
-        self.postMessage({ payload, type });
+        requests.set(id, resolve);
+        self.postMessage({ id, payload, type, background });
       });
     },
     reserve,
@@ -65,7 +77,7 @@ async function init() {
   });
   py.setStdout({ batched: print });
   py.setStderr({ batched: print });
-  return { py, execute: py.runPython(session + '\nexecute') };
+  return py.runPython('from metalbrew_harness.session import execute\nexecute');
 }
 
 const ready = init().catch((error) => self.postMessage({ error: error.message }));
@@ -73,16 +85,16 @@ let queue = Promise.resolve(),
   prefix = '';
 self.onmessage = ({ data }) => {
   if (data.reply) {
-    const resolve = requests.get(data.views);
-    requests.delete(data.views);
+    const resolve = requests.get(data.id);
+    requests.delete(data.id);
     resolve?.(data.reply);
     return;
   }
   queue = queue.then(async () => {
-    const runtime = await ready;
-    if (!runtime) return;
+    const execute = await ready;
+    if (!execute) return;
     const run = (code, partial) =>
-      runtime.execute.callPromising(code, partial, data.ik, data.autoObserve, data.team, data.recording);
+      execute.callPromising(code, partial, data.ik, data.autoObserve, data.team, data.recording);
     if (data.skills && (await run(data.skills, false)) == null) prefix = null;
     let saved;
     if (prefix !== null) {
@@ -94,7 +106,7 @@ self.onmessage = ({ data }) => {
     if (data.partial) return;
     prefix = '';
     planned = [];
-    self.postMessage({ result: { success: saved != null, output }, skills: saved && JSON.parse(saved) });
+    self.postMessage({ result: { success: saved != null, output }, ...(saved && JSON.parse(saved)) });
     output = '';
   });
   queue.catch((error) => self.postMessage({ error: error.message }));

@@ -1,3 +1,4 @@
+import { sourcePixel } from '../media.js';
 import { seconds } from './clock.js';
 
 const labelPattern = /^[\p{L}\p{N}_-]{1,40}$/u;
@@ -142,23 +143,7 @@ export function evidenceStore(chat, item) {
       const info = image?.info;
       const sent = info && visible(info.id);
       if (!sent || info.review) throw Error('Expected a visible observation image');
-      if (
-        !Array.isArray(xy) ||
-        xy.length !== 2 ||
-        !xy.every((v, i) => Number.isFinite(v) && v >= 0 && v < (i ? sent.height : sent.width))
-      )
-        throw Error('Pixel outside model image');
-      let x = Math.floor(((xy[0] + 0.5) * info.width) / sent.width);
-      const y = Math.floor(((xy[1] + 0.5) * info.height) / sent.height);
-      const names = info.camera?.split(',');
-      for (const [i, [w, h]] of (info.tiles ?? [[info.width, info.height]]).entries()) {
-        if (x < w) {
-          if (y >= h) break;
-          return { camera: names?.[i], xy: [x + (info.crop?.[0] ?? 0), y + (info.crop?.[1] ?? 0)] };
-        }
-        x -= w;
-      }
-      throw Error('Pixel outside camera tiles');
+      return sourcePixel(info, sent, xy);
     }
     if (op !== 'recall') throw Error('Unknown evidence request');
     if (image) {

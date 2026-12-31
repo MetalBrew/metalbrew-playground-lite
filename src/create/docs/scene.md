@@ -1,6 +1,6 @@
 # 场景资源与扩展
 
-先读 [例程配置](formats/playground.md) 和 [仿真操作](simulation.md)。
+场景标准文件放在 `scene/`，Notebook、面板和任务脚本分别放在项目根目录的 `notebooks/`、`panels/`、`tasks/`。先读 [例程配置](formats/playground.md) 和 [仿真操作](simulation.md)。
 
 ## 编辑和复用几何
 
@@ -129,10 +129,10 @@ Agent 在普通聊天的 SIM 中也能用以下参数导出网格。
 <a class="guide-card" href="#teleop"><i data-icon="GameHandle"></i><span>选择输入方式</span></a>
 <a class="guide-card" href="#teleop/headset"><i data-icon="VrGlasses"></i><span>配置头显</span></a>
 <a class="guide-card" href="#chat"><i data-icon="ChartLine"></i><span>读取两只机械臂的关节角度，绘制对比图。</span></a>
-<a class="guide-inline" href="#file/notebook.ipynb">运行第一格读取关节</a>
+<a class="guide-inline" href="#file/notebooks/notebook.ipynb">运行第一格读取关节</a>
 <a href="#workspace">查看场景文件</a>
 <output data-state="time"></output>
-<button data-run="scene/scripts/check.py">在 SIM 检查</button>
+<button data-run="tasks/check.py">在 SIM 检查</button>
 ```
 
 聊天卡只填草稿。data-run 只在 SIM 空闲时响应用户点击。动态状态用 data-state 读取帧状态的点分字段。
@@ -140,9 +140,9 @@ Agent 在普通聊天的 SIM 中也能用以下参数导出网格。
 
 | 工作区模块 | 入口与职责 |
 | --- | --- |
-| scripts/index.js | 首页在独立 iframe 中运行。可导出 `observe(status, context)`，使用 `context.detail` 查询当前首页。 |
-| scripts/visual.js | 导出可异步的 `initialize(root, invalidate)`。静态效果可无返回值，动态效果返回同步函数 `(frame, nodes) => { … }`。 |
-| scripts/physics.js | Worker 的 initialize、reset、beforeStep、step、status、transfer 等钩子。`status(runtime, status)` 可直接写入 status 或返回对象。按需导出，参考 [保温瓶](../../scenes/A10_thermos_filling/scripts/physics.js)。 |
+| scene/scripts/index.js | 首页在独立 iframe 中运行。可导出 `observe(status, context)`，使用 `context.detail` 查询当前首页。 |
+| scene/scripts/visual.js | 导出可异步的 `initialize(root, invalidate)`。静态效果可无返回值，动态效果返回同步函数 `(frame, nodes) => { … }`。 |
+| scene/scripts/physics.js | Worker 的 initialize、reset、beforeStep、step、status、transfer 等钩子。`status(runtime, status)` 可直接写入 status 或返回对象。按需导出，参考 [保温瓶](../../scenes/A10_thermos_filling/scripts/physics.js)。 |
 
 Worker 中的运行时结构、物理钩子和重载行为见 [JavaScript 运行环境](javascript.md)。
 

@@ -1,5 +1,4 @@
 import { msg } from '../locales/index.js';
-import { prepareModel } from './devices.js';
 import { initialHandAngles } from './hand-feedback.js';
 import { createRobotPanel, takePairing } from './panel.js';
 
@@ -12,7 +11,8 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
   function release() {
     const previous = action;
     action = null;
-    if (previous) previous.device.release(previous.lease);
+    if (previous?.run && previous.device.run === previous.run)
+      previous.device.change('commit', { cancel: true }).catch(fail);
   }
   function switchMode(next) {
     if (next !== real) {
@@ -26,12 +26,10 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
     pause();
     onError(reason.message);
   }
-  async function acquire(current) {
+  async function startPlayback(current) {
     const { device } = current,
       { info } = device;
     const { joint_names: names, home } = model();
-    if (!device.model.xml) await prepareModel(device);
-    if (current !== action) return;
     const fingers = {};
     for (const side of info.wuji_hand2) {
       const indices = names.flatMap((name, i) => (name.startsWith(side + '/') ? [i] : []));
@@ -39,28 +37,20 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
     }
     const joints = names.filter((name) => info.registered_joints.includes(name));
     if (!joints.length) throw Error(msg.robot.mismatch);
-    const result = await device.acquire(
-      { joints, hands: Object.keys(fingers), stream: false },
-      () => action === current,
-    );
-    if (current !== action) {
-      device.release(result.lease);
-      return;
-    }
-    current.lease = result.lease;
-    if (device.lease !== result.lease) throw Error(msg.robot.ended);
+    const result = await device.enter();
+    if (action !== current) return;
+    current.run = result.run;
     const pose = Array.from(home);
-    current.axes = result.joints.map((name) => {
+    current.axes = joints.map((name) => {
       const i = names.indexOf(name);
       if (i < 0) throw Error(msg.robot.mismatch);
       const index = info.joints.indexOf(name);
       const angle = result.state.joints[index]?.[0];
       if (!Number.isFinite(angle)) throw Error(msg.robot.incomplete + ' · ' + name);
-      const [kp, kd] = info.gains[index];
       pose[i] = angle;
-      return { index: i, row: [kp, kd, angle, 0, 0] };
+      return { name, index: i, row: [angle] };
     });
-    current.fingers = result.hands.map((side) => {
+    current.fingers = Object.keys(fingers).map((side) => {
       const angles = initialHandAngles(result.state, side);
       fingers[side].forEach((index, i) => {
         pose[index] = angles[i];
@@ -68,13 +58,12 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
       return [side, fingers[side]];
     });
     current.command = {
-      lease: current.lease,
-      rows: current.axes.map(({ row }) => row),
+      run: current.run,
+      rows: Object.fromEntries(current.axes.map(({ name, row }) => [name, row])),
       hands: Object.fromEntries(current.fingers.map(([side, indices]) => [side, new Array(indices.length)])),
       jaws: {},
     };
     current.pose = pose;
-    current.dynamics = { source: device.model, grippers: result.state.grippers, hands: result.hands };
   }
   function visibility() {
     if (document.hidden && real) pause();
@@ -120,22 +109,21 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
       const current = (action ??= { device });
       current.sequence = value.sequence;
       try {
-        if (!current.lease) await (current.pending ??= acquire(current));
+        if (!current.run) await (current.pending ??= startPlayback(current));
         if (action === current && current.sequence === value.sequence) {
-          send(type, { ...value, pose: current.pose, dynamics: current.dynamics, real: true });
-          current.pose = current.dynamics = undefined;
+          send(type, { ...value, pose: current.pose, real: true });
+          current.pose = undefined;
         }
       } catch (error) {
         if (action === current) fail(error);
       }
     },
-    frame({ sequence, positions, torque, done }) {
-      if (!action || action.sequence !== sequence || !action.lease) return;
-      const { axes, fingers, lease, command } = action;
-      if (document.hidden || device.lease !== lease) return fail(Error(msg.robot.ended));
+    frame({ sequence, positions, done }) {
+      if (!action || action.sequence !== sequence || !action.run) return;
+      const { axes, fingers, run, command } = action;
+      if (document.hidden || device.run !== run) return fail(Error(msg.robot.ended));
       for (const { index, row } of axes) {
-        row[2] = positions[index];
-        row[4] = torque[index];
+        row[0] = positions[index];
       }
       for (const [side, indices] of fingers) {
         const hand = command.hands[side];
@@ -143,7 +131,7 @@ export function createStudioControl({ model, activate, pause, send, onError }) {
       }
       if (done) {
         action = null;
-        device.release(lease, command);
+        device.change('commit', command).catch(fail);
       } else device.connection.command(command);
     },
     cancelSeek() {

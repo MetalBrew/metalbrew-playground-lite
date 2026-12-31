@@ -25,6 +25,7 @@ test('slip wakes Python and notifies the next model step without interrupting mo
   const pending = Promise.withResolvers();
   const lifetime = new AbortController();
   const live = {
+    ruaBackground() {},
     rua: () => pending.promise,
     execution: { owner: 'rua' },
     ruaSensor(key, spec, revision, receive) {
@@ -60,7 +61,11 @@ test('slip wakes Python and notifies the next model step without interrupting mo
   event.acknowledge();
   assert(!m.receive());
   assert.equal(stops, 0);
-  assert.equal((await m.request({ op: 'interrupt' })).motion, 'interrupted');
+  await m.request({ op: 'interrupt' });
+  await assert.rejects(m.request({ op: 'wait' }), /interrupted/);
+  await m.request({ op: 'finish', motion: 'interrupted' });
+  assert.equal((await m.outcome).motion, 'interrupted');
+  await m.request({ op: 'collect' });
   assert.equal(stops, 1);
   lifetime.abort();
   assert.equal(callback, null);
@@ -215,7 +220,13 @@ test('a close with a measured gap starts a grip watch that survives previews, re
 test('motion feedback reaches Python and the next model step even without printed output', async () => {
   const lifetime = new AbortController();
   const result = { ok: true, width_m: 0.00496, delta_width_m: -0.05775, effort: 0.061, error_m: 0.00039 };
-  const live = { rua: async () => ({ json: JSON.stringify(result) }) };
+  const background = [];
+  const live = {
+    ruaBackground(active) {
+      background.push(active);
+    },
+    rua: async () => ({ json: JSON.stringify(result) }),
+  };
   const evidence = evidenceStore([{}], {});
   const m = monitor(live, {}, null, lifetime.signal, {}, evidence);
   const payload = JSON.stringify({ op: 'goto', side: 'left' });
@@ -232,9 +243,10 @@ test('motion feedback reaches Python and the next model step even without printe
   result.delta_width_m = 0;
   m.launch(payload);
   assert.match(evidence.changes(), /A1\.2 goto left .*pending/);
-  const joined = await m.request({ op: 'join' });
-  assert.equal(joined.motion, 'completed');
-  assert.equal(joined.result.warning, 'position_error');
+  assert.equal((await m.request({ op: 'wait' })).warning, 'position_error');
+  await m.request({ op: 'finish', motion: 'completed' });
+  await m.request({ op: 'collect' });
+  assert.deepEqual(background, [true, false]);
   assert.match(evidence.changes(), /A1\.2 goto left .*position_error.*"error_m":0.04806.*"effort":0.061/);
   assert.equal(evidence.changes(), '');
   assert.equal(m.receive().data.events.at(-1).alert, 'position_error');

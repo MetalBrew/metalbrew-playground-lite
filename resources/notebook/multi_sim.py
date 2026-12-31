@@ -5,12 +5,15 @@ import os
 from playwright.sync_api import sync_playwright
 
 PROGRAM = """
-from metalbrew import Pose, Robot, sim
+from metalbrew import Pose, Robot, RUA, sim
 from metalbrew import scene
 import numpy as np
 
 a, b = sim(), sim()
 assert a.instance == 'Cyan' and a.instance != b.instance
+peer = RUA(instance=b.instance)
+assert peer.state().instance == b.instance
+assert peer.goto(by=[0, 0, .01], dry_run=True).ok
 assert b.head.capture().instance == b.instance
 lift = Robot(instance=a.instance).lift
 assert lift.status == dict(height=a.lift.height, position_valid=True, motor_enabled=False, faults=[])
@@ -33,15 +36,15 @@ print(b.instance)
 """
 
 AFTER_RELOAD = """
-from metalbrew import scene
-from metalbrew_playground.scenes.test.geometry import offset
+from metalbrew import Pose, Robot, RUA, scene
+from geometry import offset
 try:
-    a.read()
-except Exception:
-    pass
+    RUA(instance='Cyan')
+except Exception as exc:
+    assert 'Cyan' in str(exc)
 else:
-    raise AssertionError('Deleted handle still usable')
-robot = Robot(instance=b.instance)
+    raise AssertionError('Deleted robot still available')
+robot = Robot(instance=RUA().instance)
 assert abs(scene.world_pose(robot, Pose([0,0,0])).position[1] - offset) < .001
 assert abs(robot.right_elbow.move(.32) - .32) < .01
 """
@@ -73,7 +76,7 @@ def exercise(page):
         const peer = settings.robots.find(robot => robot.id === result.output.trim());
         settings.robots = [{ ...peer, pos: [0, 1.6, 0] }];
         runtime.project.write(manifest, JSON.stringify(settings), 'agent');
-        runtime.project.write('scene/metalbrew_playground/scenes/test/geometry.py', 'offset = 1.6', 'agent');
+        runtime.project.write('tasks/geometry.py', 'offset = 1.6', 'agent');
         const reload = await runtime.resetScene();
         if (reload.error) throw Error(reload.error);
         const current = host.runtime();

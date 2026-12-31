@@ -146,32 +146,6 @@
   position: absolute;
   font-size: var(--text-body);
 }
-.cr-markdown {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.cr-markdown > .cr-button {
-  align-self: flex-end;
-  margin: 3px 12px;
-  padding: 6px 10px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 12px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.cr-markdown > .cr-button:hover {
-  color: var(--ink);
-  background: var(--surface-hover);
-}
-.cr-markdown > section {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  scrollbar-width: thin;
-}
 .cr-markdown .rich-document {
   padding: 4px 20px 48px;
   user-select: text;

@@ -1,6 +1,8 @@
 """Exercise Lite's REAL adapter with synthetic JPEGs and joint updates only."""
 
+import json
 import os
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
@@ -8,10 +10,11 @@ GATEWAY = """
 export function openRobot({onState,onClose}) {
   const joints = window.axes ??= [...new Set([...host.runtime().status().joints, 'head_yaw_joint', 'head_pitch_joint'])];
   const channels = (window.hand ? ['global'] : ['global','left_wrist','right_wrist']).map(s => 'observation.images.'+s);
-  let sequence = 0;
+  let sequence = 0, feedback, state, config;
+  const defaults = () => ({kp:20,kd:2,mode:'q',compensation_source:'command',transitioning:false});
   function tick() {
     sequence++;
-    onState({t: sequence/60, grippers: {left:[0,0,0],right:[0,0,0]}, hands:window.fingers ? {right:[window.fingers]} : {}, joints: joints.map((name,i) =>
+    onState(state={t: sequence/60, grippers: {left:[0,0,0],right:[0,0,0]}, hands:window.fingers ? {right:[window.fingers]} : {}, joints: joints.map((name,i) =>
       window.missingRight && name.startsWith('right_') ? null :
       [window.moving && (name.startsWith('right_') || name === 'head_pitch_joint') ? sequence*.02 :
        name==='head_yaw_joint' ? window.yaw || 0 : 0,0,0])});
@@ -20,23 +23,37 @@ export function openRobot({onState,onClose}) {
     connect() {
       window.pairCount = (window.pairCount || 0) + 1;
       tick();
+      // State feedback is independent of camera requests and JPEG encoding.
+      feedback = setInterval(tick, 1000/60);
       return { id:'replay', cameras:Object.fromEntries(channels.map(c=>[c,[640,360]])), joints, robot:'LV1', registered_joints:joints, gains:joints.map(()=>[20,2]),
         model:window.hand?'semi_lv1_lift':'semi_lv1', link:{address:'offline',ethernet:false},
         grippers:window.hand?[]:['left'], wuji_hand2:window.hand?['left','right']:['right'] };
     },
     command({rows,hands}) {
-      window.lastRows = rows;
+      window.lastRows = rows; window.requested = Object.keys(rows);
       if (hands?.right) {
         window.fingers = hands.right;
         tick();
       }
     },
-    async request(op,{name,joints:selection,hands}={}) {
-      if(op==='acquire') {
-        window.requested = selection;
-        return {lease:'offline',joints:selection,hands};
+    async request(op,args={}) {
+      const {name}=args;
+      if(op==='enter') {
+        window.entries=(window.entries||0)+1;
+        config=Object.fromEntries(joints.map(j=>[j, defaults()]));
+        return {run:'offline',config,tools:{},state};
       }
-      if(op==='release' || op==='exit')return {};
+      if(op==='configure') {
+        args.joints.forEach((j,i)=>{
+          if(args.reset) config[j]=defaults();
+          else {
+            for (const k of ['mode','compensation_source']) if(k in args) config[j][k]=args[k];
+            for (const k of ['kp','kd']) if(k in args) config[j][k]=args[k][i];
+          }
+        });
+      }
+      if(['configure','commit'].includes(op)) return {config,tools:{}};
+      if(op==='exit') return true;
 
       if (op !== 'camera') { window.unexpected = op; throw Error(op); }
       if (!channels.includes(name)) { window.unexpected = name; throw Error(name); }
@@ -53,7 +70,7 @@ export function openRobot({onState,onClose}) {
       tick();
       return {sequence, jpeg:new Uint8Array(await image.arrayBuffer())};
     },
-    async disconnect() { this.close(); }, close() { onClose(); }
+    async disconnect() { this.close(); }, close() { clearInterval(feedback); onClose(); }
   };
 }
 """
@@ -108,6 +125,8 @@ def exercise(page):
         assert ok, log
         print(log.strip())
 
+    config = Path(__file__).resolve().parents[2] / "src/sim2real/real-camera.json"
+    check(f"profiles={json.loads(config.read_text())!r}")
     check("""s=robot.state()
 assert s.arms['right']['tool']=='wuji_hand2' and 'width_m' not in s.arms['right']
 h=robot.hand('right')
@@ -131,20 +150,76 @@ for f in [head,right,left]:
     assert np.allclose(f.rotation.T@f.rotation,np.eye(3))
     assert np.allclose(f.project(f.position+f.rays(f.center)[0])[0],f.center)
 assert np.allclose(left.position,[.36033159,.16573595,.20400305],atol=1e-6)
-focal = 180 / np.tan(np.deg2rad(50))
-assert np.allclose(right.K,[[focal,0,299.5],[0,focal,169.5],[0,0,1]])
+def expected(side):
+    p = profiles[side]
+    K = np.array(p["K"])
+    scale = 640 / p["size"][0]
+    f = (K[0,0]+K[1,1])*scale/2
+    x,y = (K[:2,2]+.5)*scale-.5
+    return np.array([[f,0,x],[0,f,y],[0,0,1]])
+lk, rk = expected("left"), expected("right")
+assert np.allclose(left.K,lk) and np.allclose(head.K,expected("head"))
+assert np.allclose(right.K,rk-[[0,0,20],[0,0,10],[0,0,0]])
 raw=robot.camera("left",raw=True)
-assert np.array_equal(raw.rgb,raw.calibrated().rgb) and np.array_equal(raw.rgb,left.rgb)
+assert not np.array_equal(raw.rgb,left.rgb)
+assert np.array_equal(raw.calibrated().rgb,left.rgb) and left.calibrated() is left
+assert np.array_equal(right.rgb,robot.camera("right").rgb[10:190,20:220])
+assert np.array_equal(robot.camera("head",raw=True).rgb,raw.rgb)
+assert np.array_equal(robot.image("onboard/left"),raw.rgb)
+assert np.allclose(robot.look("all")["right"].K,rk)
+preview=robot.onboard("left")
+assert np.allclose(preview.K,lk)
+assert np.mean(np.abs(preview.rgb.astype(float)-left.rgb)) < 1.0
+observe()
+assert np.allclose(views["head"].K,head.K) and np.allclose(views["left"].K,lk)
 assert robot.model("cylinder")["size"][0]>.047
 assert robot.outline(right,"cylinder",robot.locate(
     [[-.024,-.024,0],[.024,-.024,0],[.024,.024,0],[-.024,.024,0]],
     (right,[[60,50],[140,50],[140,130],[60,130]]))["pose"])["mask"].any()
 """)
+    page.locator(".cr-camera").click()
+    controls = page.locator(".camera-calibration")
+    assert not controls.count()
+    edit = page.locator(".camera-robot .camera-edit")
+    edit.click()
+    controls.wait_for(state="visible")
+    assert controls.get_by_text("默认", exact=True).count() == 3
+    assert controls.locator(".camera-lens").count() == 3
+    left = controls.locator('[data-lens="left"]')
+    upload = left.locator("input")
+    upload.set_input_files(
+        {"name": "bad.json", "mimeType": "application/json", "buffer": b"{}"}
+    )
+    left.get_by_role("alert").wait_for()
+    upload.set_input_files(
+        {
+            "name": "test.json",
+            "mimeType": "application/json",
+            "buffer": b'{"size":[640,360],"fisheye":false,"K":[[301,0,319],[0,301,179],[0,0,1]],"D":[0,0,0,0,0,0,0,0]}',
+        }
+    )
+    controls.get_by_text("自定义", exact=False).wait_for()
+    check("""assert robot.camera("left").focal==301
+assert np.allclose(robot.camera("head").K,head.K)
+assert np.allclose(raw.calibrated().K,lk)""")
+    left.get_by_role("button", name="左腕更多操作").click()
+    with page.expect_download() as download:
+        left.get_by_role("button", name="下载内参 JSON").click()
+    assert json.loads(download.value.path().read_text())["K"][0][0] == 301
+    left.get_by_role("button", name="左腕更多操作").click()
+    left.get_by_role("button", name="恢复默认").click()
+    assert not left.get_by_text("自定义").count()
+    page.keyboard.press("Escape")
+    assert edit.evaluate("el => el === document.activeElement")
+    check('assert np.allclose(robot.camera("left").K,lk)')
+    page.keyboard.press("Escape")
     page.evaluate("window.drop=true")
     check("""observe()
 assert list(views)==['left'] and f is views['left']
 assert 0 <= f.time <= robot.monitor()["time"]""")
     page.evaluate("window.drop=false")
+    badge = page.locator(".cr-robot strong")
+    assert "IDLE" in badge.inner_text(), badge.inner_text()
     check("""p=robot.goto(by=[0,-.24,0],side="left",dry_run=True)
 assert not p.ok and not p.submitted and "Self-collision" in p.why, p
 for action in ("goto","write","launch"):
@@ -178,8 +253,9 @@ print(s.chains["left"])""")
     assert page.evaluate("""() => requested.some(n=>n.startsWith('waist_')) &&
       requested.some(n=>n.startsWith('left_')) &&
       requested.some(n=>n.startsWith('right_')) && requested.length===17 &&
-      requested.length===lastRows.length &&
-      requested.some((n,i)=>n.startsWith('waist_') && Math.abs(lastRows[i][2])>.00001)""")
+      requested.length===Object.keys(lastRows).length &&
+      requested.some((n,i)=>n.startsWith('waist_') && Math.abs(lastRows[n][2])>.00001)""")
+    assert "RUN · Playground" in badge.inner_text()
     check("""robot.watch_grip("left")
 robot.track("left",(40,20,85,100))
 for _ in range(40):
@@ -219,7 +295,7 @@ p=robot.preview_pose({"right_elbow_joint":-.05},hand=pose,cam=robot.camera("head
 assert "thumb" in p.xyz["candidate"] and "wrist" in p.xyz["current"]
 w={"waist_pitch_joint":.01}
 for plan in (robot.write(w,dry_run=True),robot.keyframes([[.4,w]],dry_run=True)):
-    assert not plan.ok and "waist_roll_joint" in plan.why,plan
+    assert plan.ok and plan.joints==w,plan
 assert robot.keyframes([[.4,w],[.8,{"waist_roll_joint":0}]],dry_run=True).ok""")
     page.evaluate("window.missingRight=true")
     check("""robot.camera('head',raw=True)
@@ -258,7 +334,29 @@ else:
     raise AssertionError("motion before review delivery")
 assert robot.camera('head').sync=='current-state-estimate'""")
     assert page.evaluate("!window.unexpected")
-    page.evaluate("h.close();host.runtime().endAgentTask(signal);window.hand=true")
+    page.evaluate("h.close();host.runtime().endAgentTask(signal);window.moving=false")
+    assert "RUN · Playground" in badge.inner_text()
+    page.locator("#create-tab-1").click()
+    page.evaluate("""async () => {
+      const result = await host.runtime().runCode(`from metalbrew import robot
+robot.configure_joints("left_arm",kp=0,compensation_source="feedback",transition=.1)
+assert all(j["kp"] == 0 for j in robot.joint_config("left_arm").values())`, 'arm', 'user');
+      if (!result.success) throw Error(result.output);
+    }""")
+    assert "RUN · Playground" in badge.inner_text()
+    assert not page.locator(".workspace-robots .release-control").count()
+    page.evaluate("""async () => {
+      const result = await host.runtime().runCode(`from metalbrew import Robot
+a = Robot()
+assert all(j["kp"] == 0 for j in a.joint_config("left_arm").values())
+a.reset_joint_config("left_arm")
+assert all(j["kp"] == 20 for j in a.joint_config("left_arm").values())`, 'restore', 'user');
+      if (!result.success) throw Error(result.output);
+    }""")
+    assert page.evaluate("entries===1")
+    page.locator("#create-tab-0").click()
+    page.evaluate("window.hand=true")
+    page.locator(".sim2real-entry").click()
     assert page.locator(".sim2real-devices").is_visible()
     page.locator(".sim2real-devices button").last.click()
     page.locator("#sim2real-code").fill("0002")

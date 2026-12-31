@@ -1,3 +1,5 @@
+import { drawRectified } from '../sim2real/rectify.js';
+
 export function roiTracker(box, threshold) {
   let pattern, previous, shape, last;
   return async function update(frame) {
@@ -10,7 +12,8 @@ export function roiTracker(box, threshold) {
     if (image) {
       try {
         const ctx = new OffscreenCanvas(w, h).getContext('2d');
-        ctx.drawImage(image, 0, 0);
+        if (frame.intrinsics) drawRectified(ctx, image, frame.intrinsics);
+        else ctx.drawImage(image, 0, 0);
         pixels = ctx.getImageData(0, 0, w, h).data;
       } finally {
         image.close();
@@ -25,7 +28,7 @@ export function roiTracker(box, threshold) {
     if (!pattern) {
       const [x, y, bw, bh] = box.map(Math.round);
       if (bw < 4 || bh < 4 || x < 0 || y < 0 || x + bw > w || y + bh > h)
-        throw Error('Select a larger textured box inside the raw frame');
+        throw Error('Select a larger textured box inside the camera frame');
       const offsets = [];
       for (let j = 0; j < bh; j += Math.ceil(bh / 18))
         for (let i = 0; i < bw; i += Math.ceil(bw / 18)) offsets.push(j * w + i);

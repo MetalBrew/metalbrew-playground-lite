@@ -2,7 +2,10 @@
 
 ```text
 playground.json
-notebook.ipynb                  可选
+notebooks/notebook.ipynb       可选
+panels/<名称>/                 index.html、页面 JS、样式和页面资源
+tasks/                         Python 模块和 Worker JS 脚本
+recordings/                    可选的采集输出
 scene/
   ui/                          home_zh.html、home_en.html，可选 panel.css、preview.webp
   models/                      world.xml、objects.xml、robot.json、scene.gltf、camera.json
@@ -10,7 +13,6 @@ scene/
   assets/                      原始几何、图片、许可、meshes/ 和 textures/
   scripts/                     页面、物理、视觉或录制脚本
   teleop/                      可选 demo.json 和 demo.mbxr
-  metalbrew_playground/        例程私有的 Python 模块（scenes/<ID>/）
 ```
 
 - `title` 和 `summary` 分中英文，`gallery` 提供目录构图和推荐顺序。`home` 支持 `{lang}` 占位。路径相对项目根目录。
@@ -49,6 +51,37 @@ scene/
   `assets` 是安装时额外复制到私有目录的站点资源键。`recording` 声明独立演示的录制能力，例程可提供 scripts/recording.js 校验帧。
   `demo` 指向录制清单，清单的 file 为工作区内的轨迹路径。
 - cameras 配置见[相机](../cameras.md)。models 声明见[物体几何](../scene.md#为-rua-授权物体几何)。修改主模型、脚本、相机或配置后按[仿真流程](../simulation.md)重载并验证。
+
+## 工作区面板
+
+`scene/` 只放场景标准文件。首页和场景扩展保留在 `scene/ui/` 和 `scene/scripts/`，独立面板和任务脚本放在项目根目录的 `panels/` 和 `tasks/`。Python 可直接导入 `tasks/` 中的模块。文件工具和 ZIP 保留这些路径。
+
+在 playground.json 加入下列字段，重载后按数组顺序显示一级标签，默认打开第一项。声明的入口须在 `panels/` 下，每个路径只声明一次，标题可以是单个字符串或中英文字典。未声明的 HTML 也可以从工作区打开，切换源码和页面预览。
+
+```json
+{
+  "panels": [
+    {"path":"panels/readings/index.html","title":{"zh":"读数","en":"Readings"},"params":{"joint":"left_elbow_joint"}}
+  ]
+}
+```
+
+页面在独立沙箱运行，可自行组织 DOM、画布、交互和样式。Lite 注入主题、字体和基础控件样式，页面 CSS 可直接覆盖。HTML 中的样式表、脚本和图片相对页面解析，使用项目内文件。页面脚本可直接操作 DOM，设备操作通过用户点击调用[工作区 Worker](../javascript.md)。例如在 `panels/readings/index.html` 中写入
+
+```html
+<button class="primary" id="read">读取</button>
+<output id="value"></output>
+<script>
+  document.querySelector('#read').onclick = async () => {
+    const {result} = await lite.run('return deviceBridge.resolve().joint(args.joint)', lite.params)
+    document.querySelector('#value').textContent = result[0] + ' rad'
+  }
+</script>
+```
+
+- `lite.run(code, args)` 和 `lite.script('tasks/read.js', args)` 运行异步 JS，返回含 `result` 和 `output` 的 Promise。`lite.python(code)` 运行工作区 Python。失败会抛出异常，`lite.stop()` 停止本页启动的任务。
+- `lite.status` 提供 backend、selected、ready、busy。监听 window 的 `lite-status` 和 `lite-output`，通过 event.detail 读取状态、文本或图像帧。图像帧包含 mediaType 和 Base64 编码的 data。
+- `lite.asset(path)` 读取项目文本或二进制文件，`lite.open(path)` 打开工作区文件。这两个方法和 `lite.script` 使用项目根目录相对路径。首页可通过 `#file/panels/readings/index.html` 跳转到对应侧栏。
 
 ## RUA 能力
 
